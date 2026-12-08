@@ -1,0 +1,1527 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  Archive,
+  BookOpenCheck,
+  Camera,
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  FileCheck2,
+  FileSpreadsheet,
+  FileText,
+  FolderArchive,
+  Loader2,
+  Plus,
+  Save,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  Upload,
+  XCircle,
+  Zap,
+} from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import {
+  createEquipmentDocument,
+  downloadHomologationDocument,
+  downloadHomologationUnifiedPdf,
+  downloadHomologationZip,
+  getProjectHomologation,
+  listEquipmentLibrary,
+  previewProjectHomologation,
+  resolveAssetUrl,
+  saveProjectHomologationConfig,
+  uploadHomologationPhoto,
+} from "@/lib/api";
+import { formatFileSize, formatNumberBR } from "@/lib/formatters";
+import type {
+  CreditAllocationItem,
+  EquipmentCategory,
+  EquipmentDocument,
+  HomologationConfigInput,
+  HomologationDocumentKey,
+  HomologationDossier,
+  Project,
+} from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+interface HomologationDossierTabProps {
+  project: Project;
+}
+
+const CONSUMER_CLASS_OPTIONS = [
+  "B1 — Residencial",
+  "B2 — Rural",
+  "B3 — Comercial / Serviços",
+  "B3 — Industrial BT",
+  "B4 — Poder Público",
+];
+
+const SUBGROUP_OPTIONS = [
+  "Grupo B — Baixa Tensão",
+  "Grupo B1 — Residencial BT",
+  "Grupo B3 — Comercial BT",
+];
+
+const QUICK_BREAKERS = [20, 32, 40, 50, 63, 100];
+
+export function HomologationDossierTab({ project }: HomologationDossierTabProps) {
+  const [dossier, setDossier] = useState<HomologationDossier | null>(null);
+  const [library, setLibrary] = useState<EquipmentDocument[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState<"entrance_photo" | "breaker_photo" | null>(
+    null,
+  );
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
+    null,
+  );
+
+  // Campos de configuração da homologação
+  const [ucNumber, setUcNumber] = useState("");
+  const [consumerClass, setConsumerClass] = useState("B1 — Residencial");
+  const [subgroup, setSubgroup] = useState("Grupo B — Baixa Tensão");
+  const [entranceBreakerA, setEntranceBreakerA] = useState<string>("50");
+  const [dcDistanceM, setDcDistanceM] = useState<string>("12");
+  const [acDistanceM, setAcDistanceM] = useState<string>("15");
+  const [minAmbientTempC, setMinAmbientTempC] = useState<string>("5");
+  const [remoteSelfConsumption, setRemoteSelfConsumption] = useState(false);
+  const [creditAllocations, setCreditAllocations] = useState<CreditAllocationItem[]>([]);
+  const [entrancePhotoUrl, setEntrancePhotoUrl] = useState<string | null>(null);
+  const [breakerPhotoUrl, setBreakerPhotoUrl] = useState<string | null>(null);
+  const [moduleDocId, setModuleDocId] = useState<string>("");
+  const [inverterDocId, setInverterDocId] = useState<string>("");
+
+  // Painel de cadastro na biblioteca INMETRO
+  const [showAddEquipment, setShowAddEquipment] = useState(false);
+  const [newEqCategory, setNewEqCategory] = useState<EquipmentCategory>("module");
+  const [newEqBrand, setNewEqBrand] = useState("");
+  const [newEqModel, setNewEqModel] = useState("");
+  const [newEqPower, setNewEqPower] = useState("");
+  const [newEqInmetro, setNewEqInmetro] = useState("");
+  const [newEqDatasheetFile, setNewEqDatasheetFile] = useState<File | null>(null);
+  const [newEqInmetroFile, setNewEqInmetroFile] = useState<File | null>(null);
+  const [creatingEq, setCreatingEq] = useState(false);
+
+  const initializedRef = useRef(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    Promise.all([getProjectHomologation(project.id), listEquipmentLibrary()])
+      .then(([homData, libData]) => {
+        if (!mounted) return;
+        setDossier(homData);
+        setLibrary(libData);
+        setUcNumber(homData.uc_number);
+        setConsumerClass(homData.consumer_class);
+        setSubgroup(homData.subgroup);
+        setEntranceBreakerA(String(homData.calculations.entrance_breaker_a));
+        setDcDistanceM(String(homData.calculations.dc_cable_distance_m));
+        setAcDistanceM(String(homData.calculations.ac_cable_distance_m));
+        setMinAmbientTempC(String(homData.calculations.min_ambient_temp_c));
+        setRemoteSelfConsumption(homData.remote_self_consumption);
+        setCreditAllocations(homData.credit_allocations);
+        setEntrancePhotoUrl(homData.entrance_photo_url);
+        setBreakerPhotoUrl(homData.breaker_photo_url);
+        setModuleDocId(homData.linked_module_doc?.id || "");
+        setInverterDocId(homData.linked_inverter_doc?.id || "");
+        initializedRef.current = true;
+      })
+      .catch((err) => {
+        if (mounted) {
+          setFeedback({
+            type: "error",
+            text:
+              err instanceof Error
+                ? err.message
+                : "Erro ao carregar dados do dossiê de homologação.",
+          });
+        }
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [project.id]);
+
+  const buildPayload = (): HomologationConfigInput => {
+    const parsedBreaker = Number.parseInt(entranceBreakerA, 10);
+    const parsedDc = Number.parseFloat(dcDistanceM);
+    const parsedAc = Number.parseFloat(acDistanceM);
+    const parsedTemp = Number.parseFloat(minAmbientTempC);
+
+    const validAllocations = creditAllocations
+      .filter(
+        (item) =>
+          item.uc_number.trim().length >= 2 &&
+          item.holder_name.trim().length >= 2 &&
+          Number(item.percentage) > 0,
+      )
+      .map((item) => ({
+        uc_number: item.uc_number.trim(),
+        holder_name: item.holder_name.trim(),
+        address: item.address.trim(),
+        percentage: Math.min(100, Math.max(0.1, Number(item.percentage))),
+      }));
+
+    return {
+      uc_number: ucNumber.trim(),
+      consumer_class: consumerClass,
+      subgroup,
+      entrance_breaker_a:
+        Number.isFinite(parsedBreaker) && parsedBreaker >= 10 && parsedBreaker <= 400
+          ? parsedBreaker
+          : null,
+      dc_cable_distance_m: Number.isFinite(parsedDc) ? Math.min(120, Math.max(2, parsedDc)) : 12,
+      ac_cable_distance_m: Number.isFinite(parsedAc) ? Math.min(150, Math.max(2, parsedAc)) : 15,
+      min_ambient_temp_c: Number.isFinite(parsedTemp)
+        ? Math.min(25, Math.max(-10, parsedTemp))
+        : 5,
+      remote_self_consumption: remoteSelfConsumption,
+      credit_allocations: validAllocations,
+      entrance_photo_url: entrancePhotoUrl,
+      breaker_photo_url: breakerPhotoUrl,
+      module_doc_id: moduleDocId || null,
+      inverter_doc_id: inverterDocId || null,
+    };
+  };
+
+  // Recalcula checklist e memória de cálculo em tempo real com debounce suave
+  useEffect(() => {
+    if (!initializedRef.current) return;
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+
+    debounceRef.current = setTimeout(async () => {
+      setSyncing(true);
+      try {
+        const updated = await previewProjectHomologation(project.id, buildPayload());
+        setDossier(updated);
+      } catch {
+        // ignora erros transitórios de digitação incompleta
+      } finally {
+        setSyncing(false);
+      }
+    }, 320);
+
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    ucNumber,
+    consumerClass,
+    subgroup,
+    entranceBreakerA,
+    dcDistanceM,
+    acDistanceM,
+    minAmbientTempC,
+    remoteSelfConsumption,
+    creditAllocations,
+    entrancePhotoUrl,
+    breakerPhotoUrl,
+    moduleDocId,
+    inverterDocId,
+  ]);
+
+  const handleSaveConfig = async () => {
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const saved = await saveProjectHomologationConfig(project.id, buildPayload());
+      setDossier(saved);
+      setFeedback({
+        type: "success",
+        text: "Configurações de homologação, padrão de entrada e vínculos INMETRO salvas no projeto!",
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao salvar configuração de homologação.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDownloadSingleDoc = async (docKey: HomologationDocumentKey, label: string) => {
+    setDownloadingKey(docKey);
+    setFeedback(null);
+    try {
+      const payload = buildPayload();
+      const result = await downloadHomologationDocument(project.id, project.code, docKey, payload);
+      setFeedback({
+        type: "success",
+        text: `${label} gerado com sucesso: ${result.filename} (${formatFileSize(result.size)}).`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : `Erro ao gerar ${label}.`,
+      });
+    } finally {
+      setDownloadingKey(null);
+    }
+  };
+
+  const handleDownloadZip = async () => {
+    setDownloadingKey("zip");
+    setFeedback(null);
+    try {
+      const payload = buildPayload();
+      await saveProjectHomologationConfig(project.id, payload);
+      const result = await downloadHomologationZip(project.id, project.code, payload);
+      setFeedback({
+        type: "success",
+        text: `Dossiê Completo (.ZIP) empacotado com os 8 arquivos padronizados: ${result.filename} (${formatFileSize(result.size)}).`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao empacotar Dossiê Completo (.ZIP).",
+      });
+    } finally {
+      setDownloadingKey(null);
+    }
+  };
+
+  const handleDownloadUnifiedPdf = async () => {
+    setDownloadingKey("unified");
+    setFeedback(null);
+    try {
+      const payload = buildPayload();
+      await saveProjectHomologationConfig(project.id, payload);
+      const result = await downloadHomologationUnifiedPdf(project.id, project.code, payload);
+      setFeedback({
+        type: "success",
+        text: `Dossiê Unificado (PDF Único com Capa e Índice Paginado) gerado: ${result.filename} (${formatFileSize(result.size)}).`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao gerar Dossiê Unificado (PDF Único).",
+      });
+    } finally {
+      setDownloadingKey(null);
+    }
+  };
+
+  const handlePhotoUpload = async (
+    photoType: "entrance_photo" | "breaker_photo",
+    file: File | undefined,
+  ) => {
+    if (!file) return;
+    setUploadingPhoto(photoType);
+    setFeedback(null);
+    try {
+      const res = await uploadHomologationPhoto(project.id, photoType, file);
+      if (photoType === "entrance_photo") {
+        setEntrancePhotoUrl(res.file_url);
+      } else {
+        setBreakerPhotoUrl(res.file_url);
+      }
+      setFeedback({
+        type: "success",
+        text:
+          photoType === "entrance_photo"
+            ? `Foto do Padrão de Entrada anexada (${res.original_filename}).`
+            : `Foto do Disjuntor Geral anexada (${res.original_filename}).`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao enviar foto para o Memorial.",
+      });
+    } finally {
+      setUploadingPhoto(null);
+    }
+  };
+
+  const handleToggleRemote = () => {
+    const next = !remoteSelfConsumption;
+    setRemoteSelfConsumption(next);
+    if (next && creditAllocations.length === 0) {
+      setCreditAllocations([
+        {
+          uc_number: "",
+          holder_name: project.client_name,
+          address: "",
+          percentage: 100,
+        },
+      ]);
+    }
+  };
+
+  const handleAddAllocationRow = () => {
+    const currentSum = creditAllocations.reduce((acc, item) => acc + (Number(item.percentage) || 0), 0);
+    const remaining = Math.max(0, Number((100 - currentSum).toFixed(1)));
+    setCreditAllocations((prev) => [
+      ...prev,
+      {
+        uc_number: "",
+        holder_name: project.client_name,
+        address: "",
+        percentage: remaining > 0 ? remaining : 10,
+      },
+    ]);
+  };
+
+  const handleUpdateAllocation = (
+    idx: number,
+    field: keyof CreditAllocationItem,
+    value: string | number,
+  ) => {
+    setCreditAllocations((prev) =>
+      prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row)),
+    );
+  };
+
+  const handleRemoveAllocation = (idx: number) => {
+    setCreditAllocations((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleCreateEquipment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newEqBrand.trim() || !newEqModel.trim()) {
+      setFeedback({
+        type: "error",
+        text: "Informe a marca e o modelo do equipamento para cadastrar na biblioteca.",
+      });
+      return;
+    }
+    setCreatingEq(true);
+    setFeedback(null);
+    try {
+      const created = await createEquipmentDocument({
+        category: newEqCategory,
+        brand: newEqBrand.trim(),
+        model_name: newEqModel.trim(),
+        power_label: newEqPower.trim(),
+        inmetro_registry: newEqInmetro.trim(),
+        datasheet_file: newEqDatasheetFile,
+        inmetro_file: newEqInmetroFile,
+      });
+      const updatedLib = await listEquipmentLibrary();
+      setLibrary(updatedLib);
+      if (created.category === "module") {
+        setModuleDocId(created.id);
+      } else {
+        setInverterDocId(created.id);
+      }
+      setNewEqBrand("");
+      setNewEqModel("");
+      setNewEqPower("");
+      setNewEqInmetro("");
+      setNewEqDatasheetFile(null);
+      setNewEqInmetroFile(null);
+      setShowAddEquipment(false);
+      setFeedback({
+        type: "success",
+        text: `${created.model_name} cadastrado na biblioteca persistente INMETRO e vinculado a este projeto!`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Erro ao cadastrar equipamento na biblioteca INMETRO.",
+      });
+    } finally {
+      setCreatingEq(false);
+    }
+  };
+
+  if (loading || !dossier) {
+    return (
+      <div className="flex items-center justify-center py-16 text-sm text-[#64748B] gap-2">
+        <Loader2 className="h-5 w-5 animate-spin text-[#F59E0B]" />
+        Calculando memória de engenharia e checklist de homologação...
+      </div>
+    );
+  }
+
+  const calc = dossier.calculations;
+  const moduleDocs = library.filter((d) => d.category === "module");
+  const inverterDocs = library.filter((d) => d.category === "inverter");
+  const allocationTotal = creditAllocations.reduce(
+    (sum, item) => sum + (Number(item.percentage) || 0),
+    0,
+  );
+  const allocationIs100 = Math.abs(allocationTotal - 100) <= 0.1;
+
+  return (
+    <div className="space-y-6">
+      {/* Barra Superior de Empacotamento e Exportação */}
+      <Card className="border-[#0F172A]/15 bg-white">
+        <CardContent className="p-5 space-y-4">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="navy" className="font-mono">
+                  {dossier.utility_company} · {dossier.norm_code}
+                </Badge>
+                <Badge
+                  id="badge-checklist-score"
+                  variant={
+                    dossier.has_blocking_errors
+                      ? "destructive"
+                      : dossier.checklist_passed === dossier.checklist_total
+                        ? "emerald"
+                        : "amber"
+                  }
+                >
+                  {dossier.checklist_passed}/{dossier.checklist_total} conformes
+                </Badge>
+                {syncing && (
+                  <span className="inline-flex items-center gap-1 text-xs text-[#64748B]">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F59E0B]" />
+                    Validando normas...
+                  </span>
+                )}
+              </div>
+              <h2 className="font-display text-xl font-extrabold text-[#0F172A]">
+                Memorial Descritivo &amp; Dossiê Completo de Homologação
+              </h2>
+              <p className="text-xs text-[#64748B]">
+                Lei 14.300/2022 · ANEEL REN 1.000/1.059 · ABNT NBR 16690 / NBR 5410 ·{" "}
+                {dossier.utility_display_name}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button
+                id="btn-save-homologation-config"
+                type="button"
+                variant="outline"
+                onClick={handleSaveConfig}
+                disabled={saving}
+              >
+                {saving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="h-4 w-4" />
+                )}
+                Salvar Dados
+              </Button>
+              <Button
+                id="btn-download-dossier-unified-pdf"
+                type="button"
+                variant="navy"
+                onClick={handleDownloadUnifiedPdf}
+                disabled={downloadingKey !== null}
+              >
+                {downloadingKey === "unified" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <FileText className="h-4 w-4" />
+                )}
+                Baixar Dossiê Unificado (PDF Único)
+              </Button>
+              <Button
+                id="btn-download-dossier-zip"
+                type="button"
+                onClick={handleDownloadZip}
+                disabled={downloadingKey !== null}
+              >
+                {downloadingKey === "zip" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <FolderArchive className="h-4 w-4" />
+                )}
+                Baixar Dossiê Completo (.ZIP)
+              </Button>
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Downloads Individuais Rápidos */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wide text-[#64748B] mr-1">
+              Downloads individuais:
+            </span>
+            <Button
+              id="btn-download-memorial-pdf"
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => handleDownloadSingleDoc("memorial", "Memorial Descritivo Técnico")}
+              disabled={downloadingKey !== null}
+            >
+              {downloadingKey === "memorial" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5 text-[#F59E0B]" />
+              )}
+              02 · Memorial Descritivo PDF
+            </Button>
+            <Button
+              id="btn-download-access-form-pdf"
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                handleDownloadSingleDoc("access_form", "Formulário de Solicitação de Acesso")
+              }
+              disabled={downloadingKey !== null}
+            >
+              {downloadingKey === "access_form" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FileSpreadsheet className="h-3.5 w-3.5 text-[#0F172A]" />
+              )}
+              01 · Formulário Acesso
+            </Button>
+            <Button
+              id="btn-download-datasheets-pdf"
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => handleDownloadSingleDoc("datasheets", "Datasheets e INMETRO")}
+              disabled={downloadingKey !== null}
+            >
+              {downloadingKey === "datasheets" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FileCheck2 className="h-3.5 w-3.5 text-[#10B981]" />
+              )}
+              05 · Datasheets &amp; INMETRO
+            </Button>
+            <Button
+              id="btn-download-procuracao-pdf"
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => handleDownloadSingleDoc("procuracao", "Procuração do Cliente")}
+              disabled={downloadingKey !== null}
+            >
+              {downloadingKey === "procuracao" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5 text-[#0F172A]" />
+              )}
+              06 · Procuração
+            </Button>
+            <Button
+              id="btn-download-plaque-pdf"
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => handleDownloadSingleDoc("plaque", "Placa de Advertência 250×180mm")}
+              disabled={downloadingKey !== null}
+            >
+              {downloadingKey === "plaque" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <ShieldAlert className="h-3.5 w-3.5 text-[#F59E0B]" />
+              )}
+              07 · Placa Advertência
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {feedback && (
+        <div
+          id="homologation-feedback-banner"
+          className={cn(
+            "flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium",
+            feedback.type === "success"
+              ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
+              : "border-red-200 bg-red-50 text-red-700",
+          )}
+        >
+          {feedback.type === "success" ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#10B981]" />
+          ) : (
+            <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+          )}
+          <span>{feedback.text}</span>
+        </div>
+      )}
+
+      {/* Checklist Anti-Reprovação */}
+      <Card
+        id="anti-rejection-checklist"
+        className={cn(
+          dossier.has_blocking_errors ? "border-red-300 bg-red-50/30" : "border-[#E2E8F0]",
+        )}
+      >
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                {dossier.has_blocking_errors ? (
+                  <ShieldAlert className="h-5 w-5 text-red-600" />
+                ) : (
+                  <ShieldCheck className="h-5 w-5 text-[#10B981]" />
+                )}
+                Checklist Anti-Reprovação ({dossier.utility_company} · REN 1.000 / NBR 16690)
+              </CardTitle>
+              <CardDescription>
+                Auditoria determinística antes do protocolo na concessionária para evitar exigências
+                ou indeferimento.
+              </CardDescription>
+            </div>
+            <Badge
+              variant={dossier.has_blocking_errors ? "destructive" : "emerald"}
+              className="text-xs"
+            >
+              {dossier.has_blocking_errors
+                ? "Pendência Crítica Detectada"
+                : "Apto para Protocolo"}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {dossier.checklist.map((item) => {
+              const isOk = item.status === "ok";
+              const isError = item.status === "error";
+              return (
+                <div
+                  key={item.code}
+                  data-check-code={item.code}
+                  data-check-status={item.status}
+                  className={cn(
+                    "rounded-xl border p-3.5 transition-colors",
+                    isOk
+                      ? "border-[#A7F3D0] bg-[#ECFDF5]/60"
+                      : isError
+                        ? "border-red-300 bg-red-50"
+                        : "border-amber-200 bg-amber-50/70",
+                  )}
+                >
+                  <div className="flex items-start gap-2.5">
+                    {isOk ? (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]" />
+                    ) : isError ? (
+                      <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                    ) : (
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    )}
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-xs font-bold text-[#0F172A]">{item.title}</p>
+                      <p className="text-xs text-[#334155] leading-relaxed">{item.detail}</p>
+                      {item.recommendation && (
+                        <p
+                          className={cn(
+                            "text-[11px] font-semibold",
+                            isError ? "text-red-700" : "text-amber-800",
+                          )}
+                        >
+                          Ação: {item.recommendation}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Grade Principal: Configurações & Memória de Cálculo (Esq) + Pacote & Biblioteca INMETRO (Dir) */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Coluna Esquerda (7 cols) */}
+        <div className="lg:col-span-7 space-y-6">
+          {/* Dados da UC, Padrão de Entrada e Parâmetros de Cálculo */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Zap className="h-4 w-4 text-[#F59E0B]" />
+                Dados da Unidade Consumidora &amp; Padrão de Entrada
+              </CardTitle>
+              <CardDescription>
+                Ajuste o disjuntor geral do padrão ou distâncias dos cabos para recalcular a
+                potência disponibilizada e quedas de tensão automaticamente.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="input-uc-number">Nº da Unidade Consumidora (UC)</Label>
+                  <Input
+                    id="input-uc-number"
+                    value={ucNumber}
+                    onChange={(e) => setUcNumber(e.target.value)}
+                    placeholder="Ex: 400981234"
+                    className="font-mono"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="select-consumer-class">Classe de Consumo</Label>
+                  <Select
+                    id="select-consumer-class"
+                    value={consumerClass}
+                    onChange={(e) => setConsumerClass(e.target.value)}
+                  >
+                    {CONSUMER_CLASS_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="select-subgroup">Subgrupo Tarifário</Label>
+                  <Select
+                    id="select-subgroup"
+                    value={subgroup}
+                    onChange={(e) => setSubgroup(e.target.value)}
+                  >
+                    {SUBGROUP_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="input-entrance-breaker">Disjuntor Geral do Padrão (A)</Label>
+                    <span className="font-mono text-[11px] font-bold text-[#047857]">
+                      P_disp = {formatNumberBR(calc.available_power_kw, 2)} kW
+                    </span>
+                  </div>
+                  <Input
+                    id="input-entrance-breaker"
+                    type="number"
+                    min={10}
+                    max={400}
+                    value={entranceBreakerA}
+                    onChange={(e) => setEntranceBreakerA(e.target.value)}
+                    className="font-mono"
+                  />
+                  <div className="flex flex-wrap gap-1 pt-0.5">
+                    {QUICK_BREAKERS.map((amp) => (
+                      <button
+                        key={amp}
+                        type="button"
+                        onClick={() => setEntranceBreakerA(String(amp))}
+                        className={cn(
+                          "rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors",
+                          Number(entranceBreakerA) === amp
+                            ? "border-[#0F172A] bg-[#0F172A] text-white"
+                            : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#F59E0B]",
+                        )}
+                      >
+                        {amp}A
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="input-dc-distance">Trecho CC (m)</Label>
+                  <Input
+                    id="input-dc-distance"
+                    type="number"
+                    min={2}
+                    max={120}
+                    step="1"
+                    value={dcDistanceM}
+                    onChange={(e) => setDcDistanceM(e.target.value)}
+                    className="font-mono"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="input-ac-distance">Trecho CA (m)</Label>
+                  <Input
+                    id="input-ac-distance"
+                    type="number"
+                    min={2}
+                    max={150}
+                    step="1"
+                    value={acDistanceM}
+                    onChange={(e) => setAcDistanceM(e.target.value)}
+                    className="font-mono"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="input-min-temp">Temp. Mínima (°C)</Label>
+                  <Input
+                    id="input-min-temp"
+                    type="number"
+                    min={-10}
+                    max={25}
+                    step="1"
+                    value={minAmbientTempC}
+                    onChange={(e) => setMinAmbientTempC(e.target.value)}
+                    className="font-mono"
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Memória de Cálculo Automática (Prévia) */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Memória de Cálculo de Engenharia (NBR 16690 / NBR 5410)</CardTitle>
+              <CardDescription>
+                Valores e fórmulas exatas impressas no Memorial Descritivo Técnico.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div
+                  className={cn(
+                    "rounded-xl border p-3",
+                    calc.power_within_limit
+                      ? "border-[#A7F3D0] bg-[#ECFDF5]/60"
+                      : "border-red-300 bg-red-50",
+                  )}
+                >
+                  <p className="text-[10px] font-bold uppercase text-[#64748B]">P_disp / P_inv</p>
+                  <p className="mt-1 font-mono text-sm font-extrabold text-[#0F172A]">
+                    {formatNumberBR(calc.available_power_kw, 1)} /{" "}
+                    {formatNumberBR(calc.inverter_power_kw, 1)} kW
+                  </p>
+                  <p
+                    className={cn(
+                      "text-[10px] font-bold",
+                      calc.power_within_limit ? "text-[#047857]" : "text-red-700",
+                    )}
+                  >
+                    {calc.power_within_limit ? "Conforme" : "Aumento de carga"}
+                  </p>
+                </div>
+
+                <div
+                  className={cn(
+                    "rounded-xl border p-3",
+                    calc.voc_within_limit
+                      ? "border-[#E2E8F0] bg-[#F8FAFC]"
+                      : "border-red-300 bg-red-50",
+                  )}
+                >
+                  <p className="text-[10px] font-bold uppercase text-[#64748B]">Voc,max ({calc.min_ambient_temp_c}°C)</p>
+                  <p className="mt-1 font-mono text-sm font-extrabold text-[#0F172A]">
+                    {formatNumberBR(calc.voc_max_corrected_v, 1)} V
+                  </p>
+                  <p className="text-[10px] text-[#64748B]">Limite {calc.inverter_max_dc_v} V CC</p>
+                </div>
+
+                <div
+                  className={cn(
+                    "rounded-xl border p-3",
+                    calc.dc_voltage_drop_pct <= 2.0
+                      ? "border-[#E2E8F0] bg-[#F8FAFC]"
+                      : "border-red-300 bg-red-50",
+                  )}
+                >
+                  <p className="text-[10px] font-bold uppercase text-[#64748B]">Queda CC (ΔV%)</p>
+                  <p className="mt-1 font-mono text-sm font-extrabold text-[#0F172A]">
+                    {formatNumberBR(calc.dc_voltage_drop_pct, 2)}%
+                  </p>
+                  <p className="text-[10px] text-[#64748B]">
+                    Cabo {formatNumberBR(calc.dc_cable_section_mm2, 0)} mm² Solar
+                  </p>
+                </div>
+
+                <div
+                  className={cn(
+                    "rounded-xl border p-3",
+                    calc.ac_voltage_drop_pct <= 2.0
+                      ? "border-[#E2E8F0] bg-[#F8FAFC]"
+                      : "border-red-300 bg-red-50",
+                  )}
+                >
+                  <p className="text-[10px] font-bold uppercase text-[#64748B]">Queda CA (ΔV%)</p>
+                  <p className="mt-1 font-mono text-sm font-extrabold text-[#0F172A]">
+                    {formatNumberBR(calc.ac_voltage_drop_pct, 2)}%
+                  </p>
+                  <p className="text-[10px] text-[#64748B]">
+                    Cabo {formatNumberBR(calc.ac_cable_section_mm2, 0)} mm² Cu
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="rounded-lg border border-[#E2E8F0] border-l-4 border-l-[#F59E0B] bg-[#F8FAFC] p-3">
+                  <p className="text-[10px] font-bold uppercase text-[#64748B]">
+                    Fórmula Queda de Tensão CC (Iz&apos; = {formatNumberBR(calc.dc_ampacity_corrected_a, 1)} A ≥ I_proj = {formatNumberBR(calc.dc_design_current_a, 2)} A)
+                  </p>
+                  <p className="mt-1 font-mono text-xs text-[#0F172A] break-all">
+                    {calc.dc_formula_text}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-[#E2E8F0] border-l-4 border-l-[#0F172A] bg-[#F8FAFC] p-3">
+                  <p className="text-[10px] font-bold uppercase text-[#64748B]">
+                    Fórmula Queda de Tensão CA (Iz&apos; = {formatNumberBR(calc.ac_ampacity_corrected_a, 1)} A ≥ I_proj = {formatNumberBR(calc.ac_design_current_a, 1)} A)
+                  </p>
+                  <p className="mt-1 font-mono text-xs text-[#0F172A] break-all">
+                    {calc.ac_formula_text}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 rounded-xl border border-[#E2E8F0] bg-white p-3.5 text-xs sm:grid-cols-2">
+                <div>
+                  <span className="text-[#64748B]">Local / HSP CRESESB:</span>{" "}
+                  <strong className="text-[#0F172A]">
+                    {calc.detected_location} ({formatNumberBR(calc.hsp_annual_avg, 2)} kWh/m²·dia)
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-[#64748B]">Geração Anual Estimada:</span>{" "}
+                  <strong className="font-mono text-[#047857]">
+                    {formatNumberBR(calc.annual_generation_kwh, 0)} kWh/ano
+                  </strong>
+                </div>
+                <div className="sm:col-span-2">
+                  <span className="text-[#64748B]">Proteção &amp; Aterramento:</span>{" "}
+                  <strong className="text-[#0F172A]">
+                    {calc.ac_breaker_specification} · {calc.grounding_specification}
+                  </strong>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Autoconsumo Remoto / Rateio de Créditos */}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle>Autoconsumo Remoto / Rateio de Créditos (Opcional)</CardTitle>
+                  <CardDescription>
+                    Inclui a tabela oficial de rateio entre múltiplas UCs no Formulário de
+                    Solicitação de Acesso.
+                  </CardDescription>
+                </div>
+                <Button
+                  id="toggle-remote-self-consumption"
+                  type="button"
+                  size="sm"
+                  variant={remoteSelfConsumption ? "navy" : "outline"}
+                  onClick={handleToggleRemote}
+                >
+                  {remoteSelfConsumption ? "Ativo (Múltiplas UCs)" : "Ativar Rateio"}
+                </Button>
+              </div>
+            </CardHeader>
+            {remoteSelfConsumption && (
+              <CardContent className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
+                  <span className="text-xs font-semibold text-[#334155]">
+                    Soma obrigatória dos percentuais das UCs beneficiárias:
+                  </span>
+                  <Badge
+                    id="badge-allocation-sum"
+                    variant={allocationIs100 ? "emerald" : "destructive"}
+                    className="font-mono"
+                  >
+                    Total: {formatNumberBR(allocationTotal, 1)}%{" "}
+                    {allocationIs100 ? "(OK)" : "(Deve somar 100%)"}
+                  </Badge>
+                </div>
+
+                <div className="space-y-2.5">
+                  {creditAllocations.map((row, idx) => (
+                    <div
+                      key={idx}
+                      className="grid grid-cols-1 gap-2 rounded-xl border border-[#E2E8F0] bg-white p-3 sm:grid-cols-12 sm:items-end"
+                    >
+                      <div className="sm:col-span-3 space-y-1">
+                        <Label className="text-[11px]">Nº UC Beneficiária</Label>
+                        <Input
+                          id={`alloc-uc-${idx}`}
+                          value={row.uc_number}
+                          onChange={(e) =>
+                            handleUpdateAllocation(idx, "uc_number", e.target.value)
+                          }
+                          placeholder="Ex: 400981235"
+                          className="h-8 font-mono text-xs"
+                        />
+                      </div>
+                      <div className="sm:col-span-4 space-y-1">
+                        <Label className="text-[11px]">Titular da UC</Label>
+                        <Input
+                          id={`alloc-holder-${idx}`}
+                          value={row.holder_name}
+                          onChange={(e) =>
+                            handleUpdateAllocation(idx, "holder_name", e.target.value)
+                          }
+                          placeholder="Nome do titular"
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className="sm:col-span-3 space-y-1">
+                        <Label className="text-[11px]">Cidade / Endereço</Label>
+                        <Input
+                          id={`alloc-address-${idx}`}
+                          value={row.address}
+                          onChange={(e) => handleUpdateAllocation(idx, "address", e.target.value)}
+                          placeholder="Campinas - SP"
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className="sm:col-span-2 flex items-end gap-1.5">
+                        <div className="flex-1 space-y-1">
+                          <Label className="text-[11px]">%</Label>
+                          <Input
+                            id={`alloc-pct-${idx}`}
+                            type="number"
+                            min={0.1}
+                            max={100}
+                            step="0.5"
+                            value={row.percentage}
+                            onChange={(e) =>
+                              handleUpdateAllocation(
+                                idx,
+                                "percentage",
+                                Number.parseFloat(e.target.value) || 0,
+                              )
+                            }
+                            className="h-8 font-mono text-xs"
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-red-500 hover:bg-red-50 hover:text-red-700"
+                          onClick={() => handleRemoveAllocation(idx)}
+                          title="Remover UC"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <Button
+                  id="btn-add-credit-uc"
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleAddAllocationRow}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Adicionar UC Beneficiária
+                </Button>
+              </CardContent>
+            )}
+          </Card>
+
+          {/* Anexo Fotográfico do Padrão de Entrada */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Camera className="h-4 w-4 text-[#F59E0B]" />
+                Anexo Fotográfico do Memorial Descritivo (Opcional)
+              </CardTitle>
+              <CardDescription>
+                As fotos enviadas são inseridas automaticamente na Página 4 do Memorial Descritivo
+                PDF.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {/* Foto 01: Padrão de Entrada */}
+                <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#0F172A]">
+                      Foto 01 · Padrão de Entrada
+                    </span>
+                    {entrancePhotoUrl && <Badge variant="emerald">Anexada</Badge>}
+                  </div>
+                  {entrancePhotoUrl ? (
+                    <div className="overflow-hidden rounded-lg border border-[#E2E8F0] bg-white p-1.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={resolveAssetUrl(entrancePhotoUrl) || ""}
+                        alt="Foto do Padrão de Entrada"
+                        className="h-32 w-full object-contain rounded"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex h-28 flex-col items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-xs text-[#64748B]">
+                      <Camera className="mb-1.5 h-6 w-6 text-[#94A3B8]" />
+                      <span>Caixa de medição / fachada</span>
+                    </div>
+                  )}
+                  <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] hover:border-[#F59E0B] transition-colors">
+                    {uploadingPhoto === "entrance_photo" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F59E0B]" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5 text-[#F59E0B]" />
+                    )}
+                    {entrancePhotoUrl ? "Substituir Foto" : "Enviar Foto (JPG/PNG)"}
+                    <input
+                      id="input-photo-entrance"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(e) => handlePhotoUpload("entrance_photo", e.target.files?.[0])}
+                    />
+                  </label>
+                </div>
+
+                {/* Foto 02: Disjuntor Geral */}
+                <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#0F172A]">
+                      Foto 02 · Disjuntor Geral ({calc.entrance_breaker_a}A)
+                    </span>
+                    {breakerPhotoUrl && <Badge variant="emerald">Anexada</Badge>}
+                  </div>
+                  {breakerPhotoUrl ? (
+                    <div className="overflow-hidden rounded-lg border border-[#E2E8F0] bg-white p-1.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={resolveAssetUrl(breakerPhotoUrl) || ""}
+                        alt="Foto do Disjuntor Geral"
+                        className="h-32 w-full object-contain rounded"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex h-28 flex-col items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-xs text-[#64748B]">
+                      <Camera className="mb-1.5 h-6 w-6 text-[#94A3B8]" />
+                      <span>Detalhe da corrente nominal</span>
+                    </div>
+                  )}
+                  <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] hover:border-[#F59E0B] transition-colors">
+                    {uploadingPhoto === "breaker_photo" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F59E0B]" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5 text-[#F59E0B]" />
+                    )}
+                    {breakerPhotoUrl ? "Substituir Foto" : "Enviar Foto (JPG/PNG)"}
+                    <input
+                      id="input-photo-breaker"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(e) => handlePhotoUpload("breaker_photo", e.target.files?.[0])}
+                    />
+                  </label>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Coluna Direita (5 cols) */}
+        <div className="lg:col-span-5 space-y-6">
+          {/* Manifesto dos 8 Arquivos do Dossiê .ZIP */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Archive className="h-4 w-4 text-[#F59E0B]" />
+                Arquivos do Dossiê Padronizado ({dossier.package_files.length} itens)
+              </CardTitle>
+              <CardDescription>
+                Nomenclatura limpa pronta para upload direto nos portais das concessionárias.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {dossier.package_files.map((item) => (
+                <div
+                  key={item.filename}
+                  className="flex items-start justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="font-mono text-xs font-bold text-[#0F172A] truncate">
+                      {item.filename}
+                    </p>
+                    <p className="text-[11px] text-[#475569]">{item.title}</p>
+                    <p className="text-[10px] text-[#64748B]">{item.note}</p>
+                  </div>
+                  <Badge
+                    variant={item.file_type === "DXF" ? "navy" : "amber"}
+                    className="shrink-0 font-mono text-[10px]"
+                  >
+                    {item.file_type}
+                  </Badge>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          {/* Biblioteca Persistente de Datasheets e Certificados INMETRO */}
+          <Card id="equipment-inmetro-library-card">
+            <CardHeader className="pb-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <BookOpenCheck className="h-4 w-4 text-[#10B981]" />
+                    Biblioteca Datasheets &amp; INMETRO
+                  </CardTitle>
+                  <CardDescription>
+                    Portaria INMETRO 140/2022 · Salvo em{" "}
+                    <code className="font-mono text-[11px]">/assets/equipamentos</code> e
+                    reutilizado automaticamente.
+                  </CardDescription>
+                </div>
+                <Button
+                  id="btn-toggle-add-equipment"
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowAddEquipment((v) => !v)}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Novo
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Seleção do Módulo */}
+              <div className="space-y-1.5">
+                <Label htmlFor="select-module-doc">Módulo Fotovoltaico Vinculado</Label>
+                <Select
+                  id="select-module-doc"
+                  value={moduleDocId}
+                  onChange={(e) => setModuleDocId(e.target.value)}
+                >
+                  {moduleDocs.map((doc) => (
+                    <option key={doc.id} value={doc.id}>
+                      {doc.model_name} ({doc.power_label || doc.brand})
+                    </option>
+                  ))}
+                </Select>
+                {dossier.linked_module_doc && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+                    <span className="font-mono text-[#475569]">
+                      {dossier.linked_module_doc.inmetro_registry}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {dossier.linked_module_doc.datasheet_url && (
+                        <a
+                          href={resolveAssetUrl(dossier.linked_module_doc.datasheet_url) || "#"}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-semibold text-[#0F172A] underline hover:text-[#D97706]"
+                        >
+                          Datasheet <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                      {dossier.linked_module_doc.inmetro_url && (
+                        <a
+                          href={resolveAssetUrl(dossier.linked_module_doc.inmetro_url) || "#"}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-semibold text-[#047857] underline hover:text-[#10B981]"
+                        >
+                          Cert. INMETRO <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Seleção do Inversor */}
+              <div className="space-y-1.5">
+                <Label htmlFor="select-inverter-doc">Inversor Interativo Vinculado</Label>
+                <Select
+                  id="select-inverter-doc"
+                  value={inverterDocId}
+                  onChange={(e) => setInverterDocId(e.target.value)}
+                >
+                  {inverterDocs.map((doc) => (
+                    <option key={doc.id} value={doc.id}>
+                      {doc.model_name} ({doc.power_label || doc.brand})
+                    </option>
+                  ))}
+                </Select>
+                {dossier.linked_inverter_doc && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+                    <span className="font-mono text-[#475569]">
+                      {dossier.linked_inverter_doc.inmetro_registry}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {dossier.linked_inverter_doc.datasheet_url && (
+                        <a
+                          href={resolveAssetUrl(dossier.linked_inverter_doc.datasheet_url) || "#"}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-semibold text-[#0F172A] underline hover:text-[#D97706]"
+                        >
+                          Datasheet <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                      {dossier.linked_inverter_doc.inmetro_url && (
+                        <a
+                          href={resolveAssetUrl(dossier.linked_inverter_doc.inmetro_url) || "#"}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-semibold text-[#047857] underline hover:text-[#10B981]"
+                        >
+                          Cert. INMETRO <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Formulário de Novo Equipamento na Biblioteca */}
+              {showAddEquipment && (
+                <form
+                  onSubmit={handleCreateEquipment}
+                  className="space-y-3 rounded-xl border border-[#F59E0B]/40 bg-amber-50/40 p-3.5"
+                >
+                  <p className="text-xs font-bold text-[#0F172A]">
+                    Cadastrar Novo Módulo ou Inversor (Reutilizável)
+                  </p>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">Categoria</Label>
+                      <Select
+                        id="input-eq-category"
+                        value={newEqCategory}
+                        onChange={(e) => setNewEqCategory(e.target.value as EquipmentCategory)}
+                      >
+                        <option value="module">Módulo FV</option>
+                        <option value="inverter">Inversor</option>
+                      </Select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">Fabricante</Label>
+                      <Input
+                        id="input-eq-brand"
+                        value={newEqBrand}
+                        onChange={(e) => setNewEqBrand(e.target.value)}
+                        placeholder="Ex: WEG / Fronius"
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">Modelo Completo</Label>
+                      <Input
+                        id="input-eq-model"
+                        value={newEqModel}
+                        onChange={(e) => setNewEqModel(e.target.value)}
+                        placeholder="Ex: WEG 575W N-Type"
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">Potência</Label>
+                      <Input
+                        id="input-eq-power"
+                        value={newEqPower}
+                        onChange={(e) => setNewEqPower(e.target.value)}
+                        placeholder="Ex: 575 Wp ou 6,0 kW"
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px]">Registro INMETRO (Portaria 140/2022)</Label>
+                    <Input
+                      id="input-eq-inmetro"
+                      value={newEqInmetro}
+                      onChange={(e) => setNewEqInmetro(e.target.value)}
+                      placeholder="Ex: 008421/2024 — Portaria INMETRO 140/2022"
+                      className="h-9 font-mono text-xs"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">Datasheet (PDF)</Label>
+                      <input
+                        id="input-eq-datasheet-file"
+                        type="file"
+                        accept="application/pdf"
+                        onChange={(e) => setNewEqDatasheetFile(e.target.files?.[0] || null)}
+                        className="block w-full text-[11px] text-[#475569] file:mr-2 file:rounded file:border-0 file:bg-[#0F172A] file:px-2 file:py-1 file:text-[11px] file:font-semibold file:text-white"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">Cert. INMETRO (PDF)</Label>
+                      <input
+                        id="input-eq-inmetro-file"
+                        type="file"
+                        accept="application/pdf"
+                        onChange={(e) => setNewEqInmetroFile(e.target.files?.[0] || null)}
+                        className="block w-full text-[11px] text-[#475569] file:mr-2 file:rounded file:border-0 file:bg-[#10B981] file:px-2 file:py-1 file:text-[11px] file:font-semibold file:text-white"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2 pt-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowAddEquipment(false)}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button
+                      id="btn-submit-new-equipment"
+                      type="submit"
+                      size="sm"
+                      disabled={creatingEq}
+                    >
+                      {creatingEq ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Save className="h-3.5 w-3.5" />
+                      )}
+                      Salvar na Biblioteca
+                    </Button>
+                  </div>
+                </form>
+              )}
+
+              <p className="text-[11px] text-[#64748B]">
+                Total na biblioteca persistente:{" "}
+                <strong className="text-[#0F172A]">{moduleDocs.length} módulos</strong> e{" "}
+                <strong className="text-[#0F172A]">{inverterDocs.length} inversores</strong> prontos
+                para mesclagem automática em <code className="font-mono">05_Datasheets_e_Inmetro.pdf</code>.
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* Fundamentação Normativa */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">Fundamentação Normativa Incluída</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ul className="space-y-1.5 text-xs text-[#334155]">
+                {dossier.applicable_norms.map((norm) => (
+                  <li key={norm} className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#10B981]" />
+                    <span>{norm}</span>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,148 @@
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class CreditAllocationItem(BaseModel):
+    uc_number: str = Field(..., min_length=2, max_length=40)
+    holder_name: str = Field(..., min_length=2, max_length=160)
+    address: str = Field(default="", max_length=260)
+    percentage: float = Field(..., gt=0.0, le=100.0)
+
+
+class HomologationConfigInput(BaseModel):
+    uc_number: str = Field(default="", max_length=40)
+    consumer_class: str = Field(default="B1 — Residencial", max_length=60)
+    subgroup: str = Field(default="Grupo B — Baixa Tensão", max_length=60)
+    entrance_breaker_a: int | None = Field(default=None, ge=10, le=400)
+    dc_cable_distance_m: float = Field(default=12.0, ge=2.0, le=120.0)
+    ac_cable_distance_m: float = Field(default=15.0, ge=2.0, le=150.0)
+    min_ambient_temp_c: float = Field(default=5.0, ge=-10.0, le=25.0)
+    remote_self_consumption: bool = False
+    credit_allocations: list[CreditAllocationItem] = Field(default_factory=list)
+    entrance_photo_url: str | None = Field(default=None, max_length=500)
+    breaker_photo_url: str | None = Field(default=None, max_length=500)
+    module_doc_id: str | None = Field(default=None, max_length=36)
+    inverter_doc_id: str | None = Field(default=None, max_length=36)
+
+
+class EquipmentDocumentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    category: Literal["module", "inverter"]
+    brand: str
+    model_name: str
+    power_label: str
+    inmetro_registry: str
+    datasheet_filename: str | None
+    datasheet_url: str | None
+    inmetro_filename: str | None
+    inmetro_url: str | None
+    created_at: datetime
+
+
+class ComplianceCheckItem(BaseModel):
+    code: str
+    title: str
+    status: Literal["ok", "warning", "error"]
+    detail: str
+    recommendation: str | None = None
+
+
+class EngineeringCalculationSummary(BaseModel):
+    # Padrão de entrada e potência disponibilizada
+    nominal_voltage_v: int
+    voltage_label: str
+    entrance_breaker_a: int
+    available_power_kw: float
+    inverter_power_kw: float
+    power_within_limit: bool
+    recommended_min_breaker_a: int
+
+    # Arranjo FV e correção térmica Voc_max (NBR 16690)
+    module_model: str
+    module_power_wp: int
+    module_count: int
+    system_power_kwp: float
+    module_voc_stc_v: float
+    module_vmpp_stc_v: float
+    module_isc_stc_a: float
+    module_imp_stc_a: float
+    beta_voc_pct_c: float
+    min_ambient_temp_c: float
+    max_modules_in_series: int
+    voc_max_corrected_v: float
+    inverter_max_dc_v: int
+    voc_within_limit: bool
+    dc_design_current_a: float
+
+    # Condutores CC (Ampacidade + Queda de Tensão)
+    dc_cable_section_mm2: float
+    dc_cable_distance_m: float
+    dc_ampacity_corrected_a: float
+    dc_voltage_drop_v: float
+    dc_voltage_drop_pct: float
+    dc_formula_text: str
+
+    # Condutores CA (Ampacidade + Queda de Tensão)
+    ac_cable_section_mm2: float
+    ac_cable_distance_m: float
+    ac_nominal_current_a: float
+    ac_design_current_a: float
+    ac_breaker_rating_a: int
+    ac_breaker_specification: str
+    ac_ampacity_base_a: float
+    ac_correction_factor: float
+    ac_ampacity_corrected_a: float
+    ac_voltage_drop_v: float
+    ac_voltage_drop_pct: float
+    ac_formula_text: str
+
+    # Proteções e geração
+    dps_specification: str
+    grounding_specification: str
+    hsp_annual_avg: float
+    detected_location: str
+    annual_generation_kwh: float
+    avg_monthly_generation_kwh: float
+
+
+class DossierPackageFileItem(BaseModel):
+    filename: str
+    title: str
+    file_type: Literal["PDF", "DXF"]
+    status: Literal["ready", "warning"]
+    note: str
+
+
+class HomologationDossierResponse(BaseModel):
+    project_id: str
+    project_code: str
+    utility_company: str
+    utility_display_name: str
+    norm_code: str
+    uc_number: str
+    consumer_class: str
+    subgroup: str
+    latitude: str
+    longitude: str
+    remote_self_consumption: bool
+    credit_allocations: list[CreditAllocationItem]
+    credit_allocation_sum_pct: float
+    entrance_photo_url: str | None
+    breaker_photo_url: str | None
+
+    linked_module_doc: EquipmentDocumentResponse | None
+    linked_inverter_doc: EquipmentDocumentResponse | None
+
+    calculations: EngineeringCalculationSummary
+    checklist: list[ComplianceCheckItem]
+    checklist_passed: int
+    checklist_total: int
+    has_blocking_errors: bool
+    package_files: list[DossierPackageFileItem]
+    applicable_norms: list[str]

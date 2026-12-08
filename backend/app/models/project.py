@@ -1,0 +1,74 @@
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+from typing import Any
+
+from sqlalchemy import DateTime, Float, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.core.database import Base
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Project(Base):
+    """Projeto fotovoltaico criado pelo integrador a partir da fatura do cliente."""
+
+    __tablename__ = "projects"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    technical_profile_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("technical_profiles.id", ondelete="SET NULL"), nullable=True
+    )
+
+    code: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="dimensionado", index=True)
+
+    # Dados do Cliente e da Unidade Consumidora
+    client_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    client_document: Mapped[str] = mapped_column(String(24), nullable=False, default="")
+    installation_address: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    utility_company: Mapped[str] = mapped_column(String(60), nullable=False, index=True)
+    connection_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    tariff_brl_kwh: Mapped[float] = mapped_column(Float, nullable=False, default=0.92)
+
+    # Histórico de Consumo (12 meses)
+    consumption_history: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    average_consumption_kwh: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+
+    # Parâmetros e Resultados do Dimensionamento Rápido
+    module_power_wp: Mapped[int] = mapped_column(Integer, nullable=False, default=555)
+    system_power_kwp: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    module_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    inverter_model: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    inverter_power_kw: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    breaker_rating_a: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    ac_cable_section_mm2: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    dc_cable_section_mm2: Mapped[float] = mapped_column(Float, nullable=False, default=6.0)
+
+    # Indicadores Energéticos e Financeiros
+    estimated_monthly_generation_kwh: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    estimated_monthly_savings_brl: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    estimated_annual_savings_brl: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    sizing_details: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    proposal_config: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    art_config: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    homologation_config: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )
+
+    technical_profile = relationship("TechnicalProfile", back_populates="projects")
+    attachments = relationship(
+        "ProjectAttachment",
+        back_populates="project",
+        cascade="all, delete-orphan",
+        order_by="ProjectAttachment.created_at",
+    )

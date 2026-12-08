@@ -1,0 +1,15 @@
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+from app.api.v1 import art, cad, extraction, homologation, profile, projects, proposals, sizing
+
+api_router = APIRouter()
+api_router.include_router(profile.router)
+api_router.include_router(extraction.router)
+api_router.include_router(sizing.router)
+api_router.include_router(projects.router)
+api_router.include_router(proposals.router)
+api_router.include_router(art.router)
+api_router.include_router(cad.router)
+api_router.include_router(homologation.router)

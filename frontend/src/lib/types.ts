@@ -1,0 +1,641 @@
+export const UTILITY_COMPANIES = [
+  "CPFL",
+  "Enel",
+  "Cemig",
+  "Energisa",
+  "Neoenergia",
+  "Copel",
+  "Celesc",
+  "Equatorial",
+] as const;
+
+export type UtilityCompany = (typeof UTILITY_COMPANIES)[number];
+
+export const CONNECTION_TYPES = ["Monofásico", "Bifásico", "Trifásico"] as const;
+export type ConnectionType = (typeof CONNECTION_TYPES)[number];
+
+export const PROFESSIONAL_TITLES = [
+  "Engenheiro Eletricista",
+  "Técnico em Eletrotécnica",
+  "Engenheiro de Energia",
+  "Engenheiro de Controle e Automação",
+] as const;
+
+export const MODULE_POWER_OPTIONS = [550, 555, 585, 610] as const;
+
+export interface TechnicalProfile {
+  id: string;
+  company_name: string;
+  cnpj: string;
+  logo_url: string | null;
+  phone: string;
+  address: string;
+  engineer_name: string;
+  professional_title: string;
+  registration_number: string;
+  rnp: string;
+  signature_url: string | null;
+  is_complete: boolean;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface TechnicalProfileInput {
+  company_name: string;
+  cnpj: string;
+  logo_url: string | null;
+  phone: string;
+  address: string;
+  engineer_name: string;
+  professional_title: string;
+  registration_number: string;
+  rnp: string;
+  signature_url: string | null;
+}
+
+export interface AssetUploadResponse {
+  asset_type: "logo" | "signature";
+  file_url: string;
+  original_filename: string;
+  content_type: string;
+  file_size: number;
+  has_transparency: boolean | null;
+  warning: string | null;
+}
+
+export interface MonthlyConsumptionItem {
+  month: string;
+  kwh: number;
+}
+
+export interface UploadedFileRef {
+  category: "invoice" | "complementary";
+  original_filename: string;
+  stored_filename: string;
+  content_type: string;
+  file_size: number;
+  file_url: string;
+}
+
+export interface QuickSizingRequest {
+  utility_company: UtilityCompany;
+  connection_type: ConnectionType;
+  tariff_brl_kwh: number;
+  consumption_history: MonthlyConsumptionItem[];
+  average_consumption_kwh?: number;
+  module_power_wp: number;
+  performance_ratio?: number;
+  cable_distance_m?: number;
+}
+
+export interface QuickSizingResponse {
+  utility_company: string;
+  connection_type: string;
+  nominal_voltage_v: number;
+  hsp_kwh_m2_day: number;
+  performance_ratio: number;
+  availability_cost_kwh: number;
+  average_consumption_kwh: number;
+  compensable_consumption_kwh: number;
+  system_power_kwp: number;
+  module_power_wp: number;
+  module_model: string;
+  module_count: number;
+  estimated_roof_area_m2: number;
+  estimated_monthly_generation_kwh: number;
+  estimated_annual_generation_kwh: number;
+  energy_offset_percent: number;
+  inverter_model: string;
+  inverter_brand: string;
+  inverter_power_kw: number;
+  inverter_phase: string;
+  inverter_mppt_count: number;
+  fdi_percent: number;
+  string_configuration: string;
+  nominal_ac_current_a: number;
+  design_ac_current_a: number;
+  breaker_rating_a: number;
+  breaker_poles: string;
+  breaker_specification: string;
+  ac_cable_section_mm2: number;
+  ac_cable_specification: string;
+  voltage_drop_percent: number;
+  dc_cable_section_mm2: number;
+  dc_cable_specification: string;
+  dps_specification: string;
+  tariff_brl_kwh: number;
+  estimated_monthly_savings_brl: number;
+  estimated_annual_savings_brl: number;
+  estimated_25y_savings_brl: number;
+  estimated_capex_brl: number;
+  estimated_payback_years: number;
+  co2_avoided_kg_year: number;
+  engineering_notes: string[];
+}
+
+export interface ExtractedInvoiceData {
+  client_name: string;
+  client_document: string;
+  installation_address: string;
+  utility_company: UtilityCompany;
+  connection_type: ConnectionType;
+  tariff_brl_kwh: number;
+  consumption_history: MonthlyConsumptionItem[];
+  average_consumption_kwh: number;
+}
+
+export interface InvoiceExtractionResponse {
+  extraction_status: "success" | "partial" | "fallback";
+  extraction_method: "pdf_text" | "ocr_tesseract" | "ai_vision" | "manual_fallback";
+  confidence_score: number;
+  warnings: string[];
+  raw_text_preview?: string | null;
+  attachment: UploadedFileRef;
+  extracted: ExtractedInvoiceData;
+  quick_sizing: QuickSizingResponse;
+}
+
+export interface ProjectAttachment {
+  id: string;
+  category: string;
+  original_filename: string;
+  stored_filename: string;
+  content_type: string;
+  file_size: number;
+  file_url: string;
+  created_at: string;
+}
+
+export interface Project {
+  id: string;
+  code: string;
+  status: string;
+  technical_profile_id: string | null;
+  client_name: string;
+  client_document: string;
+  installation_address: string;
+  utility_company: UtilityCompany;
+  connection_type: ConnectionType;
+  tariff_brl_kwh: number;
+  consumption_history: MonthlyConsumptionItem[];
+  average_consumption_kwh: number;
+  module_power_wp: number;
+  system_power_kwp: number;
+  module_count: number;
+  inverter_model: string;
+  inverter_power_kw: number;
+  breaker_rating_a: number;
+  ac_cable_section_mm2: number;
+  dc_cable_section_mm2: number;
+  estimated_monthly_generation_kwh: number;
+  estimated_monthly_savings_brl: number;
+  estimated_annual_savings_brl: number;
+  sizing_details: QuickSizingResponse;
+  notes: string | null;
+  attachments: ProjectAttachment[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectCreateInput {
+  client_name: string;
+  client_document: string;
+  installation_address: string;
+  utility_company: UtilityCompany;
+  connection_type: ConnectionType;
+  tariff_brl_kwh: number;
+  consumption_history: MonthlyConsumptionItem[];
+  module_power_wp: number;
+  notes?: string;
+  attachments: UploadedFileRef[];
+}
+
+export interface DashboardSummary {
+  total_projects: number;
+  total_power_kwp: number;
+  total_modules: number;
+  total_monthly_savings_brl: number;
+  total_annual_savings_brl: number;
+  average_system_kwp: number;
+  profile_complete: boolean;
+  profile_company_name: string | null;
+  profile_engineer_name: string | null;
+  recent_projects: Project[];
+}
+
+export interface ProposalConfigInput {
+  base_cost_brl?: number;
+  margin_percent?: number;
+  final_price_brl?: number;
+  cash_discount_percent?: number;
+  validity_days?: number;
+  cip_monthly_brl?: number;
+  energy_inflation_annual_pct?: number;
+  discount_rate_annual_pct?: number;
+  simultaneity_pct?: number;
+  system_losses_pct?: number;
+  financing_monthly_rate_pct?: number;
+  proposal_title?: string;
+  commercial_notes?: string;
+}
+
+export interface MonthlyEnergyComparison {
+  month: string;
+  consumption_kwh: number;
+  generation_kwh: number;
+  bill_without_solar_brl: number;
+  bill_with_solar_brl: number;
+  monthly_savings_brl: number;
+}
+
+export interface CashFlowYearRow {
+  year_index: number;
+  calendar_year: number;
+  fio_b_transition_pct: number;
+  generation_kwh: number;
+  tariff_brl_kwh: number;
+  annual_savings_brl: number;
+  om_cost_brl: number;
+  net_cash_flow_brl: number;
+  cumulative_simple_brl: number;
+  cumulative_discounted_brl: number;
+}
+
+export interface FinancingOption {
+  months: number;
+  monthly_rate_pct: number;
+  installment_brl: number;
+  total_paid_brl: number;
+  monthly_net_delta_brl: number;
+}
+
+export interface EquipmentScopeItem {
+  category: string;
+  brand: string;
+  model: string;
+  quantity: string;
+  warranty: string;
+}
+
+export interface ProposalAnalysis {
+  project_id: string;
+  project_code: string;
+  proposal_title: string;
+  generated_at_br: string;
+  valid_until_br: string;
+  detected_location: string;
+  detected_state: string;
+  hsp_annual_avg: number;
+  system_losses_pct: number;
+  performance_ratio: number;
+  base_cost_brl: number;
+  margin_percent: number;
+  final_price_brl: number;
+  price_per_wp_brl: number;
+  cash_discount_percent: number;
+  cash_price_brl: number;
+  validity_days: number;
+  base_year: number;
+  fio_b_share_pct: number;
+  fio_b_year1_transition_pct: number;
+  simultaneity_pct: number;
+  availability_cost_kwh: number;
+  cip_monthly_brl: number;
+  energy_inflation_annual_pct: number;
+  discount_rate_annual_pct: number;
+  avg_monthly_consumption_kwh: number;
+  avg_monthly_generation_kwh: number;
+  annual_generation_year1_kwh: number;
+  avg_bill_without_solar_brl: number;
+  avg_bill_with_solar_brl: number;
+  bill_reduction_pct: number;
+  avg_monthly_savings_brl: number;
+  annual_savings_year1_brl: number;
+  total_25y_savings_brl: number;
+  net_profit_25y_brl: number;
+  simple_payback_years: number;
+  simple_payback_label: string;
+  discounted_payback_years: number | null;
+  discounted_payback_label: string;
+  irr_annual_pct: number;
+  npv_brl: number;
+  co2_avoided_25y_tons: number;
+  trees_equivalent_25y: number;
+  monthly_comparison: MonthlyEnergyComparison[];
+  cash_flow_25y: CashFlowYearRow[];
+  equipment_scope: EquipmentScopeItem[];
+  financing_options: FinancingOption[];
+  commercial_notes: string;
+}
+
+export type ArtDocumentType = "ART" | "TRT";
+export type ArtServicePresetKey =
+  | "projeto_execucao"
+  | "somente_projeto"
+  | "somente_execucao"
+  | "projeto_execucao_laudo";
+export type ArtVoltageOption = "127V/220V" | "220V/380V";
+export type ArtSignatureMode = "digitalized" | "icp_brasil";
+
+export interface ArtConfigInput {
+  document_type?: ArtDocumentType;
+  council_name?: string;
+  protocol_number?: string;
+  service_preset?: ArtServicePresetKey;
+  voltage_level?: ArtVoltageOption;
+  contract_value_brl?: number;
+  start_date?: string;
+  expected_end_date?: string;
+  latitude?: string;
+  longitude?: string;
+  signature_mode?: ArtSignatureMode;
+  technical_observations?: string;
+}
+
+export interface ArtServicePresetInfo {
+  key: ArtServicePresetKey;
+  short_label: string;
+  full_title: string;
+  activities: string[];
+  tos_reference: string;
+}
+
+export interface ArtResponsibleParty {
+  engineer_name: string;
+  professional_title: string;
+  registration_number: string;
+  rnp: string;
+  company_name: string;
+  company_cnpj: string;
+  company_phone: string;
+  company_address: string;
+  has_logo: boolean;
+  has_signature: boolean;
+  signature_url: string | null;
+  profile_complete: boolean;
+}
+
+export interface ArtClientSite {
+  client_name: string;
+  client_document: string;
+  installation_address: string;
+  detected_location: string;
+  detected_state: string;
+  utility_company: string;
+  latitude: string;
+  longitude: string;
+  coordinates_source: "manual" | "estimada_cidade";
+}
+
+export interface ArtTechnicalQuantification {
+  service_preset: ArtServicePresetKey;
+  service_title: string;
+  activities: string[];
+  tos_reference: string;
+  system_power_kwp: number;
+  inverter_power_kw: number;
+  module_count: number;
+  module_power_wp: number;
+  module_model: string;
+  inverter_model: string;
+  voltage_level: ArtVoltageOption;
+  connection_type: string;
+  breaker_specification: string;
+  ac_cable_specification: string;
+  dc_cable_specification: string;
+}
+
+export interface ArtDraft {
+  project_id: string;
+  project_code: string;
+  document_type: ArtDocumentType;
+  document_full_name: string;
+  council_name: string;
+  protocol_number: string;
+  contract_value_brl: number;
+  start_date: string;
+  expected_end_date: string;
+  signature_mode: ArtSignatureMode;
+  generated_at_br: string;
+  responsible: ArtResponsibleParty;
+  client_site: ArtClientSite;
+  quantification: ArtTechnicalQuantification;
+  technical_observations: string;
+  available_presets: ArtServicePresetInfo[];
+  structured_text: string;
+  structured_json: Record<string, unknown>;
+}
+
+export type UnifilarMode = "simplified" | "complete";
+export type SheetFormat = "A3" | "A4";
+
+export interface UnifilarRequest {
+  mode?: UnifilarMode;
+  sheet_format?: SheetFormat;
+  utility_override?: UtilityCompany | null;
+  include_string_box?: boolean;
+  force_visible_ac_disconnect?: boolean | null;
+}
+
+export interface UnifilarStringDetail {
+  string_index: number;
+  mppt_index: number;
+  modules_in_series: number;
+  estimated_vmpp_v: number;
+  estimated_voc_v: number;
+  estimated_imp_a: number;
+  dc_cable_spec: string;
+  fuse_spec: string;
+}
+
+export interface UnifilarLayerInfo {
+  name: string;
+  color_hex: string;
+  aci_color: number;
+  description: string;
+}
+
+export interface UnifilarTitleBlockData {
+  stamp_header: string;
+  stamp_layout: string;
+  company_name: string;
+  company_cnpj: string;
+  engineer_name: string;
+  professional_title: string;
+  registration_number: string;
+  rnp: string;
+  client_name: string;
+  client_document: string;
+  installation_address: string;
+  system_power_label: string;
+  utility_label: string;
+  norm_code: string;
+  scale_label: string;
+  sheet_format: SheetFormat;
+  board_number: string;
+  project_code: string;
+  issue_date_br: string;
+}
+
+export interface UnifilarPreview {
+  project_id: string;
+  project_code: string;
+  mode: UnifilarMode;
+  mode_label: string;
+  sheet_format: SheetFormat;
+  dxf_version: string;
+  utility_company: string;
+  utility_display_name: string;
+  norm_code: string;
+  requires_visible_ac_disconnect: boolean;
+  warning_plaque_text: string;
+  mandatory_notes: string[];
+  strings: UnifilarStringDetail[];
+  layers: UnifilarLayerInfo[];
+  title_block: UnifilarTitleBlockData;
+  svg_preview: string;
+  dxf_entity_count: number;
+  dxf_filename: string;
+}
+
+export type EquipmentCategory = "module" | "inverter";
+export type ComplianceStatus = "ok" | "warning" | "error";
+export type HomologationDocumentKey =
+  | "memorial"
+  | "access_form"
+  | "procuracao"
+  | "plaque"
+  | "datasheets";
+
+export interface CreditAllocationItem {
+  uc_number: string;
+  holder_name: string;
+  address: string;
+  percentage: number;
+}
+
+export interface HomologationConfigInput {
+  uc_number: string;
+  consumer_class: string;
+  subgroup: string;
+  entrance_breaker_a?: number | null;
+  dc_cable_distance_m: number;
+  ac_cable_distance_m: number;
+  min_ambient_temp_c: number;
+  remote_self_consumption: boolean;
+  credit_allocations: CreditAllocationItem[];
+  entrance_photo_url?: string | null;
+  breaker_photo_url?: string | null;
+  module_doc_id?: string | null;
+  inverter_doc_id?: string | null;
+}
+
+export interface EquipmentDocument {
+  id: string;
+  category: EquipmentCategory;
+  brand: string;
+  model_name: string;
+  power_label: string;
+  inmetro_registry: string;
+  datasheet_filename: string | null;
+  datasheet_url: string | null;
+  inmetro_filename: string | null;
+  inmetro_url: string | null;
+  created_at: string;
+}
+
+export interface ComplianceCheckItem {
+  code: string;
+  title: string;
+  status: ComplianceStatus;
+  detail: string;
+  recommendation: string | null;
+}
+
+export interface EngineeringCalculationSummary {
+  nominal_voltage_v: number;
+  voltage_label: string;
+  entrance_breaker_a: number;
+  available_power_kw: number;
+  inverter_power_kw: number;
+  power_within_limit: boolean;
+  recommended_min_breaker_a: number;
+
+  module_model: string;
+  module_power_wp: number;
+  module_count: number;
+  system_power_kwp: number;
+  module_voc_stc_v: number;
+  module_vmpp_stc_v: number;
+  module_isc_stc_a: number;
+  module_imp_stc_a: number;
+  beta_voc_pct_c: number;
+  min_ambient_temp_c: number;
+  max_modules_in_series: number;
+  voc_max_corrected_v: number;
+  inverter_max_dc_v: number;
+  voc_within_limit: boolean;
+  dc_design_current_a: number;
+
+  dc_cable_section_mm2: number;
+  dc_cable_distance_m: number;
+  dc_ampacity_corrected_a: number;
+  dc_voltage_drop_v: number;
+  dc_voltage_drop_pct: number;
+  dc_formula_text: string;
+
+  ac_cable_section_mm2: number;
+  ac_cable_distance_m: number;
+  ac_nominal_current_a: number;
+  ac_design_current_a: number;
+  ac_breaker_rating_a: number;
+  ac_breaker_specification: string;
+  ac_ampacity_base_a: number;
+  ac_correction_factor: number;
+  ac_ampacity_corrected_a: number;
+  ac_voltage_drop_v: number;
+  ac_voltage_drop_pct: number;
+  ac_formula_text: string;
+
+  dps_specification: string;
+  grounding_specification: string;
+  hsp_annual_avg: number;
+  detected_location: string;
+  annual_generation_kwh: number;
+  avg_monthly_generation_kwh: number;
+}
+
+export interface DossierPackageFileItem {
+  filename: string;
+  title: string;
+  file_type: "PDF" | "DXF";
+  status: "ready" | "warning";
+  note: string;
+}
+
+export interface HomologationDossier {
+  project_id: string;
+  project_code: string;
+  utility_company: string;
+  utility_display_name: string;
+  norm_code: string;
+  uc_number: string;
+  consumer_class: string;
+  subgroup: string;
+  latitude: string;
+  longitude: string;
+  remote_self_consumption: boolean;
+  credit_allocations: CreditAllocationItem[];
+  credit_allocation_sum_pct: number;
+  entrance_photo_url: string | null;
+  breaker_photo_url: string | null;
+  linked_module_doc: EquipmentDocument | null;
+  linked_inverter_doc: EquipmentDocument | null;
+  calculations: EngineeringCalculationSummary;
+  checklist: ComplianceCheckItem[];
+  checklist_passed: number;
+  checklist_total: number;
+  has_blocking_errors: boolean;
+  package_files: DossierPackageFileItem[];
+  applicable_norms: string[];
+}

@@ -1,0 +1,1022 @@
+from __future__ import annotations
+
+import io
+import math
+import textwrap
+from datetime import datetime, timezone
+
+import ezdxf
+from ezdxf.addons.drawing import Frontend, RenderContext
+from ezdxf.addons.drawing.config import BackgroundPolicy, ColorPolicy, Configuration
+from ezdxf.addons.drawing.layout import Margins, Page, Units
+from ezdxf.addons.drawing.svg import SVGBackend
+from ezdxf.enums import TextEntityAlignment
+
+from app.models.project import Project
+from app.models.technical_profile import TechnicalProfile
+from app.schemas.cad import (
+    UnifilarLayerInfo,
+    UnifilarPreviewResponse,
+    UnifilarRequest,
+    UnifilarStringDetail,
+    UnifilarTitleBlockData,
+)
+from app.services.concessionarias_rules import ConcessionariaCadRule, get_concessionaria_rule
+from app.services.pdf_service import _fmt_num
+
+# Definição oficial dos 7 layers CAD exigidos
+CAD_LAYERS: list[tuple[str, int, tuple[int, int, int], int, str, str]] = [
+    ("0-BORDA", 7, (15, 23, 42), 50, "CONTINUOUS", "Margem ABNT, borda da folha e grade de referência"),
+    ("1-CARIMBO", 7, (15, 23, 42), 35, "CONTINUOUS", "Carimbo / selo técnico e quadro de notas obrigatórias"),
+    ("2-CABOS-CC", 1, (220, 38, 38), 35, "CONTINUOUS", "Condutores e barramentos de Corrente Contínua (CC)"),
+    ("3-CABOS-CA", 5, (37, 99, 235), 35, "CONTINUOUS", "Condutores de Corrente Alternada (CA) e aterramento PE"),
+    ("4-EQUIPAMENTOS", 4, (15, 23, 42), 40, "CONTINUOUS", "Módulos FV, Inversor, QGBT, Medidor Bidirecional e Rede"),
+    ("5-PROTECOES", 30, (217, 119, 6), 35, "CONTINUOUS", "Disjuntores, DPS Classe II CC/CA, String Box e Seccionadoras"),
+    ("6-TEXTOS", 7, (30, 41, 59), 18, "CONTINUOUS", "Textos técnicos, especificações, strings e notas normativas"),
+]
+
+SHEET_DIMENSIONS_MM: dict[str, tuple[float, float]] = {
+    "A3": (420.0, 297.0),
+    "A4": (297.0, 210.0),
+}
+
+
+def _rgb_to_hex(rgb: tuple[int, int, int]) -> str:
+    return f"#{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}"
+
+
+def _compute_strings(project: Project) -> list[UnifilarStringDetail]:
+    """Divide os módulos deterministicamente em strings por MPPT respeitando limites CC."""
+    sizing = project.sizing_details or {}
+    mppt_count = max(1, int(sizing.get("inverter_mppt_count") or 2))
+    is_three_phase = "Trifásico" in str(sizing.get("inverter_phase") or project.connection_type)
+    max_per_string = 18 if is_three_phase else 11
+
+    total_modules = max(2, int(project.module_count or 10))
+    strings_count = max(1, math.ceil(total_modules / max_per_string))
+    if strings_count < mppt_count and total_modules >= mppt_count * 4:
+        strings_count = mppt_count
+
+    # Limita visualização gráfica limpa a no máximo 4 strings agrupadas (mantendo soma exata dos módulos)
+    if strings_count > 4:
+        strings_count = 4
+
+    base = total_modules // strings_count
+    rem = total_modules % strings_count
+
+    vmpp_mod = 42.1 if project.module_power_wp >= 555 else 41.5
+    voc_mod = round(vmpp_mod * 1.19, 1)
+    imp_mod = round(project.module_power_wp / vmpp_mod, 2)
+    dc_mm2 = project.dc_cable_section_mm2 or 6.0
+    needs_fuse = strings_count > mppt_count
+
+    details: list[UnifilarStringDetail] = []
+    for idx in range(strings_count):
+        mods = base + (1 if idx < rem else 0)
+        mppt = (idx % mppt_count) + 1
+        details.append(
+            UnifilarStringDetail(
+                string_index=idx + 1,
+                mppt_index=mppt,
+                modules_in_series=mods,
+                estimated_vmpp_v=round(mods * vmpp_mod, 1),
+                estimated_voc_v=round(mods * voc_mod, 1),
+                estimated_imp_a=imp_mod,
+                dc_cable_spec=f"2x(1x{dc_mm2:g}mm²) Solar 1,8kV CC",
+                fuse_spec="Fusível gPV 20A/1000V" if needs_fuse else "Proteção integrada MPPT (1 string/MPPT)",
+            )
+        )
+    return details
+
+
+def _conduit_diameter_mm(ac_cable_mm2: float, is_three_phase: bool) -> int:
+    conductors = 5 if is_three_phase else 3
+    if ac_cable_mm2 <= 4.0:
+        return 20 if conductors <= 3 else 25
+    if ac_cable_mm2 <= 10.0:
+        return 25 if conductors <= 3 else 32
+    if ac_cable_mm2 <= 25.0:
+        return 32 if conductors <= 3 else 40
+    return 50
+
+
+def _build_title_block_data(
+    project: Project,
+    profile: TechnicalProfile | None,
+    rule: ConcessionariaCadRule,
+    req: UnifilarRequest,
+) -> UnifilarTitleBlockData:
+    sizing = project.sizing_details or {}
+    nominal_v = int(sizing.get("nominal_voltage_v") or 220)
+    voltage_label = "220/380V" if nominal_v >= 380 else "127/220V"
+    now = datetime.now(timezone.utc)
+
+    return UnifilarTitleBlockData(
+        stamp_header=rule.stamp_header,
+        stamp_layout=rule.stamp_layout,
+        company_name=(profile.company_name if profile and profile.company_name else "AutoSolar IA Engenharia"),
+        company_cnpj=(profile.cnpj if profile and profile.cnpj else "CNPJ não informado"),
+        engineer_name=(profile.engineer_name if profile and profile.engineer_name else "Responsável Técnico"),
+        professional_title=(profile.professional_title if profile and profile.professional_title else "Engenheiro Eletricista"),
+        registration_number=(profile.registration_number if profile and profile.registration_number else "CREA / CFT"),
+        rnp=(profile.rnp if profile and profile.rnp else ""),
+        client_name=project.client_name,
+        client_document=project.client_document or "Não informado",
+        installation_address=project.installation_address,
+        system_power_label=f"{_fmt_num(project.system_power_kwp, 2)} kWp (CC) / {_fmt_num(project.inverter_power_kw, 2)} kW (CA)",
+        utility_label=f"{rule.utility_key} · {project.connection_type} · {voltage_label}",
+        norm_code=rule.norm_code,
+        scale_label="S/ ESCALA",
+        sheet_format=req.sheet_format,
+        board_number="01/01",
+        project_code=project.code,
+        issue_date_br=now.strftime("%d/%m/%Y"),
+    )
+
+
+class _CadDrawer:
+    """Auxiliar paramétrico de desenho vetorial em coordenadas A3 (420x297 mm) escaláveis para A4."""
+
+    def __init__(self, doc: ezdxf.document.Drawing, scale: float = 1.0):
+        self.doc = doc
+        self.msp = doc.modelspace()
+        self.s = scale
+
+    def pt(self, x: float, y: float) -> tuple[float, float]:
+        return (round(x * self.s, 3), round(y * self.s, 3))
+
+    def line(
+        self,
+        x1: float,
+        y1: float,
+        x2: float,
+        y2: float,
+        layer: str,
+        linetype: str | None = None,
+        color_rgb: tuple[int, int, int] | None = None,
+    ) -> None:
+        dxfattribs: dict[str, object] = {"layer": layer}
+        if linetype:
+            dxfattribs["linetype"] = linetype
+        entity = self.msp.add_line(self.pt(x1, y1), self.pt(x2, y2), dxfattribs=dxfattribs)
+        if color_rgb:
+            entity.rgb = color_rgb
+
+    def rect(
+        self,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        layer: str,
+        linetype: str | None = None,
+        color_rgb: tuple[int, int, int] | None = None,
+    ) -> None:
+        pts = [
+            self.pt(x, y),
+            self.pt(x + w, y),
+            self.pt(x + w, y + h),
+            self.pt(x, y + h),
+            self.pt(x, y),
+        ]
+        dxfattribs: dict[str, object] = {"layer": layer}
+        if linetype:
+            dxfattribs["linetype"] = linetype
+        entity = self.msp.add_lwpolyline(pts, dxfattribs=dxfattribs)
+        if color_rgb:
+            entity.rgb = color_rgb
+
+    def circle(self, cx: float, cy: float, r: float, layer: str, color_rgb: tuple[int, int, int] | None = None) -> None:
+        entity = self.msp.add_circle(self.pt(cx, cy), round(r * self.s, 3), dxfattribs={"layer": layer})
+        if color_rgb:
+            entity.rgb = color_rgb
+
+    def text(
+        self,
+        content: str,
+        x: float,
+        y: float,
+        height: float = 2.6,
+        layer: str = "6-TEXTOS",
+        align: TextEntityAlignment = TextEntityAlignment.MIDDLE_CENTER,
+        color_rgb: tuple[int, int, int] | None = None,
+    ) -> None:
+        entity = self.msp.add_text(
+            content,
+            dxfattribs={
+                "layer": layer,
+                "height": round(height * self.s, 3),
+                "style": "AUTOSOLAR",
+            },
+        )
+        entity.set_placement(self.pt(x, y), align=align)
+        if color_rgb:
+            entity.rgb = color_rgb
+
+    def multiline_text(
+        self,
+        lines: list[str],
+        x: float,
+        y_top: float,
+        height: float = 2.2,
+        line_gap: float = 3.4,
+        layer: str = "6-TEXTOS",
+        align: TextEntityAlignment = TextEntityAlignment.MIDDLE_LEFT,
+        color_rgb: tuple[int, int, int] | None = None,
+    ) -> None:
+        for i, ln in enumerate(lines):
+            self.text(ln, x, y_top - i * line_gap, height=height, layer=layer, align=align, color_rgb=color_rgb)
+
+    # ===== SÍMBOLOS ELÉTRICOS NORMATIVOS (IEC 60617 / ABNT NBR 5444 / NBR 16690) =====
+
+    def draw_pv_symbol(self, cx: float, cy: float, w: float = 22.0, h: float = 18.0) -> None:
+        x0, y0 = cx - w / 2, cy - h / 2
+        self.rect(x0, y0, w, h, layer="4-EQUIPAMENTOS")
+        # Grade de células fotovoltaicas
+        self.line(x0 + w * 0.33, y0, x0 + w * 0.33, y0 + h, layer="4-EQUIPAMENTOS")
+        self.line(x0 + w * 0.66, y0, x0 + w * 0.66, y0 + h, layer="4-EQUIPAMENTOS")
+        self.line(x0, y0 + h * 0.5, x0 + w, y0 + h * 0.5, layer="4-EQUIPAMENTOS")
+        # Setas de radiação solar incidentes no canto superior esquerdo
+        self.line(x0 - 4.5, y0 + h + 4.0, x0 + 1.5, y0 + h + 0.5, layer="5-PROTECOES")
+        self.line(x0 - 1.5, y0 + h + 5.5, x0 + 4.5, y0 + h + 2.0, layer="5-PROTECOES")
+        # Polaridades CC
+        self.text("+", x0 + w + 2.2, cy + 3.5, height=2.4, layer="2-CABOS-CC", color_rgb=(220, 38, 38))
+        self.text("-", x0 + w + 2.2, cy - 3.5, height=2.6, layer="2-CABOS-CC", color_rgb=(220, 38, 38))
+
+    def draw_inverter_symbol(self, cx: float, cy: float, size: float = 30.0) -> None:
+        x0, y0 = cx - size / 2, cy - size / 2
+        self.rect(x0, y0, size, size, layer="4-EQUIPAMENTOS")
+        # Diagonal IEC 60617 (CC -> CA)
+        self.line(x0, y0, x0 + size, y0 + size, layer="4-EQUIPAMENTOS")
+        # Símbolo CC (=) no triângulo superior esquerdo
+        self.line(x0 + 4.0, y0 + size - 6.0, x0 + 12.0, y0 + size - 6.0, layer="2-CABOS-CC")
+        self.line(x0 + 4.0, y0 + size - 8.5, x0 + 12.0, y0 + size - 8.5, layer="2-CABOS-CC", linetype="DASHED")
+        # Símbolo CA (~) no triângulo inferior direito
+        self.text("~", x0 + size - 7.5, y0 + 7.5, height=6.5, layer="3-CABOS-CA", color_rgb=(37, 99, 235))
+
+    def draw_breaker_symbol(self, cx: float, cy: float, label_top: str, label_bottom: str = "") -> None:
+        # Contato de disjuntor termomagnético IEC (abertura + X)
+        self.line(cx - 8.0, cy, cx - 4.0, cy, layer="5-PROTECOES")
+        self.line(cx - 4.0, cy, cx + 4.0, cy + 5.5, layer="5-PROTECOES")
+        self.line(cx + 4.0, cy, cx + 8.0, cy, layer="5-PROTECOES")
+        # Pequeno X no ponto fixo esquerdo (identificação de disjuntor automático)
+        self.line(cx - 5.2, cy - 1.2, cx - 2.8, cy + 1.2, layer="5-PROTECOES")
+        self.line(cx - 5.2, cy + 1.2, cx - 2.8, cy - 1.2, layer="5-PROTECOES")
+        # Arco térmico/magnético discreto
+        self.circle(cx + 4.0, cy, 0.9, layer="5-PROTECOES")
+        if label_top:
+            self.text(label_top, cx, cy + 9.2, height=2.2, layer="6-TEXTOS")
+        if label_bottom:
+            self.text(label_bottom, cx, cy - 5.2, height=2.0, layer="6-TEXTOS")
+
+    def draw_disconnect_switch(self, cx: float, cy: float, label_top: str) -> None:
+        # Chave seccionadora visível (faca aberta sem X de disparo automático)
+        self.line(cx - 7.5, cy, cx - 3.5, cy, layer="5-PROTECOES")
+        self.line(cx - 3.5, cy, cx + 3.5, cy + 5.0, layer="5-PROTECOES")
+        self.line(cx + 3.5, cy, cx + 7.5, cy, layer="5-PROTECOES")
+        self.circle(cx - 3.5, cy, 0.9, layer="5-PROTECOES")
+        self.circle(cx + 3.5, cy, 0.9, layer="5-PROTECOES")
+        self.text(label_top, cx, cy + 9.0, height=2.0, layer="6-TEXTOS")
+
+    def draw_spd_symbol(self, cx: float, cy_bus: float, cy_pe: float, label: str, cable_layer: str) -> None:
+        # Derivação vertical do barramento até DPS Classe II e aterramento PE
+        mid_y = (cy_bus + cy_pe) / 2 + 4.0
+        self.circle(cx, cy_bus, 0.8, layer=cable_layer)
+        self.line(cx, cy_bus, cx, mid_y + 5.5, layer="5-PROTECOES")
+        self.rect(cx - 4.0, mid_y - 5.5, 8.0, 11.0, layer="5-PROTECOES")
+        # Seta interna de descarga de surto
+        self.line(cx, mid_y + 3.5, cx, mid_y - 3.5, layer="5-PROTECOES")
+        self.line(cx - 1.8, mid_y - 1.2, cx, mid_y - 3.5, layer="5-PROTECOES")
+        self.line(cx + 1.8, mid_y - 1.2, cx, mid_y - 3.5, layer="5-PROTECOES")
+        self.line(cx, mid_y - 5.5, cx, cy_pe, layer="3-CABOS-CA", linetype="DASHED", color_rgb=(16, 185, 129))
+        self.text(
+            label,
+            cx + 5.8,
+            mid_y,
+            height=1.75,
+            layer="6-TEXTOS",
+            align=TextEntityAlignment.MIDDLE_LEFT,
+        )
+
+    def draw_qgbt_symbol(self, cx: float, cy: float, w: float = 24.0, h: float = 16.0) -> None:
+        x0, y0 = cx - w / 2, cy - h / 2
+        self.rect(x0, y0, w, h, layer="4-EQUIPAMENTOS")
+        # Diagonal padrão ABNT NBR 5444 (Quadro Geral)
+        self.line(x0, y0, x0 + w, y0 + h, layer="4-EQUIPAMENTOS")
+        # Hachura sólida no triângulo inferior direito
+        hatch = self.msp.add_hatch(color=7, dxfattribs={"layer": "4-EQUIPAMENTOS"})
+        hatch.rgb = (15, 23, 42)
+        hatch.paths.add_polyline_path(
+            [self.pt(x0, y0), self.pt(x0 + w, y0), self.pt(x0 + w, y0 + h)],
+            is_closed=True,
+        )
+
+    def draw_bidirectional_meter(self, cx: float, cy: float, r: float = 11.5) -> None:
+        self.circle(cx, cy, r, layer="4-EQUIPAMENTOS")
+        self.text("kWh", cx, cy + 2.2, height=3.0, layer="4-EQUIPAMENTOS")
+        # Setas bidirecionais (<- ->)
+        self.line(cx - 6.0, cy - 3.2, cx + 6.0, cy - 3.2, layer="5-PROTECOES")
+        self.line(cx - 6.0, cy - 3.2, cx - 3.8, cy - 1.8, layer="5-PROTECOES")
+        self.line(cx - 6.0, cy - 3.2, cx - 3.8, cy - 4.6, layer="5-PROTECOES")
+        self.line(cx + 6.0, cy - 3.2, cx + 3.8, cy - 1.8, layer="5-PROTECOES")
+        self.line(cx + 6.0, cy - 3.2, cx + 3.8, cy - 4.6, layer="5-PROTECOES")
+
+    def draw_grid_symbol(self, cx: float, cy: float) -> None:
+        # Barramento vertical + 3 condutores horizontais representando rede BT da concessionária
+        self.line(cx, cy - 13.0, cx, cy + 13.0, layer="4-EQUIPAMENTOS")
+        for dy in (-7.0, 0.0, 7.0):
+            self.line(cx, cy + dy, cx + 8.0, cy + dy, layer="3-CABOS-CA")
+            self.circle(cx + 8.0, cy + dy, 0.8, layer="3-CABOS-CA")
+
+    def draw_earth_symbol(self, cx: float, cy: float) -> None:
+        green = (16, 185, 129)
+        self.line(cx, cy + 5.0, cx, cy, layer="3-CABOS-CA", color_rgb=green)
+        self.line(cx - 5.5, cy, cx + 5.5, cy, layer="3-CABOS-CA", color_rgb=green)
+        self.line(cx - 3.6, cy - 2.2, cx + 3.6, cy - 2.2, layer="3-CABOS-CA", color_rgb=green)
+        self.line(cx - 1.8, cy - 4.4, cx + 1.8, cy - 4.4, layer="3-CABOS-CA", color_rgb=green)
+
+    def draw_conductor_ticks(self, cx: float, cy: float, count: int, layer: str = "3-CABOS-CA") -> None:
+        spacing = 2.0
+        start_x = cx - ((count - 1) * spacing) / 2
+        for i in range(count):
+            tx = start_x + i * spacing
+            self.line(tx - 1.2, cy - 2.6, tx + 1.2, cy + 2.6, layer=layer)
+
+
+def _draw_sheet_frame_and_title_block(
+    d: _CadDrawer,
+    title_block: UnifilarTitleBlockData,
+    rule: ConcessionariaCadRule,
+    mode_label: str,
+) -> None:
+    """Desenha borda ABNT (0-BORDA), notas obrigatórias da concessionária e carimbo (1-CARIMBO)."""
+    # Folha externa A3 (420x297) e margem ABNT (25mm esquerda, 10mm demais)
+    d.rect(0, 0, 420, 297, layer="0-BORDA")
+    d.rect(25, 10, 385, 277, layer="0-BORDA")
+
+    # Faixa de cabeçalho superior da prancha (y: 274..287)
+    d.line(25, 274, 410, 274, layer="0-BORDA")
+    d.text(
+        f"{title_block.stamp_header} — {mode_label.upper()}",
+        30,
+        280.5,
+        height=3.4,
+        layer="6-TEXTOS",
+        align=TextEntityAlignment.MIDDLE_LEFT,
+        color_rgb=(15, 23, 42),
+    )
+    d.text(
+        f"NORMA: {rule.norm_code}  |  PROJETO: {title_block.project_code}",
+        405,
+        280.5,
+        height=2.5,
+        layer="6-TEXTOS",
+        align=TextEntityAlignment.MIDDLE_RIGHT,
+        color_rgb=(217, 119, 6),
+    )
+
+    # ===== QUADRO DE NOTAS OBRIGATÓRIAS DA CONCESSIONÁRIA (x: 25..226, y: 10..84) =====
+    d.rect(25, 10, 201, 74, layer="1-CARIMBO")
+    d.line(25, 76, 226, 76, layer="1-CARIMBO")
+    d.text(
+        f"NOTAS TÉCNICAS OBRIGATÓRIAS — {rule.display_name.upper()} ({rule.norm_code})",
+        28,
+        80,
+        height=2.3,
+        layer="6-TEXTOS",
+        align=TextEntityAlignment.MIDDLE_LEFT,
+        color_rgb=(15, 23, 42),
+    )
+
+    # Banner de placa de advertência dentro do quadro de notas
+    d.rect(28, 66.5, 195, 7.2, layer="5-PROTECOES")
+    plaque_wrapped = textwrap.wrap(rule.warning_plaque_text, width=96)[:1]
+    d.text(
+        plaque_wrapped[0] if plaque_wrapped else rule.warning_plaque_text[:96],
+        125.5,
+        70.1,
+        height=1.9,
+        layer="5-PROTECOES",
+        align=TextEntityAlignment.MIDDLE_CENTER,
+        color_rgb=(180, 83, 9),
+    )
+
+    # Linhas de notas técnicas com quebra limpa
+    note_y = 62.5
+    for note in rule.mandatory_notes:
+        wrapped = textwrap.wrap(note, width=98)
+        for line_txt in wrapped[:3]:
+            if note_y < 13.0:
+                break
+            d.text(
+                line_txt,
+                28.5,
+                note_y,
+                height=1.85,
+                layer="6-TEXTOS",
+                align=TextEntityAlignment.MIDDLE_LEFT,
+            )
+            note_y -= 3.2
+        note_y -= 1.2
+
+    # ===== CARIMBO / SELO TÉCNICO AUTOPREENCHIDO (x: 230..410, y: 10..84) =====
+    cx, cy, cw, ch = 230.0, 10.0, 180.0, 74.0
+    d.rect(cx, cy, cw, ch, layer="1-CARIMBO")
+
+    # Divisórias horizontais do carimbo
+    # Faixa 1 (y: 74..84): Selo / Identificação Concessionária + Empresa
+    d.line(cx, 74, cx + cw, 74, layer="1-CARIMBO")
+    d.text(
+        f"SELO {title_block.stamp_layout.replace('_', ' ')}  ·  {title_block.company_name[:34].upper()}",
+        cx + 3,
+        79.0,
+        height=2.3,
+        layer="6-TEXTOS",
+        align=TextEntityAlignment.MIDDLE_LEFT,
+        color_rgb=(15, 23, 42),
+    )
+
+    # Faixa 2 (y: 62..74): Cliente + CPF/CNPJ
+    d.line(cx, 62, cx + cw, 62, layer="1-CARIMBO")
+    d.line(cx + 122, 62, cx + 122, 74, layer="1-CARIMBO")
+    d.text("CLIENTE / TITULAR DA UC:", cx + 2.5, 71.5, height=1.55, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+    d.text(title_block.client_name[:42], cx + 2.5, 66.2, height=2.3, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+    d.text("CPF / CNPJ:", cx + 124.5, 71.5, height=1.55, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+    d.text(title_block.client_document[:20], cx + 124.5, 66.2, height=2.15, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+
+    # Faixa 3 (y: 50..62): Endereço da Obra
+    d.line(cx, 50, cx + cw, 50, layer="1-CARIMBO")
+    d.text("ENDEREÇO DA OBRA / INSTALAÇÃO:", cx + 2.5, 59.5, height=1.55, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+    d.text(title_block.installation_address[:78], cx + 2.5, 54.2, height=2.05, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+
+    # Faixa 4 (y: 36..50): Potência do Sistema | Concessionária & Tensão
+    d.line(cx, 36, cx + cw, 36, layer="1-CARIMBO")
+    d.line(cx + 98, 36, cx + 98, 50, layer="1-CARIMBO")
+    d.text("POTÊNCIA DO SISTEMA (CC / CA):", cx + 2.5, 47.2, height=1.55, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+    d.text(
+        title_block.system_power_label,
+        cx + 2.5,
+        41.0,
+        height=2.35,
+        layer="5-PROTECOES",
+        align=TextEntityAlignment.MIDDLE_LEFT,
+        color_rgb=(180, 83, 9),
+    )
+    d.text("CONCESSIONÁRIA / PADRÃO:", cx + 100.5, 47.2, height=1.55, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+    d.text(title_block.utility_label, cx + 100.5, 41.0, height=2.15, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+
+    # Faixa 5 (y: 22..36): Responsável Técnico + CREA/CFT + Empresa CNPJ
+    d.line(cx, 22, cx + cw, 22, layer="1-CARIMBO")
+    d.line(cx + 112, 22, cx + 112, 36, layer="1-CARIMBO")
+    d.text("RESPONSÁVEL TÉCNICO:", cx + 2.5, 33.4, height=1.55, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+    d.text(
+        f"{title_block.engineer_name[:32]} ({title_block.professional_title[:22]})",
+        cx + 2.5,
+        28.8,
+        height=2.0,
+        layer="6-TEXTOS",
+        align=TextEntityAlignment.MIDDLE_LEFT,
+    )
+    d.text(
+        f"REGISTRO: {title_block.registration_number}" + (f" · RNP {title_block.rnp}" if title_block.rnp else ""),
+        cx + 2.5,
+        24.6,
+        height=1.85,
+        layer="6-TEXTOS",
+        align=TextEntityAlignment.MIDDLE_LEFT,
+    )
+    d.text("EMPRESA INTEGRADORA:", cx + 114.5, 33.4, height=1.55, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+    d.text(title_block.company_name[:34], cx + 114.5, 28.8, height=1.75, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+    d.text(f"CNPJ: {title_block.company_cnpj}", cx + 114.5, 24.6, height=1.8, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+
+    # Faixa 6 (y: 10..22): Escala | Folha | Data | Prancha | Código
+    cols = [
+        (0, 36, "ESCALA:", title_block.scale_label),
+        (36, 66, "FOLHA:", title_block.sheet_format),
+        (66, 108, "DATA:", title_block.issue_date_br),
+        (108, 138, "PRANCHA:", title_block.board_number),
+        (138, 180, "PROJETO:", title_block.project_code),
+    ]
+    for c_start, c_end, lbl, val in cols:
+        if c_start > 0:
+            d.line(cx + c_start, 10, cx + c_start, 22, layer="1-CARIMBO")
+        d.text(lbl, cx + c_start + 2.2, 19.3, height=1.5, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+        d.text(val, cx + c_start + 2.2, 14.0, height=2.15, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+
+
+def _draw_simplified_unifilar(
+    d: _CadDrawer,
+    project: Project,
+    rule: ConcessionariaCadRule,
+    visible_disconnect: bool,
+) -> None:
+    """Modo 1 — Unifilar Simplificado (fluxo principal para solicitação de acesso)."""
+    sizing = project.sizing_details or {}
+    is_three_phase = project.connection_type == "Trifásico"
+    cond_count = 5 if is_three_phase else 3
+    cond_label = "3F+N+T" if is_three_phase else ("2F+T" if project.connection_type == "Bifásico" else "F+N+T")
+    nominal_v = int(sizing.get("nominal_voltage_v") or 220)
+    voltage_str = "220/380V" if nominal_v >= 380 else "127/220V"
+
+    y_bus = 192.0
+    y_pe = 148.0
+
+    # 1. Arranjo Fotovoltaico (x = 62)
+    d.draw_pv_symbol(62, y_bus, w=28, h=22)
+    d.multiline_text(
+        [
+            "ARRANJO FOTOVOLTAICO",
+            f"{_fmt_num(project.system_power_kwp, 2)} kWp ({project.module_count}x {project.module_power_wp} Wp)",
+            str(sizing.get("module_model") or f"Módulo {project.module_power_wp}Wp")[:32],
+        ],
+        62,
+        y_bus + 27,
+        height=2.2,
+        line_gap=3.6,
+        align=TextEntityAlignment.MIDDLE_CENTER,
+    )
+
+    # Cabo CC (Arranjo -> Inversor)
+    d.line(76, y_bus, 124, y_bus, layer="2-CABOS-CC")
+    d.text(
+        f"CC {project.dc_cable_section_mm2:g}mm² 1,8kV",
+        100,
+        y_bus + 4.5,
+        height=2.0,
+        layer="2-CABOS-CC",
+        color_rgb=(220, 38, 38),
+    )
+
+    # 2. Inversor Interativo (x = 140)
+    d.draw_inverter_symbol(140, y_bus, size=32)
+    d.multiline_text(
+        [
+            "INVERSOR INTERATIVO (ON-GRID)",
+            project.inverter_model[:30],
+            f"Pot. CA: {_fmt_num(project.inverter_power_kw, 2)} kW | {voltage_str} | 60 Hz",
+        ],
+        140,
+        y_bus + 29,
+        height=2.15,
+        line_gap=3.5,
+        align=TextEntityAlignment.MIDDLE_CENTER,
+    )
+    d.text("ANTI-ILHAMENTO NBR IEC 62116", 140, y_bus - 21, height=1.85, layer="6-TEXTOS")
+
+    # Cabo CA (Inversor -> Disjuntor CA)
+    d.line(156, y_bus, 190, y_bus, layer="3-CABOS-CA")
+    d.draw_conductor_ticks(173, y_bus, cond_count)
+    d.text(
+        f"CA {project.ac_cable_section_mm2:g}mm² ({cond_label})",
+        173,
+        y_bus - 6.0,
+        height=1.95,
+        layer="3-CABOS-CA",
+        color_rgb=(37, 99, 235),
+    )
+
+    # 3. Proteção CA — Disjuntor (x = 198)
+    poles = "3P" if is_three_phase else ("2P" if project.connection_type == "Bifásico" else "1P/2P")
+    d.draw_breaker_symbol(
+        198,
+        y_bus,
+        label_top=f"DISJ. CA {project.breaker_rating_a}A",
+        label_bottom=f"Curva C {poles} 6kA",
+    )
+
+    # Cabo CA (Disjuntor -> QGBT)
+    d.line(206, y_bus, 240, y_bus, layer="3-CABOS-CA")
+
+    # 4. Quadro Geral / QGBT (x = 252)
+    d.draw_qgbt_symbol(252, y_bus, w=24, h=18)
+    d.multiline_text(
+        [
+            "QUADRO GERAL (QGBT)",
+            "PADRÃO DE ENTRADA",
+            rule.main_breaker_label.replace("\n", " "),
+        ],
+        252,
+        y_bus + 24,
+        height=2.05,
+        line_gap=3.4,
+        align=TextEntityAlignment.MIDDLE_CENTER,
+    )
+
+    # Conexão QGBT -> Medidor Bidirecional (com Seccionadora Visível se exigido, ex: Enel)
+    if visible_disconnect:
+        d.line(264, y_bus, 282, y_bus, layer="3-CABOS-CA")
+        d.draw_disconnect_switch(290, y_bus, label_top="SECC. VISÍVEL CA")
+        d.text("(BLOQUEIO LOTO)", 290, y_bus - 5.2, height=1.75, layer="5-PROTECOES")
+        d.line(298, y_bus, 319, y_bus, layer="3-CABOS-CA")
+    else:
+        d.line(264, y_bus, 319, y_bus, layer="3-CABOS-CA")
+        d.draw_conductor_ticks(292, y_bus, cond_count)
+
+    # 5. Medidor Bidirecional (x = 332)
+    d.draw_bidirectional_meter(332, y_bus, r=13)
+    d.multiline_text(
+        rule.meter_label.split("\n"),
+        332,
+        y_bus + 22,
+        height=2.05,
+        line_gap=3.4,
+        align=TextEntityAlignment.MIDDLE_CENTER,
+    )
+    d.text("PLACA ADVERTÊNCIA", 332, y_bus - 18.5, height=1.85, layer="5-PROTECOES", color_rgb=(180, 83, 9))
+
+    # 6. Rede da Concessionária (x = 384)
+    d.line(345, y_bus, 384, y_bus, layer="3-CABOS-CA")
+    d.draw_grid_symbol(384, y_bus)
+    d.multiline_text(
+        [
+            f"REDE BT {rule.utility_key.upper()}",
+            f"{voltage_str} · 60 Hz",
+            project.connection_type.upper(),
+        ],
+        388,
+        y_bus + 22,
+        height=2.05,
+        line_gap=3.4,
+        align=TextEntityAlignment.MIDDLE_CENTER,
+    )
+
+    # Linha de Aterramento (PE) ligando Inversor e QGBT à terra
+    green = (16, 185, 129)
+    d.line(140, y_bus - 16, 140, y_pe, layer="3-CABOS-CA", linetype="DASHED", color_rgb=green)
+    d.line(252, y_bus - 9, 252, y_pe, layer="3-CABOS-CA", linetype="DASHED", color_rgb=green)
+    d.line(140, y_pe, 252, y_pe, layer="3-CABOS-CA", linetype="DASHED", color_rgb=green)
+    d.draw_earth_symbol(196, y_pe - 5)
+    d.text("ATERRAMENTO PE (NBR 5410)", 196, y_pe - 13, height=1.9, layer="6-TEXTOS")
+
+    # Quadro Resumo Simplificado na base do canvas (y: 96..126)
+    d.rect(32, 96, 370, 26, layer="1-CARIMBO")
+    d.line(32, 114, 402, 114, layer="1-CARIMBO")
+    d.text(
+        "QUADRO RESUMO — SOLICITAÇÃO DE ACESSO (UNIFILAR SIMPLIFICADO)",
+        36,
+        118,
+        height=2.15,
+        layer="6-TEXTOS",
+        align=TextEntityAlignment.MIDDLE_LEFT,
+    )
+    summary_cols = [
+        (32, 108, "ARRANJO FV", f"{_fmt_num(project.system_power_kwp, 2)} kWp ({project.module_count}x {project.module_power_wp}W)"),
+        (108, 198, "INVERSOR", f"{project.inverter_model[:26]}"),
+        (198, 276, "PROTEÇÃO CA", f"Disj. {project.breaker_rating_a}A {poles} Curva C"),
+        (276, 344, "CABOS CA / CC", f"CA {project.ac_cable_section_mm2:g}mm² / CC {project.dc_cable_section_mm2:g}mm²"),
+        (344, 402, "PADRÃO", f"{project.connection_type} {voltage_str}"),
+    ]
+    for c0, c1, title, val in summary_cols:
+        if c0 > 32:
+            d.line(c0, 96, c0, 114, layer="1-CARIMBO")
+        d.text(title, c0 + 2.5, 109.5, height=1.7, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+        d.text(val, c0 + 2.5, 101.8, height=2.0, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+
+
+def _draw_complete_unifilar(
+    d: _CadDrawer,
+    project: Project,
+    rule: ConcessionariaCadRule,
+    strings: list[UnifilarStringDetail],
+    include_string_box: bool,
+    visible_disconnect: bool,
+) -> None:
+    """Modo 2 — Unifilar Completo conforme ABNT NBR 16690 (Strings, String Box CC, Proteções CA, Condutores e Aterramento)."""
+    sizing = project.sizing_details or {}
+    is_three_phase = project.connection_type == "Trifásico"
+    cond_count = 5 if is_three_phase else 3
+    cond_label = "3F+N+T" if is_three_phase else ("2F+T" if project.connection_type == "Bifásico" else "F+N+T")
+    nominal_v = int(sizing.get("nominal_voltage_v") or 220)
+    voltage_str = "220/380V" if nominal_v >= 380 else "127/220V"
+    conduit_ac = _conduit_diameter_mm(project.ac_cable_section_mm2, is_three_phase)
+    voltage_drop = float(sizing.get("voltage_drop_percent") or 0.9)
+    fdi_pct = float(sizing.get("fdi_percent") or 110.0)
+    poles = "3P" if is_three_phase else ("2P" if project.connection_type == "Bifásico" else "1P/2P")
+    dps_ac_v = "440V" if nominal_v >= 380 else "275V"
+    green = (16, 185, 129)
+
+    y_bus = 200.0
+    y_pe = 114.0
+
+    # ===== 1. STRINGS FOTOVOLTAICAS INDIVIDUAIS (x = 50) =====
+    n_str = len(strings)
+    if n_str == 1:
+        str_ys = [y_bus]
+    elif n_str == 2:
+        str_ys = [228.0, 172.0]
+    elif n_str == 3:
+        str_ys = [242.0, 200.0, 158.0]
+    else:
+        str_ys = [248.0, 216.0, 184.0, 152.0]
+
+    for s_detail, sy in zip(strings, str_ys):
+        d.draw_pv_symbol(48, sy, w=18, h=14)
+        d.multiline_text(
+            [
+                f"STR {s_detail.string_index} (MPPT {s_detail.mppt_index}): {s_detail.modules_in_series} mód.",
+                f"Vmpp {s_detail.estimated_vmpp_v:.0f}V | Voc {s_detail.estimated_voc_v:.0f}V | {s_detail.estimated_imp_a:.1f}A",
+            ],
+            48,
+            sy + 17.8,
+            height=1.7,
+            line_gap=2.8,
+            align=TextEntityAlignment.MIDDLE_CENTER,
+        )
+        # Linha CC vermelha da String até a String Box CC ou Inversor
+        target_x = 95.0 if include_string_box else 156.0
+        d.line(57, sy, target_x, sy, layer="2-CABOS-CC")
+
+    # Anotação do cabo CC e eletroduto
+    d.multiline_text(
+        [
+            f"CABO SOLAR {project.dc_cable_section_mm2:g}mm² 1,8kV",
+            "NBR 16612 · ELETROD. Ø20mm",
+        ],
+        75,
+        min(str_ys) - 16,
+        height=1.7,
+        line_gap=2.8,
+        layer="2-CABOS-CC",
+        align=TextEntityAlignment.MIDDLE_CENTER,
+        color_rgb=(220, 38, 38),
+    )
+
+    # ===== 2. STRING BOX CC (x: 95..144) =====
+    if include_string_box:
+        sb_y_min = min(str_ys) - 16
+        sb_y_max = max(str_ys) + 18
+        d.rect(95, sb_y_min, 49, sb_y_max - sb_y_min, layer="5-PROTECOES", linetype="DASHED")
+        d.text("STRING BOX CC (IP65)", 119.5, sb_y_max + 3.5, height=2.0, layer="5-PROTECOES", color_rgb=(180, 83, 9))
+
+        for s_detail, sy in zip(strings, str_ys):
+            # Seccionadora CC + Fusível gPV (se houver mais strings que MPPTs)
+            d.draw_disconnect_switch(107, sy, label_top="SECC. CC")
+            if "Fusível" in s_detail.fuse_spec:
+                d.rect(118, sy - 2.2, 8.0, 4.4, layer="5-PROTECOES")
+                d.line(114.5, sy, 128.5, sy, layer="2-CABOS-CC")
+                d.text("gPV", 122, sy + 4.8, height=1.55, layer="6-TEXTOS")
+                d.line(128.5, sy, 156.0, sy, layer="2-CABOS-CC")
+            else:
+                d.line(114.5, sy, 156.0, sy, layer="2-CABOS-CC")
+
+        # DPS Classe II CC no barramento inferior da String Box -> aterramento PE
+        d.draw_spd_symbol(114, min(str_ys), y_pe, "DPS CC 1000V", cable_layer="2-CABOS-CC")
+
+    # Barramento coletor CC na entrada do Inversor
+    if len(str_ys) > 1:
+        d.line(156, min(str_ys), 156, max(str_ys), layer="2-CABOS-CC")
+    d.line(156, y_bus, 163, y_bus, layer="2-CABOS-CC")
+
+    # ===== 3. INVERSOR INTERATIVO COMPLETO (x = 180) =====
+    d.draw_inverter_symbol(180, y_bus, size=34)
+    d.multiline_text(
+        [
+            "INVERSOR ON-GRID",
+            project.inverter_model[:28],
+            f"{_fmt_num(project.inverter_power_kw, 2)} kW CA · {voltage_str} · 60 Hz",
+            f"FDI {fdi_pct:.0f}% · NBR IEC 62116",
+        ],
+        180,
+        y_bus + 35,
+        height=1.8,
+        line_gap=3.0,
+        align=TextEntityAlignment.MIDDLE_CENTER,
+    )
+    # Aterramento da carcaça do inversor
+    d.line(180, y_bus - 17, 180, y_pe, layer="3-CABOS-CA", linetype="DASHED", color_rgb=green)
+
+    # Saída CA do Inversor -> Quadro de Proteção CA
+    d.line(197, y_bus, 212, y_bus, layer="3-CABOS-CA")
+
+    # ===== 4. PROTEÇÕES CA (QUADRO CA — x: 212..266) =====
+    qca_w = 55.0 if visible_disconnect else 46.0
+    d.rect(212, 158, qca_w, 66, layer="5-PROTECOES", linetype="DASHED")
+    d.text("PROTEÇÃO CA (STRING BOX CA)", 212 + qca_w / 2, 227.5, height=1.9, layer="5-PROTECOES", color_rgb=(180, 83, 9))
+
+    d.draw_breaker_symbol(
+        226,
+        y_bus,
+        label_top=f"DJ {project.breaker_rating_a}A {poles}",
+        label_bottom="Curva C 6kA",
+    )
+    d.line(212, y_bus, 218, y_bus, layer="3-CABOS-CA")
+
+    if visible_disconnect:
+        d.line(234, y_bus, 245, y_bus, layer="3-CABOS-CA")
+        d.draw_disconnect_switch(253, y_bus, label_top="SECC. CA")
+        d.text("LOTO", 253, y_bus - 4.8, height=1.6, layer="5-PROTECOES")
+        d.line(260.5, y_bus, 267, y_bus, layer="3-CABOS-CA")
+        dps_ca_x = 232.0
+        qca_right = 267.0
+    else:
+        d.line(234, y_bus, 258, y_bus, layer="3-CABOS-CA")
+        dps_ca_x = 236.0
+        qca_right = 258.0
+
+    # DPS Classe II CA derivado para PE
+    d.draw_spd_symbol(dps_ca_x, y_bus, y_pe, f"DPS CA {dps_ac_v}", cable_layer="3-CABOS-CA")
+
+    # ===== 5. CONDUTORES CA + ELETRODUTO (QCA -> QGBT) =====
+    qgbt_x = 304.0
+    d.line(qca_right, y_bus, qgbt_x - 12, y_bus, layer="3-CABOS-CA")
+    mid_ca_x = (qca_right + (qgbt_x - 12)) / 2
+    d.draw_conductor_ticks(mid_ca_x, y_bus, cond_count)
+    d.multiline_text(
+        [
+            f"CA {project.ac_cable_section_mm2:g}mm² ({cond_label})",
+            f"PVC 750V · Ø{conduit_ac}mm",
+            f"ΔV = {voltage_drop:.2f}% (<=2%)",
+        ],
+        mid_ca_x,
+        y_bus - 11.5,
+        height=1.65,
+        line_gap=2.7,
+        layer="3-CABOS-CA",
+        align=TextEntityAlignment.MIDDLE_CENTER,
+        color_rgb=(37, 99, 235),
+    )
+
+    # ===== 6. QGBT + CARGAS DA UC (x = 304) =====
+    d.draw_qgbt_symbol(qgbt_x, y_bus, w=22, h=16)
+    d.text("QGBT", qgbt_x - 10.5, y_bus + 11.8, height=2.1, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+    # Derivação para cargas internas
+    d.line(qgbt_x, y_bus + 8, qgbt_x, y_bus + 29, layer="3-CABOS-CA")
+    d.line(qgbt_x - 2.0, y_bus + 25.5, qgbt_x, y_bus + 29, layer="3-CABOS-CA")
+    d.line(qgbt_x + 2.0, y_bus + 25.5, qgbt_x, y_bus + 29, layer="3-CABOS-CA")
+    d.text("CARGAS DA UC", qgbt_x, y_bus + 33, height=1.9, layer="6-TEXTOS")
+    # Aterramento do QGBT ao barramento PE
+    d.line(qgbt_x, y_bus - 8, qgbt_x, y_pe, layer="3-CABOS-CA", linetype="DASHED", color_rgb=green)
+
+    # ===== 7. PADRÃO DE ENTRADA / DPG (x = 337) =====
+    d.line(qgbt_x + 11, y_bus, 329, y_bus, layer="3-CABOS-CA")
+    d.draw_breaker_symbol(
+        337,
+        y_bus,
+        label_top=rule.main_breaker_label.split("\n")[0],
+        label_bottom=rule.main_breaker_label.split("\n")[-1] if "\n" in rule.main_breaker_label else "Padrão BT",
+    )
+
+    # ===== 8. MEDIDOR BIDIRECIONAL (x = 366) =====
+    d.line(345, y_bus, 355.0, y_bus, layer="3-CABOS-CA")
+    d.draw_bidirectional_meter(366, y_bus, r=11.0)
+    d.multiline_text(
+        rule.meter_label.split("\n"),
+        366,
+        y_bus + 21,
+        height=1.85,
+        line_gap=3.0,
+        align=TextEntityAlignment.MIDDLE_CENTER,
+    )
+    # Placa de advertência destacada no padrão de medição
+    d.rect(347, y_bus - 26, 38, 9.5, layer="5-PROTECOES")
+    d.multiline_text(
+        ["PLACA ADVERTÊNCIA", "GERAÇÃO PRÓPRIA"],
+        366,
+        y_bus - 19.6,
+        height=1.6,
+        line_gap=2.6,
+        layer="5-PROTECOES",
+        align=TextEntityAlignment.MIDDLE_CENTER,
+        color_rgb=(180, 83, 9),
+    )
+
+    # ===== 9. REDE BT CONCESSIONÁRIA (x = 395) =====
+    d.line(377.0, y_bus, 395, y_bus, layer="3-CABOS-CA")
+    d.draw_grid_symbol(395, y_bus)
+    d.multiline_text(
+        [
+            f"REDE BT {rule.utility_key.upper()}",
+            f"{voltage_str} · 60Hz",
+        ],
+        396,
+        y_bus + 20,
+        height=1.8,
+        line_gap=3.0,
+        align=TextEntityAlignment.MIDDLE_CENTER,
+    )
+
+    # ===== 10. MALHA DE ATERRAMENTO & BEP (y = 114) =====
+    # Equipotencialização da estrutura metálica dos módulos até o BEP
+    d.line(48, min(str_ys) - 7, 48, y_pe, layer="3-CABOS-CA", linetype="DASHED", color_rgb=green)
+    d.line(48, y_pe, qgbt_x - 5, y_pe, layer="3-CABOS-CA", linetype="DASHED", color_rgb=green)
+    d.rect(qgbt_x - 5, y_pe - 3, 10, 6, layer="3-CABOS-CA", color_rgb=green)
+    d.text("BEP", qgbt_x + 7.5, y_pe, height=1.8, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+    d.line(qgbt_x, y_pe - 3, qgbt_x, y_pe - 10, layer="3-CABOS-CA", color_rgb=green)
+    d.draw_earth_symbol(qgbt_x, y_pe - 15)
+    d.text(
+        "MALHA DE ATERRAMENTO PE — CABO COBRE 10mm² VERDE/NU · HASTE 5/8\" x 2,4m (R <= 10 Ohms · NBR 5410 / NBR 16690)",
+        172,
+        y_pe - 6.5,
+        height=1.85,
+        layer="6-TEXTOS",
+        align=TextEntityAlignment.MIDDLE_CENTER,
+    )
+
+
+def generate_unifilar_bundle(
+    project: Project,
+    profile: TechnicalProfile | None,
+    req: UnifilarRequest,
+) -> tuple[bytes, UnifilarPreviewResponse]:
+    """
+    Gera o arquivo DXF nativo (`ezdxf`) com 7 layers organizados e a pré-visualização vetorial SVG
+    renderizada diretamente do modelo CAD.
+    """
+    utility_key = req.utility_override or project.utility_company
+    rule = get_concessionaria_rule(utility_key)
+    strings = _compute_strings(project)
+    title_block = _build_title_block_data(project=project, profile=profile, rule=rule, req=req)
+
+    visible_disconnect = (
+        req.force_visible_ac_disconnect
+        if req.force_visible_ac_disconnect is not None
+        else rule.requires_visible_ac_disconnect
+    )
+    mode_label = "Unifilar Simplificado" if req.mode == "simplified" else "Unifilar Completo (NBR 16690)"
+
+    # Cria documento DXF R2010 (100% compatível AutoCAD / ZWCAD / LibreCAD)
+    doc = ezdxf.new("R2010", setup=True)
+    doc.header["$INSUNITS"] = 4  # Milímetros
+    doc.header["$MEASUREMENT"] = 1  # Métrico
+
+    # Estilo de texto limpo e legível
+    if "AUTOSOLAR" not in doc.styles:
+        doc.styles.add("AUTOSOLAR", font="LiberationSans-Regular.ttf")
+
+    # Cria exatamente os 7 layers normativos solicitados
+    layers_info: list[UnifilarLayerInfo] = []
+    for name, aci, rgb, lw, ltype, desc in CAD_LAYERS:
+        layer = doc.layers.add(name, color=aci, linetype=ltype)
+        layer.rgb = rgb
+        layer.dxf.lineweight = lw
+        layers_info.append(
+            UnifilarLayerInfo(
+                name=name,
+                color_hex=_rgb_to_hex(rgb),
+                aci_color=aci,
+                description=desc,
+            )
+        )
+
+    sheet_w, sheet_h = SHEET_DIMENSIONS_MM[req.sheet_format]
+    scale = sheet_w / 420.0
+    drawer = _CadDrawer(doc=doc, scale=scale)
+
+    _draw_sheet_frame_and_title_block(drawer, title_block, rule, mode_label)
+
+    if req.mode == "simplified":
+        _draw_simplified_unifilar(drawer, project, rule, visible_disconnect=visible_disconnect)
+    else:
+        _draw_complete_unifilar(
+            drawer,
+            project,
+            rule,
+            strings=strings,
+            include_string_box=req.include_string_box,
+            visible_disconnect=visible_disconnect,
+        )
+
+    # Exporta DXF em memória (UTF-8 / ASCII compatível R2010)
+    dxf_stream = io.StringIO()
+    doc.write(dxf_stream)
+    dxf_bytes = dxf_stream.getvalue().encode("utf-8")
+
+    # Renderiza SVG de alta resolução diretamente das entidades DXF geradas
+    context = RenderContext(doc)
+    backend = SVGBackend()
+    cfg = Configuration(
+        background_policy=BackgroundPolicy.CUSTOM,
+        custom_bg_color="#FFFFFF",
+        color_policy=ColorPolicy.COLOR,
+        min_lineweight=0.18,
+    )
+    frontend = Frontend(context, backend, config=cfg)
+    frontend.draw_layout(doc.modelspace(), finalize=True)
+    page = Page(sheet_w, sheet_h, Units.mm, margins=Margins.all(2))
+    svg_preview = backend.get_string(page)
+
+    safe_code = project.code.replace("/", "-")
+    mode_slug = "Simplificado" if req.mode == "simplified" else "Completo"
+    dxf_filename = f"Unifilar_{mode_slug}_{rule.utility_key}_{safe_code}.dxf"
+
+    preview_payload = UnifilarPreviewResponse(
+        project_id=project.id,
+        project_code=project.code,
+        mode=req.mode,
+        mode_label=mode_label,
+        sheet_format=req.sheet_format,
+        dxf_version="AC1024 (AutoCAD 2010 DXF)",
+        utility_company=rule.utility_key,
+        utility_display_name=rule.display_name,
+        norm_code=rule.norm_code,
+        requires_visible_ac_disconnect=visible_disconnect,
+        warning_plaque_text=rule.warning_plaque_text,
+        mandatory_notes=list(rule.mandatory_notes),
+        strings=strings,
+        layers=layers_info,
+        title_block=title_block,
+        svg_preview=svg_preview,
+        dxf_entity_count=len(doc.modelspace()),
+        dxf_filename=dxf_filename,
+    )
+    return dxf_bytes, preview_payload

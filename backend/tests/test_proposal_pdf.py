@@ -1,0 +1,189 @@
+from __future__ import annotations
+
+import io
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+from PIL import Image
+from pypdf import PdfReader
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from app.core.config import settings
+from app.core.database import Base, get_db
+from app.main import app
+from app.services.financial_engine import detect_solar_location, get_fio_b_transition_factor
+from app.services.invoice_extractor import generate_sample_invoice_pdf
+
+
+def _make_transparent_png() -> bytes:
+    img = Image.new("RGBA", (220, 70), (0, 0, 0, 0))
+    for x in range(25, 195):
+        img.putpixel((x, 35), (15, 23, 42, 255))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_location_hsp_and_lei_14300_rules():
+    loc, uf, hsp, region = detect_solar_location(
+        "Rua Barão de Jaguara, 845 - Cambuí, Campinas - SP, CEP 13015-001", "CPFL"
+    )
+    assert uf == "SP"
+    assert "Campinas" in loc
+    assert 4.8 <= hsp <= 5.2
+    assert region == "SE"
+
+    loc_mg, uf_mg, hsp_mg, _ = detect_solar_location(
+        "Av. Afonso Pena, 1480 - Centro, Belo Horizonte - MG", "Cemig"
+    )
+    assert uf_mg == "MG"
+    assert "Belo Horizonte" in loc_mg
+    assert hsp_mg > hsp
+
+    # Regras oficiais Art. 27 Lei 14.300/2022
+    assert get_fio_b_transition_factor(2024) == 0.30
+    assert get_fio_b_transition_factor(2025) == 0.45
+    assert get_fio_b_transition_factor(2026) == 0.60
+    assert get_fio_b_transition_factor(2027) == 0.75
+    assert get_fio_b_transition_factor(2028) == 0.90
+    assert get_fio_b_transition_factor(2029) == 1.00
+
+
+def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path):
+    test_db_path = tmp_path / "test_proposal.db"
+    test_engine = create_engine(
+        f"sqlite:///{test_db_path.as_posix()}",
+        connect_args={"check_same_thread": False},
+        future=True,
+    )
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine, future=True)
+    Base.metadata.create_all(bind=test_engine)
+
+    original_upload_dir = settings.upload_dir
+    settings.upload_dir = str(tmp_path / "uploads")
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    try:
+        with TestClient(app) as client:
+            # 1. Cadastra Perfil Técnico com logo e assinatura PNG transparente
+            png_bytes = _make_transparent_png()
+            logo_res = client.post(
+                "/api/v1/profile/upload/logo",
+                files={"file": ("logo_integradora.png", png_bytes, "image/png")},
+            )
+            sig_res = client.post(
+                "/api/v1/profile/upload/signature",
+                files={"file": ("assinatura_eng.png", png_bytes, "image/png")},
+            )
+            assert logo_res.status_code == 200
+            assert sig_res.status_code == 200
+
+            prof_res = client.put(
+                "/api/v1/profile",
+                json={
+                    "company_name": "SolBrasil Engenharia Fotovoltaica Ltda",
+                    "cnpj": "41.829.310/0001-52",
+                    "logo_url": logo_res.json()["file_url"],
+                    "phone": "(19) 99812-4400",
+                    "address": "Av. Norte-Sul, 1200 - Campinas/SP",
+                    "engineer_name": "Eng. Lucas Madruga",
+                    "professional_title": "Engenheiro Eletricista",
+                    "registration_number": "CREA-SP 5069184210",
+                    "rnp": "2614987321",
+                    "signature_url": sig_res.json()["file_url"],
+                },
+            )
+            assert prof_res.status_code == 200
+
+            # 2. Extrai fatura CPFL e cria projeto
+            sample_pdf, sample_name = generate_sample_invoice_pdf("cpfl_residencial")
+            ext = client.post(
+                "/api/v1/extraction/invoice",
+                files={"file": (sample_name, sample_pdf, "application/pdf")},
+            ).json()
+
+            project = client.post(
+                "/api/v1/projects",
+                json={
+                    "client_name": ext["extracted"]["client_name"],
+                    "client_document": ext["extracted"]["client_document"],
+                    "installation_address": ext["extracted"]["installation_address"],
+                    "utility_company": ext["extracted"]["utility_company"],
+                    "connection_type": ext["extracted"]["connection_type"],
+                    "tariff_brl_kwh": ext["extracted"]["tariff_brl_kwh"],
+                    "consumption_history": ext["extracted"]["consumption_history"],
+                    "module_power_wp": 555,
+                    "attachments": [ext["attachment"]],
+                },
+            ).json()
+
+            pid = project["id"]
+
+            # 3. Consulta análise financeira inicial da proposta
+            prop_res = client.get(f"/api/v1/projects/{pid}/proposal")
+            assert prop_res.status_code == 200
+            prop = prop_res.json()
+            assert prop["detected_location"] == "Campinas - SP"
+            assert 18.0 <= prop["system_losses_pct"] <= 20.0
+            assert len(prop["monthly_comparison"]) == 12
+            assert len(prop["cash_flow_25y"]) == 25
+            assert len(prop["equipment_scope"]) == 5
+            assert len(prop["financing_options"]) == 4
+            assert prop["avg_monthly_savings_brl"] > 350.0
+            assert prop["annual_savings_year1_brl"] > 4200.0
+            assert 1.5 <= prop["simple_payback_years"] <= 7.0
+            assert prop["discounted_payback_years"] is not None
+            assert prop["discounted_payback_years"] >= prop["simple_payback_years"]
+            assert prop["irr_annual_pct"] > 15.0
+            assert prop["npv_brl"] > 0
+            assert 50.0 <= prop["bill_reduction_pct"] <= 95.0
+
+            # 4. Ajusta margem / preço final e persiste configuração comercial
+            cfg_res = client.put(
+                f"/api/v1/projects/{pid}/proposal/config",
+                json={
+                    "margin_percent": 32.0,
+                    "cash_discount_percent": 6.0,
+                    "cip_monthly_brl": 35.0,
+                    "energy_inflation_annual_pct": 8.5,
+                    "validity_days": 20,
+                },
+            )
+            assert cfg_res.status_code == 200
+            cfg_body = cfg_res.json()
+            assert cfg_body["margin_percent"] == 32.0
+            assert cfg_body["cash_discount_percent"] == 6.0
+            assert cfg_body["cip_monthly_brl"] == 35.0
+            assert cfg_body["validity_days"] == 20
+            assert cfg_body["final_price_brl"] > prop["final_price_brl"]
+
+            # 5. Gera PDF A4 da Proposta Comercial e valida páginas e conteúdo textual
+            pdf_res = client.post(f"/api/v1/projects/{pid}/proposal/pdf")
+            assert pdf_res.status_code == 200
+            assert pdf_res.headers["content-type"] == "application/pdf"
+            assert pdf_res.content.startswith(b"%PDF-")
+            assert len(pdf_res.content) > 20_000
+
+            reader = PdfReader(io.BytesIO(pdf_res.content))
+            assert len(reader.pages) == 5, f"Esperado 5 páginas A4 limpas, obtido {len(reader.pages)}"
+
+            full_text = "\n".join(page.extract_text() or "" for page in reader.pages)
+            assert "CARLOS EDUARDO MENDES FERREIRA" in full_text
+            assert "SolBrasil Engenharia Fotovoltaica Ltda" in full_text
+            assert "Resumo Executivo" in full_text
+            assert "Escopo Técnico" in full_text
+            assert "Lei 14.300" in full_text
+            assert "TERMO DE ACEITE" in full_text.upper()
+    finally:
+        app.dependency_overrides.clear()
+        settings.upload_dir = original_upload_dir
+        test_engine.dispose()

@@ -1,0 +1,478 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  AlertCircle,
+  BadgeCheck,
+  Building2,
+  CheckCircle2,
+  Loader2,
+  Save,
+  UserCheck,
+} from "lucide-react";
+
+import { ImageUploadZone } from "@/components/profile/ImageUploadZone";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import {
+  getTechnicalProfile,
+  resolveAssetUrl,
+  saveTechnicalProfile,
+  uploadProfileAsset,
+} from "@/lib/api";
+import { maskCNPJ, maskPhoneBR } from "@/lib/formatters";
+import { PROFESSIONAL_TITLES, type TechnicalProfileInput } from "@/lib/types";
+
+const INITIAL_FORM: TechnicalProfileInput = {
+  company_name: "",
+  cnpj: "",
+  logo_url: null,
+  phone: "",
+  address: "",
+  engineer_name: "",
+  professional_title: "Engenheiro Eletricista",
+  registration_number: "",
+  rnp: "",
+  signature_url: null,
+};
+
+export default function TechnicalProfilePage() {
+  const [form, setForm] = useState<TechnicalProfileInput>(INITIAL_FORM);
+  const [isComplete, setIsComplete] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingSignature, setUploadingSignature] = useState(false);
+  const [logoStatus, setLogoStatus] = useState<{
+    type: "success" | "warning" | "error";
+    text: string;
+  } | null>(null);
+  const [signatureStatus, setSignatureStatus] = useState<{
+    type: "success" | "warning" | "error";
+    text: string;
+  } | null>(null);
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    let mounted = true;
+    getTechnicalProfile()
+      .then((profile) => {
+        if (!mounted) return;
+        setForm({
+          company_name: profile.company_name || "",
+          cnpj: profile.cnpj || "",
+          logo_url: profile.logo_url,
+          phone: profile.phone || "",
+          address: profile.address || "",
+          engineer_name: profile.engineer_name || "",
+          professional_title: profile.professional_title || "Engenheiro Eletricista",
+          registration_number: profile.registration_number || "",
+          rnp: profile.rnp || "",
+          signature_url: profile.signature_url,
+        });
+        setIsComplete(profile.is_complete);
+      })
+      .catch((err) => {
+        if (mounted) {
+          setFeedback({
+            type: "error",
+            text: err instanceof Error ? err.message : "Erro ao carregar o perfil técnico.",
+          });
+        }
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  async function handleUploadLogo(file: File) {
+    setUploadingLogo(true);
+    setLogoStatus(null);
+    try {
+      const res = await uploadProfileAsset("logo", file);
+      setForm((prev) => ({ ...prev, logo_url: res.file_url }));
+      setLogoStatus({
+        type: "success",
+        text: `Logotipo "${res.original_filename}" salvo com sucesso.`,
+      });
+    } catch (err) {
+      setLogoStatus({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao enviar logotipo.",
+      });
+    } finally {
+      setUploadingLogo(false);
+    }
+  }
+
+  async function handleUploadSignature(file: File) {
+    setUploadingSignature(true);
+    setSignatureStatus(null);
+    try {
+      const res = await uploadProfileAsset("signature", file);
+      setForm((prev) => ({ ...prev, signature_url: res.file_url }));
+      if (res.warning) {
+        setSignatureStatus({ type: "warning", text: res.warning });
+      } else {
+        setSignatureStatus({
+          type: "success",
+          text: `Assinatura PNG transparente verificada ("${res.original_filename}").`,
+        });
+      }
+    } catch (err) {
+      setSignatureStatus({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao enviar assinatura PNG.",
+      });
+    } finally {
+      setUploadingSignature(false);
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const saved = await saveTechnicalProfile(form);
+      setIsComplete(saved.is_complete);
+      setFeedback({
+        type: "success",
+        text: "Perfil Técnico salvo! Estes dados serão reutilizados automaticamente em todos os projetos, propostas e pranchas.",
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao salvar o perfil técnico.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const resolvedLogo = resolveAssetUrl(form.logo_url);
+  const resolvedSignature = resolveAssetUrl(form.signature_url);
+
+  return (
+    <div className="space-y-6">
+      {/* Cabeçalho */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0F172A]">
+              Meu Perfil Técnico
+            </h1>
+            {!loading && (
+              <Badge variant={isComplete ? "emerald" : "amber"}>
+                {isComplete ? "Cadastro Completo" : "Pendente"}
+              </Badge>
+            )}
+          </div>
+          <p className="mt-1 text-sm text-[#64748B]">
+            Cadastre uma única vez os dados da integradora e do responsável técnico para carimbos, memoriais e documentos.
+          </p>
+        </div>
+      </div>
+
+      {feedback && (
+        <div
+          id="profile-feedback-banner"
+          className={`flex items-start gap-2.5 rounded-xl border p-4 text-sm ${
+            feedback.type === "success"
+              ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
+              : "border-red-200 bg-red-50 text-red-700"
+          }`}
+        >
+          {feedback.type === "success" ? (
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#10B981]" />
+          ) : (
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+          )}
+          <span className="font-medium">{feedback.text}</span>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="flex items-center justify-center py-16 text-sm text-[#64748B] gap-2">
+          <Loader2 className="h-5 w-5 animate-spin text-[#F59E0B]" />
+          Carregando perfil técnico...
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div className="xl:col-span-8 space-y-6">
+            {/* Bloco 1: Dados da Empresa */}
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F172A] text-[#F59E0B]">
+                    <Building2 className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <CardTitle>Dados da Empresa Integradora</CardTitle>
+                    <CardDescription>
+                      Identificação corporativa utilizada nos cabeçalhos das propostas e carimbos técnicos.
+                    </CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label htmlFor="company-name">Razão Social *</Label>
+                    <Input
+                      id="company-name"
+                      required
+                      placeholder="Ex: Energia Solar Paulista Engenharia Ltda"
+                      value={form.company_name}
+                      onChange={(e) => setForm({ ...form, company_name: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="company-cnpj">CNPJ *</Label>
+                    <Input
+                      id="company-cnpj"
+                      required
+                      placeholder="00.000.000/0000-00"
+                      className="font-mono"
+                      value={form.cnpj}
+                      onChange={(e) => setForm({ ...form, cnpj: maskCNPJ(e.target.value) })}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="company-phone">Telefone / WhatsApp *</Label>
+                    <Input
+                      id="company-phone"
+                      required
+                      placeholder="(19) 99999-9999"
+                      className="font-mono"
+                      value={form.phone}
+                      onChange={(e) => setForm({ ...form, phone: maskPhoneBR(e.target.value) })}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label htmlFor="company-address">Endereço Comercial Completo *</Label>
+                    <Input
+                      id="company-address"
+                      required
+                      placeholder="Av. Brasil, 1500 - Sala 402, Campinas - SP, CEP 13070-178"
+                      value={form.address}
+                      onChange={(e) => setForm({ ...form, address: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <Separator className="my-2" />
+
+                <ImageUploadZone
+                  id="logo-upload-input"
+                  label="Logotipo da Empresa"
+                  helperText="PNG, JPG, WebP ou SVG (recomendado fundo transparente, até 15 MB)"
+                  accept=".png,.jpg,.jpeg,.webp,.svg,image/*"
+                  imageUrl={form.logo_url}
+                  uploading={uploadingLogo}
+                  statusMessage={logoStatus}
+                  onFileSelected={handleUploadLogo}
+                />
+              </CardContent>
+            </Card>
+
+            {/* Bloco 2: Responsável Técnico */}
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F172A] text-[#F59E0B]">
+                    <UserCheck className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <CardTitle>Dados do Responsável Técnico (RT)</CardTitle>
+                    <CardDescription>
+                      Credenciais profissionais (CREA / CFT) e assinatura digitalizada para homologação junto às concessionárias.
+                    </CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label htmlFor="engineer-name">Nome Completo do Responsável Técnico *</Label>
+                    <Input
+                      id="engineer-name"
+                      required
+                      placeholder="Ex: Lucas Henrique Madruga"
+                      value={form.engineer_name}
+                      onChange={(e) => setForm({ ...form, engineer_name: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="professional-title">Título Profissional *</Label>
+                    <Select
+                      id="professional-title"
+                      value={form.professional_title}
+                      onChange={(e) => setForm({ ...form, professional_title: e.target.value })}
+                    >
+                      {PROFESSIONAL_TITLES.map((title) => (
+                        <option key={title} value={title}>
+                          {title}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="registration-number">Nº Registro CREA / CFT *</Label>
+                    <Input
+                      id="registration-number"
+                      required
+                      placeholder="Ex: CREA-SP 5069184210 ou CFT-BR 0123456"
+                      className="font-mono"
+                      value={form.registration_number}
+                      onChange={(e) => setForm({ ...form, registration_number: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label htmlFor="engineer-rnp">RNP (Registro Nacional do Profissional)</Label>
+                    <Input
+                      id="engineer-rnp"
+                      placeholder="Ex: 2614987321 (opcional para CFT)"
+                      className="font-mono"
+                      value={form.rnp}
+                      onChange={(e) => setForm({ ...form, rnp: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <Separator className="my-2" />
+
+                <ImageUploadZone
+                  id="signature-upload-input"
+                  label="Assinatura Digitalizada (PNG Transparente)"
+                  helperText="Envie exclusivamente em PNG com fundo transparente para inserção limpa nos memoriais e pranchas"
+                  accept=".png,image/png"
+                  imageUrl={form.signature_url}
+                  checkerboard
+                  uploading={uploadingSignature}
+                  statusMessage={signatureStatus}
+                  onFileSelected={handleUploadSignature}
+                />
+              </CardContent>
+            </Card>
+
+            <div className="flex justify-end">
+              <Button id="btn-save-profile" type="submit" size="lg" disabled={saving}>
+                {saving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Salvando Perfil...
+                  </>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4" />
+                    Salvar Perfil Técnico
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+
+          {/* Coluna direita: Pré-visualização ao vivo do Carimbo Técnico */}
+          <div className="xl:col-span-4">
+            <Card className="sticky top-6 overflow-hidden">
+              <CardHeader className="bg-[#0F172A] text-white">
+                <div className="flex items-center gap-2">
+                  <BadgeCheck className="h-4 w-4 text-[#F59E0B]" />
+                  <CardTitle className="text-white text-sm">
+                    Pré-visualização do Carimbo Técnico
+                  </CardTitle>
+                </div>
+                <CardDescription className="text-slate-400 text-xs">
+                  Visual de referência para Memorial Descritivo e Diagrama Unifilar.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-5 space-y-4">
+                <div className="rounded-xl border border-[#CBD5E1] bg-white p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold uppercase tracking-wide text-[#0F172A] truncate">
+                        {form.company_name || "Razão Social da Integradora"}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[11px] text-[#64748B]">
+                        CNPJ: {form.cnpj || "00.000.000/0000-00"}
+                      </p>
+                      <p className="text-[11px] text-[#64748B] truncate">
+                        {form.phone || "(00) 00000-0000"}
+                      </p>
+                    </div>
+                    {resolvedLogo ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={resolvedLogo}
+                        alt="Logo preview"
+                        className="h-10 max-w-[96px] object-contain shrink-0"
+                      />
+                    ) : (
+                      <div className="flex h-10 w-20 shrink-0 items-center justify-center rounded-md border border-dashed border-[#CBD5E1] bg-[#F8FAFC] text-[10px] font-semibold text-[#94A3B8]">
+                        LOGO
+                      </div>
+                    )}
+                  </div>
+
+                  <p className="text-[11px] text-[#64748B] leading-snug">
+                    {form.address || "Endereço comercial da integradora"}
+                  </p>
+
+                  <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-center">
+                    <div className="mx-auto flex h-14 items-center justify-center">
+                      {resolvedSignature ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={resolvedSignature}
+                          alt="Assinatura preview"
+                          className="max-h-12 max-w-[180px] object-contain"
+                        />
+                      ) : (
+                        <span className="text-[11px] italic text-[#94A3B8]">
+                          Assinatura digitalizada (PNG)
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1 border-t border-[#CBD5E1] pt-1.5">
+                      <p className="text-xs font-bold text-[#0F172A]">
+                        {form.engineer_name || "Nome do Responsável Técnico"}
+                      </p>
+                      <p className="text-[11px] text-[#475569]">
+                        {form.professional_title}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[11px] text-[#64748B]">
+                        {form.registration_number || "CREA / CFT"}
+                        {form.rnp ? ` · RNP ${form.rnp}` : ""}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <p className="text-xs text-[#64748B] leading-relaxed">
+                  Todos os dados são persistidos no banco de dados e vinculados automaticamente a cada novo projeto fotovoltaico criado.
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}

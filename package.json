@@ -1,0 +1,12 @@
+{
+  "name": "autosolar-ia",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Plataforma SaaS AutoSolar IA para integradores de energia solar no Brasil",
+  "scripts": {
+    "dev": "./start.sh",
+    "build:frontend": "npm --prefix frontend run build",
+    "lint:frontend": "npm --prefix frontend run lint",
+    "test:backend": "backend/.venv/bin/pytest -v backend/tests"
+  }
+}

@@ -1,0 +1,97 @@
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.extraction import UploadedFileRef
+from app.schemas.sizing import ConnectionType, MonthlyConsumptionItem, UtilityCompany
+
+
+class ProjectAttachmentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    category: str
+    original_filename: str
+    stored_filename: str
+    content_type: str
+    file_size: int
+    file_url: str
+    created_at: datetime
+
+
+class ProjectCreate(BaseModel):
+    client_name: str = Field(..., min_length=2, max_length=200)
+    client_document: str = Field(default="", max_length=24)
+    installation_address: str = Field(..., min_length=5, max_length=500)
+    utility_company: UtilityCompany = "CPFL"
+    connection_type: ConnectionType = "Bifásico"
+    tariff_brl_kwh: float = Field(default=0.92, gt=0.1, le=5.0)
+    consumption_history: list[MonthlyConsumptionItem] = Field(..., min_length=1, max_length=12)
+    module_power_wp: int = Field(default=555, ge=330, le=750)
+    notes: str | None = Field(default=None, max_length=2000)
+    attachments: list[UploadedFileRef] = Field(default_factory=list)
+
+
+class ProjectUpdate(BaseModel):
+    client_name: str | None = Field(default=None, min_length=2, max_length=200)
+    client_document: str | None = Field(default=None, max_length=24)
+    installation_address: str | None = Field(default=None, min_length=5, max_length=500)
+    utility_company: UtilityCompany | None = None
+    connection_type: ConnectionType | None = None
+    tariff_brl_kwh: float | None = Field(default=None, gt=0.1, le=5.0)
+    consumption_history: list[MonthlyConsumptionItem] | None = None
+    module_power_wp: int | None = Field(default=None, ge=330, le=750)
+    status: str | None = Field(default=None, max_length=32)
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class ProjectResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    code: str
+    status: str
+    technical_profile_id: str | None
+    client_name: str
+    client_document: str
+    installation_address: str
+    utility_company: str
+    connection_type: str
+    tariff_brl_kwh: float
+    consumption_history: list[dict[str, Any]]
+    average_consumption_kwh: float
+    module_power_wp: int
+    system_power_kwp: float
+    module_count: int
+    inverter_model: str
+    inverter_power_kw: float
+    breaker_rating_a: int
+    ac_cable_section_mm2: float
+    dc_cable_section_mm2: float
+    estimated_monthly_generation_kwh: float
+    estimated_monthly_savings_brl: float
+    estimated_annual_savings_brl: float
+    sizing_details: dict[str, Any]
+    proposal_config: dict[str, Any] = Field(default_factory=dict)
+    art_config: dict[str, Any] = Field(default_factory=dict)
+    homologation_config: dict[str, Any] = Field(default_factory=dict)
+    notes: str | None
+    attachments: list[ProjectAttachmentResponse] = Field(default_factory=list)
+    created_at: datetime
+    updated_at: datetime
+
+
+class DashboardSummaryResponse(BaseModel):
+    total_projects: int
+    total_power_kwp: float
+    total_modules: int
+    total_monthly_savings_brl: float
+    total_annual_savings_brl: float
+    average_system_kwp: float
+    profile_complete: bool
+    profile_company_name: str | None
+    profile_engineer_name: str | None
+    recent_projects: list[ProjectResponse]

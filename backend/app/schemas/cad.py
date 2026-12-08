@@ -1,0 +1,79 @@
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from app.schemas.sizing import UtilityCompany
+
+UnifilarMode = Literal["simplified", "complete"]
+SheetFormat = Literal["A3", "A4"]
+
+
+class UnifilarRequest(BaseModel):
+    mode: UnifilarMode = "complete"
+    sheet_format: SheetFormat = "A3"
+    utility_override: UtilityCompany | None = None
+    include_string_box: bool = True
+    force_visible_ac_disconnect: bool | None = None
+
+
+class UnifilarStringDetail(BaseModel):
+    string_index: int
+    mppt_index: int
+    modules_in_series: int
+    estimated_vmpp_v: float
+    estimated_voc_v: float
+    estimated_imp_a: float
+    dc_cable_spec: str
+    fuse_spec: str
+
+
+class UnifilarLayerInfo(BaseModel):
+    name: str
+    color_hex: str
+    aci_color: int
+    description: str
+
+
+class UnifilarTitleBlockData(BaseModel):
+    stamp_header: str
+    stamp_layout: str
+    company_name: str
+    company_cnpj: str
+    engineer_name: str
+    professional_title: str
+    registration_number: str
+    rnp: str
+    client_name: str
+    client_document: str
+    installation_address: str
+    system_power_label: str
+    utility_label: str
+    norm_code: str
+    scale_label: str
+    sheet_format: SheetFormat
+    board_number: str
+    project_code: str
+    issue_date_br: str
+
+
+class UnifilarPreviewResponse(BaseModel):
+    project_id: str
+    project_code: str
+    mode: UnifilarMode
+    mode_label: str
+    sheet_format: SheetFormat
+    dxf_version: str
+    utility_company: str
+    utility_display_name: str
+    norm_code: str
+    requires_visible_ac_disconnect: bool
+    warning_plaque_text: str
+    mandatory_notes: list[str]
+    strings: list[UnifilarStringDetail]
+    layers: list[UnifilarLayerInfo]
+    title_block: UnifilarTitleBlockData
+    svg_preview: str
+    dxf_entity_count: int
+    dxf_filename: str

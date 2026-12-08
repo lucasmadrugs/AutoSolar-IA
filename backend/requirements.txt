@@ -1,0 +1,18 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+sqlalchemy>=2.0.35
+alembic>=1.14.0
+pydantic>=2.10.0
+pydantic-settings>=2.6.0
+python-multipart>=0.17.0
+pypdf>=5.1.0
+pillow>=11.0.0
+pytesseract>=0.3.13
+reportlab>=4.2.5
+weasyprint>=62.0
+matplotlib>=3.9.0
+ezdxf>=1.4.0
+httpx>=0.28.0
+pytest>=8.3.0
+# Para migração futura para PostgreSQL, descomente:
+# psycopg[binary]>=3.2.0
