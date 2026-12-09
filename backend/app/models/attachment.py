@@ -14,11 +14,14 @@ def _utcnow() -> datetime:
 
 
 class ProjectAttachment(Base):
-    """Faturas de energia e documentos complementares vinculados a um projeto."""
+    """Faturas de energia e documentos privados vinculados a um projeto e integrador."""
 
     __tablename__ = "project_attachments"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    integrador_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("integradores.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     project_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
     )
@@ -28,7 +31,12 @@ class ProjectAttachment(Base):
     stored_filename: Mapped[str] = mapped_column(String(255), nullable=False)
     content_type: Mapped[str] = mapped_column(String(120), nullable=False, default="application/octet-stream")
     file_size: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    file_url: Mapped[str] = mapped_column(String(500), nullable=False)
+
+    # Storage privado padronizado: tenants/{integrador_id}/projetos/{projeto_id}/{tipo_documento}/{arquivo}
+    storage_provider: Mapped[str] = mapped_column(String(32), nullable=False, default="local_private")
+    storage_key: Mapped[str] = mapped_column(String(500), nullable=False, default="", index=True)
+    # Mantido como referência interna ou rota protegida (nunca URL pública aberta para arquivos de cliente)
+    file_url: Mapped[str] = mapped_column(String(500), nullable=False, default="")
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 

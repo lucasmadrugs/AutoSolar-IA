@@ -38,6 +38,12 @@ Plataforma SaaS completa projetada para integradores de energia solar no Brasil,
 - **Documentos Complementares & Biblioteca INMETRO:** Formulário de Solicitação de Acesso (com **Lista de Rateio de Créditos** para Autoconsumo Remoto validando 100%), Procuração Simples, Arte da Placa de Advertência (250 × 180 mm) e Biblioteca persistente de Datasheets/Certificados INMETRO (Portaria 140/2022) em `/backend/assets/equipamentos/`.
 - **Checklist Anti-Reprovação & Empacotador:** Auditoria automática ($P_{\text{geração}} \le P_{\text{disponibilizada}}$, $V_{oc,\max}$, $\Delta V \le 2\%$, consistência entre documentos, INMETRO, rateio = 100%) e exportação em **Dossiê Completo (.ZIP com 8 arquivos padronizados)** ou **Dossiê Unificado (PDF Único com Capa e Índice Paginado)**.
 
+### Arquitetura Multi-Tenant & Conformidade LGPD (100% Gratuita em Dev → Upgrade sem Reescrever Código)
+- **Autenticação & Isolamento Multi-Tenant:** Login/Cadastro de integradores via JWT com Access + Refresh tokens em cookies `HttpOnly` (e suporte opcional a **Supabase Auth** via `SUPABASE_JWT_SECRET`). Coluna `integrador_id` indexada em todas as tabelas de negócio + dependency `get_current_integrador` bloqueando qualquer acesso cruzado com **`HTTP 403`** + migration SQL de **Row-Level Security (RLS)** para PostgreSQL em [`backend/migrations/sql/001_multi_tenant_rls_lgpd.sql`](backend/migrations/sql/001_multi_tenant_rls_lgpd.sql).
+- **Criptografia LGPD em Repouso (`cryptography.fernet`):** `cpf_cnpj`, `telefone`, `email` e `endereco_completo` criptografados automaticamente antes de gravar no banco via `LGPD_ENCRYPTION_KEY`, com índice cego **`cpf_cnpj_hash` (HMAC-SHA256)** para busca sem expor texto puro.
+- **Storage 100% Privado com Signed URLs (10 min):** Arquivos organizados em `tenants/{integrador_id}/projetos/{projeto_id}/{tipo_documento}/{arquivo}` servidos via `GET /api/documentos/{id}/download-url`. Funciona **100% grátis** em desenvolvimento (`STORAGE_BACKEND=local_private`) e troca por 1 variável de ambiente para **Supabase Storage (1 GB grátis)** ou **Cloudflare R2 (10 GB grátis) / AWS S3**.
+- **Auditoria & Direito ao Esquecimento (Art. 18 LGPD):** Trilha `audit_logs` + rota `POST /api/clientes/{id}/anonimizar` e botão na tela do projeto que exclui permanentemente todos os arquivos do bucket e substitui os dados pessoais por `[ANONIMIZADO_LGPD]`, preservando `kWp`, concessionária e data para métricas internas.
+
 ## Como Executar Simultaneamente
 
 ```bash

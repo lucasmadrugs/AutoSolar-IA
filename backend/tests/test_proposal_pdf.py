@@ -61,7 +61,9 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
     Base.metadata.create_all(bind=test_engine)
 
     original_upload_dir = settings.upload_dir
+    original_private_dir = settings.private_storage_dir
     settings.upload_dir = str(tmp_path / "uploads")
+    settings.private_storage_dir = str(tmp_path / "private_storage")
 
     def override_get_db():
         db = TestingSessionLocal()
@@ -74,6 +76,19 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
 
     try:
         with TestClient(app) as client:
+            assert (
+                client.post(
+                    "/api/v1/auth/register",
+                    json={
+                        "nome_empresa": "SolBrasil Engenharia Fotovoltaica Ltda",
+                        "cnpj": "41.829.310/0001-52",
+                        "nome_usuario": "Eng. Lucas Madruga",
+                        "email": "proposta@solbrasil.com.br",
+                        "password": "Solar@2026",
+                    },
+                ).status_code
+                == 201
+            )
             # 1. Cadastra Perfil Técnico com logo e assinatura PNG transparente
             png_bytes = _make_transparent_png()
             logo_res = client.post(
@@ -182,8 +197,71 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
             assert "Resumo Executivo" in full_text
             assert "Escopo Técnico" in full_text
             assert "Lei 14.300" in full_text
+            assert "8.078/1990" in full_text
+            assert "13.709/2018" in full_text
+            assert "INMETRO" in full_text
             assert "TERMO DE ACEITE" in full_text.upper()
+
+            # 6. Salva identidade visual padrão da integradora no Perfil Técnico e valida herança automática
+            brand_res = client.put(
+                "/api/v1/profile/proposal-branding",
+                json={
+                    "proposal_type": "simple",
+                    "design_template": "bold_energy",
+                    "primary_color": "#14532D",
+                    "accent_color": "#FACC15",
+                    "highlight_color": "#16A34A",
+                    "show_company_logo": True,
+                },
+            )
+            assert brand_res.status_code == 200
+            assert brand_res.json()["proposal_branding"]["design_template"] == "bold_energy"
+            assert brand_res.json()["proposal_branding"]["proposal_type"] == "simple"
+
+            # 7. Gera Proposta Simples (2 páginas exatas) com cores e design customizados + conformidade legal
+            simple_pdf_res = client.post(
+                f"/api/v1/projects/{pid}/proposal/pdf",
+                json={
+                    "proposal_type": "simple",
+                    "design_template": "bold_energy",
+                    "primary_color": "#7C2D12",
+                    "accent_color": "#F59E0B",
+                    "highlight_color": "#059669",
+                    "show_company_logo": True,
+                },
+            )
+            assert simple_pdf_res.status_code == 200
+            assert simple_pdf_res.headers["X-Proposal-Filename"].startswith("Proposta_Simples_")
+            simple_reader = PdfReader(io.BytesIO(simple_pdf_res.content))
+            assert len(simple_reader.pages) == 2, f"Esperado 2 páginas na Proposta Simples, obtido {len(simple_reader.pages)}"
+            simple_text = "\n".join(page.extract_text() or "" for page in simple_reader.pages)
+            assert "8.078/1990" in simple_text
+            assert "14.300/2022" in simple_text
+            assert "140/2022" in simple_text
+            assert "13.709/2018" in simple_text
+            assert "TERMO DE ACEITE" in simple_text.upper()
+
+            # 8. Valida demais templates de design (executive_clean e technical_classic) em modo detalhado (5 págs)
+            for tpl, p_hex, a_hex, h_hex in (
+                ("executive_clean", "#1E3A8A", "#0EA5E9", "#059669"),
+                ("technical_classic", "#334155", "#EA580C", "#0D9488"),
+            ):
+                tpl_res = client.post(
+                    f"/api/v1/projects/{pid}/proposal/pdf",
+                    json={
+                        "proposal_type": "detailed",
+                        "design_template": tpl,
+                        "primary_color": p_hex,
+                        "accent_color": a_hex,
+                        "highlight_color": h_hex,
+                        "show_company_logo": False,
+                    },
+                )
+                assert tpl_res.status_code == 200
+                tpl_reader = PdfReader(io.BytesIO(tpl_res.content))
+                assert len(tpl_reader.pages) == 5, f"Template {tpl} detalhado gerou {len(tpl_reader.pages)} páginas"
     finally:
         app.dependency_overrides.clear()
         settings.upload_dir = original_upload_dir
+        settings.private_storage_dir = original_private_dir
         test_engine.dispose()

@@ -46,8 +46,10 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
     Base.metadata.create_all(bind=test_engine)
 
     original_upload_dir = settings.upload_dir
+    original_private_dir = settings.private_storage_dir
     original_equip_dir = settings.equipment_assets_dir
     settings.upload_dir = str(tmp_path / "uploads")
+    settings.private_storage_dir = str(tmp_path / "private_storage")
     settings.equipment_assets_dir = str(tmp_path / "equipamentos")
 
     def override_get_db():
@@ -61,6 +63,18 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
 
     try:
         with TestClient(app) as client:
+            reg_res = client.post(
+                "/api/v1/auth/register",
+                json={
+                    "nome_empresa": "SolBrasil Engenharia Fotovoltaica Ltda",
+                    "cnpj": "41.829.310/0001-52",
+                    "nome_usuario": "Eng. Lucas Madruga",
+                    "email": "homologacao@solbrasil.com.br",
+                    "password": "Solar@2026",
+                },
+            )
+            assert reg_res.status_code == 201
+
             # 1. Configura Perfil Técnico completo com assinatura digitalizada
             profile_res = client.put(
                 "/api/v1/profile",
@@ -110,7 +124,7 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
             created_doc = created_doc_res.json()
             assert created_doc["datasheet_filename"]
             assert created_doc["inmetro_filename"]
-            assert (Path(settings.equipment_assets_dir) / created_doc["datasheet_filename"]).exists()
+            assert "/api/v1/storage/asset?key=" in created_doc["datasheet_url"]
 
             # 3. Cria projeto a partir de fatura CPFL (Bifásico, 5,55 kWp / Inversor 5,0 kW)
             ext = client.post(
@@ -283,5 +297,86 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
     finally:
         app.dependency_overrides.clear()
         settings.upload_dir = original_upload_dir
+        settings.private_storage_dir = original_private_dir
         settings.equipment_assets_dir = original_equip_dir
         test_engine.dispose()
+
+
+def test_unified_dossier_with_nullable_client_document_and_minimal_profile(tmp_path: Path) -> None:
+    """Regressão: garante geração 200 OK do Dossiê Unificado mesmo sem CPF/CNPJ preenchido ou perfil completo."""
+    db_file = tmp_path / "test_homologation_nullable.db"
+    test_engine = create_engine(
+        f"sqlite:///{db_file}",
+        connect_args={"check_same_thread": False},
+    )
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+    Base.metadata.create_all(bind=test_engine)
+
+    original_private_dir = settings.private_storage_dir
+    original_equip_dir = settings.equipment_assets_dir
+    settings.private_storage_dir = str(tmp_path / "private_storage")
+    settings.equipment_assets_dir = str(tmp_path / "equipamentos")
+    Path(settings.private_storage_dir).mkdir(parents=True, exist_ok=True)
+    Path(settings.equipment_assets_dir).mkdir(parents=True, exist_ok=True)
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as client:
+            reg = client.post(
+                "/api/v1/auth/register",
+                json={
+                    "nome_empresa": "Solar Minimalista Teste",
+                    "cnpj": "22.333.444/0001-55",
+                    "nome_usuario": "Eng. Teste",
+                    "email": "minimalista@autosolar.test",
+                    "password": "SenhaSegura!2026",
+                },
+            )
+            assert reg.status_code == 201
+
+            create_res = client.post(
+                "/api/v1/projects",
+                json={
+                    "client_name": "Cliente Sem Documento",
+                    "client_document": "",
+                    "installation_address": "Rua das Flores, 10 - Campinas/SP",
+                    "utility_company": "CPFL",
+                    "connection_type": "Monofásico",
+                    "tariff_brl_kwh": 0.92,
+                    "consumption_history": [{"month": "Jan/26", "kwh": 450}],
+                    "module_power_wp": 555,
+                },
+            )
+            assert create_res.status_code == 201
+            pid = create_res.json()["id"]
+
+            # Simula registro legado com client_document=None direto no banco
+            from app.models.project import Project
+
+            db = TestingSessionLocal()
+            try:
+                proj = db.get(Project, pid)
+                assert proj is not None
+                proj.client_document = None
+                db.commit()
+            finally:
+                db.close()
+
+            unified_res = client.post(f"/api/v1/projects/{pid}/homologation/dossier/unified-pdf", json={})
+            assert unified_res.status_code == 200, unified_res.text
+            assert unified_res.content.startswith(b"%PDF-")
+            reader = PdfReader(io.BytesIO(unified_res.content))
+            assert len(reader.pages) >= 12
+    finally:
+        app.dependency_overrides.clear()
+        settings.private_storage_dir = original_private_dir
+        settings.equipment_assets_dir = original_equip_dir
+        test_engine.dispose()
+

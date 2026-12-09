@@ -1,0 +1,111 @@
+"use client";
+
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
+
+import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
+import { AppSidebar } from "@/components/layout/AppSidebar";
+import { getAuthSession, logoutIntegrador } from "@/lib/api";
+import type { AuthUserInfo } from "@/lib/types";
+
+interface AuthContextValue {
+  user: AuthUserInfo | null;
+  loading: boolean;
+  setUser: (user: AuthUserInfo | null) => void;
+  refreshUser: () => Promise<void>;
+  logout: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue>({
+  user: null,
+  loading: true,
+  setUser: () => {},
+  refreshUser: async () => {},
+  logout: async () => {},
+});
+
+export function useAuth() {
+  return useContext(AuthContext);
+}
+
+const PUBLIC_AUTH_ROUTES = new Set(["/login", "/cadastro"]);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [user, setUser] = useState<AuthUserInfo | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const isPublicRoute = PUBLIC_AUTH_ROUTES.has(pathname);
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const session = await getAuthSession();
+      setUser(session.user);
+    } catch {
+      setUser(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    getAuthSession()
+      .then((session) => {
+        if (active) setUser(session.user);
+      })
+      .catch(() => {
+        if (active) setUser(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (loading) return;
+    if (!user && !isPublicRoute) {
+      router.replace("/login");
+    } else if (user && isPublicRoute) {
+      router.replace("/");
+    }
+  }, [loading, user, isPublicRoute, router]);
+
+  const logout = useCallback(async () => {
+    await logoutIntegrador();
+    setUser(null);
+    router.replace("/login");
+  }, [router]);
+
+  return (
+    <AuthContext.Provider value={{ user, loading, setUser, refreshUser, logout }}>
+      {loading ? (
+        <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8FAFC] bg-[radial-gradient(ellipse_at_top,rgba(245,161,20,0.10)_0%,rgba(248,250,252,0)_55%)] gap-4 text-sm text-[#475569]">
+          <AutoSolarLogo variant="light" className="h-8 sm:h-9 w-auto" />
+          <div className="flex items-center gap-2 font-medium text-[#475569]">
+            <Loader2 className="h-4 w-4 animate-spin text-[#F5A114]" />
+            Validando sessão segura Multi-Tenant...
+          </div>
+        </div>
+      ) : isPublicRoute ? (
+        <div className="min-h-screen bg-[#F8FAFC]">{children}</div>
+      ) : user ? (
+        <div className="min-h-screen flex flex-col lg:flex-row">
+          <AppSidebar />
+          <main className="flex-1 lg:pl-64 min-w-0">
+            <div className="mx-auto w-full max-w-[1380px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+              {children}
+            </div>
+          </main>
+        </div>
+      ) : (
+        <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] text-sm text-[#64748B]">
+          Redirecionando para o login seguro...
+        </div>
+      )}
+    </AuthContext.Provider>
+  );
+}

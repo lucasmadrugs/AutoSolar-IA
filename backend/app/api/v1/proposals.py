@@ -1,46 +1,54 @@
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
+from app.core.auth import (
+    CurrentIntegradorContext,
+    get_current_integrador,
+    get_owned_project_or_403,
+)
 from app.core.database import get_db
 from app.models.project import Project
+from app.models.proposta import Proposta
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.proposal import ProposalAnalysisResponse, ProposalConfigInput
+from app.services.audit_service import record_audit_log
 from app.services.financial_engine import build_commercial_proposal_analysis
 from app.services.pdf_service import generate_commercial_proposal_pdf
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/projects", tags=["Proposta Comercial & PDF"])
 
 
-def _get_project_or_404(project_id: str, db: Session) -> Project:
-    project = (
-        db.execute(
-            select(Project).options(selectinload(Project.attachments)).where(Project.id == project_id)
-        )
-        .scalar_one_or_none()
-    )
-    if project is None:
-        raise HTTPException(status_code=404, detail="Projeto não encontrado.")
-    return project
-
-
-def _get_profile(project: Project, db: Session) -> TechnicalProfile | None:
+def _get_tenant_profile(project: Project, db: Session, integrador_id: str) -> TechnicalProfile | None:
     if project.technical_profile_id:
         profile = db.execute(
-            select(TechnicalProfile).where(TechnicalProfile.id == project.technical_profile_id)
+            select(TechnicalProfile).where(
+                TechnicalProfile.id == project.technical_profile_id,
+                TechnicalProfile.integrador_id == integrador_id,
+            )
         ).scalar_one_or_none()
         if profile is not None:
             return profile
-    return db.execute(select(TechnicalProfile).limit(1)).scalar_one_or_none()
+    return db.execute(
+        select(TechnicalProfile).where(TechnicalProfile.integrador_id == integrador_id)
+    ).scalar_one_or_none()
 
 
 @router.get("/{project_id}/proposal", response_model=ProposalAnalysisResponse)
-def get_project_proposal(project_id: str, db: Session = Depends(get_db)) -> ProposalAnalysisResponse:
-    """Retorna a análise financeira completa (Lei 14.300, TIR, VPL, Payback e Fluxo 25 anos) do projeto."""
-    project = _get_project_or_404(project_id, db)
-    return build_commercial_proposal_analysis(project)
+def get_project_proposal(
+    project_id: str,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> ProposalAnalysisResponse:
+    """Retorna a análise financeira completa (Lei 14.300, TIR, VPL, Fluxo 25 anos) e personalização da proposta."""
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    return build_commercial_proposal_analysis(project, profile=profile)
 
 
 @router.post("/{project_id}/proposal/preview", response_model=ProposalAnalysisResponse)
@@ -48,10 +56,12 @@ def preview_project_proposal(
     project_id: str,
     payload: ProposalConfigInput,
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> ProposalAnalysisResponse:
-    """Simula em tempo real alterações de margem, preço final, CIP, inflação ou desconto sem alterar o banco."""
-    project = _get_project_or_404(project_id, db)
-    return build_commercial_proposal_analysis(project, config_override=payload)
+    """Simula em tempo real alterações de margem, preço final, premissas ou personalização visual sem alterar o banco."""
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    return build_commercial_proposal_analysis(project, config_override=payload, profile=profile)
 
 
 @router.put("/{project_id}/proposal/config", response_model=ProposalAnalysisResponse)
@@ -59,12 +69,14 @@ def save_project_proposal_config(
     project_id: str,
     payload: ProposalConfigInput,
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> ProposalAnalysisResponse:
-    """Persiste os parâmetros comerciais da proposta no projeto e retorna a análise atualizada."""
-    project = _get_project_or_404(project_id, db)
-    analysis = build_commercial_proposal_analysis(project, config_override=payload)
+    """Persiste os parâmetros comerciais e a identidade visual da proposta no projeto e na tabela `propostas`."""
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    analysis = build_commercial_proposal_analysis(project, config_override=payload, profile=profile)
 
-    project.proposal_config = {
+    cfg = {
         "base_cost_brl": analysis.base_cost_brl,
         "margin_percent": analysis.margin_percent,
         "final_price_brl": analysis.final_price_brl,
@@ -78,7 +90,40 @@ def save_project_proposal_config(
         "financing_monthly_rate_pct": payload.financing_monthly_rate_pct,
         "proposal_title": analysis.proposal_title,
         "commercial_notes": analysis.commercial_notes,
+        "proposal_type": analysis.branding.proposal_type,
+        "design_template": analysis.branding.design_template,
+        "primary_color": analysis.branding.primary_color,
+        "accent_color": analysis.branding.accent_color,
+        "highlight_color": analysis.branding.highlight_color,
+        "show_company_logo": analysis.branding.show_company_logo,
     }
+    project.proposal_config = cfg
+
+    # Sincroniza tabela dedicada `propostas` com integrador_id
+    proposta = db.execute(
+        select(Proposta).where(
+            Proposta.project_id == project.id,
+            Proposta.integrador_id == ctx.integrador_id,
+        )
+    ).scalar_one_or_none()
+    if proposta is None:
+        proposta = Proposta(
+            integrador_id=ctx.integrador_id,
+            project_id=project.id,
+            titulo=analysis.proposal_title,
+            valor_final_brl=analysis.final_price_brl,
+            margem_percent=analysis.margin_percent,
+            payback_simples_anos=analysis.simple_payback_years,
+            config_json=cfg,
+        )
+        db.add(proposta)
+    else:
+        proposta.titulo = analysis.proposal_title
+        proposta.valor_final_brl = analysis.final_price_brl
+        proposta.margem_percent = analysis.margin_percent
+        proposta.payback_simples_anos = analysis.simple_payback_years
+        proposta.config_json = cfg
+
     db.commit()
     db.refresh(project)
     return analysis
@@ -89,15 +134,41 @@ def generate_project_proposal_pdf_post(
     project_id: str,
     payload: ProposalConfigInput | None = None,
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> Response:
-    """Gera e devolve o PDF A4 oficial da Proposta Comercial com os parâmetros informados ou salvos."""
-    project = _get_project_or_404(project_id, db)
-    profile = _get_profile(project, db)
-    analysis = build_commercial_proposal_analysis(project, config_override=payload)
-    pdf_bytes = generate_commercial_proposal_pdf(project=project, profile=profile, analysis=analysis)
+    """Gera e devolve o PDF A4 oficial da Proposta Comercial (Simples ou Detalhada) com a identidade visual escolhida."""
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    try:
+        analysis = build_commercial_proposal_analysis(project, config_override=payload, profile=profile)
+        pdf_bytes = generate_commercial_proposal_pdf(project=project, profile=profile, analysis=analysis)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Erro ao gerar Proposta Comercial PDF do projeto %s", project_id)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erro ao gerar Proposta Comercial PDF: {exc}",
+        ) from exc
+
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="DOWNLOAD_PROPOSAL_PDF",
+        entidade="proposta",
+        entidade_id=project.id,
+        ip=ctx.client_ip,
+        detalhes={
+            "project_code": project.code,
+            "proposal_type": analysis.branding.proposal_type,
+            "design_template": analysis.branding.design_template,
+        },
+    )
 
     safe_code = project.code.replace("/", "-")
-    filename = f"Proposta_Comercial_{safe_code}.pdf"
+    mode_tag = "Simples" if analysis.branding.proposal_type == "simple" else "Detalhada"
+    filename = f"Proposta_{mode_tag}_{safe_code}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -112,15 +183,41 @@ def generate_project_proposal_pdf_post(
 def generate_project_proposal_pdf_get(
     project_id: str,
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> Response:
-    """Download direto do PDF da Proposta Comercial usando as condições comerciais salvas no projeto."""
-    project = _get_project_or_404(project_id, db)
-    profile = _get_profile(project, db)
-    analysis = build_commercial_proposal_analysis(project)
-    pdf_bytes = generate_commercial_proposal_pdf(project=project, profile=profile, analysis=analysis)
+    """Download direto do PDF da Proposta Comercial usando as condições comerciais e identidade salvas no projeto."""
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    try:
+        analysis = build_commercial_proposal_analysis(project, profile=profile)
+        pdf_bytes = generate_commercial_proposal_pdf(project=project, profile=profile, analysis=analysis)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Erro ao gerar Proposta Comercial PDF (GET) do projeto %s", project_id)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erro ao gerar Proposta Comercial PDF: {exc}",
+        ) from exc
+
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="DOWNLOAD_PROPOSAL_PDF",
+        entidade="proposta",
+        entidade_id=project.id,
+        ip=ctx.client_ip,
+        detalhes={
+            "project_code": project.code,
+            "proposal_type": analysis.branding.proposal_type,
+            "design_template": analysis.branding.design_template,
+        },
+    )
 
     safe_code = project.code.replace("/", "-")
-    filename = f"Proposta_Comercial_{safe_code}.pdf"
+    mode_tag = "Simples" if analysis.branding.proposal_type == "simple" else "Detalhada"
+    filename = f"Proposta_{mode_tag}_{safe_code}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

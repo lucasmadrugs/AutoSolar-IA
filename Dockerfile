@@ -18,12 +18,16 @@ ENV PYTHONUNBUFFERED=1
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV BACKEND_INTERNAL_URL=http://127.0.0.1:8000
+ENV MALLOC_ARENA_MAX=2
 
-# Dependências de sistema para WeasyPrint (PDF), Matplotlib, Tesseract OCR PT-BR e fontes
+# Dependências de sistema para WeasyPrint (PDF rápido com HarfBuzz-Subset nativo), Tesseract OCR PT-BR e fontes
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    fontconfig \
     libpango-1.0-0 \
+    libpangoft2-1.0-0 \
     libpangocairo-1.0-0 \
+    libharfbuzz-subset0 \
     libcairo2 \
     libgdk-pixbuf-2.0-0 \
     libffi-dev \
@@ -32,6 +36,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr-por \
     fonts-liberation \
     fonts-dejavu-core \
+  && fc-cache -f \
   && rm -rf /var/lib/apt/lists/*
 
 # Copia somente o runtime Node.js/npm do estágio anterior sem sobrescrever Python

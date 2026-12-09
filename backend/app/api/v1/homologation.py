@@ -1,11 +1,17 @@
 from __future__ import annotations
 
+import logging
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
-from sqlalchemy import desc, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import desc, or_, select
+from sqlalchemy.orm import Session
 
+from app.core.auth import (
+    CurrentIntegradorContext,
+    get_current_integrador,
+    get_owned_project_or_403,
+)
 from app.core.database import get_db
 from app.models.equipment_document import EquipmentDocument
 from app.models.project import Project
@@ -15,6 +21,7 @@ from app.schemas.homologation import (
     HomologationConfigInput,
     HomologationDossierResponse,
 )
+from app.services.audit_service import record_audit_log
 from app.services.equipment_library import (
     build_datasheets_and_inmetro_bundle_pdf,
     ensure_default_equipment_library,
@@ -30,31 +37,25 @@ from app.services.homologation_service import (
     generate_unified_dossier_pdf,
     generate_warning_plaque_pdf,
 )
-from app.services.storage_service import save_uploaded_file
+from app.services.storage_service import delete_private_file, save_uploaded_file
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Homologação, Memorial & Biblioteca INMETRO"])
 
 
-def _get_project_or_404(project_id: str, db: Session) -> Project:
-    project = (
-        db.execute(
-            select(Project).options(selectinload(Project.attachments)).where(Project.id == project_id)
-        )
-        .scalar_one_or_none()
-    )
-    if project is None:
-        raise HTTPException(status_code=404, detail="Projeto não encontrado.")
-    return project
-
-
-def _get_profile(project: Project, db: Session) -> TechnicalProfile | None:
+def _get_tenant_profile(project: Project, db: Session, integrador_id: str) -> TechnicalProfile | None:
     if project.technical_profile_id:
         profile = db.execute(
-            select(TechnicalProfile).where(TechnicalProfile.id == project.technical_profile_id)
+            select(TechnicalProfile).where(
+                TechnicalProfile.id == project.technical_profile_id,
+                TechnicalProfile.integrador_id == integrador_id,
+            )
         ).scalar_one_or_none()
         if profile is not None:
             return profile
-    return db.execute(select(TechnicalProfile).limit(1)).scalar_one_or_none()
+    return db.execute(
+        select(TechnicalProfile).where(TechnicalProfile.integrador_id == integrador_id)
+    ).scalar_one_or_none()
 
 
 # ==================== BIBLIOTECA DE DATASHEETS E INMETRO ====================
@@ -64,10 +65,20 @@ def _get_profile(project: Project, db: Session) -> TechnicalProfile | None:
 def list_equipment_library(
     category: Literal["module", "inverter"] | None = None,
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> list[EquipmentDocumentResponse]:
-    """Lista os Datasheets e Registros INMETRO (Portaria 140/2022) cadastrados em /backend/assets/equipamentos."""
+    """Lista o catálogo global INMETRO + equipamentos customizados exclusivos do integrador autenticado."""
     ensure_default_equipment_library(db)
-    stmt = select(EquipmentDocument).order_by(desc(EquipmentDocument.created_at))
+    stmt = (
+        select(EquipmentDocument)
+        .where(
+            or_(
+                EquipmentDocument.integrador_id.is_(None),
+                EquipmentDocument.integrador_id == ctx.integrador_id,
+            )
+        )
+        .order_by(desc(EquipmentDocument.created_at))
+    )
     if category:
         stmt = stmt.where(EquipmentDocument.category == category)
     docs = db.execute(stmt).scalars().all()
@@ -84,12 +95,22 @@ async def create_equipment_document(
     datasheet_file: UploadFile | None = File(default=None),
     inmetro_file: UploadFile | None = File(default=None),
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> EquipmentDocumentResponse:
-    """Cadastra um módulo ou inversor na biblioteca com upload de Datasheet PDF e Registro INMETRO PDF."""
-    ds_name, ds_url = await save_equipment_pdf(datasheet_file, prefix="datasheet")
-    inm_name, inm_url = await save_equipment_pdf(inmetro_file, prefix="inmetro")
+    """Cadastra equipamento customizado exclusivo do integrador autenticado com upload privado."""
+    ds_name, ds_url = await save_equipment_pdf(
+        datasheet_file,
+        prefix="datasheet",
+        integrador_id=ctx.integrador_id,
+    )
+    inm_name, inm_url = await save_equipment_pdf(
+        inmetro_file,
+        prefix="inmetro",
+        integrador_id=ctx.integrador_id,
+    )
 
     doc = EquipmentDocument(
+        integrador_id=ctx.integrador_id,
         category=category,
         brand=brand.strip(),
         model_name=model_name.strip(),
@@ -103,14 +124,41 @@ async def create_equipment_document(
     db.add(doc)
     db.commit()
     db.refresh(doc)
+
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="CREATE_CUSTOM_EQUIPMENT",
+        entidade="equipamento_customizado",
+        entidade_id=doc.id,
+        ip=ctx.client_ip,
+        detalhes={"model_name": doc.model_name, "category": doc.category},
+    )
     return EquipmentDocumentResponse.model_validate(doc)
 
 
 @router.delete("/equipment-library/{doc_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_equipment_document(doc_id: str, db: Session = Depends(get_db)) -> None:
+def delete_equipment_document(
+    doc_id: str,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> None:
     doc = db.execute(select(EquipmentDocument).where(EquipmentDocument.id == doc_id)).scalar_one_or_none()
     if doc is None:
         raise HTTPException(status_code=404, detail="Registro de equipamento não encontrado.")
+    if doc.integrador_id is None:
+        raise HTTPException(
+            status_code=403,
+            detail="Não é permitido excluir equipamentos do catálogo global de referência.",
+        )
+    if doc.integrador_id != ctx.integrador_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Acesso negado: este equipamento pertence a outro integrador.",
+        )
+    delete_private_file(doc.datasheet_url)
+    delete_private_file(doc.inmetro_url)
     db.delete(doc)
     db.commit()
 
@@ -122,10 +170,11 @@ def delete_equipment_document(doc_id: str, db: Session = Depends(get_db)) -> Non
 def get_project_homologation(
     project_id: str,
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> HomologationDossierResponse:
     """Retorna memória de cálculo, checklist anti-reprovação e status do dossiê de homologação."""
-    project = _get_project_or_404(project_id, db)
-    profile = _get_profile(project, db)
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
     return evaluate_homologation_dossier(db, project, profile)
 
 
@@ -134,10 +183,11 @@ def preview_project_homologation(
     project_id: str,
     payload: HomologationConfigInput,
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> HomologationDossierResponse:
     """Recalcula em tempo real a memória de cálculo e o checklist anti-reprovação."""
-    project = _get_project_or_404(project_id, db)
-    profile = _get_profile(project, db)
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
     return evaluate_homologation_dossier(db, project, profile, config_override=payload)
 
 
@@ -146,10 +196,11 @@ def save_project_homologation_config(
     project_id: str,
     payload: HomologationConfigInput,
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> HomologationDossierResponse:
     """Persiste a configuração de homologação (UC, padrão de entrada, rateio, fotos e vínculos INMETRO)."""
-    project = _get_project_or_404(project_id, db)
-    profile = _get_profile(project, db)
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
     dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
 
     project.homologation_config = {
@@ -178,10 +229,16 @@ async def upload_homologation_photo(
     photo_type: Literal["entrance_photo", "breaker_photo"],
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> dict[str, str]:
-    """Faz upload da foto do Padrão de Entrada ou Disjuntor Geral e vincula ao Memorial Descritivo."""
-    project = _get_project_or_404(project_id, db)
-    saved = await save_uploaded_file(file, category=photo_type)
+    """Faz upload privado da foto do Padrão de Entrada ou Disjuntor Geral sob tenants/{tid}/projetos/{pid}/."""
+    project = get_owned_project_or_403(db, project_id, ctx)
+    saved = await save_uploaded_file(
+        file,
+        category=photo_type,
+        integrador_id=ctx.integrador_id,
+        projeto_id=project.id,
+    )
     file_url = str(saved["file_url"])
 
     cfg = dict(project.homologation_config or {})
@@ -191,6 +248,17 @@ async def upload_homologation_photo(
         cfg["breaker_photo_url"] = file_url
     project.homologation_config = cfg
     db.commit()
+
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="UPLOAD_HOMOLOGATION_PHOTO",
+        entidade="projeto",
+        entidade_id=project.id,
+        ip=ctx.client_ip,
+        detalhes={"photo_type": photo_type, "storage_key": saved["storage_key"]},
+    )
 
     return {
         "photo_type": photo_type,
@@ -205,34 +273,55 @@ def download_individual_homologation_pdf(
     doc_key: Literal["memorial", "access_form", "procuracao", "plaque", "datasheets"],
     payload: HomologationConfigInput | None = None,
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> Response:
     """Baixa individualmente qualquer documento PDF do dossiê de homologação."""
-    project = _get_project_or_404(project_id, db)
-    profile = _get_profile(project, db)
-    dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
-    safe_code = project.code.replace("/", "-")
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    try:
+        dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
+        safe_code = project.code.replace("/", "-")
 
-    if doc_key == "memorial":
-        pdf_bytes = generate_technical_memorial_pdf(db, project, profile, dossier)
-        filename = f"02_Memorial_Descritivo_{safe_code}.pdf"
-    elif doc_key == "access_form":
-        pdf_bytes = generate_access_form_pdf(project, profile, dossier)
-        filename = f"01_Formulario_Solicitacao_Acesso_{safe_code}.pdf"
-    elif doc_key == "procuracao":
-        pdf_bytes = generate_power_of_attorney_pdf(project, profile, dossier)
-        filename = f"06_Procuracao_Cliente_{safe_code}.pdf"
-    elif doc_key == "plaque":
-        pdf_bytes = generate_warning_plaque_pdf(project, profile)
-        filename = f"07_Placa_Advertencia_{safe_code}.pdf"
-    else:
-        mod_doc, inv_doc = match_project_equipment_docs(
-            db,
-            project,
-            module_doc_id=(payload.module_doc_id if payload else None) or (project.homologation_config or {}).get("module_doc_id"),
-            inverter_doc_id=(payload.inverter_doc_id if payload else None) or (project.homologation_config or {}).get("inverter_doc_id"),
-        )
-        pdf_bytes = build_datasheets_and_inmetro_bundle_pdf(project, mod_doc, inv_doc)
-        filename = f"05_Datasheets_e_Inmetro_{safe_code}.pdf"
+        if doc_key == "memorial":
+            pdf_bytes = generate_technical_memorial_pdf(db, project, profile, dossier)
+            filename = f"02_Memorial_Descritivo_{safe_code}.pdf"
+        elif doc_key == "access_form":
+            pdf_bytes = generate_access_form_pdf(project, profile, dossier)
+            filename = f"01_Formulario_Solicitacao_Acesso_{safe_code}.pdf"
+        elif doc_key == "procuracao":
+            pdf_bytes = generate_power_of_attorney_pdf(project, profile, dossier)
+            filename = f"06_Procuracao_Cliente_{safe_code}.pdf"
+        elif doc_key == "plaque":
+            pdf_bytes = generate_warning_plaque_pdf(project, profile)
+            filename = f"07_Placa_Advertencia_{safe_code}.pdf"
+        else:
+            mod_doc, inv_doc = match_project_equipment_docs(
+                db,
+                project,
+                module_doc_id=(payload.module_doc_id if payload else None) or (project.homologation_config or {}).get("module_doc_id"),
+                inverter_doc_id=(payload.inverter_doc_id if payload else None) or (project.homologation_config or {}).get("inverter_doc_id"),
+            )
+            pdf_bytes = build_datasheets_and_inmetro_bundle_pdf(project, mod_doc, inv_doc)
+            filename = f"05_Datasheets_e_Inmetro_{safe_code}.pdf"
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Erro ao gerar documento '%s' do projeto %s", doc_key, project_id)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erro ao gerar documento '{doc_key}': {exc}",
+        ) from exc
+
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="DOWNLOAD_HOMOLOGATION_DOCUMENT",
+        entidade="dossie",
+        entidade_id=project.id,
+        ip=ctx.client_ip,
+        detalhes={"doc_key": doc_key, "filename": filename},
+    )
 
     return Response(
         content=pdf_bytes,
@@ -249,11 +338,33 @@ def download_homologation_zip(
     project_id: str,
     payload: HomologationConfigInput | None = None,
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> Response:
     """Gera e devolve o Dossiê Completo (.ZIP) padronizado para upload nos portais das concessionárias."""
-    project = _get_project_or_404(project_id, db)
-    profile = _get_profile(project, db)
-    zip_bytes, zip_name = generate_homologation_zip(db, project, profile, config_override=payload)
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    try:
+        zip_bytes, zip_name = generate_homologation_zip(db, project, profile, config_override=payload)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Erro ao empacotar Dossiê .ZIP do projeto %s", project_id)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erro ao empacotar Dossiê .ZIP: {exc}",
+        ) from exc
+
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="DOWNLOAD_DOSSIER_ZIP",
+        entidade="dossie",
+        entidade_id=project.id,
+        ip=ctx.client_ip,
+        detalhes={"filename": zip_name, "size_bytes": len(zip_bytes)},
+    )
+
     return Response(
         content=zip_bytes,
         media_type="application/zip",
@@ -269,11 +380,33 @@ def download_homologation_unified_pdf(
     project_id: str,
     payload: HomologationConfigInput | None = None,
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> Response:
     """Gera e devolve o Dossiê Unificado em PDF Único com capa e índice paginado."""
-    project = _get_project_or_404(project_id, db)
-    profile = _get_profile(project, db)
-    pdf_bytes, pdf_name = generate_unified_dossier_pdf(db, project, profile, config_override=payload)
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    try:
+        pdf_bytes, pdf_name = generate_unified_dossier_pdf(db, project, profile, config_override=payload)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Erro ao gerar Dossiê Unificado PDF do projeto %s", project_id)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erro ao gerar Dossiê Unificado PDF: {exc}",
+        ) from exc
+
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="DOWNLOAD_DOSSIER_UNIFIED_PDF",
+        entidade="dossie",
+        entidade_id=project.id,
+        ip=ctx.client_ip,
+        detalhes={"filename": pdf_name, "size_bytes": len(pdf_bytes)},
+    )
+
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

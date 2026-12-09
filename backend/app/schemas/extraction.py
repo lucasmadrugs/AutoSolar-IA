@@ -14,6 +14,8 @@ class UploadedFileRef(BaseModel):
     content_type: str
     file_size: int
     file_url: str
+    storage_provider: str = "local_private"
+    storage_key: str = ""
 
 
 class ExtractedInvoiceData(BaseModel):

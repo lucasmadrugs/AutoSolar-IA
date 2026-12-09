@@ -1,24 +1,40 @@
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timezone
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.v1.profile import _is_profile_complete
+from app.core.auth import (
+    CurrentIntegradorContext,
+    get_current_integrador,
+    get_owned_project_or_403,
+)
 from app.core.database import get_db
+from app.core.security_crypto import hash_cpf_cnpj
 from app.models.attachment import ProjectAttachment
+from app.models.cliente import Cliente
 from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.project import (
     DashboardSummaryResponse,
+    ProjectAttachmentResponse,
     ProjectCreate,
     ProjectResponse,
     ProjectUpdate,
 )
 from app.schemas.sizing import MonthlyConsumptionItem, QuickSizingRequest
+from app.services.audit_service import record_audit_log
 from app.services.solar_engine import calculate_quick_sizing
+from app.services.storage_service import (
+    delete_private_file,
+    extract_storage_key_from_ref,
+    promote_draft_storage_key,
+)
 
 router = APIRouter(prefix="/projects", tags=["Projetos Fotovoltaicos"])
 
@@ -35,17 +51,116 @@ def _generate_project_code(db: Session) -> str:
         seq += 1
 
 
+def _serialize_project(project: Project) -> ProjectResponse:
+    cliente = project.cliente
+    return ProjectResponse(
+        id=project.id,
+        integrador_id=project.integrador_id,
+        cliente_id=project.cliente_id,
+        anonimizado_lgpd=project.anonimizado_lgpd,
+        code=project.code,
+        status=project.status,
+        technical_profile_id=project.technical_profile_id,
+        client_name=project.client_name,
+        client_document=project.client_document,
+        client_phone=cliente.decrypted_telefone if cliente else "",
+        client_email=cliente.decrypted_email if cliente else "",
+        installation_address=project.installation_address,
+        utility_company=project.utility_company,
+        connection_type=project.connection_type,
+        tariff_brl_kwh=project.tariff_brl_kwh,
+        consumption_history=project.consumption_history,
+        average_consumption_kwh=project.average_consumption_kwh,
+        module_power_wp=project.module_power_wp,
+        system_power_kwp=project.system_power_kwp,
+        module_count=project.module_count,
+        inverter_model=project.inverter_model,
+        inverter_power_kw=project.inverter_power_kw,
+        breaker_rating_a=project.breaker_rating_a,
+        ac_cable_section_mm2=project.ac_cable_section_mm2,
+        dc_cable_section_mm2=project.dc_cable_section_mm2,
+        estimated_monthly_generation_kwh=project.estimated_monthly_generation_kwh,
+        estimated_monthly_savings_brl=project.estimated_monthly_savings_brl,
+        estimated_annual_savings_brl=project.estimated_annual_savings_brl,
+        sizing_details=project.sizing_details,
+        proposal_config=project.proposal_config or {},
+        art_config=project.art_config or {},
+        homologation_config=project.homologation_config or {},
+        notes=project.notes,
+        attachments=[ProjectAttachmentResponse.model_validate(a) for a in project.attachments],
+        created_at=project.created_at,
+        updated_at=project.updated_at,
+    )
+
+
+def _upsert_encrypted_cliente(
+    db: Session,
+    *,
+    integrador_id: str,
+    nome: str,
+    cpf_cnpj: str,
+    telefone: str,
+    email: str,
+    endereco_completo: str,
+) -> Cliente:
+    """
+    Cria ou reaproveita um registro na tabela `clientes` usando o índice cego HMAC-SHA256
+    (cpf_cnpj_hash), gravando todos os campos sensíveis criptografados com Fernet.
+    """
+    doc_hash = hash_cpf_cnpj(cpf_cnpj)
+    cliente: Cliente | None = None
+    if doc_hash:
+        cliente = db.execute(
+            select(Cliente).where(
+                Cliente.integrador_id == integrador_id,
+                Cliente.cpf_cnpj_hash == doc_hash,
+                Cliente.anonimizado_lgpd.is_(False),
+            )
+        ).scalar_one_or_none()
+
+    if cliente is None:
+        cliente = Cliente(
+            integrador_id=integrador_id,
+            nome=nome.strip(),
+        )
+        cliente.set_sensitive_data(
+            cpf_cnpj=cpf_cnpj,
+            telefone=telefone,
+            email=email,
+            endereco_completo=endereco_completo,
+        )
+        db.add(cliente)
+        db.flush()
+    else:
+        cliente.nome = nome.strip()
+        cliente.set_sensitive_data(
+            cpf_cnpj=cpf_cnpj or None,
+            telefone=telefone if telefone else None,
+            email=email if email else None,
+            endereco_completo=endereco_completo or None,
+        )
+    return cliente
+
+
 @router.get("/dashboard/summary", response_model=DashboardSummaryResponse)
-def get_dashboard_summary(db: Session = Depends(get_db)) -> DashboardSummaryResponse:
-    """Retorna métricas consolidadas para o Dashboard do integrador."""
+def get_dashboard_summary(
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> DashboardSummaryResponse:
+    """Retorna métricas consolidadas estritamente isoladas ao integrador autenticado."""
     projects = (
         db.execute(
-            select(Project).options(selectinload(Project.attachments)).order_by(desc(Project.created_at))
+            select(Project)
+            .options(selectinload(Project.attachments), selectinload(Project.cliente))
+            .where(Project.integrador_id == ctx.integrador_id)
+            .order_by(desc(Project.created_at))
         )
         .scalars()
         .all()
     )
-    profile = db.execute(select(TechnicalProfile).limit(1)).scalar_one_or_none()
+    profile = db.execute(
+        select(TechnicalProfile).where(TechnicalProfile.integrador_id == ctx.integrador_id)
+    ).scalar_one_or_none()
 
     total_projects = len(projects)
     total_power_kwp = round(sum(p.system_power_kwp for p in projects), 2)
@@ -62,26 +177,33 @@ def get_dashboard_summary(db: Session = Depends(get_db)) -> DashboardSummaryResp
         total_annual_savings_brl=total_annual_savings,
         average_system_kwp=avg_kwp,
         profile_complete=_is_profile_complete(profile),
-        profile_company_name=profile.company_name if profile and profile.company_name else None,
-        profile_engineer_name=profile.engineer_name if profile and profile.engineer_name else None,
-        recent_projects=[ProjectResponse.model_validate(p) for p in projects[:6]],
+        profile_company_name=profile.company_name if profile and profile.company_name else ctx.integrador_nome,
+        profile_engineer_name=profile.engineer_name if profile and profile.engineer_name else ctx.usuario_nome,
+        recent_projects=[_serialize_project(p) for p in projects[:6]],
     )
 
 
 @router.get("", response_model=list[ProjectResponse])
 def list_projects(
-    search: str | None = Query(default=None, description="Filtrar por cliente, código ou endereço"),
+    search: str | None = Query(default=None, description="Filtrar por cliente, CPF/CNPJ, código ou endereço"),
     utility: str | None = Query(default=None, description="Filtrar por concessionária"),
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> list[ProjectResponse]:
-    """Lista todos os projetos cadastrados pelo integrador."""
-    stmt = select(Project).options(selectinload(Project.attachments)).order_by(desc(Project.created_at))
+    """Lista apenas os projetos pertencentes ao integrador_id autenticado."""
+    stmt = (
+        select(Project)
+        .options(selectinload(Project.attachments), selectinload(Project.cliente))
+        .where(Project.integrador_id == ctx.integrador_id)
+        .order_by(desc(Project.created_at))
+    )
     if utility and utility != "ALL":
         stmt = stmt.where(Project.utility_company == utility)
 
     projects = db.execute(stmt).scalars().all()
     if search:
         term = search.strip().lower()
+        doc_hash = hash_cpf_cnpj(search)
         projects = [
             p
             for p in projects
@@ -89,26 +211,38 @@ def list_projects(
             or term in p.code.lower()
             or term in p.installation_address.lower()
             or term in p.client_document.lower()
+            or (doc_hash and p.cliente is not None and p.cliente.cpf_cnpj_hash == doc_hash)
         ]
-    return [ProjectResponse.model_validate(p) for p in projects]
+    return [_serialize_project(p) for p in projects]
 
 
 @router.get("/{project_id}", response_model=ProjectResponse)
-def get_project(project_id: str, db: Session = Depends(get_db)) -> ProjectResponse:
-    project = (
-        db.execute(
-            select(Project).options(selectinload(Project.attachments)).where(Project.id == project_id)
-        )
-        .scalar_one_or_none()
+def get_project(
+    project_id: str,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> ProjectResponse:
+    project = get_owned_project_or_403(db, project_id, ctx)
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="VIEW_SENSITIVE_DATA",
+        entidade="projeto",
+        entidade_id=project.id,
+        ip=ctx.client_ip,
+        detalhes={"project_code": project.code},
     )
-    if project is None:
-        raise HTTPException(status_code=404, detail="Projeto não encontrado.")
-    return ProjectResponse.model_validate(project)
+    return _serialize_project(project)
 
 
 @router.post("", response_model=ProjectResponse, status_code=status.HTTP_201_CREATED)
-def create_project(payload: ProjectCreate, db: Session = Depends(get_db)) -> ProjectResponse:
-    """Cria um novo projeto fotovoltaico executando o dimensionamento determinístico oficial."""
+def create_project(
+    payload: ProjectCreate,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> ProjectResponse:
+    """Cria um novo projeto isolado ao integrador, criptografando dados LGPD do cliente e promovendo arquivos para o caminho definitivo."""
     sizing = calculate_quick_sizing(
         QuickSizingRequest(
             utility_company=payload.utility_company,
@@ -119,9 +253,25 @@ def create_project(payload: ProjectCreate, db: Session = Depends(get_db)) -> Pro
         )
     )
 
-    profile = db.execute(select(TechnicalProfile).limit(1)).scalar_one_or_none()
+    profile = db.execute(
+        select(TechnicalProfile).where(TechnicalProfile.integrador_id == ctx.integrador_id)
+    ).scalar_one_or_none()
 
+    cliente = _upsert_encrypted_cliente(
+        db,
+        integrador_id=ctx.integrador_id,
+        nome=payload.client_name,
+        cpf_cnpj=payload.client_document,
+        telefone=payload.client_phone,
+        email=payload.client_email,
+        endereco_completo=payload.installation_address,
+    )
+
+    project_id = str(uuid.uuid4())
     project = Project(
+        id=project_id,
+        integrador_id=ctx.integrador_id,
+        cliente_id=cliente.id,
         code=_generate_project_code(db),
         status="dimensionado",
         technical_profile_id=profile.id if profile else None,
@@ -149,21 +299,49 @@ def create_project(payload: ProjectCreate, db: Session = Depends(get_db)) -> Pro
     )
 
     for att in payload.attachments:
+        draft_key = att.storage_key or extract_storage_key_from_ref(att.file_url) or ""
+        final_key = promote_draft_storage_key(
+            current_key=draft_key,
+            integrador_id=ctx.integrador_id,
+            projeto_id=project_id,
+            tipo_documento=att.category,
+            stored_filename=att.stored_filename,
+            content_type=att.content_type,
+        )
         project.attachments.append(
             ProjectAttachment(
+                integrador_id=ctx.integrador_id,
                 category=att.category,
                 original_filename=att.original_filename,
                 stored_filename=att.stored_filename,
                 content_type=att.content_type,
                 file_size=att.file_size,
-                file_url=att.file_url,
+                storage_provider=att.storage_provider or "local_private",
+                storage_key=final_key,
+                file_url=f"/api/v1/storage/asset?key={quote(final_key, safe='')}",
             )
         )
 
     db.add(project)
     db.commit()
     db.refresh(project)
-    return ProjectResponse.model_validate(project)
+
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="CREATE_PROJECT",
+        entidade="projeto",
+        entidade_id=project.id,
+        ip=ctx.client_ip,
+        detalhes={
+            "project_code": project.code,
+            "cliente_id": cliente.id,
+            "system_power_kwp": project.system_power_kwp,
+            "attachments_count": len(project.attachments),
+        },
+    )
+    return _serialize_project(project)
 
 
 @router.patch("/{project_id}", response_model=ProjectResponse)
@@ -171,15 +349,9 @@ def update_project(
     project_id: str,
     payload: ProjectUpdate,
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> ProjectResponse:
-    project = (
-        db.execute(
-            select(Project).options(selectinload(Project.attachments)).where(Project.id == project_id)
-        )
-        .scalar_one_or_none()
-    )
-    if project is None:
-        raise HTTPException(status_code=404, detail="Projeto não encontrado.")
+    project = get_owned_project_or_403(db, project_id, ctx)
 
     recalculate = False
     if payload.client_name is not None:
@@ -192,6 +364,16 @@ def update_project(
         project.status = payload.status.strip()
     if payload.notes is not None:
         project.notes = payload.notes.strip()
+
+    if project.cliente is not None:
+        if payload.client_name is not None:
+            project.cliente.nome = payload.client_name.strip()
+        project.cliente.set_sensitive_data(
+            cpf_cnpj=payload.client_document,
+            telefone=payload.client_phone,
+            email=payload.client_email,
+            endereco_completo=payload.installation_address,
+        )
 
     if payload.utility_company is not None:
         project.utility_company = payload.utility_company
@@ -235,13 +417,43 @@ def update_project(
 
     db.commit()
     db.refresh(project)
-    return ProjectResponse.model_validate(project)
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="UPDATE_PROJECT",
+        entidade="projeto",
+        entidade_id=project.id,
+        ip=ctx.client_ip,
+    )
+    return _serialize_project(project)
 
 
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_project(project_id: str, db: Session = Depends(get_db)) -> None:
-    project = db.execute(select(Project).where(Project.id == project_id)).scalar_one_or_none()
-    if project is None:
-        raise HTTPException(status_code=404, detail="Projeto não encontrado.")
+def delete_project(
+    project_id: str,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> None:
+    project = get_owned_project_or_403(db, project_id, ctx)
+    code = project.code
+
+    for att in project.attachments:
+        delete_private_file(att.storage_key or att.file_url)
+    hom_cfg = project.homologation_config or {}
+    for photo_field in ("entrance_photo_url", "breaker_photo_url"):
+        if hom_cfg.get(photo_field):
+            delete_private_file(str(hom_cfg[photo_field]))
+
     db.delete(project)
     db.commit()
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="DELETE_PROJECT",
+        entidade="projeto",
+        entidade_id=project_id,
+        ip=ctx.client_ip,
+        detalhes={"project_code": code},
+    )

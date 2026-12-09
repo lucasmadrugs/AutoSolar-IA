@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from app.api.v1 import security_lgpd
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import SessionLocal, init_db
@@ -15,7 +16,7 @@ from app.services.equipment_library import ensure_default_equipment_library
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
-    settings.upload_path.mkdir(parents=True, exist_ok=True)
+    settings.private_storage_path.mkdir(parents=True, exist_ok=True)
     settings.equipment_assets_path.mkdir(parents=True, exist_ok=True)
     db = SessionLocal()
     try:
@@ -29,8 +30,8 @@ app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     description=(
-        "Engine determinística de engenharia fotovoltaica (Brasil), extração inteligente de faturas "
-        "e gestão técnica da plataforma SaaS AutoSolar IA."
+        "Engine determinística de engenharia fotovoltaica (Brasil) com isolamento Multi-Tenant, "
+        "criptografia LGPD (Fernet), storage privado com URLs assinadas e trilha de auditoria."
     ),
     lifespan=lifespan,
 )
@@ -43,13 +44,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.mount("/uploads", StaticFiles(directory=str(settings.upload_path)), name="uploads")
+# Catálogo público de datasheets/INMETRO de referência (documentos de clientes ficam em storage 100% privado!)
 app.mount(
     "/equipment-assets",
     StaticFiles(directory=str(settings.equipment_assets_path)),
     name="equipment-assets",
 )
+
 app.include_router(api_router, prefix=settings.api_v1_prefix)
+# Rotas LGPD e URLs Assinadas também expostas diretamente sob /api conforme especificação
+# (/api/documentos/{id}/download-url e /api/clientes/{id}/anonimizar)
+app.include_router(security_lgpd.router, prefix="/api")
 
 
 @app.get("/health", tags=["Sistema"])
@@ -60,4 +65,5 @@ def healthcheck() -> dict[str, str]:
         "service": settings.app_name,
         "version": settings.app_version,
         "database_dialect": db_dialect,
+        "storage_backend": settings.storage_backend,
     }

@@ -15,9 +15,12 @@ import {
   FolderArchive,
   Grid2x2,
   Loader2,
+  Lock,
   MapPin,
   Paperclip,
+  ShieldAlert,
   ShieldCheck,
+  Trash2,
   TrendingUp,
   Zap,
 } from "lucide-react";
@@ -31,14 +34,20 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { getProject, resolveAssetUrl } from "@/lib/api";
+import {
+  anonymizeClienteLgpd,
+  getDocumentSignedDownloadUrl,
+  getProject,
+  listAuditLogs,
+  resolveAssetUrl,
+} from "@/lib/api";
 import {
   formatCurrencyBRL,
   formatDateBR,
   formatFileSize,
   formatNumberBR,
 } from "@/lib/formatters";
-import type { Project } from "@/lib/types";
+import type { AuditLogEntry, Project } from "@/lib/types";
 
 function ProjectDetailContent() {
   const params = useParams<{ id: string }>();
@@ -57,16 +66,26 @@ function ProjectDetailContent() {
             : "tecnico";
 
   const [project, setProject] = useState<Project | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [activeTab, setActiveTab] = useState<string>(initialTab);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [openingDocId, setOpeningDocId] = useState<string | null>(null);
+  const [confirmAnonymize, setConfirmAnonymize] = useState(false);
+  const [anonymizing, setAnonymizing] = useState(false);
+  const [lgpdFeedback, setLgpdFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!params?.id) return;
     let mounted = true;
-    getProject(params.id)
-      .then((data) => {
-        if (mounted) setProject(data);
+    Promise.all([getProject(params.id), listAuditLogs({ entidadeId: params.id, limit: 8 }).catch(() => [])])
+      .then(([data, logs]) => {
+        if (mounted) {
+          setProject(data);
+          setAuditLogs(logs);
+        }
       })
       .catch((err) => {
         if (mounted) setError(err instanceof Error ? err.message : "Erro ao carregar projeto.");
@@ -78,6 +97,55 @@ function ProjectDetailContent() {
       mounted = false;
     };
   }, [params?.id]);
+
+  async function handleOpenSignedDocument(docId: string) {
+    setOpeningDocId(docId);
+    setLgpdFeedback(null);
+    try {
+      const signed = await getDocumentSignedDownloadUrl(docId);
+      const resolved = resolveAssetUrl(signed.download_url) || signed.download_url;
+      window.open(resolved, "_blank", "noopener,noreferrer");
+      setLgpdFeedback({
+        type: "success",
+        text: `Signed URL temporária gerada (válida por ${Math.round(signed.expires_in_seconds / 60)} min) para ${signed.original_filename}.`,
+      });
+      if (project) {
+        listAuditLogs({ entidadeId: project.id, limit: 8 }).then(setAuditLogs).catch(() => {});
+      }
+    } catch (err) {
+      setLgpdFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao gerar Signed URL do documento.",
+      });
+    } finally {
+      setOpeningDocId(null);
+    }
+  }
+
+  async function handleAnonymizeClient() {
+    if (!project?.cliente_id) return;
+    setAnonymizing(true);
+    setLgpdFeedback(null);
+    try {
+      const res = await anonymizeClienteLgpd(project.cliente_id);
+      const refreshed = await getProject(project.id);
+      const logs = await listAuditLogs({ limit: 8 }).catch(() => []);
+      setProject(refreshed);
+      setAuditLogs(logs);
+      setConfirmAnonymize(false);
+      setLgpdFeedback({
+        type: "success",
+        text: res.mensagem,
+      });
+    } catch (err) {
+      setLgpdFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao anonimizar dados do cliente (LGPD).",
+      });
+    } finally {
+      setAnonymizing(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -408,51 +476,80 @@ function ProjectDetailContent() {
               </Card>
             </div>
 
-            {/* Anexos + Projeção financeira */}
+            {/* Anexos Privados + Projeção financeira + Privacidade LGPD */}
             <div className="lg:col-span-5 space-y-6">
+              {lgpdFeedback && (
+                <div
+                  id="lgpd-feedback-banner"
+                  className={
+                    lgpdFeedback.type === "success"
+                      ? "rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3 text-xs font-semibold text-[#047857]"
+                      : "rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700"
+                  }
+                >
+                  {lgpdFeedback.text}
+                </div>
+              )}
+
               <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Paperclip className="h-4 w-4 text-[#F59E0B]" />
-                    Fatura &amp; Documentos Anexados
-                  </CardTitle>
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle className="flex items-center gap-2">
+                      <Paperclip className="h-4 w-4 text-[#F59E0B]" />
+                      Fatura &amp; Documentos Privados
+                    </CardTitle>
+                    <Badge variant="emerald" className="text-[10px]">
+                      <Lock className="h-3 w-3" />
+                      URL Assinada 10 min
+                    </Badge>
+                  </div>
                   <CardDescription>
-                    Arquivos preservados junto ao projeto para consulta e homologação.
+                    Armazenados em bucket 100% privado isolado por integrador. O acesso gera uma
+                    Signed URL temporária auditada.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2.5">
                   {project.attachments.length === 0 ? (
                     <p className="text-sm text-[#64748B]">
-                      Nenhum anexo vinculado a este projeto.
+                      {project.anonimizado_lgpd
+                        ? "Todos os documentos pessoais deste cliente foram permanentemente excluídos do bucket privado (LGPD)."
+                        : "Nenhum anexo vinculado a este projeto."}
                     </p>
                   ) : (
-                    project.attachments.map((att) => {
-                      const url = resolveAssetUrl(att.file_url);
-                      return (
-                        <a
-                          key={att.id}
-                          href={url || "#"}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 hover:border-[#F59E0B] hover:bg-white transition-all"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <Badge variant={att.category === "invoice" ? "amber" : "outline"}>
-                                {att.category === "invoice" ? "Fatura" : "Documento"}
-                              </Badge>
-                              <span className="text-xs text-[#64748B]">
-                                {formatFileSize(att.file_size)}
-                              </span>
-                            </div>
-                            <p className="mt-1 truncate text-sm font-semibold text-[#0F172A]">
-                              {att.original_filename}
-                            </p>
+                    project.attachments.map((att) => (
+                      <button
+                        key={att.id}
+                        id={`btn-signed-doc-${att.id}`}
+                        type="button"
+                        disabled={openingDocId === att.id}
+                        onClick={() => handleOpenSignedDocument(att.id)}
+                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-left hover:border-[#F59E0B] hover:bg-white transition-all cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <Badge variant={att.category === "invoice" ? "amber" : "outline"}>
+                              {att.category === "invoice" ? "Fatura" : "Documento"}
+                            </Badge>
+                            <span className="text-xs text-[#64748B]">
+                              {formatFileSize(att.file_size)}
+                            </span>
                           </div>
+                          <p className="mt-1 truncate text-sm font-semibold text-[#0F172A]">
+                            {att.original_filename}
+                          </p>
+                          {att.storage_key && (
+                            <p className="mt-0.5 truncate font-mono text-[10px] text-[#64748B]">
+                              {att.storage_key}
+                            </p>
+                          )}
+                        </div>
+                        {openingDocId === att.id ? (
+                          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#F59E0B]" />
+                        ) : (
                           <ExternalLink className="h-4 w-4 shrink-0 text-[#64748B]" />
-                        </a>
-                      );
-                    })
+                        )}
+                      </button>
+                    ))
                   )}
                 </CardContent>
               </Card>
@@ -495,6 +592,124 @@ function ProjectDetailContent() {
                       Abrir Gerador de Proposta PDF
                     </Button>
                   </div>
+                </CardContent>
+              </Card>
+
+              {/* Card Privacidade, Auditoria & Direito ao Esquecimento (LGPD) */}
+              <Card id="card-lgpd-privacy" className="border-[#CBD5E1]">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle className="flex items-center gap-2 text-sm">
+                      <ShieldCheck className="h-4 w-4 text-[#10B981]" />
+                      Privacidade &amp; Conformidade LGPD
+                    </CardTitle>
+                    <Badge variant={project.anonimizado_lgpd ? "amber" : "emerald"} className="text-[10px]">
+                      {project.anonimizado_lgpd ? "Anonimizado LGPD" : "Fernet Criptografado"}
+                    </Badge>
+                  </div>
+                  <CardDescription className="text-xs">
+                    CPF/CNPJ, telefone, e-mail e endereço criptografados em repouso. Direito ao
+                    esquecimento preserva métricas técnicas ({formatNumberBR(project.system_power_kwp, 2)} kWp ·{" "}
+                    {project.utility_company}).
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {(project.client_phone || project.client_email) && (
+                    <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-xs space-y-1">
+                      {project.client_phone && (
+                        <p className="text-[#334155]">
+                          <strong className="text-[#0F172A]">Telefone:</strong> {project.client_phone}
+                        </p>
+                      )}
+                      {project.client_email && (
+                        <p className="text-[#334155]">
+                          <strong className="text-[#0F172A]">E-mail:</strong> {project.client_email}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {project.cliente_id && !project.anonimizado_lgpd && (
+                    !confirmAnonymize ? (
+                      <Button
+                        id="btn-anonymize-lgpd"
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
+                        onClick={() => setConfirmAnonymize(true)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Anonimizar Cliente (Direito ao Esquecimento LGPD)
+                      </Button>
+                    ) : (
+                      <div
+                        id="lgpd-confirm-box"
+                        className="rounded-xl border border-red-300 bg-red-50 p-3 space-y-2.5"
+                      >
+                        <div className="flex items-start gap-2 text-xs text-red-800">
+                          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                          <span>
+                            <strong>Ação irreversível:</strong> excluirá permanentemente todos os
+                            arquivos do cliente no bucket privado e substituirá os dados pessoais por{" "}
+                            <code className="font-mono font-bold">[ANONIMIZADO_LGPD]</code>, mantendo
+                            kWp, concessionária e data.
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            id="btn-cancel-anonymize-lgpd"
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="flex-1"
+                            onClick={() => setConfirmAnonymize(false)}
+                            disabled={anonymizing}
+                          >
+                            Cancelar
+                          </Button>
+                          <Button
+                            id="btn-confirm-anonymize-lgpd"
+                            type="button"
+                            size="sm"
+                            className="flex-1 bg-red-600 text-white hover:bg-red-700"
+                            onClick={handleAnonymizeClient}
+                            disabled={anonymizing}
+                          >
+                            {anonymizing ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3.5 w-3.5" />
+                            )}
+                            Confirmar Anonimização
+                          </Button>
+                        </div>
+                      </div>
+                    )
+                  )}
+
+                  {auditLogs.length > 0 && (
+                    <div className="pt-1 space-y-1.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-[#64748B]">
+                        Últimos Eventos de Auditoria (audit_logs)
+                      </p>
+                      <div className="space-y-1 max-h-32 overflow-y-auto">
+                        {auditLogs.slice(0, 5).map((log) => (
+                          <div
+                            key={log.id}
+                            className="flex items-center justify-between gap-2 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 text-[11px]"
+                          >
+                            <span className="font-mono font-semibold text-[#0F172A] truncate">
+                              {log.acao}
+                            </span>
+                            <span className="text-[10px] text-[#64748B] shrink-0 font-mono">
+                              {log.ip}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </div>

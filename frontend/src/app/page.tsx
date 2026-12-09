@@ -48,11 +48,12 @@ export default function DashboardPage() {
       {/* Cabeçalho principal */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0F172A]">
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#11182B]">
             Dashboard
           </h1>
           <p className="mt-1 text-sm text-[#64748B]">
-            Visão geral da sua carteira de engenharia fotovoltaica no AutoSolar IA.
+            Visão geral da sua carteira de engenharia fotovoltaica no{" "}
+            <span className="font-semibold text-[#11182B]">AUTOSOLAR IA</span>.
           </p>
         </div>
 

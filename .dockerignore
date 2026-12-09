@@ -9,6 +9,7 @@ backend/*.db
 backend/*.sqlite3
 backend/.env
 backend/uploads
+backend/private_storage
 frontend/node_modules
 frontend/.next
 frontend/out

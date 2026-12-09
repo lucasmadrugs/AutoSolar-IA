@@ -39,6 +39,8 @@ export default function NewProjectWizardPage() {
   // Estado dos dados da unidade consumidora
   const [clientName, setClientName] = useState("");
   const [clientDocument, setClientDocument] = useState("");
+  const [clientPhone, setClientPhone] = useState("");
+  const [clientEmail, setClientEmail] = useState("");
   const [installationAddress, setInstallationAddress] = useState("");
   const [utilityCompany, setUtilityCompany] = useState<UtilityCompany>("CPFL");
   const [connectionType, setConnectionType] = useState<ConnectionType>("Bifásico");
@@ -188,6 +190,8 @@ export default function NewProjectWizardPage() {
       const created = await createProject({
         client_name: clientName.trim(),
         client_document: clientDocument.trim(),
+        client_phone: clientPhone.trim(),
+        client_email: clientEmail.trim(),
         installation_address: installationAddress.trim(),
         utility_company: utilityCompany,
         connection_type: connectionType,
@@ -239,7 +243,7 @@ export default function NewProjectWizardPage() {
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#F1F5F9] text-[11px] font-bold text-[#94A3B8]">
               2
             </span>
-            Memorial PDF & CAD (Etapa 2)
+            Proposta, ART, CAD &amp; Homologação
           </span>
         </div>
       </div>
@@ -267,7 +271,7 @@ export default function NewProjectWizardPage() {
                 <div>
                   <CardTitle>1. Fatura de Energia & Documentos</CardTitle>
                   <CardDescription>
-                    Arraste a conta de luz (PDF, JPG ou PNG) para preenchimento inteligente dos dados da unidade consumidora.
+                    Arraste a conta de luz (PDF, JPG ou PNG) — armazenada em bucket 100% privado isolado para sua integradora.
                   </CardDescription>
                 </div>
               </div>
@@ -299,7 +303,7 @@ export default function NewProjectWizardPage() {
                   <div>
                     <CardTitle>2. Dados do Cliente & Unidade Consumidora</CardTitle>
                     <CardDescription>
-                      Revise ou edite rapidamente os campos extraídos da fatura.
+                      CPF/CNPJ, telefone, e-mail e endereço são criptografados com Fernet (LGPD) antes de salvar.
                     </CardDescription>
                   </div>
                 </div>
@@ -325,7 +329,7 @@ export default function NewProjectWizardPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="client-document">CPF ou CNPJ</Label>
+                  <Label htmlFor="client-document">CPF ou CNPJ (Criptografado LGPD)</Label>
                   <Input
                     id="client-document"
                     placeholder="000.000.000-00 ou 00.000.000/0000-00"
@@ -348,6 +352,27 @@ export default function NewProjectWizardPage() {
                       </option>
                     ))}
                   </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="client-phone">Telefone / WhatsApp (Criptografado LGPD)</Label>
+                  <Input
+                    id="client-phone"
+                    placeholder="(19) 99999-9999"
+                    value={clientPhone}
+                    onChange={(e) => setClientPhone(e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="client-email">E-mail do Cliente (Criptografado LGPD)</Label>
+                  <Input
+                    id="client-email"
+                    type="email"
+                    placeholder="cliente@exemplo.com.br"
+                    value={clientEmail}
+                    onChange={(e) => setClientEmail(e.target.value)}
+                  />
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-2">

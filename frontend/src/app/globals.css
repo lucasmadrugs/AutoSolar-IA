@@ -1,16 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  /* AutoSolar IA — Design System "Solar Tech" */
+  /* AUTOSOLAR IA — Design System Oficial (#11182B + #F5A114 + #10B981) */
   --background: #f8fafc;
-  --foreground: #0f172a;
+  --foreground: #11182b;
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #11182b;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary: #f59e0b;
-  --primary-foreground: #0f172a;
-  --secondary: #0f172a;
+  --popover-foreground: #11182b;
+  --primary: #f5a114;
+  --primary-foreground: #11182b;
+  --secondary: #11182b;
   --secondary-foreground: #f8fafc;
   --muted: #f1f5f9;
   --muted-foreground: #475569;
@@ -22,7 +22,7 @@
   --destructive-foreground: #ffffff;
   --border: #e2e8f0;
   --input: #cbd5e1;
-  --ring: #f59e0b;
+  --ring: #f5a114;
   --radius: 0.625rem;
 }
 
@@ -56,7 +56,7 @@
 html,
 body {
   background-color: #f8fafc;
-  color: #0f172a;
+  color: #11182b;
   font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

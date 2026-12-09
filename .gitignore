@@ -7,6 +7,7 @@ backend/*.sqlite3
 backend/.pytest_cache/
 backend/.env
 backend/uploads/
+backend/private_storage/
 
 # Node / Frontend
 frontend/node_modules/

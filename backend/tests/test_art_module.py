@@ -35,7 +35,9 @@ def test_art_autofill_presets_structured_copy_and_both_pdf_signature_modes(tmp_p
     Base.metadata.create_all(bind=test_engine)
 
     original_upload_dir = settings.upload_dir
+    original_private_dir = settings.private_storage_dir
     settings.upload_dir = str(tmp_path / "uploads")
+    settings.private_storage_dir = str(tmp_path / "private_storage")
 
     def override_get_db():
         db = TestingSessionLocal()
@@ -48,6 +50,19 @@ def test_art_autofill_presets_structured_copy_and_both_pdf_signature_modes(tmp_p
 
     try:
         with TestClient(app) as client:
+            assert (
+                client.post(
+                    "/api/v1/auth/register",
+                    json={
+                        "nome_empresa": "SolBrasil Engenharia Fotovoltaica Ltda",
+                        "cnpj": "41.829.310/0001-52",
+                        "nome_usuario": "Eng. Lucas Madruga",
+                        "email": "art@solbrasil.com.br",
+                        "password": "Solar@2026",
+                    },
+                ).status_code
+                == 201
+            )
             # 1. Perfil Técnico completo com assinatura PNG transparente
             png_bytes = _make_transparent_png()
             logo_res = client.post(
@@ -173,4 +188,5 @@ def test_art_autofill_presets_structured_copy_and_both_pdf_signature_modes(tmp_p
     finally:
         app.dependency_overrides.clear()
         settings.upload_dir = original_upload_dir
+        settings.private_storage_dir = original_private_dir
         test_engine.dispose()

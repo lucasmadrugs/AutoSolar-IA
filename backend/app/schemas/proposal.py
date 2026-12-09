@@ -1,10 +1,55 @@
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
+
+ProposalDesignTemplate = Literal[
+    "solar_tech",
+    "executive_clean",
+    "bold_energy",
+    "technical_classic",
+]
+
+ProposalDetailMode = Literal["simple", "detailed"]
+
+HEX_COLOR_PATTERN = r"^#[0-9A-Fa-f]{6}$"
+
+
+class ProposalBrandingConfig(BaseModel):
+    """Identidade visual e formato da Proposta Comercial personalizáveis pelo integrador."""
+
+    proposal_type: ProposalDetailMode = Field(
+        default="detailed",
+        description="Tipo de proposta: 'simple' (2 páginas executiva) ou 'detailed' (5 páginas completa 25 anos)",
+    )
+    design_template: ProposalDesignTemplate = Field(
+        default="solar_tech",
+        description="Layout visual do documento: solar_tech, executive_clean, bold_energy ou technical_classic",
+    )
+    primary_color: str = Field(
+        default="#11182B",
+        pattern=HEX_COLOR_PATTERN,
+        description="Cor principal da marca (capa, cabeçalhos e tabelas)",
+    )
+    accent_color: str = Field(
+        default="#F5A114",
+        pattern=HEX_COLOR_PATTERN,
+        description="Cor de destaque (faixas, badges, barras de geração e bordas)",
+    )
+    highlight_color: str = Field(
+        default="#10B981",
+        pattern=HEX_COLOR_PATTERN,
+        description="Cor de indicadores financeiros, economia e garantias",
+    )
+    show_company_logo: bool = Field(
+        default=True,
+        description="Exibir logotipo da integradora na capa/cabeçalho da proposta",
+    )
 
 
 class ProposalConfigInput(BaseModel):
-    """Parâmetros comerciais e premissas financeiras editáveis pelo integrador."""
+    """Parâmetros comerciais, premissas financeiras e personalização visual editáveis pelo integrador."""
 
     base_cost_brl: float | None = Field(default=None, gt=500, le=50_000_000)
     margin_percent: float = Field(default=28.0, ge=0.0, le=200.0)
@@ -19,6 +64,14 @@ class ProposalConfigInput(BaseModel):
     financing_monthly_rate_pct: float = Field(default=1.49, ge=0.2, le=5.0)
     proposal_title: str | None = Field(default=None, max_length=180)
     commercial_notes: str | None = Field(default=None, max_length=1500)
+
+    # Personalização visual e formato (opcional — herda padrão do Perfil Técnico quando omitido)
+    proposal_type: ProposalDetailMode | None = Field(default=None)
+    design_template: ProposalDesignTemplate | None = Field(default=None)
+    primary_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    accent_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    highlight_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
+    show_company_logo: bool | None = Field(default=None)
 
 
 class MonthlyEnergyComparison(BaseModel):
@@ -119,3 +172,7 @@ class ProposalAnalysisResponse(BaseModel):
     equipment_scope: list[EquipmentScopeItem]
     financing_options: list[FinancingOption]
     commercial_notes: str
+
+    # Personalização Visual & Fundamentação Legal/Normativa (Brasil)
+    branding: ProposalBrandingConfig = Field(default_factory=ProposalBrandingConfig)
+    legal_references: list[str] = Field(default_factory=list)

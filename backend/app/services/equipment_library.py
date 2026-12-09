@@ -199,7 +199,12 @@ def ensure_default_equipment_library(db: Session) -> None:
     db.commit()
 
 
-async def save_equipment_pdf(upload: UploadFile | None, prefix: str) -> tuple[str | None, str | None]:
+async def save_equipment_pdf(
+    upload: UploadFile | None,
+    prefix: str,
+    *,
+    integrador_id: str | None = None,
+) -> tuple[str | None, str | None]:
     if upload is None or not upload.filename:
         return None, None
     original = Path(upload.filename).name
@@ -215,21 +220,38 @@ async def save_equipment_pdf(upload: UploadFile | None, prefix: str) -> tuple[st
             detail=f"O arquivo '{original}' não é um documento PDF válido.",
         )
     stored = f"{prefix}_{uuid.uuid4().hex[:10]}_{_slugify(Path(original).stem)}.pdf"
+    if integrador_id:
+        from urllib.parse import quote
+        from app.services.storage_service import build_tenant_storage_key, put_private_bytes
+
+        storage_key = build_tenant_storage_key(
+            integrador_id=integrador_id,
+            tipo_documento=f"equipamento_{prefix}",
+            stored_filename=stored,
+        )
+        put_private_bytes(storage_key=storage_key, raw_bytes=raw, content_type="application/pdf")
+        return stored, f"/api/v1/storage/asset?key={quote(storage_key, safe='')}"
+
     target = settings.equipment_assets_path / stored
     target.write_bytes(raw)
     return stored, f"/equipment-assets/{stored}"
 
 
-def _resolve_equipment_asset_path(asset_url: str | None) -> Path | None:
-    if not asset_url or not asset_url.startswith("/equipment-assets/"):
+def _read_equipment_asset_bytes(asset_url: str | None) -> bytes | None:
+    if not asset_url:
         return None
-    filename = asset_url.removeprefix("/equipment-assets/")
-    candidate = (settings.equipment_assets_path / filename).resolve()
-    try:
-        candidate.relative_to(settings.equipment_assets_path.resolve())
-    except ValueError:
-        return None
-    return candidate if candidate.is_file() else None
+    if asset_url.startswith("/equipment-assets/"):
+        filename = asset_url.removeprefix("/equipment-assets/")
+        candidate = (settings.equipment_assets_path / filename).resolve()
+        try:
+            candidate.relative_to(settings.equipment_assets_path.resolve())
+        except ValueError:
+            return None
+        return candidate.read_bytes() if candidate.is_file() else None
+
+    from app.services.storage_service import read_private_file_bytes
+
+    return read_private_file_bytes(asset_url)
 
 
 def match_project_equipment_docs(
@@ -238,9 +260,17 @@ def match_project_equipment_docs(
     module_doc_id: str | None = None,
     inverter_doc_id: str | None = None,
 ) -> tuple[EquipmentDocument | None, EquipmentDocument | None]:
-    """Vincula automaticamente os registros de Datasheet e INMETRO do módulo e inversor do projeto."""
+    """Vincula automaticamente Datasheet e INMETRO respeitando o isolamento multi-tenant do integrador."""
     ensure_default_equipment_library(db)
-    all_docs = db.execute(select(EquipmentDocument)).scalars().all()
+    from sqlalchemy import or_
+
+    stmt = select(EquipmentDocument).where(
+        or_(
+            EquipmentDocument.integrador_id.is_(None),
+            EquipmentDocument.integrador_id == project.integrador_id,
+        )
+    )
+    all_docs = db.execute(stmt).scalars().all()
     modules = [d for d in all_docs if d.category == "module"]
     inverters = [d for d in all_docs if d.category == "inverter"]
 
@@ -250,13 +280,11 @@ def match_project_equipment_docs(
 
     matched_mod = next((d for d in modules if module_doc_id and d.id == module_doc_id), None)
     if matched_mod is None:
-        # 1) Match exato ou substring por modelo
         matched_mod = next(
             (d for d in modules if d.model_name.lower() in mod_model or mod_model in d.model_name.lower()),
             None,
         )
     if matched_mod is None:
-        # 2) Match por potência (ex: 555)
         wp_str = str(project.module_power_wp)
         matched_mod = next((d for d in modules if wp_str in d.power_label or wp_str in d.model_name), None)
     if matched_mod is None and modules:
@@ -269,7 +297,6 @@ def match_project_equipment_docs(
             None,
         )
     if matched_inv is None:
-        # Match por marca (Growatt, Deye, Sungrow)
         matched_inv = next((d for d in inverters if d.brand.lower() in inv_model), None)
     if matched_inv is None and inverters:
         matched_inv = inverters[0]
@@ -285,7 +312,6 @@ def build_datasheets_and_inmetro_bundle_pdf(
     """Gera o arquivo 05_Datasheets_e_Inmetro.pdf mesclando folha de rosto + PDFs reais da biblioteca."""
     writer = PdfWriter()
 
-    # Folha de rosto listando registros INMETRO Portaria 140/2022
     cover_lines = [
         f"Projeto: {project.code} — Cliente: {project.client_name}",
         f"Concessionária: {project.utility_company} · Potência: {project.system_power_kwp:.2f} kWp / {project.inverter_power_kw:.2f} kW",
@@ -320,15 +346,14 @@ def build_datasheets_and_inmetro_bundle_pdf(
     for page in PdfReader(io.BytesIO(cover_bytes)).pages:
         writer.add_page(page)
 
-    # Anexa cada PDF real encontrado na biblioteca /backend/assets/equipamentos
     for doc in (module_doc, inverter_doc):
         if doc is None:
             continue
         for asset_url in (doc.datasheet_url, doc.inmetro_url):
-            pdf_path = _resolve_equipment_asset_path(asset_url)
-            if pdf_path is not None:
+            raw_pdf = _read_equipment_asset_bytes(asset_url)
+            if raw_pdf:
                 try:
-                    reader = PdfReader(str(pdf_path))
+                    reader = PdfReader(io.BytesIO(raw_pdf))
                     for pg in reader.pages:
                         writer.add_page(pg)
                 except Exception:

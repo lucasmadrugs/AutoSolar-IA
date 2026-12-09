@@ -12,6 +12,10 @@ import {
 } from "lucide-react";
 
 import { ImageUploadZone } from "@/components/profile/ImageUploadZone";
+import {
+  DEFAULT_PROPOSAL_BRANDING,
+  ProposalBrandingPanel,
+} from "@/components/proposal/ProposalBrandingPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,6 +43,7 @@ const INITIAL_FORM: TechnicalProfileInput = {
   registration_number: "",
   rnp: "",
   signature_url: null,
+  proposal_branding: DEFAULT_PROPOSAL_BRANDING,
 };
 
 export default function TechnicalProfilePage() {
@@ -76,6 +81,7 @@ export default function TechnicalProfilePage() {
           registration_number: profile.registration_number || "",
           rnp: profile.rnp || "",
           signature_url: profile.signature_url,
+          proposal_branding: profile.proposal_branding || DEFAULT_PROPOSAL_BRANDING,
         });
         setIsComplete(profile.is_complete);
       })
@@ -371,6 +377,16 @@ export default function TechnicalProfilePage() {
                 />
               </CardContent>
             </Card>
+
+            {/* Identidade Visual Padrão das Propostas Comerciais */}
+            <ProposalBrandingPanel
+              branding={form.proposal_branding || DEFAULT_PROPOSAL_BRANDING}
+              onChange={(next) => setForm((prev) => ({ ...prev, proposal_branding: next }))}
+              logoUrl={form.logo_url}
+              onUploadLogo={handleUploadLogo}
+              uploadingLogo={uploadingLogo}
+              compactMode
+            />
 
             <div className="flex justify-end">
               <Button id="btn-save-profile" type="submit" size="lg" disabled={saving}>

@@ -6,16 +6,28 @@ from fastapi import APIRouter, Depends, File, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.auth import CurrentIntegradorContext, get_current_integrador
 from app.core.database import get_db
 from app.models.technical_profile import TechnicalProfile
+from app.schemas.proposal import ProposalBrandingConfig
 from app.schemas.technical_profile import (
     AssetUploadResponse,
     TechnicalProfileResponse,
     TechnicalProfileUpsert,
 )
+from app.services.audit_service import record_audit_log
 from app.services.storage_service import save_uploaded_file
 
 router = APIRouter(prefix="/profile", tags=["Meu Perfil Técnico"])
+
+
+def _parse_profile_branding(raw: dict | None) -> ProposalBrandingConfig:
+    if not isinstance(raw, dict) or not raw:
+        return ProposalBrandingConfig()
+    try:
+        return ProposalBrandingConfig(**raw)
+    except Exception:
+        return ProposalBrandingConfig()
 
 
 def _is_profile_complete(profile: TechnicalProfile | None) -> bool:
@@ -46,16 +58,19 @@ def _to_response(profile: TechnicalProfile) -> TechnicalProfileResponse:
         registration_number=profile.registration_number,
         rnp=profile.rnp,
         signature_url=profile.signature_url,
+        proposal_branding=_parse_profile_branding(profile.proposal_branding),
         is_complete=_is_profile_complete(profile),
         created_at=profile.created_at,
         updated_at=profile.updated_at,
     )
 
 
-def _get_or_create_singleton_profile(db: Session) -> TechnicalProfile:
-    profile = db.execute(select(TechnicalProfile).limit(1)).scalar_one_or_none()
+def get_or_create_tenant_profile(db: Session, integrador_id: str) -> TechnicalProfile:
+    profile = db.execute(
+        select(TechnicalProfile).where(TechnicalProfile.integrador_id == integrador_id)
+    ).scalar_one_or_none()
     if profile is None:
-        profile = TechnicalProfile()
+        profile = TechnicalProfile(integrador_id=integrador_id)
         db.add(profile)
         db.commit()
         db.refresh(profile)
@@ -63,9 +78,12 @@ def _get_or_create_singleton_profile(db: Session) -> TechnicalProfile:
 
 
 @router.get("", response_model=TechnicalProfileResponse)
-def get_technical_profile(db: Session = Depends(get_db)) -> TechnicalProfileResponse:
-    """Retorna o perfil técnico persistido da integradora."""
-    profile = _get_or_create_singleton_profile(db)
+def get_technical_profile(
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> TechnicalProfileResponse:
+    """Retorna o perfil técnico persistido exclusivo do integrador autenticado."""
+    profile = get_or_create_tenant_profile(db, ctx.integrador_id)
     return _to_response(profile)
 
 
@@ -73,9 +91,10 @@ def get_technical_profile(db: Session = Depends(get_db)) -> TechnicalProfileResp
 def upsert_technical_profile(
     payload: TechnicalProfileUpsert,
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> TechnicalProfileResponse:
-    """Salva ou atualiza os dados da empresa e do responsável técnico."""
-    profile = _get_or_create_singleton_profile(db)
+    """Salva ou atualiza os dados da empresa e do responsável técnico do integrador."""
+    profile = get_or_create_tenant_profile(db, ctx.integrador_id)
 
     profile.company_name = payload.company_name.strip()
     profile.cnpj = payload.cnpj.strip()
@@ -90,9 +109,46 @@ def upsert_technical_profile(
     profile.rnp = payload.rnp.strip()
     if payload.signature_url is not None:
         profile.signature_url = payload.signature_url
+    if payload.proposal_branding is not None:
+        profile.proposal_branding = payload.proposal_branding.model_dump()
 
     db.commit()
     db.refresh(profile)
+
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="UPDATE_TECHNICAL_PROFILE",
+        entidade="technical_profile",
+        entidade_id=profile.id,
+        ip=ctx.client_ip,
+    )
+    return _to_response(profile)
+
+
+@router.put("/proposal-branding", response_model=TechnicalProfileResponse)
+def update_proposal_branding_default(
+    payload: ProposalBrandingConfig,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> TechnicalProfileResponse:
+    """Salva a identidade visual padrão das propostas comerciais (cores, design e tipo) para o integrador."""
+    profile = get_or_create_tenant_profile(db, ctx.integrador_id)
+    profile.proposal_branding = payload.model_dump()
+    db.commit()
+    db.refresh(profile)
+
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="UPDATE_PROPOSAL_BRANDING",
+        entidade="technical_profile",
+        entidade_id=profile.id,
+        ip=ctx.client_ip,
+        detalhes=payload.model_dump(),
+    )
     return _to_response(profile)
 
 
@@ -101,10 +157,15 @@ async def upload_profile_asset(
     asset_type: Literal["logo", "signature"],
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> AssetUploadResponse:
-    """Realiza upload do logotipo da empresa ou da assinatura PNG transparente do responsável técnico."""
-    saved = await save_uploaded_file(file, category=asset_type)
-    profile = _get_or_create_singleton_profile(db)
+    """Faz upload privado do logotipo ou assinatura PNG transparente sob tenants/{integrador_id}/perfil/."""
+    saved = await save_uploaded_file(
+        file,
+        category=asset_type,
+        integrador_id=ctx.integrador_id,
+    )
+    profile = get_or_create_tenant_profile(db, ctx.integrador_id)
 
     file_url = str(saved["file_url"])
     if asset_type == "logo":
@@ -113,6 +174,16 @@ async def upload_profile_asset(
         profile.signature_url = file_url
 
     db.commit()
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="UPLOAD_PROFILE_ASSET",
+        entidade="technical_profile",
+        entidade_id=profile.id,
+        ip=ctx.client_ip,
+        detalhes={"asset_type": asset_type, "storage_key": saved["storage_key"]},
+    )
 
     return AssetUploadResponse(
         asset_type=asset_type,

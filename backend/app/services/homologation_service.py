@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import gc
 import html
 import io
 import math
@@ -8,13 +9,10 @@ import zipfile
 from datetime import datetime, timezone
 from typing import Any
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 from pypdf import PdfReader, PdfWriter
 from sqlalchemy.orm import Session
 from weasyprint import HTML
+from weasyprint.text.fonts import FontConfiguration
 
 from app.api.v1.profile import _is_profile_complete
 from app.models.equipment_document import EquipmentDocument
@@ -550,33 +548,100 @@ def _build_static_location_map_svg(
 
 
 def _build_generation_bar_svg(project: Project, proposal_monthly: list[Any], avg_gen: float) -> str:
-    months = [item.month.split("/")[0] for item in proposal_monthly]
-    gen = [item.generation_kwh for item in proposal_monthly]
-    cons = [item.consumption_kwh for item in proposal_monthly]
+    """Gráfico vetorial SVG nativo (leve e determinístico, sem Matplotlib) de Consumo vs. Geração mensal."""
+    months = [item.month.split("/")[0] for item in proposal_monthly] or ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"]
+    gen = [max(0.0, float(item.generation_kwh)) for item in proposal_monthly] or [0.0] * len(months)
+    cons = [max(0.0, float(item.consumption_kwh)) for item in proposal_monthly] or [0.0] * len(months)
 
-    fig, ax = plt.subplots(figsize=(7.3, 2.35), dpi=150)
-    try:
-        x = list(range(len(months)))
-        w = 0.36
-        ax.bar([i - w / 2 for i in x], cons, width=w, color="#0F172A", label="Consumo Histórico (kWh)")
-        ax.bar([i + w / 2 for i in x], gen, width=w, color="#F59E0B", label=f"Geração Estimada (Média {_fmt_num(avg_gen, 0)} kWh/mês)")
-        ax.axhline(avg_gen, color="#10B981", linestyle="--", linewidth=1.0)
-        ax.set_xticks(x)
-        ax.set_xticklabels(months, fontsize=8, fontweight="bold", color="#334155")
-        ax.tick_params(axis="y", labelsize=7.5, colors="#64748B")
-        ax.set_ylabel("kWh", fontsize=8, fontweight="bold", color="#334155")
-        ax.yaxis.grid(True, linestyle="-", linewidth=0.45, color="#E2E8F0")
-        ax.set_axisbelow(True)
-        for sp in ("top", "right"):
-            ax.spines[sp].set_visible(False)
-        ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.18), ncol=2, frameon=False, fontsize=8)
-        fig.tight_layout()
-        buf = io.BytesIO()
-        fig.savefig(buf, format="svg", bbox_inches="tight", facecolor="white")
-        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
-        return f'<img src="data:image/svg+xml;base64,{b64}" alt="Estimativa de Geração Mensal" style="width:100%;height:auto;display:block;" />'
-    finally:
-        plt.close(fig)
+    w, h = 680.0, 215.0
+    left, right, top, bottom = 52.0, 14.0, 30.0, 28.0
+    plot_w = w - left - right
+    plot_h = h - top - bottom
+
+    raw_max = max(max(gen, default=0.0), max(cons, default=0.0), avg_gen, 100.0)
+    # Arredonda teto do eixo Y para um múltiplo limpo
+    step = 100.0 if raw_max <= 600 else (250.0 if raw_max <= 1500 else (500.0 if raw_max <= 4000 else 1000.0))
+    y_max = math.ceil((raw_max * 1.16) / step) * step
+
+    def _y(val: float) -> float:
+        return top + plot_h - (min(val, y_max) / y_max) * plot_h
+
+    parts: list[str] = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {int(w)} {int(h)}" width="{int(w)}" height="{int(h)}">',
+        f'<rect width="{int(w)}" height="{int(h)}" fill="#FFFFFF"/>',
+        # Legenda superior centralizada
+        '<rect x="132" y="8" width="10" height="8" rx="1.5" fill="#0F172A"/>',
+        '<text x="147" y="15.5" font-family="DejaVu Sans, sans-serif" font-size="9" fill="#334155">Consumo Histórico (kWh)</text>',
+        '<rect x="292" y="8" width="10" height="8" rx="1.5" fill="#F59E0B"/>',
+        f'<text x="307" y="15.5" font-family="DejaVu Sans, sans-serif" font-size="9" fill="#334155">Geração Estimada (Média {_fmt_num(avg_gen, 0)} kWh/mês)</text>',
+        '<line x1="546" y1="12" x2="564" y2="12" stroke="#10B981" stroke-width="1.6" stroke-dasharray="4 2"/>',
+        '<text x="569" y="15.5" font-family="DejaVu Sans, sans-serif" font-size="8.5" fill="#047857">Média</text>',
+    ]
+
+    # Linhas de grade horizontais (4 intervalos)
+    for i in range(5):
+        v = (y_max / 4.0) * i
+        yy = _y(v)
+        parts.append(
+            f'<line x1="{left:.1f}" y1="{yy:.1f}" x2="{w - right:.1f}" y2="{yy:.1f}" '
+            f'stroke="{"#CBD5E1" if i == 0 else "#E2E8F0"}" stroke-width="{"1.0" if i == 0 else "0.7"}"/>'
+        )
+        parts.append(
+            f'<text x="{left - 6:.1f}" y="{yy + 3:.1f}" text-anchor="end" '
+            f'font-family="DejaVu Sans, sans-serif" font-size="8.2" fill="#64748B">{int(round(v))}</text>'
+        )
+
+    # Eixo Y + rótulo
+    parts.append(f'<line x1="{left:.1f}" y1="{top:.1f}" x2="{left:.1f}" y2="{top + plot_h:.1f}" stroke="#CBD5E1" stroke-width="1"/>')
+    parts.append(
+        f'<text x="14" y="{top + plot_h / 2:.1f}" text-anchor="middle" '
+        f'transform="rotate(-90 14 {top + plot_h / 2:.1f})" font-family="DejaVu Sans, sans-serif" '
+        f'font-size="8.5" font-weight="bold" fill="#334155">kWh</text>'
+    )
+
+    # Linha tracejada da geração média mensal (desenhada antes dos rótulos numéricos para máxima legibilidade)
+    y_avg = _y(avg_gen)
+    parts.append(
+        f'<line x1="{left:.1f}" y1="{y_avg:.1f}" x2="{w - right:.1f}" y2="{y_avg:.1f}" '
+        'stroke="#10B981" stroke-width="1.3" stroke-dasharray="5 3"/>'
+    )
+
+    # Barras agrupadas Consumo (Navy) vs Geração (Amber)
+    n = max(len(months), 1)
+    slot_w = plot_w / n
+    bar_w = min(18.0, slot_w * 0.34)
+    for idx, m_lbl in enumerate(months):
+        cx = left + (idx + 0.5) * slot_w
+        c_val = cons[idx] if idx < len(cons) else 0.0
+        g_val = gen[idx] if idx < len(gen) else 0.0
+
+        yc = _y(c_val)
+        hc = max(0.0, (top + plot_h) - yc)
+        yg = _y(g_val)
+        hg = max(0.0, (top + plot_h) - yg)
+
+        parts.append(
+            f'<rect x="{cx - bar_w - 1.2:.1f}" y="{yc:.1f}" width="{bar_w:.1f}" height="{hc:.1f}" '
+            'rx="1.5" fill="#0F172A"/>'
+        )
+        parts.append(
+            f'<rect x="{cx + 1.2:.1f}" y="{yg:.1f}" width="{bar_w:.1f}" height="{hg:.1f}" '
+            'rx="1.5" fill="#F59E0B"/>'
+        )
+        parts.append(
+            f'<text x="{cx + 1.2 + bar_w / 2:.1f}" y="{max(top + 8.0, yg - 3.0):.1f}" text-anchor="middle" '
+            f'font-family="DejaVu Sans, sans-serif" font-size="7.2" font-weight="bold" fill="#B45309">{int(round(g_val))}</text>'
+        )
+        parts.append(
+            f'<text x="{cx:.1f}" y="{top + plot_h + 14:.1f}" text-anchor="middle" '
+            f'font-family="DejaVu Sans, sans-serif" font-size="8.5" font-weight="bold" fill="#334155">{_esc(m_lbl)}</text>'
+        )
+
+    parts.append("</svg>")
+
+    svg_markup = "".join(parts)
+    b64 = base64.b64encode(svg_markup.encode("utf-8")).decode("ascii")
+    return f'<img src="data:image/svg+xml;base64,{b64}" alt="Estimativa de Geração Mensal" style="width:100%;height:auto;display:block;" />'
 
 
 def _warning_plaque_svg_markup(rule: ConcessionariaCadRule, company_name: str, company_phone: str) -> str:
@@ -602,6 +667,8 @@ def _warning_plaque_svg_markup(rule: ConcessionariaCadRule, company_name: str, c
 def generate_warning_plaque_pdf(
     project: Project,
     profile: TechnicalProfile | None,
+    *,
+    font_config: Any = None,
 ) -> bytes:
     """Gera o arquivo 07_Placa_Advertencia_Padrao.pdf em 1 única página A4 paisagem."""
     rule = get_concessionaria_rule(project.utility_company)
@@ -623,7 +690,7 @@ def generate_warning_plaque_pdf(
 </style></head><body>
   <div class="hdr">
     <div><strong>ARTE OFICIAL — PLACA DE ADVERTÊNCIA (250 × 180 mm)</strong> · {_esc(rule.display_name)} ({_esc(rule.norm_code)})</div>
-    <div>Projeto: <strong>{_esc(project.code)}</strong> · Cliente: {_esc(project.client_name[:36])}</div>
+    <div>Projeto: <strong>{_esc(project.code)}</strong> · Cliente: {_esc((project.client_name or "")[:36])}</div>
   </div>
   <div class="plaque-box">
     <img src="data:image/svg+xml;base64,{plaque_b64}" alt="Placa de Advertência" />
@@ -632,7 +699,7 @@ def generate_warning_plaque_pdf(
     <strong>Especificação de confecção (Proporção real 250 × 180 mm):</strong> Placa rígida em alumínio anodizado, PVC expandido ou acrílico 2 mm, resistente a intempéries (UV), espessura mínima 1,5 mm, fixada em local visível junto ao padrão de medição / caixa do medidor bidirecional.
   </div>
 </body></html>"""
-    pdf_bytes = HTML(string=html_doc).write_pdf()
+    pdf_bytes = HTML(string=html_doc).write_pdf(font_config=font_config)
     assert pdf_bytes is not None
     return pdf_bytes
 
@@ -642,11 +709,15 @@ def generate_technical_memorial_pdf(
     project: Project,
     profile: TechnicalProfile | None,
     dossier: HomologationDossierResponse,
+    *,
+    proposal: Any = None,
+    strings: list[Any] | None = None,
+    font_config: Any = None,
 ) -> bytes:
     """Gera 02_Memorial_Descritivo_Tecnico.pdf (4 páginas A4 completas conforme NBR 16690, NBR 5410 e REN 1.000)."""
     rule = get_concessionaria_rule(project.utility_company)
-    proposal = build_commercial_proposal_analysis(project)
-    strings = _compute_strings(project)
+    proposal = proposal or build_commercial_proposal_analysis(project)
+    strings = strings if strings is not None else _compute_strings(project)
     calc = dossier.calculations
 
     company_name = profile.company_name if profile and profile.company_name else "AutoSolar IA Engenharia"
@@ -942,7 +1013,7 @@ def generate_technical_memorial_pdf(
   </div>
 
 </body></html>"""
-    pdf_bytes = HTML(string=html_doc).write_pdf()
+    pdf_bytes = HTML(string=html_doc).write_pdf(font_config=font_config)
     assert pdf_bytes is not None
     return pdf_bytes
 
@@ -951,6 +1022,8 @@ def generate_access_form_pdf(
     project: Project,
     profile: TechnicalProfile | None,
     dossier: HomologationDossierResponse,
+    *,
+    font_config: Any = None,
 ) -> bytes:
     """Gera 01_Formulario_Solicitacao_Acesso.pdf (Anexo I REN 1.000/1.059 + Rateio de Créditos se ativo)."""
     rule = get_concessionaria_rule(project.utility_company)
@@ -1096,7 +1169,7 @@ def generate_access_form_pdf(
     </div>
   </div>
 </body></html>"""
-    pdf_bytes = HTML(string=html_doc).write_pdf()
+    pdf_bytes = HTML(string=html_doc).write_pdf(font_config=font_config)
     assert pdf_bytes is not None
     return pdf_bytes
 
@@ -1105,6 +1178,8 @@ def generate_power_of_attorney_pdf(
     project: Project,
     profile: TechnicalProfile | None,
     dossier: HomologationDossierResponse,
+    *,
+    font_config: Any = None,
 ) -> bytes:
     """Gera 06_Procuracao_Cliente.pdf (Procuração Simples para homologação junto à distribuidora)."""
     rule = get_concessionaria_rule(project.utility_company)
@@ -1164,7 +1239,7 @@ def generate_power_of_attorney_pdf(
     </div>
   </div>
 </body></html>"""
-    pdf_bytes = HTML(string=html_doc).write_pdf()
+    pdf_bytes = HTML(string=html_doc).write_pdf(font_config=font_config)
     assert pdf_bytes is not None
     return pdf_bytes
 
@@ -1172,6 +1247,8 @@ def generate_power_of_attorney_pdf(
 def generate_unifilar_pdf(
     project: Project,
     profile: TechnicalProfile | None,
+    *,
+    font_config: Any = None,
 ) -> tuple[bytes, bytes]:
     """Gera simultaneamente (03_Diagrama_Unifilar.dxf, 03_Diagrama_Unifilar.pdf A3 paisagem)."""
     dxf_bytes, cad_preview = generate_unifilar_bundle(
@@ -1180,13 +1257,16 @@ def generate_unifilar_pdf(
         req=UnifilarRequest(mode="complete", sheet_format="A3"),
     )
     svg_b64 = base64.b64encode(cad_preview.svg_preview.encode("utf-8")).decode("ascii")
+    del cad_preview
     html_doc = (
         '<!DOCTYPE html><html><head><meta charset="utf-8"/>'
         '<style>@page{size:A3 landscape;margin:3mm;}body{margin:0;padding:0;}'
         'img{width:100%;height:auto;display:block;}</style></head>'
         f'<body><img src="data:image/svg+xml;base64,{svg_b64}" alt="Diagrama Unifilar"/></body></html>'
     )
-    pdf_bytes = HTML(string=html_doc).write_pdf()
+    del svg_b64
+    pdf_bytes = HTML(string=html_doc).write_pdf(font_config=font_config)
+    del html_doc
     assert pdf_bytes is not None
     return dxf_bytes, pdf_bytes
 
@@ -1196,35 +1276,85 @@ def _build_all_dossier_artifacts(
     project: Project,
     profile: TechnicalProfile | None,
     config_override: HomologationConfigInput | None = None,
+    *,
+    include_dxf: bool = True,
+    font_config: Any = None,
 ) -> tuple[HomologationDossierResponse, dict[str, bytes]]:
-    """Constrói todos os 8 arquivos padronizados do dossiê de homologação em memória."""
-    dossier = evaluate_homologation_dossier(db, project, profile, config_override)
-    mod_doc, inv_doc = match_project_equipment_docs(
-        db,
-        project,
-        module_doc_id=(config_override.module_doc_id if config_override else None) or (project.homologation_config or {}).get("module_doc_id"),
-        inverter_doc_id=(config_override.inverter_doc_id if config_override else None) or (project.homologation_config or {}).get("inverter_doc_id"),
-    )
+    """Constrói os arquivos padronizados do dossiê de homologação compartilhando FontConfiguration e liberando memória intermediária."""
+    fc = font_config or FontConfiguration()
+    stage = "Avaliação do Dossiê"
+    try:
+        dossier = evaluate_homologation_dossier(db, project, profile, config_override)
+        proposal = build_commercial_proposal_analysis(project)
+        strings = _compute_strings(project)
+        mod_doc, inv_doc = match_project_equipment_docs(
+            db,
+            project,
+            module_doc_id=(config_override.module_doc_id if config_override else None) or (project.homologation_config or {}).get("module_doc_id"),
+            inverter_doc_id=(config_override.inverter_doc_id if config_override else None) or (project.homologation_config or {}).get("inverter_doc_id"),
+        )
 
-    form_pdf = generate_access_form_pdf(project, profile, dossier)
-    memorial_pdf = generate_technical_memorial_pdf(db, project, profile, dossier)
-    dxf_bytes, unifilar_pdf = generate_unifilar_pdf(project, profile)
-    art_draft = build_art_draft(project, profile, ArtConfigInput(signature_mode="digitalized") if not project.art_config else None)
-    art_pdf = generate_art_mirror_pdf(art_draft, profile)
-    datasheets_pdf = build_datasheets_and_inmetro_bundle_pdf(project, mod_doc, inv_doc)
-    procuracao_pdf = generate_power_of_attorney_pdf(project, profile, dossier)
-    placa_pdf = generate_warning_plaque_pdf(project, profile)
+        stage = "01 · Formulário de Solicitação de Acesso"
+        form_pdf = generate_access_form_pdf(project, profile, dossier, font_config=fc)
 
-    files = {
+        stage = "02 · Memorial Descritivo Técnico"
+        memorial_pdf = generate_technical_memorial_pdf(
+            db,
+            project,
+            profile,
+            dossier,
+            proposal=proposal,
+            strings=strings,
+            font_config=fc,
+        )
+
+        stage = "03 · Diagrama Unifilar (CAD/PDF)"
+        dxf_bytes, unifilar_pdf = generate_unifilar_pdf(project, profile, font_config=fc)
+        if not include_dxf:
+            del dxf_bytes
+            dxf_bytes = b""
+        gc.collect()
+
+        stage = "04 · ART / TRT"
+        art_draft = build_art_draft(
+            project,
+            profile,
+            ArtConfigInput(signature_mode="digitalized") if not project.art_config else None,
+        )
+        art_pdf = generate_art_mirror_pdf(art_draft, profile, font_config=fc)
+
+        stage = "05 · Datasheets e INMETRO"
+        datasheets_pdf = build_datasheets_and_inmetro_bundle_pdf(project, mod_doc, inv_doc)
+
+        stage = "06 · Procuração do Cliente"
+        procuracao_pdf = generate_power_of_attorney_pdf(project, profile, dossier, font_config=fc)
+
+        stage = "07 · Placa de Advertência"
+        placa_pdf = generate_warning_plaque_pdf(project, profile, font_config=fc)
+        gc.collect()
+    except Exception as exc:
+        raise RuntimeError(f"Falha na etapa '{stage}': {exc}") from exc
+
+    files: dict[str, bytes] = {
         "01_Formulario_Solicitacao_Acesso.pdf": form_pdf,
         "02_Memorial_Descritivo_Tecnico.pdf": memorial_pdf,
-        "03_Diagrama_Unifilar.dxf": dxf_bytes,
         "03_Diagrama_Unifilar.pdf": unifilar_pdf,
         "04_ART_Assinada.pdf": art_pdf,
         "05_Datasheets_e_Inmetro.pdf": datasheets_pdf,
         "06_Procuracao_Cliente.pdf": procuracao_pdf,
         "07_Placa_Advertencia_Padrao.pdf": placa_pdf,
     }
+    if include_dxf:
+        files = {
+            "01_Formulario_Solicitacao_Acesso.pdf": form_pdf,
+            "02_Memorial_Descritivo_Tecnico.pdf": memorial_pdf,
+            "03_Diagrama_Unifilar.dxf": dxf_bytes,
+            "03_Diagrama_Unifilar.pdf": unifilar_pdf,
+            "04_ART_Assinada.pdf": art_pdf,
+            "05_Datasheets_e_Inmetro.pdf": datasheets_pdf,
+            "06_Procuracao_Cliente.pdf": procuracao_pdf,
+            "07_Placa_Advertencia_Padrao.pdf": placa_pdf,
+        }
     return dossier, files
 
 
@@ -1235,11 +1365,13 @@ def generate_homologation_zip(
     config_override: HomologationConfigInput | None = None,
 ) -> tuple[bytes, str]:
     """Empacota todo o dossiê de homologação em um arquivo .ZIP padronizado."""
-    dossier, files = _build_all_dossier_artifacts(db, project, profile, config_override)
+    dossier, files = _build_all_dossier_artifacts(db, project, profile, config_override, include_dxf=True)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
         for fname, content in files.items():
             zf.writestr(fname, content)
+    files.clear()
+    gc.collect()
     safe_code = project.code.replace("/", "-")
     zip_name = f"Dossie_Homologacao_{dossier.utility_company}_{safe_code}.zip"
     return buf.getvalue(), zip_name
@@ -1252,7 +1384,15 @@ def generate_unified_dossier_pdf(
     config_override: HomologationConfigInput | None = None,
 ) -> tuple[bytes, str]:
     """Mescla os 7 PDFs do dossiê em um único PDF com capa institucional e índice paginado exato."""
-    dossier, files = _build_all_dossier_artifacts(db, project, profile, config_override)
+    fc = FontConfiguration()
+    dossier, files = _build_all_dossier_artifacts(
+        db,
+        project,
+        profile,
+        config_override,
+        include_dxf=False,
+        font_config=fc,
+    )
     rule = get_concessionaria_rule(project.utility_company)
     company_name = profile.company_name if profile and profile.company_name else "AutoSolar IA Engenharia"
     engineer_name = profile.engineer_name if profile and profile.engineer_name else "Responsável Técnico"
@@ -1260,24 +1400,26 @@ def generate_unified_dossier_pdf(
     logo_uri = _load_upload_as_data_uri(profile.logo_url if profile else None)
     now_br = datetime.now(timezone.utc).strftime("%d/%m/%Y")
 
-    ordered_pdfs: list[tuple[str, str, bytes]] = [
-        ("01", "Formulário de Solicitação de Acesso (REN 1.000/1.059)", files["01_Formulario_Solicitacao_Acesso.pdf"]),
-        ("02", "Memorial Descritivo Técnico e de Cálculo (NBR 16690 / NBR 5410)", files["02_Memorial_Descritivo_Tecnico.pdf"]),
-        ("03", f"Diagrama Unifilar Completo — Prancha A3 ({rule.norm_code})", files["03_Diagrama_Unifilar.pdf"]),
-        ("04", "Anotação de Responsabilidade Técnica (ART / TRT)", files["04_ART_Assinada.pdf"]),
-        ("05", "Datasheets Técnicos e Certificados INMETRO (Portaria 140/2022)", files["05_Datasheets_e_Inmetro.pdf"]),
-        ("06", "Procuração do Titular da Unidade Consumidora", files["06_Procuracao_Cliente.pdf"]),
-        ("07", "Arte Padrão da Placa de Advertência (250 × 180 mm)", files["07_Placa_Advertencia_Padrao.pdf"]),
+    ordered_specs: list[tuple[str, str, str]] = [
+        ("01", "Formulário de Solicitação de Acesso (REN 1.000/1.059)", "01_Formulario_Solicitacao_Acesso.pdf"),
+        ("02", "Memorial Descritivo Técnico e de Cálculo (NBR 16690 / NBR 5410)", "02_Memorial_Descritivo_Tecnico.pdf"),
+        ("03", f"Diagrama Unifilar Completo — Prancha A3 ({rule.norm_code})", "03_Diagrama_Unifilar.pdf"),
+        ("04", "Anotação de Responsabilidade Técnica (ART / TRT)", "04_ART_Assinada.pdf"),
+        ("05", "Datasheets Técnicos e Certificados INMETRO (Portaria 140/2022)", "05_Datasheets_e_Inmetro.pdf"),
+        ("06", "Procuração do Titular da Unidade Consumidora", "06_Procuracao_Cliente.pdf"),
+        ("07", "Arte Padrão da Placa de Advertência (250 × 180 mm)", "07_Placa_Advertencia_Padrao.pdf"),
     ]
 
     # Conta páginas reais de cada documento para montar o índice paginado exato (Capa+Índice = página 1)
     toc_entries: list[tuple[str, str, int, int]] = []
-    parsed_readers: list[PdfReader] = []
+    ordered_pdfs: list[bytes] = []
     cursor_page = 2  # Página 1 é a Capa + Índice do Dossiê
-    for num, title, pdf_bytes in ordered_pdfs:
+    for num, title, key in ordered_specs:
+        pdf_bytes = files.pop(key)
         reader = PdfReader(io.BytesIO(pdf_bytes))
         pg_count = len(reader.pages)
-        parsed_readers.append(reader)
+        del reader
+        ordered_pdfs.append(pdf_bytes)
         toc_entries.append((num, title, cursor_page, pg_count))
         cursor_page += pg_count
 
@@ -1373,19 +1515,26 @@ def generate_unified_dossier_pdf(
   </div>
 </body></html>"""
 
-    cover_pdf_bytes = HTML(string=cover_html).write_pdf()
+    cover_pdf_bytes = HTML(string=cover_html).write_pdf(font_config=fc)
     assert cover_pdf_bytes is not None
 
     writer = PdfWriter()
     for pg in PdfReader(io.BytesIO(cover_pdf_bytes)).pages:
         writer.add_page(pg)
+    del cover_pdf_bytes
 
-    for reader in parsed_readers:
+    while ordered_pdfs:
+        pdf_chunk = ordered_pdfs.pop(0)
+        reader = PdfReader(io.BytesIO(pdf_chunk))
         for pg in reader.pages:
             writer.add_page(pg)
+        del reader
+        del pdf_chunk
 
     out_buf = io.BytesIO()
     writer.write(out_buf)
+    del writer
+    gc.collect()
     safe_code = project.code.replace("/", "-")
     pdf_name = f"Dossie_Unificado_{dossier.utility_company}_{safe_code}.pdf"
     return out_buf.getvalue(), pdf_name

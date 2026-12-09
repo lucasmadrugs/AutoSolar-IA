@@ -4,10 +4,11 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+from app.core.security_crypto import EncryptedText
 
 
 def _utcnow() -> datetime:
@@ -15,22 +16,29 @@ def _utcnow() -> datetime:
 
 
 class Project(Base):
-    """Projeto fotovoltaico criado pelo integrador a partir da fatura do cliente."""
+    """Projeto fotovoltaico isolado por integrador_id com proteção LGPD nos dados do cliente."""
 
     __tablename__ = "projects"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    integrador_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("integradores.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    cliente_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("clientes.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     technical_profile_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("technical_profiles.id", ondelete="SET NULL"), nullable=True
     )
 
     code: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="dimensionado", index=True)
+    anonimizado_lgpd: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
 
-    # Dados do Cliente e da Unidade Consumidora
+    # Dados do Cliente e da Unidade Consumidora (CPF/CNPJ e Endereço criptografados em repouso via Fernet)
     client_name: Mapped[str] = mapped_column(String(200), nullable=False)
-    client_document: Mapped[str] = mapped_column(String(24), nullable=False, default="")
-    installation_address: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    client_document: Mapped[str] = mapped_column(EncryptedText(), nullable=False, default="")
+    installation_address: Mapped[str] = mapped_column(EncryptedText(), nullable=False, default="")
     utility_company: Mapped[str] = mapped_column(String(60), nullable=False, index=True)
     connection_type: Mapped[str] = mapped_column(String(30), nullable=False)
     tariff_brl_kwh: Mapped[float] = mapped_column(Float, nullable=False, default=0.92)
@@ -65,7 +73,10 @@ class Project(Base):
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
     )
 
+    integrador = relationship("Integrador", back_populates="projects")
+    cliente = relationship("Cliente", back_populates="projects")
     technical_profile = relationship("TechnicalProfile", back_populates="projects")
+    proposta = relationship("Proposta", back_populates="project", uselist=False, cascade="all, delete-orphan")
     attachments = relationship(
         "ProjectAttachment",
         back_populates="project",

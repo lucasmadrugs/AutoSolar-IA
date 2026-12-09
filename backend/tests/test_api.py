@@ -34,7 +34,9 @@ def test_full_stage1_api_flow(tmp_path: Path):
     Base.metadata.create_all(bind=test_engine)
 
     original_upload_dir = settings.upload_dir
+    original_private_dir = settings.private_storage_dir
     settings.upload_dir = str(tmp_path / "uploads")
+    settings.private_storage_dir = str(tmp_path / "private_storage")
 
     def override_get_db():
         db = TestingSessionLocal()
@@ -47,10 +49,22 @@ def test_full_stage1_api_flow(tmp_path: Path):
 
     try:
         with TestClient(app) as client:
-            # 1. Healthcheck
+            # 1. Healthcheck + registro de integrador
             health = client.get("/health")
             assert health.status_code == 200
             assert health.json()["status"] == "ok"
+
+            reg = client.post(
+                "/api/v1/auth/register",
+                json={
+                    "nome_empresa": "SolBrasil Engenharia Fotovoltaica Ltda",
+                    "cnpj": "41.829.310/0001-52",
+                    "nome_usuario": "Eng. Lucas Madruga",
+                    "email": "lucas.stage1@solbrasil.com.br",
+                    "password": "Solar@2026",
+                },
+            )
+            assert reg.status_code == 201
 
             # 2. Upload de logo e assinatura PNG transparente + salvar Perfil Técnico
             png_bytes = _make_transparent_png()
@@ -137,17 +151,49 @@ def test_full_stage1_api_flow(tmp_path: Path):
     finally:
         app.dependency_overrides.clear()
         settings.upload_dir = original_upload_dir
+        settings.private_storage_dir = original_private_dir
         test_engine.dispose()
 
 
 def test_image_ocr_and_fallback_extraction(tmp_path: Path):
     from PIL import ImageDraw
 
+    test_db_path = tmp_path / "test_ocr.db"
+    test_engine = create_engine(
+        f"sqlite:///{test_db_path.as_posix()}",
+        connect_args={"check_same_thread": False},
+        future=True,
+    )
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine, future=True)
+    Base.metadata.create_all(bind=test_engine)
+
     original_upload_dir = settings.upload_dir
+    original_private_dir = settings.private_storage_dir
     settings.upload_dir = str(tmp_path / "uploads")
+    settings.private_storage_dir = str(tmp_path / "private_storage")
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
 
     try:
         with TestClient(app) as client:
+            reg = client.post(
+                "/api/v1/auth/register",
+                json={
+                    "nome_empresa": "OCR Solar Ltda",
+                    "nome_usuario": "Eng. Teste",
+                    "email": "ocr@solbrasil.com.br",
+                    "password": "Solar@2026",
+                },
+            )
+            assert reg.status_code == 201
+
             # 1. Imagem em branco -> deve acionar modo fallback seguro sem quebrar
             blank = Image.new("RGB", (300, 120), (255, 255, 255))
             blank_buf = io.BytesIO()
@@ -183,5 +229,8 @@ def test_image_ocr_and_fallback_extraction(tmp_path: Path):
             assert ocr_body["extraction_method"] in ("ocr_tesseract", "manual_fallback")
             assert len(ocr_body["extracted"]["consumption_history"]) == 12
     finally:
+        app.dependency_overrides.clear()
         settings.upload_dir = original_upload_dir
+        settings.private_storage_dir = original_private_dir
+        test_engine.dispose()
 

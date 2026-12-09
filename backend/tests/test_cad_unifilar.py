@@ -35,7 +35,9 @@ def test_cad_unifilar_modes_layers_utilities_and_dxf_validity(tmp_path: Path):
     Base.metadata.create_all(bind=test_engine)
 
     original_upload_dir = settings.upload_dir
+    original_private_dir = settings.private_storage_dir
     settings.upload_dir = str(tmp_path / "uploads")
+    settings.private_storage_dir = str(tmp_path / "private_storage")
 
     def override_get_db():
         db = TestingSessionLocal()
@@ -48,6 +50,19 @@ def test_cad_unifilar_modes_layers_utilities_and_dxf_validity(tmp_path: Path):
 
     try:
         with TestClient(app) as client:
+            assert (
+                client.post(
+                    "/api/v1/auth/register",
+                    json={
+                        "nome_empresa": "SolBrasil Engenharia Fotovoltaica Ltda",
+                        "cnpj": "41.829.310/0001-52",
+                        "nome_usuario": "Eng. Lucas Madruga",
+                        "email": "cad@solbrasil.com.br",
+                        "password": "Solar@2026",
+                    },
+                ).status_code
+                == 201
+            )
             client.put(
                 "/api/v1/profile",
                 json={
@@ -149,4 +164,5 @@ def test_cad_unifilar_modes_layers_utilities_and_dxf_validity(tmp_path: Path):
     finally:
         app.dependency_overrides.clear()
         settings.upload_dir = original_upload_dir
+        settings.private_storage_dir = original_private_dir
         test_engine.dispose()

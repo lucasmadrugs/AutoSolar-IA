@@ -2,19 +2,26 @@ import type {
   ArtConfigInput,
   ArtDraft,
   AssetUploadResponse,
+  AuditLogEntry,
+  AuthSessionResponse,
+  ClienteAnonymizeResponse,
   DashboardSummary,
+  DocumentDownloadUrlResponse,
   EquipmentCategory,
   EquipmentDocument,
   HomologationConfigInput,
   HomologationDocumentKey,
   HomologationDossier,
   InvoiceExtractionResponse,
+  LoginInput,
   Project,
   ProjectCreateInput,
   ProposalAnalysis,
+  ProposalBrandingConfig,
   ProposalConfigInput,
   QuickSizingRequest,
   QuickSizingResponse,
+  RegisterIntegradorInput,
   TechnicalProfile,
   TechnicalProfileInput,
   UnifilarPreview,
@@ -23,6 +30,49 @@ import type {
 } from "./types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
+
+let refreshInFlight: Promise<boolean> | null = null;
+
+async function attemptTokenRefresh(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = fetch(`${API_BASE}/api/v1/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+    })
+      .then((r) => r.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+  return refreshInFlight;
+}
+
+/**
+ * Wrapper seguro que sempre envia cookies HttpOnly (`credentials: "include"`)
+ * e tenta renovar automaticamente o JWT em caso de 401 expirado.
+ */
+async function apiFetch(path: string, init: RequestInit = {}, allowRetry = true): Promise<Response> {
+  const url = path.startsWith("http") ? path : `${API_BASE}${path}`;
+  const res = await fetch(url, {
+    ...init,
+    credentials: "include",
+  });
+
+  if (
+    res.status === 401 &&
+    allowRetry &&
+    !path.includes("/auth/login") &&
+    !path.includes("/auth/register") &&
+    !path.includes("/auth/refresh")
+  ) {
+    const refreshed = await attemptTokenRefresh();
+    if (refreshed) {
+      return apiFetch(path, init, false);
+    }
+  }
+  return res;
+}
 
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -45,19 +95,115 @@ async function handleResponse<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
 }
 
+function triggerBrowserDownload(blob: Blob, filename: string): { filename: string; size: number } {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  return { filename, size: blob.size };
+}
+
 export function resolveAssetUrl(path: string | null | undefined): string | null {
   if (!path) return null;
   if (path.startsWith("http://") || path.startsWith("https://")) return path;
   return `${API_BASE}${path}`;
 }
 
+// ==================== AUTENTICAÇÃO MULTI-TENANT ====================
+
+export async function getAuthSession(): Promise<AuthSessionResponse> {
+  const res = await apiFetch("/api/v1/auth/me", { cache: "no-store" });
+  return handleResponse<AuthSessionResponse>(res);
+}
+
+export async function registerIntegrador(
+  payload: RegisterIntegradorInput,
+): Promise<AuthSessionResponse> {
+  const res = await apiFetch(
+    "/api/v1/auth/register",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    false,
+  );
+  return handleResponse<AuthSessionResponse>(res);
+}
+
+export async function loginIntegrador(payload: LoginInput): Promise<AuthSessionResponse> {
+  const res = await apiFetch(
+    "/api/v1/auth/login",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    false,
+  );
+  return handleResponse<AuthSessionResponse>(res);
+}
+
+export async function logoutIntegrador(): Promise<void> {
+  await apiFetch("/api/v1/auth/logout", { method: "POST" }, false);
+}
+
+// ==================== DOCUMENTOS ASSINADOS & CONFORMIDADE LGPD ====================
+
+export async function getDocumentSignedDownloadUrl(
+  documentId: string,
+): Promise<DocumentDownloadUrlResponse> {
+  const res = await apiFetch(`/api/documentos/${documentId}/download-url`, {
+    cache: "no-store",
+  });
+  return handleResponse<DocumentDownloadUrlResponse>(res);
+}
+
+export async function anonymizeClienteLgpd(clienteId: string): Promise<ClienteAnonymizeResponse> {
+  const res = await apiFetch(`/api/clientes/${clienteId}/anonimizar`, {
+    method: "POST",
+  });
+  return handleResponse<ClienteAnonymizeResponse>(res);
+}
+
+export async function listAuditLogs(params?: {
+  entidadeId?: string;
+  limit?: number;
+}): Promise<AuditLogEntry[]> {
+  const query = new URLSearchParams();
+  if (params?.entidadeId) query.set("entidade_id", params.entidadeId);
+  if (params?.limit) query.set("limit", String(params.limit));
+  const qs = query.toString();
+  const res = await apiFetch(`/api/audit-logs${qs ? `?${qs}` : ""}`, { cache: "no-store" });
+  return handleResponse<AuditLogEntry[]>(res);
+}
+
+// ==================== PERFIL TÉCNICO ====================
+
 export async function getTechnicalProfile(): Promise<TechnicalProfile> {
-  const res = await fetch(`${API_BASE}/api/v1/profile`, { cache: "no-store" });
+  const res = await apiFetch("/api/v1/profile", { cache: "no-store" });
   return handleResponse<TechnicalProfile>(res);
 }
 
-export async function saveTechnicalProfile(payload: TechnicalProfileInput): Promise<TechnicalProfile> {
-  const res = await fetch(`${API_BASE}/api/v1/profile`, {
+export async function saveTechnicalProfile(
+  payload: TechnicalProfileInput,
+): Promise<TechnicalProfile> {
+  const res = await apiFetch("/api/v1/profile", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<TechnicalProfile>(res);
+}
+
+export async function saveProposalBrandingDefault(
+  payload: ProposalBrandingConfig,
+): Promise<TechnicalProfile> {
+  const res = await apiFetch("/api/v1/profile/proposal-branding", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -71,12 +217,14 @@ export async function uploadProfileAsset(
 ): Promise<AssetUploadResponse> {
   const form = new FormData();
   form.append("file", file);
-  const res = await fetch(`${API_BASE}/api/v1/profile/upload/${assetType}`, {
+  const res = await apiFetch(`/api/v1/profile/upload/${assetType}`, {
     method: "POST",
     body: form,
   });
   return handleResponse<AssetUploadResponse>(res);
 }
+
+// ==================== EXTRAÇÃO & DIMENSIONAMENTO ====================
 
 export async function extractInvoice(
   file: File,
@@ -85,7 +233,7 @@ export async function extractInvoice(
   const form = new FormData();
   form.append("file", file);
   form.append("module_power_wp", String(modulePowerWp));
-  const res = await fetch(`${API_BASE}/api/v1/extraction/invoice`, {
+  const res = await apiFetch("/api/v1/extraction/invoice", {
     method: "POST",
     body: form,
   });
@@ -95,7 +243,7 @@ export async function extractInvoice(
 export async function uploadComplementaryAttachment(file: File): Promise<UploadedFileRef> {
   const form = new FormData();
   form.append("file", file);
-  const res = await fetch(`${API_BASE}/api/v1/extraction/attachment`, {
+  const res = await apiFetch("/api/v1/extraction/attachment", {
     method: "POST",
     body: form,
   });
@@ -105,7 +253,7 @@ export async function uploadComplementaryAttachment(file: File): Promise<Uploade
 export async function fetchSampleInvoiceFile(
   profile: "cpfl_residencial" | "cemig_comercial",
 ): Promise<File> {
-  const res = await fetch(`${API_BASE}/api/v1/extraction/sample-invoice?profile=${profile}`);
+  const res = await apiFetch(`/api/v1/extraction/sample-invoice?profile=${profile}`);
   if (!res.ok) {
     throw new Error("Não foi possível gerar a fatura PDF de exemplo.");
   }
@@ -120,7 +268,7 @@ export async function fetchSampleInvoiceFile(
 export async function calculateQuickSizing(
   payload: QuickSizingRequest,
 ): Promise<QuickSizingResponse> {
-  const res = await fetch(`${API_BASE}/api/v1/sizing/quick`, {
+  const res = await apiFetch("/api/v1/sizing/quick", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -128,8 +276,10 @@ export async function calculateQuickSizing(
   return handleResponse<QuickSizingResponse>(res);
 }
 
+// ==================== PROJETOS & DASHBOARD ====================
+
 export async function getDashboardSummary(): Promise<DashboardSummary> {
-  const res = await fetch(`${API_BASE}/api/v1/projects/dashboard/summary`, { cache: "no-store" });
+  const res = await apiFetch("/api/v1/projects/dashboard/summary", { cache: "no-store" });
   return handleResponse<DashboardSummary>(res);
 }
 
@@ -141,19 +291,19 @@ export async function listProjects(params?: {
   if (params?.search) query.set("search", params.search);
   if (params?.utility && params.utility !== "ALL") query.set("utility", params.utility);
   const qs = query.toString();
-  const res = await fetch(`${API_BASE}/api/v1/projects${qs ? `?${qs}` : ""}`, {
+  const res = await apiFetch(`/api/v1/projects${qs ? `?${qs}` : ""}`, {
     cache: "no-store",
   });
   return handleResponse<Project[]>(res);
 }
 
 export async function getProject(projectId: string): Promise<Project> {
-  const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}`, { cache: "no-store" });
+  const res = await apiFetch(`/api/v1/projects/${projectId}`, { cache: "no-store" });
   return handleResponse<Project>(res);
 }
 
 export async function createProject(payload: ProjectCreateInput): Promise<Project> {
-  const res = await fetch(`${API_BASE}/api/v1/projects`, {
+  const res = await apiFetch("/api/v1/projects", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -162,14 +312,16 @@ export async function createProject(payload: ProjectCreateInput): Promise<Projec
 }
 
 export async function deleteProject(projectId: string): Promise<void> {
-  const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}`, {
+  const res = await apiFetch(`/api/v1/projects/${projectId}`, {
     method: "DELETE",
   });
   return handleResponse<void>(res);
 }
 
+// ==================== PROPOSTA COMERCIAL ====================
+
 export async function getProjectProposal(projectId: string): Promise<ProposalAnalysis> {
-  const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}/proposal`, {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/proposal`, {
     cache: "no-store",
   });
   return handleResponse<ProposalAnalysis>(res);
@@ -179,7 +331,7 @@ export async function previewProjectProposal(
   projectId: string,
   payload: ProposalConfigInput,
 ): Promise<ProposalAnalysis> {
-  const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}/proposal/preview`, {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/proposal/preview`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -191,7 +343,7 @@ export async function saveProjectProposalConfig(
   projectId: string,
   payload: ProposalConfigInput,
 ): Promise<ProposalAnalysis> {
-  const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}/proposal/config`, {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/proposal/config`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -204,7 +356,7 @@ export async function downloadProjectProposalPdf(
   projectCode: string,
   payload?: ProposalConfigInput,
 ): Promise<{ filename: string; size: number }> {
-  const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}/proposal/pdf`, {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/proposal/pdf`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: payload ? JSON.stringify(payload) : "{}",
@@ -219,23 +371,16 @@ export async function downloadProjectProposalPdf(
     }
     throw new Error(detail);
   }
-
   const blob = await res.blob();
   const filename =
     res.headers.get("X-Proposal-Filename") || `Proposta_Comercial_${projectCode}.pdf`;
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-  return { filename, size: blob.size };
+  return triggerBrowserDownload(blob, filename);
 }
 
+// ==================== ART / TRT ====================
+
 export async function getProjectArtDraft(projectId: string): Promise<ArtDraft> {
-  const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}/art`, {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/art`, {
     cache: "no-store",
   });
   return handleResponse<ArtDraft>(res);
@@ -245,7 +390,7 @@ export async function previewProjectArtDraft(
   projectId: string,
   payload: ArtConfigInput,
 ): Promise<ArtDraft> {
-  const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}/art/preview`, {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/art/preview`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -257,7 +402,7 @@ export async function saveProjectArtConfig(
   projectId: string,
   payload: ArtConfigInput,
 ): Promise<ArtDraft> {
-  const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}/art/config`, {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/art/config`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -270,7 +415,7 @@ export async function downloadProjectArtPdf(
   projectCode: string,
   payload?: ArtConfigInput,
 ): Promise<{ filename: string; size: number }> {
-  const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}/art/pdf`, {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/art/pdf`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: payload ? JSON.stringify(payload) : "{}",
@@ -285,25 +430,18 @@ export async function downloadProjectArtPdf(
     }
     throw new Error(detail);
   }
-
   const blob = await res.blob();
   const filename = res.headers.get("X-Art-Filename") || `Espelho_ART_${projectCode}.pdf`;
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-  return { filename, size: blob.size };
+  return triggerBrowserDownload(blob, filename);
 }
+
+// ==================== DIAGRAMA UNIFILAR CAD ====================
 
 export async function previewUnifilarCad(
   projectId: string,
   payload: UnifilarRequest,
 ): Promise<UnifilarPreview> {
-  const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}/cad/unifilar/preview`, {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/cad/unifilar/preview`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -316,7 +454,7 @@ export async function downloadUnifilarDxf(
   projectCode: string,
   payload: UnifilarRequest,
 ): Promise<{ filename: string; size: number }> {
-  const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}/cad/unifilar/dxf`, {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/cad/unifilar/dxf`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -333,15 +471,7 @@ export async function downloadUnifilarDxf(
   }
   const blob = await res.blob();
   const filename = res.headers.get("X-Cad-Filename") || `Unifilar_${projectCode}.dxf`;
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-  return { filename, size: blob.size };
+  return triggerBrowserDownload(blob, filename);
 }
 
 export async function downloadUnifilarSvg(
@@ -349,7 +479,7 @@ export async function downloadUnifilarSvg(
   projectCode: string,
   payload: UnifilarRequest,
 ): Promise<{ filename: string; size: number }> {
-  const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}/cad/unifilar/svg`, {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/cad/unifilar/svg`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -359,34 +489,16 @@ export async function downloadUnifilarSvg(
   }
   const blob = await res.blob();
   const filename = res.headers.get("X-Cad-Filename") || `Unifilar_${projectCode}.svg`;
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-  return { filename, size: blob.size };
+  return triggerBrowserDownload(blob, filename);
 }
 
-function triggerBrowserDownload(blob: Blob, filename: string): { filename: string; size: number } {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-  return { filename, size: blob.size };
-}
+// ==================== BIBLIOTECA INMETRO & HOMOLOGAÇÃO ====================
 
 export async function listEquipmentLibrary(
   category?: EquipmentCategory,
 ): Promise<EquipmentDocument[]> {
   const qs = category ? `?category=${category}` : "";
-  const res = await fetch(`${API_BASE}/api/v1/equipment-library${qs}`, { cache: "no-store" });
+  const res = await apiFetch(`/api/v1/equipment-library${qs}`, { cache: "no-store" });
   return handleResponse<EquipmentDocument[]>(res);
 }
 
@@ -408,7 +520,7 @@ export async function createEquipmentDocument(params: {
   if (params.datasheet_file) form.append("datasheet_file", params.datasheet_file);
   if (params.inmetro_file) form.append("inmetro_file", params.inmetro_file);
 
-  const res = await fetch(`${API_BASE}/api/v1/equipment-library`, {
+  const res = await apiFetch("/api/v1/equipment-library", {
     method: "POST",
     body: form,
   });
@@ -416,14 +528,14 @@ export async function createEquipmentDocument(params: {
 }
 
 export async function deleteEquipmentDocument(docId: string): Promise<void> {
-  const res = await fetch(`${API_BASE}/api/v1/equipment-library/${docId}`, {
+  const res = await apiFetch(`/api/v1/equipment-library/${docId}`, {
     method: "DELETE",
   });
   return handleResponse<void>(res);
 }
 
 export async function getProjectHomologation(projectId: string): Promise<HomologationDossier> {
-  const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}/homologation`, {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/homologation`, {
     cache: "no-store",
   });
   return handleResponse<HomologationDossier>(res);
@@ -433,7 +545,7 @@ export async function previewProjectHomologation(
   projectId: string,
   payload: HomologationConfigInput,
 ): Promise<HomologationDossier> {
-  const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}/homologation/preview`, {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/homologation/preview`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -445,7 +557,7 @@ export async function saveProjectHomologationConfig(
   projectId: string,
   payload: HomologationConfigInput,
 ): Promise<HomologationDossier> {
-  const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}/homologation/config`, {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/homologation/config`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -460,13 +572,10 @@ export async function uploadHomologationPhoto(
 ): Promise<{ photo_type: string; file_url: string; original_filename: string }> {
   const form = new FormData();
   form.append("file", file);
-  const res = await fetch(
-    `${API_BASE}/api/v1/projects/${projectId}/homologation/photo/${photoType}`,
-    {
-      method: "POST",
-      body: form,
-    },
-  );
+  const res = await apiFetch(`/api/v1/projects/${projectId}/homologation/photo/${photoType}`, {
+    method: "POST",
+    body: form,
+  });
   return handleResponse<{ photo_type: string; file_url: string; original_filename: string }>(res);
 }
 
@@ -476,14 +585,11 @@ export async function downloadHomologationDocument(
   docKey: HomologationDocumentKey,
   payload?: HomologationConfigInput,
 ): Promise<{ filename: string; size: number }> {
-  const res = await fetch(
-    `${API_BASE}/api/v1/projects/${projectId}/homologation/document/${docKey}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: payload ? JSON.stringify(payload) : "{}",
-    },
-  );
+  const res = await apiFetch(`/api/v1/projects/${projectId}/homologation/document/${docKey}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: payload ? JSON.stringify(payload) : "{}",
+  });
   if (!res.ok) {
     let detail = `Erro ao gerar documento (HTTP ${res.status})`;
     try {
@@ -505,7 +611,7 @@ export async function downloadHomologationZip(
   projectCode: string,
   payload?: HomologationConfigInput,
 ): Promise<{ filename: string; size: number }> {
-  const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}/homologation/dossier/zip`, {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/homologation/dossier/zip`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: payload ? JSON.stringify(payload) : "{}",
@@ -531,14 +637,11 @@ export async function downloadHomologationUnifiedPdf(
   projectCode: string,
   payload?: HomologationConfigInput,
 ): Promise<{ filename: string; size: number }> {
-  const res = await fetch(
-    `${API_BASE}/api/v1/projects/${projectId}/homologation/dossier/unified-pdf`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: payload ? JSON.stringify(payload) : "{}",
-    },
-  );
+  const res = await apiFetch(`/api/v1/projects/${projectId}/homologation/dossier/unified-pdf`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: payload ? JSON.stringify(payload) : "{}",
+  });
   if (!res.ok) {
     let detail = `Erro ao gerar Dossiê Unificado PDF (HTTP ${res.status})`;
     try {

@@ -7,12 +7,15 @@ import {
   BadgeCheck,
   FolderKanban,
   LayoutDashboard,
+  LogOut,
   Menu,
   PlusCircle,
-  SunMedium,
+  ShieldCheck,
   X,
 } from "lucide-react";
 
+import { useAuth } from "@/components/auth/AuthProvider";
+import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -45,7 +48,8 @@ const NAV_ITEMS: NavItem[] = [
     label: "Meus Projetos",
     href: "/projetos",
     icon: FolderKanban,
-    match: (pathname) => pathname === "/projetos" || (pathname.startsWith("/projetos/") && pathname !== "/projetos/novo"),
+    match: (pathname) =>
+      pathname === "/projetos" || (pathname.startsWith("/projetos/") && pathname !== "/projetos/novo"),
   },
   {
     id: "nav-perfil-tecnico",
@@ -58,37 +62,40 @@ const NAV_ITEMS: NavItem[] = [
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navContent = (
-    <div className="flex h-full flex-col bg-[#0F172A] text-white">
-      {/* Marca AutoSolar IA */}
-      <div className="flex items-center justify-between px-5 py-6 border-b border-white/10">
-        <Link
-          href="/"
-          className="flex items-center gap-3 group"
-          onClick={() => setMobileOpen(false)}
-        >
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F59E0B] text-[#0F172A] shadow-sm transition-transform group-hover:scale-105">
-            <SunMedium className="h-6 w-6 stroke-[2.25]" />
-          </div>
-          <div>
-            <div className="font-display text-lg font-extrabold tracking-tight text-white leading-none">
-              AutoSolar <span className="text-[#F59E0B]">IA</span>
-            </div>
-            <p className="mt-1 text-[11px] font-medium tracking-wide text-slate-400">
-              Engenharia Fotovoltaica BR
-            </p>
-          </div>
-        </Link>
-        <button
-          type="button"
-          aria-label="Fechar menu"
-          onClick={() => setMobileOpen(false)}
-          className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white lg:hidden"
-        >
-          <X className="h-5 w-5" />
-        </button>
+    <div className="flex h-full flex-col bg-[#11182B] text-white">
+      {/* Marca Oficial AUTOSOLAR IA */}
+      <div className="relative overflow-hidden px-5 py-6 border-b border-white/10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-10 left-1/2 h-24 w-44 -translate-x-1/2 rounded-full bg-[#F5A114]/12 blur-2xl"
+        />
+        <div className="relative flex items-center justify-between gap-2">
+          <Link
+            href="/"
+            className="flex flex-col items-start group"
+            onClick={() => setMobileOpen(false)}
+          >
+            <AutoSolarLogo
+              variant="dark"
+              className="h-[26px] w-auto transition-opacity duration-150 group-hover:opacity-90"
+            />
+            <span className="mt-2 whitespace-nowrap text-[9.5px] font-semibold uppercase tracking-[0.15em] text-slate-400">
+              Engenharia Fotovoltaica
+            </span>
+          </Link>
+          <button
+            type="button"
+            aria-label="Fechar menu"
+            onClick={() => setMobileOpen(false)}
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white lg:hidden"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
       </div>
 
       {/* Navegação enxuta — Exatamente 4 itens */}
@@ -107,9 +114,9 @@ export function AppSidebar() {
               className={cn(
                 "flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-semibold transition-all duration-150",
                 active
-                  ? "bg-[#F59E0B] text-[#0F172A] shadow-sm"
+                  ? "bg-[#F5A114] text-[#11182B] shadow-sm shadow-[#F5A114]/20"
                   : isWizard
-                    ? "text-amber-300 hover:bg-white/10 hover:text-amber-200"
+                    ? "text-[#FBD38D] hover:bg-white/10 hover:text-[#F5A114]"
                     : "text-slate-300 hover:bg-white/8 hover:text-white",
               )}
             >
@@ -117,7 +124,7 @@ export function AppSidebar() {
                 <Icon
                   className={cn(
                     "h-[18px] w-[18px] shrink-0",
-                    active ? "text-[#0F172A]" : isWizard ? "text-[#F59E0B]" : "text-slate-400",
+                    active ? "text-[#11182B]" : isWizard ? "text-[#F5A114]" : "text-slate-400",
                   )}
                 />
                 <span>{item.label}</span>
@@ -127,8 +134,8 @@ export function AppSidebar() {
                   className={cn(
                     "rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider",
                     active
-                      ? "bg-[#0F172A]/15 text-[#0F172A]"
-                      : "bg-[#F59E0B]/15 text-[#F59E0B]",
+                      ? "bg-[#11182B]/15 text-[#11182B]"
+                      : "bg-[#F5A114]/15 text-[#F5A114]",
                   )}
                 >
                   {item.sublabel}
@@ -139,19 +146,40 @@ export function AppSidebar() {
         })}
       </nav>
 
-      {/* Rodapé informativo técnico */}
-      <div className="p-4 pb-12 border-t border-white/10">
-        <div className="rounded-xl bg-white/5 px-3.5 py-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Engine Normativa
-            </span>
-            <span className="inline-flex h-2 w-2 rounded-full bg-[#10B981]" />
+      {/* Rodapé com Identificação Multi-Tenant LGPD + Sair */}
+      <div className="p-4 pb-8 border-t border-white/10 space-y-2.5">
+        {user && (
+          <div className="rounded-xl border border-white/8 bg-white/[0.04] px-3.5 py-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#10B981]">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Multi-Tenant · LGPD
+              </span>
+              <span className="inline-flex h-2 w-2 rounded-full bg-[#10B981]" />
+            </div>
+            <div className="min-w-0">
+              <p
+                id="sidebar-tenant-company"
+                className="truncate text-xs font-bold text-white"
+                title={user.nome_empresa}
+              >
+                {user.nome_empresa}
+              </p>
+              <p className="truncate text-[11px] text-slate-400" title={user.email}>
+                {user.email}
+              </p>
+            </div>
+            <button
+              id="btn-logout"
+              type="button"
+              onClick={() => logout()}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-red-500/20 hover:border-red-400/40 hover:text-red-200 transition-colors cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sair da Conta
+            </button>
           </div>
-          <p className="mt-1 text-xs text-slate-300 leading-relaxed">
-            NBR 5410 · NBR 16690 · Lei 14.300
-          </p>
-        </div>
+        )}
       </div>
     </div>
   );
@@ -159,14 +187,9 @@ export function AppSidebar() {
   return (
     <>
       {/* Top bar mobile */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-[#0F172A] px-4 text-white lg:hidden">
-        <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F59E0B] text-[#0F172A]">
-            <SunMedium className="h-5 w-5" />
-          </div>
-          <span className="font-display text-base font-extrabold">
-            AutoSolar <span className="text-[#F59E0B]">IA</span>
-          </span>
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-[#11182B] px-4 text-white border-b border-white/10 lg:hidden">
+        <Link href="/" className="flex items-center">
+          <AutoSolarLogo variant="dark" className="h-[22px] w-auto" />
         </Link>
         <button
           type="button"
@@ -182,7 +205,7 @@ export function AppSidebar() {
       {mobileOpen && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-[#0F172A]/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#11182B]/65 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
           />
           <aside className="relative z-50 w-64 max-w-[82vw] h-full shadow-xl">{navContent}</aside>
@@ -190,7 +213,7 @@ export function AppSidebar() {
       )}
 
       {/* Sidebar fixa desktop */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col border-r border-slate-800">
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col border-r border-[#1E293B]">
         {navContent}
       </aside>
     </>

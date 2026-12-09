@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class RegisterIntegradorRequest(BaseModel):
+    nome_empresa: str = Field(..., min_length=2, max_length=200)
+    cnpj: str = Field(default="", max_length=24)
+    nome_usuario: str = Field(..., min_length=2, max_length=200)
+    email: str = Field(..., min_length=5, max_length=200)
+    password: str = Field(..., min_length=6, max_length=128)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=200)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class AuthUserInfo(BaseModel):
+    usuario_id: str
+    nome: str
+    email: str
+    role: str
+    integrador_id: str
+    nome_empresa: str
+    cnpj: str
+    plano: str
+
+
+class AuthSessionResponse(BaseModel):
+    authenticated: bool = True
+    access_token: str | None = None
+    token_type: str = "bearer"
+    user: AuthUserInfo
+
+
+class ClienteResponse(BaseModel):
+    id: str
+    integrador_id: str
+    nome: str
+    cpf_cnpj: str
+    telefone: str
+    email: str
+    endereco_completo: str
+    anonimizado_lgpd: bool
+    anonimizado_em: datetime | None
+    created_at: datetime
+
+
+class ClienteAnonymizeResponse(BaseModel):
+    cliente_id: str
+    anonimizado_lgpd: bool
+    anonimizado_em: datetime
+    projetos_afetados: int
+    arquivos_excluidos: int
+    mensagem: str
+
+
+class DocumentDownloadUrlResponse(BaseModel):
+    document_id: str
+    original_filename: str
+    content_type: str
+    storage_provider: str
+    storage_key: str
+    download_url: str
+    expires_in_seconds: int
+    expires_at: datetime
+
+
+class AuditLogResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    integrador_id: str
+    usuario_id: str | None
+    acao: str
+    entidade: str
+    entidade_id: str | None
+    timestamp: datetime
+    ip: str
+    detalhes: dict[str, Any] = Field(default_factory=dict)

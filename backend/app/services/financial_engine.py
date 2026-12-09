@@ -6,12 +6,14 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from app.models.project import Project
+from app.models.technical_profile import TechnicalProfile
 from app.schemas.proposal import (
     CashFlowYearRow,
     EquipmentScopeItem,
     FinancingOption,
     MonthlyEnergyComparison,
     ProposalAnalysisResponse,
+    ProposalBrandingConfig,
     ProposalConfigInput,
 )
 from app.services.solar_engine import AVAILABILITY_COST_KWH
@@ -279,9 +281,62 @@ def _build_equipment_scope(project: Project) -> list[EquipmentScopeItem]:
     ]
 
 
+BRANDING_KEYS = (
+    "proposal_type",
+    "design_template",
+    "primary_color",
+    "accent_color",
+    "highlight_color",
+    "show_company_logo",
+)
+
+
+def _resolve_proposal_branding(
+    project: Project,
+    profile: TechnicalProfile | None,
+    config_override: ProposalConfigInput | None,
+) -> ProposalBrandingConfig:
+    """Resolve personalização visual com prioridade: override da requisição > salvo no projeto > padrão do Perfil Técnico > default."""
+    resolved: dict[str, Any] = {}
+    if profile and isinstance(profile.proposal_branding, dict):
+        for k in BRANDING_KEYS:
+            if profile.proposal_branding.get(k) is not None:
+                resolved[k] = profile.proposal_branding[k]
+
+    saved_cfg = project.proposal_config or {}
+    for k in BRANDING_KEYS:
+        if saved_cfg.get(k) is not None:
+            resolved[k] = saved_cfg[k]
+
+    if config_override is not None:
+        override_data = config_override.model_dump(exclude_unset=True)
+        for k in BRANDING_KEYS:
+            if override_data.get(k) is not None:
+                resolved[k] = override_data[k]
+
+    try:
+        return ProposalBrandingConfig(**resolved)
+    except Exception:
+        return ProposalBrandingConfig()
+
+
+def _build_proposal_legal_references(project: Project, validity_days: int) -> list[str]:
+    """Base legal e normativa brasileira obrigatória para propostas comerciais fotovoltaicas."""
+    return [
+        f"CDC — Lei Federal nº 8.078/1990 (Arts. 6º III, 30, 31, 40, 50 e 52): transparência de preços, condições de pagamento, validade ({validity_days} dias) e garantias legais/contratuais.",
+        "Marco Legal GD — Lei Federal nº 14.300/2022 (Arts. 16, 17 e 27): Sistema de Compensação de Energia Elétrica (SCEE — GD II), escalonamento da TUSD Fio B e custo de disponibilidade.",
+        f"ANEEL REN nº 1.000/2021 (atualizada pela REN nº 1.059/2023) & PRODIST Módulo 3: conexão sujeita ao Orçamento de Conexão, vistoria e medidor bidirecional da {project.utility_company}.",
+        "Portaria INMETRO nº 140/2022 (PBE Fotovoltaico): módulos fotovoltaicos e inversores com registro ativo de conformidade e proteção anti-ilhamento.",
+        "ABNT NBR 16690:2019, NBR 5410:2004, NBR 16612 e NBR IEC 62116: segurança de arranjos FV, proteções CC/CA (DPS Classe II), cabeamento solar e queda de tensão <= 2%.",
+        "Leis Federais nº 5.194/1966 (CONFEA/CREA) e nº 13.639/2018 (CFT/CRT): projeto elétrico e instalação sob responsabilidade técnica formal com emissão de ART/TRT.",
+        "LGPD — Lei Federal nº 13.709/2018 (Art. 7º, V): dados pessoais tratados exclusivamente para elaboração desta proposta, contrato e homologação junto à distribuidora.",
+    ]
+
+
 def build_commercial_proposal_analysis(
     project: Project,
     config_override: ProposalConfigInput | None = None,
+    profile: TechnicalProfile | None = None,
 ) -> ProposalAnalysisResponse:
     """
     Motor Financeiro Solar Determinístico (Brasil — Lei 14.300/2022, REN 1000, CIP,
@@ -294,6 +349,7 @@ def build_commercial_proposal_analysis(
         merged_dict.update(override_data)
 
     cfg = ProposalConfigInput(**merged_dict)
+    branding = _resolve_proposal_branding(project=project, profile=profile, config_override=config_override)
 
     # Localização solar e sazonalidade mensal
     detected_location, detected_state, hsp_annual, region = detect_solar_location(
@@ -560,4 +616,6 @@ def build_commercial_proposal_analysis(
         equipment_scope=_build_equipment_scope(project),
         financing_options=financing_options,
         commercial_notes=commercial_notes,
+        branding=branding,
+        legal_references=_build_proposal_legal_references(project, cfg.validity_days),
     )

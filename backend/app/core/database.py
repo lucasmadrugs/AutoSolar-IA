@@ -16,7 +16,7 @@ def _build_engine():
             connect_args={"check_same_thread": False},
             future=True,
         )
-    # Configuração pronta para PostgreSQL / produção
+    # Configuração pronta para PostgreSQL (Supabase Free / Neon Free / AWS RDS)
     return create_engine(
         url,
         pool_pre_ping=True,
@@ -42,20 +42,72 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
+def apply_postgres_rls_context(db: Session, integrador_id: str) -> None:
+    """
+    Aplica o contexto de sessão do PostgreSQL para políticas Row-Level Security (RLS).
+    Em SQLite (desenvolvimento gratuito local), o isolamento é garantido pelas consultas filtradas no ORM.
+    """
+    bind = db.get_bind()
+    if bind is not None and bind.dialect.name == "postgresql":
+        db.execute(
+            text("SELECT set_config('app.current_integrador_id', :tid, true)"),
+            {"tid": integrador_id},
+        )
+
+
 def init_db() -> None:
-    """Cria as tabelas iniciais e garante colunas incrementais quando não gerenciadas via Alembic."""
-    from app.models import attachment, equipment_document, project, technical_profile  # noqa: F401
+    """Cria todas as tabelas e realiza migrações leves idempotentes em bancos já existentes."""
+    from app.models import (  # noqa: F401
+        attachment,
+        audit_log,
+        cliente,
+        equipment_document,
+        integrador,
+        project,
+        proposta,
+        technical_profile,
+    )
 
     Base.metadata.create_all(bind=engine)
 
-    # Migração leve idempotente para colunas incrementais em bancos já inicializados
     inspector = inspect(engine)
-    if "projects" in inspector.get_table_names():
-        existing_cols = {col["name"] for col in inspector.get_columns("projects")}
-        with engine.begin() as conn:
-            if "proposal_config" not in existing_cols:
+    tables = set(inspector.get_table_names())
+
+    with engine.begin() as conn:
+        if "projects" in tables:
+            cols = {col["name"] for col in inspector.get_columns("projects")}
+            if "proposal_config" not in cols:
                 conn.execute(text("ALTER TABLE projects ADD COLUMN proposal_config JSON DEFAULT '{}' NOT NULL"))
-            if "art_config" not in existing_cols:
+            if "art_config" not in cols:
                 conn.execute(text("ALTER TABLE projects ADD COLUMN art_config JSON DEFAULT '{}' NOT NULL"))
-            if "homologation_config" not in existing_cols:
+            if "homologation_config" not in cols:
                 conn.execute(text("ALTER TABLE projects ADD COLUMN homologation_config JSON DEFAULT '{}' NOT NULL"))
+            if "integrador_id" not in cols:
+                conn.execute(text("ALTER TABLE projects ADD COLUMN integrador_id VARCHAR(36)"))
+            if "cliente_id" not in cols:
+                conn.execute(text("ALTER TABLE projects ADD COLUMN cliente_id VARCHAR(36)"))
+            if "anonimizado_lgpd" not in cols:
+                conn.execute(text("ALTER TABLE projects ADD COLUMN anonimizado_lgpd BOOLEAN DEFAULT 0 NOT NULL"))
+
+        if "technical_profiles" in tables:
+            cols = {col["name"] for col in inspector.get_columns("technical_profiles")}
+            if "integrador_id" not in cols:
+                conn.execute(text("ALTER TABLE technical_profiles ADD COLUMN integrador_id VARCHAR(36)"))
+            if "proposal_branding" not in cols:
+                conn.execute(
+                    text("ALTER TABLE technical_profiles ADD COLUMN proposal_branding JSON DEFAULT '{}' NOT NULL")
+                )
+
+        if "project_attachments" in tables:
+            cols = {col["name"] for col in inspector.get_columns("project_attachments")}
+            if "integrador_id" not in cols:
+                conn.execute(text("ALTER TABLE project_attachments ADD COLUMN integrador_id VARCHAR(36)"))
+            if "storage_provider" not in cols:
+                conn.execute(text("ALTER TABLE project_attachments ADD COLUMN storage_provider VARCHAR(32) DEFAULT 'local_private' NOT NULL"))
+            if "storage_key" not in cols:
+                conn.execute(text("ALTER TABLE project_attachments ADD COLUMN storage_key VARCHAR(500) DEFAULT '' NOT NULL"))
+
+        if "equipment_documents" in tables:
+            cols = {col["name"] for col in inspector.get_columns("equipment_documents")}
+            if "integrador_id" not in cols:
+                conn.execute(text("ALTER TABLE equipment_documents ADD COLUMN integrador_id VARCHAR(36)"))

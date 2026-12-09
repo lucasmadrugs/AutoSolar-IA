@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, File, Form, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 
+from app.core.auth import CurrentIntegradorContext, get_current_integrador
 from app.schemas.extraction import InvoiceExtractionResponse, UploadedFileRef
 from app.schemas.sizing import QuickSizingRequest
 from app.services.invoice_extractor import extract_invoice_data, generate_sample_invoice_pdf
@@ -17,12 +18,19 @@ router = APIRouter(prefix="/extraction", tags=["Extração Inteligente de Fatura
 async def extract_invoice_endpoint(
     file: UploadFile = File(...),
     module_power_wp: int = Form(default=555),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> InvoiceExtractionResponse:
     """
-    Recebe uma fatura de energia (PDF, JPG ou PNG), realiza extração OCR/PDF/IA
+    Recebe uma fatura de energia (PDF, JPG ou PNG), armazena no bucket privado do integrador
+    (tenants/{integrador_id}/projetos/rascunho/invoice/...), realiza extração OCR/PDF/IA
     e retorna os dados estruturados + dimensionamento rápido imediato.
     """
-    saved = await save_uploaded_file(file, category="invoice")
+    saved = await save_uploaded_file(
+        file,
+        category="invoice",
+        integrador_id=ctx.integrador_id,
+        projeto_id="rascunho",
+    )
     raw_bytes = saved["raw_bytes"]
     assert isinstance(raw_bytes, bytes)
 
@@ -50,6 +58,8 @@ async def extract_invoice_endpoint(
         content_type=str(saved["content_type"]),
         file_size=int(saved["file_size"] or 0),
         file_url=str(saved["file_url"]),
+        storage_provider=str(saved["storage_provider"]),
+        storage_key=str(saved["storage_key"]),
     )
 
     return InvoiceExtractionResponse(
@@ -67,9 +77,15 @@ async def extract_invoice_endpoint(
 @router.post("/attachment", response_model=UploadedFileRef)
 async def upload_complementary_attachment(
     file: UploadFile = File(...),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> UploadedFileRef:
-    """Faz upload de documentos complementares (CNH/RG, procuração, foto do telhado/padrão)."""
-    saved = await save_uploaded_file(file, category="complementary")
+    """Faz upload privado de documentos complementares sob o prefixo do integrador autenticado."""
+    saved = await save_uploaded_file(
+        file,
+        category="complementary",
+        integrador_id=ctx.integrador_id,
+        projeto_id="rascunho",
+    )
     return UploadedFileRef(
         category="complementary",
         original_filename=str(saved["original_filename"]),
@@ -77,6 +93,8 @@ async def upload_complementary_attachment(
         content_type=str(saved["content_type"]),
         file_size=int(saved["file_size"] or 0),
         file_url=str(saved["file_url"]),
+        storage_provider=str(saved["storage_provider"]),
+        storage_key=str(saved["storage_key"]),
     )
 
 

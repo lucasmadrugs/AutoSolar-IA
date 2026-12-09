@@ -1,9 +1,17 @@
 from __future__ import annotations
 
+import base64
 import io
+import mimetypes
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, quote, urlparse
 
+import boto3
+import httpx
+import jwt
 from fastapi import HTTPException, UploadFile
 from PIL import Image
 
@@ -18,14 +26,353 @@ ALLOWED_EXTENSIONS_BY_CATEGORY: dict[str, set[str]] = {
     "complementary": {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".doc", ".docx"},
     "entrance_photo": {".jpg", ".jpeg", ".png", ".webp"},
     "breaker_photo": {".jpg", ".jpeg", ".png", ".webp"},
+    "equipment_datasheet": {".pdf"},
+    "equipment_inmetro": {".pdf"},
 }
+
+
+def build_tenant_storage_key(
+    *,
+    integrador_id: str,
+    tipo_documento: str,
+    stored_filename: str,
+    projeto_id: str | None = None,
+) -> str:
+    """
+    Padroniza o caminho no bucket privado:
+      - Arquivos de projeto: tenants/{integrador_id}/projetos/{projeto_id}/{tipo_documento}/{arquivo}
+      - Arquivos de perfil:  tenants/{integrador_id}/perfil/{tipo_documento}/{arquivo}
+    """
+    safe_tenant = Path(integrador_id).name
+    safe_tipo = Path(tipo_documento).name
+    safe_file = Path(stored_filename).name
+    if projeto_id is not None:
+        safe_proj = Path(projeto_id).name
+        return f"tenants/{safe_tenant}/projetos/{safe_proj}/{safe_tipo}/{safe_file}"
+    return f"tenants/{safe_tenant}/perfil/{safe_tipo}/{safe_file}"
+
+
+def extract_storage_key_from_ref(ref: str | None) -> str | None:
+    """Extrai a chave privada `tenants/...` a partir de uma referência de URL ou chave direta."""
+    if not ref:
+        return None
+    if ref.startswith("tenants/"):
+        return ref
+    if "/storage/asset" in ref and "key=" in ref:
+        parsed = urlparse(ref)
+        keys = parse_qs(parsed.query).get("key")
+        if keys and keys[0].startswith("tenants/"):
+            return keys[0]
+    return None
+
+
+def _get_s3_client():
+    kwargs: dict[str, Any] = {
+        "aws_access_key_id": settings.s3_access_key_id,
+        "aws_secret_access_key": settings.s3_secret_access_key,
+        "region_name": settings.s3_region or "sa-east-1",
+    }
+    if settings.s3_endpoint_url:
+        kwargs["endpoint_url"] = settings.s3_endpoint_url
+    return boto3.client("s3", **kwargs)
+
+
+def _resolve_local_private_path(storage_key: str) -> Path:
+    base = settings.private_storage_path.resolve()
+    target = (base / storage_key).resolve()
+    try:
+        target.relative_to(base)
+    except ValueError as exc:
+        raise HTTPException(status_code=403, detail="Caminho de arquivo inválido.") from exc
+    return target
+
+
+def put_private_bytes(
+    *,
+    storage_key: str,
+    raw_bytes: bytes,
+    content_type: str = "application/octet-stream",
+) -> str:
+    """Armazena bytes em bucket 100% privado (local_private gratuito, S3/Cloudflare R2 ou Supabase Storage)."""
+    backend = settings.storage_backend
+
+    if backend == "s3" and settings.s3_bucket_name and settings.s3_access_key_id:
+        client = _get_s3_client()
+        put_kwargs: dict[str, Any] = {
+            "Bucket": settings.s3_bucket_name,
+            "Key": storage_key,
+            "Body": raw_bytes,
+            "ContentType": content_type,
+        }
+        # AES-256 server-side encryption para AWS S3 padrão
+        if not settings.s3_endpoint_url:
+            put_kwargs["ServerSideEncryption"] = "AES256"
+        client.put_object(**put_kwargs)
+        return "s3"
+
+    if backend == "supabase" and settings.supabase_url and settings.supabase_service_role_key:
+        url = (
+            f"{settings.supabase_url.rstrip('/')}/storage/v1/object/"
+            f"{settings.supabase_storage_bucket}/{storage_key}"
+        )
+        headers = {
+            "Authorization": f"Bearer {settings.supabase_service_role_key}",
+            "apikey": settings.supabase_service_role_key,
+            "Content-Type": content_type,
+            "x-upsert": "true",
+        }
+        resp = httpx.post(url, content=raw_bytes, headers=headers, timeout=30.0)
+        if resp.status_code not in (200, 201):
+            raise HTTPException(
+                status_code=502,
+                detail=f"Falha ao gravar arquivo no Supabase Storage privado (HTTP {resp.status_code}).",
+            )
+        return "supabase"
+
+    # Modo gratuito padrão: cofre privado fora de diretórios públicos
+    target = _resolve_local_private_path(storage_key)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(raw_bytes)
+    return "local_private"
+
+
+def read_private_file_bytes(storage_key_or_ref: str | None) -> bytes | None:
+    """Lê bytes de um arquivo privado (ou referência legada /uploads/) apenas para uso interno autorizado."""
+    if not storage_key_or_ref:
+        return None
+
+    key = extract_storage_key_from_ref(storage_key_or_ref)
+    if key:
+        backend = settings.storage_backend
+        if backend == "s3" and settings.s3_bucket_name and settings.s3_access_key_id:
+            try:
+                client = _get_s3_client()
+                obj = client.get_object(Bucket=settings.s3_bucket_name, Key=key)
+                return obj["Body"].read()
+            except Exception:
+                return None
+
+        if backend == "supabase" and settings.supabase_url and settings.supabase_service_role_key:
+            url = (
+                f"{settings.supabase_url.rstrip('/')}/storage/v1/object/authenticated/"
+                f"{settings.supabase_storage_bucket}/{key}"
+            )
+            headers = {
+                "Authorization": f"Bearer {settings.supabase_service_role_key}",
+                "apikey": settings.supabase_service_role_key,
+            }
+            resp = httpx.get(url, headers=headers, timeout=20.0)
+            return resp.content if resp.status_code == 200 else None
+
+        target = _resolve_local_private_path(key)
+        return target.read_bytes() if target.is_file() else None
+
+    # Compatibilidade graciosa com arquivos legados em /uploads/...
+    if storage_key_or_ref.startswith("/uploads/"):
+        rel = storage_key_or_ref.removeprefix("/uploads/")
+        legacy = (settings.upload_path / rel).resolve()
+        try:
+            legacy.relative_to(settings.upload_path.resolve())
+        except ValueError:
+            return None
+        return legacy.read_bytes() if legacy.is_file() else None
+
+    return None
+
+
+def delete_private_file(storage_key_or_ref: str | None) -> bool:
+    """Exclui permanentemente um arquivo do bucket privado (usado no Direito ao Esquecimento LGPD)."""
+    if not storage_key_or_ref:
+        return False
+
+    key = extract_storage_key_from_ref(storage_key_or_ref)
+    if key:
+        backend = settings.storage_backend
+        if backend == "s3" and settings.s3_bucket_name and settings.s3_access_key_id:
+            try:
+                _get_s3_client().delete_object(Bucket=settings.s3_bucket_name, Key=key)
+                return True
+            except Exception:
+                return False
+
+        if backend == "supabase" and settings.supabase_url and settings.supabase_service_role_key:
+            url = (
+                f"{settings.supabase_url.rstrip('/')}/storage/v1/object/"
+                f"{settings.supabase_storage_bucket}/{key}"
+            )
+            headers = {
+                "Authorization": f"Bearer {settings.supabase_service_role_key}",
+                "apikey": settings.supabase_service_role_key,
+            }
+            resp = httpx.delete(url, headers=headers, timeout=20.0)
+            return resp.status_code in (200, 204)
+
+        target = _resolve_local_private_path(key)
+        if target.is_file():
+            target.unlink()
+            return True
+        return False
+
+    if storage_key_or_ref.startswith("/uploads/"):
+        rel = storage_key_or_ref.removeprefix("/uploads/")
+        legacy = (settings.upload_path / rel).resolve()
+        try:
+            legacy.relative_to(settings.upload_path.resolve())
+        except ValueError:
+            return False
+        if legacy.is_file():
+            legacy.unlink()
+            return True
+
+    return False
+
+
+def promote_draft_storage_key(
+    *,
+    current_key: str,
+    integrador_id: str,
+    projeto_id: str,
+    tipo_documento: str,
+    stored_filename: str,
+    content_type: str = "application/octet-stream",
+) -> str:
+    """
+    Promove um anexo enviado no Wizard (tenants/{tid}/projetos/rascunho/...) para o caminho
+    definitivo tenants/{tid}/projetos/{projeto_id}/{tipo_documento}/{arquivo}.
+    """
+    target_key = build_tenant_storage_key(
+        integrador_id=integrador_id,
+        projeto_id=projeto_id,
+        tipo_documento=tipo_documento,
+        stored_filename=stored_filename,
+    )
+    if not current_key or current_key == target_key:
+        return target_key
+
+    # Garante que o rascunho pertence ao mesmo integrador antes de mover
+    if current_key.startswith("tenants/") and not current_key.startswith(f"tenants/{integrador_id}/"):
+        raise HTTPException(
+            status_code=403,
+            detail="Acesso negado: anexo de rascunho pertence a outro integrador.",
+        )
+
+    raw = read_private_file_bytes(current_key)
+    if raw is not None:
+        put_private_bytes(storage_key=target_key, raw_bytes=raw, content_type=content_type)
+        delete_private_file(current_key)
+    return target_key
+
+
+def generate_signed_download_url(
+    *,
+    storage_key: str,
+    integrador_id: str,
+    original_filename: str,
+    content_type: str = "application/octet-stream",
+    expires_in_seconds: int | None = None,
+) -> tuple[str, int, datetime]:
+    """
+    Gera uma Signed URL temporária (padrão: 10 minutos / 600s) para download seguro
+    a partir do bucket privado (S3/R2, Supabase Storage ou Cofre Privado Local HMAC).
+    """
+    ttl = expires_in_seconds or settings.signed_url_ttl_seconds
+    expires_at = datetime.now(timezone.utc) + timedelta(seconds=ttl)
+    backend = settings.storage_backend
+
+    if backend == "s3" and settings.s3_bucket_name and settings.s3_access_key_id:
+        client = _get_s3_client()
+        signed_url = client.generate_presigned_url(
+            "get_object",
+            Params={
+                "Bucket": settings.s3_bucket_name,
+                "Key": storage_key,
+                "ResponseContentDisposition": f'inline; filename="{original_filename}"',
+                "ResponseContentType": content_type,
+            },
+            ExpiresIn=ttl,
+        )
+        return signed_url, ttl, expires_at
+
+    if backend == "supabase" and settings.supabase_url and settings.supabase_service_role_key:
+        url = (
+            f"{settings.supabase_url.rstrip('/')}/storage/v1/object/sign/"
+            f"{settings.supabase_storage_bucket}/{storage_key}"
+        )
+        headers = {
+            "Authorization": f"Bearer {settings.supabase_service_role_key}",
+            "apikey": settings.supabase_service_role_key,
+            "Content-Type": "application/json",
+        }
+        resp = httpx.post(url, json={"expiresIn": ttl}, headers=headers, timeout=20.0)
+        if resp.status_code == 200:
+            signed_path = resp.json().get("signedURL") or resp.json().get("signedUrl") or ""
+            full_url = f"{settings.supabase_url.rstrip('/')}/storage/v1{signed_path}"
+            return full_url, ttl, expires_at
+        raise HTTPException(
+            status_code=502,
+            detail=f"Falha ao assinar URL no Supabase Storage (HTTP {resp.status_code}).",
+        )
+
+    # Modo gratuito local_private: gera URL assinada HMAC/JWT válida por 10 minutos
+    token = jwt.encode(
+        {
+            "type": "signed_download",
+            "key": storage_key,
+            "integrador_id": integrador_id,
+            "filename": original_filename,
+            "content_type": content_type,
+            "exp": int(expires_at.timestamp()),
+        },
+        settings.jwt_secret_key,
+        algorithm="HS256",
+    )
+    return f"/api/v1/storage/signed?token={quote(token, safe='')}", ttl, expires_at
+
+
+def verify_signed_download_token(token: str) -> dict[str, str]:
+    """Valida a assinatura HMAC e expiração de uma Signed URL do cofre privado local."""
+    try:
+        payload = jwt.decode(token, settings.jwt_secret_key, algorithms=["HS256"])
+        if payload.get("type") != "signed_download" or not payload.get("key"):
+            raise HTTPException(status_code=403, detail="URL assinada inválida.")
+        return {
+            "key": str(payload["key"]),
+            "integrador_id": str(payload.get("integrador_id") or ""),
+            "filename": str(payload.get("filename") or "documento"),
+            "content_type": str(payload.get("content_type") or "application/octet-stream"),
+        }
+    except jwt.ExpiredSignatureError as exc:
+        raise HTTPException(
+            status_code=403,
+            detail="URL assinada expirada (validade de 10 minutos). Solicite um novo link.",
+        ) from exc
+    except jwt.PyJWTError as exc:
+        raise HTTPException(status_code=403, detail="Assinatura da URL inválida.") from exc
+
+
+def load_private_asset_as_data_uri(file_ref: str | None) -> str | None:
+    """Converte uma imagem armazenada no cofre privado em Data URI base64 para embutir em PDFs."""
+    raw = read_private_file_bytes(file_ref)
+    if not raw:
+        return None
+    key = extract_storage_key_from_ref(file_ref) or (file_ref or "")
+    mime, _ = mimetypes.guess_type(key)
+    mime = mime or "image/png"
+    b64 = base64.b64encode(raw).decode("ascii")
+    return f"data:{mime};base64,{b64}"
 
 
 async def save_uploaded_file(
     upload: UploadFile,
     category: str,
-) -> dict[str, str | int | bool | None]:
-    """Valida e armazena um upload local retornando metadados e URL pública."""
+    *,
+    integrador_id: str,
+    projeto_id: str | None = None,
+) -> dict[str, Any]:
+    """
+    Valida e grava um upload no bucket privado isolado por tenant:
+      tenants/{integrador_id}/projetos/{projeto_id}/{tipo_documento}/{arquivo}
+    """
     original_name = Path(upload.filename or "arquivo").name
     ext = Path(original_name).suffix.lower()
 
@@ -46,7 +393,6 @@ async def save_uploaded_file(
     has_transparency: bool | None = None
     warning: str | None = None
 
-    # Verificação de imagem e canal alfa para assinatura digitalizada (PNG transparente)
     if category == "signature":
         try:
             with Image.open(io.BytesIO(raw_bytes)) as img:
@@ -75,20 +421,32 @@ async def save_uploaded_file(
         except Exception as exc:
             raise HTTPException(status_code=400, detail="Não foi possível ler a imagem PNG enviada.") from exc
 
-    target_dir = settings.upload_path / category
-    target_dir.mkdir(parents=True, exist_ok=True)
-
     stored_name = f"{uuid.uuid4().hex}{ext}"
-    target_file = target_dir / stored_name
-    target_file.write_bytes(raw_bytes)
+    storage_key = build_tenant_storage_key(
+        integrador_id=integrador_id,
+        projeto_id=projeto_id,
+        tipo_documento=category,
+        stored_filename=stored_name,
+    )
+    content_type = upload.content_type or mimetypes.guess_type(original_name)[0] or "application/octet-stream"
+    provider = put_private_bytes(
+        storage_key=storage_key,
+        raw_bytes=raw_bytes,
+        content_type=content_type,
+    )
+
+    # URL autenticada interna para preview de assets (nunca bucket público!)
+    asset_preview_url = f"/api/v1/storage/asset?key={quote(storage_key, safe='')}"
 
     return {
         "category": category,
         "original_filename": original_name,
         "stored_filename": stored_name,
-        "content_type": upload.content_type or "application/octet-stream",
+        "content_type": content_type,
         "file_size": len(raw_bytes),
-        "file_url": f"/uploads/{category}/{stored_name}",
+        "storage_provider": provider,
+        "storage_key": storage_key,
+        "file_url": asset_preview_url,
         "has_transparency": has_transparency,
         "warning": warning,
         "raw_bytes": raw_bytes,

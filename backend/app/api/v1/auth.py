@@ -1,0 +1,212 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.auth import (
+    REFRESH_COOKIE_NAME,
+    CurrentIntegradorContext,
+    clear_auth_cookies,
+    decode_token_payload,
+    extract_client_ip,
+    get_current_integrador,
+    hash_password,
+    issue_auth_cookies,
+    verify_password,
+)
+from app.core.database import get_db
+from app.models.integrador import Integrador, Usuario
+from app.models.technical_profile import TechnicalProfile
+from app.schemas.security import (
+    AuthSessionResponse,
+    AuthUserInfo,
+    LoginRequest,
+    RegisterIntegradorRequest,
+)
+from app.services.audit_service import record_audit_log
+
+router = APIRouter(prefix="/auth", tags=["Autenticação Multi-Tenant (JWT HttpOnly)"])
+
+
+def _build_user_info(usuario: Usuario, integrador: Integrador) -> AuthUserInfo:
+    return AuthUserInfo(
+        usuario_id=usuario.id,
+        nome=usuario.nome,
+        email=usuario.email,
+        role=usuario.role,
+        integrador_id=integrador.id,
+        nome_empresa=integrador.nome_empresa,
+        cnpj=integrador.cnpj,
+        plano=integrador.plano,
+    )
+
+
+@router.post("/register", response_model=AuthSessionResponse, status_code=status.HTTP_201_CREATED)
+def register_integrador(
+    payload: RegisterIntegradorRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> AuthSessionResponse:
+    """Cria uma nova organização integradora, seu usuário administrador e Perfil Técnico isolado."""
+    normalized_email = payload.email.strip().lower()
+    existing = db.execute(select(Usuario).where(Usuario.email == normalized_email)).scalar_one_or_none()
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Já existe uma conta cadastrada com este e-mail.",
+        )
+
+    integrador = Integrador(
+        nome_empresa=payload.nome_empresa.strip(),
+        cnpj=payload.cnpj.strip(),
+        plano="free_dev",
+        ativo=True,
+    )
+    db.add(integrador)
+    db.flush()
+
+    usuario = Usuario(
+        integrador_id=integrador.id,
+        nome=payload.nome_usuario.strip(),
+        email=normalized_email,
+        password_hash=hash_password(payload.password),
+        role="admin",
+        ativo=True,
+    )
+    db.add(usuario)
+
+    profile = TechnicalProfile(
+        integrador_id=integrador.id,
+        company_name=integrador.nome_empresa,
+        cnpj=integrador.cnpj,
+        engineer_name=usuario.nome,
+    )
+    db.add(profile)
+    db.commit()
+    db.refresh(integrador)
+    db.refresh(usuario)
+
+    access_token, _ = issue_auth_cookies(response, usuario=usuario)
+    record_audit_log(
+        db,
+        integrador_id=integrador.id,
+        usuario_id=usuario.id,
+        acao="REGISTER_INTEGRADOR",
+        entidade="integrador",
+        entidade_id=integrador.id,
+        ip=extract_client_ip(request),
+        detalhes={"email": usuario.email, "empresa": integrador.nome_empresa},
+    )
+
+    return AuthSessionResponse(
+        authenticated=True,
+        access_token=access_token,
+        user=_build_user_info(usuario, integrador),
+    )
+
+
+@router.post("/login", response_model=AuthSessionResponse)
+def login_integrador(
+    payload: LoginRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> AuthSessionResponse:
+    """Autentica o integrador e grava Access + Refresh tokens em cookies HttpOnly seguros."""
+    normalized_email = payload.email.strip().lower()
+    usuario = db.execute(select(Usuario).where(Usuario.email == normalized_email)).scalar_one_or_none()
+    if usuario is None or not verify_password(payload.password, usuario.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="E-mail ou senha inválidos.",
+        )
+    if not usuario.ativo:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Usuário desativado.")
+
+    integrador = db.execute(
+        select(Integrador).where(Integrador.id == usuario.integrador_id)
+    ).scalar_one_or_none()
+    if integrador is None or not integrador.ativo:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Integrador inativo.")
+
+    access_token, _ = issue_auth_cookies(response, usuario=usuario)
+    record_audit_log(
+        db,
+        integrador_id=integrador.id,
+        usuario_id=usuario.id,
+        acao="LOGIN",
+        entidade="usuario",
+        entidade_id=usuario.id,
+        ip=extract_client_ip(request),
+        detalhes={"email": usuario.email},
+    )
+
+    return AuthSessionResponse(
+        authenticated=True,
+        access_token=access_token,
+        user=_build_user_info(usuario, integrador),
+    )
+
+
+@router.post("/refresh", response_model=AuthSessionResponse)
+def refresh_session(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> AuthSessionResponse:
+    """Renova os tokens JWT usando o Refresh Token salvo em cookie HttpOnly."""
+    refresh_token = request.cookies.get(REFRESH_COOKIE_NAME)
+    if not refresh_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token ausente. Faça login novamente.",
+        )
+    payload = decode_token_payload(refresh_token, expected_type="refresh")
+    usuario = db.execute(select(Usuario).where(Usuario.id == str(payload.get("sub")))).scalar_one_or_none()
+    if usuario is None or not usuario.ativo:
+        clear_auth_cookies(response)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sessão inválida.")
+
+    integrador = db.execute(
+        select(Integrador).where(Integrador.id == usuario.integrador_id)
+    ).scalar_one_or_none()
+    if integrador is None or not integrador.ativo:
+        clear_auth_cookies(response)
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Integrador inativo.")
+
+    access_token, _ = issue_auth_cookies(response, usuario=usuario)
+    return AuthSessionResponse(
+        authenticated=True,
+        access_token=access_token,
+        user=_build_user_info(usuario, integrador),
+    )
+
+
+@router.post("/logout")
+def logout_integrador(response: Response) -> dict[str, bool]:
+    """Encerra a sessão removendo os cookies HttpOnly."""
+    clear_auth_cookies(response)
+    return {"logged_out": True}
+
+
+@router.get("/me", response_model=AuthSessionResponse)
+def get_current_session(
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> AuthSessionResponse:
+    """Retorna os dados do integrador e usuário atualmente autenticados."""
+    return AuthSessionResponse(
+        authenticated=True,
+        access_token=None,
+        user=AuthUserInfo(
+            usuario_id=ctx.usuario_id,
+            nome=ctx.usuario_nome,
+            email=ctx.usuario_email,
+            role=ctx.role,
+            integrador_id=ctx.integrador_id,
+            nome_empresa=ctx.integrador_nome,
+            cnpj=ctx.integrador_cnpj,
+            plano=ctx.plano,
+        ),
+    )

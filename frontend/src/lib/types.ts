@@ -23,6 +23,23 @@ export const PROFESSIONAL_TITLES = [
 
 export const MODULE_POWER_OPTIONS = [550, 555, 585, 610] as const;
 
+export type ProposalDesignTemplate =
+  | "solar_tech"
+  | "executive_clean"
+  | "bold_energy"
+  | "technical_classic";
+
+export type ProposalDetailMode = "simple" | "detailed";
+
+export interface ProposalBrandingConfig {
+  proposal_type: ProposalDetailMode;
+  design_template: ProposalDesignTemplate;
+  primary_color: string;
+  accent_color: string;
+  highlight_color: string;
+  show_company_logo: boolean;
+}
+
 export interface TechnicalProfile {
   id: string;
   company_name: string;
@@ -35,6 +52,7 @@ export interface TechnicalProfile {
   registration_number: string;
   rnp: string;
   signature_url: string | null;
+  proposal_branding?: ProposalBrandingConfig;
   is_complete: boolean;
   created_at?: string | null;
   updated_at?: string | null;
@@ -51,6 +69,7 @@ export interface TechnicalProfileInput {
   registration_number: string;
   rnp: string;
   signature_url: string | null;
+  proposal_branding?: ProposalBrandingConfig;
 }
 
 export interface AssetUploadResponse {
@@ -75,6 +94,8 @@ export interface UploadedFileRef {
   content_type: string;
   file_size: number;
   file_url: string;
+  storage_provider?: string;
+  storage_key?: string;
 }
 
 export interface QuickSizingRequest {
@@ -157,22 +178,30 @@ export interface InvoiceExtractionResponse {
 
 export interface ProjectAttachment {
   id: string;
+  integrador_id?: string | null;
   category: string;
   original_filename: string;
   stored_filename: string;
   content_type: string;
   file_size: number;
+  storage_provider?: string;
+  storage_key?: string;
   file_url: string;
   created_at: string;
 }
 
 export interface Project {
   id: string;
+  integrador_id: string;
+  cliente_id: string | null;
+  anonimizado_lgpd: boolean;
   code: string;
   status: string;
   technical_profile_id: string | null;
   client_name: string;
   client_document: string;
+  client_phone?: string;
+  client_email?: string;
   installation_address: string;
   utility_company: UtilityCompany;
   connection_type: ConnectionType;
@@ -200,6 +229,8 @@ export interface Project {
 export interface ProjectCreateInput {
   client_name: string;
   client_document: string;
+  client_phone?: string;
+  client_email?: string;
   installation_address: string;
   utility_company: UtilityCompany;
   connection_type: ConnectionType;
@@ -237,6 +268,12 @@ export interface ProposalConfigInput {
   financing_monthly_rate_pct?: number;
   proposal_title?: string;
   commercial_notes?: string;
+  proposal_type?: ProposalDetailMode;
+  design_template?: ProposalDesignTemplate;
+  primary_color?: string;
+  accent_color?: string;
+  highlight_color?: string;
+  show_company_logo?: boolean;
 }
 
 export interface MonthlyEnergyComparison {
@@ -326,6 +363,8 @@ export interface ProposalAnalysis {
   equipment_scope: EquipmentScopeItem[];
   financing_options: FinancingOption[];
   commercial_notes: string;
+  branding: ProposalBrandingConfig;
+  legal_references: string[];
 }
 
 export type ArtDocumentType = "ART" | "TRT";
@@ -638,4 +677,67 @@ export interface HomologationDossier {
   has_blocking_errors: boolean;
   package_files: DossierPackageFileItem[];
   applicable_norms: string[];
+}
+
+export interface AuthUserInfo {
+  usuario_id: string;
+  nome: string;
+  email: string;
+  role: string;
+  integrador_id: string;
+  nome_empresa: string;
+  cnpj: string;
+  plano: string;
+}
+
+export interface AuthSessionResponse {
+  authenticated: boolean;
+  access_token: string | null;
+  token_type: string;
+  user: AuthUserInfo;
+}
+
+export interface RegisterIntegradorInput {
+  nome_empresa: string;
+  cnpj?: string;
+  nome_usuario: string;
+  email: string;
+  password: string;
+}
+
+export interface LoginInput {
+  email: string;
+  password: string;
+}
+
+export interface DocumentDownloadUrlResponse {
+  document_id: string;
+  original_filename: string;
+  content_type: string;
+  storage_provider: string;
+  storage_key: string;
+  download_url: string;
+  expires_in_seconds: number;
+  expires_at: string;
+}
+
+export interface ClienteAnonymizeResponse {
+  cliente_id: string;
+  anonimizado_lgpd: boolean;
+  anonimizado_em: string;
+  projetos_afetados: number;
+  arquivos_excluidos: number;
+  mensagem: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  integrador_id: string;
+  usuario_id: string | null;
+  acao: string;
+  entidade: string;
+  entidade_id: string | null;
+  timestamp: string;
+  ip: string;
+  detalhes: Record<string, unknown>;
 }

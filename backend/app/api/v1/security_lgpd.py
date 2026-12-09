@@ -1,0 +1,300 @@
+from __future__ import annotations
+
+import mimetypes
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from sqlalchemy import desc, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.core.auth import (
+    CurrentIntegradorContext,
+    get_current_integrador,
+    get_owned_cliente_or_403,
+    get_owned_document_or_403,
+)
+from app.core.database import get_db
+from app.core.security_crypto import ANONYMIZED_PLACEHOLDER, hash_cpf_cnpj
+from app.models.audit_log import AuditLog
+from app.models.cliente import Cliente
+from app.models.project import Project
+from app.schemas.security import (
+    AuditLogResponse,
+    ClienteAnonymizeResponse,
+    ClienteResponse,
+    DocumentDownloadUrlResponse,
+)
+from app.services.audit_service import record_audit_log
+from app.services.storage_service import (
+    delete_private_file,
+    extract_storage_key_from_ref,
+    generate_signed_download_url,
+    read_private_file_bytes,
+    verify_signed_download_token,
+)
+
+router = APIRouter(tags=["Segurança LGPD, Documentos Assinados & Auditoria"])
+
+
+def _cliente_to_response(cliente: Cliente) -> ClienteResponse:
+    return ClienteResponse(
+        id=cliente.id,
+        integrador_id=cliente.integrador_id,
+        nome=cliente.nome,
+        cpf_cnpj=cliente.decrypted_cpf_cnpj,
+        telefone=cliente.decrypted_telefone,
+        email=cliente.decrypted_email,
+        endereco_completo=cliente.decrypted_endereco_completo,
+        anonimizado_lgpd=cliente.anonimizado_lgpd,
+        anonimizado_em=cliente.anonimizado_em,
+        created_at=cliente.created_at,
+    )
+
+
+# ==================== SIGNED URLs (BUCKET 100% PRIVADO) ====================
+
+
+@router.get("/documentos/{document_id}/download-url", response_model=DocumentDownloadUrlResponse)
+def get_document_signed_download_url(
+    document_id: str,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> DocumentDownloadUrlResponse:
+    """
+    Verifica a posse do integrador_id e gera uma Signed URL temporária válida por 10 minutos
+    para download seguro do documento no bucket privado.
+    """
+    doc = get_owned_document_or_403(db, document_id, ctx)
+    storage_key = doc.storage_key or extract_storage_key_from_ref(doc.file_url)
+    if not storage_key:
+        raise HTTPException(status_code=404, detail="Arquivo privado não localizado no storage.")
+
+    signed_url, ttl, expires_at = generate_signed_download_url(
+        storage_key=storage_key,
+        integrador_id=ctx.integrador_id,
+        original_filename=doc.original_filename,
+        content_type=doc.content_type,
+        expires_in_seconds=600,
+    )
+
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="DOWNLOAD_DOCUMENT",
+        entidade="documento",
+        entidade_id=doc.id,
+        ip=ctx.client_ip,
+        detalhes={
+            "project_id": doc.project_id,
+            "filename": doc.original_filename,
+            "storage_key": storage_key,
+            "ttl_seconds": ttl,
+        },
+    )
+
+    return DocumentDownloadUrlResponse(
+        document_id=doc.id,
+        original_filename=doc.original_filename,
+        content_type=doc.content_type,
+        storage_provider=doc.storage_provider,
+        storage_key=storage_key,
+        download_url=signed_url,
+        expires_in_seconds=ttl,
+        expires_at=expires_at,
+    )
+
+
+@router.get("/storage/signed")
+def serve_local_private_signed_file(token: str = Query(..., min_length=10)) -> Response:
+    """
+    Entrega o arquivo do cofre privado local validando assinatura HMAC e expiração (10 min).
+    Usado no modo 100% gratuito local_private; em S3/Supabase a Signed URL aponta direto para o bucket.
+    """
+    meta = verify_signed_download_token(token)
+    raw = read_private_file_bytes(meta["key"])
+    if raw is None:
+        raise HTTPException(status_code=404, detail="Arquivo não encontrado ou já excluído (LGPD).")
+    filename = meta["filename"].replace('"', "")
+    return Response(
+        content=raw,
+        media_type=meta["content_type"],
+        headers={
+            "Content-Disposition": f'inline; filename="{filename}"',
+            "Cache-Control": "private, max-age=300",
+        },
+    )
+
+
+@router.get("/storage/asset")
+def serve_authenticated_tenant_asset(
+    key: str = Query(..., min_length=8),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> Response:
+    """
+    Serve imagens/PDFs privados (logo, assinatura, fotos do padrão e datasheets customizados)
+    exclusivamente para o integrador autenticado dono do prefixo tenants/{integrador_id}/.
+    """
+    expected_prefix = f"tenants/{ctx.integrador_id}/"
+    if not key.startswith(expected_prefix):
+        raise HTTPException(
+            status_code=403,
+            detail="Acesso negado: este recurso privado pertence a outro integrador.",
+        )
+    raw = read_private_file_bytes(key)
+    if raw is None:
+        raise HTTPException(status_code=404, detail="Recurso privado não encontrado.")
+    mime, _ = mimetypes.guess_type(key)
+    return Response(
+        content=raw,
+        media_type=mime or "application/octet-stream",
+        headers={"Cache-Control": "private, max-age=120"},
+    )
+
+
+# ==================== CLIENTES (CRIPTOGRAFIA LGPD + BUSCA HMAC) ====================
+
+
+@router.get("/clientes", response_model=list[ClienteResponse])
+def list_or_search_clientes(
+    cpf_cnpj: str | None = Query(
+        default=None,
+        description="Busca exata por CPF/CNPJ via índice HMAC-SHA256 sem expor documento em texto puro",
+    ),
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> list[ClienteResponse]:
+    """Lista clientes do integrador autenticado ou localiza por cpf_cnpj_hash (HMAC-SHA256)."""
+    stmt = (
+        select(Cliente)
+        .where(Cliente.integrador_id == ctx.integrador_id)
+        .order_by(desc(Cliente.created_at))
+    )
+    if cpf_cnpj and cpf_cnpj.strip():
+        doc_hash = hash_cpf_cnpj(cpf_cnpj)
+        stmt = stmt.where(Cliente.cpf_cnpj_hash == doc_hash)
+
+    clientes = db.execute(stmt).scalars().all()
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="VIEW_SENSITIVE_DATA",
+        entidade="cliente",
+        entidade_id=clientes[0].id if len(clientes) == 1 else None,
+        ip=ctx.client_ip,
+        detalhes={"busca_cpf_cnpj_hmac": bool(cpf_cnpj), "resultados": len(clientes)},
+    )
+    return [_cliente_to_response(c) for c in clientes]
+
+
+@router.post("/clientes/{cliente_id}/anonimizar", response_model=ClienteAnonymizeResponse)
+def anonymize_cliente_lgpd(
+    cliente_id: str,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> ClienteAnonymizeResponse:
+    """
+    Direito ao Esquecimento (LGPD Art. 18):
+    - Exclui permanentemente todos os arquivos do cliente no bucket privado (faturas, documentos, fotos).
+    - Substitui nome, CPF/CNPJ, telefone, e-mail e endereço por [ANONIMIZADO_LGPD].
+    - Preserva métricas técnicas dos projetos (kWp, concessionária, data) para analytics internos.
+    """
+    cliente = get_owned_cliente_or_403(db, cliente_id, ctx)
+
+    projects = (
+        db.execute(
+            select(Project)
+            .options(selectinload(Project.attachments))
+            .where(
+                Project.integrador_id == ctx.integrador_id,
+                Project.cliente_id == cliente.id,
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+    deleted_files = 0
+    for proj in projects:
+        # 1. Exclui todos os anexos (faturas e complementares) do bucket privado
+        for att in list(proj.attachments):
+            if delete_private_file(att.storage_key or att.file_url):
+                deleted_files += 1
+            db.delete(att)
+
+        # 2. Exclui fotos do padrão de entrada e disjuntor + remove dados pessoais de rateio
+        hom_cfg = dict(proj.homologation_config or {})
+        for photo_field in ("entrance_photo_url", "breaker_photo_url"):
+            photo_ref = hom_cfg.get(photo_field)
+            if photo_ref and delete_private_file(str(photo_ref)):
+                deleted_files += 1
+            if photo_field in hom_cfg:
+                hom_cfg[photo_field] = None
+        if hom_cfg.get("uc_number"):
+            hom_cfg["uc_number"] = ANONYMIZED_PLACEHOLDER
+        if hom_cfg.get("credit_allocations"):
+            hom_cfg["credit_allocations"] = []
+            hom_cfg["remote_self_consumption"] = False
+        proj.homologation_config = hom_cfg
+
+        # 3. Substitui campos pessoais no projeto preservando parâmetros técnicos (kWp, concessionária, data)
+        proj.client_name = ANONYMIZED_PLACEHOLDER
+        proj.client_document = ANONYMIZED_PLACEHOLDER
+        proj.installation_address = ANONYMIZED_PLACEHOLDER
+        proj.notes = ANONYMIZED_PLACEHOLDER if proj.notes else None
+        proj.anonimizado_lgpd = True
+
+    cliente.anonymize_lgpd()
+    db.commit()
+    db.refresh(cliente)
+
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="ANONYMIZE_CLIENT_LGPD",
+        entidade="cliente",
+        entidade_id=cliente.id,
+        ip=ctx.client_ip,
+        detalhes={
+            "projetos_afetados": len(projects),
+            "arquivos_excluidos": deleted_files,
+            "metricas_tecnicas_preservadas": True,
+        },
+    )
+
+    return ClienteAnonymizeResponse(
+        cliente_id=cliente.id,
+        anonimizado_lgpd=True,
+        anonimizado_em=cliente.anonimizado_em or datetime.now(timezone.utc),
+        projetos_afetados=len(projects),
+        arquivos_excluidos=deleted_files,
+        mensagem=(
+            f"Dados pessoais substituídos por {ANONYMIZED_PLACEHOLDER} e {deleted_files} arquivo(s) "
+            "excluído(s) permanentemente do bucket privado. Métricas técnicas preservadas."
+        ),
+    )
+
+
+# ==================== TRILHA DE AUDITORIA LGPD ====================
+
+
+@router.get("/audit-logs", response_model=list[AuditLogResponse])
+def list_audit_logs(
+    entidade_id: str | None = Query(default=None),
+    limit: int = Query(default=40, ge=1, le=200),
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> list[AuditLogResponse]:
+    """Retorna os logs de auditoria LGPD exclusivos do integrador autenticado."""
+    stmt = (
+        select(AuditLog)
+        .where(AuditLog.integrador_id == ctx.integrador_id)
+        .order_by(desc(AuditLog.timestamp))
+        .limit(limit)
+    )
+    if entidade_id:
+        stmt = stmt.where(AuditLog.entidade_id == entidade_id)
+    logs = db.execute(stmt).scalars().all()
+    return [AuditLogResponse.model_validate(item) for item in logs]

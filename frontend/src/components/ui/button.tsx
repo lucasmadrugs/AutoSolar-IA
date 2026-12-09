@@ -5,22 +5,22 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 cursor-pointer [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A114] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 cursor-pointer [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-[#F59E0B] text-[#0F172A] shadow-xs hover:bg-[#D97706] active:scale-[0.99]",
+          "bg-[#F5A114] text-[#11182B] shadow-xs hover:bg-[#DC8D0A] active:scale-[0.99]",
         navy:
-          "bg-[#0F172A] text-white shadow-xs hover:bg-[#1E293B] active:scale-[0.99]",
+          "bg-[#11182B] text-white shadow-xs hover:bg-[#1C2742] active:scale-[0.99]",
         emerald:
           "bg-[#10B981] text-white shadow-xs hover:bg-[#059669] active:scale-[0.99]",
         outline:
-          "border border-[#E2E8F0] bg-white text-[#0F172A] shadow-xs hover:bg-[#F8FAFC] hover:border-[#CBD5E1]",
+          "border border-[#E2E8F0] bg-white text-[#11182B] shadow-xs hover:bg-[#F8FAFC] hover:border-[#CBD5E1]",
         secondary:
-          "bg-[#F1F5F9] text-[#0F172A] hover:bg-[#E2E8F0]",
+          "bg-[#F1F5F9] text-[#11182B] hover:bg-[#E2E8F0]",
         ghost:
-          "text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A]",
+          "text-[#475569] hover:bg-[#F1F5F9] hover:text-[#11182B]",
         destructive:
           "bg-red-600 text-white shadow-xs hover:bg-red-700",
       },

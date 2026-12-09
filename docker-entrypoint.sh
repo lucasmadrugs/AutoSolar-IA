@@ -3,8 +3,9 @@ set -euo pipefail
 
 export PORT="${PORT:-3000}"
 export BACKEND_INTERNAL_URL="http://127.0.0.1:8000"
+export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
 
-mkdir -p /app/backend/uploads /app/backend/assets/equipamentos
+mkdir -p /app/backend/private_storage /app/backend/assets/equipamentos
 
 BACKEND_PID=""
 
@@ -20,7 +21,7 @@ trap cleanup INT TERM EXIT
 echo "[AutoSolar IA] Subindo Backend FastAPI em http://127.0.0.1:8000 ..."
 (
   cd /app/backend
-  exec uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
+  exec uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --timeout-keep-alive 120 --limit-concurrency 8
 ) &
 BACKEND_PID=$!
 
@@ -35,4 +36,5 @@ done
 
 echo "[AutoSolar IA] Subindo Frontend Next.js em 0.0.0.0:${PORT} ..."
 cd /app/frontend
-exec npm run start -- -H 0.0.0.0 -p "${PORT}"
+export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=160}"
+exec ./node_modules/.bin/next start -H 0.0.0.0 -p "${PORT}"

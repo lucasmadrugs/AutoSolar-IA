@@ -287,12 +287,12 @@ def build_art_draft(
     )
 
     client_site = ArtClientSite(
-        client_name=project.client_name,
-        client_document=project.client_document,
-        installation_address=project.installation_address,
+        client_name=project.client_name or "Não informado",
+        client_document=project.client_document or "",
+        installation_address=project.installation_address or "",
         detected_location=detected_location,
         detected_state=detected_state,
-        utility_company=project.utility_company,
+        utility_company=project.utility_company or "CPFL",
         latitude=lat,
         longitude=lng,
         coordinates_source=coord_source,  # type: ignore[arg-type]
@@ -1171,9 +1171,11 @@ def _render_art_mirror_html(
 def generate_art_mirror_pdf(
     draft: ArtDraftResponse,
     profile: TechnicalProfile | None,
+    *,
+    font_config: Any = None,
 ) -> bytes:
     """Gera o PDF A4 oficial de Espelho / Rascunho de ART/TRT pronto para assinatura."""
     rendered_html = _render_art_mirror_html(draft=draft, profile=profile)
-    pdf_bytes = HTML(string=rendered_html).write_pdf()
+    pdf_bytes = HTML(string=rendered_html).write_pdf(font_config=font_config)
     assert pdf_bytes is not None
     return pdf_bytes

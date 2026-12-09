@@ -1,45 +1,48 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
+from app.core.auth import (
+    CurrentIntegradorContext,
+    get_current_integrador,
+    get_owned_project_or_403,
+)
 from app.core.database import get_db
 from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.art import ArtConfigInput, ArtDraftResponse
 from app.services.art_service import build_art_draft, generate_art_mirror_pdf
+from app.services.audit_service import record_audit_log
 
 router = APIRouter(prefix="/projects", tags=["Gerador Automático de ART/TRT"])
 
 
-def _get_project_or_404(project_id: str, db: Session) -> Project:
-    project = (
-        db.execute(
-            select(Project).options(selectinload(Project.attachments)).where(Project.id == project_id)
-        )
-        .scalar_one_or_none()
-    )
-    if project is None:
-        raise HTTPException(status_code=404, detail="Projeto não encontrado.")
-    return project
-
-
-def _get_profile(project: Project, db: Session) -> TechnicalProfile | None:
+def _get_tenant_profile(project: Project, db: Session, integrador_id: str) -> TechnicalProfile | None:
     if project.technical_profile_id:
         profile = db.execute(
-            select(TechnicalProfile).where(TechnicalProfile.id == project.technical_profile_id)
+            select(TechnicalProfile).where(
+                TechnicalProfile.id == project.technical_profile_id,
+                TechnicalProfile.integrador_id == integrador_id,
+            )
         ).scalar_one_or_none()
         if profile is not None:
             return profile
-    return db.execute(select(TechnicalProfile).limit(1)).scalar_one_or_none()
+    return db.execute(
+        select(TechnicalProfile).where(TechnicalProfile.integrador_id == integrador_id)
+    ).scalar_one_or_none()
 
 
 @router.get("/{project_id}/art", response_model=ArtDraftResponse)
-def get_project_art_draft(project_id: str, db: Session = Depends(get_db)) -> ArtDraftResponse:
+def get_project_art_draft(
+    project_id: str,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> ArtDraftResponse:
     """Retorna o rascunho de ART/TRT autopreenchido com dados do Perfil Técnico e do Projeto."""
-    project = _get_project_or_404(project_id, db)
-    profile = _get_profile(project, db)
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
     return build_art_draft(project=project, profile=profile)
 
 
@@ -48,10 +51,11 @@ def preview_project_art_draft(
     project_id: str,
     payload: ArtConfigInput,
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> ArtDraftResponse:
     """Atualiza em tempo real o rascunho e os dados estruturados da ART/TRT sem alterar o banco."""
-    project = _get_project_or_404(project_id, db)
-    profile = _get_profile(project, db)
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
     return build_art_draft(project=project, profile=profile, config_override=payload)
 
 
@@ -60,10 +64,11 @@ def save_project_art_config(
     project_id: str,
     payload: ArtConfigInput,
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> ArtDraftResponse:
     """Persiste a configuração da ART/TRT no projeto e devolve o espelho atualizado."""
-    project = _get_project_or_404(project_id, db)
-    profile = _get_profile(project, db)
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
     draft = build_art_draft(project=project, profile=profile, config_override=payload)
 
     project.art_config = {
@@ -90,12 +95,24 @@ def generate_project_art_pdf(
     project_id: str,
     payload: ArtConfigInput | None = None,
     db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> Response:
     """Gera o PDF A4 oficial de Espelho / Rascunho de ART ou TRT pronto para assinatura."""
-    project = _get_project_or_404(project_id, db)
-    profile = _get_profile(project, db)
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
     draft = build_art_draft(project=project, profile=profile, config_override=payload)
     pdf_bytes = generate_art_mirror_pdf(draft=draft, profile=profile)
+
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="DOWNLOAD_ART_PDF",
+        entidade="art",
+        entidade_id=project.id,
+        ip=ctx.client_ip,
+        detalhes={"document_type": draft.document_type, "signature_mode": draft.signature_mode},
+    )
 
     safe_code = project.code.replace("/", "-")
     filename = f"Espelho_{draft.document_type}_{safe_code}.pdf"

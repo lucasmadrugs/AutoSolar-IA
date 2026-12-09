@@ -13,11 +13,14 @@ class ProjectAttachmentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
+    integrador_id: str | None = None
     category: str
     original_filename: str
     stored_filename: str
     content_type: str
     file_size: int
+    storage_provider: str = "local_private"
+    storage_key: str = ""
     file_url: str
     created_at: datetime
 
@@ -25,6 +28,8 @@ class ProjectAttachmentResponse(BaseModel):
 class ProjectCreate(BaseModel):
     client_name: str = Field(..., min_length=2, max_length=200)
     client_document: str = Field(default="", max_length=24)
+    client_phone: str = Field(default="", max_length=40)
+    client_email: str = Field(default="", max_length=160)
     installation_address: str = Field(..., min_length=5, max_length=500)
     utility_company: UtilityCompany = "CPFL"
     connection_type: ConnectionType = "Bifásico"
@@ -38,6 +43,8 @@ class ProjectCreate(BaseModel):
 class ProjectUpdate(BaseModel):
     client_name: str | None = Field(default=None, min_length=2, max_length=200)
     client_document: str | None = Field(default=None, max_length=24)
+    client_phone: str | None = Field(default=None, max_length=40)
+    client_email: str | None = Field(default=None, max_length=160)
     installation_address: str | None = Field(default=None, min_length=5, max_length=500)
     utility_company: UtilityCompany | None = None
     connection_type: ConnectionType | None = None
@@ -52,11 +59,16 @@ class ProjectResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
+    integrador_id: str
+    cliente_id: str | None = None
+    anonimizado_lgpd: bool = False
     code: str
     status: str
     technical_profile_id: str | None
     client_name: str
     client_document: str
+    client_phone: str = ""
+    client_email: str = ""
     installation_address: str
     utility_company: str
     connection_type: str

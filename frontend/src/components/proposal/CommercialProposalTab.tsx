@@ -26,13 +26,26 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  DEFAULT_PROPOSAL_BRANDING,
+  ProposalBrandingPanel,
+} from "@/components/proposal/ProposalBrandingPanel";
+import {
   downloadProjectProposalPdf,
   getProjectProposal,
+  getTechnicalProfile,
   previewProjectProposal,
   saveProjectProposalConfig,
+  saveProposalBrandingDefault,
+  uploadProfileAsset,
 } from "@/lib/api";
 import { formatCurrencyBRL, formatNumberBR } from "@/lib/formatters";
-import type { Project, ProposalAnalysis, ProposalConfigInput } from "@/lib/types";
+import type {
+  Project,
+  ProposalAnalysis,
+  ProposalBrandingConfig,
+  ProposalConfigInput,
+  TechnicalProfile,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 interface CommercialProposalTabProps {
@@ -41,17 +54,24 @@ interface CommercialProposalTabProps {
 
 const MARGIN_PRESETS = [20, 28, 35, 45];
 const MILESTONE_YEARS = new Set([1, 2, 3, 4, 5, 10, 15, 20, 25]);
+const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 
 export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
   const [analysis, setAnalysis] = useState<ProposalAnalysis | null>(null);
+  const [profile, setProfile] = useState<TechnicalProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [previewing, setPreviewing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savingBrandingDefault, setSavingBrandingDefault] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
     null,
   );
   const [showAdvanced, setShowAdvanced] = useState(false);
+
+  // Personalização visual e formato da proposta
+  const [branding, setBranding] = useState<ProposalBrandingConfig>(DEFAULT_PROPOSAL_BRANDING);
 
   // Campos controlados de precificação e premissas
   const [baseCost, setBaseCost] = useState<string>("");
@@ -72,13 +92,14 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
   const initializedRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Carga inicial da análise financeira salva no projeto
+  // Carga inicial da análise financeira salva no projeto + perfil técnico (logo/empresa)
   useEffect(() => {
     let mounted = true;
-    getProjectProposal(project.id)
-      .then((data) => {
+    Promise.all([getProjectProposal(project.id), getTechnicalProfile().catch(() => null)])
+      .then(([data, prof]) => {
         if (!mounted) return;
         setAnalysis(data);
+        setProfile(prof);
         setBaseCost(String(data.base_cost_brl));
         setMarginPct(String(data.margin_percent));
         setFinalPrice(String(data.final_price_brl));
@@ -91,6 +112,9 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
         setSystemLosses(String(data.system_losses_pct));
         setProposalTitle(data.proposal_title);
         setCommercialNotes(data.commercial_notes);
+        if (data.branding) {
+          setBranding(data.branding);
+        }
         if (data.financing_options[0]) {
           setFinancingRate(String(data.financing_options[0].monthly_rate_pct));
         }
@@ -113,6 +137,10 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
     };
   }, [project.id]);
 
+  function sanitizeHex(value: string, fallback: string): string {
+    return HEX_COLOR_RE.test(value.trim()) ? value.trim().toUpperCase() : fallback;
+  }
+
   function buildPayload(driverOverride?: "margin" | "price"): ProposalConfigInput {
     const activeDriver = driverOverride ?? pricingDriver;
     const num = (val: string, fallback: number) => {
@@ -132,6 +160,12 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
       financing_monthly_rate_pct: Math.min(5, Math.max(0.2, num(financingRate, 1.49))),
       proposal_title: proposalTitle || undefined,
       commercial_notes: commercialNotes || undefined,
+      proposal_type: branding.proposal_type,
+      design_template: branding.design_template,
+      primary_color: sanitizeHex(branding.primary_color, "#0F172A"),
+      accent_color: sanitizeHex(branding.accent_color, "#F59E0B"),
+      highlight_color: sanitizeHex(branding.highlight_color, "#10B981"),
+      show_company_logo: branding.show_company_logo,
     };
 
     if (activeDriver === "price") {
@@ -184,6 +218,55 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
     financingRate,
   ]);
 
+  async function handleUploadLogo(file: File) {
+    setUploadingLogo(true);
+    setFeedback(null);
+    try {
+      const uploaded = await uploadProfileAsset("logo", file);
+      setProfile((prev) => (prev ? { ...prev, logo_url: uploaded.file_url } : prev));
+      setBranding((prev) => ({ ...prev, show_company_logo: true }));
+      setFeedback({
+        type: "success",
+        text: `Logotipo "${uploaded.original_filename}" salva no seu Perfil Técnico e aplicada à proposta!`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao enviar logotipo da empresa.",
+      });
+    } finally {
+      setUploadingLogo(false);
+    }
+  }
+
+  async function handleSaveBrandingDefault() {
+    setSavingBrandingDefault(true);
+    setFeedback(null);
+    try {
+      const cleanBranding: ProposalBrandingConfig = {
+        ...branding,
+        primary_color: sanitizeHex(branding.primary_color, "#0F172A"),
+        accent_color: sanitizeHex(branding.accent_color, "#F59E0B"),
+        highlight_color: sanitizeHex(branding.highlight_color, "#10B981"),
+      };
+      const updatedProfile = await saveProposalBrandingDefault(cleanBranding);
+      setProfile(updatedProfile);
+      setBranding(cleanBranding);
+      await saveProjectProposalConfig(project.id, buildPayload());
+      setFeedback({
+        type: "success",
+        text: "Identidade visual salva como padrão da sua empresa para todas as próximas propostas!",
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao salvar padrão visual da empresa.",
+      });
+    } finally {
+      setSavingBrandingDefault(false);
+    }
+  }
+
   async function handleSaveConfig() {
     setSaving(true);
     setFeedback(null);
@@ -193,9 +276,12 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
       setBaseCost(String(saved.base_cost_brl));
       setMarginPct(String(saved.margin_percent));
       setFinalPrice(String(saved.final_price_brl));
+      if (saved.branding) {
+        setBranding(saved.branding);
+      }
       setFeedback({
         type: "success",
-        text: "Condições comerciais e premissas financeiras salvas no projeto!",
+        text: "Condições comerciais, premissas financeiras e personalização visual salvas no projeto!",
       });
     } catch (err) {
       setFeedback({
@@ -212,12 +298,13 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
     setFeedback(null);
     try {
       const payload = buildPayload();
-      // Salva automaticamente as condições atuais antes de baixar o PDF oficial
+      // Salva automaticamente as condições e personalização atuais antes de baixar o PDF oficial
       await saveProjectProposalConfig(project.id, payload);
       const res = await downloadProjectProposalPdf(project.id, project.code, payload);
+      const modeDesc = branding.proposal_type === "simple" ? "Simples (2 págs)" : "Detalhada (5 págs)";
       setFeedback({
         type: "success",
-        text: `Proposta PDF gerada e baixada com sucesso (${res.filename} · ${(res.size / 1024).toFixed(0)} KB).`,
+        text: `Proposta ${modeDesc} gerada e baixada com sucesso (${res.filename} · ${(res.size / 1024).toFixed(0)} KB).`,
       });
     } catch (err) {
       setFeedback({
@@ -345,7 +432,9 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
                 ) : (
                   <>
                     <Download className="h-4 w-4" />
-                    Baixar Proposta PDF
+                    {branding.proposal_type === "simple"
+                      ? "Baixar Proposta Simples (2 págs)"
+                      : "Baixar Proposta Detalhada (5 págs)"}
                   </>
                 )}
               </Button>
@@ -580,6 +669,29 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
           )}
         </CardContent>
       </Card>
+
+      {/* Personalização Visual, Design, Logo e Formato (Simples vs. Detalhada) */}
+      <ProposalBrandingPanel
+        branding={branding}
+        onChange={setBranding}
+        logoUrl={profile?.logo_url ?? null}
+        onUploadLogo={handleUploadLogo}
+        uploadingLogo={uploadingLogo}
+        onSaveAsCompanyDefault={handleSaveBrandingDefault}
+        savingDefault={savingBrandingDefault}
+        legalReferences={analysis.legal_references}
+        previewSummary={{
+          companyName: profile?.company_name || "Sua Integradora Solar",
+          clientName: project.client_name,
+          projectCode: project.code,
+          systemPowerKwp: project.system_power_kwp,
+          finalPriceBrl: analysis.final_price_brl,
+          annualSavingsBrl: analysis.annual_savings_year1_brl,
+          billReductionPct: analysis.bill_reduction_pct,
+          simplePaybackLabel: analysis.simple_payback_label,
+          utilityCompany: project.utility_company,
+        }}
+      />
 
       {/* Preview Executivo: 4 Cards Principais */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
