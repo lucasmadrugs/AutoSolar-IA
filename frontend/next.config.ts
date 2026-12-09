@@ -17,6 +17,10 @@ const nextConfig: NextConfig = {
         source: "/equipment-assets/:path*",
         destination: `${backendOrigin}/equipment-assets/:path*`,
       },
+      {
+        source: "/health",
+        destination: `${backendOrigin}/health`,
+      },
     ];
   },
   images: {

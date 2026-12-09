@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export PORT="${PORT:-3000}"
+export BACKEND_INTERNAL_URL="http://127.0.0.1:8000"
+
+mkdir -p /app/backend/uploads /app/backend/assets/equipamentos
+
+BACKEND_PID=""
+
+cleanup() {
+  echo "[AutoSolar IA] Encerrando processos..."
+  if [[ -n "$BACKEND_PID" ]] && kill -0 "$BACKEND_PID" 2>/dev/null; then
+    kill "$BACKEND_PID" 2>/dev/null || true
+  fi
+  wait 2>/dev/null || true
+}
+trap cleanup INT TERM EXIT
+
+echo "[AutoSolar IA] Subindo Backend FastAPI em http://127.0.0.1:8000 ..."
+(
+  cd /app/backend
+  exec uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
+) &
+BACKEND_PID=$!
+
+# Aguarda o backend ficar saudável antes de expor o frontend
+for i in $(seq 1 40); do
+  if curl -fsS http://127.0.0.1:8000/health >/dev/null 2>&1; then
+    echo "[AutoSolar IA] Backend FastAPI pronto!"
+    break
+  fi
+  sleep 0.5
+done
+
+echo "[AutoSolar IA] Subindo Frontend Next.js em 0.0.0.0:${PORT} ..."
+cd /app/frontend
+exec npm run start -- -H 0.0.0.0 -p "${PORT}"

@@ -2,6 +2,13 @@
 
 Plataforma SaaS completa projetada para integradores de energia solar no Brasil, unindo interface operacional de alto contraste (**Solar Tech**) a uma engine determinística de engenharia fotovoltaica, geração de PDFs técnicos, arquivos CAD `.dxf` nativos e dossiês completos de homologação em Python (FastAPI).
 
+## Abrir Online em 1 Clique (Sem Instalar Nada)
+
+- **GitHub Codespaces (Grátis, direto no navegador):** [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/lucasmadrugs/AutoSolar-IA)
+  - Instala todas as dependências automaticamente (`.devcontainer/devcontainer.json`), inicia o backend e o frontend e abre a porta `3000` direto no navegador.
+- **Publicar com URL HTTPS Permanente no Render.com (Grátis):** [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/lucasmadrugs/AutoSolar-IA)
+  - Usa o [`Dockerfile`](Dockerfile) unificado + [`render.yaml`](render.yaml) para publicar frontend e backend na mesma URL pública.
+
 ## Stack Tecnológica
 
 - **Frontend (`/frontend`):** Next.js 16 (App Router), TypeScript, Tailwind CSS, Shadcn/UI e Lucide Icons.

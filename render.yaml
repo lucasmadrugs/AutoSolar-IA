@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: autosolar-ia
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: BACKEND_INTERNAL_URL
+        value: http://127.0.0.1:8000
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
