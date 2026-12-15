@@ -44,7 +44,7 @@ export default function LoginPage() {
         <div className="text-center space-y-2.5">
           <AutoSolarLogo variant="light" className="mx-auto h-9 sm:h-10 w-auto" />
           <p className="text-xs sm:text-sm font-medium text-[#64748B]">
-            Engenharia Fotovoltaica Inteligente · Multi-Tenant LGPD
+            Engenharia Fotovoltaica Inteligente
           </p>
         </div>
 
@@ -59,7 +59,7 @@ export default function LoginPage() {
               Acesso do Integrador
             </CardTitle>
             <CardDescription>
-              Entre com o e-mail corporativo da sua integradora para acessar seus projetos isolados.
+              Entre com o e-mail corporativo da sua integradora para acessar seus projetos.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -133,19 +133,15 @@ export default function LoginPage() {
           </CardContent>
         </Card>
 
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] font-medium text-[#64748B]">
-          <span className="inline-flex items-center gap-1">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#10B981]" />
-            Cookies JWT HttpOnly
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Lock className="h-3.5 w-3.5 text-[#10B981]" />
-            Criptografia Fernet LGPD
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#10B981]" />
-            Bucket Privado + URLs 10 min
-          </span>
+        <div className="flex items-center justify-center gap-1.5 text-xs font-medium text-[#64748B]">
+          <ShieldCheck className="h-3.5 w-3.5 text-[#10B981]" />
+          <span>Seus dados são protegidos.</span>
+          <Link
+            href="/politica-de-dados"
+            className="font-semibold text-[#11182B] underline underline-offset-2 hover:text-[#D98B08]"
+          >
+            Ver Política de Dados
+          </Link>
         </div>
       </div>
     </div>

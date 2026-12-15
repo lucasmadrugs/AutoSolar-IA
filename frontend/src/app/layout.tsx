@@ -27,7 +27,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "AUTOSOLAR IA — Engenharia Fotovoltaica Inteligente para Integradores",
   description:
-    "Plataforma SaaS Multi-Tenant e LGPD para integradores de energia solar no Brasil: leitura inteligente de faturas, dimensionamento determinístico, proposta PDF, ART, CAD DXF e homologação.",
+    "Plataforma SaaS de engenharia fotovoltaica para integradores de energia solar no Brasil: leitura inteligente de faturas, dimensionamento determinístico, proposta PDF, ART, CAD DXF e homologação.",
 };
 
 export default function RootLayout({

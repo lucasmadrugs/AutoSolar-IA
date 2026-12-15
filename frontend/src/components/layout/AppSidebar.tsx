@@ -60,6 +60,14 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
+const POLICY_NAV_ITEM: NavItem = {
+  id: "nav-politica-dados",
+  label: "Política de Dados",
+  href: "/politica-de-dados",
+  icon: ShieldCheck,
+  match: (pathname) => pathname === "/politica-de-dados",
+};
+
 export function AppSidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
@@ -98,62 +106,92 @@ export function AppSidebar() {
         </div>
       </div>
 
-      {/* Navegação enxuta — Exatamente 4 itens */}
-      <nav aria-label="Menu principal" className="flex-1 px-3 py-5 space-y-1.5">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = item.match(pathname);
-          const isWizard = item.href === "/projetos/novo";
+      {/* Navegação principal + Política de Dados no final da coluna */}
+      <nav aria-label="Menu principal" className="flex flex-1 flex-col justify-between px-3 py-5">
+        <div className="space-y-1.5">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = item.match(pathname);
+            const isWizard = item.href === "/projetos/novo";
 
-          return (
-            <Link
-              key={item.href}
-              id={item.id}
-              href={item.href}
-              onClick={() => setMobileOpen(false)}
-              className={cn(
-                "flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-semibold transition-all duration-150",
-                active
-                  ? "bg-[#F5A114] text-[#11182B] shadow-sm shadow-[#F5A114]/20"
-                  : isWizard
-                    ? "text-[#FBD38D] hover:bg-white/10 hover:text-[#F5A114]"
-                    : "text-slate-300 hover:bg-white/8 hover:text-white",
-              )}
-            >
-              <span className="flex items-center gap-3">
-                <Icon
+            return (
+              <Link
+                key={item.href}
+                id={item.id}
+                href={item.href}
+                onClick={() => setMobileOpen(false)}
+                className={cn(
+                  "flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-semibold transition-all duration-150",
+                  active
+                    ? "bg-[#F5A114] text-[#11182B] shadow-sm shadow-[#F5A114]/20"
+                    : isWizard
+                      ? "text-[#FBD38D] hover:bg-white/10 hover:text-[#F5A114]"
+                      : "text-slate-300 hover:bg-white/8 hover:text-white",
+                )}
+              >
+                <span className="flex items-center gap-3">
+                  <Icon
+                    className={cn(
+                      "h-[18px] w-[18px] shrink-0",
+                      active ? "text-[#11182B]" : isWizard ? "text-[#F5A114]" : "text-slate-400",
+                    )}
+                  />
+                  <span>{item.label}</span>
+                </span>
+                {item.sublabel && (
+                  <span
+                    className={cn(
+                      "rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider",
+                      active
+                        ? "bg-[#11182B]/15 text-[#11182B]"
+                        : "bg-[#F5A114]/15 text-[#F5A114]",
+                    )}
+                  >
+                    {item.sublabel}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+
+        {/* Aba Política de Dados no final da coluna de opções */}
+        <div className="pt-4 mt-4 border-t border-white/10">
+          {(() => {
+            const PolicyIcon = POLICY_NAV_ITEM.icon;
+            const active = POLICY_NAV_ITEM.match(pathname);
+            return (
+              <Link
+                id={POLICY_NAV_ITEM.id}
+                href={POLICY_NAV_ITEM.href}
+                onClick={() => setMobileOpen(false)}
+                className={cn(
+                  "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-all duration-150",
+                  active
+                    ? "bg-[#F5A114] text-[#11182B] shadow-sm shadow-[#F5A114]/20"
+                    : "text-slate-400 hover:bg-white/8 hover:text-white",
+                )}
+              >
+                <PolicyIcon
                   className={cn(
-                    "h-[18px] w-[18px] shrink-0",
-                    active ? "text-[#11182B]" : isWizard ? "text-[#F5A114]" : "text-slate-400",
+                    "h-4 w-4 shrink-0",
+                    active ? "text-[#11182B]" : "text-[#10B981]",
                   )}
                 />
-                <span>{item.label}</span>
-              </span>
-              {item.sublabel && (
-                <span
-                  className={cn(
-                    "rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider",
-                    active
-                      ? "bg-[#11182B]/15 text-[#11182B]"
-                      : "bg-[#F5A114]/15 text-[#F5A114]",
-                  )}
-                >
-                  {item.sublabel}
-                </span>
-              )}
-            </Link>
-          );
-        })}
+                <span>{POLICY_NAV_ITEM.label}</span>
+              </Link>
+            );
+          })()}
+        </div>
       </nav>
 
-      {/* Rodapé com Identificação Multi-Tenant LGPD + Sair */}
+      {/* Rodapé com Conta Conectada + Sair */}
       <div className="p-4 pb-8 border-t border-white/10 space-y-2.5">
         {user && (
           <div className="rounded-xl border border-white/8 bg-white/[0.04] px-3.5 py-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#10B981]">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Multi-Tenant · LGPD
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Integradora Conectada
               </span>
               <span className="inline-flex h-2 w-2 rounded-full bg-[#10B981]" />
             </div>

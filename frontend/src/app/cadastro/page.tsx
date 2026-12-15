@@ -54,7 +54,7 @@ export default function CadastroIntegradorPage() {
         <div className="text-center space-y-2.5">
           <AutoSolarLogo variant="light" className="mx-auto h-9 sm:h-10 w-auto" />
           <p className="text-xs sm:text-sm font-medium text-[#64748B]">
-            Crie o ambiente isolado da sua integradora com criptografia LGPD
+            Crie a conta da sua integradora para dimensionar e homologar projetos solares
           </p>
         </div>
 
@@ -66,10 +66,10 @@ export default function CadastroIntegradorPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg text-[#11182B]">
               <Building2 className="h-5 w-5 text-[#F5A114]" />
-              Cadastro de Integradora (Multi-Tenant)
+              Cadastro de Integradora
             </CardTitle>
             <CardDescription>
-              Todos os projetos, faturas e dados de clientes ficam 100% isolados para sua empresa.
+              Gerencie projetos, propostas comerciais, ART, diagramas CAD e dossiês de homologação em um só lugar.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -157,12 +157,12 @@ export default function CadastroIntegradorPage() {
                 {submitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Criando ambiente seguro...
+                    Criando conta...
                   </>
                 ) : (
                   <>
                     <UserPlus className="h-4 w-4" />
-                    Criar Conta Isolada da Integradora
+                    Criar Conta da Integradora
                   </>
                 )}
               </Button>
@@ -181,9 +181,15 @@ export default function CadastroIntegradorPage() {
           </CardContent>
         </Card>
 
-        <div className="flex items-center justify-center gap-2 text-xs text-[#64748B]">
+        <div className="flex items-center justify-center gap-1.5 text-xs text-[#64748B]">
           <ShieldCheck className="h-4 w-4 text-[#10B981]" />
-          Modo Desenvolvimento Gratuito · Pronto para Supabase / PostgreSQL RLS / S3
+          <span>Ao criar sua conta, consulte nossa</span>
+          <Link
+            href="/politica-de-dados"
+            className="font-semibold text-[#11182B] underline underline-offset-2 hover:text-[#D98B08]"
+          >
+            Política de Dados
+          </Link>
         </div>
       </div>
     </div>

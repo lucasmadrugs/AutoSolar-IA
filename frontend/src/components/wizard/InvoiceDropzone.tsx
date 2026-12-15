@@ -26,6 +26,8 @@ interface InvoiceDropzoneProps {
   invoiceAttachment: UploadedFileRef | null;
   complementaryAttachments: UploadedFileRef[];
   uploadingComplementary: boolean;
+  showQuickSample?: boolean;
+  remainingQuickSamples?: number;
   onInvoiceFile: (file: File) => Promise<void>;
   onSampleInvoice: (profile: "cpfl_residencial" | "cemig_comercial") => Promise<void>;
   onComplementaryFiles: (files: File[]) => Promise<void>;
@@ -46,6 +48,8 @@ export function InvoiceDropzone({
   invoiceAttachment,
   complementaryAttachments,
   uploadingComplementary,
+  showQuickSample = false,
+  remainingQuickSamples,
   onInvoiceFile,
   onSampleInvoice,
   onComplementaryFiles,
@@ -153,35 +157,48 @@ export function InvoiceDropzone({
         )}
       </div>
 
-      {/* Atalho para testar com PDF real brasileiro */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
-        <div className="flex items-center gap-2 text-xs text-[#475569]">
-          <Sparkles className="h-4 w-4 text-[#F59E0B] shrink-0" />
-          <span className="font-medium">Teste rápido com PDF real de fatura brasileira:</span>
+      {/* Atalho para teste rápido — ativo apenas nos 3 primeiros usos da plataforma */}
+      {showQuickSample && (
+        <div
+          id="quick-sample-invoice-bar"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5"
+        >
+          <div className="flex items-center gap-2 text-xs text-[#475569]">
+            <Sparkles className="h-4 w-4 text-[#F59E0B] shrink-0" />
+            <span className="font-medium">
+              Teste rápido com PDF de exemplo
+              {typeof remainingQuickSamples === "number" && (
+                <span className="ml-1.5 text-[11px] text-[#94A3B8]">
+                  ({remainingQuickSamples} {remainingQuickSamples === 1 ? "uso restante" : "usos restantes"})
+                </span>
+              )}
+              :
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              id="btn-sample-cpfl"
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={extracting}
+              onClick={() => onSampleInvoice("cpfl_residencial")}
+            >
+              Fatura CPFL (Bifásico)
+            </Button>
+            <Button
+              id="btn-sample-cemig"
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={extracting}
+              onClick={() => onSampleInvoice("cemig_comercial")}
+            >
+              Fatura Cemig (Trifásico)
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            id="btn-sample-cpfl"
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={extracting}
-            onClick={() => onSampleInvoice("cpfl_residencial")}
-          >
-            Fatura CPFL (Bifásico)
-          </Button>
-          <Button
-            id="btn-sample-cemig"
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={extracting}
-            onClick={() => onSampleInvoice("cemig_comercial")}
-          >
-            Fatura Cemig (Trifásico)
-          </Button>
-        </div>
-      </div>
+      )}
 
       {/* Feedback da extração inteligente */}
       {extractionError && (

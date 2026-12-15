@@ -30,6 +30,7 @@ export function useAuth() {
 }
 
 const PUBLIC_AUTH_ROUTES = new Set(["/login", "/cadastro"]);
+const OPEN_INFO_ROUTES = new Set(["/politica-de-dados"]);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -37,7 +38,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUserInfo | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const isPublicRoute = PUBLIC_AUTH_ROUTES.has(pathname);
+  const isAuthRoute = PUBLIC_AUTH_ROUTES.has(pathname);
+  const isOpenInfoRoute = OPEN_INFO_ROUTES.has(pathname);
 
   const refreshUser = useCallback(async () => {
     try {
@@ -67,12 +69,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (loading) return;
-    if (!user && !isPublicRoute) {
+    if (!user && !isAuthRoute && !isOpenInfoRoute) {
       router.replace("/login");
-    } else if (user && isPublicRoute) {
+    } else if (user && isAuthRoute) {
       router.replace("/");
     }
-  }, [loading, user, isPublicRoute, router]);
+  }, [loading, user, isAuthRoute, isOpenInfoRoute, router]);
 
   const logout = useCallback(async () => {
     await logoutIntegrador();
@@ -87,10 +89,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           <AutoSolarLogo variant="light" className="h-8 sm:h-9 w-auto" />
           <div className="flex items-center gap-2 font-medium text-[#475569]">
             <Loader2 className="h-4 w-4 animate-spin text-[#F5A114]" />
-            Validando sessão segura Multi-Tenant...
+            Carregando plataforma...
           </div>
         </div>
-      ) : isPublicRoute ? (
+      ) : isAuthRoute || (isOpenInfoRoute && !user) ? (
         <div className="min-h-screen bg-[#F8FAFC]">{children}</div>
       ) : user ? (
         <div className="min-h-screen flex flex-col lg:flex-row">
@@ -103,7 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         </div>
       ) : (
         <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] text-sm text-[#64748B]">
-          Redirecionando para o login seguro...
+          Redirecionando para o login...
         </div>
       )}
     </AuthContext.Provider>

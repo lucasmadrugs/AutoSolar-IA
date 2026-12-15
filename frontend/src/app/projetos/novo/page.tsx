@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, FileText, MapPin, Zap } from "lucide-react";
 
+import { useAuth } from "@/components/auth/AuthProvider";
 import { UtilitySearchCombobox } from "@/components/utilities/UtilitySearchCombobox";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,6 +19,7 @@ import {
   createProject,
   extractInvoice,
   fetchSampleInvoiceFile,
+  getDashboardSummary,
   uploadComplementaryAttachment,
 } from "@/lib/api";
 import { buildDefault12Months, maskCpfOrCnpj } from "@/lib/formatters";
@@ -33,8 +35,39 @@ import {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+const QUICK_SAMPLE_MAX_USES = 3;
+
+function getUsageStorageKey(integradorId: string): string {
+  return `autosolar_platform_usage_count_${integradorId}`;
+}
+
+function readStoredUsageCount(integradorId: string): number {
+  if (typeof window === "undefined") return 0;
+  try {
+    const raw = window.localStorage.getItem(getUsageStorageKey(integradorId));
+    const parsed = raw ? Number.parseInt(raw, 10) : 0;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeStoredUsageCount(integradorId: string, count: number): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(getUsageStorageKey(integradorId), String(count));
+  } catch {
+    // ignora restrição de storage do navegador
+  }
+}
+
 export default function NewProjectWizardPage() {
   const router = useRouter();
+  const { user } = useAuth();
+
+  // Controle de exibição do teste rápido apenas nos 3 primeiros usos da plataforma
+  const [platformUses, setPlatformUses] = useState<number>(QUICK_SAMPLE_MAX_USES);
+  const [usageLoaded, setUsageLoaded] = useState<boolean>(false);
 
   // Estado dos dados da unidade consumidora
   const [clientName, setClientName] = useState("");
@@ -68,6 +101,32 @@ export default function NewProjectWizardPage() {
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Verifica quantidade de usos iniciais da integradora (projetos criados + testes rápidos)
+  useEffect(() => {
+    if (!user?.integrador_id) return;
+    let active = true;
+    const integradorId = user.integrador_id;
+    const storedCount = readStoredUsageCount(integradorId);
+
+    getDashboardSummary()
+      .then((summary) => {
+        if (!active) return;
+        const effectiveUses = Math.max(storedCount, summary.total_projects || 0);
+        writeStoredUsageCount(integradorId, effectiveUses);
+        setPlatformUses(effectiveUses);
+      })
+      .catch(() => {
+        if (active) setPlatformUses(storedCount);
+      })
+      .finally(() => {
+        if (active) setUsageLoaded(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user?.integrador_id]);
+
   // Recalcula o Dimensionamento Rápido sempre que consumo, concessionária, ligação, tarifa ou módulo mudarem
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -95,6 +154,13 @@ export default function NewProjectWizardPage() {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
   }, [utilityCompany, connectionType, tariffBrlKwh, consumptionHistory, modulePowerWp]);
+
+  function registerPlatformUsage() {
+    if (!user?.integrador_id) return;
+    const next = Math.max(platformUses, readStoredUsageCount(user.integrador_id)) + 1;
+    writeStoredUsageCount(user.integrador_id, next);
+    setPlatformUses(next);
+  }
 
   async function handleInvoiceFile(file: File) {
     setExtracting(true);
@@ -131,6 +197,7 @@ export default function NewProjectWizardPage() {
     try {
       const sampleFile = await fetchSampleInvoiceFile(profile);
       await handleInvoiceFile(sampleFile);
+      registerPlatformUsage();
     } catch (err) {
       setExtractionError(
         err instanceof Error ? err.message : "Erro ao gerar fatura PDF de demonstração.",
@@ -203,6 +270,7 @@ export default function NewProjectWizardPage() {
         attachments,
       });
 
+      registerPlatformUsage();
       router.push(`/projetos/${created.id}?created=1`);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Erro ao salvar projeto.");
@@ -211,6 +279,8 @@ export default function NewProjectWizardPage() {
   }
 
   const canSave = clientName.trim().length >= 2 && installationAddress.trim().length >= 5;
+  const remainingQuickSamples = Math.max(0, QUICK_SAMPLE_MAX_USES - platformUses);
+  const showQuickSample = usageLoaded && remainingQuickSamples > 0;
 
   return (
     <div className="space-y-6">
@@ -272,7 +342,7 @@ export default function NewProjectWizardPage() {
                 <div>
                   <CardTitle>1. Fatura de Energia & Documentos</CardTitle>
                   <CardDescription>
-                    Arraste a conta de luz (PDF, JPG ou PNG) — armazenada em bucket 100% privado isolado para sua integradora.
+                    Arraste a conta de luz do cliente (PDF, JPG ou PNG) para extração automática.
                   </CardDescription>
                 </div>
               </div>
@@ -285,6 +355,8 @@ export default function NewProjectWizardPage() {
                 invoiceAttachment={invoiceAttachment}
                 complementaryAttachments={complementaryAttachments}
                 uploadingComplementary={uploadingComplementary}
+                showQuickSample={showQuickSample}
+                remainingQuickSamples={remainingQuickSamples}
                 onInvoiceFile={handleInvoiceFile}
                 onSampleInvoice={handleSampleInvoice}
                 onComplementaryFiles={handleComplementaryFiles}
@@ -304,7 +376,7 @@ export default function NewProjectWizardPage() {
                   <div>
                     <CardTitle>2. Dados do Cliente & Unidade Consumidora</CardTitle>
                     <CardDescription>
-                      CPF/CNPJ, telefone, e-mail e endereço são criptografados com Fernet (LGPD) antes de salvar.
+                      Confirme os dados extraídos da fatura ou preencha manualmente para dimensionar o sistema.
                     </CardDescription>
                   </div>
                 </div>
@@ -330,7 +402,7 @@ export default function NewProjectWizardPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="client-document">CPF ou CNPJ (Criptografado LGPD)</Label>
+                  <Label htmlFor="client-document">CPF ou CNPJ</Label>
                   <Input
                     id="client-document"
                     placeholder="000.000.000-00 ou 00.000.000/0000-00"
@@ -362,7 +434,7 @@ export default function NewProjectWizardPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="client-phone">Telefone / WhatsApp (Criptografado LGPD)</Label>
+                  <Label htmlFor="client-phone">Telefone / WhatsApp</Label>
                   <Input
                     id="client-phone"
                     placeholder="(19) 99999-9999"
@@ -372,7 +444,7 @@ export default function NewProjectWizardPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="client-email">E-mail do Cliente (Criptografado LGPD)</Label>
+                  <Label htmlFor="client-email">E-mail do Cliente</Label>
                   <Input
                     id="client-email"
                     type="email"
