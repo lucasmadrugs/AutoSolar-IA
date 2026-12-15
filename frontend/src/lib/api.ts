@@ -5,7 +5,10 @@ import type {
   AuditLogEntry,
   AuthSessionResponse,
   ClienteAnonymizeResponse,
+  ConcessionariaDetail,
+  ConcessionariasListResponse,
   DashboardSummary,
+  DiagramLibraryResponse,
   DocumentDownloadUrlResponse,
   EquipmentCategory,
   EquipmentDocument,
@@ -16,6 +19,8 @@ import type {
   LoginInput,
   Project,
   ProjectCreateInput,
+  ProjectDeliveryChecklist,
+  ProjectDeliveryChecklistUpdate,
   ProposalAnalysis,
   ProposalBrandingConfig,
   ProposalConfigInput,
@@ -24,6 +29,7 @@ import type {
   RegisterIntegradorInput,
   TechnicalProfile,
   TechnicalProfileInput,
+  UnifilarMode,
   UnifilarPreview,
   UnifilarRequest,
   UploadedFileRef,
@@ -656,4 +662,95 @@ export async function downloadHomologationUnifiedPdf(
   const filename =
     res.headers.get("X-Homologation-Filename") || `Dossie_Unificado_${projectCode}.pdf`;
   return triggerBrowserDownload(blob, filename);
+}
+
+// ==================== CONCESSIONÁRIAS BRASIL, BIBLIOTECA DE DIAGRAMAS & CHECKLIST LATERAL ====================
+
+let cachedConcessionariasPromise: Promise<ConcessionariasListResponse> | null = null;
+
+export async function listConcessionarias(params?: {
+  q?: string;
+  uf?: string;
+  group?: string;
+}): Promise<ConcessionariasListResponse> {
+  const hasFilters = Boolean(params?.q?.trim() || (params?.uf && params.uf !== "ALL") || (params?.group && params.group !== "ALL"));
+  if (!hasFilters) {
+    if (!cachedConcessionariasPromise) {
+      cachedConcessionariasPromise = apiFetch("/api/v1/concessionarias", {
+        cache: "no-store",
+      })
+        .then((res) => handleResponse<ConcessionariasListResponse>(res))
+        .catch((err) => {
+          cachedConcessionariasPromise = null;
+          throw err;
+        });
+    }
+    return cachedConcessionariasPromise;
+  }
+
+  const query = new URLSearchParams();
+  if (params?.q?.trim()) query.set("q", params.q.trim());
+  if (params?.uf && params.uf !== "ALL") query.set("uf", params.uf);
+  if (params?.group && params.group !== "ALL") query.set("group", params.group);
+
+  const res = await apiFetch(`/api/v1/concessionarias?${query.toString()}`, {
+    cache: "no-store",
+  });
+  return handleResponse<ConcessionariasListResponse>(res);
+}
+
+export async function getConcessionariaDetail(utilityKey: string): Promise<ConcessionariaDetail> {
+  const res = await apiFetch(`/api/v1/concessionarias/${encodeURIComponent(utilityKey)}`, {
+    cache: "no-store",
+  });
+  return handleResponse<ConcessionariaDetail>(res);
+}
+
+export async function getDiagramModelsLibrary(params?: {
+  utility?: string;
+  diagramType?: UnifilarMode | "ALL";
+  q?: string;
+}): Promise<DiagramLibraryResponse> {
+  const query = new URLSearchParams();
+  if (params?.utility && params.utility !== "ALL") query.set("utility", params.utility);
+  if (params?.diagramType && params.diagramType !== "ALL") query.set("diagram_type", params.diagramType);
+  if (params?.q?.trim()) query.set("q", params.q.trim());
+  const qs = query.toString();
+  const res = await apiFetch(`/api/v1/concessionarias/diagram-library/all${qs ? `?${qs}` : ""}`, {
+    cache: "no-store",
+  });
+  return handleResponse<DiagramLibraryResponse>(res);
+}
+
+export async function updateProject(
+  projectId: string,
+  payload: Partial<ProjectCreateInput>,
+): Promise<Project> {
+  const res = await apiFetch(`/api/v1/projects/${projectId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<Project>(res);
+}
+
+export async function getProjectDeliveryChecklist(
+  projectId: string,
+): Promise<ProjectDeliveryChecklist> {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/delivery-checklist`, {
+    cache: "no-store",
+  });
+  return handleResponse<ProjectDeliveryChecklist>(res);
+}
+
+export async function updateProjectDeliveryChecklist(
+  projectId: string,
+  payload: ProjectDeliveryChecklistUpdate,
+): Promise<ProjectDeliveryChecklist> {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/delivery-checklist`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<ProjectDeliveryChecklist>(res);
 }

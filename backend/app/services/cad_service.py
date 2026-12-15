@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import math
+import re
 import textwrap
 from datetime import datetime, timezone
 
@@ -21,7 +22,11 @@ from app.schemas.cad import (
     UnifilarStringDetail,
     UnifilarTitleBlockData,
 )
-from app.services.concessionarias_rules import ConcessionariaCadRule, get_concessionaria_rule
+from app.services.concessionarias_rules import (
+    ConcessionariaCadRule,
+    get_concessionaria_rule,
+    get_utility_diagram_models,
+)
 from app.services.pdf_service import _fmt_num
 
 # Definição oficial dos 7 layers CAD exigidos
@@ -45,28 +50,38 @@ def _rgb_to_hex(rgb: tuple[int, int, int]) -> str:
     return f"#{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}"
 
 
+_MODULE_STC_CAD: dict[int, tuple[float, float, float]] = {
+    # wp: (vmpp_v, voc_v, imp_a) — sincronizado com homologation_service.MODULE_ELECTRICAL_STC
+    550: (41.7, 49.6, 13.20),
+    555: (42.1, 50.1, 13.19),
+    585: (39.9, 47.8, 14.66),
+    610: (44.0, 52.3, 13.86),
+}
+
+
 def _compute_strings(project: Project) -> list[UnifilarStringDetail]:
-    """Divide os módulos deterministicamente em strings por MPPT respeitando limites CC."""
+    """Divide os módulos deterministicamente em strings por MPPT respeitando limites CC (NBR 16690)."""
     sizing = project.sizing_details or {}
     mppt_count = max(1, int(sizing.get("inverter_mppt_count") or 2))
     is_three_phase = "Trifásico" in str(sizing.get("inverter_phase") or project.connection_type)
-    max_per_string = 18 if is_three_phase else 11
+    # Limites seguros para Voc_max corrigido a 5°C <= 1000V (trifásico) ou <= 600V (mono/bifásico), inclusive 610W
+    max_per_string = 17 if is_three_phase else 10
 
     total_modules = max(2, int(project.module_count or 10))
     strings_count = max(1, math.ceil(total_modules / max_per_string))
     if strings_count < mppt_count and total_modules >= mppt_count * 4:
         strings_count = mppt_count
 
-    # Limita visualização gráfica limpa a no máximo 4 strings agrupadas (mantendo soma exata dos módulos)
-    if strings_count > 4:
-        strings_count = 4
-
     base = total_modules // strings_count
     rem = total_modules % strings_count
 
-    vmpp_mod = 42.1 if project.module_power_wp >= 555 else 41.5
-    voc_mod = round(vmpp_mod * 1.19, 1)
-    imp_mod = round(project.module_power_wp / vmpp_mod, 2)
+    if project.module_power_wp in _MODULE_STC_CAD:
+        vmpp_mod, voc_mod, imp_mod = _MODULE_STC_CAD[project.module_power_wp]
+    else:
+        vmpp_mod = 42.0
+        voc_mod = 50.0
+        imp_mod = round(project.module_power_wp / vmpp_mod, 2)
+
     dc_mm2 = project.dc_cable_section_mm2 or 6.0
     needs_fuse = strings_count > mppt_count
 
@@ -356,20 +371,24 @@ def _draw_sheet_frame_and_title_block(
 
     # Faixa de cabeçalho superior da prancha (y: 274..287)
     d.line(25, 274, 410, 274, layer="0-BORDA")
+    header_title = f"{title_block.stamp_header} — {mode_label.upper()}"
+    if len(header_title) > 78:
+        header_title = f"{header_title[:75]}..."
+    primary_norm = rule.norm_code.split("/")[0].strip()
     d.text(
-        f"{title_block.stamp_header} — {mode_label.upper()}",
+        header_title,
         30,
         280.5,
-        height=3.4,
+        height=2.65,
         layer="6-TEXTOS",
         align=TextEntityAlignment.MIDDLE_LEFT,
         color_rgb=(15, 23, 42),
     )
     d.text(
-        f"NORMA: {rule.norm_code}  |  PROJETO: {title_block.project_code}",
+        f"NORMA: {primary_norm}  |  PROJETO: {title_block.project_code}",
         405,
         280.5,
-        height=2.5,
+        height=2.2,
         layer="6-TEXTOS",
         align=TextEntityAlignment.MIDDLE_RIGHT,
         color_rgb=(217, 119, 6),
@@ -512,7 +531,7 @@ def _draw_simplified_unifilar(
 ) -> None:
     """Modo 1 — Unifilar Simplificado (fluxo principal para solicitação de acesso)."""
     sizing = project.sizing_details or {}
-    is_three_phase = project.connection_type == "Trifásico"
+    is_three_phase = "Trifásico" in str(sizing.get("inverter_phase") or project.connection_type)
     cond_count = 5 if is_three_phase else 3
     cond_label = "3F+N+T" if is_three_phase else ("2F+T" if project.connection_type == "Bifásico" else "F+N+T")
     nominal_v = int(sizing.get("nominal_voltage_v") or 220)
@@ -683,7 +702,7 @@ def _draw_complete_unifilar(
 ) -> None:
     """Modo 2 — Unifilar Completo conforme ABNT NBR 16690 (Strings, String Box CC, Proteções CA, Condutores e Aterramento)."""
     sizing = project.sizing_details or {}
-    is_three_phase = project.connection_type == "Trifásico"
+    is_three_phase = "Trifásico" in str(sizing.get("inverter_phase") or project.connection_type)
     cond_count = 5 if is_three_phase else 3
     cond_label = "3F+N+T" if is_three_phase else ("2F+T" if project.connection_type == "Bifásico" else "F+N+T")
     nominal_v = int(sizing.get("nominal_voltage_v") or 220)
@@ -699,7 +718,9 @@ def _draw_complete_unifilar(
     y_pe = 114.0
 
     # ===== 1. STRINGS FOTOVOLTAICAS INDIVIDUAIS (x = 50) =====
-    n_str = len(strings)
+    visible_strings = strings[:4]
+    extra_strings = len(strings) - len(visible_strings)
+    n_str = len(visible_strings)
     if n_str == 1:
         str_ys = [y_bus]
     elif n_str == 2:
@@ -709,7 +730,7 @@ def _draw_complete_unifilar(
     else:
         str_ys = [248.0, 216.0, 184.0, 152.0]
 
-    for s_detail, sy in zip(strings, str_ys):
+    for s_detail, sy in zip(visible_strings, str_ys):
         d.draw_pv_symbol(48, sy, w=18, h=14)
         d.multiline_text(
             [
@@ -726,6 +747,16 @@ def _draw_complete_unifilar(
         target_x = 95.0 if include_string_box else 156.0
         d.line(57, sy, target_x, sy, layer="2-CABOS-CC")
 
+    if extra_strings > 0:
+        d.text(
+            f"+ {extra_strings} string(s) paralela(s) (Total: {len(strings)} strings / {project.module_count} mód.)",
+            68,
+            min(str_ys) - 10.5,
+            height=1.65,
+            layer="5-PROTECOES",
+            color_rgb=(180, 83, 9),
+        )
+
     # Anotação do cabo CC e eletroduto
     d.multiline_text(
         [
@@ -733,7 +764,7 @@ def _draw_complete_unifilar(
             "NBR 16612 · ELETROD. Ø20mm",
         ],
         75,
-        min(str_ys) - 16,
+        min(str_ys) - (20 if extra_strings > 0 else 16),
         height=1.7,
         line_gap=2.8,
         layer="2-CABOS-CC",
@@ -748,7 +779,7 @@ def _draw_complete_unifilar(
         d.rect(95, sb_y_min, 49, sb_y_max - sb_y_min, layer="5-PROTECOES", linetype="DASHED")
         d.text("STRING BOX CC (IP65)", 119.5, sb_y_max + 3.5, height=2.0, layer="5-PROTECOES", color_rgb=(180, 83, 9))
 
-        for s_detail, sy in zip(strings, str_ys):
+        for s_detail, sy in zip(visible_strings, str_ys):
             # Seccionadora CC + Fusível gPV (se houver mais strings que MPPTs)
             d.draw_disconnect_switch(107, sy, label_top="SECC. CC")
             if "Fusível" in s_detail.fuse_spec:
@@ -913,14 +944,486 @@ def _draw_complete_unifilar(
     )
 
 
+def _draw_multifilar_diagram(
+    d: _CadDrawer,
+    project: Project,
+    rule: ConcessionariaCadRule,
+    strings: list[UnifilarStringDetail],
+    include_string_box: bool,
+    visible_disconnect: bool,
+) -> None:
+    """
+    Modo 3 — Diagrama Multifilar Completo (ABNT NBR 5410 / ABNT NBR 16690 / IEC 60617).
+    Representa individualmente cada condutor CC (+CC, -CC, PE) e CA (L1, L2, L3, N, PE),
+    polos acoplados dos disjuntores, DPS em topologia real, barramentos do QGBT e medidor multi-terminal.
+    """
+    sizing = project.sizing_details or {}
+    is_three_phase = "Trifásico" in str(sizing.get("inverter_phase") or project.connection_type)
+    is_two_phase = (not is_three_phase) and project.connection_type == "Bifásico"
+    nominal_v = int(sizing.get("nominal_voltage_v") or (rule.v_tri if is_three_phase else rule.v_mono))
+    voltage_str = "220/380V" if nominal_v >= 380 else "127/220V"
+    dc_mm2 = project.dc_cable_section_mm2 or 6.0
+    ac_mm2 = project.ac_cable_section_mm2 or 6.0
+    conduit_ac = _conduit_diameter_mm(ac_mm2, is_three_phase)
+    voltage_drop = float(sizing.get("voltage_drop_percent") or 1.2)
+    dps_ac_v = "275V"
+    poles_label = "3P" if is_three_phase else ("2P" if is_two_phase else "1P")
+    needs_fuse = len(strings) > max(1, int(sizing.get("inverter_mppt_count") or 2))
+
+    red_cc = (220, 38, 38)       # +CC Vermelho (NBR 16690)
+    dark_cc = (30, 41, 59)       # -CC Preto (NBR 16690)
+    l1_col = (15, 23, 42)        # L1 Preto (NBR 5410)
+    l2_col = (146, 64, 14)       # L2 Marrom (NBR 5410)
+    l3_col = (109, 40, 217)      # L3 Roxo/Cinza (NBR 5410)
+    neutral_col = (2, 132, 199)  # Neutro Azul Claro (NBR 5410)
+    green_pe = (16, 185, 129)    # PE Verde (NBR 5410)
+    amber_prot = (180, 83, 9)    # Proteções
+
+    # ===== 0. LEGENDA DE CONDUTORES MULTIFILAR (ABNT NBR 5410 / NBR 16690) =====
+    d.rect(28, 260, 379, 11, layer="1-CARIMBO")
+    d.text(
+        "LEGENDA MULTIFILAR (NBR 5410 / NBR 16690):",
+        31,
+        265.5,
+        height=1.75,
+        layer="6-TEXTOS",
+        align=TextEntityAlignment.MIDDLE_LEFT,
+        color_rgb=l1_col,
+    )
+    legend_items: list[tuple[str, tuple[int, int, int], str | None, str]] = [
+        ("+CC (Vermelho)", red_cc, None, "2-CABOS-CC"),
+        ("-CC (Preto)", dark_cc, None, "2-CABOS-CC"),
+        ("L1/L2/L3 (Fases CA)", l2_col, None, "3-CABOS-CA"),
+        ("N (Neutro Azul)", neutral_col, None, "3-CABOS-CA"),
+        ("PE / Terra (Verde)", green_pe, "DASHED", "3-CABOS-CA"),
+    ]
+    lx = 128.0
+    for lbl, col, ltype, lay in legend_items:
+        d.line(lx, 265.5, lx + 10.0, 265.5, layer=lay, linetype=ltype, color_rgb=col)
+        d.text(lbl, lx + 12.0, 265.5, height=1.65, layer="6-TEXTOS", align=TextEntityAlignment.MIDDLE_LEFT)
+        lx += 55.0
+
+    # ===== 1. ARRANJO FOTOVOLTAICO — STRINGS COM POLOS +CC E -CC INDIVIDUAIS =====
+    y_pe = 104.0
+    visible_strings = strings[:4]
+    extra_strings = len(strings) - len(visible_strings)
+    n_str = len(visible_strings)
+    if n_str == 1:
+        str_ys = [204.0]
+    elif n_str == 2:
+        str_ys = [226.0, 180.0]
+    elif n_str == 3:
+        str_ys = [236.0, 202.0, 168.0]
+    else:
+        str_ys = [242.0, 217.0, 192.0, 167.0]
+
+    # Envoltório do Arranjo FV
+    d.rect(30, min(str_ys) - 18, 52, (max(str_ys) - min(str_ys)) + 34, layer="4-EQUIPAMENTOS", linetype="DASHED")
+    d.text(
+        f"ARRANJO FV · {_fmt_num(project.system_power_kwp, 2)} kWp",
+        56,
+        max(str_ys) + 12.2,
+        height=1.75,
+        layer="6-TEXTOS",
+        color_rgb=l1_col,
+    )
+
+    str_box_left = 92.0
+    str_box_right = 152.0
+    inv_left = 164.0
+    inv_right = 204.0
+
+    for st, sy in zip(visible_strings, str_ys):
+        y_pos = sy + 3.4
+        y_neg = sy - 3.4
+        # Bloco da String FV
+        d.rect(34, sy - 7.0, 24, 14.0, layer="4-EQUIPAMENTOS")
+        d.line(42, sy - 7.0, 42, sy + 7.0, layer="4-EQUIPAMENTOS")
+        d.line(50, sy - 7.0, 50, sy + 7.0, layer="4-EQUIPAMENTOS")
+        d.line(34, sy, 58, sy, layer="4-EQUIPAMENTOS")
+        d.text(f"STR {st.string_index}", 46, sy + 9.2, height=1.65, layer="6-TEXTOS")
+        d.text(
+            f"{st.modules_in_series}x{project.module_power_wp}W | Voc {st.estimated_voc_v:.0f}V",
+            46,
+            sy - 9.8,
+            height=1.35,
+            layer="6-TEXTOS",
+        )
+        # Terminais +CC e -CC saindo da String
+        d.text("+", 60.5, y_pos + 2.0, height=1.8, layer="2-CABOS-CC", color_rgb=red_cc)
+        d.text("-", 60.5, y_neg - 2.2, height=1.9, layer="2-CABOS-CC", color_rgb=dark_cc)
+        # Condutores +CC (vermelho) e -CC (preto) até String Box / Inversor
+        target_x = str_box_left if include_string_box else inv_left
+        d.line(58, y_pos, target_x, y_pos, layer="2-CABOS-CC", color_rgb=red_cc)
+        d.line(58, y_neg, target_x, y_neg, layer="2-CABOS-CC", color_rgb=dark_cc)
+
+    if extra_strings > 0:
+        d.text(
+            f"+{extra_strings} str. paral. (Total: {len(strings)} str. / {project.module_count} mód.)",
+            56,
+            min(str_ys) - 14.6,
+            height=1.35,
+            layer="5-PROTECOES",
+            color_rgb=amber_prot,
+        )
+
+    # Etiqueta do cabeamento CC
+    d.multiline_text(
+        [
+            f"CABO SOLAR {dc_mm2:g}mm²",
+            "+CC Verm. / -CC Preto",
+            "NBR 16612 · 1,8kV",
+        ],
+        74,
+        min(str_ys) - 24,
+        height=1.45,
+        line_gap=2.4,
+        layer="2-CABOS-CC",
+        align=TextEntityAlignment.MIDDLE_CENTER,
+        color_rgb=red_cc,
+    )
+
+    # ===== 2. STRING BOX CC MULTIFILAR (x: 92..152) =====
+    if include_string_box:
+        sb_bottom = min(str_ys) - 26
+        sb_top = max(str_ys) + 16
+        d.rect(str_box_left, sb_bottom, str_box_right - str_box_left, sb_top - sb_bottom, layer="5-PROTECOES", linetype="DASHED")
+        d.text(
+            "STRING BOX CC MULTIFILAR",
+            (str_box_left + str_box_right) / 2,
+            sb_top - 3.6,
+            height=1.65,
+            layer="5-PROTECOES",
+            color_rgb=amber_prot,
+        )
+        for st, sy in zip(visible_strings, str_ys):
+            y_pos = sy + 3.4
+            y_neg = sy - 3.4
+            # Entrada na String Box
+            if needs_fuse:
+                d.line(str_box_left, y_pos, 98, y_pos, layer="2-CABOS-CC", color_rgb=red_cc)
+                d.line(str_box_left, y_neg, 98, y_neg, layer="2-CABOS-CC", color_rgb=dark_cc)
+                # Fusíveis gPV individuais (+ e -)
+                d.rect(98, y_pos - 1.5, 7, 3.0, layer="5-PROTECOES")
+                d.line(98, y_pos, 105, y_pos, layer="2-CABOS-CC", color_rgb=red_cc)
+                d.rect(98, y_neg - 1.5, 7, 3.0, layer="5-PROTECOES")
+                d.line(98, y_neg, 105, y_neg, layer="2-CABOS-CC", color_rgb=dark_cc)
+                d.line(105, y_pos, 114, y_pos, layer="2-CABOS-CC", color_rgb=red_cc)
+                d.line(105, y_neg, 114, y_neg, layer="2-CABOS-CC", color_rgb=dark_cc)
+            else:
+                d.line(str_box_left, y_pos, 114, y_pos, layer="2-CABOS-CC", color_rgb=red_cc)
+                d.line(str_box_left, y_neg, 114, y_neg, layer="2-CABOS-CC", color_rgb=dark_cc)
+
+            # Chave Seccionadora CC 2P (polos + e - com acoplamento mecânico tracejado)
+            d.circle(114, y_pos, 0.7, layer="5-PROTECOES")
+            d.line(114, y_pos, 121, y_pos + 3.0, layer="5-PROTECOES")
+            d.circle(122, y_pos, 0.7, layer="5-PROTECOES")
+
+            d.circle(114, y_neg, 0.7, layer="5-PROTECOES")
+            d.line(114, y_neg, 121, y_neg + 3.0, layer="5-PROTECOES")
+            d.circle(122, y_neg, 0.7, layer="5-PROTECOES")
+
+            # Acoplamento mecânico dos polos CC
+            d.line(117.5, y_pos + 1.5, 117.5, y_neg + 1.5, layer="5-PROTECOES", linetype="DASHED")
+
+            # Saída até o inversor
+            d.line(122, y_pos, inv_left, y_pos, layer="2-CABOS-CC", color_rgb=red_cc)
+            d.line(122, y_neg, inv_left, y_neg, layer="2-CABOS-CC", color_rgb=dark_cc)
+
+        # DPS Classe II CC em Topologia Y (+ e - derivados ao DPS CC -> PE)
+        ref_sy = min(str_ys)
+        dps_cc_x_pos = 136.0
+        dps_cc_x_neg = 144.0
+        dps_cc_top = ref_sy - 13.0
+        d.circle(dps_cc_x_pos, ref_sy + 3.4, 0.75, layer="2-CABOS-CC", color_rgb=red_cc)
+        d.line(dps_cc_x_pos, ref_sy + 3.4, dps_cc_x_pos, dps_cc_top, layer="2-CABOS-CC", color_rgb=red_cc)
+        d.circle(dps_cc_x_neg, ref_sy - 3.4, 0.75, layer="2-CABOS-CC", color_rgb=dark_cc)
+        d.line(dps_cc_x_neg, ref_sy - 3.4, dps_cc_x_neg, dps_cc_top, layer="2-CABOS-CC", color_rgb=dark_cc)
+
+        d.rect(132.5, dps_cc_top - 9.0, 15.0, 9.0, layer="5-PROTECOES")
+        d.text("DPS CC", 140.0, dps_cc_top - 3.0, height=1.45, layer="5-PROTECOES", color_rgb=amber_prot)
+        d.text("II 1000V", 140.0, dps_cc_top - 6.2, height=1.35, layer="5-PROTECOES", color_rgb=amber_prot)
+        # Descarga do DPS CC para barramento PE
+        d.line(140.0, dps_cc_top - 9.0, 140.0, y_pe, layer="3-CABOS-CA", linetype="DASHED", color_rgb=green_pe)
+        d.text("SECC. CC 2P", 118, sb_bottom + 3.0, height=1.4, layer="6-TEXTOS")
+    else:
+        d.multiline_text(
+            ["PROTEÇÃO CC", "INTEGRADA", "NO INVERSOR"],
+            122,
+            204,
+            height=1.6,
+            line_gap=2.8,
+            layer="5-PROTECOES",
+            align=TextEntityAlignment.MIDDLE_CENTER,
+            color_rgb=amber_prot,
+        )
+
+    # ===== 3. INVERSOR INTERATIVO MULTIFILAR (x: 164..204, y: 158..248) =====
+    inv_top = max(max(str_ys) + 12, 240.0)
+    inv_bottom = min(min(str_ys) - 14, 160.0)
+    inv_cy = (inv_top + inv_bottom) / 2
+    d.rect(inv_left, inv_bottom, inv_right - inv_left, inv_top - inv_bottom, layer="4-EQUIPAMENTOS")
+    # Mini símbolo IEC CC/CA no interior
+    d.draw_inverter_symbol(184.0, inv_cy + 8.0, size=22.0)
+    d.multiline_text(
+        [
+            "INVERSOR ON-GRID",
+            project.inverter_model[:20],
+            f"{_fmt_num(project.inverter_power_kw, 1)} kW · {voltage_str}",
+            "ANSI 27/59/81O/81U",
+            "ANTI-ILH. INMETRO",
+        ],
+        184.0,
+        inv_cy - 8.5,
+        height=1.45,
+        line_gap=2.6,
+        align=TextEntityAlignment.MIDDLE_CENTER,
+    )
+    # Rótulos dos bornes CC à esquerda do inversor
+    for st, sy in zip(visible_strings, str_ys):
+        d.text(f"M{st.mppt_index}+", inv_left + 1.5, sy + 3.4, height=1.25, layer="2-CABOS-CC", align=TextEntityAlignment.MIDDLE_LEFT, color_rgb=red_cc)
+        d.text(f"M{st.mppt_index}-", inv_left + 1.5, sy - 3.4, height=1.25, layer="2-CABOS-CC", align=TextEntityAlignment.MIDDLE_LEFT, color_rgb=dark_cc)
+
+    # Aterramento da carcaça do inversor
+    d.line(184.0, inv_bottom, 184.0, y_pe, layer="3-CABOS-CA", linetype="DASHED", color_rgb=green_pe)
+
+    # ===== 4. DEFINIÇÃO DOS CONDUTORES CA INDIVIDUAIS CONFORME TIPO DE LIGAÇÃO =====
+    if is_three_phase:
+        ac_conductors: list[tuple[str, float, tuple[int, int, int], bool]] = [
+            ("L1", 232.0, l1_col, True),
+            ("L2", 218.0, l2_col, True),
+            ("L3", 204.0, l3_col, True),
+            ("N", 186.0, neutral_col, False),
+        ]
+    elif is_two_phase:
+        ac_conductors = [
+            ("L1", 226.0, l1_col, True),
+            ("L2", 208.0, l2_col, True),
+            ("N", 186.0, neutral_col, False),
+        ]
+    else:
+        ac_conductors = [
+            ("L1", 220.0, l1_col, True),
+            ("N", 192.0, neutral_col, False),
+        ]
+
+    phase_ys = [y for _, y, _, is_p in ac_conductors if is_p]
+
+    # Rótulos dos bornes CA à direita do inversor
+    for cname, cy_wire, col, _ in ac_conductors:
+        d.text(cname, inv_right - 1.5, cy_wire, height=1.45, layer="3-CABOS-CA", align=TextEntityAlignment.MIDDLE_RIGHT, color_rgb=col)
+
+    # ===== 5. QUADRO DE PROTEÇÃO CA — QCA MULTIFILAR (x: 214..280) =====
+    qca_left = 214.0
+    qca_right = 280.0 if visible_disconnect else 268.0
+    d.rect(qca_left, 146, qca_right - qca_left, 104, layer="5-PROTECOES", linetype="DASHED")
+    d.text(
+        "QCA MULTIFILAR (NBR 5410)",
+        (qca_left + qca_right) / 2,
+        246.2,
+        height=1.65,
+        layer="5-PROTECOES",
+        color_rgb=amber_prot,
+    )
+
+    brk_x = 228.0
+    dps_x_start = 244.0
+    dsv_x = 268.0
+    qgbt_left = 290.0
+    qgbt_right = 338.0
+    dpg_x = 326.0
+    meter_left = 352.0
+    meter_right = 380.0
+    grid_x = 398.0
+
+    # Traça cada condutor CA individual do Inversor até QGBT / Medidor / Rede
+    for idx, (cname, cy_wire, col, is_phase) in enumerate(ac_conductors):
+        if is_phase:
+            # Inversor -> Disjuntor CA (polo individual)
+            d.line(inv_right, cy_wire, brk_x - 5.5, cy_wire, layer="3-CABOS-CA", color_rgb=col)
+            # Contato do polo do disjuntor CA
+            d.line(brk_x - 5.5, cy_wire, brk_x - 3.0, cy_wire, layer="5-PROTECOES")
+            d.line(brk_x - 4.0, cy_wire - 1.0, brk_x - 2.0, cy_wire + 1.0, layer="5-PROTECOES")
+            d.line(brk_x - 4.0, cy_wire + 1.0, brk_x - 2.0, cy_wire - 1.0, layer="5-PROTECOES")
+            d.line(brk_x - 3.0, cy_wire, brk_x + 3.0, cy_wire + 3.8, layer="5-PROTECOES")
+            d.circle(brk_x + 3.0, cy_wire, 0.7, layer="5-PROTECOES")
+            d.line(brk_x + 3.0, cy_wire, brk_x + 5.5, cy_wire, layer="5-PROTECOES")
+
+            if visible_disconnect:
+                d.line(brk_x + 5.5, cy_wire, dsv_x - 5.0, cy_wire, layer="3-CABOS-CA", color_rgb=col)
+                # Polo da Seccionadora Visível CA (LOTO)
+                d.circle(dsv_x - 3.0, cy_wire, 0.65, layer="5-PROTECOES")
+                d.line(dsv_x - 3.0, cy_wire, dsv_x + 2.8, cy_wire + 3.4, layer="5-PROTECOES")
+                d.circle(dsv_x + 3.0, cy_wire, 0.65, layer="5-PROTECOES")
+                d.line(dsv_x + 3.0, cy_wire, dpg_x - 5.5, cy_wire, layer="3-CABOS-CA", color_rgb=col)
+            else:
+                d.line(brk_x + 5.5, cy_wire, dpg_x - 5.5, cy_wire, layer="3-CABOS-CA", color_rgb=col)
+
+            # Polo do Disjuntor Geral de Entrada (DPG) dentro do Padrão/QGBT
+            d.line(dpg_x - 5.5, cy_wire, dpg_x - 3.0, cy_wire, layer="5-PROTECOES")
+            d.line(dpg_x - 4.0, cy_wire - 1.0, dpg_x - 2.0, cy_wire + 1.0, layer="5-PROTECOES")
+            d.line(dpg_x - 4.0, cy_wire + 1.0, dpg_x - 2.0, cy_wire - 1.0, layer="5-PROTECOES")
+            d.line(dpg_x - 3.0, cy_wire, dpg_x + 3.0, cy_wire + 3.8, layer="5-PROTECOES")
+            d.circle(dpg_x + 3.0, cy_wire, 0.7, layer="5-PROTECOES")
+            d.line(dpg_x + 3.0, cy_wire, meter_left, cy_wire, layer="3-CABOS-CA", color_rgb=col)
+        else:
+            # Neutro passa contínuo sem interrupção de disjuntor monopolar/bipolar/tripolar
+            d.line(inv_right, cy_wire, meter_left, cy_wire, layer="3-CABOS-CA", color_rgb=col)
+
+        # Saída do medidor até a Rede BT da Concessionária
+        d.line(meter_right, cy_wire, grid_x, cy_wire, layer="3-CABOS-CA", color_rgb=col)
+        d.circle(grid_x, cy_wire, 0.9, layer="3-CABOS-CA", color_rgb=col)
+        d.text(cname, grid_x + 2.2, cy_wire, height=1.55, layer="3-CABOS-CA", align=TextEntityAlignment.MIDDLE_LEFT, color_rgb=col)
+
+        # Derivação individual para DPS Classe II CA (cada fase + neutro -> DPS -> PE)
+        tap_x = dps_x_start + idx * 4.5
+        d.circle(tap_x, cy_wire, 0.65, layer="3-CABOS-CA", color_rgb=col)
+        d.line(tap_x, cy_wire, tap_x, 166.0, layer="3-CABOS-CA", color_rgb=col)
+
+    # Acoplamento mecânico dos polos do Disjuntor CA no QCA
+    if len(phase_ys) > 1:
+        d.line(brk_x, max(phase_ys) + 1.9, brk_x, min(phase_ys) + 1.9, layer="5-PROTECOES", linetype="DASHED")
+        d.line(dpg_x, max(phase_ys) + 1.9, dpg_x, min(phase_ys) + 1.9, layer="5-PROTECOES", linetype="DASHED")
+        if visible_disconnect:
+            d.line(dsv_x, max(phase_ys) + 1.7, dsv_x, min(phase_ys) + 1.7, layer="5-PROTECOES", linetype="DASHED")
+
+    d.multiline_text(
+        [f"DJ CA {poles_label}", f"{project.breaker_rating_a}A · Curva C"],
+        brk_x,
+        175.0,
+        height=1.45,
+        line_gap=2.4,
+        layer="5-PROTECOES",
+        align=TextEntityAlignment.MIDDLE_CENTER,
+        color_rgb=amber_prot,
+    )
+    if visible_disconnect:
+        d.multiline_text(
+            ["DSV CA", "LOTO"],
+            dsv_x,
+            175.0,
+            height=1.45,
+            line_gap=2.3,
+            layer="5-PROTECOES",
+            align=TextEntityAlignment.MIDDLE_CENTER,
+            color_rgb=amber_prot,
+        )
+
+    # Bloco modular DPS Classe II CA (conectado a todos os condutores + descarga ao PE)
+    dps_w = max(14.0, len(ac_conductors) * 4.5 + 3.0)
+    dps_mid_x = dps_x_start + (len(ac_conductors) - 1) * 2.25
+    d.rect(dps_x_start - 2.5, 155.0, dps_w, 11.0, layer="5-PROTECOES")
+    d.text("DPS CA II", dps_mid_x, 162.5, height=1.45, layer="5-PROTECOES", color_rgb=amber_prot)
+    d.text(f"{len(ac_conductors)}P {dps_ac_v}", dps_mid_x, 158.2, height=1.35, layer="5-PROTECOES", color_rgb=amber_prot)
+    d.line(dps_mid_x, 155.0, dps_mid_x, y_pe, layer="3-CABOS-CA", linetype="DASHED", color_rgb=green_pe)
+
+    # Rótulo dos condutores CA entre QCA e QGBT
+    d.multiline_text(
+        [
+            f"CA {ac_mm2:g}mm² ({len(ac_conductors)}+PE)",
+            f"PVC 750V · Ø{conduit_ac}mm · ΔV {voltage_drop:.2f}%",
+        ],
+        (qca_right + qgbt_left) / 2,
+        138.0,
+        height=1.45,
+        line_gap=2.4,
+        layer="3-CABOS-CA",
+        align=TextEntityAlignment.MIDDLE_CENTER,
+        color_rgb=(37, 99, 235),
+    )
+
+    # ===== 6. QGBT MULTIFILAR + CARGAS DA UC + DPG (x: 290..338) =====
+    d.rect(qgbt_left, 152, qgbt_right - qgbt_left, 94, layer="4-EQUIPAMENTOS")
+    d.text("QGBT / PADRÃO", 314, 242.5, height=1.65, layer="6-TEXTOS", color_rgb=l1_col)
+    # Derivação multifilar para cargas internas da UC
+    for idx, (cname, cy_wire, col, _) in enumerate(ac_conductors):
+        tap_cx = 296.0 + idx * 4.2
+        d.circle(tap_cx, cy_wire, 0.7, layer="3-CABOS-CA", color_rgb=col)
+        d.line(tap_cx, cy_wire, tap_cx, 251.5, layer="3-CABOS-CA", color_rgb=col)
+    d.text("↑ CARGAS INTERNAS UC", 304, 255.0, height=1.6, layer="6-TEXTOS")
+    # Barramento Neutro (N) destacado no QGBT
+    d.rect(294, 183.5, 16, 5.0, layer="3-CABOS-CA", color_rgb=neutral_col)
+    d.text("BARR. N", 302, 179.5, height=1.35, layer="3-CABOS-CA", color_rgb=neutral_col)
+    # Rótulo DPG
+    d.multiline_text(
+        [
+            rule.main_breaker_label.split("\n")[0][:18],
+            f"{poles_label} Padrão {rule.short_name[:12]}",
+        ],
+        dpg_x,
+        173.0,
+        height=1.35,
+        line_gap=2.3,
+        layer="6-TEXTOS",
+        align=TextEntityAlignment.MIDDLE_CENTER,
+    )
+
+    # ===== 7. MEDIDOR BIDIRECIONAL MULTI-TERMINAL (x: 352..380) =====
+    d.rect(meter_left, 174, meter_right - meter_left, 68, layer="4-EQUIPAMENTOS")
+    d.draw_bidirectional_meter(366, 208, r=10.0)
+    # Bornes de entrada/saída no medidor
+    for _, cy_wire, col, _ in ac_conductors:
+        d.circle(meter_left, cy_wire, 0.85, layer="4-EQUIPAMENTOS", color_rgb=col)
+        d.circle(meter_right, cy_wire, 0.85, layer="4-EQUIPAMENTOS", color_rgb=col)
+    d.multiline_text(
+        rule.meter_label.split("\n"),
+        366,
+        248.5,
+        height=1.55,
+        line_gap=2.6,
+        align=TextEntityAlignment.MIDDLE_CENTER,
+    )
+    # Placa de advertência no padrão de medição
+    d.rect(348, 152, 36, 10.5, layer="5-PROTECOES")
+    d.multiline_text(
+        ["PLACA ADVERTÊNCIA", "GERAÇÃO PRÓPRIA"],
+        366,
+        159.0,
+        height=1.45,
+        line_gap=2.5,
+        layer="5-PROTECOES",
+        align=TextEntityAlignment.MIDDLE_CENTER,
+        color_rgb=amber_prot,
+    )
+    # Etiqueta Rede BT Concessionária
+    d.multiline_text(
+        [f"REDE BT", rule.short_name.upper()[:16], f"{voltage_str} · 60Hz"],
+        396,
+        173.0,
+        height=1.45,
+        line_gap=2.5,
+        align=TextEntityAlignment.MIDDLE_CENTER,
+    )
+
+    # ===== 8. BARRAMENTO EQUIPOTENCIAL PRINCIPAL (BEP) & MALHA DE ATERRAMENTO PE =====
+    d.line(46, min(str_ys) - 7, 46, y_pe, layer="3-CABOS-CA", linetype="DASHED", color_rgb=green_pe)
+    d.line(46, y_pe, 366, y_pe, layer="3-CABOS-CA", linetype="DASHED", color_rgb=green_pe)
+    # Ligação do QGBT e Medidor ao PE
+    d.line(302, 152, 302, y_pe + 3.0, layer="3-CABOS-CA", linetype="DASHED", color_rgb=green_pe)
+    d.line(366, 174, 366, y_pe, layer="3-CABOS-CA", linetype="DASHED", color_rgb=green_pe)
+    # Caixa BEP
+    d.rect(296, y_pe - 3.0, 12, 6.0, layer="3-CABOS-CA", color_rgb=green_pe)
+    d.text("BEP", 302, y_pe, height=1.6, layer="6-TEXTOS", color_rgb=l1_col)
+    d.line(302, y_pe - 3.0, 302, y_pe - 8.5, layer="3-CABOS-CA", color_rgb=green_pe)
+    d.draw_earth_symbol(302, y_pe - 13.5)
+    d.text(
+        "BARRAMENTO PE / BEP — CABO COBRE 10mm² VERDE/NU · HASTE 5/8\" x 2,4m (R <= 10 Ohms · ABNT NBR 5410 / NBR 16690)",
+        172,
+        y_pe - 6.8,
+        height=1.7,
+        layer="6-TEXTOS",
+        align=TextEntityAlignment.MIDDLE_CENTER,
+    )
+
+
 def generate_unifilar_bundle(
     project: Project,
     profile: TechnicalProfile | None,
     req: UnifilarRequest,
 ) -> tuple[bytes, UnifilarPreviewResponse]:
     """
-    Gera o arquivo DXF nativo (`ezdxf`) com 7 layers organizados e a pré-visualização vetorial SVG
-    renderizada diretamente do modelo CAD.
+    Gera o arquivo DXF nativo (`ezdxf`) com 7 layers organizados (Unifilar Simplificado,
+    Unifilar Completo NBR 16690 ou Multifilar Completo NBR 5410/16690) e pré-visualização SVG.
     """
     utility_key = req.utility_override or project.utility_company
     rule = get_concessionaria_rule(utility_key)
@@ -932,7 +1435,15 @@ def generate_unifilar_bundle(
         if req.force_visible_ac_disconnect is not None
         else rule.requires_visible_ac_disconnect
     )
-    mode_label = "Unifilar Simplificado" if req.mode == "simplified" else "Unifilar Completo (NBR 16690)"
+    if req.mode == "simplified":
+        mode_label = "Unifilar Simplificado"
+    elif req.mode == "multifilar":
+        mode_label = "Multifilar Completo (NBR 5410 / NBR 16690)"
+    else:
+        mode_label = "Unifilar Completo (NBR 16690)"
+
+    models = get_utility_diagram_models(rule)
+    active_model = next((m for m in models if m.diagram_type == req.mode), models[0])
 
     # Cria documento DXF R2010 (100% compatível AutoCAD / ZWCAD / LibreCAD)
     doc = ezdxf.new("R2010", setup=True)
@@ -966,6 +1477,15 @@ def generate_unifilar_bundle(
 
     if req.mode == "simplified":
         _draw_simplified_unifilar(drawer, project, rule, visible_disconnect=visible_disconnect)
+    elif req.mode == "multifilar":
+        _draw_multifilar_diagram(
+            drawer,
+            project,
+            rule,
+            strings=strings,
+            include_string_box=req.include_string_box,
+            visible_disconnect=visible_disconnect,
+        )
     else:
         _draw_complete_unifilar(
             drawer,
@@ -996,8 +1516,14 @@ def generate_unifilar_bundle(
     svg_preview = backend.get_string(page)
 
     safe_code = project.code.replace("/", "-")
-    mode_slug = "Simplificado" if req.mode == "simplified" else "Completo"
-    dxf_filename = f"Unifilar_{mode_slug}_{rule.utility_key}_{safe_code}.dxf"
+    safe_util = re.sub(r"[^A-Za-z0-9_-]+", "_", rule.utility_key).strip("_")
+    if req.mode == "simplified":
+        mode_prefix, mode_slug = "Unifilar", "Simplificado"
+    elif req.mode == "multifilar":
+        mode_prefix, mode_slug = "Multifilar", "Completo"
+    else:
+        mode_prefix, mode_slug = "Unifilar", "Completo"
+    dxf_filename = f"{mode_prefix}_{mode_slug}_{safe_util}_{safe_code}.dxf"
 
     preview_payload = UnifilarPreviewResponse(
         project_id=project.id,
@@ -1008,7 +1534,12 @@ def generate_unifilar_bundle(
         dxf_version="AC1024 (AutoCAD 2010 DXF)",
         utility_company=rule.utility_key,
         utility_display_name=rule.display_name,
+        utility_group=rule.group_name,
+        utility_states=list(rule.states),
         norm_code=rule.norm_code,
+        diagram_model_id=active_model.model_id,
+        diagram_model_title=active_model.title,
+        abnt_norms=active_model.abnt_norms,
         requires_visible_ac_disconnect=visible_disconnect,
         warning_plaque_text=rule.warning_plaque_text,
         mandatory_notes=list(rule.mandatory_notes),

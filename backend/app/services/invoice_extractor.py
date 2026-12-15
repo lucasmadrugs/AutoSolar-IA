@@ -15,6 +15,11 @@ from reportlab.pdfgen import canvas
 from app.core.config import settings
 from app.schemas.extraction import ExtractedInvoiceData
 from app.schemas.sizing import ConnectionType, MonthlyConsumptionItem, UtilityCompany
+from app.services.concessionarias_rules import (
+    CONCESSIONARIAS_CAD_RULES,
+    get_concessionaria_rule,
+    resolve_utility_key,
+)
 
 try:
     import pytesseract
@@ -23,38 +28,25 @@ except ImportError:  # pragma: no cover
 
 MONTH_LABELS_PT = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"]
 
-UTILITY_KEYWORDS: dict[UtilityCompany, list[str]] = {
-    "CPFL": ["cpfl", "rge sul", "piratininga", "santa cruz energia"],
-    "Enel": ["enel", "eletropaulo", "ampla energia", "coelce"],
-    "Cemig": ["cemig", "companhia energetica de minas"],
-    "Energisa": ["energisa"],
-    "Neoenergia": ["neoenergia", "coelba", "celpe", "cosern", "elektro", "ceb distribuicao"],
-    "Copel": ["copel", "companhia paranaense de energia"],
-    "Celesc": ["celesc", "centrais eletricas de santa catarina"],
-    "Equatorial": ["equatorial", "ceee-d", "celpa", "cemar", "cepisa", "ceal"],
+# Palavras-chave e CNPJs sincronizados de todas as 66 concessionárias/permissionárias do Brasil
+UTILITY_KEYWORDS: dict[str, list[str]] = {
+    key: list(rule.keywords) for key, rule in CONCESSIONARIAS_CAD_RULES.items() if rule.keywords
 }
+
+# Ordena pares (keyword, utility_key) do mais específico (maior comprimento) para o mais genérico
+_SORTED_UTILITY_MATCHERS: list[tuple[str, str]] = sorted(
+    [(kw.lower(), key) for key, kws in UTILITY_KEYWORDS.items() for kw in kws],
+    key=lambda pair: len(pair[0]),
+    reverse=True,
+)
 
 # CNPJs conhecidos das concessionárias para evitar capturar o CNPJ da distribuidora como do cliente
-UTILITY_CNPJ_PREFIXES = {
-    "33050196",  # CPFL Paulista
-    "04172213",  # CPFL Piratininga
-    "61695227",  # Enel SP
-    "06981180",  # Cemig
-    "04368898",  # Copel
-    "08336783",  # Celesc
-    "15139629",  # Neoenergia Coelba
-    "04895728",  # Equatorial PA
+UTILITY_CNPJ_PREFIXES: set[str] = {
+    rule.cnpj_prefix for rule in CONCESSIONARIAS_CAD_RULES.values() if rule.cnpj_prefix
 }
 
-DEFAULT_UTILITY_TARIFFS: dict[UtilityCompany, float] = {
-    "CPFL": 0.91,
-    "Enel": 0.94,
-    "Cemig": 0.98,
-    "Energisa": 0.96,
-    "Neoenergia": 0.95,
-    "Copel": 0.87,
-    "Celesc": 0.84,
-    "Equatorial": 0.99,
+DEFAULT_UTILITY_TARIFFS: dict[str, float] = {
+    key: rule.default_tariff_brl_kwh for key, rule in CONCESSIONARIAS_CAD_RULES.items()
 }
 
 
@@ -103,8 +95,11 @@ def _extract_text_from_image(raw_bytes: bytes) -> str:
 
 
 def _detect_utility(text_lower: str) -> tuple[UtilityCompany | None, bool]:
-    for utility, keywords in UTILITY_KEYWORDS.items():
-        if any(kw in text_lower for kw in keywords):
+    norm = text_lower.translate(
+        str.maketrans("áàâãäéèêëíìîïóòôõöúùûüç", "aaaaaeeeeiiiiooooouuuuc")
+    )
+    for kw, utility in _SORTED_UTILITY_MATCHERS:
+        if kw in norm:
             return utility, True
     return None, False
 
@@ -328,14 +323,14 @@ async def extract_invoice_data(
 
     # Concessionária
     utility, utility_found = _detect_utility(text_lower)
-    if not utility and ai_payload and ai_payload.get("utility_company") in UTILITY_KEYWORDS:
-        utility = ai_payload["utility_company"]
+    if not utility and ai_payload and ai_payload.get("utility_company"):
+        utility = resolve_utility_key(str(ai_payload["utility_company"]))
         utility_found = True
     if utility_found and utility:
         score += 18
     else:
-        utility = "CPFL"
-        warnings.append("Concessionária não identificada automaticamente — confirme no seletor.")
+        utility = "CPFL Paulista"
+        warnings.append("Concessionária não identificada automaticamente — confirme no campo de pesquisa.")
 
     # Tipo de Ligação
     conn_type, conn_found = _detect_connection_type(raw_text)
@@ -379,7 +374,7 @@ async def extract_invoice_data(
     if tariff_found and tariff:
         score += 10
     else:
-        tariff = DEFAULT_UTILITY_TARIFFS[utility]
+        tariff = DEFAULT_UTILITY_TARIFFS.get(utility, get_concessionaria_rule(utility).default_tariff_brl_kwh)
         warnings.append(f"Tarifa estimada em R$ {tariff:.2f}/kWh ({utility}) — ajuste conforme a fatura.")
 
     # Histórico de 12 meses

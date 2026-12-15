@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   Cable,
   CheckCircle2,
+  ClipboardCheck,
   Cpu,
   ExternalLink,
   FileCode2,
@@ -28,7 +29,9 @@ import {
 import { ArtGeneratorTab } from "@/components/art/ArtGeneratorTab";
 import { UnifilarCadTab } from "@/components/cad/UnifilarCadTab";
 import { HomologationDossierTab } from "@/components/homologation/HomologationDossierTab";
+import { UtilityDeliveryChecklistSidebar } from "@/components/project/UtilityDeliveryChecklistSidebar";
 import { CommercialProposalTab } from "@/components/proposal/CommercialProposalTab";
+import { UtilitySearchCombobox } from "@/components/utilities/UtilitySearchCombobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,6 +43,7 @@ import {
   getProject,
   listAuditLogs,
   resolveAssetUrl,
+  updateProject,
 } from "@/lib/api";
 import {
   formatCurrencyBRL,
@@ -48,6 +52,7 @@ import {
   formatNumberBR,
 } from "@/lib/formatters";
 import type { AuditLogEntry, Project } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 function ProjectDetailContent() {
   const params = useParams<{ id: string }>();
@@ -68,6 +73,9 @@ function ProjectDetailContent() {
   const [project, setProject] = useState<Project | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [activeTab, setActiveTab] = useState<string>(initialTab);
+  const [showDeliverySidebar, setShowDeliverySidebar] = useState<boolean>(true);
+  const [checklistRefreshSignal, setChecklistRefreshSignal] = useState<number>(0);
+  const [updatingUtility, setUpdatingUtility] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [openingDocId, setOpeningDocId] = useState<string | null>(null);
@@ -147,6 +155,28 @@ function ProjectDetailContent() {
     }
   }
 
+  async function handleChangeUtility(nextUtility: string) {
+    if (!project || !nextUtility || nextUtility === project.utility_company) return;
+    setUpdatingUtility(true);
+    setLgpdFeedback(null);
+    try {
+      const updated = await updateProject(project.id, { utility_company: nextUtility });
+      setProject(updated);
+      setChecklistRefreshSignal((n) => n + 1);
+      setLgpdFeedback({
+        type: "success",
+        text: `Concessionária alterada para ${updated.utility_company}. Dimensionamento, normas CAD e Checklist de Entregas sincronizados!`,
+      });
+    } catch (err) {
+      setLgpdFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao atualizar concessionária do projeto.",
+      });
+    } finally {
+      setUpdatingUtility(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20 text-sm text-[#64748B] gap-2">
@@ -215,7 +245,7 @@ function ProjectDetailContent() {
             onClick={() => setActiveTab("cad")}
           >
             <FileCode2 className="h-4 w-4" />
-            Unifilar CAD (.DXF)
+            Unifilar / Multifilar (.DXF)
           </Button>
           <Button
             id="btn-quick-open-homologacao"
@@ -226,6 +256,16 @@ function ProjectDetailContent() {
           >
             <FolderArchive className="h-4 w-4" />
             Homologação &amp; Dossiê
+          </Button>
+          <Button
+            id="btn-toggle-delivery-sidebar"
+            type="button"
+            variant={showDeliverySidebar ? "navy" : "outline"}
+            size="sm"
+            onClick={() => setShowDeliverySidebar((v) => !v)}
+          >
+            <ClipboardCheck className="h-4 w-4 text-[#F5A114]" />
+            Checklist Entregas
           </Button>
         </div>
       </div>
@@ -240,61 +280,86 @@ function ProjectDetailContent() {
         </div>
       )}
 
-      {/* Cabeçalho do Projeto */}
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="navy" className="font-mono">
-            {project.code}
-          </Badge>
-          <Badge variant="outline">{project.utility_company}</Badge>
-          <Badge variant="default">{project.connection_type}</Badge>
-          <Badge variant="emerald">Dimensionado</Badge>
-          <span className="text-xs text-[#64748B]">Criado em {formatDateBR(project.created_at)}</span>
+      {/* Cabeçalho do Projeto + Pesquisa Rápida de Concessionária */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="navy" className="font-mono">
+              {project.code}
+            </Badge>
+            <Badge variant="outline">{project.utility_company}</Badge>
+            <Badge variant="default">{project.connection_type}</Badge>
+            <Badge variant="emerald">Dimensionado</Badge>
+            <span className="text-xs text-[#64748B]">Criado em {formatDateBR(project.created_at)}</span>
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#11182B]">
+            {project.client_name}
+          </h1>
+          <p className="flex items-center gap-1.5 text-sm text-[#64748B]">
+            <MapPin className="h-4 w-4 shrink-0" />
+            {project.installation_address}
+            {project.client_document ? ` · CPF/CNPJ: ${project.client_document}` : ""}
+          </p>
         </div>
-        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0F172A]">
-          {project.client_name}
-        </h1>
-        <p className="flex items-center gap-1.5 text-sm text-[#64748B]">
-          <MapPin className="h-4 w-4 shrink-0" />
-          {project.installation_address}
-          {project.client_document ? ` · CPF/CNPJ: ${project.client_document}` : ""}
-        </p>
+
+        <div className="w-full sm:w-80 shrink-0 space-y-1">
+          <span className="block text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+            Concessionária do Projeto (Pesquisar Brasil)
+          </span>
+          <UtilitySearchCombobox
+            id="project-header-utility-search"
+            value={project.utility_company}
+            disabled={updatingUtility}
+            compact
+            onChange={(nextKey) => handleChangeUtility(nextKey)}
+          />
+        </div>
       </div>
 
-      {/* Abas do Projeto: Engenharia, Proposta Comercial, ART/TRT, Unifilar CAD & Homologação */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="flex-wrap h-auto">
-          <TabsTrigger id="tab-visao-tecnica" value="tecnico">
-            <Zap className="h-4 w-4" />
-            Engenharia &amp; Consumo
-          </TabsTrigger>
-          <TabsTrigger id="tab-proposta-comercial" value="proposta">
-            <FileText className="h-4 w-4" />
-            Proposta Comercial
-          </TabsTrigger>
-          <TabsTrigger id="tab-art-crea" value="art">
-            <FileSignature className="h-4 w-4" />
-            ART / TRT
-          </TabsTrigger>
-          <TabsTrigger id="tab-unifilar-cad" value="cad">
-            <FileCode2 className="h-4 w-4" />
-            Diagrama Unifilar (CAD)
-          </TabsTrigger>
-          <TabsTrigger id="tab-homologacao" value="homologacao">
-            <FolderArchive className="h-4 w-4" />
-            Homologação &amp; Dossiê
-          </TabsTrigger>
-        </TabsList>
+      {/* Layout Principal + Checklist Lateral de Entregas da Concessionária */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
+        <div className={cn(showDeliverySidebar ? "xl:col-span-8 2xl:col-span-9" : "xl:col-span-12", "min-w-0")}>
+          {/* Abas do Projeto: Engenharia, Proposta Comercial, ART/TRT, Diagramas CAD & Homologação */}
+          <Tabs
+            value={activeTab}
+            onValueChange={(next) => {
+              setActiveTab(next);
+              setChecklistRefreshSignal((n) => n + 1);
+            }}
+            className="w-full"
+          >
+            <TabsList className="flex-wrap h-auto">
+              <TabsTrigger id="tab-visao-tecnica" value="tecnico">
+                <Zap className="h-4 w-4" />
+                Engenharia &amp; Consumo
+              </TabsTrigger>
+              <TabsTrigger id="tab-proposta-comercial" value="proposta">
+                <FileText className="h-4 w-4" />
+                Proposta Comercial
+              </TabsTrigger>
+              <TabsTrigger id="tab-art-crea" value="art">
+                <FileSignature className="h-4 w-4" />
+                ART / TRT
+              </TabsTrigger>
+              <TabsTrigger id="tab-unifilar-cad" value="cad">
+                <FileCode2 className="h-4 w-4" />
+                Diagramas (Unifilar / Multifilar)
+              </TabsTrigger>
+              <TabsTrigger id="tab-homologacao" value="homologacao">
+                <FolderArchive className="h-4 w-4" />
+                Homologação &amp; Dossiê
+              </TabsTrigger>
+            </TabsList>
 
         <TabsContent value="tecnico" className="space-y-6">
           {/* KPIs principais */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
             <Card>
               <CardContent className="p-4">
                 <p className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">
                   Potência do Sistema
                 </p>
-                <p className="mt-1.5 font-mono text-2xl font-extrabold text-[#0F172A] tabular-nums">
+                <p className="mt-1.5 font-mono text-xl 2xl:text-2xl font-extrabold text-[#0F172A] tabular-nums">
                   {formatNumberBR(project.system_power_kwp, 2)} kWp
                 </p>
                 <p className="mt-0.5 text-xs text-[#64748B]">
@@ -308,7 +373,7 @@ function ProjectDetailContent() {
                 <p className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">
                   Geração Estimada
                 </p>
-                <p className="mt-1.5 font-mono text-2xl font-extrabold text-[#0F172A] tabular-nums">
+                <p className="mt-1.5 font-mono text-xl 2xl:text-2xl font-extrabold text-[#0F172A] tabular-nums">
                   {formatNumberBR(project.estimated_monthly_generation_kwh, 0)}{" "}
                   <span className="text-sm font-semibold text-[#64748B]">kWh/mês</span>
                 </p>
@@ -323,7 +388,7 @@ function ProjectDetailContent() {
                 <p className="text-[11px] font-bold uppercase tracking-wide text-[#047857]">
                   Economia Mensal
                 </p>
-                <p className="mt-1.5 font-mono text-2xl font-extrabold text-[#047857] tabular-nums">
+                <p className="mt-1.5 font-mono text-xl 2xl:text-2xl font-extrabold text-[#047857] tabular-nums">
                   {formatCurrencyBRL(project.estimated_monthly_savings_brl)}
                 </p>
                 <p className="mt-0.5 text-xs text-[#065F46] font-mono">
@@ -337,7 +402,7 @@ function ProjectDetailContent() {
                 <p className="text-[11px] font-bold uppercase tracking-wide text-[#047857]">
                   Economia Anual / Payback
                 </p>
-                <p className="mt-1.5 font-mono text-2xl font-extrabold text-[#047857] tabular-nums">
+                <p className="mt-1.5 font-mono text-xl 2xl:text-2xl font-extrabold text-[#047857] tabular-nums">
                   {formatCurrencyBRL(project.estimated_annual_savings_brl)}
                 </p>
                 <p className="mt-0.5 text-xs text-[#065F46] font-mono">
@@ -717,21 +782,48 @@ function ProjectDetailContent() {
         </TabsContent>
 
         <TabsContent value="proposta">
-          <CommercialProposalTab project={project} />
+          <CommercialProposalTab
+            key={`${project.id}-${project.utility_company}`}
+            project={project}
+          />
         </TabsContent>
 
         <TabsContent value="art">
-          <ArtGeneratorTab project={project} />
+          <ArtGeneratorTab
+            key={`${project.id}-${project.utility_company}`}
+            project={project}
+          />
         </TabsContent>
 
         <TabsContent value="cad">
-          <UnifilarCadTab project={project} />
+          <UnifilarCadTab
+            key={`${project.id}-${project.utility_company}`}
+            project={project}
+          />
         </TabsContent>
 
-        <TabsContent value="homologacao">
-          <HomologationDossierTab project={project} />
-        </TabsContent>
-      </Tabs>
+            <TabsContent value="homologacao">
+              <HomologationDossierTab
+                key={`${project.id}-${project.utility_company}`}
+                project={project}
+                onConfigUpdated={() => setChecklistRefreshSignal((n) => n + 1)}
+              />
+            </TabsContent>
+          </Tabs>
+        </div>
+
+        {/* Checklist Lateral de Entregas da Concessionária Selecionada */}
+        {showDeliverySidebar && (
+          <aside className="xl:col-span-4 2xl:col-span-3 min-w-0">
+            <UtilityDeliveryChecklistSidebar
+              projectId={project.id}
+              utilityCompany={project.utility_company}
+              refreshSignal={checklistRefreshSignal}
+              onNavigateTab={(tab) => setActiveTab(tab)}
+            />
+          </aside>
+        )}
+      </div>
     </div>
   );
 }

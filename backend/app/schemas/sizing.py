@@ -1,19 +1,10 @@
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-UtilityCompany = Literal[
-    "CPFL",
-    "Enel",
-    "Cemig",
-    "Energisa",
-    "Neoenergia",
-    "Copel",
-    "Celesc",
-    "Equatorial",
-]
+UtilityCompany = Annotated[str, Field(min_length=2, max_length=120)]
 
 ConnectionType = Literal["Monofásico", "Bifásico", "Trifásico"]
 
@@ -24,7 +15,7 @@ class MonthlyConsumptionItem(BaseModel):
 
 
 class QuickSizingRequest(BaseModel):
-    utility_company: UtilityCompany = "CPFL"
+    utility_company: UtilityCompany = "CPFL Paulista"
     connection_type: ConnectionType = "Bifásico"
     tariff_brl_kwh: float = Field(default=0.92, gt=0.1, le=5.0)
     consumption_history: list[MonthlyConsumptionItem] = Field(default_factory=list)

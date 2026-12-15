@@ -4,8 +4,19 @@ import math
 from dataclasses import dataclass
 
 from app.schemas.sizing import QuickSizingRequest, QuickSizingResponse
+from app.services.concessionarias_rules import get_concessionaria_rule
 
-# Parâmetros regionais médios (CRESESB / Atlas Solarimétrico do Brasil) por concessionária
+# Parâmetros regionais médios (CRESESB / Atlas Solarimétrico do Brasil) sincronizados para todas as distribuidoras do Brasil
+def _get_utility_profile(utility_company: str) -> dict[str, float | int | str]:
+    rule = get_concessionaria_rule(utility_company)
+    return {
+        "hsp": rule.hsp,
+        "v_mono": rule.v_mono,
+        "v_tri": rule.v_tri,
+        "region": " / ".join(rule.states),
+    }
+
+
 UTILITY_PROFILES: dict[str, dict[str, float | int | str]] = {
     "CPFL": {"hsp": 4.88, "v_mono": 220, "v_tri": 220, "region": "SP / RS"},
     "Enel": {"hsp": 4.92, "v_mono": 220, "v_tri": 220, "region": "SP / RJ / CE"},
@@ -118,6 +129,7 @@ def _select_inverter(
     connection_type: str,
     nominal_voltage_v: int,
     notes: list[str],
+    three_phase_voltage_v: int = 220,
 ) -> tuple[InverterSpec, int]:
     """Seleciona inversor comercial respeitando fase e FDI (oversizing CC/CA <= 130%)."""
     if connection_type == "Trifásico":
@@ -129,12 +141,13 @@ def _select_inverter(
 
     # Verifica se potência ultrapassa limite típico de ligação monofásica/bifásica
     if connection_type in ("Monofásico", "Bifásico") and system_power_kwp > 12.8:
+        use_380 = three_phase_voltage_v >= 380
         notes.append(
             f"A potência estimada ({system_power_kwp:.2f} kWp) excede o limite típico para ligação {connection_type}. "
-            "Inversor trifásico recomendado com solicitação de aumento de carga / troca de padrão junto à concessionária."
+            f"Inversor trifásico ({'380V' if use_380 else '220V'}) recomendado com solicitação de aumento de carga / troca de padrão junto à concessionária."
         )
-        catalog = INVERTER_CATALOG_THREE_220V
-        effective_voltage = 220
+        catalog = INVERTER_CATALOG_THREE_380V if use_380 else INVERTER_CATALOG_THREE_220V
+        effective_voltage = 380 if use_380 else 220
 
     # Busca o menor inversor cujo oversizing (P_dc / P_ac) fique <= 1.30
     selected = catalog[-1]
@@ -197,7 +210,8 @@ def _select_ac_cable(
 
 
 def _build_string_configuration(module_count: int, mppt_count: int, is_three_phase: bool) -> str:
-    max_per_string = 18 if is_three_phase else 11
+    # Limites seguros para Voc_max corrigido (5°C) <= 1000V (trifásico) ou <= 600V (monofásico/bifásico) inclusive para módulos 610W
+    max_per_string = 17 if is_three_phase else 10
     strings = max(1, math.ceil(module_count / max_per_string))
     if strings < mppt_count and module_count >= mppt_count * 4:
         strings = mppt_count
@@ -223,7 +237,7 @@ def _estimate_capex_brl_per_wp(system_power_kwp: float) -> float:
 
 def calculate_quick_sizing(payload: QuickSizingRequest) -> QuickSizingResponse:
     """Engine determinística de dimensionamento fotovoltaico rápido (padrão Brasil)."""
-    utility = UTILITY_PROFILES.get(payload.utility_company, UTILITY_PROFILES["CPFL"])
+    utility = UTILITY_PROFILES.get(payload.utility_company) or _get_utility_profile(payload.utility_company)
     hsp = float(utility["hsp"])
     pr = payload.performance_ratio
     availability_cost = AVAILABILITY_COST_KWH[payload.connection_type]
@@ -264,6 +278,7 @@ def calculate_quick_sizing(payload: QuickSizingRequest) -> QuickSizingResponse:
         connection_type=payload.connection_type,
         nominal_voltage_v=default_voltage,
         notes=notes,
+        three_phase_voltage_v=int(utility["v_tri"]),
     )
     is_three_phase = "Trifásico" in inverter.phase
     fdi_percent = round((system_power_kwp / inverter.power_kw) * 100.0, 1)

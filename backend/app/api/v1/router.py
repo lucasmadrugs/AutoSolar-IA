@@ -6,6 +6,7 @@ from app.api.v1 import (
     art,
     auth,
     cad,
+    concessionarias,
     extraction,
     homologation,
     profile,
@@ -18,6 +19,7 @@ from app.api.v1 import (
 api_router = APIRouter()
 api_router.include_router(auth.router)
 api_router.include_router(security_lgpd.router)
+api_router.include_router(concessionarias.router)
 api_router.include_router(profile.router)
 api_router.include_router(extraction.router)
 api_router.include_router(sizing.router)

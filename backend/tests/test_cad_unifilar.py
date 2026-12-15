@@ -107,7 +107,7 @@ def test_cad_unifilar_modes_layers_utilities_and_dxf_validity(tmp_path: Path):
             assert prev_complete.status_code == 200
             pc = prev_complete.json()
             assert pc["mode"] == "complete"
-            assert pc["utility_company"] == "CPFL"
+            assert pc["utility_company"] == "CPFL Paulista"
             assert "GED 13" in pc["norm_code"]
             assert "<svg" in pc["svg_preview"]
             assert len(pc["strings"]) >= 2

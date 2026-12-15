@@ -152,7 +152,7 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
             hom_res = client.get(f"/api/v1/projects/{pid}/homologation")
             assert hom_res.status_code == 200
             hom = hom_res.json()
-            assert hom["utility_company"] == "CPFL"
+            assert hom["utility_company"] == "CPFL Paulista"
             assert "GED 13" in hom["norm_code"]
             assert hom["calculations"]["power_within_limit"] is True
             assert hom["calculations"]["voc_within_limit"] is True

@@ -12,14 +12,14 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { UtilitySearchCombobox } from "@/components/utilities/UtilitySearchCombobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { deleteProject, listProjects } from "@/lib/api";
 import { formatCurrencyBRL, formatDateBR, formatNumberBR } from "@/lib/formatters";
-import { UTILITY_COMPANIES, type Project } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import type { Project } from "@/lib/types";
 
 export default function MyProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -77,7 +77,7 @@ export default function MyProjectsPage() {
       {/* Cabeçalho */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0F172A]">
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#11182B]">
             Meus Projetos
           </h1>
           <p className="mt-1 text-sm text-[#64748B]">
@@ -93,36 +93,30 @@ export default function MyProjectsPage() {
         </Button>
       </div>
 
-      {/* Barra de busca + filtros de concessionária */}
+      {/* Barra de busca + filtro pesquisável de concessionárias do Brasil */}
       <Card>
-        <CardContent className="p-4 space-y-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
-            <Input
-              id="projects-search-input"
-              placeholder="Buscar por cliente, código (ex: AS-2026-0001), CPF/CNPJ ou endereço..."
-              className="pl-9"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+        <CardContent className="p-4">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+            <div className="relative md:col-span-7">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+              <Input
+                id="projects-search-input"
+                placeholder="Buscar por cliente, código (ex: AS-2026-0001), CPF/CNPJ ou endereço..."
+                className="pl-9"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {["ALL", ...UTILITY_COMPANIES].map((u) => (
-              <button
-                key={u}
-                type="button"
-                onClick={() => setUtilityFilter(u)}
-                className={cn(
-                  "rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
-                  utilityFilter === u
-                    ? "bg-[#0F172A] text-white"
-                    : "bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0] hover:text-[#0F172A]",
-                )}
-              >
-                {u === "ALL" ? "Todas" : u}
-              </button>
-            ))}
+            <div className="md:col-span-5">
+              <UtilitySearchCombobox
+                id="projects-utility-filter"
+                value={utilityFilter}
+                allowAllOption
+                allOptionLabel="Todas as concessionárias do Brasil"
+                onChange={(nextKey) => setUtilityFilter(nextKey)}
+              />
+            </div>
           </div>
         </CardContent>
       </Card>

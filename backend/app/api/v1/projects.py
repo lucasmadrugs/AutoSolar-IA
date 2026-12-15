@@ -29,6 +29,7 @@ from app.schemas.project import (
 )
 from app.schemas.sizing import MonthlyConsumptionItem, QuickSizingRequest
 from app.services.audit_service import record_audit_log
+from app.services.concessionarias_rules import LEGACY_UTILITY_ALIASES, resolve_utility_key
 from app.services.solar_engine import calculate_quick_sizing
 from app.services.storage_service import (
     delete_private_file,
@@ -198,7 +199,12 @@ def list_projects(
         .order_by(desc(Project.created_at))
     )
     if utility and utility != "ALL":
-        stmt = stmt.where(Project.utility_company == utility)
+        canonical_key = resolve_utility_key(utility)
+        matching_keys = {utility, canonical_key}
+        for alias, target in LEGACY_UTILITY_ALIASES.items():
+            if target == canonical_key:
+                matching_keys.add(alias)
+        stmt = stmt.where(Project.utility_company.in_(matching_keys))
 
     projects = db.execute(stmt).scalars().all()
     if search:

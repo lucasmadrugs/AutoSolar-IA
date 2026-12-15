@@ -1,15 +1,17 @@
 export const UTILITY_COMPANIES = [
-  "CPFL",
-  "Enel",
-  "Cemig",
-  "Energisa",
-  "Neoenergia",
-  "Copel",
-  "Celesc",
-  "Equatorial",
+  "CPFL Paulista",
+  "Enel SP",
+  "Cemig-D",
+  "Energisa MT",
+  "Neoenergia Coelba",
+  "Copel-DIS",
+  "Celesc-DIS",
+  "Equatorial GO",
+  "Light",
+  "EDP SP",
 ] as const;
 
-export type UtilityCompany = (typeof UTILITY_COMPANIES)[number];
+export type UtilityCompany = string;
 
 export const CONNECTION_TYPES = ["Monofásico", "Bifásico", "Trifásico"] as const;
 export type ConnectionType = (typeof CONNECTION_TYPES)[number];
@@ -465,7 +467,7 @@ export interface ArtDraft {
   structured_json: Record<string, unknown>;
 }
 
-export type UnifilarMode = "simplified" | "complete";
+export type UnifilarMode = "simplified" | "complete" | "multifilar";
 export type SheetFormat = "A3" | "A4";
 
 export interface UnifilarRequest {
@@ -525,7 +527,12 @@ export interface UnifilarPreview {
   dxf_version: string;
   utility_company: string;
   utility_display_name: string;
+  utility_group?: string;
+  utility_states?: string[];
   norm_code: string;
+  diagram_model_id?: string;
+  diagram_model_title?: string;
+  abnt_norms?: string[];
   requires_visible_ac_disconnect: boolean;
   warning_plaque_text: string;
   mandatory_notes: string[];
@@ -740,4 +747,149 @@ export interface AuditLogEntry {
   timestamp: string;
   ip: string;
   detalhes: Record<string, unknown>;
+}
+
+// ==================== CONCESSIONÁRIAS BRASIL, BIBLIOTECA DE DIAGRAMAS & CHECKLIST DE ENTREGAS ====================
+
+export type DeliveryRequirementLevel = "obrigatorio" | "condicional" | "recomendado";
+export type DeliveryCategory =
+  | "projeto_cad"
+  | "documentacao_tecnica"
+  | "registro_profissional"
+  | "campo_vistoria"
+  | "documentos_cliente"
+  | "protocolo";
+export type DeliveryActionTab = "tecnico" | "proposta" | "art" | "cad" | "homologacao" | "perfil";
+
+export interface DiagramModelTemplate {
+  model_id: string;
+  utility_key: string;
+  utility_name: string;
+  diagram_type: UnifilarMode;
+  diagram_type_label: string;
+  title: string;
+  norm_reference: string;
+  abnt_norms: string[];
+  sheet_format: SheetFormat;
+  stamp_layout: string;
+  recommended_for: string;
+  requires_visible_ac_disconnect: boolean;
+  required_elements: string[];
+  utility_specific_notes: string;
+}
+
+export interface UtilityDeliveryRequirement {
+  code: string;
+  title: string;
+  category: DeliveryCategory;
+  requirement_level: DeliveryRequirementLevel;
+  norm_ref: string;
+  description: string;
+  action_tab: DeliveryActionTab | null;
+  auto_check_source: string;
+}
+
+export interface ConcessionariaSummary {
+  utility_key: string;
+  short_name: string;
+  display_name: string;
+  group_name: string;
+  states: string[];
+  region: string;
+  aneel_type: "Concessionária" | "Permissionária";
+  norm_code: string;
+  norm_title: string;
+  stamp_layout: string;
+  default_sheet: SheetFormat;
+  hsp: number;
+  v_mono: number;
+  v_tri: number;
+  default_tariff_brl_kwh: number;
+  fio_b_share: number;
+  requires_visible_ac_disconnect: boolean;
+  portal_name: string;
+  portal_url: string;
+  budget_deadline_days: number;
+  inspection_deadline_days: number;
+  diagram_models_count: number;
+  mandatory_deliverables_count: number;
+  total_deliverables_count: number;
+}
+
+export interface ConcessionariaDetail extends ConcessionariaSummary {
+  meter_label: string;
+  main_breaker_label: string;
+  entrance_pattern_label: string;
+  visible_disconnect_label: string;
+  warning_plaque_text: string;
+  mandatory_notes: string[];
+  diagram_models: DiagramModelTemplate[];
+  delivery_requirements: UtilityDeliveryRequirement[];
+}
+
+export interface ConcessionariasListResponse {
+  total: number;
+  states_covered: number;
+  groups: string[];
+  states: string[];
+  items: ConcessionariaSummary[];
+}
+
+export interface AbntReferenceStandard {
+  code: string;
+  title: string;
+  scope: string;
+}
+
+export interface DiagramLibraryResponse {
+  total_utilities: number;
+  total_models: number;
+  abnt_reference_standards: AbntReferenceStandard[];
+  models: DiagramModelTemplate[];
+}
+
+export interface ProjectDeliveryChecklistItem {
+  code: string;
+  title: string;
+  category: DeliveryCategory;
+  requirement_level: DeliveryRequirementLevel;
+  norm_ref: string;
+  description: string;
+  action_tab: DeliveryActionTab | null;
+  auto_check_source: string;
+  is_auto_verified: boolean;
+  auto_status: "ok" | "warning" | "pending";
+  auto_detail: string;
+  manual_checked: boolean;
+  completed: boolean;
+}
+
+export interface ProjectDeliveryChecklist {
+  project_id: string;
+  project_code: string;
+  utility_key: string;
+  utility_display_name: string;
+  utility_group: string;
+  states: string[];
+  norm_code: string;
+  norm_title: string;
+  portal_name: string;
+  portal_url: string;
+  budget_deadline_days: number;
+  inspection_deadline_days: number;
+  requires_visible_ac_disconnect: boolean;
+  mandatory_completed: number;
+  mandatory_total: number;
+  total_completed: number;
+  total_items: number;
+  progress_percent: number;
+  protocol_number: string;
+  items: ProjectDeliveryChecklistItem[];
+}
+
+export interface ProjectDeliveryChecklistUpdate {
+  manual_checked_codes?: string[];
+  toggle_code?: string;
+  checked?: boolean;
+  protocol_number?: string;
 }

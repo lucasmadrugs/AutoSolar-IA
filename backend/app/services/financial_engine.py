@@ -16,6 +16,7 @@ from app.schemas.proposal import (
     ProposalBrandingConfig,
     ProposalConfigInput,
 )
+from app.services.concessionarias_rules import get_concessionaria_rule
 from app.services.solar_engine import AVAILABILITY_COST_KWH
 
 # Irradiação solar média diária (HSP — kWh/m²·dia) por UF brasileira (Atlas Brasileiro de Energia Solar / CRESESB)
@@ -162,7 +163,8 @@ def detect_solar_location(address: str, utility_company: str) -> tuple[str, str,
         city_label = city_match.group(1).strip(" ,-/") if city_match else str(state["name"])
         return f"{city_label} - {uf}", uf, float(state["hsp"]), str(state["region"])
 
-    fallback_uf = UTILITY_FALLBACK_STATE.get(utility_company, "SP")
+    rule = get_concessionaria_rule(utility_company)
+    fallback_uf = UTILITY_FALLBACK_STATE.get(utility_company) or (rule.states[0] if rule.states else "SP")
     state = STATE_SOLAR_DATA[fallback_uf]
     return f"{state['name']} - {fallback_uf} (Ref. {utility_company})", fallback_uf, float(state["hsp"]), str(state["region"])
 
@@ -396,7 +398,8 @@ def build_commercial_proposal_analysis(
 
     # Premissas tarifárias e Lei 14.300
     availability_kwh = AVAILABILITY_COST_KWH.get(project.connection_type, 50)
-    fio_b_share = UTILITY_FIO_B_SHARE.get(project.utility_company, 0.29)
+    rule_fin = get_concessionaria_rule(project.utility_company)
+    fio_b_share = UTILITY_FIO_B_SHARE.get(project.utility_company, rule_fin.fio_b_share)
     simultaneity = cfg.simultaneity_pct / 100.0
     energy_inflation = cfg.energy_inflation_annual_pct / 100.0
     cip_inflation = 0.045

@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from app.schemas.sizing import UtilityCompany
 
-UnifilarMode = Literal["simplified", "complete"]
+UnifilarMode = Literal["simplified", "complete", "multifilar"]
 SheetFormat = Literal["A3", "A4"]
 
 
@@ -67,7 +67,12 @@ class UnifilarPreviewResponse(BaseModel):
     dxf_version: str
     utility_company: str
     utility_display_name: str
+    utility_group: str = ""
+    utility_states: list[str] = Field(default_factory=list)
     norm_code: str
+    diagram_model_id: str = ""
+    diagram_model_title: str = ""
+    abnt_norms: list[str] = Field(default_factory=list)
     requires_visible_ac_disconnect: bool
     warning_plaque_text: str
     mandatory_notes: list[str]

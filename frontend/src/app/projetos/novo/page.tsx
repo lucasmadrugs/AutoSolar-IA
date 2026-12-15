@@ -4,11 +4,11 @@ import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, FileText, MapPin, Zap } from "lucide-react";
 
+import { UtilitySearchCombobox } from "@/components/utilities/UtilitySearchCombobox";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ConsumptionHistoryGrid } from "@/components/wizard/ConsumptionHistoryGrid";
 import { InvoiceDropzone } from "@/components/wizard/InvoiceDropzone";
@@ -23,7 +23,7 @@ import {
 import { buildDefault12Months, maskCpfOrCnpj } from "@/lib/formatters";
 import {
   CONNECTION_TYPES,
-  UTILITY_COMPANIES,
+  type ConcessionariaSummary,
   type ConnectionType,
   type InvoiceExtractionResponse,
   type MonthlyConsumptionItem,
@@ -42,9 +42,10 @@ export default function NewProjectWizardPage() {
   const [clientPhone, setClientPhone] = useState("");
   const [clientEmail, setClientEmail] = useState("");
   const [installationAddress, setInstallationAddress] = useState("");
-  const [utilityCompany, setUtilityCompany] = useState<UtilityCompany>("CPFL");
+  const [utilityCompany, setUtilityCompany] = useState<UtilityCompany>("CPFL Paulista");
+  const [selectedUtilityMeta, setSelectedUtilityMeta] = useState<ConcessionariaSummary | null>(null);
   const [connectionType, setConnectionType] = useState<ConnectionType>("Bifásico");
-  const [tariffBrlKwh, setTariffBrlKwh] = useState<string>("0.92");
+  const [tariffBrlKwh, setTariffBrlKwh] = useState<string>("0.91");
   const [consumptionHistory, setConsumptionHistory] = useState<MonthlyConsumptionItem[]>(() =>
     buildDefault12Months(550),
   );
@@ -340,18 +341,24 @@ export default function NewProjectWizardPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="utility-company">Concessionária de Energia *</Label>
-                  <Select
+                  <Label htmlFor="utility-company">Concessionária de Energia (Brasil) *</Label>
+                  <UtilitySearchCombobox
                     id="utility-company"
                     value={utilityCompany}
-                    onChange={(e) => setUtilityCompany(e.target.value as UtilityCompany)}
-                  >
-                    {UTILITY_COMPANIES.map((u) => (
-                      <option key={u} value={u}>
-                        {u}
-                      </option>
-                    ))}
-                  </Select>
+                    onChange={(nextKey, detail) => {
+                      setUtilityCompany(nextKey);
+                      setSelectedUtilityMeta(detail ?? null);
+                      if (detail && !extractionResult) {
+                        setTariffBrlKwh(detail.default_tariff_brl_kwh.toFixed(2));
+                      }
+                    }}
+                  />
+                  {selectedUtilityMeta && (
+                    <p className="text-[11px] text-[#64748B]">
+                      Norma <span className="font-mono font-semibold text-[#11182B]">{selectedUtilityMeta.norm_code}</span> ·{" "}
+                      {selectedUtilityMeta.states.join("/")} · {selectedUtilityMeta.mandatory_deliverables_count} entregas obrigatórias
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">

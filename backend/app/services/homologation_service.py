@@ -122,12 +122,13 @@ def evaluate_homologation_dossier(
     sizing = project.sizing_details or {}
     nominal_v = int(sizing.get("nominal_voltage_v") or 220)
     voltage_label = "220V / 380V" if nominal_v >= 380 else "127V / 220V"
-    is_three_phase = project.connection_type == "Trifásico"
+    is_three_phase_inverter = "Trifásico" in str(sizing.get("inverter_phase") or project.connection_type)
+    entrance_voltage_v = int(rule.v_tri if project.connection_type == "Trifásico" else rule.v_mono)
 
-    entrance_breaker_a = cfg.entrance_breaker_a or _default_entrance_breaker(project, nominal_v)
-    available_power_kw = _compute_available_power_kw(project.connection_type, nominal_v, entrance_breaker_a)
+    entrance_breaker_a = cfg.entrance_breaker_a or _default_entrance_breaker(project, entrance_voltage_v)
+    available_power_kw = _compute_available_power_kw(project.connection_type, entrance_voltage_v, entrance_breaker_a)
     power_within_limit = project.inverter_power_kw <= available_power_kw + 1e-6
-    rec_min_breaker = _recommended_min_breaker_a(project.connection_type, nominal_v, project.inverter_power_kw)
+    rec_min_breaker = _recommended_min_breaker_a(project.connection_type, entrance_voltage_v, project.inverter_power_kw)
 
     # Memória de cálculo CC (ABNT NBR 16690)
     stc = MODULE_ELECTRICAL_STC.get(project.module_power_wp, MODULE_ELECTRICAL_STC[555])
@@ -135,7 +136,7 @@ def evaluate_homologation_dossier(
     temp_delta = cfg.min_ambient_temp_c - 25.0
     voc_correction_factor = 1.0 + (stc["beta_voc"] / 100.0) * temp_delta
     voc_max_corrected = round(max_series * stc["voc"] * voc_correction_factor, 1)
-    inverter_max_dc_v = 1000 if is_three_phase else 600
+    inverter_max_dc_v = 1000 if is_three_phase_inverter else 600
     voc_within_limit = voc_max_corrected <= inverter_max_dc_v
     dc_design_current = round(1.25 * stc["isc"], 2)
 
@@ -153,12 +154,17 @@ def evaluate_homologation_dossier(
 
     # Queda de tensão CA & Ampacidade NBR 5410
     ac_mm2 = float(project.ac_cable_section_mm2 or 6.0)
-    ac_nom_i = float(sizing.get("nominal_ac_current_a") or (project.inverter_power_kw * 1000.0 / nominal_v))
+    fallback_ac_i = (
+        (project.inverter_power_kw * 1000.0) / (math.sqrt(3) * nominal_v)
+        if is_three_phase_inverter
+        else (project.inverter_power_kw * 1000.0) / nominal_v
+    )
+    ac_nom_i = float(sizing.get("nominal_ac_current_a") or fallback_ac_i)
     ac_design_i = round(ac_nom_i * 1.25, 1)
     ac_amp_base = _base_ampacity_for_section(ac_mm2)
     ac_amp_corr = round(ac_amp_base * TEMPERATURE_GROUPING_FACTOR, 1)
-    k_phase = math.sqrt(3) if is_three_phase else 2.0
-    k_label = "√3" if is_three_phase else "2"
+    k_phase = math.sqrt(3) if is_three_phase_inverter else 2.0
+    k_label = "√3" if is_three_phase_inverter else "2"
     ac_dv_v = round((k_phase * COPPER_RESISTIVITY_OHM_MM2_M * cfg.ac_cable_distance_m * ac_nom_i) / ac_mm2, 2)
     ac_dv_pct = round((ac_dv_v / nominal_v) * 100.0, 2)
     ac_formula = (
@@ -1373,7 +1379,8 @@ def generate_homologation_zip(
     files.clear()
     gc.collect()
     safe_code = project.code.replace("/", "-")
-    zip_name = f"Dossie_Homologacao_{dossier.utility_company}_{safe_code}.zip"
+    safe_util = "".join(c if c.isascii() and (c.isalnum() or c in "-_") else "_" for c in dossier.utility_company).strip("_")
+    zip_name = f"Dossie_Homologacao_{safe_util}_{safe_code}.zip"
     return buf.getvalue(), zip_name
 
 
@@ -1536,5 +1543,6 @@ def generate_unified_dossier_pdf(
     del writer
     gc.collect()
     safe_code = project.code.replace("/", "-")
-    pdf_name = f"Dossie_Unificado_{dossier.utility_company}_{safe_code}.pdf"
+    safe_util = "".join(c if c.isascii() and (c.isalnum() or c in "-_") else "_" for c in dossier.utility_company).strip("_")
+    pdf_name = f"Dossie_Unificado_{safe_util}_{safe_code}.pdf"
     return out_buf.getvalue(), pdf_name

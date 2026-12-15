@@ -58,6 +58,7 @@ import { cn } from "@/lib/utils";
 
 interface HomologationDossierTabProps {
   project: Project;
+  onConfigUpdated?: () => void;
 }
 
 const CONSUMER_CLASS_OPTIONS = [
@@ -76,7 +77,7 @@ const SUBGROUP_OPTIONS = [
 
 const QUICK_BREAKERS = [20, 32, 40, 50, 63, 100];
 
-export function HomologationDossierTab({ project }: HomologationDossierTabProps) {
+export function HomologationDossierTab({ project, onConfigUpdated }: HomologationDossierTabProps) {
   const [dossier, setDossier] = useState<HomologationDossier | null>(null);
   const [library, setLibrary] = useState<EquipmentDocument[]>([]);
   const [loading, setLoading] = useState(true);
@@ -246,6 +247,7 @@ export function HomologationDossierTab({ project }: HomologationDossierTabProps)
     try {
       const saved = await saveProjectHomologationConfig(project.id, buildPayload());
       setDossier(saved);
+      onConfigUpdated?.();
       setFeedback({
         type: "success",
         text: "Configurações de homologação, padrão de entrada e vínculos INMETRO salvas no projeto!",
@@ -286,6 +288,7 @@ export function HomologationDossierTab({ project }: HomologationDossierTabProps)
     try {
       const payload = buildPayload();
       await saveProjectHomologationConfig(project.id, payload);
+      onConfigUpdated?.();
       const result = await downloadHomologationZip(project.id, project.code, payload);
       setFeedback({
         type: "success",
@@ -307,6 +310,7 @@ export function HomologationDossierTab({ project }: HomologationDossierTabProps)
     try {
       const payload = buildPayload();
       await saveProjectHomologationConfig(project.id, payload);
+      onConfigUpdated?.();
       const result = await downloadHomologationUnifiedPdf(project.id, project.code, payload);
       setFeedback({
         type: "success",
@@ -336,6 +340,7 @@ export function HomologationDossierTab({ project }: HomologationDossierTabProps)
       } else {
         setBreakerPhotoUrl(res.file_url);
       }
+      onConfigUpdated?.();
       setFeedback({
         type: "success",
         text:

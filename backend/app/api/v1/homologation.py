@@ -203,21 +203,25 @@ def save_project_homologation_config(
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
 
-    project.homologation_config = {
-        "uc_number": dossier.uc_number,
-        "consumer_class": dossier.consumer_class,
-        "subgroup": dossier.subgroup,
-        "entrance_breaker_a": dossier.calculations.entrance_breaker_a,
-        "dc_cable_distance_m": dossier.calculations.dc_cable_distance_m,
-        "ac_cable_distance_m": dossier.calculations.ac_cable_distance_m,
-        "min_ambient_temp_c": dossier.calculations.min_ambient_temp_c,
-        "remote_self_consumption": dossier.remote_self_consumption,
-        "credit_allocations": [item.model_dump() for item in dossier.credit_allocations],
-        "entrance_photo_url": dossier.entrance_photo_url,
-        "breaker_photo_url": dossier.breaker_photo_url,
-        "module_doc_id": dossier.linked_module_doc.id if dossier.linked_module_doc else None,
-        "inverter_doc_id": dossier.linked_inverter_doc.id if dossier.linked_inverter_doc else None,
-    }
+    existing_cfg = dict(project.homologation_config or {})
+    existing_cfg.update(
+        {
+            "uc_number": dossier.uc_number,
+            "consumer_class": dossier.consumer_class,
+            "subgroup": dossier.subgroup,
+            "entrance_breaker_a": dossier.calculations.entrance_breaker_a,
+            "dc_cable_distance_m": dossier.calculations.dc_cable_distance_m,
+            "ac_cable_distance_m": dossier.calculations.ac_cable_distance_m,
+            "min_ambient_temp_c": dossier.calculations.min_ambient_temp_c,
+            "remote_self_consumption": dossier.remote_self_consumption,
+            "credit_allocations": [item.model_dump() for item in dossier.credit_allocations],
+            "entrance_photo_url": dossier.entrance_photo_url,
+            "breaker_photo_url": dossier.breaker_photo_url,
+            "module_doc_id": dossier.linked_module_doc.id if dossier.linked_module_doc else None,
+            "inverter_doc_id": dossier.linked_inverter_doc.id if dossier.linked_inverter_doc else None,
+        }
+    )
+    project.homologation_config = existing_cfg
     db.commit()
     db.refresh(project)
     return dossier

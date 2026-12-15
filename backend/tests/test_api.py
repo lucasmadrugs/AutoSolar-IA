@@ -112,7 +112,7 @@ def test_full_stage1_api_flow(tmp_path: Path):
             ext_body = ext_res.json()
             assert ext_body["extraction_status"] == "success"
             assert ext_body["extraction_method"] == "pdf_text"
-            assert ext_body["extracted"]["utility_company"] == "CPFL"
+            assert ext_body["extracted"]["utility_company"] == "CPFL Paulista"
             assert ext_body["extracted"]["connection_type"] == "Bifásico"
             assert "CARLOS EDUARDO" in ext_body["extracted"]["client_name"]
             assert len(ext_body["extracted"]["consumption_history"]) == 12
