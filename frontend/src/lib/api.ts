@@ -12,6 +12,8 @@ import type {
   DocumentDownloadUrlResponse,
   EquipmentCategory,
   EquipmentDocument,
+  EquipmentLibraryQuery,
+  EquipmentSyncResponse,
   HomologationConfigInput,
   HomologationDocumentKey,
   HomologationDossier,
@@ -21,12 +23,14 @@ import type {
   ProjectCreateInput,
   ProjectDeliveryChecklist,
   ProjectDeliveryChecklistUpdate,
+  ProjectUpdateInput,
   ProposalAnalysis,
   ProposalBrandingConfig,
   ProposalConfigInput,
   QuickSizingRequest,
   QuickSizingResponse,
   RegisterIntegradorInput,
+  SupplierInfo,
   TechnicalProfile,
   TechnicalProfileInput,
   UnifilarMode,
@@ -501,11 +505,39 @@ export async function downloadUnifilarSvg(
 // ==================== BIBLIOTECA INMETRO & HOMOLOGAÇÃO ====================
 
 export async function listEquipmentLibrary(
-  category?: EquipmentCategory,
+  categoryOrParams?: EquipmentCategory | EquipmentLibraryQuery,
 ): Promise<EquipmentDocument[]> {
-  const qs = category ? `?category=${category}` : "";
-  const res = await apiFetch(`/api/v1/equipment-library${qs}`, { cache: "no-store" });
+  const query = new URLSearchParams();
+  if (typeof categoryOrParams === "string") {
+    query.set("category", categoryOrParams);
+  } else if (categoryOrParams) {
+    if (categoryOrParams.category) query.set("category", categoryOrParams.category);
+    if (categoryOrParams.search?.trim()) query.set("search", categoryOrParams.search.trim());
+    if (categoryOrParams.brand && categoryOrParams.brand !== "ALL")
+      query.set("brand", categoryOrParams.brand);
+    if (categoryOrParams.supplier && categoryOrParams.supplier !== "ALL")
+      query.set("supplier", categoryOrParams.supplier);
+    if (categoryOrParams.inverter_type && categoryOrParams.inverter_type !== "ALL")
+      query.set("inverter_type", categoryOrParams.inverter_type);
+    if (categoryOrParams.popular_only) query.set("popular_only", "true");
+  }
+  const qs = query.toString();
+  const res = await apiFetch(`/api/v1/equipment-library${qs ? `?${qs}` : ""}`, {
+    cache: "no-store",
+  });
   return handleResponse<EquipmentDocument[]>(res);
+}
+
+export async function listMajorSuppliers(): Promise<SupplierInfo[]> {
+  const res = await apiFetch("/api/v1/equipment-library/suppliers", { cache: "no-store" });
+  return handleResponse<SupplierInfo[]>(res);
+}
+
+export async function syncEquipmentSuppliers(): Promise<EquipmentSyncResponse> {
+  const res = await apiFetch("/api/v1/equipment-library/sync-suppliers", {
+    method: "POST",
+  });
+  return handleResponse<EquipmentSyncResponse>(res);
 }
 
 export async function createEquipmentDocument(params: {
@@ -516,6 +548,7 @@ export async function createEquipmentDocument(params: {
   inmetro_registry: string;
   datasheet_file?: File | null;
   inmetro_file?: File | null;
+  specs_json?: Record<string, unknown> | null;
 }): Promise<EquipmentDocument> {
   const form = new FormData();
   form.append("category", params.category);
@@ -523,6 +556,9 @@ export async function createEquipmentDocument(params: {
   form.append("model_name", params.model_name);
   form.append("power_label", params.power_label);
   form.append("inmetro_registry", params.inmetro_registry);
+  if (params.specs_json) {
+    form.append("specs_json", JSON.stringify(params.specs_json));
+  }
   if (params.datasheet_file) form.append("datasheet_file", params.datasheet_file);
   if (params.inmetro_file) form.append("inmetro_file", params.inmetro_file);
 
@@ -724,7 +760,7 @@ export async function getDiagramModelsLibrary(params?: {
 
 export async function updateProject(
   projectId: string,
-  payload: Partial<ProjectCreateInput>,
+  payload: ProjectUpdateInput,
 ): Promise<Project> {
   const res = await apiFetch(`/api/v1/projects/${projectId}`, {
     method: "PATCH",

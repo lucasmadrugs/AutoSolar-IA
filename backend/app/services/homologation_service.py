@@ -130,25 +130,34 @@ def evaluate_homologation_dossier(
     power_within_limit = project.inverter_power_kw <= available_power_kw + 1e-6
     rec_min_breaker = _recommended_min_breaker_a(project.connection_type, entrance_voltage_v, project.inverter_power_kw)
 
-    # Memória de cálculo CC (ABNT NBR 16690)
-    stc = MODULE_ELECTRICAL_STC.get(project.module_power_wp, MODULE_ELECTRICAL_STC[555])
+    # Memória de cálculo CC (ABNT NBR 16690) utilizando parâmetros reais do datasheet selecionado
+    fallback_stc = MODULE_ELECTRICAL_STC.get(project.module_power_wp, MODULE_ELECTRICAL_STC[555])
+    stc = {
+        "voc": float(sizing.get("module_voc_v") or fallback_stc["voc"]),
+        "vmpp": float(sizing.get("module_vmpp_v") or fallback_stc["vmpp"]),
+        "isc": float(sizing.get("module_isc_a") or fallback_stc["isc"]),
+        "imp": float(sizing.get("module_imp_a") or fallback_stc["imp"]),
+        "beta_voc": float(sizing.get("module_beta_voc") or fallback_stc["beta_voc"]),
+    }
     max_series = max(s.modules_in_series for s in strings) if strings else max(project.module_count // 2, 1)
     temp_delta = cfg.min_ambient_temp_c - 25.0
     voc_correction_factor = 1.0 + (stc["beta_voc"] / 100.0) * temp_delta
     voc_max_corrected = round(max_series * stc["voc"] * voc_correction_factor, 1)
-    inverter_max_dc_v = 1000 if is_three_phase_inverter else 600
-    voc_within_limit = voc_max_corrected <= inverter_max_dc_v
+    inverter_max_dc_v = int(sizing.get("inverter_max_dc_v") or (1000 if is_three_phase_inverter else 600))
+    voc_within_limit = voc_max_corrected <= inverter_max_dc_v + 1e-6
     dc_design_current = round(1.25 * stc["isc"], 2)
 
     # Queda de tensão CC
     dc_mm2 = float(project.dc_cable_section_mm2 or 6.0)
-    dc_vmpp_string = max(max_series * stc["vmpp"], 100.0)
+    is_micro = str(sizing.get("inverter_type") or "string") == "micro"
+    eff_dc_dist = 1.5 if is_micro else cfg.dc_cable_distance_m
+    dc_vmpp_string = max(max_series * stc["vmpp"], 30.0 if is_micro else 100.0)
     dc_ampacity_base = 55.0 if dc_mm2 >= 6.0 else 41.0  # NBR 16612 90°C/120°C cabo solar
     dc_ampacity_corr = round(dc_ampacity_base * 0.82, 1)
-    dc_dv_v = round((2.0 * COPPER_RESISTIVITY_OHM_MM2_M * cfg.dc_cable_distance_m * stc["imp"]) / dc_mm2, 2)
+    dc_dv_v = round((2.0 * COPPER_RESISTIVITY_OHM_MM2_M * eff_dc_dist * stc["imp"]) / dc_mm2, 2)
     dc_dv_pct = round((dc_dv_v / dc_vmpp_string) * 100.0, 2)
     dc_formula = (
-        f"ΔV_CC = (2 × 0,01724 × {cfg.dc_cable_distance_m:g} m × {stc['imp']:.2f} A) / "
+        f"ΔV_CC = (2 × 0,01724 × {eff_dc_dist:g} m × {stc['imp']:.2f} A) / "
         f"({dc_mm2:g} mm² × {dc_vmpp_string:.1f} V) × 100 = {dc_dv_pct:.2f}%"
     )
 

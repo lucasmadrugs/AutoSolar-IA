@@ -111,3 +111,17 @@ def init_db() -> None:
             cols = {col["name"] for col in inspector.get_columns("equipment_documents")}
             if "integrador_id" not in cols:
                 conn.execute(text("ALTER TABLE equipment_documents ADD COLUMN integrador_id VARCHAR(36)"))
+            if "specs_json" not in cols:
+                conn.execute(text("ALTER TABLE equipment_documents ADD COLUMN specs_json JSON DEFAULT '{}' NOT NULL"))
+            if "suppliers_json" not in cols:
+                conn.execute(text("ALTER TABLE equipment_documents ADD COLUMN suppliers_json JSON DEFAULT '[]' NOT NULL"))
+            if "is_popular" not in cols:
+                conn.execute(text("ALTER TABLE equipment_documents ADD COLUMN is_popular BOOLEAN DEFAULT 0 NOT NULL"))
+            if "popularity_rank" not in cols:
+                conn.execute(text("ALTER TABLE equipment_documents ADD COLUMN popularity_rank INTEGER DEFAULT 999 NOT NULL"))
+            if "datasheet_source_type" not in cols:
+                conn.execute(
+                    text("ALTER TABLE equipment_documents ADD COLUMN datasheet_source_type VARCHAR(32) DEFAULT 'reference' NOT NULL")
+                )
+            if "official_source_url" not in cols:
+                conn.execute(text("ALTER TABLE equipment_documents ADD COLUMN official_source_url VARCHAR(500)"))

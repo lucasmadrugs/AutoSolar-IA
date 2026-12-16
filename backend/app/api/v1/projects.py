@@ -256,7 +256,18 @@ def create_project(
             tariff_brl_kwh=payload.tariff_brl_kwh,
             consumption_history=payload.consumption_history,
             module_power_wp=payload.module_power_wp,
-        )
+            performance_ratio=payload.performance_ratio,
+            cable_distance_m=payload.cable_distance_m,
+            dc_cable_distance_m=payload.dc_cable_distance_m,
+            min_ambient_temp_c=payload.min_ambient_temp_c,
+            structure_type=payload.structure_type,
+            module_doc_id=payload.module_doc_id,
+            inverter_doc_id=payload.inverter_doc_id,
+            module_count_override=payload.module_count_override,
+            inverter_quantity=payload.inverter_quantity,
+        ),
+        db=db,
+        integrador_id=ctx.integrador_id,
     )
 
     profile = db.execute(
@@ -272,6 +283,16 @@ def create_project(
         email=payload.client_email,
         endereco_completo=payload.installation_address,
     )
+
+    initial_homologation_cfg: dict = {
+        "dc_cable_distance_m": sizing.dc_cable_distance_m,
+        "ac_cable_distance_m": sizing.ac_cable_distance_m,
+        "min_ambient_temp_c": sizing.min_ambient_temp_c,
+    }
+    if sizing.selected_module_doc_id:
+        initial_homologation_cfg["module_doc_id"] = sizing.selected_module_doc_id
+    if sizing.selected_inverter_doc_id:
+        initial_homologation_cfg["inverter_doc_id"] = sizing.selected_inverter_doc_id
 
     project_id = str(uuid.uuid4())
     project = Project(
@@ -301,6 +322,7 @@ def create_project(
         estimated_monthly_savings_brl=sizing.estimated_monthly_savings_brl,
         estimated_annual_savings_brl=sizing.estimated_annual_savings_brl,
         sizing_details=sizing.model_dump(),
+        homologation_config=initial_homologation_cfg,
         notes=payload.notes.strip() if payload.notes else None,
     )
 
@@ -397,8 +419,70 @@ def update_project(
         project.consumption_history = [item.model_dump() for item in payload.consumption_history]
         recalculate = True
 
+    sizing_override_fields = {
+        "module_doc_id",
+        "inverter_doc_id",
+        "module_count_override",
+        "inverter_quantity",
+        "performance_ratio",
+        "cable_distance_m",
+        "dc_cable_distance_m",
+        "min_ambient_temp_c",
+        "structure_type",
+    }
+    if any(f in payload.model_fields_set for f in sizing_override_fields):
+        recalculate = True
+
     if recalculate:
+        prev_sizing = project.sizing_details or {}
         history_items = [MonthlyConsumptionItem(**item) for item in project.consumption_history]
+
+        effective_mod_doc_id = (
+            payload.module_doc_id
+            if "module_doc_id" in payload.model_fields_set
+            else prev_sizing.get("selected_module_doc_id")
+        )
+        effective_inv_doc_id = (
+            payload.inverter_doc_id
+            if "inverter_doc_id" in payload.model_fields_set
+            else prev_sizing.get("selected_inverter_doc_id")
+        )
+        effective_mod_count = (
+            payload.module_count_override
+            if "module_count_override" in payload.model_fields_set
+            else None
+        )
+        effective_inv_qty = (
+            payload.inverter_quantity
+            if "inverter_quantity" in payload.model_fields_set
+            else None
+        )
+        effective_pr = (
+            payload.performance_ratio
+            if payload.performance_ratio is not None
+            else float(prev_sizing.get("performance_ratio") or 0.78)
+        )
+        effective_ac_dist = (
+            payload.cable_distance_m
+            if payload.cable_distance_m is not None
+            else float(prev_sizing.get("ac_cable_distance_m") or 15.0)
+        )
+        effective_dc_dist = (
+            payload.dc_cable_distance_m
+            if payload.dc_cable_distance_m is not None
+            else float(prev_sizing.get("dc_cable_distance_m") or 12.0)
+        )
+        effective_min_temp = (
+            payload.min_ambient_temp_c
+            if payload.min_ambient_temp_c is not None
+            else float(prev_sizing.get("min_ambient_temp_c") or 5.0)
+        )
+        effective_structure = (
+            payload.structure_type
+            if payload.structure_type is not None
+            else str(prev_sizing.get("structure_type") or "Telhado Cerâmico")
+        )
+
         sizing = calculate_quick_sizing(
             QuickSizingRequest(
                 utility_company=project.utility_company,  # type: ignore[arg-type]
@@ -406,8 +490,20 @@ def update_project(
                 tariff_brl_kwh=project.tariff_brl_kwh,
                 consumption_history=history_items,
                 module_power_wp=project.module_power_wp,
-            )
+                performance_ratio=effective_pr,
+                cable_distance_m=effective_ac_dist,
+                dc_cable_distance_m=effective_dc_dist,
+                min_ambient_temp_c=effective_min_temp,
+                structure_type=effective_structure,
+                module_doc_id=effective_mod_doc_id,
+                inverter_doc_id=effective_inv_doc_id,
+                module_count_override=effective_mod_count,
+                inverter_quantity=effective_inv_qty,
+            ),
+            db=db,
+            integrador_id=ctx.integrador_id,
         )
+        project.module_power_wp = sizing.module_power_wp
         project.average_consumption_kwh = sizing.average_consumption_kwh
         project.system_power_kwp = sizing.system_power_kwp
         project.module_count = sizing.module_count
@@ -420,6 +516,17 @@ def update_project(
         project.estimated_monthly_savings_brl = sizing.estimated_monthly_savings_brl
         project.estimated_annual_savings_brl = sizing.estimated_annual_savings_brl
         project.sizing_details = sizing.model_dump()
+
+        # Mantém Dossiê de Homologação automaticamente sincronizado com os datasheets escolhidos
+        hom_cfg = dict(project.homologation_config or {})
+        if sizing.selected_module_doc_id:
+            hom_cfg["module_doc_id"] = sizing.selected_module_doc_id
+        if sizing.selected_inverter_doc_id:
+            hom_cfg["inverter_doc_id"] = sizing.selected_inverter_doc_id
+        hom_cfg["dc_cable_distance_m"] = sizing.dc_cable_distance_m
+        hom_cfg["ac_cable_distance_m"] = sizing.ac_cable_distance_m
+        hom_cfg["min_ambient_temp_c"] = sizing.min_ambient_temp_c
+        project.homologation_config = hom_cfg
 
     db.commit()
     db.refresh(project)

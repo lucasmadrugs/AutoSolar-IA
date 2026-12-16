@@ -28,6 +28,7 @@ class AuthUserInfo(BaseModel):
     nome_empresa: str
     cnpj: str
     plano: str
+    profile_complete: bool = False
 
 
 class AuthSessionResponse(BaseModel):

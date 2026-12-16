@@ -15,6 +15,7 @@ from app.core.auth import (
     issue_auth_cookies,
     verify_password,
 )
+from app.api.v1.profile import _is_profile_complete
 from app.core.database import get_db
 from app.models.integrador import Integrador, Usuario
 from app.models.technical_profile import TechnicalProfile
@@ -29,7 +30,19 @@ from app.services.audit_service import record_audit_log
 router = APIRouter(prefix="/auth", tags=["Autenticação Multi-Tenant (JWT HttpOnly)"])
 
 
-def _build_user_info(usuario: Usuario, integrador: Integrador) -> AuthUserInfo:
+def _is_tenant_profile_complete(db: Session, integrador_id: str) -> bool:
+    profile = db.execute(
+        select(TechnicalProfile).where(TechnicalProfile.integrador_id == integrador_id)
+    ).scalar_one_or_none()
+    return _is_profile_complete(profile)
+
+
+def _build_user_info(
+    usuario: Usuario,
+    integrador: Integrador,
+    *,
+    profile_complete: bool,
+) -> AuthUserInfo:
     return AuthUserInfo(
         usuario_id=usuario.id,
         nome=usuario.nome,
@@ -39,6 +52,7 @@ def _build_user_info(usuario: Usuario, integrador: Integrador) -> AuthUserInfo:
         nome_empresa=integrador.nome_empresa,
         cnpj=integrador.cnpj,
         plano=integrador.plano,
+        profile_complete=profile_complete,
     )
 
 
@@ -87,6 +101,7 @@ def register_integrador(
     db.commit()
     db.refresh(integrador)
     db.refresh(usuario)
+    db.refresh(profile)
 
     access_token, _ = issue_auth_cookies(response, usuario=usuario)
     record_audit_log(
@@ -103,7 +118,7 @@ def register_integrador(
     return AuthSessionResponse(
         authenticated=True,
         access_token=access_token,
-        user=_build_user_info(usuario, integrador),
+        user=_build_user_info(usuario, integrador, profile_complete=_is_profile_complete(profile)),
     )
 
 
@@ -146,7 +161,11 @@ def login_integrador(
     return AuthSessionResponse(
         authenticated=True,
         access_token=access_token,
-        user=_build_user_info(usuario, integrador),
+        user=_build_user_info(
+            usuario,
+            integrador,
+            profile_complete=_is_tenant_profile_complete(db, integrador.id),
+        ),
     )
 
 
@@ -180,7 +199,11 @@ def refresh_session(
     return AuthSessionResponse(
         authenticated=True,
         access_token=access_token,
-        user=_build_user_info(usuario, integrador),
+        user=_build_user_info(
+            usuario,
+            integrador,
+            profile_complete=_is_tenant_profile_complete(db, integrador.id),
+        ),
     )
 
 
@@ -193,6 +216,7 @@ def logout_integrador(response: Response) -> dict[str, bool]:
 
 @router.get("/me", response_model=AuthSessionResponse)
 def get_current_session(
+    db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> AuthSessionResponse:
     """Retorna os dados do integrador e usuário atualmente autenticados."""
@@ -208,5 +232,6 @@ def get_current_session(
             nome_empresa=ctx.integrador_nome,
             cnpj=ctx.integrador_cnpj,
             plano=ctx.plano,
+            profile_complete=_is_tenant_profile_complete(db, ctx.integrador_id),
         ),
     )

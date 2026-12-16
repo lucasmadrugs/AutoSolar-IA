@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   Cpu,
   ExternalLink,
+  Eye,
   FileCode2,
   FileSignature,
   FileText,
@@ -20,6 +21,7 @@ import {
   Paperclip,
   ShieldAlert,
   ShieldCheck,
+  Sliders,
   Trash2,
   TrendingUp,
   Zap,
@@ -30,6 +32,11 @@ import { UnifilarCadTab } from "@/components/cad/UnifilarCadTab";
 import { HomologationDossierTab } from "@/components/homologation/HomologationDossierTab";
 import { UtilityDeliveryChecklistSidebar } from "@/components/project/UtilityDeliveryChecklistSidebar";
 import { CommercialProposalTab } from "@/components/proposal/CommercialProposalTab";
+import { CompleteSizingTab } from "@/components/sizing/CompleteSizingTab";
+import {
+  DatasheetPreviewModal,
+  type DatasheetPreviewTarget,
+} from "@/components/sizing/DatasheetPreviewModal";
 import { UtilitySearchCombobox } from "@/components/utilities/UtilitySearchCombobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -58,18 +65,21 @@ function ProjectDetailContent() {
   const justCreated = searchParams.get("created") === "1";
   const tabParam = searchParams.get("tab");
   const initialTab =
-    tabParam === "proposta"
-      ? "proposta"
-      : tabParam === "art"
-        ? "art"
-        : tabParam === "cad"
-          ? "cad"
-          : tabParam === "homologacao"
-            ? "homologacao"
-            : "tecnico";
+    tabParam === "dimensionamento"
+      ? "dimensionamento"
+      : tabParam === "proposta"
+        ? "proposta"
+        : tabParam === "art"
+          ? "art"
+          : tabParam === "cad"
+            ? "cad"
+            : tabParam === "homologacao"
+              ? "homologacao"
+              : "tecnico";
 
   const [project, setProject] = useState<Project | null>(null);
   const [activeTab, setActiveTab] = useState<string>(initialTab);
+  const [datasheetPreview, setDatasheetPreview] = useState<DatasheetPreviewTarget | null>(null);
   const [showDeliverySidebar, setShowDeliverySidebar] = useState<boolean>(true);
   const [checklistRefreshSignal, setChecklistRefreshSignal] = useState<number>(0);
   const [updatingUtility, setUpdatingUtility] = useState<boolean>(false);
@@ -209,6 +219,16 @@ function ProjectDetailContent() {
         {/* Ações do Projeto */}
         <div className="flex flex-wrap items-center gap-2">
           <Button
+            id="btn-quick-open-sizing"
+            type="button"
+            variant={activeTab === "dimensionamento" ? "navy" : "outline"}
+            size="sm"
+            onClick={() => setActiveTab("dimensionamento")}
+          >
+            <Sliders className="h-4 w-4 text-[#F59E0B]" />
+            Dimensionamento Completo
+          </Button>
+          <Button
             id="btn-quick-open-proposal"
             type="button"
             variant={activeTab === "proposta" ? "navy" : "default"}
@@ -310,7 +330,7 @@ function ProjectDetailContent() {
       {/* Layout Principal + Checklist Lateral de Entregas da Concessionária */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
         <div className={cn(showDeliverySidebar ? "xl:col-span-8 2xl:col-span-9" : "xl:col-span-12", "min-w-0")}>
-          {/* Abas do Projeto: Engenharia, Proposta Comercial, ART/TRT, Diagramas CAD & Homologação */}
+          {/* Abas do Projeto: Engenharia, Dimensionamento Completo, Proposta Comercial, ART/TRT, Diagramas CAD & Homologação */}
           <Tabs
             value={activeTab}
             onValueChange={(next) => {
@@ -323,6 +343,10 @@ function ProjectDetailContent() {
               <TabsTrigger id="tab-visao-tecnica" value="tecnico">
                 <Zap className="h-4 w-4" />
                 Engenharia &amp; Consumo
+              </TabsTrigger>
+              <TabsTrigger id="tab-dimensionamento-completo" value="dimensionamento">
+                <Sliders className="h-4 w-4" />
+                Dimensionamento Completo
               </TabsTrigger>
               <TabsTrigger id="tab-proposta-comercial" value="proposta">
                 <FileText className="h-4 w-4" />
@@ -408,41 +432,118 @@ function ProjectDetailContent() {
             <div className="lg:col-span-7 space-y-6">
               <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Zap className="h-4 w-4 text-[#F59E0B]" />
-                    Especificação de Engenharia (NBR 5410 / NBR 16690)
-                  </CardTitle>
-                  <CardDescription>
-                    Memória de cálculo determinística salva no projeto.
-                  </CardDescription>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <CardTitle className="flex items-center gap-2">
+                        <Zap className="h-4 w-4 text-[#F59E0B]" />
+                        Especificação de Engenharia (NBR 5410 / NBR 16690)
+                      </CardTitle>
+                      <CardDescription>
+                        Memória de cálculo determinística salva no projeto.
+                      </CardDescription>
+                    </div>
+                    <Button
+                      id="btn-goto-complete-sizing"
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setActiveTab("dimensionamento")}
+                      className="text-xs"
+                    >
+                      <Sliders className="h-3.5 w-3.5 text-[#F59E0B]" />
+                      Alterar Equipamentos
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  <div className="flex items-start gap-3 rounded-lg border border-[#E2E8F0] p-3.5">
-                    <Grid2x2 className="mt-0.5 h-5 w-5 text-[#0F172A] shrink-0" />
-                    <div>
-                      <p className="text-xs font-semibold text-[#64748B]">Arranjo de Módulos</p>
-                      <p className="text-sm font-bold text-[#0F172A]">
-                        {project.module_count} ×{" "}
-                        {sizing?.module_model || `Módulo ${project.module_power_wp} Wp`}
-                      </p>
-                      <p className="text-xs text-[#64748B]">
-                        Área útil estimada: {formatNumberBR(sizing?.estimated_roof_area_m2 ?? 0, 1)}{" "}
-                        m² · {sizing?.string_configuration}
-                      </p>
+                  <div className="flex items-start justify-between gap-3 rounded-lg border border-[#E2E8F0] p-3.5">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <Grid2x2 className="mt-0.5 h-5 w-5 text-[#0F172A] shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[#64748B]">Arranjo de Módulos</p>
+                        <p className="text-sm font-bold text-[#0F172A]">
+                          {project.module_count} ×{" "}
+                          {sizing?.module_model || `Módulo ${project.module_power_wp} Wp`}
+                        </p>
+                        <p className="text-xs text-[#64748B]">
+                          Área útil estimada: {formatNumberBR(sizing?.estimated_roof_area_m2 ?? 0, 1)}{" "}
+                          m² · {sizing?.string_configuration}
+                        </p>
+                      </div>
                     </div>
+                    {sizing?.module_datasheet_url && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0 h-8 text-xs"
+                        onClick={() =>
+                          setDatasheetPreview({
+                            title: sizing.module_model,
+                            brand: sizing.module_brand,
+                            powerLabel: `${sizing.module_power_wp} Wp`,
+                            category: "module",
+                            inmetroRegistry: sizing.module_inmetro_registry,
+                            datasheetUrl: sizing.module_datasheet_url,
+                            inmetroUrl: sizing.module_inmetro_url,
+                            sourceType: "official_pdf",
+                            specs: {
+                              voc_v: sizing.module_voc_v,
+                              vmpp_v: sizing.module_vmpp_v,
+                              isc_a: sizing.module_isc_a,
+                              efficiency_pct: sizing.module_efficiency_pct,
+                            },
+                          })
+                        }
+                      >
+                        <Eye className="h-3.5 w-3.5 text-[#F59E0B]" />
+                        Datasheet
+                      </Button>
+                    )}
                   </div>
 
-                  <div className="flex items-start gap-3 rounded-lg border border-[#E2E8F0] p-3.5">
-                    <Cpu className="mt-0.5 h-5 w-5 text-[#0F172A] shrink-0" />
-                    <div>
-                      <p className="text-xs font-semibold text-[#64748B]">Inversor Fotovoltaico</p>
-                      <p className="text-sm font-bold text-[#0F172A]">{project.inverter_model}</p>
-                      <p className="text-xs text-[#64748B]">
-                        {sizing?.inverter_phase} · FDI/Oversizing:{" "}
-                        {formatNumberBR(sizing?.fdi_percent ?? 0, 1)}% · HSP referência:{" "}
-                        {formatNumberBR(sizing?.hsp_kwh_m2_day ?? 0, 2)} kWh/m²·dia
-                      </p>
+                  <div className="flex items-start justify-between gap-3 rounded-lg border border-[#E2E8F0] p-3.5">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <Cpu className="mt-0.5 h-5 w-5 text-[#0F172A] shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[#64748B]">Inversor Fotovoltaico</p>
+                        <p className="text-sm font-bold text-[#0F172A]">{project.inverter_model}</p>
+                        <p className="text-xs text-[#64748B]">
+                          {sizing?.inverter_phase} · FDI/Oversizing:{" "}
+                          {formatNumberBR(sizing?.fdi_percent ?? 0, 1)}% · HSP referência:{" "}
+                          {formatNumberBR(sizing?.hsp_kwh_m2_day ?? 0, 2)} kWh/m²·dia
+                        </p>
+                      </div>
                     </div>
+                    {sizing?.inverter_datasheet_url && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0 h-8 text-xs"
+                        onClick={() =>
+                          setDatasheetPreview({
+                            title: sizing.inverter_model,
+                            brand: sizing.inverter_brand,
+                            powerLabel: `${formatNumberBR(sizing.inverter_unit_power_kw || sizing.inverter_power_kw, 1)} kW`,
+                            category: "inverter",
+                            inmetroRegistry: sizing.inverter_inmetro_registry,
+                            datasheetUrl: sizing.inverter_datasheet_url,
+                            inmetroUrl: sizing.inverter_inmetro_url,
+                            sourceType: "official_pdf",
+                            specs: {
+                              power_kw: sizing.inverter_unit_power_kw || sizing.inverter_power_kw,
+                              phase: sizing.inverter_phase,
+                              mppt_count: sizing.inverter_mppt_count,
+                              max_dc_voltage_v: sizing.inverter_max_dc_v,
+                            },
+                          })
+                        }
+                      >
+                        <Eye className="h-3.5 w-3.5 text-[#F59E0B]" />
+                        Datasheet
+                      </Button>
+                    )}
                   </div>
 
                   <div className="flex items-start gap-3 rounded-lg border border-[#E2E8F0] p-3.5">
@@ -734,7 +835,7 @@ function ProjectDetailContent() {
                         href="/politica-de-dados"
                         className="text-[11px] font-semibold text-[#64748B] hover:text-[#0F172A] underline underline-offset-2"
                       >
-                        Consultar Política de Dados →
+                        Consultar Política de Dados e Conformidade →
                       </Link>
                     </div>
                   </CardContent>
@@ -744,30 +845,42 @@ function ProjectDetailContent() {
           </div>
         </TabsContent>
 
+        <TabsContent value="dimensionamento">
+          <CompleteSizingTab
+            key={`${project.id}-${project.utility_company}-${project.connection_type}`}
+            project={project}
+            onProjectUpdated={(updated) => {
+              setProject(updated);
+              setChecklistRefreshSignal((n) => n + 1);
+            }}
+            onNavigateTab={(tab) => setActiveTab(tab)}
+          />
+        </TabsContent>
+
         <TabsContent value="proposta">
           <CommercialProposalTab
-            key={`${project.id}-${project.utility_company}`}
+            key={`${project.id}-${project.utility_company}-${project.updated_at}`}
             project={project}
           />
         </TabsContent>
 
         <TabsContent value="art">
           <ArtGeneratorTab
-            key={`${project.id}-${project.utility_company}`}
+            key={`${project.id}-${project.utility_company}-${project.updated_at}`}
             project={project}
           />
         </TabsContent>
 
         <TabsContent value="cad">
           <UnifilarCadTab
-            key={`${project.id}-${project.utility_company}`}
+            key={`${project.id}-${project.utility_company}-${project.updated_at}`}
             project={project}
           />
         </TabsContent>
 
             <TabsContent value="homologacao">
               <HomologationDossierTab
-                key={`${project.id}-${project.utility_company}`}
+                key={`${project.id}-${project.utility_company}-${project.updated_at}`}
                 project={project}
                 onConfigUpdated={() => setChecklistRefreshSignal((n) => n + 1)}
               />
@@ -787,6 +900,11 @@ function ProjectDetailContent() {
           </aside>
         )}
       </div>
+
+      <DatasheetPreviewModal
+        target={datasheetPreview}
+        onClose={() => setDatasheetPreview(null)}
+      />
     </div>
   );
 }

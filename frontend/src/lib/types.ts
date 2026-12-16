@@ -25,6 +25,18 @@ export const PROFESSIONAL_TITLES = [
 
 export const MODULE_POWER_OPTIONS = [550, 555, 585, 610] as const;
 
+export const ROOF_STRUCTURE_TYPES = [
+  "Telhado Cerâmico",
+  "Telhado Metálico / Trapezoidal",
+  "Telhado Fibrocimento",
+  "Laje (Triângulo Alumínio)",
+  "Solo / Usina",
+] as const;
+
+export type RoofStructureType = (typeof ROOF_STRUCTURE_TYPES)[number] | string;
+
+export type InverterTopologyType = "string" | "micro" | "hybrid";
+
 export type ProposalDesignTemplate =
   | "solar_tech"
   | "executive_clean"
@@ -109,6 +121,13 @@ export interface QuickSizingRequest {
   module_power_wp: number;
   performance_ratio?: number;
   cable_distance_m?: number;
+  module_doc_id?: string | null;
+  inverter_doc_id?: string | null;
+  module_count_override?: number | null;
+  inverter_quantity?: number | null;
+  dc_cable_distance_m?: number;
+  min_ambient_temp_c?: number;
+  structure_type?: RoofStructureType;
 }
 
 export interface QuickSizingResponse {
@@ -123,18 +142,50 @@ export interface QuickSizingResponse {
   system_power_kwp: number;
   module_power_wp: number;
   module_model: string;
+  module_brand?: string;
+  module_technology?: string;
   module_count: number;
   estimated_roof_area_m2: number;
   estimated_monthly_generation_kwh: number;
   estimated_annual_generation_kwh: number;
   energy_offset_percent: number;
+  selected_module_doc_id?: string | null;
+  module_voc_v?: number;
+  module_vmpp_v?: number;
+  module_isc_a?: number;
+  module_imp_a?: number;
+  module_beta_voc?: number;
+  module_efficiency_pct?: number;
+  module_inmetro_registry?: string;
+  module_datasheet_url?: string | null;
+  module_inmetro_url?: string | null;
+  selected_inverter_doc_id?: string | null;
   inverter_model: string;
   inverter_brand: string;
+  inverter_type?: InverterTopologyType | string;
+  inverter_quantity?: number;
+  inverter_unit_power_kw?: number;
   inverter_power_kw: number;
   inverter_phase: string;
   inverter_mppt_count: number;
+  inverter_max_dc_v?: number;
+  inverter_mppt_range_v?: string;
+  inverter_max_input_current_a?: number;
+  inverter_inmetro_registry?: string;
+  inverter_datasheet_url?: string | null;
+  inverter_inmetro_url?: string | null;
   fdi_percent: number;
+  fdi_status?: "ok" | "warning" | "error";
   string_configuration: string;
+  voc_max_corrected_v?: number;
+  voc_within_limit?: boolean;
+  mppt_current_compatible?: boolean;
+  phase_compatible?: boolean;
+  dc_voltage_drop_percent?: number;
+  dc_cable_distance_m?: number;
+  ac_cable_distance_m?: number;
+  min_ambient_temp_c?: number;
+  structure_type?: string;
   nominal_ac_current_a: number;
   design_ac_current_a: number;
   breaker_rating_a: number;
@@ -222,6 +273,7 @@ export interface Project {
   estimated_monthly_savings_brl: number;
   estimated_annual_savings_brl: number;
   sizing_details: QuickSizingResponse;
+  homologation_config?: Record<string, unknown>;
   notes: string | null;
   attachments: ProjectAttachment[];
   created_at: string;
@@ -239,8 +291,41 @@ export interface ProjectCreateInput {
   tariff_brl_kwh: number;
   consumption_history: MonthlyConsumptionItem[];
   module_power_wp: number;
+  module_doc_id?: string | null;
+  inverter_doc_id?: string | null;
+  module_count_override?: number | null;
+  inverter_quantity?: number | null;
+  performance_ratio?: number;
+  cable_distance_m?: number;
+  dc_cable_distance_m?: number;
+  min_ambient_temp_c?: number;
+  structure_type?: RoofStructureType;
   notes?: string;
   attachments: UploadedFileRef[];
+}
+
+export interface ProjectUpdateInput {
+  client_name?: string;
+  client_document?: string;
+  client_phone?: string;
+  client_email?: string;
+  installation_address?: string;
+  utility_company?: UtilityCompany;
+  connection_type?: ConnectionType;
+  tariff_brl_kwh?: number;
+  consumption_history?: MonthlyConsumptionItem[];
+  module_power_wp?: number;
+  module_doc_id?: string | null;
+  inverter_doc_id?: string | null;
+  module_count_override?: number | null;
+  inverter_quantity?: number | null;
+  performance_ratio?: number;
+  cable_distance_m?: number;
+  dc_cable_distance_m?: number;
+  min_ambient_temp_c?: number;
+  structure_type?: RoofStructureType;
+  status?: string;
+  notes?: string;
 }
 
 export interface DashboardSummary {
@@ -576,8 +661,40 @@ export interface HomologationConfigInput {
   inverter_doc_id?: string | null;
 }
 
+export interface EquipmentSpecs {
+  // Campos de módulo FV
+  power_wp?: number;
+  technology?: string;
+  bifacial?: boolean;
+  voc_v?: number;
+  vmpp_v?: number;
+  isc_a?: number;
+  imp_a?: number;
+  efficiency_pct?: number;
+  area_m2?: number;
+  beta_voc?: number;
+  warranty_product_years?: number;
+  warranty_linear_years?: number;
+  // Campos de inversor / microinversor / híbrido
+  power_kw?: number;
+  inverter_type?: InverterTopologyType | string;
+  phase?: string;
+  voltage_v?: number;
+  mppt_count?: number;
+  strings_per_mppt?: number;
+  max_dc_voltage_v?: number;
+  mppt_min_v?: number;
+  mppt_max_v?: number;
+  max_dc_kwp?: number;
+  max_input_current_a?: number;
+  ip_rating?: string;
+  warranty_years?: number;
+  [key: string]: unknown;
+}
+
 export interface EquipmentDocument {
   id: string;
+  integrador_id?: string | null;
   category: EquipmentCategory;
   brand: string;
   model_name: string;
@@ -587,7 +704,41 @@ export interface EquipmentDocument {
   datasheet_url: string | null;
   inmetro_filename: string | null;
   inmetro_url: string | null;
+  specs_json?: EquipmentSpecs;
+  suppliers_json?: string[];
+  is_popular?: boolean;
+  popularity_rank?: number;
+  datasheet_source_type?: "official_pdf" | "reference" | "custom_upload" | string;
+  official_source_url?: string | null;
   created_at: string;
+}
+
+export interface SupplierInfo {
+  id: string;
+  name: string;
+  segment: string;
+  top_brands: string[];
+  website: string;
+}
+
+export interface EquipmentSyncResponse {
+  total_synced: number;
+  total_modules: number;
+  total_inverters: number;
+  official_datasheets_count: number;
+  newly_added: number;
+  updated: number;
+  suppliers_count: number;
+  suppliers: SupplierInfo[];
+}
+
+export interface EquipmentLibraryQuery {
+  category?: EquipmentCategory;
+  search?: string;
+  brand?: string;
+  supplier?: string;
+  inverter_type?: InverterTopologyType | string;
+  popular_only?: boolean;
 }
 
 export interface ComplianceCheckItem {
@@ -695,6 +846,7 @@ export interface AuthUserInfo {
   nome_empresa: string;
   cnpj: string;
   plano: string;
+  profile_complete: boolean;
 }
 
 export interface AuthSessionResponse {

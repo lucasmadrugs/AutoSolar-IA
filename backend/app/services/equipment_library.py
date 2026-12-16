@@ -2,89 +2,62 @@ from __future__ import annotations
 
 import io
 import re
+import textwrap
 import uuid
 from pathlib import Path
+from typing import Any
 
 from fastapi import HTTPException, UploadFile
 from pypdf import PdfReader, PdfWriter
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.equipment_document import EquipmentDocument
 from app.models.project import Project
-
-# Catálogo inicial pré-populado para vinculação imediata aos equipamentos padrão do AutoSolar IA
-DEFAULT_EQUIPMENT_SEEDS: list[dict[str, str]] = [
-    {
-        "category": "module",
-        "brand": "Jinko",
-        "model_name": "Jinko Tiger Neo N-Type 555W TOPCon",
-        "power_label": "555 Wp",
-        "inmetro_registry": "005482/2023 — Portaria INMETRO 140/2022",
-        "specs": "Potência STC: 555 Wp | Voc: 50,10 V | Vmpp: 42,10 V | Isc: 13,98 A | Impp: 13,19 A | Eficiência: 21,5% | Coef. Voc: -0,25%/°C",
-    },
-    {
-        "category": "module",
-        "brand": "Canadian Solar",
-        "model_name": "Canadian Solar HiKu6 550W Mono PERC",
-        "power_label": "550 Wp",
-        "inmetro_registry": "004917/2023 — Portaria INMETRO 140/2022",
-        "specs": "Potência STC: 550 Wp | Voc: 49,60 V | Vmpp: 41,70 V | Isc: 14,00 A | Impp: 13,20 A | Eficiência: 21,3% | Coef. Voc: -0,26%/°C",
-    },
-    {
-        "category": "module",
-        "brand": "Trina",
-        "model_name": "Trina Vertex N 585W N-Type Bifacial",
-        "power_label": "585 Wp",
-        "inmetro_registry": "006219/2024 — Portaria INMETRO 140/2022",
-        "specs": "Potência STC: 585 Wp | Voc: 47,80 V | Vmpp: 39,90 V | Isc: 15,62 A | Impp: 14,66 A | Eficiência: 21,7% | Coef. Voc: -0,24%/°C",
-    },
-    {
-        "category": "module",
-        "brand": "LONGi",
-        "model_name": "LONGi Hi-MO 7 610W N-Type Bifacial",
-        "power_label": "610 Wp",
-        "inmetro_registry": "007104/2024 — Portaria INMETRO 140/2022",
-        "specs": "Potência STC: 610 Wp | Voc: 52,30 V | Vmpp: 44,00 V | Isc: 14,65 A | Impp: 13,86 A | Eficiência: 22,6% | Coef. Voc: -0,23%/°C",
-    },
-    {
-        "category": "inverter",
-        "brand": "Growatt",
-        "model_name": "Growatt MIN 5000TL-X (5,0 kW)",
-        "power_label": "5,0 kW",
-        "inmetro_registry": "003814/2023 — Portaria INMETRO 140/2022",
-        "specs": "Potência Nominal CA: 5,0 kW | Tensão CA: 220V Mono/Bi | Máx. Tensão CC: 550V | 2 MPPTs | Anti-ilhamento NBR IEC 62116 | IP65",
-    },
-    {
-        "category": "inverter",
-        "brand": "Deye",
-        "model_name": "Deye SUN-10K-G04-LV (10,0 kW)",
-        "power_label": "10,0 kW",
-        "inmetro_registry": "006891/2024 — Portaria INMETRO 140/2022",
-        "specs": "Potência Nominal CA: 10,0 kW | Tensão CA: 220V Trifásico LV | Máx. Tensão CC: 800V | 2 MPPTs | Anti-ilhamento NBR IEC 62116 | IP65",
-    },
-    {
-        "category": "inverter",
-        "brand": "Sungrow",
-        "model_name": "Sungrow SG15RT-LV (15,0 kW)",
-        "power_label": "15,0 kW",
-        "inmetro_registry": "005940/2023 — Portaria INMETRO 140/2022",
-        "specs": "Potência Nominal CA: 15,0 kW | Tensão CA: 220/380V Trifásico | Máx. Tensão CC: 1100V | 2 MPPTs | Anti-ilhamento NBR IEC 62116 | IP65",
-    },
-]
+from app.services.equipment_catalog import (
+    ALL_SYNCED_EQUIPMENT,
+    MAJOR_BRAZILIAN_SUPPLIERS,
+)
 
 
 def _slugify(value: str) -> str:
     clean = re.sub(r"[^a-zA-Z0-9]+", "_", value).strip("_").lower()
-    return clean[:48] or "equipamento"
+    return clean[:56] or "equipamento"
+
+
+def _format_specs_summary(item: dict[str, Any]) -> list[str]:
+    specs = item.get("specs") or {}
+    if item["category"] == "module":
+        return [
+            f"Potência Máxima (Pmax STC): {specs.get('power_wp', '-')} Wp | Eficiência: {specs.get('efficiency_pct', '-')}%",
+            f"Voc: {specs.get('voc', '-')} V | Vmpp: {specs.get('vmpp', '-')} V | Isc: {specs.get('isc', '-')} A | Impp: {specs.get('imp', '-')} A",
+            f"Coeficiente Térmico Voc (β): {specs.get('beta_voc', -0.25)} %/°C | Tensão Máx. Sistema: {specs.get('max_system_voltage_v', 1500)} V CC",
+            f"Tecnologia: {specs.get('technology', 'Monocristalino')} | Células: {specs.get('cells', '144')}",
+            f"Dimensões: {specs.get('dimensions_mm', '2278 × 1134 × 30 mm')} | Área: {specs.get('area_m2', 2.58)} m² | Peso: {specs.get('weight_kg', 29.0)} kg",
+            f"Garantia: {specs.get('warranty_product_years', 12)} anos produto / {specs.get('warranty_performance_years', 25)} anos geração linear",
+        ]
+    inv_type_map = {
+        "string": "Inversor String On-Grid",
+        "micro": "Microinversor MLPE",
+        "hybrid": "Inversor Híbrido (On-Grid + Baterias)",
+    }
+    inv_type = inv_type_map.get(str(specs.get("inverter_type", "string")), "Inversor On-Grid")
+    return [
+        f"Tipo: {inv_type} | Potência Nominal CA: {specs.get('power_kw', '-')} kW | Eficiência Máx.: {specs.get('efficiency_pct', 98.0)}%",
+        f"Conexão CA: {specs.get('phase', 'Monofásico/Bifásico 220V')} | Tensão Nominal CA: {specs.get('voltage_v', 220)} V",
+        f"Rastreadores MPPT: {specs.get('mppt_count', 2)} MPPT(s) | Strings/MPPT: {specs.get('strings_per_mppt', 1)}",
+        f"Tensão Máx. Entrada CC: {specs.get('max_dc_voltage_v', 600)} V | Faixa MPPT: {specs.get('mppt_min_v', 80)}–{specs.get('mppt_max_v', 550)} V",
+        f"Potência Máx. Fotovoltaica (CC): {specs.get('max_dc_kwp', '-')} kWp | Corrente Máx. por MPPT: {specs.get('max_input_current_a', 16.0)} A",
+        f"Grau de Proteção: {specs.get('ip_rating', 'IP65')} | Garantia Padrão: {specs.get('warranty_years', 10)} anos",
+    ]
 
 
 def _generate_reference_pdf(title: str, subtitle: str, lines: list[str]) -> bytes:
-    """Gera um PDF técnico limpo de referência para equipamentos pré-cadastrados."""
+    """Gera um PDF técnico limpo de referência para equipamentos ou registros INMETRO."""
     buf = io.BytesIO()
     pdf = canvas.Canvas(buf, pagesize=A4)
     w, h = A4
@@ -96,17 +69,19 @@ def _generate_reference_pdf(title: str, subtitle: str, lines: list[str]) -> byte
     pdf.rect(0, h - 92, w, 4, stroke=0, fill=1)
 
     pdf.setFillColor(colors.white)
-    pdf.setFont("Helvetica-Bold", 15)
-    pdf.drawString(42, h - 42, title)
-    pdf.setFont("Helvetica", 10)
+    pdf.setFont("Helvetica-Bold", 14)
+    pdf.drawString(42, h - 42, title[:78])
+    pdf.setFont("Helvetica", 9.5)
     pdf.setFillColor(colors.HexColor("#CBD5E1"))
-    pdf.drawString(42, h - 64, subtitle)
+    pdf.drawString(42, h - 64, subtitle[:96])
 
     pdf.setFillColor(colors.HexColor("#0F172A"))
-    y = h - 130
-    import textwrap
+    y = h - 126
 
     for ln in lines:
+        if y < 68:
+            pdf.showPage()
+            y = h - 56
         if ln.startswith("##"):
             y -= 8
             pdf.setFont("Helvetica-Bold", 11)
@@ -114,89 +89,190 @@ def _generate_reference_pdf(title: str, subtitle: str, lines: list[str]) -> byte
             pdf.drawString(42, y, ln.removeprefix("##").strip())
             pdf.setStrokeColor(colors.HexColor("#E2E8F0"))
             pdf.line(42, y - 5, w - 42, y - 5)
-            y -= 22
+            y -= 20
         else:
             pdf.setFont("Helvetica", 9.5)
             pdf.setFillColor(colors.HexColor("#334155"))
             for wrapped in textwrap.wrap(ln, width=88) or [""]:
                 pdf.drawString(48, y, wrapped)
-                y -= 16
+                y -= 15
 
     pdf.setFont("Helvetica", 8)
     pdf.setFillColor(colors.HexColor("#64748B"))
     pdf.drawString(
         42,
         36,
-        "AutoSolar IA — Repositório Local de Equipamentos (/backend/assets/equipamentos). Substitua pelo PDF original do fabricante quando desejar.",
+        "AutoSolar IA — Biblioteca Sincronizada de Equipamentos e Registros INMETRO (Portaria 140/2022).",
     )
     pdf.showPage()
     pdf.save()
     return buf.getvalue()
 
 
-def ensure_default_equipment_library(db: Session) -> None:
-    """Popula inicialmente a biblioteca em /backend/assets/equipamentos se ainda estiver vazia."""
-    existing = db.execute(select(EquipmentDocument.id).limit(1)).scalar_one_or_none()
-    if existing is not None:
-        return
-
+def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
+    """
+    Sincroniza de forma idempotente a biblioteca global com os equipamentos mais usados
+    dos grandes fornecedores solares do Brasil, vinculando datasheets PDF oficiais
+    baixados em /backend/assets/equipamentos e registros INMETRO.
+    """
     base_dir = settings.equipment_assets_path
-    for item in DEFAULT_EQUIPMENT_SEEDS:
-        slug = _slugify(f"{item['category']}_{item['model_name']}")
-        ds_file = f"datasheet_{slug}.pdf"
+    base_dir.mkdir(parents=True, exist_ok=True)
+
+    existing_globals = (
+        db.execute(select(EquipmentDocument).where(EquipmentDocument.integrador_id.is_(None)))
+        .scalars()
+        .all()
+    )
+    existing_by_key: dict[tuple[str, str], EquipmentDocument] = {
+        (doc.category, doc.model_name.strip().lower()): doc for doc in existing_globals
+    }
+
+    newly_added = 0
+    updated = 0
+    official_datasheets_count = 0
+
+    for item in ALL_SYNCED_EQUIPMENT:
+        category = item["category"]
+        brand = item["brand"]
+        model_name = item["model_name"]
+        power_label = item["power_label"]
+        inmetro_registry = item["inmetro_registry"]
+        specs = dict(item.get("specs") or {})
+        suppliers = list(item.get("suppliers") or [])
+        is_popular = bool(item.get("is_popular", False))
+        popularity_rank = int(item.get("popularity_rank", 999))
+        official_source_url = item.get("official_source_url")
+
+        slug = _slugify(f"{category}_{model_name}")
+        official_file = item.get("official_datasheet_file")
+
+        # Prioriza PDF oficial do fabricante presente no repositório; gera ficha técnica completa como fallback
+        if official_file and (base_dir / official_file).is_file():
+            ds_file = official_file
+            ds_source_type = "official_pdf"
+            official_datasheets_count += 1
+        else:
+            ds_file = f"datasheet_{slug}.pdf"
+            ds_source_type = "reference"
+            ds_path = base_dir / ds_file
+            if not ds_path.exists():
+                ds_bytes = _generate_reference_pdf(
+                    title=f"DATASHEET TÉCNICO — {model_name}",
+                    subtitle=f"Fabricante: {brand} · Potência: {power_label}",
+                    lines=[
+                        "## Especificações Elétricas e Mecânicas",
+                        *_format_specs_summary(item),
+                        "## Principais Distribuidores no Brasil",
+                        ", ".join(suppliers) if suppliers else "Rede Nacional de Distribuidores Solares",
+                        "## Conformidade Normativa (Brasil)",
+                        f"Registro INMETRO: {inmetro_registry}",
+                        "Ensaios e certificação conforme ABNT NBR 16149, NBR 16150, NBR IEC 62116 e NBR 16690.",
+                        *(
+                            [f"Referência oficial do fabricante: {official_source_url}"]
+                            if official_source_url
+                            else []
+                        ),
+                    ],
+                )
+                ds_path.write_bytes(ds_bytes)
+
         inm_file = f"inmetro_{slug}.pdf"
-
-        ds_path = base_dir / ds_file
         inm_path = base_dir / inm_file
-
-        if not ds_path.exists():
-            ds_bytes = _generate_reference_pdf(
-                title=f"DATASHEET TÉCNICO — {item['model_name']}",
-                subtitle=f"Fabricante: {item['brand']} · Potência: {item['power_label']}",
-                lines=[
-                    "## Especificações Elétricas Principais",
-                    item["specs"],
-                    "## Conformidade Normativa (Brasil)",
-                    f"Registro INMETRO: {item['inmetro_registry']}",
-                    "Ensaios e certificação conforme ABNT NBR 16149, NBR 16150, NBR IEC 62116 e NBR 16690.",
-                    "## Garantia Padrão de Mercado",
-                    "Módulos: 12 anos produto / 25 anos geração linear | Inversores: 10 anos contra defeitos de fabricação.",
-                ],
-            )
-            ds_path.write_bytes(ds_bytes)
-
         if not inm_path.exists():
             inm_bytes = _generate_reference_pdf(
-                title=f"REGISTRO DE CONFORMIDADE INMETRO — {item['brand'].upper()}",
-                subtitle=f"Portaria INMETRO nº 140/2022 · {item['inmetro_registry']}",
+                title=f"REGISTRO DE CONFORMIDADE INMETRO — {brand.upper()}",
+                subtitle=f"Portaria INMETRO nº 140/2022 · {inmetro_registry}",
                 lines=[
                     "## Identificação do Equipamento Homologado",
-                    f"Categoria: {'Módulo Fotovoltaico' if item['category'] == 'module' else 'Inversor Interativo On-Grid'}",
-                    f"Fabricante / Marca: {item['brand']}",
-                    f"Modelo Registrado: {item['model_name']}",
-                    f"Potência Nominal: {item['power_label']}",
-                    f"Nº Registro INMETRO: {item['inmetro_registry']}",
+                    f"Categoria: {'Módulo Fotovoltaico' if category == 'module' else 'Inversor / Microinversor Fotovoltaico'}",
+                    f"Fabricante / Marca: {brand}",
+                    f"Modelo Registrado: {model_name}",
+                    f"Potência Nominal: {power_label}",
+                    f"Nº Registro INMETRO: {inmetro_registry}",
+                    "## Resumo Técnico Vinculado",
+                    *_format_specs_summary(item),
                     "## Declaração de Regularidade",
                     "Equipamento constante na tabela ativa do Programa Brasileiro de Etiquetagem (PBE Fotovoltaico / INMETRO).",
-                    "Atende aos critérios de segurança elétrica e proteção anti-ilhamento exigidos pelas distribuidoras brasileiras (REN 1.000/2021).",
+                    "Atende aos critérios de segurança elétrica e proteção anti-ilhamento exigidos pelas distribuidoras brasileiras (ANEEL REN 1.000/2021).",
                 ],
             )
             inm_path.write_bytes(inm_bytes)
 
-        db.add(
-            EquipmentDocument(
-                category=item["category"],
-                brand=item["brand"],
-                model_name=item["model_name"],
-                power_label=item["power_label"],
-                inmetro_registry=item["inmetro_registry"],
+        key = (category, model_name.strip().lower())
+        doc = existing_by_key.get(key)
+        if doc is None:
+            doc = EquipmentDocument(
+                integrador_id=None,
+                category=category,
+                brand=brand,
+                model_name=model_name,
+                power_label=power_label,
+                inmetro_registry=inmetro_registry,
                 datasheet_filename=ds_file,
                 datasheet_url=f"/equipment-assets/{ds_file}",
                 inmetro_filename=inm_file,
                 inmetro_url=f"/equipment-assets/{inm_file}",
+                specs_json=specs,
+                suppliers_json=suppliers,
+                is_popular=is_popular,
+                popularity_rank=popularity_rank,
+                datasheet_source_type=ds_source_type,
+                official_source_url=official_source_url,
             )
-        )
+            db.add(doc)
+            existing_by_key[key] = doc
+            newly_added += 1
+        else:
+            doc.brand = brand
+            doc.power_label = power_label
+            doc.inmetro_registry = inmetro_registry
+            doc.datasheet_filename = ds_file
+            doc.datasheet_url = f"/equipment-assets/{ds_file}"
+            doc.inmetro_filename = inm_file
+            doc.inmetro_url = f"/equipment-assets/{inm_file}"
+            doc.specs_json = specs
+            doc.suppliers_json = suppliers
+            doc.is_popular = is_popular
+            doc.popularity_rank = popularity_rank
+            doc.datasheet_source_type = ds_source_type
+            doc.official_source_url = official_source_url
+            updated += 1
+
+    # Remove registros globais legados sem especificações técnicas substituídos pelo catálogo sincronizado
+    synced_keys = {(item["category"], item["model_name"].strip().lower()) for item in ALL_SYNCED_EQUIPMENT}
+    for key, doc in existing_by_key.items():
+        if key not in synced_keys and not (doc.specs_json or {}):
+            db.delete(doc)
+
     db.commit()
+
+    total_modules = sum(1 for x in ALL_SYNCED_EQUIPMENT if x["category"] == "module")
+    total_inverters = sum(1 for x in ALL_SYNCED_EQUIPMENT if x["category"] == "inverter")
+
+    return {
+        "total_synced": len(ALL_SYNCED_EQUIPMENT),
+        "total_modules": total_modules,
+        "total_inverters": total_inverters,
+        "official_datasheets_count": official_datasheets_count,
+        "newly_added": newly_added,
+        "updated": updated,
+        "suppliers_count": len(MAJOR_BRAZILIAN_SUPPLIERS),
+        "suppliers": MAJOR_BRAZILIAN_SUPPLIERS,
+    }
+
+
+def ensure_default_equipment_library(db: Session) -> None:
+    """Garante que a biblioteca global sincronizada com grandes fornecedores esteja populada e atualizada."""
+    existing_globals = (
+        db.execute(select(EquipmentDocument).where(EquipmentDocument.integrador_id.is_(None)))
+        .scalars()
+        .all()
+    )
+    needs_sync = len(existing_globals) < len(ALL_SYNCED_EQUIPMENT) or any(
+        not doc.specs_json for doc in existing_globals
+    )
+    if needs_sync:
+        sync_suppliers_equipment_library(db)
 
 
 async def save_equipment_pdf(
@@ -254,31 +330,66 @@ def _read_equipment_asset_bytes(asset_url: str | None) -> bytes | None:
     return read_private_file_bytes(asset_url)
 
 
+def get_accessible_equipment_doc(
+    db: Session,
+    doc_id: str | None,
+    *,
+    category: str | None = None,
+    integrador_id: str | None = None,
+) -> EquipmentDocument | None:
+    """Retorna um equipamento da biblioteca global ou do integrador autenticado."""
+    if not doc_id:
+        return None
+    ensure_default_equipment_library(db)
+    stmt = select(EquipmentDocument).where(EquipmentDocument.id == doc_id)
+    if integrador_id:
+        stmt = stmt.where(
+            or_(
+                EquipmentDocument.integrador_id.is_(None),
+                EquipmentDocument.integrador_id == integrador_id,
+            )
+        )
+    else:
+        stmt = stmt.where(EquipmentDocument.integrador_id.is_(None))
+    if category:
+        stmt = stmt.where(EquipmentDocument.category == category)
+    return db.execute(stmt).scalar_one_or_none()
+
+
 def match_project_equipment_docs(
     db: Session,
     project: Project,
     module_doc_id: str | None = None,
     inverter_doc_id: str | None = None,
 ) -> tuple[EquipmentDocument | None, EquipmentDocument | None]:
-    """Vincula automaticamente Datasheet e INMETRO respeitando o isolamento multi-tenant do integrador."""
+    """Vincula automaticamente Datasheet e INMETRO priorizando a seleção do Dimensionamento Completo."""
     ensure_default_equipment_library(db)
-    from sqlalchemy import or_
 
-    stmt = select(EquipmentDocument).where(
-        or_(
-            EquipmentDocument.integrador_id.is_(None),
-            EquipmentDocument.integrador_id == project.integrador_id,
+    stmt = (
+        select(EquipmentDocument)
+        .where(
+            or_(
+                EquipmentDocument.integrador_id.is_(None),
+                EquipmentDocument.integrador_id == project.integrador_id,
+            )
         )
+        .order_by(EquipmentDocument.popularity_rank.asc())
     )
     all_docs = db.execute(stmt).scalars().all()
     modules = [d for d in all_docs if d.category == "module"]
     inverters = [d for d in all_docs if d.category == "inverter"]
 
     sizing = project.sizing_details or {}
+    hom_cfg = project.homologation_config or {}
+    effective_mod_id = module_doc_id or hom_cfg.get("module_doc_id") or sizing.get("selected_module_doc_id")
+    effective_inv_id = inverter_doc_id or hom_cfg.get("inverter_doc_id") or sizing.get("selected_inverter_doc_id")
+
     mod_model = str(sizing.get("module_model") or f"{project.module_power_wp}").lower()
     inv_model = (project.inverter_model or "").lower()
+    # Remove prefixos como "2x " para fazer match com o equipamento unitário na biblioteca
+    inv_model_clean = re.sub(r"^\d+\s*x\s+", "", inv_model).strip()
 
-    matched_mod = next((d for d in modules if module_doc_id and d.id == module_doc_id), None)
+    matched_mod = next((d for d in modules if effective_mod_id and d.id == effective_mod_id), None)
     if matched_mod is None:
         matched_mod = next(
             (d for d in modules if d.model_name.lower() in mod_model or mod_model in d.model_name.lower()),
@@ -290,14 +401,18 @@ def match_project_equipment_docs(
     if matched_mod is None and modules:
         matched_mod = modules[0]
 
-    matched_inv = next((d for d in inverters if inverter_doc_id and d.id == inverter_doc_id), None)
+    matched_inv = next((d for d in inverters if effective_inv_id and d.id == effective_inv_id), None)
     if matched_inv is None:
         matched_inv = next(
-            (d for d in inverters if d.model_name.lower() in inv_model or inv_model in d.model_name.lower()),
+            (
+                d
+                for d in inverters
+                if d.model_name.lower() in inv_model_clean or inv_model_clean in d.model_name.lower()
+            ),
             None,
         )
     if matched_inv is None:
-        matched_inv = next((d for d in inverters if d.brand.lower() in inv_model), None)
+        matched_inv = next((d for d in inverters if d.brand.lower() in inv_model_clean), None)
     if matched_inv is None and inverters:
         matched_inv = inverters[0]
 
@@ -309,7 +424,7 @@ def build_datasheets_and_inmetro_bundle_pdf(
     module_doc: EquipmentDocument | None,
     inverter_doc: EquipmentDocument | None,
 ) -> bytes:
-    """Gera o arquivo 05_Datasheets_e_Inmetro.pdf mesclando folha de rosto + PDFs reais da biblioteca."""
+    """Gera o arquivo 05_Datasheets_e_Inmetro.pdf mesclando folha de rosto + PDFs oficiais da biblioteca."""
     writer = PdfWriter()
 
     cover_lines = [
@@ -317,21 +432,23 @@ def build_datasheets_and_inmetro_bundle_pdf(
         f"Concessionária: {project.utility_company} · Potência: {project.system_power_kwp:.2f} kWp / {project.inverter_power_kw:.2f} kW",
         "## 1. Módulo Fotovoltaico Vinculado",
         f"Modelo: {module_doc.model_name if module_doc else 'Não vinculado na biblioteca'}",
+        f"Fabricante: {module_doc.brand if module_doc else '-'} · Potência: {module_doc.power_label if module_doc else '-'}",
         f"Registro INMETRO: {module_doc.inmetro_registry if module_doc else 'Pendente'}",
         *(
             [
-                f"Arquivo Datasheet: {module_doc.datasheet_filename or '-'}",
+                f"Arquivo Datasheet: {module_doc.datasheet_filename or '-'} ({'PDF Oficial do Fabricante' if module_doc.datasheet_source_type == 'official_pdf' else 'Ficha Técnica'})",
                 f"Arquivo INMETRO: {module_doc.inmetro_filename or '-'}",
             ]
             if module_doc
             else ["Cadastre o PDF na Biblioteca de Equipamentos."]
         ),
-        "## 2. Inversor Interativo On-Grid Vinculado",
+        "## 2. Inversor / Microinversor Vinculado",
         f"Modelo: {inverter_doc.model_name if inverter_doc else project.inverter_model}",
+        f"Fabricante: {inverter_doc.brand if inverter_doc else '-'} · Potência: {inverter_doc.power_label if inverter_doc else '-'}",
         f"Registro INMETRO: {inverter_doc.inmetro_registry if inverter_doc else 'Pendente'}",
         *(
             [
-                f"Arquivo Datasheet: {inverter_doc.datasheet_filename or '-'}",
+                f"Arquivo Datasheet: {inverter_doc.datasheet_filename or '-'} ({'PDF Oficial do Fabricante' if inverter_doc.datasheet_source_type == 'official_pdf' else 'Ficha Técnica'})",
                 f"Arquivo INMETRO: {inverter_doc.inmetro_filename or '-'}",
             ]
             if inverter_doc
@@ -340,7 +457,7 @@ def build_datasheets_and_inmetro_bundle_pdf(
     ]
     cover_bytes = _generate_reference_pdf(
         title="ANEXO TÉCNICO — DATASHEETS E REGISTROS INMETRO",
-        subtitle="Portaria INMETRO nº 140/2022 · Documentação de Equipamentos Homologados",
+        subtitle="Portaria INMETRO nº 140/2022 · Documentação Oficial dos Equipamentos Selecionados",
         lines=cover_lines,
     )
     for page in PdfReader(io.BytesIO(cover_bytes)).pages:

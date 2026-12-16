@@ -60,32 +60,64 @@ _MODULE_STC_CAD: dict[int, tuple[float, float, float]] = {
 
 
 def _compute_strings(project: Project) -> list[UnifilarStringDetail]:
-    """Divide os módulos deterministicamente em strings por MPPT respeitando limites CC (NBR 16690)."""
+    """Divide os módulos deterministicamente em strings por MPPT respeitando limites CC reais (NBR 16690)."""
     sizing = project.sizing_details or {}
     mppt_count = max(1, int(sizing.get("inverter_mppt_count") or 2))
     is_three_phase = "Trifásico" in str(sizing.get("inverter_phase") or project.connection_type)
-    # Limites seguros para Voc_max corrigido a 5°C <= 1000V (trifásico) ou <= 600V (mono/bifásico), inclusive 610W
-    max_per_string = 17 if is_three_phase else 10
+    inv_type = str(sizing.get("inverter_type") or "string")
+    max_dc_v = int(sizing.get("inverter_max_dc_v") or (1000 if is_three_phase else 600))
+    dc_mm2 = project.dc_cable_section_mm2 or 6.0
 
-    total_modules = max(2, int(project.module_count or 10))
-    strings_count = max(1, math.ceil(total_modules / max_per_string))
-    if strings_count < mppt_count and total_modules >= mppt_count * 4:
-        strings_count = mppt_count
-
-    base = total_modules // strings_count
-    rem = total_modules % strings_count
-
-    if project.module_power_wp in _MODULE_STC_CAD:
+    if sizing.get("module_vmpp_v") and sizing.get("module_voc_v") and sizing.get("module_imp_a"):
+        vmpp_mod = float(sizing["module_vmpp_v"])
+        voc_mod = float(sizing["module_voc_v"])
+        imp_mod = float(sizing["module_imp_a"])
+    elif project.module_power_wp in _MODULE_STC_CAD:
         vmpp_mod, voc_mod, imp_mod = _MODULE_STC_CAD[project.module_power_wp]
     else:
         vmpp_mod = 42.0
         voc_mod = 50.0
         imp_mod = round(project.module_power_wp / vmpp_mod, 2)
 
-    dc_mm2 = project.dc_cable_section_mm2 or 6.0
+    total_modules = max(1, int(project.module_count or 10))
+
+    if inv_type == "micro":
+        # Topologia MLPE: 1 módulo por canal MPPT (ou 2 em série para DS3D >=100V)
+        mods_per_channel = 2 if max_dc_v >= 100 and total_modules >= 2 else 1
+        channels = max(1, math.ceil(total_modules / mods_per_channel))
+        base = total_modules // channels
+        rem = total_modules % channels
+        details: list[UnifilarStringDetail] = []
+        for idx in range(channels):
+            mods = base + (1 if idx < rem else 0)
+            details.append(
+                UnifilarStringDetail(
+                    string_index=idx + 1,
+                    mppt_index=(idx % mppt_count) + 1,
+                    modules_in_series=mods,
+                    estimated_vmpp_v=round(mods * vmpp_mod, 1),
+                    estimated_voc_v=round(mods * voc_mod, 1),
+                    estimated_imp_a=imp_mod,
+                    dc_cable_spec=f"MC4 Solar {dc_mm2:g}mm² (MLPE)",
+                    fuse_spec="Entrada independente Microinversor (MLPE)",
+                )
+            )
+        return details
+
+    beta_voc = float(sizing.get("module_beta_voc") or -0.25)
+    min_temp = float(sizing.get("min_ambient_temp_c") or 5.0)
+    voc_cold = voc_mod * (1.0 + (beta_voc / 100.0) * (min_temp - 25.0))
+    max_per_string = max(1, math.floor(max_dc_v / max(voc_cold, 1.0)))
+
+    strings_count = max(1, math.ceil(total_modules / max_per_string))
+    if strings_count < mppt_count and total_modules >= mppt_count * 3:
+        strings_count = mppt_count
+
+    base = total_modules // strings_count
+    rem = total_modules % strings_count
     needs_fuse = strings_count > mppt_count
 
-    details: list[UnifilarStringDetail] = []
+    details = []
     for idx in range(strings_count):
         mods = base + (1 if idx < rem else 0)
         mppt = (idx % mppt_count) + 1

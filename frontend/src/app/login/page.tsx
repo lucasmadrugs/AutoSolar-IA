@@ -29,7 +29,7 @@ export default function LoginPage() {
     try {
       const session = await loginIntegrador({ email, password });
       setUser(session.user);
-      router.replace("/");
+      router.replace(session.user.profile_complete ? "/" : "/perfil?onboarding=1");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível entrar. Verifique suas credenciais.");
     } finally {
@@ -140,7 +140,7 @@ export default function LoginPage() {
             href="/politica-de-dados"
             className="font-semibold text-[#11182B] underline underline-offset-2 hover:text-[#D98B08]"
           >
-            Ver Política de Dados
+            Política de Dados e Conformidade
           </Link>
         </div>
       </div>

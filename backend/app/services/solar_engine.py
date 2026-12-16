@@ -1,10 +1,21 @@
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
+from typing import Any
 
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from app.models.equipment_document import EquipmentDocument
 from app.schemas.sizing import QuickSizingRequest, QuickSizingResponse
 from app.services.concessionarias_rules import get_concessionaria_rule
+from app.services.equipment_library import (
+    ensure_default_equipment_library,
+    get_accessible_equipment_doc,
+)
+
 
 # Parâmetros regionais médios (CRESESB / Atlas Solarimétrico do Brasil) sincronizados para todas as distribuidoras do Brasil
 def _get_utility_profile(utility_company: str) -> dict[str, float | int | str]:
@@ -35,12 +46,56 @@ AVAILABILITY_COST_KWH: dict[str, int] = {
     "Trifásico": 100,
 }
 
-# Catálogo de módulos fotovoltaicos referência de mercado no Brasil
+# Catálogo fallback de módulos fotovoltaicos referência de mercado no Brasil
 MODULE_CATALOG: dict[int, dict[str, float | str]] = {
-    550: {"model": "Canadian Solar HiKu6 550W Mono PERC", "area_m2": 2.58, "vmpp": 41.7, "imp": 13.2},
-    555: {"model": "Jinko Tiger Neo N-Type 555W TOPCon", "area_m2": 2.58, "vmpp": 42.1, "imp": 13.19},
-    585: {"model": "Trina Vertex N 585W N-Type Bifacial", "area_m2": 2.70, "vmpp": 39.9, "imp": 14.66},
-    610: {"model": "LONGi Hi-MO 7 610W N-Type Bifacial", "area_m2": 2.70, "vmpp": 44.0, "imp": 13.86},
+    550: {
+        "brand": "Canadian Solar",
+        "model": "Canadian Solar HiKu6 550W Mono PERC",
+        "technology": "Mono PERC",
+        "area_m2": 2.58,
+        "voc": 49.6,
+        "vmpp": 41.7,
+        "isc": 14.0,
+        "imp": 13.2,
+        "beta_voc": -0.26,
+        "efficiency_pct": 21.3,
+    },
+    555: {
+        "brand": "Jinko",
+        "model": "Jinko Tiger Neo N-Type 555W TOPCon",
+        "technology": "N-Type TOPCon",
+        "area_m2": 2.58,
+        "voc": 50.1,
+        "vmpp": 42.1,
+        "isc": 13.98,
+        "imp": 13.19,
+        "beta_voc": -0.25,
+        "efficiency_pct": 21.5,
+    },
+    585: {
+        "brand": "Trina",
+        "model": "Trina Vertex N 585W N-Type Bifacial",
+        "technology": "N-Type i-TOPCon Bifacial",
+        "area_m2": 2.70,
+        "voc": 47.8,
+        "vmpp": 39.9,
+        "isc": 15.62,
+        "imp": 14.66,
+        "beta_voc": -0.24,
+        "efficiency_pct": 21.7,
+    },
+    610: {
+        "brand": "LONGi",
+        "model": "LONGi Hi-MO 7 610W N-Type Bifacial (LR7-72HGD-610M)",
+        "technology": "N-Type HPDC Bifacial",
+        "area_m2": 2.70,
+        "voc": 52.84,
+        "vmpp": 44.36,
+        "isc": 14.62,
+        "imp": 13.75,
+        "beta_voc": -0.23,
+        "efficiency_pct": 22.6,
+    },
 }
 
 
@@ -52,49 +107,46 @@ class InverterSpec:
     phase: str  # "Monofásico/Bifásico 220V" | "Trifásico 220V" | "Trifásico 380V"
     mppt_count: int
     max_dc_kwp: float
+    max_dc_voltage_v: int = 600
+    mppt_min_v: int = 80
+    mppt_max_v: int = 550
+    max_input_current_a: float = 16.0
+    inverter_type: str = "string"
+    modules_per_unit: int = 0
+    strings_per_mppt: int = 1
 
 
 INVERTER_CATALOG_SINGLE_220V: list[InverterSpec] = [
-    InverterSpec("Growatt", "Growatt MIN 2500TL-X (2,5 kW)", 2.5, "Monofásico/Bifásico 220V", 2, 3.5),
-    InverterSpec("Growatt", "Growatt MIN 3000TL-X (3,0 kW)", 3.0, "Monofásico/Bifásico 220V", 2, 4.2),
-    InverterSpec("Sungrow", "Sungrow SG4.0RS (4,0 kW)", 4.0, "Monofásico/Bifásico 220V", 2, 5.4),
-    InverterSpec("Growatt", "Growatt MIN 5000TL-X (5,0 kW)", 5.0, "Monofásico/Bifásico 220V", 2, 6.75),
-    InverterSpec("Sungrow", "Sungrow SG6.0RS (6,0 kW)", 6.0, "Monofásico/Bifásico 220V", 2, 8.1),
-    InverterSpec("Deye", "Deye SUN-8K-G03 (8,0 kW)", 8.0, "Monofásico/Bifásico 220V", 2, 10.4),
-    InverterSpec("Deye", "Deye SUN-10K-G03 (10,0 kW)", 10.0, "Monofásico/Bifásico 220V", 2, 13.0),
+    InverterSpec("Growatt", "Growatt MIN 2500TL-X (2,5 kW)", 2.5, "Monofásico/Bifásico 220V", 2, 3.5, 550, 80, 550, 13.5),
+    InverterSpec("Growatt", "Growatt MIN 3000TL-X (3,0 kW)", 3.0, "Monofásico/Bifásico 220V", 2, 4.2, 550, 80, 550, 13.5),
+    InverterSpec("Sungrow", "Sungrow SG4.0RS (4,0 kW)", 4.0, "Monofásico/Bifásico 220V", 2, 6.0, 600, 40, 560, 16.0),
+    InverterSpec("Growatt", "Growatt MIN 5000TL-X (5,0 kW)", 5.0, "Monofásico/Bifásico 220V", 2, 7.0, 550, 80, 550, 13.5),
+    InverterSpec("Growatt", "Growatt MIN 6000TL-X (6,0 kW)", 6.0, "Monofásico/Bifásico 220V", 2, 8.1, 550, 80, 550, 13.5),
+    InverterSpec("Deye", "Deye SUN-8K-G03 (8,0 kW)", 8.0, "Monofásico/Bifásico 220V", 2, 10.4, 550, 80, 500, 26.0),
+    InverterSpec("Intelbras", "Intelbras EGT 10000 PRO G2 (10,0 kW)", 10.0, "Monofásico/Bifásico 220V", 3, 13.5, 600, 60, 550, 26.0),
 ]
 
 INVERTER_CATALOG_THREE_220V: list[InverterSpec] = [
-    InverterSpec("Growatt", "Growatt MOD 6KTL3-X LV (6,0 kW)", 6.0, "Trifásico 220V", 2, 8.1),
-    InverterSpec("Growatt", "Growatt MOD 8KTL3-X LV (8,0 kW)", 8.0, "Trifásico 220V", 2, 10.8),
-    InverterSpec("Deye", "Deye SUN-10K-G04-LV (10,0 kW)", 10.0, "Trifásico 220V", 2, 13.0),
-    InverterSpec("Deye", "Deye SUN-12K-G04-LV (12,0 kW)", 12.0, "Trifásico 220V", 2, 15.6),
-    InverterSpec("Sungrow", "Sungrow SG15RT-LV (15,0 kW)", 15.0, "Trifásico 220V", 2, 19.5),
-    InverterSpec("Sungrow", "Sungrow SG20RT-LV (20,0 kW)", 20.0, "Trifásico 220V", 2, 26.0),
-    InverterSpec("Growatt", "Growatt MAC 25KTL3-XL (25,0 kW)", 25.0, "Trifásico 220V", 3, 32.5),
-    InverterSpec("Growatt", "Growatt MAC 30KTL3-XL (30,0 kW)", 30.0, "Trifásico 220V", 3, 39.0),
-    InverterSpec("Growatt", "Growatt MAC 50KTL3-XL (50,0 kW)", 50.0, "Trifásico 220V", 3, 65.0),
-    InverterSpec("Sungrow", "Sungrow SG75CX-LV (75,0 kW)", 75.0, "Trifásico 220V", 6, 97.5),
+    InverterSpec("Growatt", "Growatt MOD 8KTL3-X LV (8,0 kW)", 8.0, "Trifásico 220V", 2, 11.2, 1000, 140, 950, 16.0),
+    InverterSpec("Deye", "Deye SUN-10K-G04-LV (10,0 kW)", 10.0, "Trifásico 220V", 2, 13.0, 800, 200, 700, 26.0),
+    InverterSpec("Deye", "Deye SUN-12K-G04-LV (12,0 kW)", 12.0, "Trifásico 220V", 2, 15.6, 800, 200, 700, 26.0),
+    InverterSpec("Sungrow", "Sungrow SG15RT-LV (15,0 kW)", 15.0, "Trifásico 220V", 2, 22.5, 1100, 160, 1000, 25.0),
+    InverterSpec("Sungrow", "Sungrow SG20RT-LV (20,0 kW)", 20.0, "Trifásico 220V", 2, 30.0, 1100, 160, 1000, 25.0),
+    InverterSpec("Growatt", "Growatt MAC 25KTL3-XL (25,0 kW)", 25.0, "Trifásico 220V", 3, 35.0, 1100, 200, 1000, 26.0),
+    InverterSpec("Growatt", "Growatt MAC 50KTL3-XL (50,0 kW)", 50.0, "Trifásico 220V", 4, 65.0, 1100, 200, 1000, 32.0),
 ]
 
 INVERTER_CATALOG_THREE_380V: list[InverterSpec] = [
-    InverterSpec("Sungrow", "Sungrow SG5.0RT (5,0 kW)", 5.0, "Trifásico 380V", 2, 6.75),
-    InverterSpec("Sungrow", "Sungrow SG8.0RT (8,0 kW)", 8.0, "Trifásico 380V", 2, 10.8),
-    InverterSpec("Sungrow", "Sungrow SG10RT (10,0 kW)", 10.0, "Trifásico 380V", 2, 13.5),
-    InverterSpec("Sungrow", "Sungrow SG12RT (12,0 kW)", 12.0, "Trifásico 380V", 2, 16.2),
-    InverterSpec("Sungrow", "Sungrow SG15RT (15,0 kW)", 15.0, "Trifásico 380V", 2, 20.25),
-    InverterSpec("Sungrow", "Sungrow SG20RT (20,0 kW)", 20.0, "Trifásico 380V", 2, 27.0),
-    InverterSpec("Sungrow", "Sungrow SG25CX-P2 (25,0 kW)", 25.0, "Trifásico 380V", 3, 33.75),
-    InverterSpec("Sungrow", "Sungrow SG30CX-P2 (30,0 kW)", 30.0, "Trifásico 380V", 3, 40.5),
-    InverterSpec("Sungrow", "Sungrow SG50CX-P2 (50,0 kW)", 50.0, "Trifásico 380V", 4, 67.5),
-    InverterSpec("Sungrow", "Sungrow SG75CX-P2 (75,0 kW)", 75.0, "Trifásico 380V", 6, 97.5),
+    InverterSpec("Sungrow", "Sungrow SG15RT (15,0 kW — 380V)", 15.0, "Trifásico 380V", 2, 22.5, 1100, 160, 1000, 25.0),
+    InverterSpec("Sungrow", "Sungrow SG25CX-P2 (25,0 kW — 380V)", 25.0, "Trifásico 380V", 3, 37.5, 1100, 180, 1000, 30.0),
+    InverterSpec("Sungrow", "Sungrow SG50CX-P2 (50,0 kW — 380V)", 50.0, "Trifásico 380V", 4, 75.0, 1100, 180, 1000, 30.0),
+    InverterSpec("Sungrow", "Sungrow SG75CX-P2 (75,0 kW — 380V)", 75.0, "Trifásico 380V", 6, 97.5, 1100, 180, 1000, 30.0),
 ]
 
 # Disjuntores termomagnéticos comerciais padrão IEC (Curva C)
 STANDARD_BREAKERS_A: list[int] = [10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250]
 
 # Tabela NBR 5410 — Cobre isolação PVC 70°C, método B1 (2 ou 3 condutores carregados)
-# Valores de capacidade de condução de corrente Iz (A) já em base conservadora (3 condutores)
 CABLE_AMPACITY_NBR5410: list[tuple[float, float]] = [
     (2.5, 21.0),
     (4.0, 28.0),
@@ -110,17 +162,168 @@ CABLE_AMPACITY_NBR5410: list[tuple[float, float]] = [
 ]
 
 COPPER_RESISTIVITY_OHM_MM2_M = 0.01724
-TEMPERATURE_GROUPING_FACTOR = 0.82  # Fator conservador NBR 5410 (35°C / agrupamento em eletroduto)
+TEMPERATURE_GROUPING_FACTOR = 0.82
 
 
-def _select_module_spec(module_power_wp: int) -> dict[str, float | str]:
-    if module_power_wp in MODULE_CATALOG:
-        return MODULE_CATALOG[module_power_wp]
+def _parse_first_number(text: str, default: float) -> float:
+    m = re.search(r"(\d+(?:[.,]\d+)?)", text or "")
+    if not m:
+        return default
+    try:
+        return float(m.group(1).replace(",", "."))
+    except ValueError:
+        return default
+
+
+def _module_spec_from_doc(doc: EquipmentDocument, fallback_wp: int) -> dict[str, Any]:
+    s = doc.specs_json or {}
+    wp = int(s.get("power_wp") or _parse_first_number(doc.power_label or doc.model_name, float(fallback_wp)))
+    wp = max(330, min(750, wp))
+    vmpp = float(s.get("vmpp") or 42.1)
+    voc = float(s.get("voc") or round(vmpp * 1.19, 2))
+    imp = float(s.get("imp") or round(wp / max(vmpp, 1.0), 2))
+    isc = float(s.get("isc") or round(imp * 1.06, 2))
     return {
+        "doc_id": doc.id,
+        "brand": doc.brand,
+        "model": doc.model_name,
+        "power_wp": wp,
+        "technology": str(s.get("technology") or "Monocristalino"),
+        "area_m2": float(s.get("area_m2") or 2.60),
+        "voc": voc,
+        "vmpp": vmpp,
+        "isc": isc,
+        "imp": imp,
+        "beta_voc": float(s.get("beta_voc") or -0.25),
+        "efficiency_pct": float(s.get("efficiency_pct") or 21.8),
+        "inmetro_registry": doc.inmetro_registry or "",
+        "datasheet_url": doc.datasheet_url,
+        "inmetro_url": doc.inmetro_url,
+    }
+
+
+def _inverter_spec_from_doc(doc: EquipmentDocument) -> InverterSpec:
+    s = doc.specs_json or {}
+    power_kw = float(s.get("power_kw") or _parse_first_number(doc.power_label or doc.model_name, 5.0))
+    power_kw = max(0.5, power_kw)
+    inv_type = str(s.get("inverter_type") or ("micro" if "micro" in doc.model_name.lower() else "string"))
+    phase = str(s.get("phase") or ("Trifásico 220V" if power_kw > 10.0 else "Monofásico/Bifásico 220V"))
+    mppt_count = int(s.get("mppt_count") or (4 if inv_type == "micro" else 2))
+    max_dc_v = int(s.get("max_dc_voltage_v") or (65 if inv_type == "micro" else (1000 if "Trifásico" in phase else 600)))
+    mppt_min = int(s.get("mppt_min_v") or (16 if inv_type == "micro" else 80))
+    mppt_max = int(s.get("mppt_max_v") or (60 if inv_type == "micro" else min(max_dc_v - 50, 950)))
+    max_dc_kwp = float(s.get("max_dc_kwp") or round(power_kw * 1.35, 2))
+    max_in_i = float(s.get("max_input_current_a") or 16.0)
+    mods_per_unit = int(s.get("modules_per_unit") or (4 if inv_type == "micro" else 0))
+    strings_per_mppt = int(s.get("strings_per_mppt") or 1)
+    return InverterSpec(
+        brand=doc.brand,
+        model=doc.model_name,
+        power_kw=power_kw,
+        phase=phase,
+        mppt_count=mppt_count,
+        max_dc_kwp=max_dc_kwp,
+        max_dc_voltage_v=max_dc_v,
+        mppt_min_v=mppt_min,
+        mppt_max_v=mppt_max,
+        max_input_current_a=max_in_i,
+        inverter_type=inv_type,
+        modules_per_unit=mods_per_unit,
+        strings_per_mppt=strings_per_mppt,
+    )
+
+
+def _find_matching_library_doc(
+    db: Session | None,
+    category: str,
+    *,
+    model_hint: str,
+    power_hint: str,
+    integrador_id: str | None = None,
+) -> EquipmentDocument | None:
+    if db is None:
+        return None
+    ensure_default_equipment_library(db)
+    stmt = (
+        select(EquipmentDocument)
+        .where(EquipmentDocument.category == category)
+        .order_by(EquipmentDocument.popularity_rank.asc())
+    )
+    if integrador_id:
+        stmt = stmt.where(
+            or_(
+                EquipmentDocument.integrador_id.is_(None),
+                EquipmentDocument.integrador_id == integrador_id,
+            )
+        )
+    else:
+        stmt = stmt.where(EquipmentDocument.integrador_id.is_(None))
+    docs = db.execute(stmt).scalars().all()
+    if not docs:
+        return None
+    hint_l = re.sub(r"^\d+\s*x\s+", "", (model_hint or "").lower()).strip()
+    matched = next((d for d in docs if d.model_name.lower() == hint_l or hint_l in d.model_name.lower() or d.model_name.lower() in hint_l), None)
+    if matched is not None:
+        return matched
+    if power_hint:
+        matched = next((d for d in docs if power_hint in d.power_label or power_hint in d.model_name), None)
+        if matched is not None:
+            return matched
+    return docs[0]
+
+
+def _select_module_spec(
+    module_power_wp: int,
+    *,
+    db: Session | None = None,
+    module_doc_id: str | None = None,
+    integrador_id: str | None = None,
+) -> dict[str, Any]:
+    if db is not None and module_doc_id:
+        doc = get_accessible_equipment_doc(db, module_doc_id, category="module", integrador_id=integrador_id)
+        if doc is not None:
+            return _module_spec_from_doc(doc, module_power_wp)
+
+    base = MODULE_CATALOG.get(module_power_wp)
+    if db is not None:
+        hint_model = str(base["model"]) if base else ""
+        matched_doc = _find_matching_library_doc(
+            db,
+            "module",
+            model_hint=hint_model,
+            power_hint=str(module_power_wp),
+            integrador_id=integrador_id,
+        )
+        if matched_doc is not None:
+            return _module_spec_from_doc(matched_doc, module_power_wp)
+
+    if base:
+        return {
+            "doc_id": None,
+            "power_wp": module_power_wp,
+            "inmetro_registry": "",
+            "datasheet_url": None,
+            "inmetro_url": None,
+            **base,
+        }
+    vmpp = 42.0
+    imp = round(module_power_wp / vmpp, 2)
+    return {
+        "doc_id": None,
+        "brand": "Tier 1",
         "model": f"Módulo Monocristalino N-Type {module_power_wp}Wp",
+        "power_wp": module_power_wp,
+        "technology": "N-Type TOPCon",
         "area_m2": 2.62,
-        "vmpp": 42.0,
-        "imp": round(module_power_wp / 42.0, 2),
+        "voc": 50.0,
+        "vmpp": vmpp,
+        "isc": round(imp * 1.06, 2),
+        "imp": imp,
+        "beta_voc": -0.25,
+        "efficiency_pct": 21.5,
+        "inmetro_registry": "",
+        "datasheet_url": None,
+        "inmetro_url": None,
     }
 
 
@@ -130,7 +333,7 @@ def _select_inverter(
     nominal_voltage_v: int,
     notes: list[str],
     three_phase_voltage_v: int = 220,
-) -> tuple[InverterSpec, int]:
+) -> tuple[InverterSpec, int, int]:
     """Seleciona inversor comercial respeitando fase e FDI (oversizing CC/CA <= 130%)."""
     if connection_type == "Trifásico":
         catalog = INVERTER_CATALOG_THREE_380V if nominal_voltage_v >= 380 else INVERTER_CATALOG_THREE_220V
@@ -139,7 +342,6 @@ def _select_inverter(
         catalog = INVERTER_CATALOG_SINGLE_220V
         effective_voltage = 220
 
-    # Verifica se potência ultrapassa limite típico de ligação monofásica/bifásica
     if connection_type in ("Monofásico", "Bifásico") and system_power_kwp > 12.8:
         use_380 = three_phase_voltage_v >= 380
         notes.append(
@@ -149,30 +351,21 @@ def _select_inverter(
         catalog = INVERTER_CATALOG_THREE_380V if use_380 else INVERTER_CATALOG_THREE_220V
         effective_voltage = 380 if use_380 else 220
 
-    # Busca o menor inversor cujo oversizing (P_dc / P_ac) fique <= 1.30
     selected = catalog[-1]
     for inv in catalog:
         if system_power_kwp <= inv.power_kw * 1.30 and system_power_kwp <= inv.max_dc_kwp:
             selected = inv
             break
 
+    units = 1
     fdi = (system_power_kwp / selected.power_kw) * 100.0
     if fdi > 130.0:
-        # Sistema de grande porte acima do maior inversor unitário do catálogo
         units = math.ceil(system_power_kwp / (selected.power_kw * 1.25))
-        selected = InverterSpec(
-            brand=selected.brand,
-            model=f"{units}x {selected.model}",
-            power_kw=round(selected.power_kw * units, 2),
-            phase=selected.phase,
-            mppt_count=selected.mppt_count * units,
-            max_dc_kwp=round(selected.max_dc_kwp * units, 2),
-        )
         notes.append(
-            f"Sistema de grande porte dimensionado com associação em paralelo ({selected.model})."
+            f"Sistema de grande porte dimensionado com associação em paralelo ({units}x {selected.model})."
         )
 
-    return selected, effective_voltage
+    return selected, effective_voltage, units
 
 
 def _select_breaker(design_current_a: float) -> int:
@@ -197,53 +390,81 @@ def _select_ac_cable(
         if corrected_iz < breaker_rating_a:
             continue
 
-        # Queda de tensão percentual: ΔV% = (k * ρ * L * I / S) / V * 100
         delta_v = (phase_factor * COPPER_RESISTIVITY_OHM_MM2_M * distance_m * nominal_current_a) / section_mm2
         delta_v_pct = (delta_v / voltage_v) * 100.0
         if delta_v_pct <= 2.0:
             return section_mm2, round(delta_v_pct, 2)
 
-    # Fallback para maior seção da tabela
     max_section = CABLE_AMPACITY_NBR5410[-1][0]
     delta_v = (phase_factor * COPPER_RESISTIVITY_OHM_MM2_M * distance_m * nominal_current_a) / max_section
     return max_section, round((delta_v / voltage_v) * 100.0, 2)
 
 
-def _build_string_configuration(module_count: int, mppt_count: int, is_three_phase: bool) -> str:
-    # Limites seguros para Voc_max corrigido (5°C) <= 1000V (trifásico) ou <= 600V (monofásico/bifásico) inclusive para módulos 610W
-    max_per_string = 17 if is_three_phase else 10
-    strings = max(1, math.ceil(module_count / max_per_string))
-    if strings < mppt_count and module_count >= mppt_count * 4:
+def _build_string_plan(
+    module_count: int,
+    mppt_count: int,
+    max_dc_voltage_v: int,
+    voc_corrected_per_module: float,
+    inverter_type: str,
+    inverter_qty: int,
+    strings_per_mppt: int,
+) -> tuple[str, int]:
+    """Calcula a divisão de strings e o maior número de módulos em série respeitando Voc_max."""
+    if inverter_type == "micro":
+        # APsystems DS3D liga 2 módulos em série por MPPT (max_dc 120V); Hoymiles/Deye ligam 1 módulo por MPPT (60-65V)
+        max_series = 2 if (max_dc_voltage_v >= 100 and strings_per_mppt >= 2 and module_count >= 2) else 1
+        label = (
+            f"{inverter_qty} microinversor(es) · {module_count} módulo(s) ({mppt_count} MPPTs independentes)"
+        )
+        return label, max_series
+
+    max_safe_series = max(1, math.floor(max_dc_voltage_v / max(voc_corrected_per_module, 1.0)))
+    strings = max(1, math.ceil(module_count / max_safe_series))
+    if strings < mppt_count and module_count >= mppt_count * 3:
         strings = mppt_count
     base = module_count // strings
     rem = module_count % strings
+    max_series = base + (1 if rem > 0 else 0)
     if rem == 0:
-        return f"{strings} string(s) de {base} módulos ({mppt_count} MPPTs)"
-    return f"{rem} string(s) de {base + 1} mód. + {strings - rem} string(s) de {base} mód. ({mppt_count} MPPTs)"
+        label = f"{strings} string(s) de {base} módulos ({mppt_count} MPPTs)"
+    else:
+        label = f"{rem} string(s) de {base + 1} mód. + {strings - rem} string(s) de {base} mód. ({mppt_count} MPPTs)"
+    return label, max_series
 
 
-def _estimate_capex_brl_per_wp(system_power_kwp: float) -> float:
+def _estimate_capex_brl_per_wp(system_power_kwp: float, inverter_type: str = "string") -> float:
     """Referência de mercado brasileiro (chave na mão — equipamentos + instalação + homologação)."""
     if system_power_kwp <= 4.0:
-        return 3.35
-    if system_power_kwp <= 8.0:
-        return 2.95
-    if system_power_kwp <= 15.0:
-        return 2.65
-    if system_power_kwp <= 35.0:
-        return 2.40
-    return 2.20
+        base = 3.35
+    elif system_power_kwp <= 8.0:
+        base = 2.95
+    elif system_power_kwp <= 15.0:
+        base = 2.65
+    elif system_power_kwp <= 35.0:
+        base = 2.40
+    else:
+        base = 2.20
+
+    if inverter_type == "micro":
+        return round(base * 1.12, 2)
+    if inverter_type == "hybrid":
+        return round(base * 1.38, 2)
+    return base
 
 
-def calculate_quick_sizing(payload: QuickSizingRequest) -> QuickSizingResponse:
-    """Engine determinística de dimensionamento fotovoltaico rápido (padrão Brasil)."""
+def calculate_quick_sizing(
+    payload: QuickSizingRequest,
+    *,
+    db: Session | None = None,
+    integrador_id: str | None = None,
+) -> QuickSizingResponse:
+    """Engine determinística de dimensionamento fotovoltaico (Rápido & Completo com equipamentos reais)."""
     utility = UTILITY_PROFILES.get(payload.utility_company) or _get_utility_profile(payload.utility_company)
     hsp = float(utility["hsp"])
     pr = payload.performance_ratio
     availability_cost = AVAILABILITY_COST_KWH[payload.connection_type]
     notes: list[str] = []
 
-    # Calcula consumo médio mensal a partir do histórico (desprezando zeros apenas se houver meses válidos)
     if payload.consumption_history:
         valid_values = [item.kwh for item in payload.consumption_history if item.kwh > 0]
         if valid_values:
@@ -254,57 +475,165 @@ def calculate_quick_sizing(payload: QuickSizingRequest) -> QuickSizingResponse:
         avg_consumption = payload.average_consumption_kwh or 350.0
 
     avg_consumption = round(max(avg_consumption, 50.0), 1)
-
-    # Consumo compensável considerando taxa mínima de disponibilidade (REN 1000/2021)
     compensable_kwh = max(avg_consumption - availability_cost, 60.0)
-
-    # Geração mensal por kWp instalado
     monthly_kwh_per_kwp = hsp * 30.0 * pr
     required_kwp = compensable_kwh / monthly_kwh_per_kwp
 
-    module_spec = _select_module_spec(payload.module_power_wp)
-    module_count = max(math.ceil((required_kwp * 1000.0) / payload.module_power_wp), 2)
-    system_power_kwp = round((module_count * payload.module_power_wp) / 1000.0, 2)
+    # 1. Módulo fotovoltaico (selecionado na biblioteca ou padrão pela potência)
+    module_spec = _select_module_spec(
+        payload.module_power_wp,
+        db=db,
+        module_doc_id=payload.module_doc_id,
+        integrador_id=integrador_id,
+    )
+    effective_module_wp = int(module_spec["power_wp"])
+    if payload.module_count_override is not None:
+        module_count = max(1, payload.module_count_override)
+    else:
+        module_count = max(math.ceil((required_kwp * 1000.0) / effective_module_wp), 2)
+
+    system_power_kwp = round((module_count * effective_module_wp) / 1000.0, 2)
     roof_area_m2 = round(module_count * float(module_spec["area_m2"]), 1)
 
     est_monthly_gen = round(system_power_kwp * monthly_kwh_per_kwp, 1)
     est_annual_gen = round(est_monthly_gen * 12.0, 1)
     energy_offset_pct = round(min((est_monthly_gen / avg_consumption) * 100.0, 100.0), 1)
 
-    # Tensão nominal e inversor
+    # 2. Inversor / Microinversor / Híbrido (selecionado explicitamente ou automático)
     default_voltage = int(utility["v_tri"]) if payload.connection_type == "Trifásico" else int(utility["v_mono"])
-    inverter, nominal_voltage_v = _select_inverter(
-        system_power_kwp=system_power_kwp,
-        connection_type=payload.connection_type,
-        nominal_voltage_v=default_voltage,
-        notes=notes,
-        three_phase_voltage_v=int(utility["v_tri"]),
-    )
-    is_three_phase = "Trifásico" in inverter.phase
-    fdi_percent = round((system_power_kwp / inverter.power_kw) * 100.0, 1)
-
-    if fdi_percent > 120.0:
-        notes.append(
-            f"Oversizing CC/CA em {fdi_percent:.0f}% (dentro do limite típico de 130% dos inversores modernos)."
+    selected_inv_doc: EquipmentDocument | None = None
+    if db is not None and payload.inverter_doc_id:
+        selected_inv_doc = get_accessible_equipment_doc(
+            db,
+            payload.inverter_doc_id,
+            category="inverter",
+            integrador_id=integrador_id,
         )
 
-    # Corrente CA nominal e disjuntor de proteção (NBR 5410 / NBR 16690)
+    if selected_inv_doc is not None:
+        unit_inv = _inverter_spec_from_doc(selected_inv_doc)
+        if payload.inverter_quantity is not None:
+            inv_qty = max(1, payload.inverter_quantity)
+        elif unit_inv.inverter_type == "micro":
+            mods_per_micro = max(1, unit_inv.modules_per_unit or 4)
+            inv_qty = max(1, math.ceil(module_count / mods_per_micro))
+        else:
+            inv_qty = 1
+        nominal_voltage_v = 380 if "380V" in unit_inv.phase else 220
+    else:
+        unit_inv, nominal_voltage_v, auto_qty = _select_inverter(
+            system_power_kwp=system_power_kwp,
+            connection_type=payload.connection_type,
+            nominal_voltage_v=default_voltage,
+            notes=notes,
+            three_phase_voltage_v=int(utility["v_tri"]),
+        )
+        inv_qty = payload.inverter_quantity or auto_qty
+        if db is not None:
+            selected_inv_doc = _find_matching_library_doc(
+                db,
+                "inverter",
+                model_hint=unit_inv.model,
+                power_hint=f"{unit_inv.power_kw:g}",
+                integrador_id=integrador_id,
+            )
+
+    total_inverter_kw = round(unit_inv.power_kw * inv_qty, 2)
+    total_mppt_count = unit_inv.mppt_count * inv_qty
+    inverter_display_model = f"{inv_qty}x {unit_inv.model}" if inv_qty > 1 else unit_inv.model
+    is_three_phase = "Trifásico" in unit_inv.phase
+
+    # Verificação de compatibilidade de fase/tensão
+    phase_compatible = True
+    if is_three_phase and payload.connection_type != "Trifásico":
+        phase_compatible = False
+        notes.append(
+            f"Atenção: o inversor selecionado ({unit_inv.phase}) é trifásico, mas a unidade está cadastrada como {payload.connection_type}. "
+            "Verifique a necessidade de aumento de carga / alteração para padrão trifásico junto à concessionária."
+        )
+    elif is_three_phase and "380V" in unit_inv.phase and int(utility["v_tri"]) < 380:
+        phase_compatible = False
+        notes.append(
+            f"Atenção: inversor Trifásico 380V selecionado em área com tensão trifásica típica de {utility['v_tri']}V ({payload.utility_company}). "
+            "Confirme a tensão fase-fase da UC ou opte por inversor Trifásico 220V (LV)."
+        )
+
+    # FDI / Oversizing CC/CA
+    fdi_percent = round((system_power_kwp / max(total_inverter_kw, 0.1)) * 100.0, 1)
+    max_total_dc_kwp = round(unit_inv.max_dc_kwp * inv_qty, 2)
+    if fdi_percent > 150.0 or system_power_kwp > max_total_dc_kwp * 1.10:
+        fdi_status = "error"
+        notes.append(
+            f"Sobredimensionamento elevado: FDI em {fdi_percent:.0f}% ({system_power_kwp:.2f} kWp para {total_inverter_kw:.2f} kW CA, máx. datasheet {max_total_dc_kwp:.2f} kWp). "
+            "Selecione um inversor de maior potência ou aumente a quantidade de inversores."
+        )
+    elif fdi_percent > 130.0:
+        fdi_status = "warning"
+        notes.append(
+            f"Oversizing CC/CA em {fdi_percent:.0f}% (acima de 130% padrão — verifique o limite de clipping no datasheet do fabricante)."
+        )
+    elif fdi_percent < 75.0:
+        fdi_status = "warning"
+        notes.append(
+            f"Inversor superdimensionado (FDI em {fdi_percent:.0f}%). Há folga para futura expansão de módulos ou você pode escolher um inversor menor."
+        )
+    else:
+        fdi_status = "ok"
+        if fdi_percent > 120.0:
+            notes.append(
+                f"Oversizing CC/CA em {fdi_percent:.0f}% (dentro da faixa recomendada de até 130%)."
+            )
+
+    # 3. Strings & Correção Térmica Voc_max (NBR 16690)
+    mod_voc = float(module_spec["voc"])
+    mod_vmpp = float(module_spec["vmpp"])
+    mod_isc = float(module_spec["isc"])
+    mod_imp = float(module_spec["imp"])
+    mod_beta_voc = float(module_spec["beta_voc"])
+
+    voc_corr_factor = 1.0 + (mod_beta_voc / 100.0) * (payload.min_ambient_temp_c - 25.0)
+    voc_per_mod_cold = mod_voc * voc_corr_factor
+
+    string_config, max_series = _build_string_plan(
+        module_count=module_count,
+        mppt_count=total_mppt_count,
+        max_dc_voltage_v=unit_inv.max_dc_voltage_v,
+        voc_corrected_per_module=voc_per_mod_cold,
+        inverter_type=unit_inv.inverter_type,
+        inverter_qty=inv_qty,
+        strings_per_mppt=unit_inv.strings_per_mppt,
+    )
+    voc_max_corrected_v = round(max_series * voc_per_mod_cold, 1)
+    voc_within_limit = voc_max_corrected_v <= unit_inv.max_dc_voltage_v + 1e-6
+    if not voc_within_limit:
+        notes.append(
+            f"Atenção NBR 16690: Voc_max corrigido ({voc_max_corrected_v:.1f} V a {payload.min_ambient_temp_c:g}°C) "
+            f"ultrapassa a tensão máxima CC do inversor ({unit_inv.max_dc_voltage_v} V)."
+        )
+
+    mppt_current_compatible = mod_imp <= unit_inv.max_input_current_a * 1.05
+    if not mppt_current_compatible:
+        notes.append(
+            f"Atenção de corrente MPPT: Impp do módulo ({mod_imp:.2f} A) excede a corrente máxima por MPPT do inversor ({unit_inv.max_input_current_a:.1f} A)."
+        )
+
+    # 4. Corrente CA nominal e disjuntor de proteção (NBR 5410 / NBR 16690)
     power_factor = 0.99
     if is_three_phase:
-        nominal_ac_current = (inverter.power_kw * 1000.0) / (math.sqrt(3) * nominal_voltage_v * power_factor)
+        nominal_ac_current = (total_inverter_kw * 1000.0) / (math.sqrt(3) * nominal_voltage_v * power_factor)
         breaker_poles = "Tripolar (3P)"
     elif payload.connection_type == "Bifásico":
-        nominal_ac_current = (inverter.power_kw * 1000.0) / (nominal_voltage_v * power_factor)
+        nominal_ac_current = (total_inverter_kw * 1000.0) / (nominal_voltage_v * power_factor)
         breaker_poles = "Bipolar (2P)"
     else:
-        nominal_ac_current = (inverter.power_kw * 1000.0) / (nominal_voltage_v * power_factor)
+        nominal_ac_current = (total_inverter_kw * 1000.0) / (nominal_voltage_v * power_factor)
         breaker_poles = "Monopolar/Bipolar (1P/2P)"
 
     design_ac_current = nominal_ac_current * 1.25
     breaker_rating = _select_breaker(design_ac_current)
     breaker_spec = f"Disjuntor DIN {breaker_rating}A — Curva C — {breaker_poles} (6 kA)"
 
-    # Cabo CA (NBR 5410: ampacidade corrigida + queda de tensão <= 2%)
+    # 5. Cabo CA (NBR 5410) e Cabo CC Solar (NBR 16612)
     ac_cable_mm2, voltage_drop_pct = _select_ac_cable(
         breaker_rating_a=breaker_rating,
         nominal_current_a=nominal_ac_current,
@@ -315,25 +644,34 @@ def calculate_quick_sizing(payload: QuickSizingRequest) -> QuickSizingResponse:
     conductors_label = "3F + N + T" if is_three_phase else ("2F + T" if payload.connection_type == "Bifásico" else "F + N + T")
     ac_cable_spec = f"Cabo Cobre Flexível {ac_cable_mm2:g} mm² (750V/1kV — {conductors_label})"
 
-    # Cabo CC Solar (NBR 16612) e DPS Classe II
-    dc_cable_mm2 = 6.0 if float(module_spec["imp"]) >= 12.5 else 4.0
-    dc_cable_spec = f"Cabo Solar {dc_cable_mm2:g} mm² 1,8 kV CC (NBR 16612 — Preto/Vermelho + Terra)"
-    dps_voltage_ac = "275V" if nominal_voltage_v <= 220 else "440V"
-    dps_spec = f"DPS Classe II CA ({dps_voltage_ac} / 20–40 kA) + DPS Classe II CC (1000V DC)"
+    dc_cable_mm2 = 6.0 if mod_imp >= 12.5 else 4.0
+    if unit_inv.inverter_type == "micro":
+        dc_eff_dist = 1.5
+        dc_cable_spec = f"Chicote Solar MC4 {dc_cable_mm2:g} mm² integrado (topologia Microinversor MLPE)"
+        dps_voltage_ac = "275V" if nominal_voltage_v <= 220 else "440V"
+        dps_spec = f"DPS Classe II CA ({dps_voltage_ac} / 20–40 kA) · Tronco CA c/ proteção MLPE (sem string CC > 120V)"
+    else:
+        dc_eff_dist = payload.dc_cable_distance_m
+        dc_cable_spec = f"Cabo Solar {dc_cable_mm2:g} mm² 1,8 kV CC (NBR 16612 — Preto/Vermelho + Terra)"
+        dps_voltage_ac = "275V" if nominal_voltage_v <= 220 else "440V"
+        dps_cc_v = "1000V DC" if unit_inv.max_dc_voltage_v >= 800 else "600V–1000V DC"
+        dps_spec = f"DPS Classe II CA ({dps_voltage_ac} / 20–40 kA) + DPS Classe II CC ({dps_cc_v})"
 
-    string_config = _build_string_configuration(module_count, inverter.mppt_count, is_three_phase)
+    dc_vmpp_string = max(max_series * mod_vmpp, 30.0)
+    dc_dv_v = (2.0 * COPPER_RESISTIVITY_OHM_MM2_M * dc_eff_dist * mod_imp) / dc_cable_mm2
+    dc_dv_pct = round((dc_dv_v / dc_vmpp_string) * 100.0, 2)
 
-    # Indicadores Financeiros (Lei 14.300 — fator efetivo médio de compensação ~90% considerando Fio B)
+    # 6. Indicadores Financeiros (Lei 14.300)
     compensated_kwh = min(est_monthly_gen, max(avg_consumption - availability_cost, 0.0))
     effective_compensation_factor = 0.90
     est_monthly_savings = round(compensated_kwh * payload.tariff_brl_kwh * effective_compensation_factor, 2)
     est_annual_savings = round(est_monthly_savings * 12.0, 2)
-    est_25y_savings = round(est_annual_savings * 25.0 * 0.93, 2)  # degradação média linear de 0,55%/ano
+    est_25y_savings = round(est_annual_savings * 25.0 * 0.93, 2)
 
-    capex_per_wp = _estimate_capex_brl_per_wp(system_power_kwp)
+    capex_per_wp = _estimate_capex_brl_per_wp(system_power_kwp, unit_inv.inverter_type)
     est_capex = round(system_power_kwp * 1000.0 * capex_per_wp, 2)
     est_payback = round(est_capex / est_annual_savings, 1) if est_annual_savings > 0 else 0.0
-    co2_avoided = round(est_annual_gen * 0.0817, 1)  # Fator SIN Brasil (MCTI)
+    co2_avoided = round(est_annual_gen * 0.0817, 1)
 
     notes.append(
         f"Base normativa: NBR 5410 (proteção/cabos CA), NBR 16690 (arranjos FV) e REN 1000/Lei 14.300 "
@@ -350,20 +688,52 @@ def calculate_quick_sizing(payload: QuickSizingRequest) -> QuickSizingResponse:
         average_consumption_kwh=avg_consumption,
         compensable_consumption_kwh=round(compensable_kwh, 1),
         system_power_kwp=system_power_kwp,
-        module_power_wp=payload.module_power_wp,
+        module_power_wp=effective_module_wp,
         module_model=str(module_spec["model"]),
+        module_brand=str(module_spec.get("brand") or ""),
+        module_technology=str(module_spec.get("technology") or ""),
         module_count=module_count,
         estimated_roof_area_m2=roof_area_m2,
         estimated_monthly_generation_kwh=est_monthly_gen,
         estimated_annual_generation_kwh=est_annual_gen,
         energy_offset_percent=energy_offset_pct,
-        inverter_model=inverter.model,
-        inverter_brand=inverter.brand,
-        inverter_power_kw=inverter.power_kw,
-        inverter_phase=inverter.phase,
-        inverter_mppt_count=inverter.mppt_count,
+        selected_module_doc_id=module_spec.get("doc_id"),
+        module_voc_v=mod_voc,
+        module_vmpp_v=mod_vmpp,
+        module_isc_a=mod_isc,
+        module_imp_a=mod_imp,
+        module_beta_voc=mod_beta_voc,
+        module_efficiency_pct=float(module_spec.get("efficiency_pct") or 21.5),
+        module_inmetro_registry=str(module_spec.get("inmetro_registry") or ""),
+        module_datasheet_url=module_spec.get("datasheet_url"),
+        module_inmetro_url=module_spec.get("inmetro_url"),
+        selected_inverter_doc_id=selected_inv_doc.id if selected_inv_doc else None,
+        inverter_model=inverter_display_model,
+        inverter_brand=unit_inv.brand,
+        inverter_type=unit_inv.inverter_type,
+        inverter_quantity=inv_qty,
+        inverter_unit_power_kw=unit_inv.power_kw,
+        inverter_power_kw=total_inverter_kw,
+        inverter_phase=unit_inv.phase,
+        inverter_mppt_count=total_mppt_count,
+        inverter_max_dc_v=unit_inv.max_dc_voltage_v,
+        inverter_mppt_range_v=f"{unit_inv.mppt_min_v}–{unit_inv.mppt_max_v} V",
+        inverter_max_input_current_a=unit_inv.max_input_current_a,
+        inverter_inmetro_registry=selected_inv_doc.inmetro_registry if selected_inv_doc else "",
+        inverter_datasheet_url=selected_inv_doc.datasheet_url if selected_inv_doc else None,
+        inverter_inmetro_url=selected_inv_doc.inmetro_url if selected_inv_doc else None,
         fdi_percent=fdi_percent,
+        fdi_status=fdi_status,
         string_configuration=string_config,
+        voc_max_corrected_v=voc_max_corrected_v,
+        voc_within_limit=voc_within_limit,
+        mppt_current_compatible=mppt_current_compatible,
+        phase_compatible=phase_compatible,
+        dc_voltage_drop_percent=dc_dv_pct,
+        dc_cable_distance_m=payload.dc_cable_distance_m,
+        ac_cable_distance_m=payload.cable_distance_m,
+        min_ambient_temp_c=payload.min_ambient_temp_c,
+        structure_type=payload.structure_type,
         nominal_ac_current_a=round(nominal_ac_current, 1),
         design_ac_current_a=round(design_ac_current, 1),
         breaker_rating_a=breaker_rating,

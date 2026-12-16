@@ -22,7 +22,15 @@ class QuickSizingRequest(BaseModel):
     average_consumption_kwh: float | None = Field(default=None, ge=0, le=500000)
     module_power_wp: int = Field(default=555, ge=330, le=750)
     performance_ratio: float = Field(default=0.78, ge=0.65, le=0.88)
-    cable_distance_m: float = Field(default=15.0, ge=3.0, le=150.0)
+    cable_distance_m: float = Field(default=15.0, ge=2.0, le=150.0)
+    # Campos do Dimensionamento Completo (seleção explícita de equipamentos da biblioteca)
+    module_doc_id: str | None = Field(default=None, max_length=36)
+    inverter_doc_id: str | None = Field(default=None, max_length=36)
+    module_count_override: int | None = Field(default=None, ge=1, le=2000)
+    inverter_quantity: int | None = Field(default=None, ge=1, le=200)
+    dc_cable_distance_m: float = Field(default=12.0, ge=2.0, le=150.0)
+    min_ambient_temp_c: float = Field(default=5.0, ge=-10.0, le=25.0)
+    structure_type: str = Field(default="Telhado Cerâmico", max_length=80)
 
 
 class QuickSizingResponse(BaseModel):
@@ -40,20 +48,56 @@ class QuickSizingResponse(BaseModel):
     system_power_kwp: float
     module_power_wp: int
     module_model: str
+    module_brand: str = ""
+    module_technology: str = ""
     module_count: int
     estimated_roof_area_m2: float
     estimated_monthly_generation_kwh: float
     estimated_annual_generation_kwh: float
     energy_offset_percent: float
 
+    # Dados elétricos reais do módulo selecionado (Datasheet)
+    selected_module_doc_id: str | None = None
+    module_voc_v: float = 50.1
+    module_vmpp_v: float = 42.1
+    module_isc_a: float = 13.98
+    module_imp_a: float = 13.19
+    module_beta_voc: float = -0.25
+    module_efficiency_pct: float = 21.5
+    module_inmetro_registry: str = ""
+    module_datasheet_url: str | None = None
+    module_inmetro_url: str | None = None
+
     # Inversor e Arranjo CC
+    selected_inverter_doc_id: str | None = None
     inverter_model: str
     inverter_brand: str
+    inverter_type: str = "string"  # "string" | "micro" | "hybrid"
+    inverter_quantity: int = 1
+    inverter_unit_power_kw: float = 0.0
     inverter_power_kw: float
     inverter_phase: str
     inverter_mppt_count: int
+    inverter_max_dc_v: int = 600
+    inverter_mppt_range_v: str = "80–550 V"
+    inverter_max_input_current_a: float = 16.0
+    inverter_inmetro_registry: str = ""
+    inverter_datasheet_url: str | None = None
+    inverter_inmetro_url: str | None = None
     fdi_percent: float
+    fdi_status: Literal["ok", "warning", "error"] = "ok"
     string_configuration: str
+
+    # Verificações técnicas NBR 16690 / NBR 5410
+    voc_max_corrected_v: float = 0.0
+    voc_within_limit: bool = True
+    mppt_current_compatible: bool = True
+    phase_compatible: bool = True
+    dc_voltage_drop_percent: float = 0.8
+    dc_cable_distance_m: float = 12.0
+    ac_cable_distance_m: float = 15.0
+    min_ambient_temp_c: float = 5.0
+    structure_type: str = "Telhado Cerâmico"
 
     # Proteção e Cabeamento (NBR 5410 / NBR 16690)
     nominal_ac_current_a: float

@@ -237,8 +237,16 @@ def _price_installment(principal: float, monthly_rate: float, months: int) -> fl
 def _build_equipment_scope(project: Project) -> list[EquipmentScopeItem]:
     sizing = project.sizing_details or {}
     module_model = str(sizing.get("module_model") or f"Módulo Monocristalino N-Type {project.module_power_wp}Wp")
-    module_brand = module_model.split(" ")[0] if module_model else "Tier 1"
+    module_brand = str(sizing.get("module_brand") or (module_model.split(" ")[0] if module_model else "Tier 1"))
     inverter_brand = str(sizing.get("inverter_brand") or project.inverter_model.split(" ")[0] or "Inversor On-Grid")
+    inv_qty = int(sizing.get("inverter_quantity") or 1)
+    inv_type = str(sizing.get("inverter_type") or "string")
+    inv_category = (
+        "Microinversor MLPE"
+        if inv_type == "micro"
+        else ("Inversor Híbrido" if inv_type == "hybrid" else "Inversor On-Grid")
+    )
+    structure_type = str(sizing.get("structure_type") or "Telhado Cerâmico")
     breaker_spec = str(sizing.get("breaker_specification") or f"Disjuntor DIN {project.breaker_rating_a}A Curva C")
     ac_cable_spec = str(sizing.get("ac_cable_specification") or f"Cabo Cobre {project.ac_cable_section_mm2:g} mm²")
     dc_cable_spec = str(sizing.get("dc_cable_specification") or f"Cabo Solar {project.dc_cable_section_mm2:g} mm² 1,8 kV")
@@ -250,19 +258,19 @@ def _build_equipment_scope(project: Project) -> list[EquipmentScopeItem]:
             brand=module_brand,
             model=module_model,
             quantity=f"{project.module_count} un.",
-            warranty="12 anos produto / 25 anos geração (84,8%)",
+            warranty="12 anos produto / 25–30 anos geração linear",
         ),
         EquipmentScopeItem(
-            category="Inversor On-Grid",
+            category=inv_category,
             brand=inverter_brand,
             model=project.inverter_model,
-            quantity="1 un.",
-            warranty="10 anos contra defeitos de fabricação",
+            quantity=f"{inv_qty} un.",
+            warranty="12–15 anos (Micro)" if inv_type == "micro" else "10 anos contra defeitos de fabricação",
         ),
         EquipmentScopeItem(
             category="Estrutura de Fixação",
-            brand="Alumínio Anodizado / Inox",
-            model="Perfil estrutural em alumínio 6005-T5 com grampos e vedação EPDM",
+            brand=structure_type,
+            model=f"Estrutura em alumínio anodizado 6005-T5 p/ {structure_type} com grampos e vedação EPDM",
             quantity=f"Kit p/ {project.module_count} mód.",
             warranty="12 anos contra corrosão estrutural",
         ),
@@ -283,8 +291,7 @@ def _build_equipment_scope(project: Project) -> list[EquipmentScopeItem]:
     ]
 
 
-BRANDING_KEYS = (
-    "proposal_type",
+PROFILE_VISUAL_BRANDING_KEYS = (
     "design_template",
     "primary_color",
     "accent_color",
@@ -298,23 +305,31 @@ def _resolve_proposal_branding(
     profile: TechnicalProfile | None,
     config_override: ProposalConfigInput | None,
 ) -> ProposalBrandingConfig:
-    """Resolve personalização visual com prioridade: override da requisição > salvo no projeto > padrão do Perfil Técnico > default."""
+    """
+    Resolve identidade visual e formato da proposta:
+    - Design, paleta de cores e exibição de logotipo têm fonte única no Meu Perfil Técnico.
+    - Formato (Simples vs. Detalhada) herda o padrão do Perfil Técnico e pode ser escolhido por proposta.
+    """
     resolved: dict[str, Any] = {}
-    if profile and isinstance(profile.proposal_branding, dict):
-        for k in BRANDING_KEYS:
-            if profile.proposal_branding.get(k) is not None:
-                resolved[k] = profile.proposal_branding[k]
+    profile_branding = profile.proposal_branding if (profile and isinstance(profile.proposal_branding, dict)) else {}
+
+    # Identidade visual sempre controlada pelo Perfil Técnico
+    for k in PROFILE_VISUAL_BRANDING_KEYS:
+        if profile_branding.get(k) is not None:
+            resolved[k] = profile_branding[k]
+
+    # Formato da proposta (simple | detailed): padrão do Perfil Técnico, sobrescrito pelo projeto ou requisição
+    if profile_branding.get("proposal_type") is not None:
+        resolved["proposal_type"] = profile_branding["proposal_type"]
 
     saved_cfg = project.proposal_config or {}
-    for k in BRANDING_KEYS:
-        if saved_cfg.get(k) is not None:
-            resolved[k] = saved_cfg[k]
+    if saved_cfg.get("proposal_type") is not None:
+        resolved["proposal_type"] = saved_cfg["proposal_type"]
 
     if config_override is not None:
         override_data = config_override.model_dump(exclude_unset=True)
-        for k in BRANDING_KEYS:
-            if override_data.get(k) is not None:
-                resolved[k] = override_data[k]
+        if override_data.get("proposal_type") is not None:
+            resolved["proposal_type"] = override_data["proposal_type"]
 
     try:
         return ProposalBrandingConfig(**resolved)

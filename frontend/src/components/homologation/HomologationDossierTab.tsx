@@ -10,12 +10,14 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  Eye,
   FileCheck2,
   FileSpreadsheet,
   FileText,
   FolderArchive,
   Loader2,
   Plus,
+  RefreshCw,
   Save,
   ShieldAlert,
   ShieldCheck,
@@ -25,6 +27,11 @@ import {
   Zap,
 } from "lucide-react";
 
+import {
+  DatasheetPreviewModal,
+  equipmentDocToPreviewTarget,
+  type DatasheetPreviewTarget,
+} from "@/components/sizing/DatasheetPreviewModal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,6 +49,7 @@ import {
   previewProjectHomologation,
   resolveAssetUrl,
   saveProjectHomologationConfig,
+  syncEquipmentSuppliers,
   uploadHomologationPhoto,
 } from "@/lib/api";
 import { formatFileSize, formatNumberBR } from "@/lib/formatters";
@@ -116,6 +124,30 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
   const [newEqDatasheetFile, setNewEqDatasheetFile] = useState<File | null>(null);
   const [newEqInmetroFile, setNewEqInmetroFile] = useState<File | null>(null);
   const [creatingEq, setCreatingEq] = useState(false);
+  const [syncingLibrary, setSyncingLibrary] = useState(false);
+  const [datasheetPreview, setDatasheetPreview] = useState<DatasheetPreviewTarget | null>(null);
+  const [previewInitialTab, setPreviewInitialTab] = useState<"datasheet" | "inmetro">("datasheet");
+
+  const handleSyncLibraryFromDossier = async () => {
+    setSyncingLibrary(true);
+    setFeedback(null);
+    try {
+      const res = await syncEquipmentSuppliers();
+      const updated = await listEquipmentLibrary();
+      setLibrary(updated);
+      setFeedback({
+        type: "success",
+        text: `Biblioteca sincronizada com ${res.suppliers_count} grandes fornecedores: ${res.total_synced} equipamentos e ${res.official_datasheets_count} datasheets oficiais PDF.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao sincronizar biblioteca de equipamentos.",
+      });
+    } finally {
+      setSyncingLibrary(false);
+    }
+  };
 
   const initializedRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1273,28 +1305,47 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
           {/* Biblioteca Persistente de Datasheets e Certificados INMETRO */}
           <Card id="equipment-inmetro-library-card">
             <CardHeader className="pb-3">
-              <div className="flex items-start justify-between gap-2">
+              <div className="space-y-2.5">
                 <div>
                   <CardTitle className="flex items-center gap-2">
-                    <BookOpenCheck className="h-4 w-4 text-[#10B981]" />
+                    <BookOpenCheck className="h-4 w-4 shrink-0 text-[#10B981]" />
                     Biblioteca Datasheets &amp; INMETRO
                   </CardTitle>
-                  <CardDescription>
-                    Portaria INMETRO 140/2022 · Salvo em{" "}
-                    <code className="font-mono text-[11px]">/assets/equipamentos</code> e
-                    reutilizado automaticamente.
+                  <CardDescription className="mt-1">
+                    Catálogo sincronizado com os maiores fornecedores do Brasil · Mesclado
+                    automaticamente no dossiê.
                   </CardDescription>
                 </div>
-                <Button
-                  id="btn-toggle-add-equipment"
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowAddEquipment((v) => !v)}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Novo
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    id="btn-sync-suppliers-dossier"
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={syncingLibrary}
+                    onClick={handleSyncLibraryFromDossier}
+                    title="Sincronizar equipamentos mais usados dos grandes fornecedores do Brasil"
+                    className="h-8 text-xs"
+                  >
+                    {syncingLibrary ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F59E0B]" />
+                    ) : (
+                      <RefreshCw className="h-3.5 w-3.5 text-[#F59E0B]" />
+                    )}
+                    Sincronizar Fornecedores
+                  </Button>
+                  <Button
+                    id="btn-toggle-add-equipment"
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowAddEquipment((v) => !v)}
+                    className="h-8 text-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Novo
+                  </Button>
+                </div>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -1308,35 +1359,71 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 >
                   {moduleDocs.map((doc) => (
                     <option key={doc.id} value={doc.id}>
+                      {doc.is_popular ? "★ " : ""}
                       {doc.model_name} ({doc.power_label || doc.brand})
                     </option>
                   ))}
                 </Select>
                 {dossier.linked_module_doc && (
-                  <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
-                    <span className="font-mono text-[#475569]">
-                      {dossier.linked_module_doc.inmetro_registry}
-                    </span>
-                    <div className="flex items-center gap-2">
+                  <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 space-y-1.5 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {dossier.linked_module_doc.datasheet_source_type === "official_pdf" && (
+                        <Badge variant="emerald" className="text-[10px]">
+                          PDF Oficial
+                        </Badge>
+                      )}
+                      {dossier.linked_module_doc.is_popular && (
+                        <Badge variant="amber" className="text-[10px]">
+                          Mais Usado BR
+                        </Badge>
+                      )}
+                      <span className="font-mono text-[#475569]">
+                        {dossier.linked_module_doc.inmetro_registry}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
                       {dossier.linked_module_doc.datasheet_url && (
-                        <a
-                          href={resolveAssetUrl(dossier.linked_module_doc.datasheet_url) || "#"}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-semibold text-[#0F172A] underline hover:text-[#D97706]"
-                        >
-                          Datasheet <ExternalLink className="h-3 w-3" />
-                        </a>
+                        <>
+                          <button
+                            id="btn-dossier-preview-module-ds"
+                            type="button"
+                            onClick={() => {
+                              if (!dossier.linked_module_doc) return;
+                              setPreviewInitialTab("datasheet");
+                              setDatasheetPreview(
+                                equipmentDocToPreviewTarget(dossier.linked_module_doc),
+                              );
+                            }}
+                            className="inline-flex items-center gap-1 font-bold text-[#0F172A] hover:text-[#D97706] cursor-pointer"
+                          >
+                            <Eye className="h-3.5 w-3.5 text-[#F59E0B]" />
+                            Averiguar Datasheet
+                          </button>
+                          <a
+                            href={resolveAssetUrl(dossier.linked_module_doc.datasheet_url) || "#"}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[#475569] underline hover:text-[#0F172A]"
+                          >
+                            Nova aba <ExternalLink className="h-3 w-3" />
+                          </a>
+                        </>
                       )}
                       {dossier.linked_module_doc.inmetro_url && (
-                        <a
-                          href={resolveAssetUrl(dossier.linked_module_doc.inmetro_url) || "#"}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-semibold text-[#047857] underline hover:text-[#10B981]"
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!dossier.linked_module_doc) return;
+                            setPreviewInitialTab("inmetro");
+                            setDatasheetPreview(
+                              equipmentDocToPreviewTarget(dossier.linked_module_doc),
+                            );
+                          }}
+                          className="inline-flex items-center gap-1 font-semibold text-[#047857] hover:underline cursor-pointer"
                         >
-                          Cert. INMETRO <ExternalLink className="h-3 w-3" />
-                        </a>
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                          Cert. INMETRO
+                        </button>
                       )}
                     </div>
                   </div>
@@ -1353,35 +1440,71 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 >
                   {inverterDocs.map((doc) => (
                     <option key={doc.id} value={doc.id}>
+                      {doc.is_popular ? "★ " : ""}
                       {doc.model_name} ({doc.power_label || doc.brand})
                     </option>
                   ))}
                 </Select>
                 {dossier.linked_inverter_doc && (
-                  <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
-                    <span className="font-mono text-[#475569]">
-                      {dossier.linked_inverter_doc.inmetro_registry}
-                    </span>
-                    <div className="flex items-center gap-2">
+                  <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 space-y-1.5 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {dossier.linked_inverter_doc.datasheet_source_type === "official_pdf" && (
+                        <Badge variant="emerald" className="text-[10px]">
+                          PDF Oficial
+                        </Badge>
+                      )}
+                      {dossier.linked_inverter_doc.is_popular && (
+                        <Badge variant="amber" className="text-[10px]">
+                          Mais Usado BR
+                        </Badge>
+                      )}
+                      <span className="font-mono text-[#475569]">
+                        {dossier.linked_inverter_doc.inmetro_registry}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
                       {dossier.linked_inverter_doc.datasheet_url && (
-                        <a
-                          href={resolveAssetUrl(dossier.linked_inverter_doc.datasheet_url) || "#"}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-semibold text-[#0F172A] underline hover:text-[#D97706]"
-                        >
-                          Datasheet <ExternalLink className="h-3 w-3" />
-                        </a>
+                        <>
+                          <button
+                            id="btn-dossier-preview-inverter-ds"
+                            type="button"
+                            onClick={() => {
+                              if (!dossier.linked_inverter_doc) return;
+                              setPreviewInitialTab("datasheet");
+                              setDatasheetPreview(
+                                equipmentDocToPreviewTarget(dossier.linked_inverter_doc),
+                              );
+                            }}
+                            className="inline-flex items-center gap-1 font-bold text-[#0F172A] hover:text-[#D97706] cursor-pointer"
+                          >
+                            <Eye className="h-3.5 w-3.5 text-[#F59E0B]" />
+                            Averiguar Datasheet
+                          </button>
+                          <a
+                            href={resolveAssetUrl(dossier.linked_inverter_doc.datasheet_url) || "#"}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[#475569] underline hover:text-[#0F172A]"
+                          >
+                            Nova aba <ExternalLink className="h-3 w-3" />
+                          </a>
+                        </>
                       )}
                       {dossier.linked_inverter_doc.inmetro_url && (
-                        <a
-                          href={resolveAssetUrl(dossier.linked_inverter_doc.inmetro_url) || "#"}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-semibold text-[#047857] underline hover:text-[#10B981]"
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!dossier.linked_inverter_doc) return;
+                            setPreviewInitialTab("inmetro");
+                            setDatasheetPreview(
+                              equipmentDocToPreviewTarget(dossier.linked_inverter_doc),
+                            );
+                          }}
+                          className="inline-flex items-center gap-1 font-semibold text-[#047857] hover:underline cursor-pointer"
                         >
-                          Cert. INMETRO <ExternalLink className="h-3 w-3" />
-                        </a>
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                          Cert. INMETRO
+                        </button>
                       )}
                     </div>
                   </div>
@@ -1527,6 +1650,12 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
           </Card>
         </div>
       </div>
+
+      <DatasheetPreviewModal
+        target={datasheetPreview}
+        initialDoc={previewInitialTab}
+        onClose={() => setDatasheetPreview(null)}
+      />
     </div>
   );
 }

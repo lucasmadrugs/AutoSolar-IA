@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import json
 import logging
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
-from sqlalchemy import desc, or_, select
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
+from sqlalchemy import asc, desc, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.auth import (
@@ -18,15 +19,19 @@ from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.homologation import (
     EquipmentDocumentResponse,
+    EquipmentSyncResponse,
     HomologationConfigInput,
     HomologationDossierResponse,
+    SupplierInfoResponse,
 )
 from app.services.audit_service import record_audit_log
+from app.services.equipment_catalog import MAJOR_BRAZILIAN_SUPPLIERS
 from app.services.equipment_library import (
     build_datasheets_and_inmetro_bundle_pdf,
     ensure_default_equipment_library,
     match_project_equipment_docs,
     save_equipment_pdf,
+    sync_suppliers_equipment_library,
 )
 from app.services.homologation_service import (
     evaluate_homologation_dossier,
@@ -61,13 +66,48 @@ def _get_tenant_profile(project: Project, db: Session, integrador_id: str) -> Te
 # ==================== BIBLIOTECA DE DATASHEETS E INMETRO ====================
 
 
+@router.get("/equipment-library/suppliers", response_model=list[SupplierInfoResponse])
+def list_major_suppliers(
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> list[SupplierInfoResponse]:
+    """Lista os principais distribuidores/fornecedores de equipamentos solares sincronizados no Brasil."""
+    return [SupplierInfoResponse(**s) for s in MAJOR_BRAZILIAN_SUPPLIERS]
+
+
+@router.post("/equipment-library/sync-suppliers", response_model=EquipmentSyncResponse)
+def sync_equipment_library_with_suppliers(
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> EquipmentSyncResponse:
+    """Sincroniza a biblioteca com os equipamentos mais usados dos grandes fornecedores solares do Brasil e seus datasheets."""
+    result = sync_suppliers_equipment_library(db)
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="SYNC_EQUIPMENT_SUPPLIERS",
+        entidade="equipment_library",
+        ip=ctx.client_ip,
+        detalhes={
+            "total_synced": result["total_synced"],
+            "official_datasheets_count": result["official_datasheets_count"],
+        },
+    )
+    return EquipmentSyncResponse(**result)
+
+
 @router.get("/equipment-library", response_model=list[EquipmentDocumentResponse])
 def list_equipment_library(
     category: Literal["module", "inverter"] | None = None,
+    search: str | None = Query(default=None, description="Pesquisar por marca, modelo, potência ou fornecedor"),
+    brand: str | None = Query(default=None, description="Filtrar por fabricante"),
+    supplier: str | None = Query(default=None, description="Filtrar por distribuidor/fornecedor"),
+    inverter_type: Literal["string", "micro", "hybrid"] | None = Query(default=None),
+    popular_only: bool = Query(default=False, description="Exibir apenas os mais usados no Brasil"),
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> list[EquipmentDocumentResponse]:
-    """Lista o catálogo global INMETRO + equipamentos customizados exclusivos do integrador autenticado."""
+    """Lista o catálogo sincronizado dos grandes fornecedores + equipamentos customizados do integrador."""
     ensure_default_equipment_library(db)
     stmt = (
         select(EquipmentDocument)
@@ -77,11 +117,40 @@ def list_equipment_library(
                 EquipmentDocument.integrador_id == ctx.integrador_id,
             )
         )
-        .order_by(desc(EquipmentDocument.created_at))
+        .order_by(asc(EquipmentDocument.popularity_rank), desc(EquipmentDocument.created_at))
     )
     if category:
         stmt = stmt.where(EquipmentDocument.category == category)
+    if popular_only:
+        stmt = stmt.where(EquipmentDocument.is_popular.is_(True))
     docs = db.execute(stmt).scalars().all()
+
+    if brand and brand != "ALL":
+        brand_l = brand.strip().lower()
+        docs = [d for d in docs if d.brand.lower() == brand_l]
+    if supplier and supplier != "ALL":
+        sup_l = supplier.strip().lower()
+        docs = [d for d in docs if any(sup_l in str(s).lower() for s in (d.suppliers_json or []))]
+    if inverter_type:
+        docs = [
+            d
+            for d in docs
+            if d.category == "inverter" and str((d.specs_json or {}).get("inverter_type", "string")) == inverter_type
+        ]
+    if search and search.strip():
+        term = search.strip().lower()
+        docs = [
+            d
+            for d in docs
+            if term in d.brand.lower()
+            or term in d.model_name.lower()
+            or term in d.power_label.lower()
+            or term in d.inmetro_registry.lower()
+            or any(term in str(s).lower() for s in (d.suppliers_json or []))
+            or term in str((d.specs_json or {}).get("technology", "")).lower()
+            or term in str((d.specs_json or {}).get("phase", "")).lower()
+        ]
+
     return [EquipmentDocumentResponse.model_validate(d) for d in docs]
 
 
@@ -92,6 +161,7 @@ async def create_equipment_document(
     model_name: str = Form(...),
     power_label: str = Form(default=""),
     inmetro_registry: str = Form(default=""),
+    specs_json: str = Form(default="{}"),
     datasheet_file: UploadFile | None = File(default=None),
     inmetro_file: UploadFile | None = File(default=None),
     db: Session = Depends(get_db),
@@ -109,6 +179,15 @@ async def create_equipment_document(
         integrador_id=ctx.integrador_id,
     )
 
+    parsed_specs: dict = {}
+    if specs_json and specs_json.strip():
+        try:
+            raw_parsed = json.loads(specs_json)
+            if isinstance(raw_parsed, dict):
+                parsed_specs = raw_parsed
+        except Exception:
+            parsed_specs = {}
+
     doc = EquipmentDocument(
         integrador_id=ctx.integrador_id,
         category=category,
@@ -120,6 +199,11 @@ async def create_equipment_document(
         datasheet_url=ds_url,
         inmetro_filename=inm_name,
         inmetro_url=inm_url,
+        specs_json=parsed_specs,
+        suppliers_json=["Cadastro Próprio da Integradora"],
+        is_popular=False,
+        popularity_rank=500,
+        datasheet_source_type="custom_upload" if ds_url else "reference",
     )
     db.add(doc)
     db.commit()

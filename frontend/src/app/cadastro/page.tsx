@@ -39,7 +39,7 @@ export default function CadastroIntegradorPage() {
         password,
       });
       setUser(session.user);
-      router.replace("/");
+      router.replace("/perfil?onboarding=1");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro ao criar conta da integradora.");
     } finally {
@@ -188,7 +188,7 @@ export default function CadastroIntegradorPage() {
             href="/politica-de-dados"
             className="font-semibold text-[#11182B] underline underline-offset-2 hover:text-[#D98B08]"
           >
-            Política de Dados
+            Política de Dados e Conformidade
           </Link>
         </div>
       </div>

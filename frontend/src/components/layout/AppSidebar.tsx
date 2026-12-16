@@ -7,6 +7,7 @@ import {
   BadgeCheck,
   FolderKanban,
   LayoutDashboard,
+  Lock,
   LogOut,
   Menu,
   PlusCircle,
@@ -62,7 +63,7 @@ const NAV_ITEMS: NavItem[] = [
 
 const POLICY_NAV_ITEM: NavItem = {
   id: "nav-politica-dados",
-  label: "Política de Dados",
+  label: "Política de Dados e Conformidade",
   href: "/politica-de-dados",
   icon: ShieldCheck,
   match: (pathname) => pathname === "/politica-de-dados",
@@ -72,6 +73,8 @@ export function AppSidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const onboardingLocked = Boolean(user && !user.profile_complete);
 
   const navContent = (
     <div className="flex h-full flex-col bg-[#11182B] text-white">
@@ -83,7 +86,7 @@ export function AppSidebar() {
         />
         <div className="relative flex items-center justify-between gap-2">
           <Link
-            href="/"
+            href={onboardingLocked ? "/perfil?onboarding=1" : "/"}
             className="flex flex-col items-start group"
             onClick={() => setMobileOpen(false)}
           >
@@ -109,10 +112,44 @@ export function AppSidebar() {
       {/* Navegação principal + Política de Dados no final da coluna */}
       <nav aria-label="Menu principal" className="flex flex-1 flex-col justify-between px-3 py-5">
         <div className="space-y-1.5">
+          {onboardingLocked && (
+            <div
+              id="sidebar-onboarding-notice"
+              className="mb-3 rounded-xl border border-[#F5A114]/35 bg-[#F5A114]/12 px-3 py-2.5 text-[11px] leading-snug text-[#FDE68A]"
+            >
+              <p className="font-bold text-[#F5A114]">Configuração inicial</p>
+              <p className="mt-0.5 text-slate-200">
+                Finalize o <strong>Meu Perfil Técnico</strong> para liberar o Dashboard e criar projetos.
+              </p>
+            </div>
+          )}
+
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = item.match(pathname);
             const isWizard = item.href === "/projetos/novo";
+            const isProfileItem = item.href === "/perfil";
+            const locked = onboardingLocked && !isProfileItem;
+
+            if (locked) {
+              return (
+                <div
+                  key={item.href}
+                  id={item.id}
+                  aria-disabled="true"
+                  title="Conclua e salve seu Perfil Técnico primeiro para liberar esta aba"
+                  className="flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-500 bg-white/[0.02] cursor-not-allowed select-none opacity-65"
+                >
+                  <span className="flex items-center gap-3">
+                    <Icon className="h-[18px] w-[18px] shrink-0 text-slate-500" />
+                    <span>{item.label}</span>
+                  </span>
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                </div>
+              );
+            }
+
+            const badgeLabel = onboardingLocked && isProfileItem ? "1º Passo" : item.sublabel;
 
             return (
               <Link
@@ -138,7 +175,7 @@ export function AppSidebar() {
                   />
                   <span>{item.label}</span>
                 </span>
-                {item.sublabel && (
+                {badgeLabel && (
                   <span
                     className={cn(
                       "rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider",
@@ -147,7 +184,7 @@ export function AppSidebar() {
                         : "bg-[#F5A114]/15 text-[#F5A114]",
                     )}
                   >
-                    {item.sublabel}
+                    {badgeLabel}
                   </span>
                 )}
               </Link>
@@ -226,7 +263,7 @@ export function AppSidebar() {
     <>
       {/* Top bar mobile */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-[#11182B] px-4 text-white border-b border-white/10 lg:hidden">
-        <Link href="/" className="flex items-center">
+        <Link href={onboardingLocked ? "/perfil?onboarding=1" : "/"} className="flex items-center">
           <AutoSolarLogo variant="dark" className="h-[22px] w-auto" />
         </Link>
         <button

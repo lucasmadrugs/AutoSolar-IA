@@ -13,7 +13,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ConsumptionHistoryGrid } from "@/components/wizard/ConsumptionHistoryGrid";
 import { InvoiceDropzone } from "@/components/wizard/InvoiceDropzone";
-import { QuickSizingPanel } from "@/components/wizard/QuickSizingPanel";
+import {
+  QuickSizingPanel,
+  type CompleteSizingOverrides,
+} from "@/components/wizard/QuickSizingPanel";
 import {
   calculateQuickSizing,
   createProject,
@@ -83,6 +86,13 @@ export default function NewProjectWizardPage() {
     buildDefault12Months(550),
   );
   const [modulePowerWp, setModulePowerWp] = useState<number>(555);
+  const [completeOverrides, setCompleteOverrides] = useState<CompleteSizingOverrides>({
+    moduleDocId: null,
+    inverterDocId: null,
+    moduleCountOverride: null,
+    inverterQuantity: null,
+    structureType: "Telhado Cerâmico",
+  });
   const [notes, setNotes] = useState("");
 
   // Estado de anexos e extração inteligente
@@ -127,7 +137,7 @@ export default function NewProjectWizardPage() {
     };
   }, [user?.integrador_id]);
 
-  // Recalcula o Dimensionamento Rápido sempre que consumo, concessionária, ligação, tarifa ou módulo mudarem
+  // Recalcula o Dimensionamento sempre que consumo, concessionária, ligação, tarifa ou equipamentos mudarem
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
@@ -142,6 +152,11 @@ export default function NewProjectWizardPage() {
         tariff_brl_kwh: safeTariff,
         consumption_history: consumptionHistory,
         module_power_wp: modulePowerWp,
+        module_doc_id: completeOverrides.moduleDocId,
+        inverter_doc_id: completeOverrides.inverterDocId,
+        module_count_override: completeOverrides.moduleCountOverride,
+        inverter_quantity: completeOverrides.inverterQuantity,
+        structure_type: completeOverrides.structureType,
       })
         .then((res) => setSizing(res))
         .catch(() => {
@@ -153,7 +168,14 @@ export default function NewProjectWizardPage() {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [utilityCompany, connectionType, tariffBrlKwh, consumptionHistory, modulePowerWp]);
+  }, [
+    utilityCompany,
+    connectionType,
+    tariffBrlKwh,
+    consumptionHistory,
+    modulePowerWp,
+    completeOverrides,
+  ]);
 
   function registerPlatformUsage() {
     if (!user?.integrador_id) return;
@@ -265,7 +287,12 @@ export default function NewProjectWizardPage() {
         connection_type: connectionType,
         tariff_brl_kwh: parsedTariff,
         consumption_history: consumptionHistory,
-        module_power_wp: modulePowerWp,
+        module_power_wp: sizing?.module_power_wp || modulePowerWp,
+        module_doc_id: completeOverrides.moduleDocId ?? sizing?.selected_module_doc_id ?? null,
+        inverter_doc_id: completeOverrides.inverterDocId ?? sizing?.selected_inverter_doc_id ?? null,
+        module_count_override: completeOverrides.moduleCountOverride,
+        inverter_quantity: completeOverrides.inverterQuantity,
+        structure_type: completeOverrides.structureType,
         notes: notes.trim() || undefined,
         attachments,
       });
@@ -544,7 +571,7 @@ export default function NewProjectWizardPage() {
           </Card>
         </div>
 
-        {/* Coluna Direita Sticky: Dimensionamento Rápido */}
+        {/* Coluna Direita Sticky: Dimensionamento Rápido & Completo */}
         <div className="lg:col-span-5">
           <QuickSizingPanel
             sizing={sizing}
@@ -552,6 +579,8 @@ export default function NewProjectWizardPage() {
             saving={saving}
             modulePowerWp={modulePowerWp}
             onModulePowerChange={setModulePowerWp}
+            completeOverrides={completeOverrides}
+            onCompleteOverridesChange={setCompleteOverrides}
             onSaveProject={handleSaveProject}
             canSave={canSave}
           />

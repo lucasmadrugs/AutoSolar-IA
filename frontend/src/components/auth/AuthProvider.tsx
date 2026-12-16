@@ -31,6 +31,7 @@ export function useAuth() {
 
 const PUBLIC_AUTH_ROUTES = new Set(["/login", "/cadastro"]);
 const OPEN_INFO_ROUTES = new Set(["/politica-de-dados"]);
+const ONBOARDING_ALLOWED_ROUTES = new Set(["/perfil", "/politica-de-dados"]);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -40,6 +41,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const isAuthRoute = PUBLIC_AUTH_ROUTES.has(pathname);
   const isOpenInfoRoute = OPEN_INFO_ROUTES.has(pathname);
+  const needsProfileOnboarding = Boolean(user && !user.profile_complete);
+  const isAllowedDuringOnboarding = ONBOARDING_ALLOWED_ROUTES.has(pathname);
 
   const refreshUser = useCallback(async () => {
     try {
@@ -71,10 +74,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (loading) return;
     if (!user && !isAuthRoute && !isOpenInfoRoute) {
       router.replace("/login");
-    } else if (user && isAuthRoute) {
+    } else if (user && !user.profile_complete && !isAllowedDuringOnboarding) {
+      router.replace("/perfil?onboarding=1");
+    } else if (user && user.profile_complete && isAuthRoute) {
       router.replace("/");
     }
-  }, [loading, user, isAuthRoute, isOpenInfoRoute, router]);
+  }, [loading, user, isAuthRoute, isOpenInfoRoute, isAllowedDuringOnboarding, router]);
 
   const logout = useCallback(async () => {
     await logoutIntegrador();
@@ -94,6 +99,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         </div>
       ) : isAuthRoute || (isOpenInfoRoute && !user) ? (
         <div className="min-h-screen bg-[#F8FAFC]">{children}</div>
+      ) : user && needsProfileOnboarding && !isAllowedDuringOnboarding ? (
+        <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8FAFC] gap-3 text-sm text-[#475569]">
+          <AutoSolarLogo variant="light" className="h-8 w-auto" />
+          <div className="flex items-center gap-2 font-medium">
+            <Loader2 className="h-4 w-4 animate-spin text-[#F5A114]" />
+            Encaminhando para a configuração do seu Perfil Técnico...
+          </div>
+        </div>
       ) : user ? (
         <div className="min-h-screen flex flex-col lg:flex-row">
           <AppSidebar />

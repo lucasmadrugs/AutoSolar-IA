@@ -1,18 +1,22 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   BarChart3,
   CheckCircle2,
   CreditCard,
   Download,
+  FileSpreadsheet,
   FileText,
   Leaf,
   Loader2,
   MapPin,
+  Palette,
   Percent,
   Save,
+  Scale,
   ShieldCheck,
   SlidersHorizontal,
   TrendingUp,
@@ -27,7 +31,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import {
   DEFAULT_PROPOSAL_BRANDING,
-  ProposalBrandingPanel,
+  DESIGN_TEMPLATE_LABELS,
 } from "@/components/proposal/ProposalBrandingPanel";
 import {
   downloadProjectProposalPdf,
@@ -35,8 +39,6 @@ import {
   getTechnicalProfile,
   previewProjectProposal,
   saveProjectProposalConfig,
-  saveProposalBrandingDefault,
-  uploadProfileAsset,
 } from "@/lib/api";
 import { formatCurrencyBRL, formatNumberBR } from "@/lib/formatters";
 import type {
@@ -44,6 +46,7 @@ import type {
   ProposalAnalysis,
   ProposalBrandingConfig,
   ProposalConfigInput,
+  ProposalDetailMode,
   TechnicalProfile,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -54,7 +57,6 @@ interface CommercialProposalTabProps {
 
 const MARGIN_PRESETS = [20, 28, 35, 45];
 const MILESTONE_YEARS = new Set([1, 2, 3, 4, 5, 10, 15, 20, 25]);
-const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 
 export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
   const [analysis, setAnalysis] = useState<ProposalAnalysis | null>(null);
@@ -62,15 +64,13 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
   const [loading, setLoading] = useState(true);
   const [previewing, setPreviewing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [savingBrandingDefault, setSavingBrandingDefault] = useState(false);
-  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
     null,
   );
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  // Personalização visual e formato da proposta
+  // Identidade visual ativa (herdada do Meu Perfil Técnico) + formato da proposta (Simples vs Detalhada)
   const [branding, setBranding] = useState<ProposalBrandingConfig>(DEFAULT_PROPOSAL_BRANDING);
 
   // Campos controlados de precificação e premissas
@@ -92,7 +92,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
   const initializedRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Carga inicial da análise financeira salva no projeto + perfil técnico (logo/empresa)
+  // Carga inicial da análise financeira salva no projeto + perfil técnico (identidade visual)
   useEffect(() => {
     let mounted = true;
     Promise.all([getProjectProposal(project.id), getTechnicalProfile().catch(() => null)])
@@ -137,10 +137,6 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
     };
   }, [project.id]);
 
-  function sanitizeHex(value: string, fallback: string): string {
-    return HEX_COLOR_RE.test(value.trim()) ? value.trim().toUpperCase() : fallback;
-  }
-
   function buildPayload(driverOverride?: "margin" | "price"): ProposalConfigInput {
     const activeDriver = driverOverride ?? pricingDriver;
     const num = (val: string, fallback: number) => {
@@ -161,11 +157,6 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
       proposal_title: proposalTitle || undefined,
       commercial_notes: commercialNotes || undefined,
       proposal_type: branding.proposal_type,
-      design_template: branding.design_template,
-      primary_color: sanitizeHex(branding.primary_color, "#0F172A"),
-      accent_color: sanitizeHex(branding.accent_color, "#F59E0B"),
-      highlight_color: sanitizeHex(branding.highlight_color, "#10B981"),
-      show_company_logo: branding.show_company_logo,
     };
 
     if (activeDriver === "price") {
@@ -218,55 +209,6 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
     financingRate,
   ]);
 
-  async function handleUploadLogo(file: File) {
-    setUploadingLogo(true);
-    setFeedback(null);
-    try {
-      const uploaded = await uploadProfileAsset("logo", file);
-      setProfile((prev) => (prev ? { ...prev, logo_url: uploaded.file_url } : prev));
-      setBranding((prev) => ({ ...prev, show_company_logo: true }));
-      setFeedback({
-        type: "success",
-        text: `Logotipo "${uploaded.original_filename}" salva no seu Perfil Técnico e aplicada à proposta!`,
-      });
-    } catch (err) {
-      setFeedback({
-        type: "error",
-        text: err instanceof Error ? err.message : "Erro ao enviar logotipo da empresa.",
-      });
-    } finally {
-      setUploadingLogo(false);
-    }
-  }
-
-  async function handleSaveBrandingDefault() {
-    setSavingBrandingDefault(true);
-    setFeedback(null);
-    try {
-      const cleanBranding: ProposalBrandingConfig = {
-        ...branding,
-        primary_color: sanitizeHex(branding.primary_color, "#0F172A"),
-        accent_color: sanitizeHex(branding.accent_color, "#F59E0B"),
-        highlight_color: sanitizeHex(branding.highlight_color, "#10B981"),
-      };
-      const updatedProfile = await saveProposalBrandingDefault(cleanBranding);
-      setProfile(updatedProfile);
-      setBranding(cleanBranding);
-      await saveProjectProposalConfig(project.id, buildPayload());
-      setFeedback({
-        type: "success",
-        text: "Identidade visual salva como padrão da sua empresa para todas as próximas propostas!",
-      });
-    } catch (err) {
-      setFeedback({
-        type: "error",
-        text: err instanceof Error ? err.message : "Erro ao salvar padrão visual da empresa.",
-      });
-    } finally {
-      setSavingBrandingDefault(false);
-    }
-  }
-
   async function handleSaveConfig() {
     setSaving(true);
     setFeedback(null);
@@ -281,7 +223,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
       }
       setFeedback({
         type: "success",
-        text: "Condições comerciais, premissas financeiras e personalização visual salvas no projeto!",
+        text: "Condições comerciais e premissas financeiras salvas no projeto!",
       });
     } catch (err) {
       setFeedback({
@@ -670,39 +612,124 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
         </CardContent>
       </Card>
 
-      {/* Personalização Visual, Design, Logo e Formato (Simples vs. Detalhada) */}
-      <ProposalBrandingPanel
-        branding={branding}
-        onChange={setBranding}
-        logoUrl={profile?.logo_url ?? null}
-        onUploadLogo={handleUploadLogo}
-        uploadingLogo={uploadingLogo}
-        onSaveAsCompanyDefault={handleSaveBrandingDefault}
-        savingDefault={savingBrandingDefault}
-        legalReferences={analysis.legal_references}
-        previewSummary={{
-          companyName: profile?.company_name || "Sua Integradora Solar",
-          clientName: project.client_name,
-          projectCode: project.code,
-          systemPowerKwp: project.system_power_kwp,
-          finalPriceBrl: analysis.final_price_brl,
-          annualSavingsBrl: analysis.annual_savings_year1_brl,
-          billReductionPct: analysis.bill_reduction_pct,
-          simplePaybackLabel: analysis.simple_payback_label,
-          utilityCompany: project.utility_company,
-        }}
-      />
+      {/* Formato da Proposta (Simples vs. Detalhada) + Referência da Identidade Visual do Perfil Técnico */}
+      <Card className="border-[#E2E8F0]">
+        <CardContent className="p-4 sm:p-5 space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {(
+              [
+                {
+                  id: "simple" as ProposalDetailMode,
+                  title: "Proposta Simples (Executiva)",
+                  pages: "2 páginas A4",
+                  desc: "Direto ao fechamento (ideal p/ WhatsApp): KPIs, geração, escopo, pagamento e aceite.",
+                  icon: FileText,
+                },
+                {
+                  id: "detailed" as ProposalDetailMode,
+                  title: "Proposta Detalhada (Completa)",
+                  pages: "5 páginas A4",
+                  desc: "Estudo completo de engenharia e viabilidade 25 anos: GD II Fio B, TIR/VPL e fluxo 25a.",
+                  icon: FileSpreadsheet,
+                },
+              ] as const
+            ).map((item) => {
+              const active = branding.proposal_type === item.id;
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  id={`btn-proposal-type-${item.id}`}
+                  type="button"
+                  onClick={() => setBranding((prev) => ({ ...prev, proposal_type: item.id }))}
+                  className={cn(
+                    "flex flex-col items-start rounded-xl border p-3.5 text-left transition-all cursor-pointer",
+                    active
+                      ? "border-[#0F172A] bg-[#F8FAFC] ring-2 ring-[#F59E0B]/40"
+                      : "border-[#E2E8F0] bg-white hover:border-[#94A3B8]",
+                  )}
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          "flex h-7 w-7 items-center justify-center rounded-lg",
+                          active ? "bg-[#0F172A] text-[#F59E0B]" : "bg-[#F1F5F9] text-[#475569]",
+                        )}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="text-sm font-bold text-[#0F172A]">{item.title}</span>
+                    </div>
+                    <Badge variant={active ? "amber" : "outline"} className="text-[10px] whitespace-nowrap shrink-0">
+                      {item.pages}
+                    </Badge>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">{item.desc}</p>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-col gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#475569] sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <Palette className="h-3.5 w-3.5 shrink-0 text-[#F59E0B]" />
+              <span>
+                Identidade visual aplicada:{" "}
+                <strong className="text-[#0F172A]">
+                  {DESIGN_TEMPLATE_LABELS[branding.design_template] || branding.design_template}
+                </strong>
+              </span>
+              <span className="inline-flex items-center -space-x-1" aria-label="Paleta ativa">
+                <span
+                  className="h-3.5 w-3.5 rounded-full border border-white shadow-xs"
+                  style={{ backgroundColor: branding.primary_color }}
+                />
+                <span
+                  className="h-3.5 w-3.5 rounded-full border border-white shadow-xs"
+                  style={{ backgroundColor: branding.accent_color }}
+                />
+                <span
+                  className="h-3.5 w-3.5 rounded-full border border-white shadow-xs"
+                  style={{ backgroundColor: branding.highlight_color }}
+                />
+              </span>
+              {profile?.logo_url && branding.show_company_logo && (
+                <Badge variant="emerald" className="text-[10px]">
+                  Logo ativa
+                </Badge>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <Link
+                id="link-proposal-edit-branding"
+                href="/perfil"
+                className="font-semibold text-[#0F172A] underline underline-offset-2 hover:text-[#D97706]"
+              >
+                Alterar design, cores e logo no Perfil Técnico →
+              </Link>
+              <Link
+                href="/politica-de-dados?secao=conformidade"
+                className="inline-flex items-center gap-1 font-medium text-[#64748B] hover:text-[#0F172A]"
+              >
+                <Scale className="h-3 w-3" />
+                Ver normas
+              </Link>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Preview Executivo: 4 Cards Principais */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="bg-[#0F172A] text-white border-[#0F172A]">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+        <Card className="bg-[#0F172A] text-white border-[#0F172A] overflow-hidden">
           <CardContent className="p-5">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Investimento Total
             </span>
             <p
               id="proposal-kpi-price"
-              className="mt-2 font-mono text-2xl font-extrabold text-[#F59E0B] tabular-nums"
+              className="mt-2 font-mono text-xl sm:text-2xl font-extrabold text-[#F59E0B] tabular-nums"
             >
               {formatCurrencyBRL(analysis.final_price_brl)}
             </p>
@@ -712,7 +739,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
           </CardContent>
         </Card>
 
-        <Card className="border-[#FDE68A] bg-[#FFFBEB]/60">
+        <Card className="border-[#FDE68A] bg-[#FFFBEB]/60 overflow-hidden">
           <CardContent className="p-5">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#92400E]">
               Payback Estimado
@@ -730,14 +757,14 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
           </CardContent>
         </Card>
 
-        <Card className="border-[#A7F3D0] bg-[#ECFDF5]/70">
+        <Card className="border-[#A7F3D0] bg-[#ECFDF5]/70 overflow-hidden">
           <CardContent className="p-5">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#047857]">
               Economia no 1º Ano
             </span>
             <p
               id="proposal-kpi-year1-savings"
-              className="mt-2 font-mono text-2xl font-extrabold text-[#047857] tabular-nums"
+              className="mt-2 font-mono text-xl sm:text-2xl font-extrabold text-[#047857] tabular-nums"
             >
               {formatCurrencyBRL(analysis.annual_savings_year1_brl)}
             </p>
@@ -747,14 +774,14 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
           </CardContent>
         </Card>
 
-        <Card className="border-[#A7F3D0] bg-[#ECFDF5]/70">
+        <Card className="border-[#A7F3D0] bg-[#ECFDF5]/70 overflow-hidden">
           <CardContent className="p-5">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#047857]">
               Redução na Fatura
             </span>
             <p
               id="proposal-kpi-reduction"
-              className="mt-2 font-mono text-2xl font-extrabold text-[#10B981] tabular-nums"
+              className="mt-2 font-mono text-xl sm:text-2xl font-extrabold text-[#10B981] tabular-nums"
             >
               {formatNumberBR(analysis.bill_reduction_pct, 1)}%
             </p>
@@ -767,7 +794,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
       </div>
 
       {/* Faixa de Indicadores Avançados: TIR, VPL, Retorno 25 anos, HSP e Lei 14.300 */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-5">
         <div className="rounded-xl border border-[#A7F3D0] bg-white p-4">
           <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-[#047857]">
             <Percent className="h-3.5 w-3.5 text-[#10B981]" />

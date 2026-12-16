@@ -33,6 +33,7 @@ class EquipmentDocumentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
+    integrador_id: str | None = None
     category: Literal["module", "inverter"]
     brand: str
     model_name: str
@@ -42,7 +43,32 @@ class EquipmentDocumentResponse(BaseModel):
     datasheet_url: str | None
     inmetro_filename: str | None
     inmetro_url: str | None
+    specs_json: dict = Field(default_factory=dict)
+    suppliers_json: list[str] = Field(default_factory=list)
+    is_popular: bool = False
+    popularity_rank: int = 999
+    datasheet_source_type: str = "reference"
+    official_source_url: str | None = None
     created_at: datetime
+
+
+class SupplierInfoResponse(BaseModel):
+    id: str
+    name: str
+    segment: str
+    top_brands: list[str] = Field(default_factory=list)
+    website: str
+
+
+class EquipmentSyncResponse(BaseModel):
+    total_synced: int
+    total_modules: int
+    total_inverters: int
+    official_datasheets_count: int
+    newly_added: int
+    updated: int
+    suppliers_count: int
+    suppliers: list[SupplierInfoResponse] = Field(default_factory=list)
 
 
 class ComplianceCheckItem(BaseModel):
