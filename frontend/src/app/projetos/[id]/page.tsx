@@ -216,91 +216,36 @@ function ProjectDetailContent() {
           </Link>
         </Button>
 
-        {/* Ações do Projeto */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            id="btn-quick-open-sizing"
-            type="button"
-            variant={activeTab === "dimensionamento" ? "navy" : "outline"}
-            size="sm"
-            onClick={() => setActiveTab("dimensionamento")}
-          >
-            <Sliders className="h-4 w-4 text-[#F59E0B]" />
-            Dimensionamento Completo
-          </Button>
-          <Button
-            id="btn-quick-open-proposal"
-            type="button"
-            variant={activeTab === "proposta" ? "navy" : "default"}
-            size="sm"
-            onClick={() => setActiveTab("proposta")}
-          >
-            <FileText className="h-4 w-4" />
-            Proposta Comercial PDF
-          </Button>
-          <Button
-            id="btn-quick-open-art"
-            type="button"
-            variant={activeTab === "art" ? "navy" : "outline"}
-            size="sm"
-            onClick={() => setActiveTab("art")}
-          >
-            <FileSignature className="h-4 w-4" />
-            Gerar ART / TRT
-          </Button>
-          <Button
-            id="btn-quick-open-cad"
-            type="button"
-            variant={activeTab === "cad" ? "navy" : "outline"}
-            size="sm"
-            onClick={() => setActiveTab("cad")}
-          >
-            <FileCode2 className="h-4 w-4" />
-            Unifilar / Multifilar (.DXF)
-          </Button>
-          <Button
-            id="btn-quick-open-homologacao"
-            type="button"
-            variant={activeTab === "homologacao" ? "navy" : "outline"}
-            size="sm"
-            onClick={() => setActiveTab("homologacao")}
-          >
-            <FolderArchive className="h-4 w-4" />
-            Homologação &amp; Dossiê
-          </Button>
-          <Button
-            id="btn-toggle-delivery-sidebar"
-            type="button"
-            variant={showDeliverySidebar ? "navy" : "outline"}
-            size="sm"
-            onClick={() => setShowDeliverySidebar((v) => !v)}
-          >
-            <ClipboardCheck className="h-4 w-4 text-[#F5A114]" />
-            Checklist Entregas
-          </Button>
-        </div>
+        <Button
+          id="btn-toggle-delivery-sidebar"
+          type="button"
+          variant={showDeliverySidebar ? "navy" : "outline"}
+          size="sm"
+          onClick={() => setShowDeliverySidebar((v) => !v)}
+        >
+          <ClipboardCheck className="h-4 w-4 text-[#F5A114]" />
+          {showDeliverySidebar ? "Ocultar Checklist" : "Checklist Entregas"}
+        </Button>
       </div>
 
       {justCreated && (
         <div
           id="project-created-banner"
-          className="flex items-center gap-2.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3.5 text-sm font-semibold text-[#047857]"
+          className="flex items-center gap-2.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3 text-sm font-semibold text-[#047857]"
         >
           <CheckCircle2 className="h-5 w-5 shrink-0 text-[#10B981]" />
-          Projeto {project.code} salvo com sucesso e dimensionamento validado!
+          Projeto {project.code} criado com sucesso!
         </div>
       )}
 
-      {/* Cabeçalho do Projeto + Pesquisa Rápida de Concessionária */}
+      {/* Cabeçalho limpo do Projeto + Concessionária */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex flex-col gap-2 min-w-0">
+        <div className="flex flex-col gap-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="navy" className="font-mono">
               {project.code}
             </Badge>
-            <Badge variant="outline">{project.utility_company}</Badge>
-            <Badge variant="default">{project.connection_type}</Badge>
-            <Badge variant="emerald">Dimensionado</Badge>
+            <Badge variant="outline">{project.connection_type}</Badge>
             <span className="text-xs text-[#64748B]">Criado em {formatDateBR(project.created_at)}</span>
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#11182B]">
@@ -309,13 +254,13 @@ function ProjectDetailContent() {
           <p className="flex items-center gap-1.5 text-sm text-[#64748B]">
             <MapPin className="h-4 w-4 shrink-0" />
             {project.installation_address}
-            {project.client_document ? ` · CPF/CNPJ: ${project.client_document}` : ""}
+            {project.client_document ? ` · ${project.client_document}` : ""}
           </p>
         </div>
 
-        <div className="w-full sm:w-80 shrink-0 space-y-1">
+        <div className="w-full sm:w-72 shrink-0 space-y-1">
           <span className="block text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-            Concessionária do Projeto (Pesquisar Brasil)
+            Concessionária
           </span>
           <UtilitySearchCombobox
             id="project-header-utility-search"
@@ -330,7 +275,7 @@ function ProjectDetailContent() {
       {/* Layout Principal + Checklist Lateral de Entregas da Concessionária */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
         <div className={cn(showDeliverySidebar ? "xl:col-span-8 2xl:col-span-9" : "xl:col-span-12", "min-w-0")}>
-          {/* Abas do Projeto: Engenharia, Dimensionamento Completo, Proposta Comercial, ART/TRT, Diagramas CAD & Homologação */}
+          {/* Navegação única do projeto em linha limpa */}
           <Tabs
             value={activeTab}
             onValueChange={(next) => {
@@ -339,30 +284,30 @@ function ProjectDetailContent() {
             }}
             className="w-full"
           >
-            <TabsList className="flex-wrap h-auto">
-              <TabsTrigger id="tab-visao-tecnica" value="tecnico">
-                <Zap className="h-4 w-4" />
-                Engenharia &amp; Consumo
+            <TabsList className="flex-wrap h-auto gap-1 w-full justify-start p-1">
+              <TabsTrigger id="tab-visao-tecnica" value="tecnico" className="px-2.5 py-1.5 text-xs gap-1.5">
+                <Zap className="h-3.5 w-3.5 shrink-0" />
+                Resumo
               </TabsTrigger>
-              <TabsTrigger id="tab-dimensionamento-completo" value="dimensionamento">
-                <Sliders className="h-4 w-4" />
-                Dimensionamento Completo
+              <TabsTrigger id="tab-dimensionamento-completo" value="dimensionamento" className="px-2.5 py-1.5 text-xs gap-1.5">
+                <Sliders className="h-3.5 w-3.5 shrink-0" />
+                Equipamentos
               </TabsTrigger>
-              <TabsTrigger id="tab-proposta-comercial" value="proposta">
-                <FileText className="h-4 w-4" />
-                Proposta Comercial
+              <TabsTrigger id="tab-proposta-comercial" value="proposta" className="px-2.5 py-1.5 text-xs gap-1.5">
+                <FileText className="h-3.5 w-3.5 shrink-0" />
+                Proposta
               </TabsTrigger>
-              <TabsTrigger id="tab-art-crea" value="art">
-                <FileSignature className="h-4 w-4" />
-                ART / TRT
+              <TabsTrigger id="tab-art-crea" value="art" className="px-2.5 py-1.5 text-xs gap-1.5">
+                <FileSignature className="h-3.5 w-3.5 shrink-0" />
+                ART/TRT
               </TabsTrigger>
-              <TabsTrigger id="tab-unifilar-cad" value="cad">
-                <FileCode2 className="h-4 w-4" />
-                Diagramas (Unifilar / Multifilar)
+              <TabsTrigger id="tab-unifilar-cad" value="cad" className="px-2.5 py-1.5 text-xs gap-1.5">
+                <FileCode2 className="h-3.5 w-3.5 shrink-0" />
+                Diagramas
               </TabsTrigger>
-              <TabsTrigger id="tab-homologacao" value="homologacao">
-                <FolderArchive className="h-4 w-4" />
-                Homologação &amp; Dossiê
+              <TabsTrigger id="tab-homologacao" value="homologacao" className="px-2.5 py-1.5 text-xs gap-1.5">
+                <FolderArchive className="h-3.5 w-3.5 shrink-0" />
+                Dossiê
               </TabsTrigger>
             </TabsList>
 

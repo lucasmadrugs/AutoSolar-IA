@@ -251,19 +251,15 @@ export function InvoiceDropzone({
         </div>
       )}
 
-      {/* Documentos Complementares */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 space-y-3">
+      {/* Documentos Complementares (compacto quando vazio) */}
+      <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/70 px-3.5 py-2.5 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Paperclip className="h-4 w-4 text-[#64748B]" />
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-[#0F172A]">
-                Documentos Complementares (Opcional)
-              </p>
-              <p className="text-xs text-[#64748B]">
-                CNH/RG do titular, procuração, foto do telhado ou padrão de entrada
-              </p>
-            </div>
+          <div className="flex items-center gap-2 text-xs text-[#475569]">
+            <Paperclip className="h-3.5 w-3.5 text-[#64748B]" />
+            <span>
+              <strong className="text-[#0F172A]">Anexos extras</strong>{" "}
+              <span className="text-[#64748B]">(opcional: CNH/RG, procuração, foto do padrão)</span>
+            </span>
           </div>
 
           <Button
@@ -273,13 +269,14 @@ export function InvoiceDropzone({
             size="sm"
             disabled={uploadingComplementary}
             onClick={() => compInputRef.current?.click()}
+            className="h-8 text-xs bg-white"
           >
             {uploadingComplementary ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <Paperclip className="h-3.5 w-3.5" />
             )}
-            Anexar documento
+            Anexar
           </Button>
           <input
             id="complementary-files-input"
@@ -301,7 +298,7 @@ export function InvoiceDropzone({
             {complementaryAttachments.map((doc) => (
               <div
                 key={doc.stored_filename}
-                className="flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs"
+                className="flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <FileSpreadsheet className="h-4 w-4 shrink-0 text-[#475569]" />

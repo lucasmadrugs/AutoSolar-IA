@@ -39,7 +39,6 @@ const NAV_ITEMS: NavItem[] = [
   {
     id: "nav-novo-projeto",
     label: "Novo Projeto",
-    sublabel: "Wizard",
     href: "/projetos/novo",
     icon: PlusCircle,
     match: (pathname) => pathname === "/projetos/novo",

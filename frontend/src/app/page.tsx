@@ -52,15 +52,14 @@ export default function DashboardPage() {
             Dashboard
           </h1>
           <p className="mt-1 text-sm text-[#64748B]">
-            Visão geral da sua carteira de engenharia fotovoltaica no{" "}
-            <span className="font-semibold text-[#11182B]">AUTOSOLAR IA</span>.
+            Resumo dos seus projetos fotovoltaicos e economia estimada.
           </p>
         </div>
 
         <Button id="cta-dashboard-novo-projeto" asChild size="lg">
           <Link href="/projetos/novo">
             <PlusCircle className="h-4 w-4" />
-            Novo Projeto (Wizard)
+            Novo Projeto
           </Link>
         </Button>
       </div>
