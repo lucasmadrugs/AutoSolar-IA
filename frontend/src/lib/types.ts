@@ -1073,3 +1073,125 @@ export interface ProjectDeliveryChecklistUpdate {
   checked?: boolean;
   protocol_number?: string;
 }
+
+// ==================== NORMAS & CONCESSIONÁRIAS (BIBLIOTECA TÉCNICA) ====================
+
+export type NormaCategoria =
+  | "norma_mmgd"
+  | "padrao_entrada"
+  | "memorial"
+  | "formularios"
+  | "procuracao"
+  | "cad_unifilar"
+  | "termos_vistoria"
+  | "portal_canal";
+
+export type NormaStatusVerificacao =
+  | "oficial_verificado"
+  | "link_portal_sem_pdf"
+  | "pendente_upload_manual"
+  | "arquivo_proprio"
+  | "revisao_antiga";
+
+export type NormaEscopo = "global" | "privado";
+
+export interface RegrasProjeto {
+  formatos_aceitos: string[];
+  assinatura_aceita: string;
+  exige_modelo_memorial_proprio: boolean;
+  exige_modelo_procuracao_proprio: boolean;
+  exige_reconhecimento_firma: boolean | null;
+  exige_dwg_dxf: boolean;
+  exige_dsv_ca: boolean;
+  atencao_inversao_fluxo: boolean;
+  regras_inversao_fluxo: string;
+  obs_padrao_entrada: string;
+  pegadinhas_reprovacao: string[];
+  notas_personalizadas: string;
+}
+
+export interface RegrasProjetoUpdatePayload extends RegrasProjeto {
+  escopo: NormaEscopo;
+}
+
+export interface NormaDocumento {
+  id: string;
+  tenant_id?: string | null;
+  escopo: NormaEscopo;
+  concessionaria_id?: string | null;
+  concessionaria_sigla?: string | null;
+  concessionaria_utility_key?: string | null;
+  categoria: NormaCategoria;
+  categoria_label: string;
+  titulo: string;
+  codigo_norma: string;
+  revisao: string;
+  data_publicacao: string;
+  formato: string;
+  url_oficial?: string | null;
+  has_uploaded_file: boolean;
+  arquivo_url?: string | null;
+  original_filename?: string | null;
+  file_size: number;
+  resumo_exigencias: string;
+  notas_praticas: string;
+  status_verificacao: NormaStatusVerificacao;
+  status_label: string;
+  ultima_verificacao_em?: string | null;
+  observacao_verificacao: string;
+  pode_editar: boolean;
+  pode_excluir: boolean;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface ConcessionariaNormasSummary {
+  id: string;
+  utility_key: string;
+  sigla: string;
+  nome_oficial: string;
+  grupo_economico: string;
+  ufs: string[];
+  regiao: string;
+  tipo_agente: string;
+  url_portal_gd: string;
+  url_pagina_normas: string;
+  canal_tecnico: string;
+  ultima_verificacao_em?: string | null;
+  total_docs: number;
+  verificados_count: number;
+  links_oficiais_count: number;
+  pendentes_count: number;
+  proprios_count: number;
+  categorias_cobertas: number;
+  total_categorias: number;
+  has_regras_personalizadas: boolean;
+  regras_projeto: RegrasProjeto;
+  documentos: NormaDocumento[];
+}
+
+export interface NormasKpiResumo {
+  total_concessionarias: number;
+  total_documentos: number;
+  documentos_nacionais: number;
+  verificados: number;
+  links_oficiais: number;
+  pendentes_pdf: number;
+  arquivos_proprios: number;
+  revisao_antiga: number;
+  concessionarias_com_pdf_oficial: number;
+}
+
+export interface NormasConcessionariasListResponse {
+  kpis: NormasKpiResumo;
+  grupos: string[];
+  ufs: string[];
+  base_nacional: NormaDocumento[];
+  concessionarias: ConcessionariaNormasSummary[];
+}
+
+export interface NormasDocumentosListResponse {
+  total: number;
+  items: NormaDocumento[];
+}
+

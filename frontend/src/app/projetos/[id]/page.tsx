@@ -26,6 +26,7 @@ import {
   PanelRightOpen,
   Paperclip,
   Phone,
+  Scale,
   ShieldAlert,
   ShieldCheck,
   Sliders,
@@ -37,6 +38,7 @@ import {
 import { ArtGeneratorTab } from "@/components/art/ArtGeneratorTab";
 import { UnifilarCadTab } from "@/components/cad/UnifilarCadTab";
 import { HomologationDossierTab } from "@/components/homologation/HomologationDossierTab";
+import { UtilityNormasDrawer } from "@/components/library/UtilityNormasDrawer";
 import {
   UtilityDeliveryChecklistSidebar,
   type ChecklistSummaryMeta,
@@ -94,6 +96,7 @@ function ProjectDetailContent() {
   const [checklistSummary, setChecklistSummary] = useState<ChecklistSummaryMeta | null>(null);
   const [checklistRefreshSignal, setChecklistRefreshSignal] = useState<number>(0);
   const [updatingUtility, setUpdatingUtility] = useState<boolean>(false);
+  const [normasDrawerOpen, setNormasDrawerOpen] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [openingDocId, setOpeningDocId] = useState<string | null>(null);
@@ -358,6 +361,17 @@ function ProjectDetailContent() {
               compact
               onChange={(nextKey) => handleChangeUtility(nextKey)}
             />
+            <button
+              id="btn-project-view-utility-normas"
+              type="button"
+              onClick={() => setNormasDrawerOpen(true)}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-semibold text-[#11182B] hover:border-[#F5A114] hover:bg-[#FFFBEB] transition-colors cursor-pointer"
+            >
+              <Scale className="h-3 w-3 shrink-0 text-[#D97706]" />
+              <span className="truncate">
+                Ver exigências e modelos da {project.utility_company}
+              </span>
+            </button>
           </div>
         </div>
 
@@ -1053,6 +1067,11 @@ function ProjectDetailContent() {
       <DatasheetPreviewModal
         target={datasheetPreview}
         onClose={() => setDatasheetPreview(null)}
+      />
+      <UtilityNormasDrawer
+        open={normasDrawerOpen}
+        utilityKey={project.utility_company}
+        onClose={() => setNormasDrawerOpen(false)}
       />
     </>
   );

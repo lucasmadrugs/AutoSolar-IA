@@ -42,7 +42,7 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
-def apply_postgres_rls_context(db: Session, integrador_id: str) -> None:
+def apply_postgres_rls_context(db: Session, integrador_id: str, user_role: str = "") -> None:
     """
     Aplica o contexto de sessão do PostgreSQL para políticas Row-Level Security (RLS).
     Em SQLite (desenvolvimento gratuito local), o isolamento é garantido pelas consultas filtradas no ORM.
@@ -53,6 +53,11 @@ def apply_postgres_rls_context(db: Session, integrador_id: str) -> None:
             text("SELECT set_config('app.current_integrador_id', :tid, true)"),
             {"tid": integrador_id},
         )
+        if user_role:
+            db.execute(
+                text("SELECT set_config('app.current_user_role', :role, true)"),
+                {"role": user_role},
+            )
 
 
 def init_db() -> None:
@@ -63,6 +68,7 @@ def init_db() -> None:
         cliente,
         equipment_document,
         integrador,
+        normas,
         project,
         proposta,
         technical_profile,

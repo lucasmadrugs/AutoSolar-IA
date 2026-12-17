@@ -20,12 +20,14 @@ import {
   Plus,
   RefreshCw,
   Save,
+  Scale,
   Sliders,
   Star,
   Zap,
 } from "lucide-react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
+import { UtilityNormasDrawer } from "@/components/library/UtilityNormasDrawer";
 import {
   DatasheetPreviewModal,
   equipmentDocToPreviewTarget,
@@ -125,6 +127,7 @@ export default function NewProjectWizardPage() {
   const [installationAddress, setInstallationAddress] = useState("");
   const [utilityCompany, setUtilityCompany] = useState<UtilityCompany>("CPFL Paulista");
   const [selectedUtilityMeta, setSelectedUtilityMeta] = useState<ConcessionariaSummary | null>(null);
+  const [normasDrawerOpen, setNormasDrawerOpen] = useState(false);
   const [connectionType, setConnectionType] = useState<ConnectionType>("Bifásico");
   const [tariffBrlKwh, setTariffBrlKwh] = useState<string>("0.91");
   const [consumptionHistory, setConsumptionHistory] = useState<MonthlyConsumptionItem[]>(() =>
@@ -603,15 +606,28 @@ export default function NewProjectWizardPage() {
                       }
                     }}
                   />
-                  {selectedUtilityMeta && (
-                    <p className="text-[11px] text-[#64748B]">
-                      Norma{" "}
-                      <span className="font-mono font-semibold text-[#11182B]">
-                        {selectedUtilityMeta.norm_code}
-                      </span>{" "}
-                      · {selectedUtilityMeta.states.join("/")}
-                    </p>
-                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    {selectedUtilityMeta ? (
+                      <p className="text-[11px] text-[#64748B]">
+                        Norma{" "}
+                        <span className="font-mono font-semibold text-[#11182B]">
+                          {selectedUtilityMeta.norm_code}
+                        </span>{" "}
+                        · {selectedUtilityMeta.states.join("/")}
+                      </p>
+                    ) : (
+                      <span />
+                    )}
+                    <button
+                      id="btn-wizard-view-utility-normas"
+                      type="button"
+                      onClick={() => setNormasDrawerOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-semibold text-[#11182B] hover:border-[#F5A114] hover:bg-[#FFFBEB] transition-colors cursor-pointer"
+                    >
+                      <Scale className="h-3 w-3 text-[#D97706]" />
+                      Ver exigências e modelos da {selectedUtilityMeta?.short_name || utilityCompany}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-1.5">
@@ -1214,6 +1230,11 @@ export default function NewProjectWizardPage() {
       )}
 
       <DatasheetPreviewModal target={previewTarget} onClose={() => setPreviewTarget(null)} />
+      <UtilityNormasDrawer
+        open={normasDrawerOpen}
+        utilityKey={utilityCompany}
+        onClose={() => setNormasDrawerOpen(false)}
+      />
     </div>
   );
 }

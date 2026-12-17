@@ -53,15 +53,15 @@ def build_tenant_storage_key(
 
 
 def extract_storage_key_from_ref(ref: str | None) -> str | None:
-    """Extrai a chave privada `tenants/...` a partir de uma referência de URL ou chave direta."""
+    """Extrai a chave privada `tenants/...` ou `global/normas/...` a partir de uma referência de URL ou chave direta."""
     if not ref:
         return None
-    if ref.startswith("tenants/"):
+    if ref.startswith("tenants/") or ref.startswith("global/normas/"):
         return ref
     if "/storage/asset" in ref and "key=" in ref:
         parsed = urlparse(ref)
         keys = parse_qs(parsed.query).get("key")
-        if keys and keys[0].startswith("tenants/"):
+        if keys and (keys[0].startswith("tenants/") or keys[0].startswith("global/normas/")):
             return keys[0]
     return None
 
@@ -450,4 +450,200 @@ async def save_uploaded_file(
         "has_transparency": has_transparency,
         "warning": warning,
         "raw_bytes": raw_bytes,
+    }
+
+
+NORMA_MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024  # 25 MB
+
+NORMA_ALLOWED_EXTENSIONS: dict[str, tuple[str, set[str]]] = {
+    ".pdf": ("PDF", {"application/pdf"}),
+    ".docx": (
+        "DOCX",
+        {
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/zip",
+            "application/octet-stream",
+        },
+    ),
+    ".odt": (
+        "ODT",
+        {
+            "application/vnd.oasis.opendocument.text",
+            "application/zip",
+            "application/octet-stream",
+        },
+    ),
+    ".xlsx": (
+        "XLSX",
+        {
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/zip",
+            "application/octet-stream",
+        },
+    ),
+    ".xlsm": (
+        "XLSM",
+        {
+            "application/vnd.ms-excel.sheet.macroenabled.12",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/zip",
+            "application/octet-stream",
+        },
+    ),
+    ".dwg": (
+        "DWG/DXF",
+        {
+            "application/acad",
+            "image/vnd.dwg",
+            "application/dwg",
+            "application/x-dwg",
+            "application/octet-stream",
+        },
+    ),
+    ".dxf": (
+        "DWG/DXF",
+        {
+            "application/dxf",
+            "image/vnd.dxf",
+            "text/plain",
+            "application/octet-stream",
+        },
+    ),
+    ".zip": (
+        "ZIP",
+        {
+            "application/zip",
+            "application/x-zip-compressed",
+            "application/octet-stream",
+        },
+    ),
+}
+
+
+def _sanitize_slug(raw: str) -> str:
+    cleaned = "".join(ch if (ch.isalnum() or ch in ("-", "_")) else "-" for ch in raw.strip().lower())
+    cleaned = "-".join(part for part in cleaned.split("-") if part)
+    return cleaned[:64] or "nacional"
+
+
+def build_norma_storage_key(
+    *,
+    scope: str,
+    tenant_id: str | None,
+    concessionaria_slug: str,
+    stored_filename: str,
+) -> str:
+    """
+    Particiona uploads normativos por escopo com proteção estrita contra path traversal:
+      - Global:  global/normas/{slug}/{uuid}.{ext}
+      - Privado: tenants/{tenant_id}/normas/{slug}/{uuid}.{ext}
+    """
+    safe_slug = _sanitize_slug(concessionaria_slug)
+    safe_file = Path(stored_filename).name
+    if ".." in safe_file or "/" in safe_file or "\\" in safe_file:
+        raise HTTPException(status_code=400, detail="Nome de arquivo inválido.")
+    if scope == "global":
+        return f"global/normas/{safe_slug}/{safe_file}"
+    if not tenant_id:
+        raise HTTPException(status_code=403, detail="Tenant obrigatório para upload privado.")
+    safe_tenant = Path(tenant_id).name
+    return f"tenants/{safe_tenant}/normas/{safe_slug}/{safe_file}"
+
+
+def _validate_norma_magic_bytes(ext: str, raw_bytes: bytes) -> None:
+    """Valida a assinatura binária (magic bytes) real do arquivo para evitar spoofing de extensão."""
+    head = raw_bytes[:16]
+    if ext == ".pdf":
+        if not head.startswith(b"%PDF-"):
+            raise HTTPException(
+                status_code=400,
+                detail="Arquivo inválido: o conteúdo não corresponde a um documento PDF válido (%PDF).",
+            )
+    elif ext in {".docx", ".odt", ".xlsx", ".xlsm", ".zip"}:
+        if not head.startswith((b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Arquivo inválido: o conteúdo não possui assinatura estrutural válida para {ext.upper()}.",
+            )
+    elif ext == ".dwg":
+        if not head.startswith(b"AC10"):
+            raise HTTPException(
+                status_code=400,
+                detail="Arquivo inválido: cabeçalho AutoCAD DWG (AC10xx) não reconhecido.",
+            )
+    elif ext == ".dxf":
+        sample = raw_bytes[:512].decode("latin-1", errors="ignore").upper()
+        if "SECTION" not in sample and "EOF" not in sample and "ENTITIES" not in sample and "HEADER" not in sample:
+            raise HTTPException(
+                status_code=400,
+                detail="Arquivo inválido: estrutura textual CAD DXF (SECTION/HEADER/ENTITIES) não reconhecida.",
+            )
+
+
+async def save_norma_uploaded_file(
+    upload: UploadFile,
+    *,
+    scope: str,
+    tenant_id: str | None,
+    concessionaria_slug: str,
+) -> dict[str, Any]:
+    """Valida extensão, MIME real, magic bytes e tamanho (<= 25 MB) e grava no cofre privado particionado."""
+    original_name = Path(upload.filename or "documento").name
+    ext = Path(original_name).suffix.lower()
+
+    if ext not in NORMA_ALLOWED_EXTENSIONS:
+        allowed_str = ", ".join(sorted(NORMA_ALLOWED_EXTENSIONS.keys()))
+        raise HTTPException(
+            status_code=400,
+            detail=f"Extensão não permitida ({ext or 'sem extensão'}). Aceitos: {allowed_str}.",
+        )
+
+    formato_label, allowed_mimes = NORMA_ALLOWED_EXTENSIONS[ext]
+    declared_mime = (upload.content_type or "").split(";")[0].strip().lower()
+    if declared_mime and declared_mime not in allowed_mimes and declared_mime != "application/octet-stream":
+        raise HTTPException(
+            status_code=400,
+            detail=f"MIME type incompatível ({declared_mime}) para a extensão {ext}.",
+        )
+
+    raw_bytes = await upload.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="O arquivo enviado está vazio.")
+    if len(raw_bytes) > NORMA_MAX_FILE_SIZE_BYTES:
+        raise HTTPException(
+            status_code=400,
+            detail="O arquivo excede o limite máximo de 25 MB para normas e modelos.",
+        )
+
+    _validate_norma_magic_bytes(ext, raw_bytes)
+
+    stored_name = f"{uuid.uuid4().hex}{ext}"
+    storage_key = build_norma_storage_key(
+        scope=scope,
+        tenant_id=tenant_id,
+        concessionaria_slug=concessionaria_slug,
+        stored_filename=stored_name,
+    )
+    resolved_mime = (
+        declared_mime
+        if declared_mime and declared_mime != "application/octet-stream"
+        else (mimetypes.guess_type(original_name)[0] or "application/octet-stream")
+    )
+    if ext == ".pdf":
+        resolved_mime = "application/pdf"
+
+    provider = put_private_bytes(
+        storage_key=storage_key,
+        raw_bytes=raw_bytes,
+        content_type=resolved_mime,
+    )
+
+    return {
+        "original_filename": original_name,
+        "stored_filename": stored_name,
+        "formato": formato_label,
+        "content_type": resolved_mime,
+        "file_size": len(raw_bytes),
+        "storage_provider": provider,
+        "storage_key": storage_key,
     }

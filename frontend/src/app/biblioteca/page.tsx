@@ -19,17 +19,20 @@ import {
   Loader2,
   PlusCircle,
   RefreshCw,
+  Scale,
   Search,
   ShieldCheck,
   Sparkles,
   Sun,
   Trash2,
+  X,
 } from "lucide-react";
 
 import {
   DiagramTemplatePreviewModal,
   type DiagramPreviewTarget,
 } from "@/components/library/DiagramTemplatePreviewModal";
+import { NormasConcessionariasTab } from "@/components/library/NormasConcessionariasTab";
 import { RegisterEquipmentForm } from "@/components/library/RegisterEquipmentForm";
 import {
   DatasheetPreviewModal,
@@ -47,6 +50,7 @@ import {
   listConcessionarias,
   listEquipmentLibrary,
   listMajorSuppliers,
+  listNormasConcessionarias,
   resolveAssetUrl,
   syncEquipmentSuppliers,
 } from "@/lib/api";
@@ -55,12 +59,13 @@ import type {
   ConcessionariaSummary,
   DiagramLibraryResponse,
   EquipmentDocument,
+  NormasConcessionariasListResponse,
   SupplierInfo,
   UnifilarMode,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type LibrarySectionTab = "datasheets" | "diagrams" | "inmetro" | "register";
+type LibrarySectionTab = "datasheets" | "normas" | "diagrams" | "inmetro";
 
 const CUSTOM_SUPPLIER_KEY = "__MEUS_CADASTROS__";
 
@@ -110,6 +115,8 @@ export default function BibliotecaPage() {
   const [utilityStates, setUtilityStates] = useState<string[]>([]);
   const [utilityGroups, setUtilityGroups] = useState<string[]>([]);
   const [diagramLibrary, setDiagramLibrary] = useState<DiagramLibraryResponse | null>(null);
+  const [normasData, setNormasData] = useState<NormasConcessionariasListResponse | null>(null);
+  const [registerModalOpen, setRegisterModalOpen] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -152,13 +159,19 @@ export default function BibliotecaPage() {
 
   useEffect(() => {
     let active = true;
+    const requestedTab =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("tab")
+        : null;
+
     Promise.all([
       listEquipmentLibrary(),
       listMajorSuppliers(),
       listConcessionarias(),
       getDiagramModelsLibrary(),
+      listNormasConcessionarias(),
     ])
-      .then(([docsRes, suppliersRes, concRes, diagRes]) => {
+      .then(([docsRes, suppliersRes, concRes, diagRes, normasRes]) => {
         if (!active) return;
         setEquipmentDocs(docsRes);
         setSuppliers(suppliersRes);
@@ -166,6 +179,15 @@ export default function BibliotecaPage() {
         setUtilityStates(concRes.states);
         setUtilityGroups(concRes.groups);
         setDiagramLibrary(diagRes);
+        setNormasData(normasRes);
+        if (
+          requestedTab === "normas" ||
+          requestedTab === "diagrams" ||
+          requestedTab === "inmetro" ||
+          requestedTab === "datasheets"
+        ) {
+          setActiveTab(requestedTab);
+        }
         setErrorMsg(null);
       })
       .catch((err) => {
@@ -187,6 +209,11 @@ export default function BibliotecaPage() {
   const reloadEquipmentOnly = useCallback(async () => {
     const docsRes = await listEquipmentLibrary();
     setEquipmentDocs(docsRes);
+  }, []);
+
+  const reloadNormasOnly = useCallback(async () => {
+    const normasRes = await listNormasConcessionarias();
+    setNormasData(normasRes);
   }, []);
 
   const handleSyncCatalog = async () => {
@@ -491,7 +518,7 @@ export default function BibliotecaPage() {
             Biblioteca Técnica
           </h1>
           <p className="max-w-2xl text-sm text-[#475569]">
-            Datasheets separados por fornecedor, modelo universal ABNT, padrões das 66 concessionárias, documentação INMETRO e cadastro de módulos e inversores.
+            Datasheets separados por fornecedor, normas e modelos das 66 concessionárias, diagramas ABNT e documentação INMETRO.
           </p>
         </div>
 
@@ -516,11 +543,16 @@ export default function BibliotecaPage() {
             type="button"
             variant="default"
             size="sm"
-            onClick={() => setActiveTab("register")}
+            onClick={() => setRegisterModalOpen(true)}
             className="font-bold shadow-xs"
           >
             <PlusCircle className="h-4 w-4" />
             Cadastrar Equipamento
+            {customDocs.length > 0 && (
+              <span className="ml-0.5 rounded bg-[#11182B]/15 px-1.5 py-0.5 font-mono text-[10px]">
+                {customDocs.length}
+              </span>
+            )}
           </Button>
         </div>
       </div>
@@ -558,11 +590,11 @@ export default function BibliotecaPage() {
         </div>
       )}
 
-      {/* KPIs compactos do acervo */}
-      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+      {/* KPIs compactos do acervo (incluindo cobertura normativa) */}
+      <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:grid-cols-5">
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-            Datasheets & Equipamentos
+            Datasheets &amp; Equip.
           </p>
           <p className="mt-1 font-display text-2xl font-extrabold text-[#11182B]">
             {loading ? "—" : equipmentDocs.length}
@@ -572,9 +604,42 @@ export default function BibliotecaPage() {
           </p>
         </div>
 
+        <button
+          id="kpi-card-normas-modelos"
+          type="button"
+          onClick={() => setActiveTab("normas")}
+          className={cn(
+            "rounded-xl border bg-white p-4 text-left transition-all cursor-pointer",
+            activeTab === "normas"
+              ? "border-[#F5A114] ring-1 ring-[#F5A114]/40"
+              : "border-[#E2E8F0] hover:border-[#CBD5E1]",
+          )}
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B45309]">
+            Normas &amp; Modelos
+          </p>
+          <div className="mt-1 flex items-baseline gap-1.5">
+            <p className="font-display text-2xl font-extrabold text-[#11182B]">
+              {loading ? "—" : (normasData?.kpis.total_documentos ?? 0)}
+            </p>
+            <span className="font-mono text-[11px] font-bold text-[#64748B]">
+              · {normasData?.kpis.total_concessionarias ?? 66} conc.
+            </span>
+          </div>
+          <p className="mt-0.5 text-[11px] text-[#64748B]">
+            <span className="font-semibold text-emerald-700">
+              {normasData?.kpis.verificados ?? 0} verif.
+            </span>
+            {" · "}
+            <span className="font-semibold text-amber-700">
+              {normasData?.kpis.pendentes_pdf ?? 0} pend. PDF
+            </span>
+          </p>
+        </button>
+
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-            Fornecedores no Brasil
+            Fornecedores BR
           </p>
           <p className="mt-1 font-display text-2xl font-extrabold text-[#11182B]">
             {loading ? "—" : suppliers.length}
@@ -594,7 +659,7 @@ export default function BibliotecaPage() {
             {loading ? "—" : (diagramLibrary?.total_models ?? 0) + (diagramLibrary?.universal_models?.length ?? 3)}
           </p>
           <p className="mt-0.5 text-xs text-[#64748B]">
-            Universal + {diagramLibrary?.total_utilities ?? 66} conc. · {utilitiesWithOfficialCount} c/ oficial
+            3 tipos × {(diagramLibrary?.total_utilities ?? 66) + 1} padrões · {utilitiesWithOfficialCount} c/ oficial
           </p>
         </div>
 
@@ -611,7 +676,7 @@ export default function BibliotecaPage() {
         </div>
       </div>
 
-      {/* Navegação segmentada em 4 seções claras */}
+      {/* Navegação segmentada em 4 seções claras (sem botão duplicado de Cadastrar Equipamento) */}
       <div
         role="tablist"
         aria-label="Seções da Biblioteca Técnica"
@@ -626,6 +691,13 @@ export default function BibliotecaPage() {
             count: equipmentDocs.length,
           },
           {
+            id: "normas" as const,
+            domId: "tab-lib-normas",
+            label: "Normas & Concessionárias",
+            icon: Scale,
+            count: normasData?.kpis.total_concessionarias ?? 66,
+          },
+          {
             id: "diagrams" as const,
             domId: "tab-lib-diagrams",
             label: "Modelos de Diagramas",
@@ -638,13 +710,6 @@ export default function BibliotecaPage() {
             label: "Documentos INMETRO",
             icon: ShieldCheck,
             count: inmetroPdfCount,
-          },
-          {
-            id: "register" as const,
-            domId: "tab-lib-register",
-            label: "Cadastrar Equipamento",
-            icon: PlusCircle,
-            count: customDocs.length > 0 ? customDocs.length : undefined,
           },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -690,7 +755,7 @@ export default function BibliotecaPage() {
       {loading ? (
         <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white text-sm text-[#475569]">
           <Loader2 className="h-6 w-6 animate-spin text-[#F5A114]" />
-          <span>Carregando datasheets, modelos de concessionárias e registros INMETRO...</span>
+          <span>Carregando datasheets, normas das 66 concessionárias, diagramas e registros INMETRO...</span>
         </div>
       ) : (
         <>
@@ -843,7 +908,7 @@ export default function BibliotecaPage() {
                     Nenhum datasheet encontrado com os filtros atuais.
                   </p>
                   <p className="mt-1 text-xs text-[#64748B]">
-                    Limpe a busca ou cadastre um novo módulo/inversor na aba Cadastrar Equipamento.
+                    Limpe a busca ou clique no botão Cadastrar Equipamento no topo para adicionar um novo módulo ou inversor.
                   </p>
                 </div>
               ) : (
@@ -1760,25 +1825,65 @@ export default function BibliotecaPage() {
             </div>
           )}
 
-          {/* ==================== ABA 4: CADASTRAR EQUIPAMENTO ==================== */}
-          {activeTab === "register" && (
-            <RegisterEquipmentForm
-              suppliers={suppliers}
-              customDocs={customDocs}
-              onCreated={async () => {
-                await reloadEquipmentOnly();
-              }}
-              onDeleted={async (docId) => {
-                setEquipmentDocs((prev) => prev.filter((item) => item.id !== docId));
-              }}
-              onPreviewDoc={openEquipmentPreview}
-              onGoToDatasheets={() => {
-                setSelectedSupplier(CUSTOM_SUPPLIER_KEY);
-                setActiveTab("datasheets");
-              }}
+          {/* ==================== ABA 2: NORMAS & CONCESSIONÁRIAS ==================== */}
+          {activeTab === "normas" && (
+            <NormasConcessionariasTab
+              data={normasData}
+              onRefresh={reloadNormasOnly}
             />
           )}
         </>
+      )}
+
+      {/* Modal de Cadastro de Equipamento (acionado pelo botão superior direito + Cadastrar Equipamento) */}
+      {registerModalOpen && (
+        <div
+          id="modal-register-equipment"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/60 p-4 backdrop-blur-[2px]"
+          onClick={() => setRegisterModalOpen(false)}
+        >
+          <div
+            className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#11182B] px-5 py-3.5 text-white">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[#F5A114]">
+                  Acervo da Integradora
+                </p>
+                <h2 className="font-display text-base font-extrabold">
+                  Cadastrar Novo Módulo FV ou Inversor
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRegisterModalOpen(false)}
+                aria-label="Fechar cadastro de equipamento"
+                className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-slate-200 hover:bg-white/20 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+              <RegisterEquipmentForm
+                suppliers={suppliers}
+                customDocs={customDocs}
+                onCreated={async () => {
+                  await reloadEquipmentOnly();
+                }}
+                onDeleted={async (docId) => {
+                  setEquipmentDocs((prev) => prev.filter((item) => item.id !== docId));
+                }}
+                onPreviewDoc={openEquipmentPreview}
+                onGoToDatasheets={() => {
+                  setRegisterModalOpen(false);
+                  setSelectedSupplier(CUSTOM_SUPPLIER_KEY);
+                  setActiveTab("datasheets");
+                }}
+              />
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Modal de visualização de Datasheet / Certificado INMETRO */}

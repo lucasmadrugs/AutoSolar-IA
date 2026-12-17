@@ -3,6 +3,11 @@ from app.models.audit_log import AuditLog
 from app.models.cliente import Cliente
 from app.models.equipment_document import EquipmentDocument
 from app.models.integrador import Integrador, Usuario
+from app.models.normas import (
+    Concessionaria,
+    NormaConcessionariaDocumento,
+    NormaConcessionariaRegra,
+)
 from app.models.project import Project
 from app.models.proposta import Proposta
 from app.models.technical_profile import TechnicalProfile
@@ -10,8 +15,11 @@ from app.models.technical_profile import TechnicalProfile
 __all__ = [
     "AuditLog",
     "Cliente",
+    "Concessionaria",
     "EquipmentDocument",
     "Integrador",
+    "NormaConcessionariaDocumento",
+    "NormaConcessionariaRegra",
     "Project",
     "ProjectAttachment",
     "Proposta",

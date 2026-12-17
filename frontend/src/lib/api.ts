@@ -6,6 +6,7 @@ import type {
   AuthSessionResponse,
   ClienteAnonymizeResponse,
   ConcessionariaDetail,
+  ConcessionariaNormasSummary,
   ConcessionariasListResponse,
   DashboardSummary,
   DiagramLibraryResponse,
@@ -19,6 +20,12 @@ import type {
   HomologationDossier,
   InvoiceExtractionResponse,
   LoginInput,
+  NormaCategoria,
+  NormaDocumento,
+  NormaEscopo,
+  NormasConcessionariasListResponse,
+  NormasDocumentosListResponse,
+  NormaStatusVerificacao,
   Project,
   ProjectCreateInput,
   ProjectDeliveryChecklist,
@@ -30,6 +37,7 @@ import type {
   QuickSizingRequest,
   QuickSizingResponse,
   RegisterIntegradorInput,
+  RegrasProjetoUpdatePayload,
   SheetFormat,
   SupplierInfo,
   TechnicalProfile,
@@ -846,3 +854,171 @@ export async function updateProjectDeliveryChecklist(
   });
   return handleResponse<ProjectDeliveryChecklist>(res);
 }
+
+// ==================== NORMAS & CONCESSIONÁRIAS (BIBLIOTECA TÉCNICA) ====================
+
+export async function listNormasConcessionarias(params?: {
+  concessionaria_id?: string;
+  grupo?: string;
+  uf?: string;
+  categoria?: string;
+  status?: string;
+  busca?: string;
+  apenas_pendencias?: boolean;
+}): Promise<NormasConcessionariasListResponse> {
+  const query = new URLSearchParams();
+  if (params?.concessionaria_id) query.set("concessionaria_id", params.concessionaria_id);
+  if (params?.grupo && params.grupo !== "ALL") query.set("grupo", params.grupo);
+  if (params?.uf && params.uf !== "ALL") query.set("uf", params.uf);
+  if (params?.categoria && params.categoria !== "ALL") query.set("categoria", params.categoria);
+  if (params?.status && params.status !== "ALL") query.set("status", params.status);
+  if (params?.busca?.trim()) query.set("busca", params.busca.trim());
+  if (params?.apenas_pendencias) query.set("apenas_pendencias", "true");
+  const qs = query.toString();
+  const res = await apiFetch(`/api/biblioteca/normas/concessionarias${qs ? `?${qs}` : ""}`, {
+    cache: "no-store",
+  });
+  return handleResponse<NormasConcessionariasListResponse>(res);
+}
+
+export async function listNormasDocumentos(params?: {
+  concessionaria_id?: string;
+  grupo?: string;
+  uf?: string;
+  categoria?: string;
+  status?: string;
+  busca?: string;
+  incluir_nacionais?: boolean;
+}): Promise<NormasDocumentosListResponse> {
+  const query = new URLSearchParams();
+  if (params?.concessionaria_id) query.set("concessionaria_id", params.concessionaria_id);
+  if (params?.grupo && params.grupo !== "ALL") query.set("grupo", params.grupo);
+  if (params?.uf && params.uf !== "ALL") query.set("uf", params.uf);
+  if (params?.categoria && params.categoria !== "ALL") query.set("categoria", params.categoria);
+  if (params?.status && params.status !== "ALL") query.set("status", params.status);
+  if (params?.busca?.trim()) query.set("busca", params.busca.trim());
+  if (params?.incluir_nacionais !== undefined) {
+    query.set("incluir_nacionais", String(params.incluir_nacionais));
+  }
+  const qs = query.toString();
+  const res = await apiFetch(`/api/biblioteca/normas${qs ? `?${qs}` : ""}`, {
+    cache: "no-store",
+  });
+  return handleResponse<NormasDocumentosListResponse>(res);
+}
+
+export async function createNormaDocumento(params: {
+  concessionaria_id?: string | null;
+  categoria: NormaCategoria;
+  titulo: string;
+  codigo_norma?: string;
+  revisao?: string;
+  data_publicacao?: string;
+  formato?: string;
+  url_oficial?: string;
+  resumo_exigencias?: string;
+  notas_praticas?: string;
+  status_verificacao?: NormaStatusVerificacao;
+  observacao_verificacao?: string;
+  escopo: NormaEscopo;
+  arquivo?: File | null;
+}): Promise<NormaDocumento> {
+  const form = new FormData();
+  if (params.concessionaria_id) form.append("concessionaria_id", params.concessionaria_id);
+  form.append("categoria", params.categoria);
+  form.append("titulo", params.titulo);
+  if (params.codigo_norma !== undefined) form.append("codigo_norma", params.codigo_norma);
+  if (params.revisao !== undefined) form.append("revisao", params.revisao);
+  if (params.data_publicacao !== undefined) form.append("data_publicacao", params.data_publicacao);
+  if (params.formato) form.append("formato", params.formato);
+  if (params.url_oficial?.trim()) form.append("url_oficial", params.url_oficial.trim());
+  if (params.resumo_exigencias !== undefined) {
+    form.append("resumo_exigencias", params.resumo_exigencias);
+  }
+  if (params.notas_praticas !== undefined) form.append("notas_praticas", params.notas_praticas);
+  if (params.status_verificacao) form.append("status_verificacao", params.status_verificacao);
+  if (params.observacao_verificacao !== undefined) {
+    form.append("observacao_verificacao", params.observacao_verificacao);
+  }
+  form.append("escopo", params.escopo);
+  if (params.arquivo) form.append("arquivo", params.arquivo);
+
+  const res = await apiFetch("/api/biblioteca/normas", {
+    method: "POST",
+    body: form,
+  });
+  return handleResponse<NormaDocumento>(res);
+}
+
+export async function updateNormaDocumento(
+  docId: string,
+  params: {
+    categoria?: NormaCategoria;
+    titulo?: string;
+    codigo_norma?: string;
+    revisao?: string;
+    data_publicacao?: string;
+    formato?: string;
+    url_oficial?: string;
+    resumo_exigencias?: string;
+    notas_praticas?: string;
+    status_verificacao?: NormaStatusVerificacao;
+    observacao_verificacao?: string;
+    remover_arquivo?: boolean;
+    arquivo?: File | null;
+  },
+): Promise<NormaDocumento> {
+  const form = new FormData();
+  if (params.categoria !== undefined) form.append("categoria", params.categoria);
+  if (params.titulo !== undefined) form.append("titulo", params.titulo);
+  if (params.codigo_norma !== undefined) form.append("codigo_norma", params.codigo_norma);
+  if (params.revisao !== undefined) form.append("revisao", params.revisao);
+  if (params.data_publicacao !== undefined) form.append("data_publicacao", params.data_publicacao);
+  if (params.formato !== undefined) form.append("formato", params.formato);
+  if (params.url_oficial !== undefined) form.append("url_oficial", params.url_oficial);
+  if (params.resumo_exigencias !== undefined) {
+    form.append("resumo_exigencias", params.resumo_exigencias);
+  }
+  if (params.notas_praticas !== undefined) form.append("notas_praticas", params.notas_praticas);
+  if (params.status_verificacao !== undefined) {
+    form.append("status_verificacao", params.status_verificacao);
+  }
+  if (params.observacao_verificacao !== undefined) {
+    form.append("observacao_verificacao", params.observacao_verificacao);
+  }
+  if (params.remover_arquivo) form.append("remover_arquivo", "true");
+  if (params.arquivo) form.append("arquivo", params.arquivo);
+
+  const res = await apiFetch(`/api/biblioteca/normas/${encodeURIComponent(docId)}`, {
+    method: "PUT",
+    body: form,
+  });
+  return handleResponse<NormaDocumento>(res);
+}
+
+export async function deleteNormaDocumento(docId: string): Promise<{ deleted: boolean; id: string }> {
+  const res = await apiFetch(`/api/biblioteca/normas/${encodeURIComponent(docId)}`, {
+    method: "DELETE",
+  });
+  return handleResponse<{ deleted: boolean; id: string }>(res);
+}
+
+export async function updateConcessionariaRegras(
+  concessionariaId: string,
+  payload: RegrasProjetoUpdatePayload,
+): Promise<ConcessionariaNormasSummary> {
+  const res = await apiFetch(
+    `/api/biblioteca/normas/concessionarias/${encodeURIComponent(concessionariaId)}/regras`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  );
+  return handleResponse<ConcessionariaNormasSummary>(res);
+}
+
+export function getNormaArquivoUrl(docId: string, download = false): string {
+  return `${API_BASE}/api/biblioteca/normas/arquivos/${encodeURIComponent(docId)}${download ? "?download=true" : ""}`;
+}
+

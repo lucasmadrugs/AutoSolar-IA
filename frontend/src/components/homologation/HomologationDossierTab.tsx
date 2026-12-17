@@ -15,10 +15,12 @@ import {
   FileSpreadsheet,
   FileText,
   FolderArchive,
+  Globe,
   Loader2,
   Plus,
   RefreshCw,
   Save,
+  Scale,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -27,6 +29,8 @@ import {
   Zap,
 } from "lucide-react";
 
+import { NORMA_CATEGORIA_MAP, NORMA_STATUS_META } from "@/components/library/normasConstants";
+import { UtilityNormasDrawer } from "@/components/library/UtilityNormasDrawer";
 import {
   DatasheetPreviewModal,
   equipmentDocToPreviewTarget,
@@ -44,8 +48,10 @@ import {
   downloadHomologationDocument,
   downloadHomologationUnifiedPdf,
   downloadHomologationZip,
+  getNormaArquivoUrl,
   getProjectHomologation,
   listEquipmentLibrary,
+  listNormasConcessionarias,
   previewProjectHomologation,
   resolveAssetUrl,
   saveProjectHomologationConfig,
@@ -54,6 +60,7 @@ import {
 } from "@/lib/api";
 import { formatFileSize, formatNumberBR } from "@/lib/formatters";
 import type {
+  ConcessionariaNormasSummary,
   CreditAllocationItem,
   EquipmentCategory,
   EquipmentDocument,
@@ -88,6 +95,8 @@ const QUICK_BREAKERS = [20, 32, 40, 50, 63, 100];
 export function HomologationDossierTab({ project, onConfigUpdated }: HomologationDossierTabProps) {
   const [dossier, setDossier] = useState<HomologationDossier | null>(null);
   const [library, setLibrary] = useState<EquipmentDocument[]>([]);
+  const [utilityNormas, setUtilityNormas] = useState<ConcessionariaNormasSummary | null>(null);
+  const [normasDrawerOpen, setNormasDrawerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -155,11 +164,16 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
 
   useEffect(() => {
     let mounted = true;
-    Promise.all([getProjectHomologation(project.id), listEquipmentLibrary()])
-      .then(([homData, libData]) => {
+    Promise.all([
+      getProjectHomologation(project.id),
+      listEquipmentLibrary(),
+      listNormasConcessionarias({ concessionaria_id: project.utility_company }).catch(() => null),
+    ])
+      .then(([homData, libData, normasRes]) => {
         if (!mounted) return;
         setDossier(homData);
         setLibrary(libData);
+        setUtilityNormas(normasRes?.concessionarias?.[0] ?? null);
         setUcNumber(homData.uc_number);
         setConsumerClass(homData.consumer_class);
         setSubgroup(homData.subgroup);
@@ -193,7 +207,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
     return () => {
       mounted = false;
     };
-  }, [project.id]);
+  }, [project.id, project.utility_company]);
 
   const buildPayload = (): HomologationConfigInput => {
     const parsedBreaker = Number.parseInt(entranceBreakerA, 10);
@@ -784,6 +798,184 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
           4. Datasheets &amp; INMETRO
         </button>
       </div>
+
+      {/* Card Automático: Exigências & Modelos Oficiais da Concessionária (Normas & Concessionárias) */}
+      {utilityNormas && (activeSection === "uc" || activeSection === "files") && (
+        <Card id="card-dossier-utility-normas" className="border-[#E2E8F0] bg-white shadow-xs">
+          <CardHeader className="pb-3 border-b border-[#F1F5F9] bg-[#FFFDF7] rounded-t-xl">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5 min-w-0">
+                <CardTitle className="flex flex-wrap items-center gap-2 text-sm sm:text-base text-[#11182B]">
+                  <Scale className="h-4 w-4 text-[#D97706] shrink-0" />
+                  <span>Exigências &amp; Modelos Oficiais — {utilityNormas.sigla}</span>
+                  <Badge variant="outline" className="bg-white font-mono text-[10px]">
+                    {utilityNormas.ufs.join(" · ")}
+                  </Badge>
+                  <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
+                    {utilityNormas.categorias_cobertas}/{utilityNormas.total_categorias} categorias
+                  </span>
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Checklist normativo, Memorial Descritivo, Procuração e Formulários carregados automaticamente para {utilityNormas.nome_oficial}.
+                </CardDescription>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {utilityNormas.url_portal_gd && (
+                  <Button asChild variant="outline" size="sm" className="h-8 text-xs bg-white">
+                    <a href={utilityNormas.url_portal_gd} target="_blank" rel="noopener noreferrer">
+                      <Globe className="h-3.5 w-3.5 text-[#D97706]" />
+                      Portal GD
+                    </a>
+                  </Button>
+                )}
+                <Button
+                  id="btn-dossier-open-normas-drawer"
+                  type="button"
+                  variant="navy"
+                  size="sm"
+                  className="h-8 text-xs"
+                  onClick={() => setNormasDrawerOpen(true)}
+                >
+                  <Scale className="h-3.5 w-3.5 text-[#F5A114]" />
+                  Ver todos os {utilityNormas.total_docs} itens
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+
+          <CardContent className="p-4 sm:p-5 space-y-4">
+            {/* Badges objetivos de regras de projeto */}
+            <div className="flex flex-wrap gap-1.5 text-[11px]">
+              <span className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-semibold text-[#1E293B]">
+                Formatos:{" "}
+                <span className="font-mono">
+                  {(utilityNormas.regras_projeto.formatos_aceitos || ["PDF"]).join(" / ")}
+                </span>
+              </span>
+              {utilityNormas.regras_projeto.assinatura_aceita && (
+                <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-900">
+                  Assinatura: {utilityNormas.regras_projeto.assinatura_aceita}
+                </span>
+              )}
+              {utilityNormas.regras_projeto.exige_modelo_memorial_proprio && (
+                <span className="rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 font-semibold text-violet-900">
+                  Memorial modelo próprio
+                </span>
+              )}
+              {utilityNormas.regras_projeto.exige_modelo_procuracao_proprio && (
+                <span className="rounded-md border border-pink-200 bg-pink-50 px-2 py-0.5 font-semibold text-pink-900">
+                  Procuração modelo próprio
+                </span>
+              )}
+              {utilityNormas.regras_projeto.exige_dwg_dxf && (
+                <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-900">
+                  Exige DWG/DXF
+                </span>
+              )}
+              {utilityNormas.regras_projeto.exige_dsv_ca && (
+                <span className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 font-semibold text-rose-900">
+                  Exige DSV CA
+                </span>
+              )}
+              {utilityNormas.regras_projeto.atencao_inversao_fluxo && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-100/80 px-2 py-0.5 font-bold text-amber-950">
+                  <AlertTriangle className="h-3 w-3 text-amber-700" />
+                  Atenção: Inversão de Fluxo
+                </span>
+              )}
+            </div>
+
+            {/* Cards dos Modelos Essenciais de Protocolo (Memorial, Procuração, Formulários, Norma MMGD, Padrão) */}
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+              {utilityNormas.documentos
+                .filter((d) =>
+                  ["memorial", "procuracao", "formularios", "norma_mmgd", "padrao_entrada", "cad_unifilar"].includes(
+                    d.categoria,
+                  ),
+                )
+                .slice(0, 6)
+                .map((doc) => {
+                  const catMeta = NORMA_CATEGORIA_MAP[doc.categoria];
+                  const stMeta = NORMA_STATUS_META[doc.status_verificacao];
+                  return (
+                    <div
+                      key={doc.id}
+                      className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/60 p-3 space-y-2"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span
+                            className={cn(
+                              "rounded-md border px-1.5 py-0.5 text-[9px] font-bold uppercase",
+                              catMeta?.badgeClass,
+                            )}
+                          >
+                            {catMeta?.shortBadge || doc.categoria_label}
+                          </span>
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-bold",
+                              stMeta.pillClass,
+                            )}
+                          >
+                            <span className={cn("h-1.5 w-1.5 rounded-full", stMeta.dotClass)} />
+                            {stMeta.label}
+                          </span>
+                        </div>
+                        <p className="line-clamp-2 text-xs font-bold text-[#0F172A] leading-snug">
+                          {doc.titulo}
+                        </p>
+                        {doc.codigo_norma && (
+                          <p className="font-mono text-[10px] text-[#64748B]">
+                            {doc.codigo_norma} · {doc.revisao || "Revisão não informada"}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 pt-1">
+                        {doc.has_uploaded_file ? (
+                          <Button asChild variant="outline" size="sm" className="h-7 flex-1 text-[11px] bg-white">
+                            <a href={getNormaArquivoUrl(doc.id, true)} download>
+                              <Download className="h-3 w-3 text-emerald-700" />
+                              Baixar ({doc.formato})
+                            </a>
+                          </Button>
+                        ) : doc.url_oficial ? (
+                          <Button asChild variant="outline" size="sm" className="h-7 flex-1 text-[11px] bg-white">
+                            <a href={doc.url_oficial} target="_blank" rel="noopener noreferrer">
+                              <ExternalLink className="h-3 w-3 text-[#0284C7]" />
+                              Abrir Fonte ({doc.formato})
+                            </a>
+                          </Button>
+                        ) : (
+                          <span className="text-[10px] font-medium text-amber-800">
+                            Pendente upload na Biblioteca
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+
+            {/* Pegadinhas da concessionária */}
+            {utilityNormas.regras_projeto.pegadinhas_reprovacao &&
+              utilityNormas.regras_projeto.pegadinhas_reprovacao.length > 0 && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/50 px-3.5 py-2.5 text-xs">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                    Pontos críticos para evitar reprovação na {utilityNormas.sigla}
+                  </p>
+                  <ul className="mt-1 grid grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-2 list-disc pl-4 text-[11px] text-[#334155]">
+                    {utilityNormas.regras_projeto.pegadinhas_reprovacao.slice(0, 4).map((p, i) => (
+                      <li key={i}>{p}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* ==================== ETAPA 1: CONFERÊNCIA, UC, FOTOS & RATEIO ==================== */}
       {activeSection === "uc" && (
@@ -1802,6 +1994,11 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
         target={datasheetPreview}
         initialDoc={previewInitialTab}
         onClose={() => setDatasheetPreview(null)}
+      />
+      <UtilityNormasDrawer
+        open={normasDrawerOpen}
+        utilityKey={project.utility_company}
+        onClose={() => setNormasDrawerOpen(false)}
       />
     </div>
   );

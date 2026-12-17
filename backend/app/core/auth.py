@@ -244,7 +244,7 @@ def get_current_integrador(
         )
 
     # Garante isolamento também na camada PostgreSQL RLS
-    apply_postgres_rls_context(db, integrador.id)
+    apply_postgres_rls_context(db, integrador.id, user_role=usuario.role)
 
     return CurrentIntegradorContext(
         integrador_id=integrador.id,

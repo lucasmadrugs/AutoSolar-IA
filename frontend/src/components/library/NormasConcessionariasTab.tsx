@@ -1,0 +1,932 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  BookOpen,
+  Building2,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  ExternalLink,
+  Eye,
+  FileWarning,
+  Globe,
+  Landmark,
+  Lock,
+  Pencil,
+  Plus,
+  Search,
+  ShieldCheck,
+  Upload,
+} from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { getNormaArquivoUrl } from "@/lib/api";
+import type {
+  ConcessionariaNormasSummary,
+  NormaCategoria,
+  NormaDocumento,
+  NormasConcessionariasListResponse,
+} from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { NormaFormModal, type NormaModalInitialState } from "./NormaFormModal";
+import { NormaPreviewModal } from "./NormaPreviewModal";
+import { RegrasChecklistModal } from "./RegrasChecklistModal";
+import {
+  formatShortDateBR,
+  NORMA_CATEGORIA_MAP,
+  NORMA_CATEGORIAS,
+  NORMA_STATUS_META,
+} from "./normasConstants";
+
+interface NormasConcessionariasTabProps {
+  data: NormasConcessionariasListResponse | null;
+  onRefresh: () => Promise<void>;
+}
+
+const GROUP_MATCHERS: Record<string, (groupName: string) => boolean> = {
+  CPFL: (g) => g.toLowerCase().includes("cpfl"),
+  Energisa: (g) => g.toLowerCase().includes("energisa"),
+  Neoenergia: (g) => g.toLowerCase().includes("neoenergia"),
+  Equatorial: (g) => g.toLowerCase().includes("equatorial"),
+  Enel: (g) => g.toLowerCase().includes("enel"),
+  Cemig: (g) => g.toLowerCase().includes("cemig"),
+  Copel: (g) => g.toLowerCase().includes("copel"),
+  Celesc: (g) => g.toLowerCase().includes("celesc"),
+  Light: (g) => g.toLowerCase().includes("light"),
+  EDP: (g) => g.toLowerCase().includes("edp"),
+  "Outras / Regionais": (g) => {
+    const low = g.toLowerCase();
+    return (
+      low.includes("regionais") ||
+      low.includes("cooperativas") ||
+      low.includes("independentes")
+    );
+  },
+};
+
+function normalizeText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionariasTabProps) {
+  const [search, setSearch] = useState("");
+  const [selectedGroup, setSelectedGroup] = useState<string>("ALL");
+  const [selectedCategory, setSelectedCategory] = useState<"ALL" | NormaCategoria>("ALL");
+  const [onlyPending, setOnlyPending] = useState(false);
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [expandAllOverride, setExpandAllOverride] = useState<boolean | null>(null);
+  const [showAllUtilities, setShowAllUtilities] = useState(false);
+  const [nationalExpanded, setNationalExpanded] = useState(true);
+
+  // Modais & feedback
+  const [normaModal, setNormaModal] = useState<NormaModalInitialState | null>(null);
+  const [regrasModalConc, setRegrasModalConc] = useState<ConcessionariaNormasSummary | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<NormaDocumento | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const concessionarias = useMemo(() => data?.concessionarias ?? [], [data]);
+  const baseNacional = useMemo(() => data?.base_nacional ?? [], [data]);
+  const groupChips = useMemo(
+    () =>
+      data?.grupos ?? [
+        "CPFL",
+        "Energisa",
+        "Neoenergia",
+        "Equatorial",
+        "Enel",
+        "Cemig",
+        "Copel",
+        "Celesc",
+        "Light",
+        "EDP",
+        "Outras / Regionais",
+      ],
+    [data],
+  );
+
+  // Contadores nos chips de grupo
+  const groupCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const chip of groupChips) {
+      const matcher = GROUP_MATCHERS[chip];
+      const count = matcher
+        ? concessionarias.filter((c) => matcher(c.grupo_economico)).length
+        : concessionarias.filter((c) => c.grupo_economico === chip).length;
+      map.set(chip, count);
+    }
+    return map;
+  }, [concessionarias, groupChips]);
+
+  // Filtro instantâneo client-side (busca + grupo + categoria + somente pendentes)
+  const filteredConcessionarias = useMemo(() => {
+    const term = normalizeText(search);
+    const matcher = selectedGroup !== "ALL" ? GROUP_MATCHERS[selectedGroup] : null;
+
+    return concessionarias
+      .map((conc) => {
+        if (selectedGroup !== "ALL") {
+          const ok = matcher ? matcher(conc.grupo_economico) : conc.grupo_economico === selectedGroup;
+          if (!ok) return null;
+        }
+
+        if (onlyPending && conc.pendentes_count === 0) return null;
+
+        const r = conc.regras_projeto;
+        const concMetaHay = normalizeText(
+          `${conc.sigla} ${conc.utility_key} ${conc.nome_oficial} ${conc.grupo_economico} ${conc.ufs.join(" ")} ${conc.canal_tecnico} ${r.assinatura_aceita} ${r.regras_inversao_fluxo} ${r.obs_padrao_entrada} ${r.notas_personalizadas} ${r.pegadinhas_reprovacao.join(" ")}`,
+        );
+        const metaMatches = !term || concMetaHay.includes(term);
+
+        const matchingDocs = conc.documentos.filter((doc) => {
+          if (selectedCategory !== "ALL" && doc.categoria !== selectedCategory) return false;
+          if (
+            onlyPending &&
+            doc.status_verificacao !== "pendente_upload_manual" &&
+            doc.status_verificacao !== "revisao_antiga"
+          ) {
+            return false;
+          }
+          if (term && !metaMatches) {
+            const docHay = normalizeText(
+              `${doc.titulo} ${doc.codigo_norma} ${doc.revisao} ${doc.categoria_label} ${doc.resumo_exigencias} ${doc.notas_praticas} ${doc.observacao_verificacao} ${doc.formato}`,
+            );
+            if (!docHay.includes(term)) return false;
+          }
+          return true;
+        });
+
+        if ((term || selectedCategory !== "ALL" || onlyPending) && matchingDocs.length === 0) {
+          return null;
+        }
+
+        return {
+          ...conc,
+          documentos: matchingDocs,
+        };
+      })
+      .filter((item): item is ConcessionariaNormasSummary => item !== null);
+  }, [concessionarias, search, selectedGroup, selectedCategory, onlyPending]);
+
+  const filteredNational = useMemo(() => {
+    const term = normalizeText(search);
+    return baseNacional.filter((doc) => {
+      if (selectedCategory !== "ALL" && doc.categoria !== selectedCategory) return false;
+      if (
+        onlyPending &&
+        doc.status_verificacao !== "pendente_upload_manual" &&
+        doc.status_verificacao !== "revisao_antiga"
+      ) {
+        return false;
+      }
+      if (term) {
+        const hay = normalizeText(
+          `${doc.titulo} ${doc.codigo_norma} ${doc.revisao} ${doc.resumo_exigencias} ${doc.observacao_verificacao}`,
+        );
+        if (!hay.includes(term)) return false;
+      }
+      return true;
+    });
+  }, [baseNacional, search, selectedCategory, onlyPending]);
+
+  const isAnyFilterActive =
+    search.trim().length > 0 ||
+    selectedGroup !== "ALL" ||
+    selectedCategory !== "ALL" ||
+    onlyPending;
+
+  const visibleConcessionarias =
+    showAllUtilities || isAnyFilterActive || expandAllOverride === true
+      ? filteredConcessionarias
+      : filteredConcessionarias.slice(0, 12);
+
+  const isAccordionOpen = (concId: string, index: number): boolean => {
+    if (concId in expandedIds) return expandedIds[concId];
+    if (expandAllOverride !== null) return expandAllOverride;
+    if (isAnyFilterActive) return index < 5;
+    return index < 2;
+  };
+
+  const toggleAccordion = (concId: string, currentOpen: boolean) => {
+    setExpandedIds((prev) => ({ ...prev, [concId]: !currentOpen }));
+  };
+
+  const handleToggleExpandAll = () => {
+    const next = expandAllOverride === true ? false : true;
+    setExpandAllOverride(next);
+    setExpandedIds({});
+    if (next) setShowAllUtilities(true);
+  };
+
+  const handleRefreshWithToast = async (msg: string) => {
+    await onRefresh();
+    setFeedback(msg);
+  };
+
+  const renderDocumentCard = (doc: NormaDocumento) => {
+    const catMeta = NORMA_CATEGORIA_MAP[doc.categoria];
+    const stMeta = NORMA_STATUS_META[doc.status_verificacao];
+    const isPendingOrOld =
+      doc.status_verificacao === "pendente_upload_manual" ||
+      doc.status_verificacao === "revisao_antiga";
+
+    return (
+      <div
+        key={doc.id}
+        className={cn(
+          "flex flex-col justify-between rounded-xl border bg-white p-4 transition-colors",
+          isPendingOrOld
+            ? "border-amber-200/90 hover:border-amber-300"
+            : "border-[#E2E8F0] hover:border-[#CBD5E1]",
+        )}
+      >
+        <div className="space-y-2.5">
+          {/* Topo: Badge Categoria + Formato + Escopo */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                className={cn(
+                  "inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+                  catMeta?.badgeClass || "bg-slate-100 text-slate-700 border-slate-200",
+                )}
+              >
+                {catMeta?.shortBadge || doc.categoria_label}
+              </span>
+              <span className="rounded-md bg-[#F1F5F9] px-2 py-0.5 font-mono text-[10px] font-bold text-[#11182B]">
+                {doc.formato || "PDF"}
+              </span>
+            </div>
+
+            {doc.escopo === "privado" && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-violet-50 border border-violet-200 px-1.5 py-0.5 text-[10px] font-bold text-violet-800">
+                <Lock className="h-2.5 w-2.5" />
+                Meu Acervo
+              </span>
+            )}
+          </div>
+
+          {/* Código & Revisão */}
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            {doc.codigo_norma && (
+              <span className="font-mono font-bold text-[#0F172A]">{doc.codigo_norma}</span>
+            )}
+            {doc.codigo_norma && <span className="text-[#CBD5E1]">·</span>}
+            <span className="text-[#64748B]">
+              {doc.revisao ? doc.revisao : "Revisão não informada"}
+            </span>
+          </div>
+
+          {/* Título + Resumo prático */}
+          <div>
+            <h3 className="line-clamp-2 text-sm font-bold leading-snug text-[#0F172A]">
+              {doc.titulo}
+            </h3>
+            {doc.resumo_exigencias && (
+              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#475569]">
+                {doc.resumo_exigencias}
+              </p>
+            )}
+          </div>
+
+          {/* Nota de pendência ou nota do integrador */}
+          {doc.notas_praticas ? (
+            <p className="line-clamp-2 rounded-lg border border-violet-200/70 bg-violet-50/50 px-2.5 py-1.5 text-[11px] text-violet-900">
+              <strong>Nota:</strong> {doc.notas_praticas}
+            </p>
+          ) : isPendingOrOld && doc.observacao_verificacao ? (
+            <p className="line-clamp-2 rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-1.5 text-[11px] text-amber-900">
+              {doc.observacao_verificacao}
+            </p>
+          ) : null}
+        </div>
+
+        {/* Rodapé: Selo de status + Ações */}
+        <div className="mt-4 space-y-2.5 border-t border-[#F1F5F9] pt-3">
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold",
+                stMeta.pillClass,
+              )}
+            >
+              <span className={cn("h-1.5 w-1.5 rounded-full", stMeta.dotClass)} />
+              {stMeta.label}
+            </span>
+            {doc.has_uploaded_file && (
+              <span className="truncate max-w-[130px] text-[10px] font-mono text-emerald-700" title={doc.original_filename || ""}>
+                Cofre PDF
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 flex-1 px-2 text-[11px]"
+              onClick={() => setPreviewDoc(doc)}
+            >
+              <Eye className="h-3 w-3 text-[#11182B]" />
+              Visualizar
+            </Button>
+
+            {doc.has_uploaded_file ? (
+              <Button asChild variant="outline" size="sm" className="h-7 flex-1 px-2 text-[11px]">
+                <a href={getNormaArquivoUrl(doc.id, true)} download>
+                  <Download className="h-3 w-3 text-emerald-700" />
+                  Baixar
+                </a>
+              </Button>
+            ) : doc.url_oficial ? (
+              <Button asChild variant="outline" size="sm" className="h-7 flex-1 px-2 text-[11px]">
+                <a href={doc.url_oficial} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="h-3 w-3 text-[#0284C7]" />
+                  Abrir Fonte
+                </a>
+              </Button>
+            ) : null}
+
+            <Button
+              type="button"
+              variant={isPendingOrOld ? "default" : "ghost"}
+              size="sm"
+              className={cn(
+                "h-7 px-2 text-[11px]",
+                !isPendingOrOld && "border border-[#E2E8F0] text-[#475569] hover:text-[#11182B]",
+              )}
+              title="Anexar ou atualizar arquivo PDF / modelo editável"
+              onClick={() =>
+                setNormaModal({
+                  mode: "edit",
+                  doc,
+                  defaultConcessionariaId: doc.concessionaria_id ?? null,
+                  defaultCategoria: doc.categoria,
+                })
+              }
+            >
+              <Upload className="h-3 w-3" />
+              {isPendingOrOld ? "Anexar PDF" : "Atualizar"}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  if (!data) {
+    return (
+      <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white px-6 py-12 text-center">
+        <AlertCircle className="mx-auto h-8 w-8 text-[#94A3B8]" />
+        <p className="mt-2 text-sm font-bold text-[#11182B]">
+          Não foi possível carregar o acervo de Normas &amp; Concessionárias.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      {/* Feedback de curadoria */}
+      {feedback && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs sm:text-sm font-medium text-emerald-900">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            {feedback}
+          </span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
+          >
+            Fechar
+          </button>
+        </div>
+      )}
+
+      {/* 1. Card de Destaque no Topo — Base Regulatória Nacional */}
+      <section
+        id="card-base-regulatoria-nacional"
+        className="overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-xs"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#11182B] px-4 py-3.5 sm:px-5 text-white">
+          <button
+            type="button"
+            onClick={() => setNationalExpanded((v) => !v)}
+            className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F5A114]/15 border border-[#F5A114]/40 text-[#F5A114]">
+              <Landmark className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-sm sm:text-base font-extrabold text-white">
+                  Base Regulatória Nacional (Obrigatória para todas as 66 concessionárias)
+                </h2>
+                <span className="rounded-md bg-white/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[#F5A114]">
+                  {filteredNational.length} normas federais &amp; ABNT
+                </span>
+              </div>
+              <p className="truncate text-xs text-slate-300">
+                Lei 14.300 · ANEEL REN 1.000/1.059 · PRODIST Módulo 3 · ABNT NBR 16690 &amp; NBR 5410 · Portaria INMETRO nº 140/2022
+              </p>
+            </div>
+          </button>
+
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 border-white/20 bg-white/10 text-xs text-white hover:bg-white/20 hover:text-white"
+              onClick={() =>
+                setNormaModal({
+                  mode: "create",
+                  defaultConcessionariaId: null,
+                  defaultCategoria: "norma_mmgd",
+                })
+              }
+            >
+              <Plus className="h-3.5 w-3.5 text-[#F5A114]" />
+              Add Nacional
+            </Button>
+            <button
+              type="button"
+              onClick={() => setNationalExpanded((v) => !v)}
+              aria-label={nationalExpanded ? "Recolher base nacional" : "Expandir base nacional"}
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-slate-200 hover:bg-white/20 cursor-pointer"
+            >
+              {nationalExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+
+        {nationalExpanded && (
+          <div className="grid grid-cols-1 gap-3.5 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-3 bg-[#F8FAFC]/50">
+            {filteredNational.length === 0 ? (
+              <p className="col-span-full text-center text-xs text-[#64748B] py-4">
+                Nenhuma norma nacional corresponde aos filtros aplicados.
+              </p>
+            ) : (
+              filteredNational.map(renderDocumentCard)
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* 2. Barra de Busca, Controles Rápidos e Chips de Filtro */}
+      <Card className="border-[#E2E8F0] shadow-xs">
+        <CardContent className="space-y-4 p-4 sm:p-5">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="relative flex-1 max-w-xl">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+              <Input
+                id="input-lib-normas-search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar concessionária, UF, norma (GED 15303, ND 5.30), procuração, memorial, inversão de fluxo..."
+                className="pl-9"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                id="btn-normas-only-pending"
+                type="button"
+                onClick={() => setOnlyPending((v) => !v)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                  onlyPending
+                    ? "border-[#F5A114] bg-[#FEF3C7] text-[#92400E]"
+                    : "border-[#E2E8F0] bg-white text-[#475569] hover:border-[#CBD5E1]",
+                )}
+              >
+                <FileWarning className="h-3.5 w-3.5" />
+                Somente c/ pendências
+                <span className="rounded bg-black/5 px-1 font-mono text-[10px]">
+                  {data.kpis.pendentes_pdf}
+                </span>
+              </button>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleToggleExpandAll}
+                className="text-xs text-[#475569]"
+              >
+                {expandAllOverride === true ? "Recolher todos" : "Expandir todos"}
+              </Button>
+
+              <Button
+                id="btn-add-norma-global"
+                type="button"
+                variant="navy"
+                size="sm"
+                onClick={() =>
+                  setNormaModal({
+                    mode: "create",
+                    defaultConcessionariaId: null,
+                    defaultCategoria: "norma_mmgd",
+                  })
+                }
+                className="text-xs font-bold"
+              >
+                <Plus className="h-3.5 w-3.5 text-[#F5A114]" />
+                Adicionar Norma / Modelo
+              </Button>
+            </div>
+          </div>
+
+          {/* Chips por Grupo Econômico / Região */}
+          <div className="border-t border-[#F1F5F9] pt-3">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+              Filtrar por Grupo Econômico / Região
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                id="pill-normas-group-ALL"
+                type="button"
+                onClick={() => setSelectedGroup("ALL")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                  selectedGroup === "ALL"
+                    ? "bg-[#11182B] text-white"
+                    : "border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#CBD5E1] hover:text-[#11182B]",
+                )}
+              >
+                <span>Todas</span>
+                <span className={cn("font-mono text-[10px]", selectedGroup === "ALL" ? "text-[#F5A114]" : "opacity-80")}>
+                  {concessionarias.length}
+                </span>
+              </button>
+
+              {groupChips.map((chip) => {
+                const active = selectedGroup === chip;
+                const count = groupCounts.get(chip) ?? 0;
+                return (
+                  <button
+                    key={chip}
+                    id={`pill-normas-group-${chip.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+                    type="button"
+                    onClick={() => setSelectedGroup(chip)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                      active
+                        ? "bg-[#11182B] text-white"
+                        : "border border-[#E2E8F0] bg-white text-[#334155] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]",
+                    )}
+                  >
+                    <span>{chip}</span>
+                    <span className={cn("font-mono text-[10px]", active ? "text-[#F5A114]" : "text-[#64748B]")}>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Chips por Categoria de Documento */}
+          <div className="border-t border-[#F1F5F9] pt-3">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+              Filtrar por Categoria de Documento
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSelectedCategory("ALL")}
+                className={cn(
+                  "rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer",
+                  selectedCategory === "ALL"
+                    ? "border-[#11182B] bg-[#11182B] text-white"
+                    : "border-[#E2E8F0] bg-white text-[#475569] hover:border-[#CBD5E1]",
+                )}
+              >
+                Todos
+              </button>
+              {NORMA_CATEGORIAS.map((cat) => {
+                const active = selectedCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className={cn(
+                      "rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer",
+                      active
+                        ? "border-[#F5A114] bg-[#FEF3C7] text-[#92400E] font-bold"
+                        : "border-[#E2E8F0] bg-white text-[#475569] hover:border-[#CBD5E1] hover:text-[#11182B]",
+                    )}
+                  >
+                    {cat.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 3. Lista de Acordeões das Concessionárias */}
+      <div className="flex items-center justify-between text-xs text-[#64748B] px-1">
+        <span>
+          Exibindo <strong className="text-[#11182B]">{visibleConcessionarias.length}</strong> de{" "}
+          <strong className="text-[#11182B]">{filteredConcessionarias.length}</strong> concessionárias encontradas
+        </span>
+        {isAnyFilterActive && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setSelectedGroup("ALL");
+              setSelectedCategory("ALL");
+              setOnlyPending(false);
+            }}
+            className="font-bold text-[#B45309] hover:underline cursor-pointer"
+          >
+            Limpar filtros
+          </button>
+        )}
+      </div>
+
+      {filteredConcessionarias.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white px-6 py-12 text-center">
+          <BookOpen className="mx-auto h-8 w-8 text-[#94A3B8]" />
+          <p className="mt-2 text-sm font-bold text-[#11182B]">
+            Nenhuma concessionária encontrada com os filtros selecionados.
+          </p>
+          <p className="mt-1 text-xs text-[#64748B]">
+            Tente limpar a busca ou desmarcar &ldquo;Somente c/ pendências&rdquo;.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {visibleConcessionarias.map((conc, idx) => {
+            const isOpen = isAccordionOpen(conc.id, idx);
+            const r = conc.regras_projeto;
+            const completudeFull = conc.categorias_cobertas >= conc.total_categorias;
+
+            return (
+              <section
+                key={conc.id}
+                id={`accordion-conc-${conc.id}`}
+                className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-xs"
+              >
+                {/* Cabeçalho estilo Aldo Solar */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F1F5F9] bg-[#F8FAFC] px-4 py-3.5 sm:px-5">
+                  <button
+                    type="button"
+                    onClick={() => toggleAccordion(conc.id, isOpen)}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#11182B]">
+                      <Building2 className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <h2 className="font-display text-sm sm:text-base font-extrabold text-[#11182B]">
+                          {conc.sigla}
+                        </h2>
+                        <Badge variant="outline" className="bg-white font-mono text-[10px]">
+                          {conc.ufs.join(" · ")}
+                        </Badge>
+                        <span className="rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold text-[#475569]">
+                          {conc.grupo_economico}
+                        </span>
+                        <span
+                          className={cn(
+                            "rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold",
+                            completudeFull
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                              : conc.categorias_cobertas >= 5
+                                ? "border-sky-200 bg-sky-50 text-sky-800"
+                                : "border-amber-200 bg-amber-50 text-amber-800",
+                          )}
+                        >
+                          {conc.categorias_cobertas}/{conc.total_categorias} categorias cobertas
+                        </span>
+                      </div>
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#64748B]">
+                        <span className="truncate max-w-[340px]">{conc.nome_oficial}</span>
+                        <span>·</span>
+                        <span className="font-semibold text-[#334155]">
+                          {conc.total_docs} docs · {conc.verificados_count} verificados
+                          {conc.pendentes_count > 0 ? ` · ${conc.pendentes_count} pend.` : ""}
+                        </span>
+                        <span className="hidden md:inline">
+                          · Verif. {formatShortDateBR(conc.ultima_verificacao_em)}
+                        </span>
+                      </p>
+                    </div>
+                  </button>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {conc.url_portal_gd && (
+                      <a
+                        href={conc.url_portal_gd}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#11182B] hover:bg-[#F1F5F9] transition-colors"
+                      >
+                        <Globe className="h-3 w-3 text-[#D97706]" />
+                        Portal Oficial
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNormaModal({
+                          mode: "create",
+                          defaultConcessionariaId: conc.id,
+                          defaultCategoria: "norma_mmgd",
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#475569] hover:text-[#11182B] hover:bg-[#F1F5F9] transition-colors cursor-pointer"
+                    >
+                      <Plus className="h-3 w-3" />
+                      Norma
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleAccordion(conc.id, isOpen)}
+                      aria-label={isOpen ? "Recolher concessionária" : "Expandir concessionária"}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#475569] hover:text-[#11182B] cursor-pointer"
+                    >
+                      {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Conteúdo expandido: Faixa de Exigências Rápidas + Grid 3 colunas */}
+                {isOpen && (
+                  <div className="divide-y divide-[#F1F5F9]">
+                    {/* Faixa compacta: Checklist & Exigências Rápidas de Projeto */}
+                    <div className="bg-[#FFFDF7] px-4 py-3.5 sm:px-5 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <ShieldCheck className="h-4 w-4 text-[#D97706]" />
+                          <p className="text-xs font-extrabold uppercase tracking-wider text-[#11182B]">
+                            Checklist &amp; Exigências Rápidas de Projeto
+                          </p>
+                          {conc.has_regras_personalizadas && (
+                            <span className="rounded-md bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold text-violet-800">
+                              Personalizado
+                            </span>
+                          )}
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-7 px-2.5 text-[11px] bg-white"
+                          onClick={() => setRegrasModalConc(conc)}
+                        >
+                          <Pencil className="h-3 w-3 text-[#D97706]" />
+                          Editar checklist / notas
+                        </Button>
+                      </div>
+
+                      {/* Badges objetivos */}
+                      <div className="flex flex-wrap gap-1.5 text-[11px]">
+                        <span className="rounded-md border border-[#E2E8F0] bg-white px-2 py-0.5 font-semibold text-[#1E293B]">
+                          Formatos: <span className="font-mono">{(r.formatos_aceitos || ["PDF"]).join(" / ")}</span>
+                        </span>
+                        {r.assinatura_aceita && (
+                          <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-900">
+                            Assinatura: {r.assinatura_aceita}
+                          </span>
+                        )}
+                        {r.exige_modelo_procuracao_proprio && (
+                          <span className="rounded-md border border-pink-200 bg-pink-50 px-2 py-0.5 font-semibold text-pink-900">
+                            Modelo próprio de Procuração
+                          </span>
+                        )}
+                        {r.exige_modelo_memorial_proprio && (
+                          <span className="rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 font-semibold text-violet-900">
+                            Memorial padrão próprio
+                          </span>
+                        )}
+                        {r.exige_dwg_dxf && (
+                          <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-900">
+                            Exige DWG / DXF
+                          </span>
+                        )}
+                        {r.exige_dsv_ca && (
+                          <span className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 font-semibold text-rose-900">
+                            Exige DSV (Seccionamento Visível CA)
+                          </span>
+                        )}
+                        {r.atencao_inversao_fluxo && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-100/80 px-2 py-0.5 font-bold text-amber-950">
+                            <AlertTriangle className="h-3 w-3 text-amber-700" />
+                            Atenção: Inversão de Fluxo
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Pegadinhas + Padrão de entrada + Canal técnico */}
+                      <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2 text-xs">
+                        {r.pegadinhas_reprovacao && r.pegadinhas_reprovacao.length > 0 && (
+                          <div className="rounded-lg border border-amber-200/80 bg-white px-3 py-2">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                              Principais motivos de reprovação (&ldquo;Pegadinhas&rdquo;)
+                            </p>
+                            <ul className="mt-1 space-y-0.5 text-[11px] text-[#334155] list-disc pl-4">
+                              {r.pegadinhas_reprovacao.slice(0, 4).map((p, i) => (
+                                <li key={i}>{p}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        <div className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 space-y-1 text-[11px] text-[#334155]">
+                          {r.obs_padrao_entrada && (
+                            <p>
+                              <strong className="text-[#11182B]">Padrão / Proteções:</strong>{" "}
+                              {r.obs_padrao_entrada}
+                            </p>
+                          )}
+                          {conc.canal_tecnico && (
+                            <p>
+                              <strong className="text-[#11182B]">Canal Técnico:</strong>{" "}
+                              {conc.canal_tecnico}
+                            </p>
+                          )}
+                          {r.notas_personalizadas && (
+                            <p className="text-violet-900">
+                              <strong>Nota do Escritório:</strong> {r.notas_personalizadas}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Grid de 3 colunas com Cards de Documentos */}
+                    <div className="grid grid-cols-1 gap-3.5 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-3">
+                      {conc.documentos.map(renderDocumentCard)}
+                    </div>
+                  </div>
+                )}
+              </section>
+            );
+          })}
+
+          {!isAnyFilterActive && !showAllUtilities && filteredConcessionarias.length > 12 && (
+            <div className="flex justify-center pt-2">
+              <Button
+                id="btn-normas-show-all-66"
+                type="button"
+                variant="outline"
+                onClick={() => setShowAllUtilities(true)}
+                className="font-bold text-xs"
+              >
+                Carregar todas as {filteredConcessionarias.length} concessionárias ({filteredConcessionarias.length - 12} restantes)
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Modais de Curadoria, Checklist e Visualização */}
+      <NormaFormModal
+        initial={normaModal}
+        concessionarias={concessionarias}
+        onClose={() => setNormaModal(null)}
+        onSaved={handleRefreshWithToast}
+      />
+
+      <RegrasChecklistModal
+        concessionaria={regrasModalConc}
+        onClose={() => setRegrasModalConc(null)}
+        onSaved={async (updated) => {
+          await handleRefreshWithToast(
+            `Checklist e notas de ${updated.sigla} atualizados com sucesso.`,
+          );
+        }}
+      />
+
+      <NormaPreviewModal
+        doc={previewDoc}
+        onClose={() => setPreviewDoc(null)}
+        onAttachFile={(doc) =>
+          setNormaModal({
+            mode: "edit",
+            doc,
+            defaultConcessionariaId: doc.concessionaria_id ?? null,
+            defaultCategoria: doc.categoria,
+          })
+        }
+      />
+    </div>
+  );
+}
