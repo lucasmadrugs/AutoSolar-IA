@@ -1163,6 +1163,7 @@ export interface ConcessionariaNormasSummary {
   links_oficiais_count: number;
   pendentes_count: number;
   proprios_count: number;
+  arquivos_locais_count?: number;
   categorias_cobertas: number;
   total_categorias: number;
   has_regras_personalizadas: boolean;
@@ -1180,6 +1181,8 @@ export interface NormasKpiResumo {
   arquivos_proprios: number;
   revisao_antiga: number;
   concessionarias_com_pdf_oficial: number;
+  arquivos_no_cofre?: number;
+  concessionarias_com_arquivo_local?: number;
 }
 
 export interface NormasConcessionariasListResponse {

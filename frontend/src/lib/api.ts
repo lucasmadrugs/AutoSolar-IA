@@ -865,6 +865,7 @@ export async function listNormasConcessionarias(params?: {
   status?: string;
   busca?: string;
   apenas_pendencias?: boolean;
+  apenas_no_cofre?: boolean;
 }): Promise<NormasConcessionariasListResponse> {
   const query = new URLSearchParams();
   if (params?.concessionaria_id) query.set("concessionaria_id", params.concessionaria_id);
@@ -874,6 +875,7 @@ export async function listNormasConcessionarias(params?: {
   if (params?.status && params.status !== "ALL") query.set("status", params.status);
   if (params?.busca?.trim()) query.set("busca", params.busca.trim());
   if (params?.apenas_pendencias) query.set("apenas_pendencias", "true");
+  if (params?.apenas_no_cofre) query.set("apenas_no_cofre", "true");
   const qs = query.toString();
   const res = await apiFetch(`/api/biblioteca/normas/concessionarias${qs ? `?${qs}` : ""}`, {
     cache: "no-store",

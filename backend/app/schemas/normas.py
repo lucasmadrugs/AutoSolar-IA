@@ -130,6 +130,7 @@ class ConcessionariaNormasSummary(BaseModel):
     links_oficiais_count: int = 0
     pendentes_count: int = 0
     proprios_count: int = 0
+    arquivos_locais_count: int = 0
     categorias_cobertas: int = 0
     total_categorias: int = 8
     has_regras_personalizadas: bool = False
@@ -147,6 +148,8 @@ class NormasKpiResumo(BaseModel):
     arquivos_proprios: int
     revisao_antiga: int
     concessionarias_com_pdf_oficial: int
+    arquivos_no_cofre: int = 0
+    concessionarias_com_arquivo_local: int = 0
 
 
 class NormasConcessionariasListResponse(BaseModel):

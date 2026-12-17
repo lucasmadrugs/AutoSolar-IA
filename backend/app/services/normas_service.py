@@ -285,6 +285,7 @@ def list_concessionarias_with_normas(
     status_filter: str | None = None,
     busca: str | None = None,
     apenas_pendencias: bool = False,
+    apenas_no_cofre: bool = False,
     concessionaria_id: str | None = None,
 ) -> NormasConcessionariasListResponse:
     _ensure_seeded_if_empty(db)
@@ -335,8 +336,14 @@ def list_concessionarias_with_normas(
     # KPIs globais (sempre refletindo o acervo visível para o integrador autenticado)
     status_counter: Counter[str] = Counter()
     concs_with_verified_pdf: set[str] = set()
+    concs_with_local_vault: set[str] = set()
+    unique_vault_keys: set[str] = set()
     for doc in all_docs:
         status_counter[doc.status_verificacao] += 1
+        if doc.storage_key:
+            unique_vault_keys.add(doc.storage_key)
+            if doc.concessionaria_id:
+                concs_with_local_vault.add(doc.concessionaria_id)
         if doc.concessionaria_id and (
             doc.status_verificacao in {"oficial_verificado", "arquivo_proprio"} or doc.storage_key
         ):
@@ -352,6 +359,8 @@ def list_concessionarias_with_normas(
         arquivos_proprios=status_counter["arquivo_proprio"],
         revisao_antiga=status_counter["revisao_antiga"],
         concessionarias_com_pdf_oficial=len(concs_with_verified_pdf),
+        arquivos_no_cofre=len(unique_vault_keys),
+        concessionarias_com_arquivo_local=len(concs_with_local_vault),
     )
 
     all_ufs = sorted({u for c in all_concs for u in (c.ufs or [])})
@@ -386,6 +395,8 @@ def list_concessionarias_with_normas(
             continue
         if st_filter and ndoc.status_verificacao != st_filter:
             continue
+        if apenas_no_cofre and not ndoc.has_uploaded_file:
+            continue
         if query_norm and not _doc_matches_search(ndoc, query_norm, None):
             continue
         filtered_national.append(ndoc)
@@ -413,6 +424,7 @@ def list_concessionarias_with_normas(
             1 for d in conc_docs_full if d.status_verificacao in {"pendente_upload_manual", "revisao_antiga"}
         )
         proprios_cnt = sum(1 for d in conc_docs_full if d.status_verificacao == "arquivo_proprio")
+        local_vault_cnt = sum(1 for d in conc_docs_full if d.has_uploaded_file)
         covered_categories = {
             d.categoria
             for d in conc_docs_full
@@ -421,6 +433,8 @@ def list_concessionarias_with_normas(
         }
 
         if apenas_pendencias and pendentes_cnt == 0:
+            continue
+        if apenas_no_cofre and local_vault_cnt == 0:
             continue
 
         # Aplica filtros de categoria/status/busca nos documentos internos
@@ -433,13 +447,22 @@ def list_concessionarias_with_normas(
                 continue
             if apenas_pendencias and doc.status_verificacao not in {"pendente_upload_manual", "revisao_antiga"}:
                 continue
+            if apenas_no_cofre and not doc.has_uploaded_file:
+                continue
             if query_norm and not conc_meta_hit and not _doc_matches_search(doc, query_norm, conc):
                 continue
             filtered_docs.append(doc)
 
-        if (cat_filter or st_filter or query_norm or apenas_pendencias) and not filtered_docs:
-            # Se a busca bateu no cabeçalho da concessionária (ex.: "Cemig") e não há filtro de status/cat excludente, mantém
-            if not (query_norm and conc_meta_hit and not cat_filter and not st_filter and not apenas_pendencias):
+        if (cat_filter or st_filter or query_norm or apenas_pendencias or apenas_no_cofre) and not filtered_docs:
+            # Se a busca bateu no cabeçalho da concessionária (ex.: "Cemig") e não há filtro excludente, mantém
+            if not (
+                query_norm
+                and conc_meta_hit
+                and not cat_filter
+                and not st_filter
+                and not apenas_pendencias
+                and not apenas_no_cofre
+            ):
                 continue
             filtered_docs = conc_docs_full
 
@@ -462,6 +485,7 @@ def list_concessionarias_with_normas(
                 links_oficiais_count=links_cnt,
                 pendentes_count=pendentes_cnt,
                 proprios_count=proprios_cnt,
+                arquivos_locais_count=local_vault_cnt,
                 categorias_cobertas=len(covered_categories),
                 total_categorias=8,
                 has_regras_personalizadas=has_custom_regras,
@@ -470,14 +494,21 @@ def list_concessionarias_with_normas(
             )
         )
 
-    # Ordenação intuitiva: maiores verificações e nomes oficiais
-    summaries.sort(key=lambda item: (-item.verificados_count, -item.categorias_cobertas, item.sigla.lower()))
+    # Ordenação intuitiva: primeiro quem já tem arquivos disponíveis no cofre, depois mais verificações
+    summaries.sort(
+        key=lambda item: (
+            -item.arquivos_locais_count,
+            -item.verificados_count,
+            -item.categorias_cobertas,
+            item.sigla.lower(),
+        )
+    )
 
     return NormasConcessionariasListResponse(
         kpis=kpis,
         grupos=GROUP_CHIP_ORDER,
         ufs=all_ufs,
-        base_nacional=filtered_national if (query_norm or cat_filter or st_filter) else national_docs_all,
+        base_nacional=filtered_national if (query_norm or cat_filter or st_filter or apenas_no_cofre) else national_docs_all,
         concessionarias=summaries,
     )
 

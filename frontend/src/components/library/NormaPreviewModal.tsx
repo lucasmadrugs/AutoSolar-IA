@@ -33,6 +33,10 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
     doc.has_uploaded_file &&
     (doc.formato.toUpperCase() === "PDF" ||
       (doc.original_filename || "").toLowerCase().endsWith(".pdf"));
+  const isUploadedImage =
+    doc.has_uploaded_file &&
+    (doc.formato.toUpperCase() === "PNG" ||
+      /\.(png|jpe?g|webp)$/i.test(doc.original_filename || ""));
 
   return (
     <div
@@ -188,13 +192,22 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
             </div>
           )}
 
-          {/* Embedded PDF Viewer if uploaded */}
+          {/* Embedded PDF or Image Viewer if uploaded */}
           {isUploadedPdf ? (
             <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
               <iframe
                 title={doc.titulo}
                 src={getNormaArquivoUrl(doc.id, false)}
                 className="h-[520px] w-full bg-white"
+              />
+            </div>
+          ) : isUploadedImage ? (
+            <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={getNormaArquivoUrl(doc.id, false)}
+                alt={doc.titulo}
+                className="mx-auto max-h-[540px] w-auto rounded-lg border border-[#E2E8F0] bg-white object-contain shadow-xs"
               />
             </div>
           ) : doc.has_uploaded_file ? (

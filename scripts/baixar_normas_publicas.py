@@ -680,7 +680,11 @@ def write_manual_queue_markdown(
     MANUAL_QUEUE_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def run(apenas_escanear: bool = False, forcar: bool = False) -> dict[str, Any]:
+def run(
+    apenas_escanear: bool = False,
+    forcar: bool = False,
+    publicar_biblioteca: bool = False,
+) -> dict[str, Any]:
     concs, catalog_by_slug = load_registered_catalog()
     prev_by_rel, prev_fail_by_key = load_previous_manifest()
 
@@ -1102,7 +1106,175 @@ def run(apenas_escanear: bool = False, forcar: bool = False) -> dict[str, Any]:
 
     MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     write_manual_queue_markdown(concs, manual_items_by_slug, valid_files_by_slug, resumo)
+    if publicar_biblioteca:
+        resumo["publicacao_biblioteca"] = publish_valid_files_to_biblioteca(manifest)
     return resumo
+
+
+_MIME_BY_EXT: dict[str, str] = {
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".odt": "application/vnd.oasis.opendocument.text",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".xlsm": "application/vnd.ms-excel.sheet.macroEnabled.12",
+    ".dwg": "application/acad",
+    ".dxf": "application/dxf",
+    ".zip": "application/zip",
+}
+
+_FORMATO_BY_EXT: dict[str, str] = {
+    ".pdf": "PDF",
+    ".png": "PNG",
+    ".jpg": "PNG",
+    ".jpeg": "PNG",
+    ".docx": "DOCX",
+    ".odt": "ODT",
+    ".xlsx": "XLSX",
+    ".xlsm": "XLSM",
+    ".dwg": "DWG/DXF",
+    ".dxf": "DWG/DXF",
+    ".zip": "ZIP",
+}
+
+
+def publish_valid_files_to_biblioteca(manifest: dict[str, Any]) -> dict[str, Any]:
+    """
+    Publica os arquivos válidos do manifesto no cofre privado (`global/normas/{slug}/...`)
+    e vincula cada arquivo aos registros globais de `normas_concessionaria_documentos`,
+    tornando-os imediatamente visualizáveis e baixáveis em `/biblioteca` -> Normas & Concessionárias.
+    """
+    import uuid
+    from app.services.storage_service import build_norma_storage_key, put_private_bytes
+
+    publish_ns = uuid.UUID("c4d5e6f7-8899-4111-9222-aabbccddeeff")
+    now = datetime.now(timezone.utc)
+
+    init_db()
+    db = SessionLocal()
+    try:
+        ensure_normas_concessionarias_seeded(db)
+        existing_docs = db.execute(
+            select(NormaConcessionariaDocumento).where(
+                NormaConcessionariaDocumento.tenant_id.is_(None),
+                NormaConcessionariaDocumento.concessionaria_id.is_not(None),
+            )
+        ).scalars().all()
+
+        docs_by_slug_url: dict[tuple[str, str], list[NormaConcessionariaDocumento]] = defaultdict(list)
+        docs_by_id: dict[str, NormaConcessionariaDocumento] = {}
+        for d in existing_docs:
+            docs_by_id[d.id] = d
+            if d.concessionaria_id and d.url_oficial:
+                docs_by_slug_url[(d.concessionaria_id, d.url_oficial.strip())].append(d)
+
+        stored_files_count = 0
+        updated_db_rows = 0
+        created_db_rows = 0
+        concs_published: set[str] = set()
+
+        for rec in manifest.get("arquivos_validos", []):
+            slug = rec["concessionaria_slug"]
+            rel_path = rec["arquivo_relativo"]
+            disk_path = REPO_ROOT / rel_path
+            if not disk_path.is_file():
+                continue
+
+            raw_bytes = disk_path.read_bytes()
+            ext = rec.get("extensao", disk_path.suffix.lower()).lower()
+            content_type = _MIME_BY_EXT.get(ext, "application/octet-stream")
+            formato = _FORMATO_BY_EXT.get(ext, "PDF")
+            nome_arquivo = rec["nome_arquivo"]
+
+            storage_key = build_norma_storage_key(
+                scope="global",
+                tenant_id=None,
+                concessionaria_slug=slug,
+                stored_filename=nome_arquivo,
+            )
+            put_private_bytes(
+                storage_key=storage_key,
+                raw_bytes=raw_bytes,
+                content_type=content_type,
+            )
+            stored_files_count += 1
+            concs_published.add(slug)
+
+            url_orig = (rec.get("url_origem") or "").strip()
+            pages = rec.get("qtd_paginas")
+            sha_short = (rec.get("sha256") or "")[:12]
+            pages_note = f"{pages} págs. · " if pages else ""
+            vault_tag = f"Validado no cofre local ({pages_note}SHA-256 {sha_short})."
+
+            matched = docs_by_slug_url.get((slug, url_orig), []) if url_orig else []
+            if matched:
+                for doc in matched:
+                    doc.storage_key = storage_key
+                    doc.original_filename = nome_arquivo
+                    doc.content_type = content_type
+                    doc.file_size = len(raw_bytes)
+                    doc.formato = formato
+                    doc.ultima_verificacao_em = now
+                    if doc.status_verificacao in {"pendente_upload_manual", "link_portal_sem_pdf"}:
+                        doc.status_verificacao = "oficial_verificado"
+                    if "SHA-256" not in (doc.observacao_verificacao or ""):
+                        base_obs = (doc.observacao_verificacao or "").strip()
+                        doc.observacao_verificacao = f"{base_obs} {vault_tag}".strip()
+                    updated_db_rows += 1
+            else:
+                # Documento oficial adicional (ex.: ND-5.31 MT, PT.DT.PDN.00058 MT, FECOERGS) ou arquivo manual local
+                doc_id = str(uuid.uuid5(publish_ns, f"vault:{slug}:{nome_arquivo}"))
+                cats = rec.get("categorias") or ["norma_mmgd"]
+                primary_cat = cats[0] if cats[0] in CATEGORY_LABELS else "norma_mmgd"
+                existing_extra = docs_by_id.get(doc_id)
+                if existing_extra is None:
+                    new_doc = NormaConcessionariaDocumento(
+                        id=doc_id,
+                        tenant_id=None,
+                        concessionaria_id=slug,
+                        categoria=primary_cat,
+                        titulo=(rec.get("titulo") or disk_path.stem)[:240],
+                        codigo_norma=(rec.get("codigo_norma") or "")[:120],
+                        revisao=(rec.get("revisao") or "")[:80],
+                        data_publicacao="",
+                        formato=formato,
+                        url_oficial=url_orig or None,
+                        storage_key=storage_key,
+                        original_filename=nome_arquivo,
+                        content_type=content_type,
+                        file_size=len(raw_bytes),
+                        resumo_exigencias=(
+                            "Norma técnica ou modelo oficial complementar validado e disponibilizado no cofre da Biblioteca."
+                        ),
+                        status_verificacao="oficial_verificado" if url_orig else "arquivo_proprio",
+                        ultima_verificacao_em=now,
+                        observacao_verificacao=vault_tag,
+                    )
+                    db.add(new_doc)
+                    docs_by_id[doc_id] = new_doc
+                    created_db_rows += 1
+                else:
+                    existing_extra.storage_key = storage_key
+                    existing_extra.original_filename = nome_arquivo
+                    existing_extra.content_type = content_type
+                    existing_extra.file_size = len(raw_bytes)
+                    existing_extra.formato = formato
+                    existing_extra.ultima_verificacao_em = now
+                    updated_db_rows += 1
+
+        db.commit()
+    finally:
+        db.close()
+
+    return {
+        "arquivos_gravados_no_cofre": stored_files_count,
+        "concessionarias_publicadas": len(concs_published),
+        "registros_biblioteca_atualizados": updated_db_rows,
+        "registros_biblioteca_complementares_criados": created_db_rows,
+        "total_cards_com_arquivo_local": updated_db_rows + created_db_rows,
+    }
 
 
 def main() -> None:
@@ -1119,8 +1291,17 @@ def main() -> None:
         action="store_true",
         help="Força o re-download de arquivos já existentes no disco.",
     )
+    parser.add_argument(
+        "--publicar-biblioteca",
+        action="store_true",
+        help="Publica os arquivos válidos no cofre privado (`global/normas/`) e vincula na Biblioteca Técnica.",
+    )
     args = parser.parse_args()
-    resumo = run(apenas_escanear=args.apenas_escanear, forcar=args.forcar)
+    resumo = run(
+        apenas_escanear=args.apenas_escanear,
+        forcar=args.forcar,
+        publicar_biblioteca=args.publicar_biblioteca,
+    )
     print(json.dumps(resumo, ensure_ascii=False, indent=2))
 
 

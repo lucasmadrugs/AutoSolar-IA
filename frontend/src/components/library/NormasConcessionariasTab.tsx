@@ -12,6 +12,7 @@ import {
   Download,
   ExternalLink,
   Eye,
+  FileCheck2,
   FileWarning,
   Globe,
   Landmark,
@@ -28,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getNormaArquivoUrl } from "@/lib/api";
+import { formatFileSize } from "@/lib/formatters";
 import type {
   ConcessionariaNormasSummary,
   NormaCategoria,
@@ -84,6 +86,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
   const [selectedGroup, setSelectedGroup] = useState<string>("ALL");
   const [selectedCategory, setSelectedCategory] = useState<"ALL" | NormaCategoria>("ALL");
   const [onlyPending, setOnlyPending] = useState(false);
+  const [onlyInVault, setOnlyInVault] = useState(false);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [expandAllOverride, setExpandAllOverride] = useState<boolean | null>(null);
   const [showAllUtilities, setShowAllUtilities] = useState(false);
@@ -128,7 +131,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
     return map;
   }, [concessionarias, groupChips]);
 
-  // Filtro instantâneo client-side (busca + grupo + categoria + somente pendentes)
+  // Filtro instantâneo client-side (busca + grupo + categoria + pendentes + no cofre)
   const filteredConcessionarias = useMemo(() => {
     const term = normalizeText(search);
     const matcher = selectedGroup !== "ALL" ? GROUP_MATCHERS[selectedGroup] : null;
@@ -141,6 +144,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
         }
 
         if (onlyPending && conc.pendentes_count === 0) return null;
+        if (onlyInVault && (conc.arquivos_locais_count ?? 0) === 0) return null;
 
         const r = conc.regras_projeto;
         const concMetaHay = normalizeText(
@@ -157,6 +161,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
           ) {
             return false;
           }
+          if (onlyInVault && !doc.has_uploaded_file) return false;
           if (term && !metaMatches) {
             const docHay = normalizeText(
               `${doc.titulo} ${doc.codigo_norma} ${doc.revisao} ${doc.categoria_label} ${doc.resumo_exigencias} ${doc.notas_praticas} ${doc.observacao_verificacao} ${doc.formato}`,
@@ -166,7 +171,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
           return true;
         });
 
-        if ((term || selectedCategory !== "ALL" || onlyPending) && matchingDocs.length === 0) {
+        if ((term || selectedCategory !== "ALL" || onlyPending || onlyInVault) && matchingDocs.length === 0) {
           return null;
         }
 
@@ -176,7 +181,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
         };
       })
       .filter((item): item is ConcessionariaNormasSummary => item !== null);
-  }, [concessionarias, search, selectedGroup, selectedCategory, onlyPending]);
+  }, [concessionarias, search, selectedGroup, selectedCategory, onlyPending, onlyInVault]);
 
   const filteredNational = useMemo(() => {
     const term = normalizeText(search);
@@ -189,6 +194,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
       ) {
         return false;
       }
+      if (onlyInVault && !doc.has_uploaded_file) return false;
       if (term) {
         const hay = normalizeText(
           `${doc.titulo} ${doc.codigo_norma} ${doc.revisao} ${doc.resumo_exigencias} ${doc.observacao_verificacao}`,
@@ -197,13 +203,14 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
       }
       return true;
     });
-  }, [baseNacional, search, selectedCategory, onlyPending]);
+  }, [baseNacional, search, selectedCategory, onlyPending, onlyInVault]);
 
   const isAnyFilterActive =
     search.trim().length > 0 ||
     selectedGroup !== "ALL" ||
     selectedCategory !== "ALL" ||
-    onlyPending;
+    onlyPending ||
+    onlyInVault;
 
   const visibleConcessionarias =
     showAllUtilities || isAnyFilterActive || expandAllOverride === true
@@ -323,8 +330,12 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
               {stMeta.label}
             </span>
             {doc.has_uploaded_file && (
-              <span className="truncate max-w-[130px] text-[10px] font-mono text-emerald-700" title={doc.original_filename || ""}>
-                Cofre PDF
+              <span
+                className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-emerald-800"
+                title={doc.original_filename || "Disponível no cofre local"}
+              >
+                <FileCheck2 className="h-2.5 w-2.5 shrink-0" />
+                No Cofre{doc.file_size > 0 ? ` · ${formatFileSize(doc.file_size)}` : ""}
               </span>
             )}
           </div>
@@ -332,12 +343,12 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
           <div className="flex flex-wrap items-center gap-1.5">
             <Button
               type="button"
-              variant="outline"
+              variant={doc.has_uploaded_file ? "navy" : "outline"}
               size="sm"
               className="h-7 flex-1 px-2 text-[11px]"
               onClick={() => setPreviewDoc(doc)}
             >
-              <Eye className="h-3 w-3 text-[#11182B]" />
+              <Eye className={cn("h-3 w-3", doc.has_uploaded_file ? "text-[#F5A114]" : "text-[#11182B]")} />
               Visualizar
             </Button>
 
@@ -357,13 +368,28 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
               </Button>
             ) : null}
 
+            {doc.has_uploaded_file && doc.url_oficial && (
+              <Button
+                asChild
+                variant="ghost"
+                size="sm"
+                className="h-7 w-7 p-0 border border-[#E2E8F0] text-[#475569] hover:text-[#0284C7]"
+                title="Abrir fonte oficial original"
+              >
+                <a href={doc.url_oficial} target="_blank" rel="noopener noreferrer" aria-label="Abrir fonte oficial">
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </Button>
+            )}
+
             <Button
               type="button"
-              variant={isPendingOrOld ? "default" : "ghost"}
+              variant={isPendingOrOld && !doc.has_uploaded_file ? "default" : "ghost"}
               size="sm"
               className={cn(
                 "h-7 px-2 text-[11px]",
-                !isPendingOrOld && "border border-[#E2E8F0] text-[#475569] hover:text-[#11182B]",
+                !(isPendingOrOld && !doc.has_uploaded_file) &&
+                  "border border-[#E2E8F0] text-[#475569] hover:text-[#11182B]",
               )}
               title="Anexar ou atualizar arquivo PDF / modelo editável"
               onClick={() =>
@@ -376,7 +402,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
               }
             >
               <Upload className="h-3 w-3" />
-              {isPendingOrOld ? "Anexar PDF" : "Atualizar"}
+              {isPendingOrOld && !doc.has_uploaded_file ? "Anexar PDF" : "Atualizar"}
             </Button>
           </div>
         </div>
@@ -501,9 +527,39 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
 
             <div className="flex flex-wrap items-center gap-2">
               <button
+                id="btn-normas-only-vault"
+                type="button"
+                onClick={() => {
+                  setOnlyInVault((v) => {
+                    const next = !v;
+                    if (next) setOnlyPending(false);
+                    return next;
+                  });
+                }}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                  onlyInVault
+                    ? "border-emerald-500 bg-emerald-50 text-emerald-900"
+                    : "border-[#E2E8F0] bg-white text-[#475569] hover:border-emerald-300 hover:text-emerald-800",
+                )}
+              >
+                <FileCheck2 className="h-3.5 w-3.5 text-emerald-600" />
+                Disponíveis no Cofre
+                <span className="rounded bg-black/5 px-1 font-mono text-[10px]">
+                  {data.kpis.arquivos_no_cofre ?? 0}
+                </span>
+              </button>
+
+              <button
                 id="btn-normas-only-pending"
                 type="button"
-                onClick={() => setOnlyPending((v) => !v)}
+                onClick={() => {
+                  setOnlyPending((v) => {
+                    const next = !v;
+                    if (next) setOnlyInVault(false);
+                    return next;
+                  });
+                }}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
                   onlyPending
@@ -652,6 +708,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
               setSelectedGroup("ALL");
               setSelectedCategory("ALL");
               setOnlyPending(false);
+              setOnlyInVault(false);
             }}
             className="font-bold text-[#B45309] hover:underline cursor-pointer"
           >
@@ -667,7 +724,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
             Nenhuma concessionária encontrada com os filtros selecionados.
           </p>
           <p className="mt-1 text-xs text-[#64748B]">
-            Tente limpar a busca ou desmarcar &ldquo;Somente c/ pendências&rdquo;.
+            Tente limpar a busca ou ajustar os filtros rápidos de cofre e pendências.
           </p>
         </div>
       ) : (
@@ -676,6 +733,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
             const isOpen = isAccordionOpen(conc.id, idx);
             const r = conc.regras_projeto;
             const completudeFull = conc.categorias_cobertas >= conc.total_categorias;
+            const localFilesCount = conc.arquivos_locais_count ?? 0;
 
             return (
               <section
@@ -716,6 +774,15 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                         >
                           {conc.categorias_cobertas}/{conc.total_categorias} categorias cobertas
                         </span>
+                        {localFilesCount > 0 && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-800"
+                            title="Arquivos oficiais validados armazenados no cofre local da biblioteca, prontos para visualização e download"
+                          >
+                            <FileCheck2 className="h-3 w-3 text-emerald-600" />
+                            {localFilesCount} no cofre
+                          </span>
+                        )}
                       </div>
                       <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#64748B]">
                         <span className="truncate max-w-[340px]">{conc.nome_oficial}</span>

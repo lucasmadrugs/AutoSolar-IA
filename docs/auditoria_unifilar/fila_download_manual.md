@@ -1,6 +1,6 @@
 # Fila de Download Manual — Normas & Modelos das 66 Concessionárias
 
-**Atualizado em:** `2026-12-17 21:03 UTC`  
+**Atualizado em:** `2026-12-17 21:28 UTC`  
 **Como usar:** Baixe o arquivo oficial no portal da concessionária e solte-o na pasta exata indicada (`storage/normas_brutas/{slug}/`). Depois execute:
 
 ```bash

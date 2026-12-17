@@ -77,6 +77,7 @@ def get_normas_concessionarias(
     status: str | None = Query(default=None),
     busca: str | None = Query(default=None),
     apenas_pendencias: bool = Query(default=False),
+    apenas_no_cofre: bool = Query(default=False),
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> NormasConcessionariasListResponse:
@@ -90,6 +91,7 @@ def get_normas_concessionarias(
         status_filter=status,
         busca=busca,
         apenas_pendencias=apenas_pendencias,
+        apenas_no_cofre=apenas_no_cofre,
     )
 
 
@@ -198,7 +200,10 @@ def get_norma_arquivo(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> Response:
     raw_bytes, content_type, filename = get_norma_file_download(db, ctx, doc_id)
-    is_inline_viewable = content_type == "application/pdf" and not download
+    is_inline_viewable = (
+        content_type in {"application/pdf", "image/png", "image/jpeg", "image/webp"}
+        and not download
+    )
     disposition = "inline" if is_inline_viewable else "attachment"
     return Response(
         content=raw_bytes,
