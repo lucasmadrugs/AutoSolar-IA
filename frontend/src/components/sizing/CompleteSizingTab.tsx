@@ -598,14 +598,14 @@ export function CompleteSizingTab({
         </div>
       )}
 
-      {/* 1. Cartão Compacto: Configuração Ativa + Datasheets + Aplicar */}
-      <Card id="card-complete-sizing-summary" className="border-[#CBD5E1] shadow-xs">
-        <CardHeader className="pb-3 border-b border-[#E2E8F0]">
+      {/* 1. Cartão Principal: Kit Selecionado + Saúde Técnica + Aplicar */}
+      <Card id="card-complete-sizing-summary" className="border-[#E2E8F0] shadow-xs">
+        <CardHeader className="pb-3 border-b border-[#F1F5F9]">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <CardTitle className="text-base">Equipamentos do Projeto</CardTitle>
-                {calculating && <Loader2 className="h-4 w-4 animate-spin text-[#F59E0B]" />}
+                <CardTitle className="text-base">Kit Fotovoltaico Selecionado</CardTitle>
+                {calculating && <Loader2 className="h-4 w-4 animate-spin text-[#F5A114]" />}
                 {hasUnsavedChanges ? (
                   <Badge variant="amber" className="text-[10px]">
                     Alterações pendentes
@@ -617,9 +617,11 @@ export function CompleteSizingTab({
                 )}
               </div>
               <CardDescription className="text-xs mt-0.5">
-                {formatNumberBR(liveSizing.system_power_kwp, 2)} kWp ·{" "}
-                {formatNumberBR(liveSizing.estimated_monthly_generation_kwh, 0)} kWh/mês · Economia{" "}
-                <strong className="text-[#047857]">
+                <strong className="font-mono text-[#11182B]">
+                  {formatNumberBR(liveSizing.system_power_kwp, 2)} kWp
+                </strong>{" "}
+                · {formatNumberBR(liveSizing.estimated_monthly_generation_kwh, 0)} kWh/mês · Economia{" "}
+                <strong className="font-mono text-[#047857]">
                   {formatCurrencyBRL(liveSizing.estimated_monthly_savings_brl)}/mês
                 </strong>
               </CardDescription>
@@ -631,38 +633,43 @@ export function CompleteSizingTab({
               size="sm"
               disabled={saving || calculating}
               onClick={handleSaveSizingToProject}
-              className="shrink-0 bg-[#0F172A] text-white hover:bg-[#1E293B]"
+              className={cn(
+                "shrink-0 font-bold transition-all",
+                hasUnsavedChanges
+                  ? "bg-[#F5A114] text-[#11182B] hover:bg-[#D98B08] shadow-xs"
+                  : "bg-[#11182B] text-white hover:bg-[#1E293B]",
+              )}
             >
               {saving ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F59E0B]" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Save className="h-3.5 w-3.5 text-[#F59E0B]" />
+                <Save className={cn("h-3.5 w-3.5", !hasUnsavedChanges && "text-[#F5A114]")} />
               )}
-              Aplicar no Projeto &amp; Dossiê
+              {hasUnsavedChanges ? "Salvar & Aplicar no Projeto" : "Aplicar no Projeto & Dossiê"}
             </Button>
           </div>
         </CardHeader>
 
-        <CardContent className="p-4 space-y-3.5">
-          {/* Equipamentos ativos em 2 cartões limpos */}
+        <CardContent className="p-4 space-y-4">
+          {/* Equipamentos ativos lado a lado */}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {/* Módulo Ativo */}
-            <div className="flex flex-col justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+            <div className="flex flex-col justify-between gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#64748B]">
-                    <Grid2x2 className="h-3.5 w-3.5 text-[#F59E0B]" />
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                    <Grid2x2 className="h-3.5 w-3.5 text-[#F5A114]" />
                     Módulo ({liveSizing.module_count} un.)
                   </span>
                   <Badge variant="outline" className="font-mono text-[10px] bg-white">
                     {liveSizing.module_power_wp} Wp
                   </Badge>
                 </div>
-                <p id="selected-module-title" className="mt-1 text-sm font-bold text-[#0F172A]">
+                <p id="selected-module-title" className="mt-1.5 text-sm font-bold text-[#11182B] leading-snug">
                   {liveSizing.module_model}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E2E8F0]/70">
                 <Button
                   id="btn-inspect-selected-module-datasheet"
                   type="button"
@@ -672,7 +679,7 @@ export function CompleteSizingTab({
                   onClick={() => openSelectedSummaryPreview("module", "datasheet")}
                   className="h-7 text-[11px] bg-white"
                 >
-                  <Eye className="h-3 w-3 text-[#F59E0B]" />
+                  <Eye className="h-3 w-3 text-[#F5A114]" />
                   Datasheet PDF
                 </Button>
                 <Button
@@ -690,11 +697,11 @@ export function CompleteSizingTab({
             </div>
 
             {/* Inversor Ativo */}
-            <div className="flex flex-col justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+            <div className="flex flex-col justify-between gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#64748B]">
-                    <Cpu className="h-3.5 w-3.5 text-[#0F172A]" />
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                    <Cpu className="h-3.5 w-3.5 text-[#11182B]" />
                     Inversor ({liveSizing.inverter_quantity || 1} un.)
                   </span>
                   <Badge
@@ -705,11 +712,11 @@ export function CompleteSizingTab({
                     {formatNumberBR(liveSizing.inverter_power_kw, 1)} kW
                   </Badge>
                 </div>
-                <p id="selected-inverter-title" className="mt-1 text-sm font-bold text-[#0F172A]">
+                <p id="selected-inverter-title" className="mt-1.5 text-sm font-bold text-[#11182B] leading-snug">
                   {liveSizing.inverter_model}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E2E8F0]/70">
                 <Button
                   id="btn-inspect-selected-inverter-datasheet"
                   type="button"
@@ -719,7 +726,7 @@ export function CompleteSizingTab({
                   onClick={() => openSelectedSummaryPreview("inverter", "datasheet")}
                   className="h-7 text-[11px] bg-white"
                 >
-                  <Eye className="h-3 w-3 text-[#F59E0B]" />
+                  <Eye className="h-3 w-3 text-[#F5A114]" />
                   Datasheet PDF
                 </Button>
                 <Button
@@ -737,60 +744,103 @@ export function CompleteSizingTab({
             </div>
           </div>
 
-          {/* Faixa enxuta de verificações técnicas (sem poluição visual) */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-[11px]">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
+          {/* 4 Indicadores de Validação Elétrica em Tempo Real */}
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div
+              className={cn(
+                "rounded-lg border px-3 py-2",
+                liveSizing.fdi_status === "error"
+                  ? "border-red-200 bg-red-50/70"
+                  : liveSizing.fdi_status === "warning"
+                    ? "border-amber-200 bg-amber-50/70"
+                    : "border-[#A7F3D0] bg-[#ECFDF5]/60",
+              )}
+            >
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                FDI / Oversizing
+              </p>
+              <p
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono font-semibold",
+                  "mt-0.5 font-mono text-sm font-extrabold",
                   liveSizing.fdi_status === "error"
-                    ? "bg-red-50 text-red-700"
+                    ? "text-red-700"
                     : liveSizing.fdi_status === "warning"
-                      ? "bg-amber-50 text-amber-800"
-                      : "bg-[#ECFDF5] text-[#047857]",
+                      ? "text-amber-800"
+                      : "text-[#047857]",
                 )}
               >
-                FDI {formatNumberBR(liveSizing.fdi_percent, 0)}%
-              </span>
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono font-semibold",
-                  liveSizing.voc_within_limit === false
-                    ? "bg-red-50 text-red-700"
-                    : "bg-[#ECFDF5] text-[#047857]",
-                )}
-              >
-                Voc {formatNumberBR(liveSizing.voc_max_corrected_v || 0, 0)}V /{" "}
-                {liveSizing.inverter_max_dc_v || 600}V
-              </span>
-              <span className="rounded-md bg-[#F1F5F9] px-2 py-0.5 font-mono text-[#334155]">
-                Disj. {liveSizing.breaker_rating_a}A · Cabo {liveSizing.ac_cable_section_mm2}mm²
-              </span>
-              <span className="hidden sm:inline text-[#64748B]">
-                {liveSizing.string_configuration}
-              </span>
+                {formatNumberBR(liveSizing.fdi_percent, 0)}%
+              </p>
             </div>
 
-            {onNavigateTab && (
+            <div
+              className={cn(
+                "rounded-lg border px-3 py-2",
+                liveSizing.voc_within_limit === false
+                  ? "border-red-200 bg-red-50/70"
+                  : "border-[#E2E8F0] bg-[#F8FAFC]",
+              )}
+            >
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                Tensão Voc Máx.
+              </p>
+              <p
+                className={cn(
+                  "mt-0.5 font-mono text-sm font-extrabold",
+                  liveSizing.voc_within_limit === false ? "text-red-700" : "text-[#11182B]",
+                )}
+              >
+                {formatNumberBR(liveSizing.voc_max_corrected_v || 0, 0)}V{" "}
+                <span className="text-[11px] font-normal text-[#64748B]">
+                  / {liveSizing.inverter_max_dc_v || 600}V
+                </span>
+              </p>
+            </div>
+
+            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                Proteção CA
+              </p>
+              <p className="mt-0.5 font-mono text-sm font-extrabold text-[#11182B]">
+                {liveSizing.breaker_rating_a}A{" "}
+                <span className="text-[11px] font-normal text-[#64748B]">
+                  · {liveSizing.ac_cable_section_mm2}mm²
+                </span>
+              </p>
+            </div>
+
+            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 flex flex-col justify-between">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                Arranjo Strings
+              </p>
+              <p className="mt-0.5 text-xs font-bold text-[#11182B] truncate" title={liveSizing.string_configuration}>
+                {liveSizing.string_configuration}
+              </p>
+            </div>
+          </div>
+
+          {onNavigateTab && (
+            <div className="flex items-center justify-between text-[11px] text-[#64748B] pt-0.5">
+              <span>Datasheets oficiais vinculados são incluídos automaticamente no dossiê.</span>
               <button
                 type="button"
                 onClick={() => onNavigateTab("homologacao")}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#047857] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 font-bold text-[#047857] hover:underline cursor-pointer shrink-0"
               >
                 <FileCheck2 className="h-3.5 w-3.5" />
-                Datasheets no Dossiê →
+                Ver no Dossiê →
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
-      {/* 2. Biblioteca Organizada em 3 Sub-Abas Limpas */}
-      <Card>
-        <CardHeader className="pb-3 space-y-3">
+      {/* 2. Biblioteca Organizada em 3 Etapas Limpas */}
+      <Card className="border-[#E2E8F0] shadow-xs">
+        <CardHeader className="pb-3 border-b border-[#F1F5F9] space-y-3">
           {/* Barra superior: 3 sub-abas + ações de catálogo */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="inline-flex items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F1F5F9] p-1">
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F1F5F9] p-1">
               <button
                 id="subtab-select-module"
                 type="button"
@@ -798,12 +848,12 @@ export function CompleteSizingTab({
                 className={cn(
                   "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer",
                   activeSection === "module"
-                    ? "bg-[#0F172A] text-white shadow-xs"
-                    : "text-[#475569] hover:text-[#0F172A]",
+                    ? "bg-[#11182B] text-white shadow-xs"
+                    : "text-[#475569] hover:text-[#11182B]",
                 )}
               >
-                <Grid2x2 className="h-3.5 w-3.5 shrink-0" />
-                Módulos ({allModules.length})
+                <Grid2x2 className={cn("h-3.5 w-3.5 shrink-0", activeSection === "module" && "text-[#F5A114]")} />
+                1. Módulos ({allModules.length})
               </button>
               <button
                 id="subtab-select-inverter"
@@ -812,12 +862,12 @@ export function CompleteSizingTab({
                 className={cn(
                   "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer",
                   activeSection === "inverter"
-                    ? "bg-[#0F172A] text-white shadow-xs"
-                    : "text-[#475569] hover:text-[#0F172A]",
+                    ? "bg-[#11182B] text-white shadow-xs"
+                    : "text-[#475569] hover:text-[#11182B]",
                 )}
               >
-                <Cpu className="h-3.5 w-3.5 shrink-0" />
-                Inversores ({allInverters.length})
+                <Cpu className={cn("h-3.5 w-3.5 shrink-0", activeSection === "inverter" && "text-[#F5A114]")} />
+                2. Inversores ({allInverters.length})
               </button>
               <button
                 id="subtab-select-tuning"
@@ -826,12 +876,12 @@ export function CompleteSizingTab({
                 className={cn(
                   "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer",
                   activeSection === "tuning"
-                    ? "bg-[#0F172A] text-white shadow-xs"
-                    : "text-[#475569] hover:text-[#0F172A]",
+                    ? "bg-[#11182B] text-white shadow-xs"
+                    : "text-[#475569] hover:text-[#11182B]",
                 )}
               >
-                <Sliders className="h-3.5 w-3.5 shrink-0" />
-                Ajustes
+                <Sliders className={cn("h-3.5 w-3.5 shrink-0", activeSection === "tuning" && "text-[#F5A114]")} />
+                3. Ajustes Técnicos
               </button>
             </div>
 
@@ -847,9 +897,9 @@ export function CompleteSizingTab({
                 title={`${officialPdfCount} datasheets oficiais de ${suppliers.length || 10} distribuidores`}
               >
                 {syncingSuppliers ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F59E0B]" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F5A114]" />
                 ) : (
-                  <RefreshCw className="h-3.5 w-3.5 text-[#F59E0B]" />
+                  <RefreshCw className="h-3.5 w-3.5 text-[#F5A114]" />
                 )}
                 Sincronizar
               </Button>
@@ -1453,215 +1503,227 @@ export function CompleteSizingTab({
 
           {/* ==================== SUB-ABA 3: AJUSTES DE ENGENHARIA ==================== */}
           {activeSection === "tuning" && (
-            <div id="section-engineering-tuning" className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                {/* Quantidade de Módulos */}
-                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-bold text-[#0F172A]">Qtd. Módulos</Label>
-                    {moduleCountOverride !== null ? (
-                      <button
+            <div id="section-engineering-tuning" className="space-y-5">
+              <div className="space-y-2.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  Quantidades &amp; Estrutura de Fixação
+                </p>
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                  {/* Quantidade de Módulos */}
+                  <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-bold text-[#11182B]">Qtd. Módulos</Label>
+                      {moduleCountOverride !== null ? (
+                        <button
+                          type="button"
+                          onClick={() => setModuleCountOverride(null)}
+                          className="text-[10px] font-bold text-[#D97706] underline cursor-pointer"
+                        >
+                          Voltar p/ Auto
+                        </button>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px] bg-white">
+                          Auto
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button
                         type="button"
-                        onClick={() => setModuleCountOverride(null)}
-                        className="text-[10px] font-bold text-[#D97706] underline cursor-pointer"
+                        variant="outline"
+                        size="icon"
+                        className="h-9 w-9 bg-white"
+                        onClick={() =>
+                          setModuleCountOverride(
+                            Math.max(1, (moduleCountOverride ?? liveSizing.module_count) - 1),
+                          )
+                        }
                       >
-                        Auto
-                      </button>
-                    ) : (
-                      <Badge variant="outline" className="text-[10px] bg-white">
-                        Auto
-                      </Badge>
-                    )}
+                        <Minus className="h-3.5 w-3.5" />
+                      </Button>
+                      <Input
+                        id="input-module-count-override"
+                        type="number"
+                        min={1}
+                        max={2000}
+                        value={moduleCountOverride ?? liveSizing.module_count}
+                        onChange={(e) => {
+                          const n = Number.parseInt(e.target.value, 10);
+                          if (Number.isFinite(n) && n >= 1) setModuleCountOverride(n);
+                        }}
+                        className="h-9 text-center font-mono font-bold bg-white"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="h-9 w-9 bg-white"
+                        onClick={() =>
+                          setModuleCountOverride((moduleCountOverride ?? liveSizing.module_count) + 1)
+                        }
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      className="h-9 w-9 bg-white"
-                      onClick={() =>
-                        setModuleCountOverride(
-                          Math.max(1, (moduleCountOverride ?? liveSizing.module_count) - 1),
-                        )
-                      }
-                    >
-                      <Minus className="h-3.5 w-3.5" />
-                    </Button>
-                    <Input
-                      id="input-module-count-override"
-                      type="number"
-                      min={1}
-                      max={2000}
-                      value={moduleCountOverride ?? liveSizing.module_count}
-                      onChange={(e) => {
-                        const n = Number.parseInt(e.target.value, 10);
-                        if (Number.isFinite(n) && n >= 1) setModuleCountOverride(n);
-                      }}
-                      className="h-9 text-center font-mono font-bold bg-white"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      className="h-9 w-9 bg-white"
-                      onClick={() =>
-                        setModuleCountOverride((moduleCountOverride ?? liveSizing.module_count) + 1)
-                      }
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
 
-                {/* Quantidade de Inversores */}
-                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-bold text-[#0F172A]">
-                      Qtd. {liveSizing.inverter_type === "micro" ? "Microinversores" : "Inversores"}
+                  {/* Quantidade de Inversores */}
+                  <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-bold text-[#11182B]">
+                        Qtd. {liveSizing.inverter_type === "micro" ? "Microinversores" : "Inversores"}
+                      </Label>
+                      {inverterQuantity !== null ? (
+                        <button
+                          type="button"
+                          onClick={() => setInverterQuantity(null)}
+                          className="text-[10px] font-bold text-[#D97706] underline cursor-pointer"
+                        >
+                          Voltar p/ Auto
+                        </button>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px] bg-white">
+                          Auto
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="h-9 w-9 bg-white"
+                        onClick={() =>
+                          setInverterQuantity(
+                            Math.max(1, (inverterQuantity ?? liveSizing.inverter_quantity ?? 1) - 1),
+                          )
+                        }
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </Button>
+                      <Input
+                        id="input-inverter-qty-override"
+                        type="number"
+                        min={1}
+                        max={200}
+                        value={inverterQuantity ?? liveSizing.inverter_quantity ?? 1}
+                        onChange={(e) => {
+                          const n = Number.parseInt(e.target.value, 10);
+                          if (Number.isFinite(n) && n >= 1) setInverterQuantity(n);
+                        }}
+                        className="h-9 text-center font-mono font-bold bg-white"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="h-9 w-9 bg-white"
+                        onClick={() =>
+                          setInverterQuantity(
+                            (inverterQuantity ?? liveSizing.inverter_quantity ?? 1) + 1,
+                          )
+                        }
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Estrutura */}
+                  <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2">
+                    <Label
+                      htmlFor="select-structure-type"
+                      className="text-xs font-bold text-[#11182B] flex items-center gap-1.5"
+                    >
+                      <Wrench className="h-3.5 w-3.5 text-[#F5A114]" />
+                      Tipo de Estrutura
                     </Label>
-                    {inverterQuantity !== null ? (
-                      <button
-                        type="button"
-                        onClick={() => setInverterQuantity(null)}
-                        className="text-[10px] font-bold text-[#D97706] underline cursor-pointer"
-                      >
-                        Auto
-                      </button>
-                    ) : (
-                      <Badge variant="outline" className="text-[10px] bg-white">
-                        Auto
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      className="h-9 w-9 bg-white"
-                      onClick={() =>
-                        setInverterQuantity(
-                          Math.max(1, (inverterQuantity ?? liveSizing.inverter_quantity ?? 1) - 1),
-                        )
-                      }
+                    <Select
+                      id="select-structure-type"
+                      value={structureType}
+                      onChange={(e) => setStructureType(e.target.value)}
+                      className="h-9 text-xs bg-white"
                     >
-                      <Minus className="h-3.5 w-3.5" />
-                    </Button>
-                    <Input
-                      id="input-inverter-qty-override"
-                      type="number"
-                      min={1}
-                      max={200}
-                      value={inverterQuantity ?? liveSizing.inverter_quantity ?? 1}
-                      onChange={(e) => {
-                        const n = Number.parseInt(e.target.value, 10);
-                        if (Number.isFinite(n) && n >= 1) setInverterQuantity(n);
-                      }}
-                      className="h-9 text-center font-mono font-bold bg-white"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      className="h-9 w-9 bg-white"
-                      onClick={() =>
-                        setInverterQuantity(
-                          (inverterQuantity ?? liveSizing.inverter_quantity ?? 1) + 1,
-                        )
-                      }
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                    </Button>
+                      {ROOF_STRUCTURE_TYPES.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                    </Select>
                   </div>
-                </div>
-
-                {/* Estrutura */}
-                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-2">
-                  <Label
-                    htmlFor="select-structure-type"
-                    className="text-xs font-bold text-[#0F172A] flex items-center gap-1.5"
-                  >
-                    <Wrench className="h-3.5 w-3.5 text-[#F59E0B]" />
-                    Estrutura
-                  </Label>
-                  <Select
-                    id="select-structure-type"
-                    value={structureType}
-                    onChange={(e) => setStructureType(e.target.value)}
-                    className="h-9 text-xs bg-white"
-                  >
-                    {ROOF_STRUCTURE_TYPES.map((st) => (
-                      <option key={st} value={st}>
-                        {st}
-                      </option>
-                    ))}
-                  </Select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 items-end">
-                <div className="space-y-1">
-                  <Label htmlFor="input-pr-pct" className="text-xs whitespace-nowrap">
-                    Eficiência PR (%)
-                  </Label>
-                  <Input
-                    id="input-pr-pct"
-                    type="number"
-                    min={65}
-                    max={88}
-                    value={performanceRatioPct}
-                    onChange={(e) => setPerformanceRatioPct(Number(e.target.value) || 78)}
-                    className="h-9 font-mono text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="input-dc-dist" className="text-xs">
-                    Cabo CC (m)
-                  </Label>
-                  <Input
-                    id="input-dc-dist"
-                    type="number"
-                    min={2}
-                    max={150}
-                    value={dcCableDistanceM}
-                    onChange={(e) => setDcCableDistanceM(Number(e.target.value) || 12)}
-                    className="h-9 font-mono text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="input-ac-dist" className="text-xs">
-                    Cabo CA (m)
-                  </Label>
-                  <Input
-                    id="input-ac-dist"
-                    type="number"
-                    min={2}
-                    max={150}
-                    value={acCableDistanceM}
-                    onChange={(e) => setAcCableDistanceM(Number(e.target.value) || 15)}
-                    className="h-9 font-mono text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="input-min-ambient-temp" className="text-xs">
-                    Temp. Mínima (°C)
-                  </Label>
-                  <Input
-                    id="input-min-ambient-temp"
-                    type="number"
-                    min={-10}
-                    max={25}
-                    value={minAmbientTempC}
-                    onChange={(e) => setMinAmbientTempC(Number(e.target.value) || 5)}
-                    className="h-9 font-mono text-xs"
-                  />
+              <Separator />
+
+              <div className="space-y-2.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  Parâmetros Elétricos e Climáticos (NBR 16690 / NBR 5410)
+                </p>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 items-end">
+                  <div className="space-y-1">
+                    <Label htmlFor="input-pr-pct" className="text-xs whitespace-nowrap">
+                      Eficiência PR (%)
+                    </Label>
+                    <Input
+                      id="input-pr-pct"
+                      type="number"
+                      min={65}
+                      max={88}
+                      value={performanceRatioPct}
+                      onChange={(e) => setPerformanceRatioPct(Number(e.target.value) || 78)}
+                      className="h-9 font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="input-dc-dist" className="text-xs">
+                      Cabo CC (m)
+                    </Label>
+                    <Input
+                      id="input-dc-dist"
+                      type="number"
+                      min={2}
+                      max={150}
+                      value={dcCableDistanceM}
+                      onChange={(e) => setDcCableDistanceM(Number(e.target.value) || 12)}
+                      className="h-9 font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="input-ac-dist" className="text-xs">
+                      Cabo CA (m)
+                    </Label>
+                    <Input
+                      id="input-ac-dist"
+                      type="number"
+                      min={2}
+                      max={150}
+                      value={acCableDistanceM}
+                      onChange={(e) => setAcCableDistanceM(Number(e.target.value) || 15)}
+                      className="h-9 font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="input-min-ambient-temp" className="text-xs">
+                      Temp. Mínima (°C)
+                    </Label>
+                    <Input
+                      id="input-min-ambient-temp"
+                      type="number"
+                      min={-10}
+                      max={25}
+                      value={minAmbientTempC}
+                      onChange={(e) => setMinAmbientTempC(Number(e.target.value) || 5)}
+                      className="h-9 font-mono text-xs"
+                    />
+                  </div>
                 </div>
               </div>
 
               {liveSizing.engineering_notes && liveSizing.engineering_notes.length > 0 && (
                 <>
                   <Separator />
-                  <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-1.5">
+                  <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-1.5">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                       Observações de Engenharia
                     </p>

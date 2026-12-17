@@ -69,6 +69,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
     null,
   );
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [activeSection, setActiveSection] = useState<"config" | "analysis">("config");
 
   // Identidade visual ativa (herdada do Meu Perfil Técnico) + formato da proposta (Simples vs Detalhada)
   const [branding, setBranding] = useState<ProposalBrandingConfig>(DEFAULT_PROPOSAL_BRANDING);
@@ -303,13 +304,13 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Barra de feedback */}
       {feedback && (
         <div
           id="proposal-feedback-banner"
           className={cn(
-            "flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium",
+            "flex items-center gap-2.5 rounded-xl border px-4 py-3 text-xs sm:text-sm font-medium",
             feedback.type === "success"
               ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
               : "border-red-200 bg-red-50 text-red-700",
@@ -324,907 +325,938 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
         </div>
       )}
 
-      {/* Card de Controle Comercial (Ajuste rápido de Margem / Preço Final + Download PDF) */}
-      <Card className="border-[#CBD5E1]">
-        <CardHeader className="pb-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F172A] text-[#F59E0B]">
+      {/* 1. Cabeçalho Executivo + Ações Principais */}
+      <Card className="border-[#E2E8F0] shadow-xs">
+        <CardContent className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#11182B] text-[#F5A114]">
                 <FileText className="h-5 w-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <CardTitle>Configuração Comercial da Proposta</CardTitle>
+                  <h2 className="font-display text-base sm:text-lg font-extrabold text-[#11182B]">
+                    Proposta Comercial PDF
+                  </h2>
                   {previewing && (
-                    <Badge variant="amber">
+                    <Badge variant="amber" className="text-[10px]">
                       <Loader2 className="h-3 w-3 animate-spin" />
                       Recalculando...
                     </Badge>
                   )}
                 </div>
-                <CardDescription>
-                  Ajuste margem, preço final ou premissas da Lei 14.300 e baixe a proposta A4 personalizada com sua marca.
-                </CardDescription>
+                <p className="text-xs text-[#64748B]">
+                  Configure preço, formato e financiamento e exporte o PDF A4 com a marca da sua integradora.
+                </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Button
                 id="btn-save-proposal-config"
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={saving || downloading}
                 onClick={handleSaveConfig}
               >
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                Salvar Condições
+                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                Salvar
               </Button>
               <Button
                 id="btn-download-proposal-pdf"
                 type="button"
-                size="lg"
+                size="sm"
                 disabled={downloading}
                 onClick={handleDownloadPdf}
+                className="font-bold"
               >
                 {downloading ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Gerando PDF A4...
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Gerando PDF...
                   </>
                 ) : (
                   <>
-                    <Download className="h-4 w-4" />
+                    <Download className="h-3.5 w-3.5" />
                     {branding.proposal_type === "simple"
-                      ? "Baixar Proposta Simples (2 págs)"
-                      : "Baixar Proposta Detalhada (5 págs)"}
+                      ? "Baixar Simples (2 págs)"
+                      : "Baixar Detalhada (5 págs)"}
                   </>
                 )}
               </Button>
             </div>
           </div>
-        </CardHeader>
 
-        <CardContent className="space-y-4">
-          {/* Linha principal de precificação */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="space-y-1.5">
-              <Label htmlFor="proposal-base-cost">Custo Base (R$)</Label>
-              <Input
-                id="proposal-base-cost"
-                type="number"
-                step="100"
-                min="1000"
-                className="font-mono"
-                value={baseCost}
-                onChange={(e) => {
-                  setPricingDriver("margin");
-                  setBaseCost(e.target.value);
-                }}
-              />
+          {/* 4 KPIs de Fechamento sempre visíveis */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+            <div className="rounded-xl bg-[#11182B] p-4 text-white">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Investimento Total
+              </span>
+              <p
+                id="proposal-kpi-price"
+                className="mt-1.5 font-mono text-xl font-extrabold text-[#F5A114] tabular-nums"
+              >
+                {formatCurrencyBRL(analysis.final_price_brl)}
+              </p>
+              <p className="mt-1 text-[11px] font-mono text-slate-300">
+                À vista: {formatCurrencyBRL(analysis.cash_price_brl)} (-{formatNumberBR(analysis.cash_discount_percent, 1)}%)
+              </p>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="proposal-margin">Margem (%)</Label>
-              <Input
-                id="proposal-margin"
-                type="number"
-                step="0.5"
-                min="0"
-                max="200"
-                className="font-mono font-semibold"
-                value={marginPct}
-                onChange={(e) => {
-                  setPricingDriver("margin");
-                  setMarginPct(e.target.value);
-                }}
-              />
-              <div className="flex flex-wrap gap-1">
-                {MARGIN_PRESETS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => {
+            <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB]/65 p-4">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#92400E]">
+                Payback Estimado
+              </span>
+              <p
+                id="proposal-kpi-payback"
+                className="mt-1.5 font-display text-xl font-extrabold text-[#11182B]"
+              >
+                {analysis.simple_payback_label}
+              </p>
+              <p className="mt-1 text-[11px] text-[#78350F]">
+                Descontado (TMA {formatNumberBR(analysis.discount_rate_annual_pct, 0)}%):{" "}
+                <strong>{analysis.discounted_payback_label}</strong>
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5]/65 p-4">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#047857]">
+                Economia no 1º Ano
+              </span>
+              <p
+                id="proposal-kpi-year1-savings"
+                className="mt-1.5 font-mono text-xl font-extrabold text-[#047857] tabular-nums"
+              >
+                {formatCurrencyBRL(analysis.annual_savings_year1_brl)}
+              </p>
+              <p className="mt-1 text-[11px] font-mono text-[#065F46]">
+                Média {formatCurrencyBRL(analysis.avg_monthly_savings_brl)}/mês
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5]/65 p-4">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#047857]">
+                Redução na Fatura
+              </span>
+              <p
+                id="proposal-kpi-reduction"
+                className="mt-1.5 font-mono text-xl font-extrabold text-[#10B981] tabular-nums"
+              >
+                {formatNumberBR(analysis.bill_reduction_pct, 1)}%
+              </p>
+              <p className="mt-1 text-[11px] font-mono text-[#065F46]">
+                {formatCurrencyBRL(analysis.avg_bill_without_solar_brl)} →{" "}
+                {formatCurrencyBRL(analysis.avg_bill_with_solar_brl)}/mês
+              </p>
+            </div>
+          </div>
+
+          {/* Faixa enxuta de telemetria financeira & Lei 14.300 */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs">
+            <span className="inline-flex items-center gap-1.5">
+              <Percent className="h-3.5 w-3.5 text-[#10B981]" />
+              <span className="text-[#64748B]">TIR:</span>
+              <strong id="proposal-kpi-irr" className="font-mono text-[#047857]">
+                {formatNumberBR(analysis.irr_annual_pct, 1)}% a.a.
+              </strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <TrendingUp className="h-3.5 w-3.5 text-[#10B981]" />
+              <span className="text-[#64748B]">VPL 25a:</span>
+              <strong id="proposal-kpi-npv" className="font-mono text-[#047857]">
+                {formatCurrencyBRL(analysis.npv_brl)}
+              </strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="text-[#64748B]">Lucro 25a:</span>
+              <strong className="font-mono text-[#11182B]">
+                {formatCurrencyBRL(analysis.net_profit_25y_brl)}
+              </strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <MapPin className="h-3.5 w-3.5 text-[#F5A114]" />
+              <strong className="font-mono text-[#11182B]">
+                HSP {formatNumberBR(analysis.hsp_annual_avg, 2)}
+              </strong>
+              <span className="text-[#64748B]">({analysis.detected_location})</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#11182B]" />
+              <span className="text-[#64748B]">Lei 14.300:</span>
+              <strong className="font-mono text-[#11182B]">
+                Fio B {analysis.fio_b_year1_transition_pct}%
+              </strong>
+            </span>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 2. Alternador de Visão Limpa (2 modos objetivos) */}
+      <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F1F5F9] p-1">
+        <button
+          id="subtab-proposal-config"
+          type="button"
+          onClick={() => setActiveSection("config")}
+          className={cn(
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer",
+            activeSection === "config"
+              ? "bg-[#11182B] text-white shadow-xs"
+              : "text-[#475569] hover:text-[#11182B]",
+          )}
+        >
+          <CreditCard className={cn("h-3.5 w-3.5", activeSection === "config" && "text-[#F5A114]")} />
+          1. Precificação, Formato &amp; Pagamento
+        </button>
+        <button
+          id="subtab-proposal-analysis"
+          type="button"
+          onClick={() => setActiveSection("analysis")}
+          className={cn(
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer",
+            activeSection === "analysis"
+              ? "bg-[#11182B] text-white shadow-xs"
+              : "text-[#475569] hover:text-[#11182B]",
+          )}
+        >
+          <BarChart3 className={cn("h-3.5 w-3.5", activeSection === "analysis" && "text-[#F5A114]")} />
+          2. Gráficos, Fluxo 25 Anos &amp; Escopo
+        </button>
+      </div>
+
+      {/* ==================== VISÃO 1: PRECIFICAÇÃO, FORMATO & PAGAMENTO ==================== */}
+      {activeSection === "config" && (
+        <div className="space-y-5">
+          {/* Card de Precificação */}
+          <Card className="border-[#E2E8F0] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+              <CardTitle className="text-base">Precificação &amp; Condições Comerciais</CardTitle>
+              <CardDescription className="text-xs">
+                Altere custo, margem ou preço final — os indicadores e parcelas recalculam na hora.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-5 space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="proposal-base-cost">Custo Base (R$)</Label>
+                  <Input
+                    id="proposal-base-cost"
+                    type="number"
+                    step="100"
+                    min="1000"
+                    className="font-mono"
+                    value={baseCost}
+                    onChange={(e) => {
                       setPricingDriver("margin");
-                      setMarginPct(String(preset));
+                      setBaseCost(e.target.value);
                     }}
-                    className={cn(
-                      "rounded px-1.5 py-0.5 text-[10px] font-mono font-bold transition-colors cursor-pointer",
-                      Number(marginPct) === preset
-                        ? "bg-[#0F172A] text-white"
-                        : "bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]",
-                    )}
-                  >
-                    {preset}%
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="proposal-final-price">Preço Final (R$)</Label>
-              <Input
-                id="proposal-final-price"
-                type="number"
-                step="100"
-                min="1000"
-                className="font-mono font-bold border-[#F59E0B] bg-[#FFFBEB]/40"
-                value={finalPrice}
-                onChange={(e) => {
-                  setPricingDriver("price");
-                  setFinalPrice(e.target.value);
-                }}
-              />
-              <p className="text-[11px] font-mono text-[#64748B]">
-                {formatCurrencyBRL(analysis.price_per_wp_brl)}/Wp instalado
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="proposal-cash-discount">Desc. à Vista (%)</Label>
-              <Input
-                id="proposal-cash-discount"
-                type="number"
-                step="0.5"
-                min="0"
-                max="30"
-                className="font-mono"
-                value={cashDiscount}
-                onChange={(e) => setCashDiscount(e.target.value)}
-              />
-              <p className="text-[11px] font-mono text-[#047857] font-semibold">
-                À vista: {formatCurrencyBRL(analysis.cash_price_brl)}
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="proposal-validity">Validade (dias)</Label>
-              <Input
-                id="proposal-validity"
-                type="number"
-                min="1"
-                max="90"
-                className="font-mono"
-                value={validityDays}
-                onChange={(e) => setValidityDays(e.target.value)}
-              />
-              <p className="text-[11px] text-[#64748B]">Válida até {analysis.valid_until_br}</p>
-            </div>
-          </div>
-
-          {/* Toggle de premissas avançadas (Lei 14.300, CIP, Inflação, TMA, Financiamento) */}
-          <div className="pt-1">
-            <button
-              id="btn-toggle-advanced-assumptions"
-              type="button"
-              onClick={() => setShowAdvanced((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#0F172A] transition-colors cursor-pointer"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[#F59E0B]" />
-              {showAdvanced
-                ? "Ocultar premissas financeiras e texto comercial"
-                : "Ajustar premissas (CIP, Inflação Energética, Simultaneidade, Perdas, TMA e Texto)"}
-            </button>
-          </div>
-
-          {showAdvanced && (
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-4">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                <div className="space-y-1">
-                  <Label htmlFor="proposal-cip">CIP (R$/mês)</Label>
-                  <Input
-                    id="proposal-cip"
-                    type="number"
-                    step="1"
-                    min="0"
-                    className="font-mono h-9 text-xs"
-                    value={cipMonthly}
-                    onChange={(e) => setCipMonthly(e.target.value)}
                   />
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor="proposal-inflation">Inflação Energ. (%)</Label>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="proposal-margin">Margem (%)</Label>
                   <Input
-                    id="proposal-inflation"
+                    id="proposal-margin"
                     type="number"
                     step="0.5"
                     min="0"
-                    max="25"
-                    className="font-mono h-9 text-xs"
-                    value={energyInflation}
-                    onChange={(e) => setEnergyInflation(e.target.value)}
+                    max="200"
+                    className="font-mono font-semibold"
+                    value={marginPct}
+                    onChange={(e) => {
+                      setPricingDriver("margin");
+                      setMarginPct(e.target.value);
+                    }}
                   />
+                  <div className="flex flex-wrap gap-1">
+                    {MARGIN_PRESETS.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => {
+                          setPricingDriver("margin");
+                          setMarginPct(String(preset));
+                        }}
+                        className={cn(
+                          "rounded px-2 py-0.5 text-[10px] font-mono font-bold transition-colors cursor-pointer",
+                          Number(marginPct) === preset
+                            ? "bg-[#11182B] text-white"
+                            : "bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]",
+                        )}
+                      >
+                        {preset}%
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor="proposal-tma">TMA Anual (%)</Label>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="proposal-final-price">Preço Final (R$)</Label>
                   <Input
-                    id="proposal-tma"
+                    id="proposal-final-price"
+                    type="number"
+                    step="100"
+                    min="1000"
+                    className="font-mono font-bold border-[#F5A114] bg-[#FFFBEB]/40"
+                    value={finalPrice}
+                    onChange={(e) => {
+                      setPricingDriver("price");
+                      setFinalPrice(e.target.value);
+                    }}
+                  />
+                  <p className="text-[11px] font-mono text-[#64748B]">
+                    {formatCurrencyBRL(analysis.price_per_wp_brl)}/Wp instalado
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="proposal-cash-discount">Desc. à Vista (%)</Label>
+                  <Input
+                    id="proposal-cash-discount"
                     type="number"
                     step="0.5"
+                    min="0"
+                    max="30"
+                    className="font-mono"
+                    value={cashDiscount}
+                    onChange={(e) => setCashDiscount(e.target.value)}
+                  />
+                  <p className="text-[11px] font-mono text-[#047857] font-semibold">
+                    À vista: {formatCurrencyBRL(analysis.cash_price_brl)}
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="proposal-validity">Validade (dias)</Label>
+                  <Input
+                    id="proposal-validity"
+                    type="number"
                     min="1"
-                    max="30"
-                    className="font-mono h-9 text-xs"
-                    value={discountRate}
-                    onChange={(e) => setDiscountRate(e.target.value)}
+                    max="90"
+                    className="font-mono"
+                    value={validityDays}
+                    onChange={(e) => setValidityDays(e.target.value)}
                   />
+                  <p className="text-[11px] text-[#64748B]">Válida até {analysis.valid_until_br}</p>
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor="proposal-simultaneity">Simultaneidade (%)</Label>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="proposal-fin-rate-quick">Taxa Financiamento (% a.m.)</Label>
                   <Input
-                    id="proposal-simultaneity"
-                    type="number"
-                    step="5"
-                    min="5"
-                    max="85"
-                    className="font-mono h-9 text-xs"
-                    value={simultaneity}
-                    onChange={(e) => setSimultaneity(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="proposal-losses">Perdas Globais (%)</Label>
-                  <Input
-                    id="proposal-losses"
-                    type="number"
-                    step="0.5"
-                    min="12"
-                    max="30"
-                    className="font-mono h-9 text-xs"
-                    value={systemLosses}
-                    onChange={(e) => setSystemLosses(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="proposal-fin-rate">Juros Fin. (% a.m.)</Label>
-                  <Input
-                    id="proposal-fin-rate"
+                    id="proposal-fin-rate-quick"
                     type="number"
                     step="0.05"
                     min="0.2"
                     max="5"
-                    className="font-mono h-9 text-xs"
+                    className="font-mono"
                     value={financingRate}
                     onChange={(e) => setFinancingRate(e.target.value)}
                   />
+                  <p className="text-[11px] text-[#64748B]">Usada na tabela de parcelas abaixo</p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                <div className="space-y-1">
-                  <Label htmlFor="proposal-title-input">Título na Capa da Proposta</Label>
-                  <Input
-                    id="proposal-title-input"
-                    value={proposalTitle}
-                    onChange={(e) => setProposalTitle(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="proposal-notes-input">Observações Comerciais (Página de Aceite)</Label>
-                  <Textarea
-                    id="proposal-notes-input"
-                    className="min-h-[60px] text-xs"
-                    value={commercialNotes}
-                    onChange={(e) => setCommercialNotes(e.target.value)}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Formato da Proposta (Simples vs. Detalhada) + Referência da Identidade Visual do Perfil Técnico */}
-      <Card className="border-[#E2E8F0]">
-        <CardContent className="p-4 sm:p-5 space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {(
-              [
-                {
-                  id: "simple" as ProposalDetailMode,
-                  title: "Proposta Simples (Executiva)",
-                  pages: "2 páginas A4",
-                  desc: "Direto ao fechamento (ideal p/ WhatsApp): KPIs, geração, escopo, pagamento e aceite.",
-                  icon: FileText,
-                },
-                {
-                  id: "detailed" as ProposalDetailMode,
-                  title: "Proposta Detalhada (Completa)",
-                  pages: "5 páginas A4",
-                  desc: "Estudo completo de engenharia e viabilidade 25 anos: GD II Fio B, TIR/VPL e fluxo 25a.",
-                  icon: FileSpreadsheet,
-                },
-              ] as const
-            ).map((item) => {
-              const active = branding.proposal_type === item.id;
-              const Icon = item.icon;
-              return (
+              {/* Premissas Avançadas retráteis */}
+              <div className="pt-2 border-t border-[#F1F5F9]">
                 <button
-                  key={item.id}
-                  id={`btn-proposal-type-${item.id}`}
+                  id="btn-toggle-advanced-assumptions"
                   type="button"
-                  onClick={() => setBranding((prev) => ({ ...prev, proposal_type: item.id }))}
-                  className={cn(
-                    "flex flex-col items-start rounded-xl border p-3.5 text-left transition-all cursor-pointer",
-                    active
-                      ? "border-[#0F172A] bg-[#F8FAFC] ring-2 ring-[#F59E0B]/40"
-                      : "border-[#E2E8F0] bg-white hover:border-[#94A3B8]",
-                  )}
+                  onClick={() => setShowAdvanced((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#11182B] transition-colors cursor-pointer"
                 >
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={cn(
-                          "flex h-7 w-7 items-center justify-center rounded-lg",
-                          active ? "bg-[#0F172A] text-[#F59E0B]" : "bg-[#F1F5F9] text-[#475569]",
-                        )}
-                      >
-                        <Icon className="h-4 w-4" />
-                      </span>
-                      <span className="text-sm font-bold text-[#0F172A]">{item.title}</span>
-                    </div>
-                    <Badge variant={active ? "amber" : "outline"} className="text-[10px] whitespace-nowrap shrink-0">
-                      {item.pages}
-                    </Badge>
-                  </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">{item.desc}</p>
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-[#F5A114]" />
+                  {showAdvanced
+                    ? "Ocultar premissas financeiras e texto da capa"
+                    : "Premissas avançadas (CIP, Inflação, Simultaneidade, Perdas, TMA e Texto)"}
                 </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-col gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#475569] sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
-              <Palette className="h-3.5 w-3.5 shrink-0 text-[#F59E0B]" />
-              <span>
-                Identidade visual aplicada:{" "}
-                <strong className="text-[#0F172A]">
-                  {DESIGN_TEMPLATE_LABELS[branding.design_template] || branding.design_template}
-                </strong>
-              </span>
-              <span className="inline-flex items-center -space-x-1" aria-label="Paleta ativa">
-                <span
-                  className="h-3.5 w-3.5 rounded-full border border-white shadow-xs"
-                  style={{ backgroundColor: branding.primary_color }}
-                />
-                <span
-                  className="h-3.5 w-3.5 rounded-full border border-white shadow-xs"
-                  style={{ backgroundColor: branding.accent_color }}
-                />
-                <span
-                  className="h-3.5 w-3.5 rounded-full border border-white shadow-xs"
-                  style={{ backgroundColor: branding.highlight_color }}
-                />
-              </span>
-              {profile?.logo_url && branding.show_company_logo && (
-                <Badge variant="emerald" className="text-[10px]">
-                  Logo ativa
-                </Badge>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <Link
-                id="link-proposal-edit-branding"
-                href="/perfil"
-                className="font-semibold text-[#0F172A] underline underline-offset-2 hover:text-[#D97706]"
-              >
-                Alterar design, cores e logo no Perfil Técnico →
-              </Link>
-              <Link
-                href="/politica-de-dados?secao=conformidade"
-                className="inline-flex items-center gap-1 font-medium text-[#64748B] hover:text-[#0F172A]"
-              >
-                <Scale className="h-3 w-3" />
-                Ver normas
-              </Link>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Preview Executivo: 4 Cards Principais */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
-        <Card className="bg-[#0F172A] text-white border-[#0F172A] overflow-hidden">
-          <CardContent className="p-5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Investimento Total
-            </span>
-            <p
-              id="proposal-kpi-price"
-              className="mt-2 font-mono text-xl sm:text-2xl font-extrabold text-[#F59E0B] tabular-nums"
-            >
-              {formatCurrencyBRL(analysis.final_price_brl)}
-            </p>
-            <p className="mt-1 text-xs text-slate-300 font-mono">
-              À vista: {formatCurrencyBRL(analysis.cash_price_brl)} (-{formatNumberBR(analysis.cash_discount_percent, 1)}%)
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-[#FDE68A] bg-[#FFFBEB]/60 overflow-hidden">
-          <CardContent className="p-5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#92400E]">
-              Payback Estimado
-            </span>
-            <p
-              id="proposal-kpi-payback"
-              className="mt-2 font-display text-xl font-extrabold text-[#0F172A]"
-            >
-              {analysis.simple_payback_label}
-            </p>
-            <p className="mt-1 text-xs text-[#78350F]">
-              Descontado (TMA {formatNumberBR(analysis.discount_rate_annual_pct, 0)}%):{" "}
-              <strong>{analysis.discounted_payback_label}</strong>
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-[#A7F3D0] bg-[#ECFDF5]/70 overflow-hidden">
-          <CardContent className="p-5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#047857]">
-              Economia no 1º Ano
-            </span>
-            <p
-              id="proposal-kpi-year1-savings"
-              className="mt-2 font-mono text-xl sm:text-2xl font-extrabold text-[#047857] tabular-nums"
-            >
-              {formatCurrencyBRL(analysis.annual_savings_year1_brl)}
-            </p>
-            <p className="mt-1 text-xs text-[#065F46] font-mono">
-              Média {formatCurrencyBRL(analysis.avg_monthly_savings_brl)}/mês
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-[#A7F3D0] bg-[#ECFDF5]/70 overflow-hidden">
-          <CardContent className="p-5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#047857]">
-              Redução na Fatura
-            </span>
-            <p
-              id="proposal-kpi-reduction"
-              className="mt-2 font-mono text-xl sm:text-2xl font-extrabold text-[#10B981] tabular-nums"
-            >
-              {formatNumberBR(analysis.bill_reduction_pct, 1)}%
-            </p>
-            <p className="mt-1 text-xs text-[#065F46] font-mono">
-              {formatCurrencyBRL(analysis.avg_bill_without_solar_brl)} →{" "}
-              {formatCurrencyBRL(analysis.avg_bill_with_solar_brl)}/mês
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Faixa de Indicadores Avançados: TIR, VPL, Retorno 25 anos, HSP e Lei 14.300 */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-5">
-        <div className="rounded-xl border border-[#A7F3D0] bg-white p-4">
-          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-[#047857]">
-            <Percent className="h-3.5 w-3.5 text-[#10B981]" />
-            TIR Anual
-          </div>
-          <p
-            id="proposal-kpi-irr"
-            className="mt-1.5 font-mono text-base xl:text-lg font-extrabold tracking-tight text-[#047857] whitespace-nowrap"
-          >
-            {formatNumberBR(analysis.irr_annual_pct, 1)}% a.a.
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-[#A7F3D0] bg-white p-4">
-          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-[#047857]">
-            <TrendingUp className="h-3.5 w-3.5 text-[#10B981]" />
-            VPL (25 anos)
-          </div>
-          <p
-            id="proposal-kpi-npv"
-            className="mt-1.5 font-mono text-base xl:text-lg font-extrabold tracking-tight text-[#047857] whitespace-nowrap"
-          >
-            {formatCurrencyBRL(analysis.npv_brl)}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
-          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-[#64748B]">
-            <TrendingUp className="h-3.5 w-3.5 text-[#0F172A]" />
-            Lucro Líquido 25a
-          </div>
-          <p className="mt-1.5 font-mono text-base xl:text-lg font-extrabold tracking-tight text-[#0F172A] whitespace-nowrap">
-            {formatCurrencyBRL(analysis.net_profit_25y_brl)}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
-          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-[#64748B]">
-            <MapPin className="h-3.5 w-3.5 text-[#F59E0B]" />
-            Irradiação Local
-          </div>
-          <p className="mt-1.5 font-mono text-base font-extrabold text-[#0F172A]">
-            HSP {formatNumberBR(analysis.hsp_annual_avg, 2)}
-          </p>
-          <p className="text-[11px] text-[#64748B] leading-tight">
-            {analysis.detected_location}
-            <br />
-            Perdas globais: {formatNumberBR(analysis.system_losses_pct, 0)}%
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 col-span-2 lg:col-span-1">
-          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-[#64748B]">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#0F172A]" />
-            Lei 14.300 ({analysis.base_year})
-          </div>
-          <p className="mt-1.5 font-mono text-base font-extrabold text-[#0F172A]">
-            Fio B {analysis.fio_b_year1_transition_pct}%
-          </p>
-          <p className="text-[11px] text-[#64748B] leading-tight">
-            Disp. {analysis.availability_cost_kwh} kWh
-            <br />
-            CIP {formatCurrencyBRL(analysis.cip_monthly_brl)}
-          </p>
-        </div>
-      </div>
-
-      {/* Gráficos lado a lado: Consumo vs Geração + Curva de Payback 25 anos */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        {/* Gráfico 1: Consumo vs Geração Mensal */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <BarChart3 className="h-4 w-4 text-[#F59E0B] shrink-0" />
-                  Consumo vs. Geração Estimada
-                </CardTitle>
-                <CardDescription>
-                  Média consumo {formatNumberBR(analysis.avg_monthly_consumption_kwh, 0)} kWh vs. geração{" "}
-                  {formatNumberBR(analysis.avg_monthly_generation_kwh, 0)} kWh/mês
-                </CardDescription>
               </div>
-              <Badge variant="outline" className="font-mono text-[11px] whitespace-nowrap shrink-0">
-                {formatNumberBR(analysis.annual_generation_year1_kwh, 0)} kWh/ano
-              </Badge>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex items-center gap-4 text-xs text-[#475569]">
-              <span className="inline-flex items-center gap-1.5 font-semibold">
-                <span className="h-2.5 w-2.5 rounded-xs bg-[#0F172A]" />
-                Consumo (kWh)
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-semibold">
-                <span className="h-2.5 w-2.5 rounded-xs bg-[#F59E0B]" />
-                Geração Estimada (kWh)
-              </span>
-            </div>
 
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-              <div className="h-44 flex items-end gap-1.5 sm:gap-2">
-                {analysis.monthly_comparison.map((m, idx) => {
-                  const consPct = Math.max((m.consumption_kwh / maxEnergy) * 100, 4);
-                  const genPct = Math.max((m.generation_kwh / maxEnergy) * 100, 4);
-                  return (
-                    <div
-                      key={`${m.month}-${idx}`}
-                      className="flex-1 flex flex-col items-center h-full justify-end"
-                    >
-                      <div className="w-full h-full flex items-end justify-center gap-0.5 sm:gap-1">
-                        <div
-                          title={`${m.month} — Consumo: ${m.consumption_kwh} kWh`}
-                          className="flex-1 max-w-[14px] rounded-t-sm bg-[#0F172A] transition-all"
-                          style={{ height: `${consPct}%` }}
-                        />
-                        <div
-                          title={`${m.month} — Geração: ${m.generation_kwh} kWh`}
-                          className="flex-1 max-w-[14px] rounded-t-sm bg-[#F59E0B] transition-all"
-                          style={{ height: `${genPct}%` }}
-                        />
-                      </div>
+              {showAdvanced && (
+                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-4">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="proposal-cip">CIP (R$/mês)</Label>
+                      <Input
+                        id="proposal-cip"
+                        type="number"
+                        step="1"
+                        min="0"
+                        className="font-mono h-9 text-xs bg-white"
+                        value={cipMonthly}
+                        onChange={(e) => setCipMonthly(e.target.value)}
+                      />
                     </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="proposal-inflation">Inflação Energ. (%)</Label>
+                      <Input
+                        id="proposal-inflation"
+                        type="number"
+                        step="0.5"
+                        min="0"
+                        max="25"
+                        className="font-mono h-9 text-xs bg-white"
+                        value={energyInflation}
+                        onChange={(e) => setEnergyInflation(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="proposal-tma">TMA Anual (%)</Label>
+                      <Input
+                        id="proposal-tma"
+                        type="number"
+                        step="0.5"
+                        min="1"
+                        max="30"
+                        className="font-mono h-9 text-xs bg-white"
+                        value={discountRate}
+                        onChange={(e) => setDiscountRate(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="proposal-simultaneity">Simultaneidade (%)</Label>
+                      <Input
+                        id="proposal-simultaneity"
+                        type="number"
+                        step="5"
+                        min="5"
+                        max="85"
+                        className="font-mono h-9 text-xs bg-white"
+                        value={simultaneity}
+                        onChange={(e) => setSimultaneity(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="proposal-losses">Perdas Globais (%)</Label>
+                      <Input
+                        id="proposal-losses"
+                        type="number"
+                        step="0.5"
+                        min="12"
+                        max="30"
+                        className="font-mono h-9 text-xs bg-white"
+                        value={systemLosses}
+                        onChange={(e) => setSystemLosses(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="proposal-fin-rate">Juros Fin. (% a.m.)</Label>
+                      <Input
+                        id="proposal-fin-rate"
+                        type="number"
+                        step="0.05"
+                        min="0.2"
+                        max="5"
+                        className="font-mono h-9 text-xs bg-white"
+                        value={financingRate}
+                        onChange={(e) => setFinancingRate(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label htmlFor="proposal-title-input">Título na Capa da Proposta</Label>
+                      <Input
+                        id="proposal-title-input"
+                        className="bg-white"
+                        value={proposalTitle}
+                        onChange={(e) => setProposalTitle(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="proposal-notes-input">Observações Comerciais (Aceite)</Label>
+                      <Textarea
+                        id="proposal-notes-input"
+                        className="min-h-[60px] text-xs bg-white"
+                        value={commercialNotes}
+                        onChange={(e) => setCommercialNotes(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Formato do PDF + Identidade Visual */}
+          <Card className="border-[#E2E8F0] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+              <CardTitle className="text-base">Formato do Documento &amp; Identidade Visual</CardTitle>
+              <CardDescription className="text-xs">
+                Escolha o nível de detalhamento do PDF. Cores e logotipo seguem seu Perfil Técnico.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4 sm:p-5 space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    {
+                      id: "simple" as ProposalDetailMode,
+                      title: "Proposta Simples",
+                      pages: "2 páginas A4",
+                      desc: "Direto ao fechamento (ideal p/ WhatsApp): KPIs, geração, escopo, pagamento e aceite.",
+                      icon: FileText,
+                    },
+                    {
+                      id: "detailed" as ProposalDetailMode,
+                      title: "Proposta Detalhada",
+                      pages: "5 páginas A4",
+                      desc: "Estudo completo de engenharia e viabilidade 25 anos: GD II Fio B, TIR/VPL e fluxo 25a.",
+                      icon: FileSpreadsheet,
+                    },
+                  ] as const
+                ).map((item) => {
+                  const active = branding.proposal_type === item.id;
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      id={`btn-proposal-type-${item.id}`}
+                      type="button"
+                      onClick={() => setBranding((prev) => ({ ...prev, proposal_type: item.id }))}
+                      className={cn(
+                        "flex flex-col items-start rounded-xl border p-3.5 text-left transition-all cursor-pointer",
+                        active
+                          ? "border-[#11182B] bg-[#F8FAFC] ring-2 ring-[#F5A114]/45"
+                          : "border-[#E2E8F0] bg-white hover:border-[#94A3B8]",
+                      )}
+                    >
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={cn(
+                              "flex h-7 w-7 items-center justify-center rounded-lg",
+                              active ? "bg-[#11182B] text-[#F5A114]" : "bg-[#F1F5F9] text-[#475569]",
+                            )}
+                          >
+                            <Icon className="h-4 w-4" />
+                          </span>
+                          <span className="text-sm font-bold text-[#11182B]">{item.title}</span>
+                        </div>
+                        <Badge
+                          variant={active ? "amber" : "outline"}
+                          className="text-[10px] whitespace-nowrap shrink-0"
+                        >
+                          {item.pages}
+                        </Badge>
+                      </div>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">{item.desc}</p>
+                    </button>
                   );
                 })}
               </div>
-              <div className="mt-2 flex gap-1.5 sm:gap-2">
-                {analysis.monthly_comparison.map((m, idx) => (
-                  <div
-                    key={`lbl-${m.month}-${idx}`}
-                    className="flex-1 text-center text-[10px] font-bold text-[#64748B]"
-                  >
-                    {m.month.split("/")[0]}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
 
-        {/* Gráfico 2: Curva de Payback / Fluxo Acumulado 25 anos */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-[#10B981] shrink-0" />
-                  Curva de Retorno (25 Anos)
-                </CardTitle>
-                <CardDescription>
-                  Fluxo acumulado simples vs. descontado (TMA {formatNumberBR(analysis.discount_rate_annual_pct, 0)}% a.a.)
-                </CardDescription>
-              </div>
-              <Badge variant="emerald" className="whitespace-nowrap shrink-0">
-                Payback {analysis.simple_payback_label}
-              </Badge>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex items-center gap-4 text-xs text-[#475569]">
-              <span className="inline-flex items-center gap-1.5 font-semibold">
-                <span className="h-0.5 w-4 bg-[#10B981]" />
-                Acumulado Simples
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-semibold">
-                <span className="h-0.5 w-4 border-t-2 border-dashed border-[#0F172A]" />
-                Acumulado Descontado
-              </span>
-            </div>
-
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-              <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-44 overflow-visible">
-                {/* Linha guia intermediária 50% */}
-                <line
-                  x1={padL}
-                  y1={toY(maxCf / 2)}
-                  x2={svgW - padR}
-                  y2={toY(maxCf / 2)}
-                  stroke="#E2E8F0"
-                  strokeWidth="1"
-                />
-                <text x={padL - 8} y={toY(maxCf / 2) + 3} textAnchor="end" fontSize="10" fill="#94A3B8">
-                  {`R$ ${Math.round(maxCf / 2000)}k`}
-                </text>
-
-                {/* Linha horizontal zero (ponto de equilíbrio) */}
-                <line
-                  x1={padL}
-                  y1={zeroY}
-                  x2={svgW - padR}
-                  y2={zeroY}
-                  stroke="#94A3B8"
-                  strokeWidth="1"
-                  strokeDasharray="4 3"
-                />
-                <text x={padL - 8} y={zeroY + 3} textAnchor="end" fontSize="10" fontWeight="600" fill="#475569">
-                  R$ 0
-                </text>
-                <text x={padL - 8} y={padT + 8} textAnchor="end" fontSize="10" fontWeight="600" fill="#047857">
-                  {`R$ ${Math.round(maxCf / 1000)}k`}
-                </text>
-                {svgH - padB - zeroY > 14 && (
-                  <text x={padL - 8} y={svgH - padB + 4} textAnchor="end" fontSize="10" fill="#B91C1C">
-                    {`-R$ ${Math.round(Math.abs(minCf) / 1000)}k`}
-                  </text>
-                )}
-
-                {/* Curvas */}
-                <path d={discPath} fill="none" stroke="#0F172A" strokeWidth="1.8" strokeDasharray="5 4" />
-                <path d={simplePath} fill="none" stroke="#10B981" strokeWidth="2.8" />
-
-                {/* Marcador do Payback */}
-                {analysis.simple_payback_years > 0 && analysis.simple_payback_years < 25 && (
-                  <g>
-                    <circle
-                      cx={toX(analysis.simple_payback_years)}
-                      cy={zeroY}
-                      r="5"
-                      fill="#F59E0B"
-                      stroke="#0F172A"
-                      strokeWidth="1.5"
+              <div className="flex flex-col gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#475569] sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Palette className="h-3.5 w-3.5 shrink-0 text-[#F5A114]" />
+                  <span>
+                    Identidade:{" "}
+                    <strong className="text-[#11182B]">
+                      {DESIGN_TEMPLATE_LABELS[branding.design_template] || branding.design_template}
+                    </strong>
+                  </span>
+                  <span className="inline-flex items-center -space-x-1" aria-label="Paleta ativa">
+                    <span
+                      className="h-3.5 w-3.5 rounded-full border border-white shadow-xs"
+                      style={{ backgroundColor: branding.primary_color }}
                     />
-                  </g>
-                )}
-
-                {/* Eixo X (Anos) */}
-                {[0, 5, 10, 15, 20, 25].map((yr) => (
-                  <text
-                    key={yr}
-                    x={toX(yr)}
-                    y={svgH - 6}
-                    textAnchor="middle"
-                    fontSize="10"
-                    fill="#64748B"
+                    <span
+                      className="h-3.5 w-3.5 rounded-full border border-white shadow-xs"
+                      style={{ backgroundColor: branding.accent_color }}
+                    />
+                    <span
+                      className="h-3.5 w-3.5 rounded-full border border-white shadow-xs"
+                      style={{ backgroundColor: branding.highlight_color }}
+                    />
+                  </span>
+                  {profile?.logo_url && branding.show_company_logo && (
+                    <Badge variant="emerald" className="text-[10px]">
+                      Logo ativa
+                    </Badge>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                  <Link
+                    id="link-proposal-edit-branding"
+                    href="/perfil"
+                    className="font-semibold text-[#11182B] underline underline-offset-2 hover:text-[#D97706]"
                   >
-                    Ano {yr}
-                  </text>
-                ))}
-              </svg>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Tabela Resumida de Fluxo de Caixa (25 anos) */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Fluxo de Caixa Projetado — Horizonte de 25 Anos (Lei 14.300)</CardTitle>
-          <CardDescription>
-            Escalonamento do Fio B ({analysis.fio_b_share_pct}% da tarifa), degradação anual de 0,55%, O&amp;M preventivo (0,4%/ano) e inflação energética de {formatNumberBR(analysis.energy_inflation_annual_pct, 1)}% a.a.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs sm:text-sm">
-              <thead>
-                <tr className="border-b border-[#E2E8F0] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                  <th className="py-2.5 pr-3">Período</th>
-                  <th className="py-2.5 px-2 text-center">Fio B GD II</th>
-                  <th className="py-2.5 px-2 text-right">Geração (kWh)</th>
-                  <th className="py-2.5 px-2 text-right">Tarifa Est.</th>
-                  <th className="py-2.5 px-2 text-right">Economia Anual</th>
-                  <th className="py-2.5 px-2 text-right">Acum. Simples</th>
-                  <th className="py-2.5 pl-2 text-right">Acum. Descontado</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2E8F0] font-mono tabular-nums">
-                {analysis.cash_flow_25y
-                  .filter((row) => MILESTONE_YEARS.has(row.year_index))
-                  .map((row) => (
-                    <tr
-                      key={row.year_index}
-                      className={cn(
-                        row.year_index === 25 ? "bg-[#ECFDF5]/60 font-bold" : "hover:bg-[#F8FAFC]",
-                      )}
-                    >
-                      <td className="py-2.5 pr-3 font-sans font-semibold text-[#0F172A]">
-                        Ano {row.year_index}{" "}
-                        <span className="text-xs font-normal text-[#64748B]">({row.calendar_year})</span>
-                      </td>
-                      <td className="py-2.5 px-2 text-center text-[#475569]">
-                        {row.fio_b_transition_pct}%
-                      </td>
-                      <td className="py-2.5 px-2 text-right text-[#334155]">
-                        {formatNumberBR(row.generation_kwh, 0)}
-                      </td>
-                      <td className="py-2.5 px-2 text-right text-[#334155]">
-                        {formatCurrencyBRL(row.tariff_brl_kwh)}
-                      </td>
-                      <td className="py-2.5 px-2 text-right font-semibold text-[#047857]">
-                        {formatCurrencyBRL(row.annual_savings_brl)}
-                      </td>
-                      <td
-                        className={cn(
-                          "py-2.5 px-2 text-right font-bold",
-                          row.cumulative_simple_brl >= 0 ? "text-[#047857]" : "text-red-600",
-                        )}
-                      >
-                        {formatCurrencyBRL(row.cumulative_simple_brl)}
-                      </td>
-                      <td
-                        className={cn(
-                          "py-2.5 pl-2 text-right",
-                          row.cumulative_discounted_brl >= 0 ? "text-[#047857] font-semibold" : "text-[#64748B]",
-                        )}
-                      >
-                        {formatCurrencyBRL(row.cumulative_discounted_brl)}
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Escopo de Equipamentos + Condições de Financiamento */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <Card className="xl:col-span-7">
-          <CardHeader>
-            <CardTitle>Escopo Técnico, Equipamentos e Garantias</CardTitle>
-            <CardDescription>
-              Tabela espelhada diretamente na página 3 da Proposta Comercial PDF.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-[#E2E8F0] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                    <th className="py-2.5 pr-3">Item</th>
-                    <th className="py-2.5 px-2">Marca / Modelo</th>
-                    <th className="py-2.5 px-2 text-center">Qtd.</th>
-                    <th className="py-2.5 pl-2">Garantia</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0]">
-                  {analysis.equipment_scope.map((eq, idx) => (
-                    <tr key={idx}>
-                      <td className="py-2.5 pr-3 font-semibold text-[#0F172A] whitespace-nowrap">
-                        {eq.category}
-                      </td>
-                      <td className="py-2.5 px-2 text-[#334155]">
-                        <span className="font-semibold text-[#0F172A]">{eq.brand}</span> — {eq.model}
-                      </td>
-                      <td className="py-2.5 px-2 text-center font-mono font-semibold text-[#0F172A] whitespace-nowrap">
-                        {eq.quantity}
-                      </td>
-                      <td className="py-2.5 pl-2 font-medium text-[#047857]">{eq.warranty}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="xl:col-span-5">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <CreditCard className="h-4 w-4 text-[#F59E0B]" />
-              Opções de Pagamento &amp; Financiamento
-            </CardTitle>
-            <CardDescription>
-              Comparativo entre parcela mensal e economia estimada ({formatCurrencyBRL(analysis.avg_monthly_savings_brl)}/mês).
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3.5 flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-bold uppercase text-[#047857]">
-                  À Vista ({formatNumberBR(analysis.cash_discount_percent, 1)}% desc.)
-                </p>
-                <p className="font-mono text-xl font-extrabold text-[#047857]">
-                  {formatCurrencyBRL(analysis.cash_price_brl)}
-                </p>
+                    Personalizar no Perfil Técnico →
+                  </Link>
+                  <Link
+                    href="/politica-de-dados?secao=conformidade"
+                    className="inline-flex items-center gap-1 font-medium text-[#64748B] hover:text-[#11182B]"
+                  >
+                    <Scale className="h-3 w-3" />
+                    Normas
+                  </Link>
+                </div>
               </div>
-              <Badge variant="emerald">Melhor condição</Badge>
-            </div>
+            </CardContent>
+          </Card>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-[#E2E8F0] text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                    <th className="py-2">Prazo</th>
-                    <th className="py-2 text-right">Parcela Est.</th>
-                    <th className="py-2 text-right">Saldo vs. Economia</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0] font-mono tabular-nums">
-                  {analysis.financing_options.map((opt) => (
-                    <tr key={opt.months}>
-                      <td className="py-2 font-sans font-bold text-[#0F172A]">
-                        {opt.months}x{" "}
-                        <span className="font-mono font-normal text-[#64748B]">
-                          ({formatNumberBR(opt.monthly_rate_pct, 2)}%)
-                        </span>
-                      </td>
-                      <td className="py-2 text-right font-bold text-[#0F172A]">
-                        {formatCurrencyBRL(opt.installment_brl)}
-                      </td>
-                      <td
-                        className={cn(
-                          "py-2 text-right font-bold",
-                          opt.monthly_net_delta_brl >= 0 ? "text-[#047857]" : "text-[#64748B]",
-                        )}
-                      >
-                        {opt.monthly_net_delta_brl >= 0 ? "+" : ""}
-                        {formatCurrencyBRL(opt.monthly_net_delta_brl)}
-                      </td>
+          {/* Opções de Pagamento & Financiamento */}
+          <Card className="border-[#E2E8F0] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <CreditCard className="h-4 w-4 text-[#F5A114]" />
+                    Pagamento &amp; Simulação de Financiamento
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Comparativo entre parcela mensal e economia estimada ({formatCurrencyBRL(analysis.avg_monthly_savings_brl)}/mês).
+                  </CardDescription>
+                </div>
+                <Badge variant="emerald" className="font-mono text-xs">
+                  À vista: {formatCurrencyBRL(analysis.cash_price_brl)}
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="p-5 space-y-4">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-b border-[#E2E8F0] text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                      <th className="py-2 pr-3">Prazo / Taxa</th>
+                      <th className="py-2 px-3 text-right">Parcela Estimada</th>
+                      <th className="py-2 pl-3 text-right">Saldo Mensal vs. Economia</th>
                     </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F5F9] font-mono tabular-nums">
+                    {analysis.financing_options.map((opt) => (
+                      <tr key={opt.months} className="hover:bg-[#F8FAFC]">
+                        <td className="py-2.5 pr-3 font-sans font-bold text-[#11182B]">
+                          {opt.months}x{" "}
+                          <span className="font-mono font-normal text-[#64748B]">
+                            ({formatNumberBR(opt.monthly_rate_pct, 2)}% a.m.)
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-bold text-[#11182B]">
+                          {formatCurrencyBRL(opt.installment_brl)}
+                        </td>
+                        <td
+                          className={cn(
+                            "py-2.5 pl-3 text-right font-bold",
+                            opt.monthly_net_delta_brl >= 0 ? "text-[#047857]" : "text-[#64748B]",
+                          )}
+                        >
+                          {opt.monthly_net_delta_brl >= 0 ? "+" : ""}
+                          {formatCurrencyBRL(opt.monthly_net_delta_brl)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <Separator />
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#475569]">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#047857]">
+                  <Leaf className="h-4 w-4 text-[#10B981]" />
+                  Impacto ambiental em 25 anos
+                </span>
+                <span className="font-mono font-bold text-[#11182B]">
+                  {formatNumberBR(analysis.co2_avoided_25y_tons, 1)} tCO₂ evitadas ·{" "}
+                  {analysis.trees_equivalent_25y} árvores
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* ==================== VISÃO 2: GRÁFICOS, FLUXO 25 ANOS & ESCOPO ==================== */}
+      {activeSection === "analysis" && (
+        <div className="space-y-5">
+          {/* Gráfico 1: Consumo vs Geração Mensal (Largura Total) */}
+          <Card className="border-[#E2E8F0] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <BarChart3 className="h-4 w-4 text-[#F5A114] shrink-0" />
+                    Consumo vs. Geração Estimada (12 Meses)
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Consumo médio {formatNumberBR(analysis.avg_monthly_consumption_kwh, 0)} kWh vs. geração{" "}
+                    {formatNumberBR(analysis.avg_monthly_generation_kwh, 0)} kWh/mês
+                  </CardDescription>
+                </div>
+                <Badge variant="outline" className="font-mono text-xs whitespace-nowrap shrink-0 bg-[#F8FAFC]">
+                  {formatNumberBR(analysis.annual_generation_year1_kwh, 0)} kWh/ano
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="p-5 space-y-3">
+              <div className="flex items-center gap-4 text-xs text-[#475569]">
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <span className="h-2.5 w-2.5 rounded-xs bg-[#11182B]" />
+                  Consumo (kWh)
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <span className="h-2.5 w-2.5 rounded-xs bg-[#F5A114]" />
+                  Geração Estimada (kWh)
+                </span>
+              </div>
+
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                <div className="h-44 flex items-end gap-2">
+                  {analysis.monthly_comparison.map((m, idx) => {
+                    const consPct = Math.max((m.consumption_kwh / maxEnergy) * 100, 4);
+                    const genPct = Math.max((m.generation_kwh / maxEnergy) * 100, 4);
+                    return (
+                      <div
+                        key={`${m.month}-${idx}`}
+                        className="flex-1 flex flex-col items-center h-full justify-end"
+                      >
+                        <div className="w-full h-full flex items-end justify-center gap-1">
+                          <div
+                            title={`${m.month} — Consumo: ${m.consumption_kwh} kWh`}
+                            className="flex-1 max-w-[16px] rounded-t-sm bg-[#11182B] transition-all"
+                            style={{ height: `${consPct}%` }}
+                          />
+                          <div
+                            title={`${m.month} — Geração: ${m.generation_kwh} kWh`}
+                            className="flex-1 max-w-[16px] rounded-t-sm bg-[#F5A114] transition-all"
+                            style={{ height: `${genPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="mt-2 flex gap-2">
+                  {analysis.monthly_comparison.map((m, idx) => (
+                    <div
+                      key={`lbl-${m.month}-${idx}`}
+                      className="flex-1 text-center text-[10px] font-bold text-[#64748B]"
+                    >
+                      {m.month.split("/")[0]}
+                    </div>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
 
-            <Separator />
+          {/* Gráfico 2: Curva de Payback 25 anos (Largura Total) */}
+          <Card className="border-[#E2E8F0] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <TrendingUp className="h-4 w-4 text-[#10B981] shrink-0" />
+                    Curva de Retorno Acumulado (25 Anos)
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Fluxo acumulado simples vs. descontado (TMA {formatNumberBR(analysis.discount_rate_annual_pct, 0)}% a.a.)
+                  </CardDescription>
+                </div>
+                <Badge variant="emerald" className="whitespace-nowrap shrink-0">
+                  Payback {analysis.simple_payback_label}
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="p-5 space-y-3">
+              <div className="flex items-center gap-4 text-xs text-[#475569]">
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <span className="h-0.5 w-4 bg-[#10B981]" />
+                  Acumulado Simples
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <span className="h-0.5 w-4 border-t-2 border-dashed border-[#11182B]" />
+                  Acumulado Descontado
+                </span>
+              </div>
 
-            <div className="flex items-center justify-between text-xs text-[#475569]">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#047857]">
-                <Leaf className="h-4 w-4 text-[#10B981]" />
-                Sustentabilidade (25 anos)
-              </span>
-              <span className="font-mono font-bold text-[#0F172A]">
-                {formatNumberBR(analysis.co2_avoided_25y_tons, 1)} tCO₂ · {analysis.trees_equivalent_25y} árvores
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-48 overflow-visible">
+                  <line
+                    x1={padL}
+                    y1={toY(maxCf / 2)}
+                    x2={svgW - padR}
+                    y2={toY(maxCf / 2)}
+                    stroke="#E2E8F0"
+                    strokeWidth="1"
+                  />
+                  <text x={padL - 8} y={toY(maxCf / 2) + 3} textAnchor="end" fontSize="10" fill="#94A3B8">
+                    {`R$ ${Math.round(maxCf / 2000)}k`}
+                  </text>
+
+                  <line
+                    x1={padL}
+                    y1={zeroY}
+                    x2={svgW - padR}
+                    y2={zeroY}
+                    stroke="#94A3B8"
+                    strokeWidth="1"
+                    strokeDasharray="4 3"
+                  />
+                  <text x={padL - 8} y={zeroY + 3} textAnchor="end" fontSize="10" fontWeight="600" fill="#475569">
+                    R$ 0
+                  </text>
+                  <text x={padL - 8} y={padT + 8} textAnchor="end" fontSize="10" fontWeight="600" fill="#047857">
+                    {`R$ ${Math.round(maxCf / 1000)}k`}
+                  </text>
+                  {svgH - padB - zeroY > 14 && (
+                    <text x={padL - 8} y={svgH - padB + 4} textAnchor="end" fontSize="10" fill="#B91C1C">
+                      {`-R$ ${Math.round(Math.abs(minCf) / 1000)}k`}
+                    </text>
+                  )}
+
+                  <path d={discPath} fill="none" stroke="#11182B" strokeWidth="1.8" strokeDasharray="5 4" />
+                  <path d={simplePath} fill="none" stroke="#10B981" strokeWidth="2.8" />
+
+                  {analysis.simple_payback_years > 0 && analysis.simple_payback_years < 25 && (
+                    <g>
+                      <circle
+                        cx={toX(analysis.simple_payback_years)}
+                        cy={zeroY}
+                        r="5"
+                        fill="#F5A114"
+                        stroke="#11182B"
+                        strokeWidth="1.5"
+                      />
+                    </g>
+                  )}
+
+                  {[0, 5, 10, 15, 20, 25].map((yr) => (
+                    <text
+                      key={yr}
+                      x={toX(yr)}
+                      y={svgH - 6}
+                      textAnchor="middle"
+                      fontSize="10"
+                      fill="#64748B"
+                    >
+                      Ano {yr}
+                    </text>
+                  ))}
+                </svg>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Tabela Resumida de Fluxo de Caixa (25 anos) */}
+          <Card className="border-[#E2E8F0] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+              <CardTitle className="text-base">Fluxo de Caixa Projetado — 25 Anos (Lei 14.300)</CardTitle>
+              <CardDescription className="text-xs">
+                Escalonamento Fio B ({analysis.fio_b_share_pct}% da tarifa), degradação 0,55%/ano, O&amp;M 0,4%/ano e inflação energética de {formatNumberBR(analysis.energy_inflation_annual_pct, 1)}% a.a.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4 sm:p-5">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-[#E2E8F0] text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                      <th className="py-2 pr-3">Período</th>
+                      <th className="py-2 px-2 text-center">Fio B</th>
+                      <th className="py-2 px-2 text-right">Geração</th>
+                      <th className="py-2 px-2 text-right">Tarifa</th>
+                      <th className="py-2 px-2 text-right">Economia/Ano</th>
+                      <th className="py-2 px-2 text-right">Acum. Simples</th>
+                      <th className="py-2 pl-2 text-right">Acum. Desc.</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F5F9] font-mono tabular-nums">
+                    {analysis.cash_flow_25y
+                      .filter((row) => MILESTONE_YEARS.has(row.year_index))
+                      .map((row) => (
+                        <tr
+                          key={row.year_index}
+                          className={cn(
+                            row.year_index === 25 ? "bg-[#ECFDF5]/60 font-bold" : "hover:bg-[#F8FAFC]",
+                          )}
+                        >
+                          <td className="py-2.5 pr-3 font-sans font-semibold text-[#11182B] whitespace-nowrap">
+                            Ano {row.year_index}{" "}
+                            <span className="text-[11px] font-normal text-[#64748B]">
+                              ({row.calendar_year})
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-2 text-center text-[#475569]">
+                            {row.fio_b_transition_pct}%
+                          </td>
+                          <td className="py-2.5 px-2 text-right text-[#334155]">
+                            {formatNumberBR(row.generation_kwh, 0)}
+                          </td>
+                          <td className="py-2.5 px-2 text-right text-[#334155]">
+                            {formatCurrencyBRL(row.tariff_brl_kwh)}
+                          </td>
+                          <td className="py-2.5 px-2 text-right font-semibold text-[#047857]">
+                            {formatCurrencyBRL(row.annual_savings_brl)}
+                          </td>
+                          <td
+                            className={cn(
+                              "py-2.5 px-2 text-right font-bold",
+                              row.cumulative_simple_brl >= 0 ? "text-[#047857]" : "text-red-600",
+                            )}
+                          >
+                            {formatCurrencyBRL(row.cumulative_simple_brl)}
+                          </td>
+                          <td
+                            className={cn(
+                              "py-2.5 pl-2 text-right",
+                              row.cumulative_discounted_brl >= 0
+                                ? "text-[#047857] font-semibold"
+                                : "text-[#64748B]",
+                            )}
+                          >
+                            {formatCurrencyBRL(row.cumulative_discounted_brl)}
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Escopo Técnico da Proposta */}
+          <Card className="border-[#E2E8F0] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+              <CardTitle className="text-base">Escopo Técnico, Equipamentos e Garantias</CardTitle>
+              <CardDescription className="text-xs">
+                Itens exibidos diretamente na Proposta Comercial PDF.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4 sm:p-5">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-[#E2E8F0] text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                      <th className="py-2 pr-3">Item</th>
+                      <th className="py-2 px-2">Marca / Modelo</th>
+                      <th className="py-2 px-2 text-center">Qtd.</th>
+                      <th className="py-2 pl-2">Garantia</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F5F9]">
+                    {analysis.equipment_scope.map((eq, idx) => (
+                      <tr key={idx} className="hover:bg-[#F8FAFC]">
+                        <td className="py-2.5 pr-3 font-semibold text-[#11182B] whitespace-nowrap">
+                          {eq.category}
+                        </td>
+                        <td className="py-2.5 px-2 text-[#334155]">
+                          <span className="font-semibold text-[#11182B]">{eq.brand}</span> — {eq.model}
+                        </td>
+                        <td className="py-2.5 px-2 text-center font-mono font-semibold text-[#11182B] whitespace-nowrap">
+                          {eq.quantity}
+                        </td>
+                        <td className="py-2.5 pl-2 font-medium text-[#047857]">{eq.warranty}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

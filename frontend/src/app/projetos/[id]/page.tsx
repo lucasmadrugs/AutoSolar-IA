@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowRight,
+  BarChart3,
   Cable,
   CheckCircle2,
   ClipboardCheck,
@@ -16,9 +18,14 @@ import {
   FileText,
   FolderArchive,
   Grid2x2,
+  Leaf,
   Loader2,
+  Mail,
   MapPin,
+  PanelRightClose,
+  PanelRightOpen,
   Paperclip,
+  Phone,
   ShieldAlert,
   ShieldCheck,
   Sliders,
@@ -30,7 +37,10 @@ import {
 import { ArtGeneratorTab } from "@/components/art/ArtGeneratorTab";
 import { UnifilarCadTab } from "@/components/cad/UnifilarCadTab";
 import { HomologationDossierTab } from "@/components/homologation/HomologationDossierTab";
-import { UtilityDeliveryChecklistSidebar } from "@/components/project/UtilityDeliveryChecklistSidebar";
+import {
+  UtilityDeliveryChecklistSidebar,
+  type ChecklistSummaryMeta,
+} from "@/components/project/UtilityDeliveryChecklistSidebar";
 import { CommercialProposalTab } from "@/components/proposal/CommercialProposalTab";
 import { CompleteSizingTab } from "@/components/sizing/CompleteSizingTab";
 import {
@@ -41,7 +51,6 @@ import { UtilitySearchCombobox } from "@/components/utilities/UtilitySearchCombo
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   anonymizeClienteLgpd,
@@ -81,6 +90,8 @@ function ProjectDetailContent() {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
   const [datasheetPreview, setDatasheetPreview] = useState<DatasheetPreviewTarget | null>(null);
   const [showDeliverySidebar, setShowDeliverySidebar] = useState<boolean>(true);
+  const [mobileChecklistOpen, setMobileChecklistOpen] = useState<boolean>(false);
+  const [checklistSummary, setChecklistSummary] = useState<ChecklistSummaryMeta | null>(null);
   const [checklistRefreshSignal, setChecklistRefreshSignal] = useState<number>(0);
   const [updatingUtility, setUpdatingUtility] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
@@ -205,214 +216,328 @@ function ProjectDetailContent() {
 
   const sizing = project.sizing_details;
   const maxMonthKwh = Math.max(...project.consumption_history.map((m) => m.kwh), 100);
+  const annualConsumptionKwh = project.consumption_history.reduce((acc, m) => acc + m.kwh, 0);
+  const generationCoveragePct =
+    project.average_consumption_kwh > 0
+      ? Math.round((project.estimated_monthly_generation_kwh / project.average_consumption_kwh) * 100)
+      : 100;
+  const avgLinePct = Math.min(
+    94,
+    Math.max(10, (project.average_consumption_kwh / maxMonthKwh) * 100),
+  );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button asChild variant="outline" size="sm">
-          <Link href="/projetos">
-            <ArrowLeft className="h-4 w-4" />
-            Meus Projetos
-          </Link>
-        </Button>
+    <>
+      <div
+        className={cn(
+          "space-y-5 transition-[padding] duration-300 ease-in-out",
+          showDeliverySidebar ? "xl:pr-[332px] 2xl:pr-[372px]" : "xl:pr-12",
+        )}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button asChild variant="outline" size="sm">
+            <Link href="/projetos">
+              <ArrowLeft className="h-4 w-4" />
+              Meus Projetos
+            </Link>
+          </Button>
 
-        <Button
-          id="btn-toggle-delivery-sidebar"
-          type="button"
-          variant={showDeliverySidebar ? "navy" : "outline"}
-          size="sm"
-          onClick={() => setShowDeliverySidebar((v) => !v)}
-        >
-          <ClipboardCheck className="h-4 w-4 text-[#F5A114]" />
-          {showDeliverySidebar ? "Ocultar Checklist" : "Checklist Entregas"}
-        </Button>
-      </div>
+          <div className="flex items-center gap-2">
+            {/* Desktop (xl+): Recolher / Expandir coluna direita */}
+            <Button
+              id="btn-toggle-delivery-sidebar"
+              type="button"
+              variant={showDeliverySidebar ? "outline" : "navy"}
+              size="sm"
+              className="hidden xl:inline-flex"
+              onClick={() => setShowDeliverySidebar((v) => !v)}
+            >
+              {showDeliverySidebar ? (
+                <>
+                  <PanelRightClose className="h-4 w-4 text-[#11182B]" />
+                  Recolher Checklist
+                </>
+              ) : (
+                <>
+                  <PanelRightOpen className="h-4 w-4 text-[#F5A114]" />
+                  Abrir Checklist
+                  {checklistSummary && (
+                    <span className="ml-0.5 rounded-full bg-[#F5A114]/20 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#F5A114]">
+                      {checklistSummary.progressPercent}%
+                    </span>
+                  )}
+                </>
+              )}
+            </Button>
 
-      {justCreated && (
-        <div
-          id="project-created-banner"
-          className="flex items-center gap-2.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3 text-sm font-semibold text-[#047857]"
-        >
-          <CheckCircle2 className="h-5 w-5 shrink-0 text-[#10B981]" />
-          Projeto {project.code} criado com sucesso!
-        </div>
-      )}
-
-      {/* Cabeçalho limpo do Projeto + Concessionária */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex flex-col gap-1.5 min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="navy" className="font-mono">
-              {project.code}
-            </Badge>
-            <Badge variant="outline">{project.connection_type}</Badge>
-            <span className="text-xs text-[#64748B]">Criado em {formatDateBR(project.created_at)}</span>
+            {/* Mobile / Tablet (< xl): Abrir gaveta lateral */}
+            <Button
+              id="btn-open-mobile-checklist"
+              type="button"
+              variant="navy"
+              size="sm"
+              className="xl:hidden"
+              onClick={() => setMobileChecklistOpen(true)}
+            >
+              <ClipboardCheck className="h-4 w-4 text-[#F5A114]" />
+              Checklist Entregas
+              {checklistSummary && (
+                <span className="ml-0.5 rounded-full bg-[#F5A114]/20 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#F5A114]">
+                  {checklistSummary.progressPercent}%
+                </span>
+              )}
+            </Button>
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#11182B]">
-            {project.client_name}
-          </h1>
-          <p className="flex items-center gap-1.5 text-sm text-[#64748B]">
-            <MapPin className="h-4 w-4 shrink-0" />
-            {project.installation_address}
-            {project.client_document ? ` · ${project.client_document}` : ""}
-          </p>
         </div>
 
-        <div className="w-full sm:w-72 shrink-0 space-y-1">
-          <span className="block text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-            Concessionária
-          </span>
-          <UtilitySearchCombobox
-            id="project-header-utility-search"
-            value={project.utility_company}
-            disabled={updatingUtility}
-            compact
-            onChange={(nextKey) => handleChangeUtility(nextKey)}
-          />
-        </div>
-      </div>
-
-      {/* Layout Principal + Checklist Lateral de Entregas da Concessionária */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
-        <div className={cn(showDeliverySidebar ? "xl:col-span-8 2xl:col-span-9" : "xl:col-span-12", "min-w-0")}>
-          {/* Navegação única do projeto em linha limpa */}
-          <Tabs
-            value={activeTab}
-            onValueChange={(next) => {
-              setActiveTab(next);
-              setChecklistRefreshSignal((n) => n + 1);
-            }}
-            className="w-full"
+        {justCreated && (
+          <div
+            id="project-created-banner"
+            className="flex items-center gap-2.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3 text-sm font-semibold text-[#047857]"
           >
-            <TabsList className="flex-wrap h-auto gap-1 w-full justify-start p-1">
-              <TabsTrigger id="tab-visao-tecnica" value="tecnico" className="px-2.5 py-1.5 text-xs gap-1.5">
-                <Zap className="h-3.5 w-3.5 shrink-0" />
-                Resumo
-              </TabsTrigger>
-              <TabsTrigger id="tab-dimensionamento-completo" value="dimensionamento" className="px-2.5 py-1.5 text-xs gap-1.5">
-                <Sliders className="h-3.5 w-3.5 shrink-0" />
-                Equipamentos
-              </TabsTrigger>
-              <TabsTrigger id="tab-proposta-comercial" value="proposta" className="px-2.5 py-1.5 text-xs gap-1.5">
-                <FileText className="h-3.5 w-3.5 shrink-0" />
-                Proposta
-              </TabsTrigger>
-              <TabsTrigger id="tab-art-crea" value="art" className="px-2.5 py-1.5 text-xs gap-1.5">
-                <FileSignature className="h-3.5 w-3.5 shrink-0" />
-                ART/TRT
-              </TabsTrigger>
-              <TabsTrigger id="tab-unifilar-cad" value="cad" className="px-2.5 py-1.5 text-xs gap-1.5">
-                <FileCode2 className="h-3.5 w-3.5 shrink-0" />
-                Diagramas
-              </TabsTrigger>
-              <TabsTrigger id="tab-homologacao" value="homologacao" className="px-2.5 py-1.5 text-xs gap-1.5">
-                <FolderArchive className="h-3.5 w-3.5 shrink-0" />
-                Dossiê
-              </TabsTrigger>
-            </TabsList>
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-[#10B981]" />
+            Projeto {project.code} criado com sucesso!
+          </div>
+        )}
 
-        <TabsContent value="tecnico" className="space-y-6">
-          {/* KPIs principais */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">
-                  Potência do Sistema
-                </p>
-                <p className="mt-1.5 font-mono text-xl 2xl:text-2xl font-extrabold text-[#0F172A] tabular-nums">
-                  {formatNumberBR(project.system_power_kwp, 2)} kWp
-                </p>
-                <p className="mt-0.5 text-xs text-[#64748B]">
-                  {project.module_count} módulos × {project.module_power_wp} Wp
-                </p>
-              </CardContent>
-            </Card>
+        {lgpdFeedback && (
+          <div
+            id="lgpd-feedback-banner"
+            className={cn(
+              "flex items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs font-semibold",
+              lgpdFeedback.type === "success"
+                ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
+                : "border-red-200 bg-red-50 text-red-700",
+            )}
+          >
+            <span>{lgpdFeedback.text}</span>
+            <button
+              type="button"
+              onClick={() => setLgpdFeedback(null)}
+              className="text-[11px] opacity-70 hover:opacity-100 cursor-pointer"
+            >
+              Fechar
+            </button>
+          </div>
+        )}
 
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">
-                  Geração Estimada
-                </p>
-                <p className="mt-1.5 font-mono text-xl 2xl:text-2xl font-extrabold text-[#0F172A] tabular-nums">
-                  {formatNumberBR(project.estimated_monthly_generation_kwh, 0)}{" "}
-                  <span className="text-sm font-semibold text-[#64748B]">kWh/mês</span>
-                </p>
-                <p className="mt-0.5 text-xs text-[#64748B]">
-                  Consumo médio: {formatNumberBR(project.average_consumption_kwh, 0)} kWh/mês
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-[#A7F3D0] bg-[#ECFDF5]/60">
-              <CardContent className="p-4">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-[#047857]">
-                  Economia Mensal
-                </p>
-                <p className="mt-1.5 font-mono text-xl 2xl:text-2xl font-extrabold text-[#047857] tabular-nums">
-                  {formatCurrencyBRL(project.estimated_monthly_savings_brl)}
-                </p>
-                <p className="mt-0.5 text-xs text-[#065F46] font-mono">
-                  Tarifa R$ {formatNumberBR(project.tariff_brl_kwh, 2)}/kWh
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-[#A7F3D0] bg-[#ECFDF5]/60">
-              <CardContent className="p-4">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-[#047857]">
-                  Economia Anual / Payback
-                </p>
-                <p className="mt-1.5 font-mono text-xl 2xl:text-2xl font-extrabold text-[#047857] tabular-nums">
-                  {formatCurrencyBRL(project.estimated_annual_savings_brl)}
-                </p>
-                <p className="mt-0.5 text-xs text-[#065F46] font-mono">
-                  Payback ~{formatNumberBR(sizing?.estimated_payback_years ?? 0, 1)} anos
-                </p>
-              </CardContent>
-            </Card>
+        {/* Cabeçalho limpo do Projeto + Concessionária */}
+        <div className="flex flex-col gap-3.5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex flex-col gap-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="navy" className="font-mono">
+                {project.code}
+              </Badge>
+              <Badge variant="outline" className="bg-white">
+                {project.connection_type}
+              </Badge>
+              <span className="text-xs text-[#64748B]">
+                Criado em {formatDateBR(project.created_at)}
+              </span>
+            </div>
+            <h1 className="font-display text-2xl sm:text-[26px] font-extrabold tracking-tight text-[#11182B]">
+              {project.client_name}
+            </h1>
+            <p className="flex items-center gap-1.5 text-xs sm:text-sm text-[#64748B]">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" />
+              <span className="truncate">
+                {project.installation_address}
+                {project.client_document ? ` · ${project.client_document}` : ""}
+              </span>
+            </p>
           </div>
 
-          {/* Detalhamento Técnico + Consumo */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-7 space-y-6">
-              <Card>
-                <CardHeader>
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <CardTitle className="flex items-center gap-2">
-                        <Zap className="h-4 w-4 text-[#F59E0B]" />
-                        Especificação de Engenharia (NBR 5410 / NBR 16690)
-                      </CardTitle>
-                      <CardDescription>
-                        Memória de cálculo determinística salva no projeto.
-                      </CardDescription>
-                    </div>
-                    <Button
-                      id="btn-goto-complete-sizing"
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setActiveTab("dimensionamento")}
-                      className="text-xs"
-                    >
-                      <Sliders className="h-3.5 w-3.5 text-[#F59E0B]" />
-                      Alterar Equipamentos
-                    </Button>
+          <div className="w-full sm:w-64 shrink-0 space-y-1">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+              Concessionária
+            </span>
+            <UtilitySearchCombobox
+              id="project-header-utility-search"
+              value={project.utility_company}
+              disabled={updatingUtility}
+              compact
+              onChange={(nextKey) => handleChangeUtility(nextKey)}
+            />
+          </div>
+        </div>
+
+        {/* Navegação principal do fluxo do projeto */}
+        <Tabs
+          value={activeTab}
+          onValueChange={(next) => {
+            setActiveTab(next);
+            setChecklistRefreshSignal((n) => n + 1);
+          }}
+          className="w-full"
+        >
+          <TabsList className="flex-wrap h-auto gap-1 w-full justify-start bg-white border border-[#E2E8F0] shadow-xs p-1.5">
+            <TabsTrigger
+              id="tab-visao-tecnica"
+              value="tecnico"
+              className="px-2.5 py-1.5 text-xs gap-1.5 [&[data-state=active]_svg]:text-[#F5A114]"
+            >
+              <Zap className="h-3.5 w-3.5 shrink-0" />
+              Resumo
+            </TabsTrigger>
+            <TabsTrigger
+              id="tab-dimensionamento-completo"
+              value="dimensionamento"
+              className="px-2.5 py-1.5 text-xs gap-1.5 [&[data-state=active]_svg]:text-[#F5A114]"
+            >
+              <Sliders className="h-3.5 w-3.5 shrink-0" />
+              Equipamentos
+            </TabsTrigger>
+            <TabsTrigger
+              id="tab-proposta-comercial"
+              value="proposta"
+              className="px-2.5 py-1.5 text-xs gap-1.5 [&[data-state=active]_svg]:text-[#F5A114]"
+            >
+              <FileText className="h-3.5 w-3.5 shrink-0" />
+              Proposta
+            </TabsTrigger>
+            <TabsTrigger
+              id="tab-art-crea"
+              value="art"
+              className="px-2.5 py-1.5 text-xs gap-1.5 [&[data-state=active]_svg]:text-[#F5A114]"
+            >
+              <FileSignature className="h-3.5 w-3.5 shrink-0" />
+              ART/TRT
+            </TabsTrigger>
+            <TabsTrigger
+              id="tab-unifilar-cad"
+              value="cad"
+              className="px-2.5 py-1.5 text-xs gap-1.5 [&[data-state=active]_svg]:text-[#F5A114]"
+            >
+              <FileCode2 className="h-3.5 w-3.5 shrink-0" />
+              Diagramas
+            </TabsTrigger>
+            <TabsTrigger
+              id="tab-homologacao"
+              value="homologacao"
+              className="px-2.5 py-1.5 text-xs gap-1.5 [&[data-state=active]_svg]:text-[#F5A114]"
+            >
+              <FolderArchive className="h-3.5 w-3.5 shrink-0" />
+              Dossiê
+            </TabsTrigger>
+          </TabsList>
+
+          {/* ==================== ABA 1: RESUMO ==================== */}
+          <TabsContent value="tecnico" className="space-y-5">
+            {/* 1. Faixa Executiva de KPIs */}
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 2xl:grid-cols-4">
+              <Card className="border-[#E2E8F0] shadow-xs">
+                <CardContent className="p-4">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                    Potência do Sistema
+                  </p>
+                  <p className="mt-1.5 font-mono text-2xl font-extrabold tracking-tight text-[#11182B] tabular-nums">
+                    {formatNumberBR(project.system_power_kwp, 2)}{" "}
+                    <span className="text-sm font-bold text-[#64748B]">kWp</span>
+                  </p>
+                  <p className="mt-1 text-xs text-[#64748B]">
+                    {project.module_count} módulos × {project.module_power_wp} Wp
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border-[#E2E8F0] shadow-xs">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                      Geração Estimada
+                    </p>
+                    <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 font-mono text-[10px] font-bold text-[#92400E]">
+                      {generationCoveragePct}%
+                    </span>
                   </div>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="flex items-start justify-between gap-3 rounded-lg border border-[#E2E8F0] p-3.5">
+                  <p className="mt-1.5 font-mono text-2xl font-extrabold tracking-tight text-[#11182B] tabular-nums">
+                    {formatNumberBR(project.estimated_monthly_generation_kwh, 0)}{" "}
+                    <span className="text-sm font-bold text-[#64748B]">kWh/mês</span>
+                  </p>
+                  <p className="mt-1 text-xs text-[#64748B]">
+                    Consumo médio: {formatNumberBR(project.average_consumption_kwh, 0)} kWh/mês
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border-[#A7F3D0] bg-[#ECFDF5]/65 shadow-xs">
+                <CardContent className="p-4">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#047857]">
+                    Economia Mensal
+                  </p>
+                  <p className="mt-1.5 font-mono text-2xl font-extrabold tracking-tight text-[#047857] tabular-nums">
+                    {formatCurrencyBRL(project.estimated_monthly_savings_brl)}
+                  </p>
+                  <p className="mt-1 text-xs font-mono text-[#065F46]">
+                    Tarifa R$ {formatNumberBR(project.tariff_brl_kwh, 2)}/kWh
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border-[#A7F3D0] bg-[#ECFDF5]/65 shadow-xs">
+                <CardContent className="p-4">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#047857]">
+                    Economia Anual / Payback
+                  </p>
+                  <p className="mt-1.5 font-mono text-2xl font-extrabold tracking-tight text-[#047857] tabular-nums">
+                    {formatCurrencyBRL(project.estimated_annual_savings_brl)}
+                  </p>
+                  <p className="mt-1 text-xs font-mono text-[#065F46]">
+                    Retorno estimado ~{formatNumberBR(sizing?.estimated_payback_years ?? 0, 1)} anos
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* 2. Especificação Técnica do Sistema (Largura total, sem cards aninhados) */}
+            <Card className="border-[#E2E8F0] shadow-xs">
+              <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <Zap className="h-4 w-4 text-[#F5A114]" />
+                      Especificação de Engenharia
+                    </CardTitle>
+                    <CardDescription className="text-xs mt-0.5">
+                      Dimensionamento ativo conforme ABNT NBR 5410 e NBR 16690.
+                    </CardDescription>
+                  </div>
+                  <Button
+                    id="btn-goto-complete-sizing"
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setActiveTab("dimensionamento")}
+                    className="h-8 text-xs"
+                  >
+                    <Sliders className="h-3.5 w-3.5 text-[#F5A114]" />
+                    Alterar Equipamentos
+                  </Button>
+                </div>
+              </CardHeader>
+
+              <CardContent className="p-0">
+                <div className="divide-y divide-[#F1F5F9]">
+                  {/* Linha 1: Módulos */}
+                  <div className="flex flex-col gap-2.5 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-start gap-3 min-w-0">
-                      <Grid2x2 className="mt-0.5 h-5 w-5 text-[#0F172A] shrink-0" />
+                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#11182B]">
+                        <Grid2x2 className="h-4 w-4" />
+                      </span>
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[#64748B]">Arranjo de Módulos</p>
-                        <p className="text-sm font-bold text-[#0F172A]">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                          Arranjo de Módulos
+                        </p>
+                        <p className="text-sm font-bold text-[#11182B] leading-snug">
                           {project.module_count} ×{" "}
                           {sizing?.module_model || `Módulo ${project.module_power_wp} Wp`}
                         </p>
-                        <p className="text-xs text-[#64748B]">
-                          Área útil estimada: {formatNumberBR(sizing?.estimated_roof_area_m2 ?? 0, 1)}{" "}
-                          m² · {sizing?.string_configuration}
+                        <p className="mt-0.5 text-xs text-[#64748B]">
+                          Área útil:{" "}
+                          <strong className="font-mono text-[#334155]">
+                            {formatNumberBR(sizing?.estimated_roof_area_m2 ?? 0, 1)} m²
+                          </strong>
+                          {sizing?.string_configuration ? ` · ${sizing.string_configuration}` : ""}
                         </p>
                       </div>
                     </div>
@@ -421,7 +546,7 @@ function ProjectDetailContent() {
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="shrink-0 h-8 text-xs"
+                        className="shrink-0 h-8 text-xs self-start sm:self-center"
                         onClick={() =>
                           setDatasheetPreview({
                             title: sizing.module_model,
@@ -441,22 +566,34 @@ function ProjectDetailContent() {
                           })
                         }
                       >
-                        <Eye className="h-3.5 w-3.5 text-[#F59E0B]" />
+                        <Eye className="h-3.5 w-3.5 text-[#F5A114]" />
                         Datasheet
                       </Button>
                     )}
                   </div>
 
-                  <div className="flex items-start justify-between gap-3 rounded-lg border border-[#E2E8F0] p-3.5">
+                  {/* Linha 2: Inversor */}
+                  <div className="flex flex-col gap-2.5 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-start gap-3 min-w-0">
-                      <Cpu className="mt-0.5 h-5 w-5 text-[#0F172A] shrink-0" />
+                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#11182B]">
+                        <Cpu className="h-4 w-4" />
+                      </span>
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[#64748B]">Inversor Fotovoltaico</p>
-                        <p className="text-sm font-bold text-[#0F172A]">{project.inverter_model}</p>
-                        <p className="text-xs text-[#64748B]">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                          Inversor Fotovoltaico
+                        </p>
+                        <p className="text-sm font-bold text-[#11182B] leading-snug">
+                          {project.inverter_model}
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#64748B]">
                           {sizing?.inverter_phase} · FDI/Oversizing:{" "}
-                          {formatNumberBR(sizing?.fdi_percent ?? 0, 1)}% · HSP referência:{" "}
-                          {formatNumberBR(sizing?.hsp_kwh_m2_day ?? 0, 2)} kWh/m²·dia
+                          <strong className="font-mono text-[#334155]">
+                            {formatNumberBR(sizing?.fdi_percent ?? 0, 1)}%
+                          </strong>{" "}
+                          · HSP:{" "}
+                          <strong className="font-mono text-[#334155]">
+                            {formatNumberBR(sizing?.hsp_kwh_m2_day ?? 0, 2)} kWh/m²·dia
+                          </strong>
                         </p>
                       </div>
                     </div>
@@ -465,7 +602,7 @@ function ProjectDetailContent() {
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="shrink-0 h-8 text-xs"
+                        className="shrink-0 h-8 text-xs self-start sm:self-center"
                         onClick={() =>
                           setDatasheetPreview({
                             title: sizing.inverter_model,
@@ -485,215 +622,160 @@ function ProjectDetailContent() {
                           })
                         }
                       >
-                        <Eye className="h-3.5 w-3.5 text-[#F59E0B]" />
+                        <Eye className="h-3.5 w-3.5 text-[#F5A114]" />
                         Datasheet
                       </Button>
                     )}
                   </div>
 
-                  <div className="flex items-start gap-3 rounded-lg border border-[#E2E8F0] p-3.5">
-                    <ShieldCheck className="mt-0.5 h-5 w-5 text-[#0F172A] shrink-0" />
-                    <div>
-                      <p className="text-xs font-semibold text-[#64748B]">Disjuntor e Proteção DPS</p>
-                      <p className="text-sm font-bold text-[#0F172A]">
+                  {/* Linha 3: Proteção */}
+                  <div className="flex items-start gap-3 px-5 py-3.5">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#11182B]">
+                      <ShieldCheck className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                        Disjuntor e Proteção DPS
+                      </p>
+                      <p className="text-sm font-bold text-[#11182B] leading-snug">
                         {sizing?.breaker_specification || `Disjuntor ${project.breaker_rating_a}A`}
                       </p>
-                      <p className="text-xs text-[#64748B]">
-                        Corrente nominal: {formatNumberBR(sizing?.nominal_ac_current_a ?? 0, 1)} A ·{" "}
-                        {sizing?.dps_specification}
+                      <p className="mt-0.5 text-xs text-[#64748B]">
+                        Corrente nominal:{" "}
+                        <strong className="font-mono text-[#334155]">
+                          {formatNumberBR(sizing?.nominal_ac_current_a ?? 0, 1)} A
+                        </strong>{" "}
+                        · {sizing?.dps_specification}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3 rounded-lg border border-[#E2E8F0] p-3.5">
-                    <Cable className="mt-0.5 h-5 w-5 text-[#0F172A] shrink-0" />
-                    <div>
-                      <p className="text-xs font-semibold text-[#64748B]">Cabeamento CA &amp; CC</p>
-                      <p className="text-sm font-bold text-[#0F172A]">
+                  {/* Linha 4: Cabeamento */}
+                  <div className="flex items-start gap-3 px-5 py-3.5">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#11182B]">
+                      <Cable className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                        Cabeamento CA &amp; CC
+                      </p>
+                      <p className="text-sm font-bold text-[#11182B] leading-snug">
                         {sizing?.ac_cable_specification}
                       </p>
-                      <p className="text-xs text-[#64748B]">
+                      <p className="mt-0.5 text-xs text-[#64748B]">
                         {sizing?.dc_cable_specification} · Queda de tensão CA:{" "}
-                        {formatNumberBR(sizing?.voltage_drop_percent ?? 0, 2)}%
+                        <strong className="font-mono text-[#334155]">
+                          {formatNumberBR(sizing?.voltage_drop_percent ?? 0, 2)}%
+                        </strong>
                       </p>
                     </div>
                   </div>
-
-                  {project.notes && (
-                    <>
-                      <Separator />
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wide text-[#64748B]">
-                          Observações Técnicas
-                        </p>
-                        <p className="mt-1 text-sm text-[#334155] whitespace-pre-line">
-                          {project.notes}
-                        </p>
-                      </div>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-
-              {/* Histórico de 12 meses */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Histórico de Consumo (12 Meses)</CardTitle>
-                  <CardDescription>
-                    Média mensal de {formatNumberBR(project.average_consumption_kwh, 1)} kWh/mês
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="h-32 flex items-end gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 pt-4 pb-3">
-                    {project.consumption_history.map((item, idx) => {
-                      const pct = Math.max((item.kwh / maxMonthKwh) * 100, 6);
-                      return (
-                        <div
-                          key={`${item.month}-${idx}`}
-                          className="flex-1 flex flex-col items-center h-full justify-end"
-                        >
-                          <div
-                            title={`${item.month}: ${item.kwh} kWh`}
-                            className="w-full max-w-[32px] rounded-t-md bg-[#0F172A]"
-                            style={{ height: `${pct}%` }}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                    {project.consumption_history.map((item, idx) => (
-                      <div
-                        key={`cell-${item.month}-${idx}`}
-                        className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-center"
-                      >
-                        <p className="text-[10px] font-bold text-[#64748B]">{item.month}</p>
-                        <p className="font-mono text-xs font-bold text-[#0F172A] tabular-nums">
-                          {item.kwh} kWh
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Anexos Privados + Projeção financeira + Privacidade LGPD */}
-            <div className="lg:col-span-5 space-y-6">
-              {lgpdFeedback && (
-                <div
-                  id="lgpd-feedback-banner"
-                  className={
-                    lgpdFeedback.type === "success"
-                      ? "rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3 text-xs font-semibold text-[#047857]"
-                      : "rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700"
-                  }
-                >
-                  {lgpdFeedback.text}
                 </div>
-              )}
 
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Paperclip className="h-4 w-4 text-[#F59E0B]" />
-                    Fatura &amp; Documentos
-                  </CardTitle>
-                  <CardDescription>
-                    Fatura de energia e anexos vinculados a este projeto.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-2.5">
-                  {project.attachments.length === 0 ? (
-                    <p className="text-sm text-[#64748B]">
-                      {project.anonimizado_lgpd
-                        ? "Os documentos pessoais deste cliente foram removidos conforme solicitação de anonimização."
-                        : "Nenhum anexo vinculado a este projeto."}
+                {project.notes && (
+                  <div className="border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                      Observações Técnicas
                     </p>
-                  ) : (
-                    project.attachments.map((att) => (
-                      <button
-                        key={att.id}
-                        id={`btn-signed-doc-${att.id}`}
-                        type="button"
-                        disabled={openingDocId === att.id}
-                        onClick={() => handleOpenSignedDocument(att.id)}
-                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-left hover:border-[#F59E0B] hover:bg-white transition-all cursor-pointer"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <Badge variant={att.category === "invoice" ? "amber" : "outline"}>
-                              {att.category === "invoice" ? "Fatura" : "Documento"}
-                            </Badge>
-                            <span className="text-xs text-[#64748B]">
-                              {formatFileSize(att.file_size)}
-                            </span>
-                          </div>
-                          <p className="mt-1 truncate text-sm font-semibold text-[#0F172A]">
-                            {att.original_filename}
-                          </p>
-                        </div>
-                        {openingDocId === att.id ? (
-                          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#F59E0B]" />
-                        ) : (
-                          <ExternalLink className="h-4 w-4 shrink-0 text-[#64748B]" />
-                        )}
-                      </button>
-                    ))
-                  )}
-                </CardContent>
-              </Card>
+                    <p className="mt-1 text-xs text-[#334155] leading-relaxed whitespace-pre-line">
+                      {project.notes}
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
-              <Card className="border-[#A7F3D0]">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-[#047857]">
-                    <TrendingUp className="h-4 w-4 text-[#10B981]" />
-                    Resumo Financeiro &amp; Sustentabilidade
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2.5 text-sm">
-                  <div className="flex items-center justify-between py-1">
-                    <span className="text-[#475569]">Investimento estimado (ref.)</span>
-                    <span className="font-mono font-bold text-[#0F172A]">
-                      {formatCurrencyBRL(sizing?.estimated_capex_brl ?? 0)}
-                    </span>
-                  </div>
-                  <Separator />
-                  <div className="flex items-center justify-between py-1">
-                    <span className="text-[#475569]">Economia acumulada (25 anos)</span>
-                    <span className="font-mono font-bold text-[#047857]">
-                      {formatCurrencyBRL(sizing?.estimated_25y_savings_brl ?? 0)}
-                    </span>
-                  </div>
-                  <Separator />
-                  <div className="flex items-center justify-between py-1">
-                    <span className="text-[#475569]">CO₂ evitado por ano</span>
-                    <span className="font-mono font-bold text-[#047857]">
-                      {formatNumberBR(sizing?.co2_avoided_kg_year ?? 0, 0)} kg/ano
-                    </span>
-                  </div>
-                  <div className="pt-2">
-                    <Button
+            {/* 3. Bloco Intermediário Equilibrado: Financeiro + Fatura/Cliente */}
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              {/* Resumo Financeiro & Próximos Passos */}
+              <Card className="border-[#E2E8F0] shadow-xs flex flex-col justify-between">
+                <div>
+                  <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <TrendingUp className="h-4 w-4 text-[#10B981]" />
+                      Viabilidade &amp; Sustentabilidade
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Estimativa preliminar com base na tarifa e irradiação local.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <div className="divide-y divide-[#F1F5F9] px-5 text-sm">
+                      <div className="flex items-center justify-between gap-2 py-3">
+                        <span className="text-xs text-[#475569]">Investimento estimado (ref.)</span>
+                        <span className="font-mono font-bold text-[#11182B] tabular-nums whitespace-nowrap">
+                          {formatCurrencyBRL(sizing?.estimated_capex_brl ?? 0)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 py-3">
+                        <span className="text-xs text-[#475569]">Economia acumulada (25 anos)</span>
+                        <span className="font-mono font-bold text-[#047857] tabular-nums whitespace-nowrap">
+                          {formatCurrencyBRL(sizing?.estimated_25y_savings_brl ?? 0)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 py-3">
+                        <span className="inline-flex items-center gap-1.5 text-xs text-[#475569]">
+                          <Leaf className="h-3.5 w-3.5 text-[#10B981]" />
+                          CO₂ evitado por ano
+                        </span>
+                        <span className="font-mono font-bold text-[#047857] tabular-nums whitespace-nowrap">
+                          {formatNumberBR(sizing?.co2_avoided_kg_year ?? 0, 0)} kg/ano
+                        </span>
+                      </div>
+                    </div>
+                  </CardContent>
+                </div>
+
+                <div className="border-t border-[#F1F5F9] p-4 space-y-2.5 bg-[#F8FAFC]/60">
+                  <Button
+                    type="button"
+                    className="w-full"
+                    onClick={() => setActiveTab("proposta")}
+                  >
+                    <FileText className="h-4 w-4" />
+                    Abrir Gerador de Proposta PDF
+                    <ArrowRight className="h-3.5 w-3.5 ml-auto" />
+                  </Button>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
                       type="button"
-                      className="w-full"
-                      onClick={() => setActiveTab("proposta")}
+                      onClick={() => setActiveTab("art")}
+                      className="rounded-lg border border-[#E2E8F0] bg-white py-1.5 text-[11px] font-semibold text-[#334155] hover:border-[#11182B] hover:text-[#11182B] transition-colors cursor-pointer"
                     >
-                      <FileText className="h-4 w-4" />
-                      Abrir Gerador de Proposta PDF
-                    </Button>
+                      ART/TRT →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("cad")}
+                      className="rounded-lg border border-[#E2E8F0] bg-white py-1.5 text-[11px] font-semibold text-[#334155] hover:border-[#11182B] hover:text-[#11182B] transition-colors cursor-pointer"
+                    >
+                      Diagramas →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("homologacao")}
+                      className="rounded-lg border border-[#E2E8F0] bg-white py-1.5 text-[11px] font-semibold text-[#334155] hover:border-[#11182B] hover:text-[#11182B] transition-colors cursor-pointer"
+                    >
+                      Dossiê →
+                    </button>
                   </div>
-                </CardContent>
+                </div>
               </Card>
 
-              {/* Card enxuto de Contato & Gestão de Dados do Cliente */}
-              {(project.client_phone || project.client_email || project.cliente_id) && (
-                <Card id="card-lgpd-privacy" className="border-[#E2E8F0]">
-                  <CardHeader className="pb-3">
+              {/* Fatura, Anexos & Contato do Cliente */}
+              <Card id="card-lgpd-privacy" className="border-[#E2E8F0] shadow-xs flex flex-col justify-between">
+                <div>
+                  <CardHeader className="pb-3 border-b border-[#F1F5F9]">
                     <div className="flex items-center justify-between gap-2">
-                      <CardTitle className="flex items-center gap-2 text-sm">
-                        <ShieldCheck className="h-4 w-4 text-[#10B981]" />
-                        Contato &amp; Gestão de Dados
-                      </CardTitle>
+                      <div>
+                        <CardTitle className="flex items-center gap-2 text-base">
+                          <Paperclip className="h-4 w-4 text-[#F5A114]" />
+                          Fatura, Anexos &amp; Contato
+                        </CardTitle>
+                        <CardDescription className="text-xs">
+                          Documentos vinculados e dados do titular da UC.
+                        </CardDescription>
+                      </div>
                       {project.anonimizado_lgpd && (
                         <Badge variant="amber" className="text-[10px]">
                           Anonimizado
@@ -701,94 +783,213 @@ function ProjectDetailContent() {
                       )}
                     </div>
                   </CardHeader>
-                  <CardContent className="space-y-3">
+
+                  <CardContent className="p-4 space-y-3.5">
+                    {/* Anexos */}
+                    <div className="space-y-2">
+                      {project.attachments.length === 0 ? (
+                        <p className="rounded-lg bg-[#F8FAFC] px-3 py-2.5 text-xs text-[#64748B]">
+                          {project.anonimizado_lgpd
+                            ? "Documentos pessoais removidos conforme solicitação de anonimização."
+                            : "Nenhum anexo vinculado a este projeto."}
+                        </p>
+                      ) : (
+                        project.attachments.map((att) => (
+                          <button
+                            key={att.id}
+                            id={`btn-signed-doc-${att.id}`}
+                            type="button"
+                            disabled={openingDocId === att.id}
+                            onClick={() => handleOpenSignedDocument(att.id)}
+                            className="flex w-full items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-left hover:border-[#F5A114] hover:bg-white transition-all cursor-pointer"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <Badge variant={att.category === "invoice" ? "amber" : "outline"} className="text-[10px]">
+                                  {att.category === "invoice" ? "Fatura" : "Documento"}
+                                </Badge>
+                                <span className="font-mono text-[11px] text-[#64748B]">
+                                  {formatFileSize(att.file_size)}
+                                </span>
+                              </div>
+                              <p className="mt-1 truncate text-xs font-bold text-[#11182B]">
+                                {att.original_filename}
+                              </p>
+                            </div>
+                            {openingDocId === att.id ? (
+                              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#F5A114]" />
+                            ) : (
+                              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#64748B]" />
+                            )}
+                          </button>
+                        ))
+                      )}
+                    </div>
+
+                    {/* Contato do cliente */}
                     {(project.client_phone || project.client_email) && (
-                      <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-xs space-y-1">
+                      <div className="space-y-1.5 pt-1 border-t border-[#F1F5F9] text-xs text-[#334155]">
                         {project.client_phone && (
-                          <p className="text-[#334155]">
-                            <strong className="text-[#0F172A]">Telefone:</strong> {project.client_phone}
+                          <p className="flex items-center gap-2">
+                            <Phone className="h-3.5 w-3.5 text-[#94A3B8] shrink-0" />
+                            <span>{project.client_phone}</span>
                           </p>
                         )}
                         {project.client_email && (
-                          <p className="text-[#334155]">
-                            <strong className="text-[#0F172A]">E-mail:</strong> {project.client_email}
+                          <p className="flex items-center gap-2 truncate">
+                            <Mail className="h-3.5 w-3.5 text-[#94A3B8] shrink-0" />
+                            <span className="truncate">{project.client_email}</span>
                           </p>
                         )}
                       </div>
                     )}
+                  </CardContent>
+                </div>
 
-                    {project.cliente_id && !project.anonimizado_lgpd && (
-                      !confirmAnonymize ? (
+                {/* Rodapé discreto de gestão de dados */}
+                <div className="border-t border-[#F1F5F9] bg-[#F8FAFC]/60 px-4 py-3 space-y-2.5">
+                  {project.cliente_id && !project.anonimizado_lgpd && confirmAnonymize ? (
+                    <div
+                      id="lgpd-confirm-box"
+                      className="rounded-lg border border-red-300 bg-red-50 p-3 space-y-2.5"
+                    >
+                      <div className="flex items-start gap-2 text-xs text-red-800">
+                        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                        <span>
+                          <strong>Ação irreversível:</strong> removerá permanentemente os anexos e
+                          dados pessoais deste cliente, mantendo apenas os parâmetros técnicos.
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
                         <Button
-                          id="btn-anonymize-lgpd"
+                          id="btn-cancel-anonymize-lgpd"
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="w-full border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
-                          onClick={() => setConfirmAnonymize(true)}
+                          className="flex-1 h-8 text-xs"
+                          onClick={() => setConfirmAnonymize(false)}
+                          disabled={anonymizing}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Anonimizar Dados do Cliente
+                          Cancelar
                         </Button>
-                      ) : (
-                        <div
-                          id="lgpd-confirm-box"
-                          className="rounded-xl border border-red-300 bg-red-50 p-3 space-y-2.5"
+                        <Button
+                          id="btn-confirm-anonymize-lgpd"
+                          type="button"
+                          size="sm"
+                          className="flex-1 h-8 text-xs bg-red-600 text-white hover:bg-red-700"
+                          onClick={handleAnonymizeClient}
+                          disabled={anonymizing}
                         >
-                          <div className="flex items-start gap-2 text-xs text-red-800">
-                            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-                            <span>
-                              <strong>Ação irreversível:</strong> excluirá permanentemente os anexos
-                              e dados pessoais deste cliente, mantendo apenas os parâmetros técnicos
-                              do sistema (kWp, concessionária e data).
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <Button
-                              id="btn-cancel-anonymize-lgpd"
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="flex-1"
-                              onClick={() => setConfirmAnonymize(false)}
-                              disabled={anonymizing}
-                            >
-                              Cancelar
-                            </Button>
-                            <Button
-                              id="btn-confirm-anonymize-lgpd"
-                              type="button"
-                              size="sm"
-                              className="flex-1 bg-red-600 text-white hover:bg-red-700"
-                              onClick={handleAnonymizeClient}
-                              disabled={anonymizing}
-                            >
-                              {anonymizing ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Trash2 className="h-3.5 w-3.5" />
-                              )}
-                              Confirmar
-                            </Button>
-                          </div>
-                        </div>
-                      )
-                    )}
-
-                    <div className="pt-0.5 text-right">
+                          {anonymizing ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3.5 w-3.5" />
+                          )}
+                          Confirmar
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                       <Link
                         href="/politica-de-dados"
-                        className="text-[11px] font-semibold text-[#64748B] hover:text-[#0F172A] underline underline-offset-2"
+                        className="font-semibold text-[#64748B] hover:text-[#11182B] underline underline-offset-2"
                       >
-                        Consultar Política de Dados e Conformidade →
+                        Política de Dados
                       </Link>
+                      {project.cliente_id && !project.anonimizado_lgpd && (
+                        <button
+                          id="btn-anonymize-lgpd"
+                          type="button"
+                          onClick={() => setConfirmAnonymize(true)}
+                          className="inline-flex items-center gap-1 font-semibold text-red-600 hover:text-red-700 cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          Anonimizar dados do cliente
+                        </button>
+                      )}
                     </div>
-                  </CardContent>
-                </Card>
-              )}
+                  )}
+                </div>
+              </Card>
             </div>
-          </div>
-        </TabsContent>
+
+            {/* 4. Histórico de Consumo 12 Meses (Gráfico limpo com linha média e valores integrados) */}
+            <Card className="border-[#E2E8F0] shadow-xs">
+              <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <BarChart3 className="h-4 w-4 text-[#F5A114]" />
+                      Histórico de Consumo (12 Meses)
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Média mensal de{" "}
+                      <strong className="font-mono text-[#11182B]">
+                        {formatNumberBR(project.average_consumption_kwh, 1)} kWh/mês
+                      </strong>
+                    </CardDescription>
+                  </div>
+                  <Badge variant="outline" className="font-mono text-xs bg-[#F8FAFC]">
+                    Total anual: {formatNumberBR(annualConsumptionKwh, 0)} kWh
+                  </Badge>
+                </div>
+              </CardHeader>
+
+              <CardContent className="p-5 space-y-4">
+                <div className="relative h-36 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 pt-6 pb-3">
+                  {/* Linha tracejada de referência da média mensal */}
+                  <div
+                    className="pointer-events-none absolute inset-x-4 border-t border-dashed border-[#F5A114]/80 z-10 flex justify-end"
+                    style={{ bottom: `calc(${avgLinePct}% * 0.78 + 12px)` }}
+                  >
+                    <span className="-mt-4 rounded bg-[#FFFBEB] border border-[#FDE68A] px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[#92400E]">
+                      Média {formatNumberBR(project.average_consumption_kwh, 0)} kWh
+                    </span>
+                  </div>
+
+                  <div className="relative z-0 h-full flex items-end gap-2">
+                    {project.consumption_history.map((item, idx) => {
+                      const pct = Math.max((item.kwh / maxMonthKwh) * 100, 6);
+                      const isPeak = item.kwh >= maxMonthKwh;
+                      return (
+                        <div
+                          key={`${item.month}-${idx}`}
+                          className="flex-1 flex flex-col items-center h-full justify-end group"
+                        >
+                          <div
+                            title={`${item.month}: ${item.kwh} kWh`}
+                            className={cn(
+                              "w-full max-w-[30px] rounded-t-md transition-all",
+                              isPeak
+                                ? "bg-[#F5A114]"
+                                : "bg-[#11182B] group-hover:bg-[#1E293B]",
+                            )}
+                            style={{ height: `${pct}%` }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Tabela limpa de meses sem caixas aninhadas */}
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-x-2 gap-y-2 rounded-xl border border-[#E2E8F0] bg-white p-3">
+                  {project.consumption_history.map((item, idx) => (
+                    <div
+                      key={`cell-${item.month}-${idx}`}
+                      className="rounded-lg bg-[#F8FAFC] px-2 py-1.5 text-center"
+                    >
+                      <p className="text-[10px] font-bold uppercase text-[#64748B]">{item.month}</p>
+                      <p className="font-mono text-xs font-bold text-[#11182B] tabular-nums">
+                        {item.kwh} kWh
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
 
         <TabsContent value="dimensionamento">
           <CompleteSizingTab
@@ -823,34 +1024,37 @@ function ProjectDetailContent() {
           />
         </TabsContent>
 
-            <TabsContent value="homologacao">
-              <HomologationDossierTab
-                key={`${project.id}-${project.utility_company}-${project.updated_at}`}
-                project={project}
-                onConfigUpdated={() => setChecklistRefreshSignal((n) => n + 1)}
-              />
-            </TabsContent>
-          </Tabs>
-        </div>
-
-        {/* Checklist Lateral de Entregas da Concessionária Selecionada */}
-        {showDeliverySidebar && (
-          <aside className="xl:col-span-4 2xl:col-span-3 min-w-0">
-            <UtilityDeliveryChecklistSidebar
-              projectId={project.id}
-              utilityCompany={project.utility_company}
-              refreshSignal={checklistRefreshSignal}
-              onNavigateTab={(tab) => setActiveTab(tab)}
+          <TabsContent value="homologacao">
+            <HomologationDossierTab
+              key={`${project.id}-${project.utility_company}-${project.updated_at}`}
+              project={project}
+              onConfigUpdated={() => setChecklistRefreshSignal((n) => n + 1)}
             />
-          </aside>
-        )}
+          </TabsContent>
+        </Tabs>
       </div>
+
+      {/* Coluna Recolhível Fixa à Direita (Desktop xl+) + Gaveta Lateral (Mobile/Tablet) */}
+      <UtilityDeliveryChecklistSidebar
+        projectId={project.id}
+        utilityCompany={project.utility_company}
+        refreshSignal={checklistRefreshSignal}
+        isOpen={showDeliverySidebar}
+        onToggleOpen={() => setShowDeliverySidebar((v) => !v)}
+        mobileOpen={mobileChecklistOpen}
+        onCloseMobile={() => setMobileChecklistOpen(false)}
+        onSummaryChange={setChecklistSummary}
+        onNavigateTab={(tab) => {
+          setActiveTab(tab);
+          setMobileChecklistOpen(false);
+        }}
+      />
 
       <DatasheetPreviewModal
         target={datasheetPreview}
         onClose={() => setDatasheetPreview(null)}
       />
-    </div>
+    </>
   );
 }
 

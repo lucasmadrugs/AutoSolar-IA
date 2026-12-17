@@ -81,6 +81,7 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
   const [copyFormat, setCopyFormat] = useState<"text" | "json">("text");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showStructuredPreview, setShowStructuredPreview] = useState(false);
+  const [activeSection, setActiveSection] = useState<"form" | "signature">("form");
 
   const initializedRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -271,14 +272,14 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
       : draft.structured_text;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Alerta se Perfil Técnico estiver incompleto */}
       {!draft.responsible.profile_complete && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3.5">
           <div className="flex items-start gap-2.5 text-xs sm:text-sm text-[#92400E]">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#D97706]" />
             <div>
-              <p className="font-bold text-[#0F172A]">
+              <p className="font-bold text-[#11182B]">
                 Perfil Técnico incompleto — dados do Responsável Técnico pendentes
               </p>
               <p className="text-xs text-[#64748B]">
@@ -296,7 +297,7 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
         <div
           id="art-feedback-banner"
           className={cn(
-            "flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium",
+            "flex items-center gap-2.5 rounded-xl border px-4 py-3 text-xs sm:text-sm font-medium",
             feedback.type === "success"
               ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
               : "border-red-200 bg-red-50 text-red-700",
@@ -311,38 +312,41 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
         </div>
       )}
 
-      {/* Barra Principal de Ações da ART */}
-      <Card className="border-[#CBD5E1]">
-        <CardHeader className="pb-4">
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F172A] text-[#F59E0B]">
+      {/* 1. Cabeçalho Executivo + Quantificação Técnica */}
+      <Card className="border-[#E2E8F0] shadow-xs">
+        <CardContent className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#11182B] text-[#F5A114]">
                 <FileSignature className="h-5 w-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <CardTitle>Gerador Automático de {draft.document_type}</CardTitle>
-                  <Badge variant="navy" className="font-mono">
+                  <h2 className="font-display text-base sm:text-lg font-extrabold text-[#11182B]">
+                    Espelho {draft.document_type} Automático
+                  </h2>
+                  <Badge variant="navy" className="font-mono text-[10px]">
                     {draft.council_name}
                   </Badge>
                   {syncing && (
-                    <Badge variant="amber">
+                    <Badge variant="amber" className="text-[10px]">
                       <Loader2 className="h-3 w-3 animate-spin" />
                       Atualizando...
                     </Badge>
                   )}
                 </div>
-                <CardDescription>
-                  Espelho normativo autopreenchido com dados do Perfil Técnico e do Projeto — pronto para conferência, assinatura e cópia rápida para o portal {draft.council_name}.
-                </CardDescription>
+                <p className="text-xs text-[#64748B]">
+                  Autopreenchido com Perfil Técnico e Projeto — pronto para cópia rápida no portal {draft.council_name} e PDF.
+                </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Button
                 id="btn-copy-art-structured"
                 type="button"
-                variant="navy"
+                variant="outline"
+                size="sm"
                 onClick={() =>
                   copyToClipboard(
                     structuredPayloadText,
@@ -355,13 +359,13 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
               >
                 {copiedKey === "structured" ? (
                   <>
-                    <Check className="h-4 w-4 text-[#10B981]" />
+                    <Check className="h-3.5 w-3.5 text-[#10B981]" />
                     Copiado!
                   </>
                 ) : (
                   <>
-                    <ClipboardCopy className="h-4 w-4 text-[#F59E0B]" />
-                    Copiar Dados Estruturados
+                    <ClipboardCopy className="h-3.5 w-3.5 text-[#F5A114]" />
+                    Copiar p/ Portal
                   </>
                 )}
               </Button>
@@ -370,91 +374,46 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
                 id="btn-save-art-config"
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={saving || downloading}
                 onClick={handleSaveConfig}
               >
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                Salvar Rascunho
+                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                Salvar
               </Button>
 
               <Button
                 id="btn-download-art-pdf"
                 type="button"
-                size="lg"
+                size="sm"
                 disabled={downloading}
                 onClick={handleDownloadPdf}
+                className="font-bold"
               >
                 {downloading ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Gerando Espelho PDF...
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Gerando PDF...
                   </>
                 ) : (
                   <>
-                    <Download className="h-4 w-4" />
-                    Baixar Espelho {draft.document_type} (PDF)
+                    <Download className="h-3.5 w-3.5" />
+                    Baixar {draft.document_type} PDF
                   </>
                 )}
               </Button>
             </div>
           </div>
-        </CardHeader>
 
-        <CardContent className="space-y-5">
-          {/* Seleção 1-Clique de Tipo de Serviço Pré-Moldado */}
-          <div className="space-y-2">
-            <Label>1. Configuração Técnica Pré-Moldada (Seleção em 1 Clique)</Label>
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-              {draft.available_presets.map((preset) => {
-                const selected = servicePreset === preset.key;
-                return (
-                  <button
-                    key={preset.key}
-                    id={`btn-art-preset-${preset.key}`}
-                    type="button"
-                    onClick={() => handleSelectPreset(preset.key)}
-                    className={cn(
-                      "rounded-xl border p-3.5 text-left transition-all cursor-pointer",
-                      selected
-                        ? "border-[#0F172A] bg-[#0F172A] text-white shadow-xs"
-                        : "border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A] hover:border-[#F59E0B] hover:bg-white",
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold uppercase tracking-wide">
-                        {preset.short_label}
-                      </span>
-                      {selected && (
-                        <span className="rounded bg-[#F59E0B] px-1.5 py-0.5 text-[10px] font-extrabold text-[#0F172A]">
-                          ATIVO
-                        </span>
-                      )}
-                    </div>
-                    <p
-                      className={cn(
-                        "mt-1 text-xs leading-snug",
-                        selected ? "text-slate-300" : "text-[#64748B]",
-                      )}
-                    >
-                      {preset.full_title}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <Separator />
-
-          {/* Quantificação Técnica Automática */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {/* 4 KPIs de Quantificação Técnica */}
+          <div className="grid grid-cols-2 gap-3 2xl:grid-cols-4">
             <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB]/60 p-3.5">
-              <span className="text-[10px] font-bold uppercase tracking-wide text-[#92400E]">
-                Potência Instalada (CC)
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#92400E]">
+                Potência CC
               </span>
               <p
                 id="art-quant-kwp"
-                className="mt-1 font-mono text-xl font-extrabold text-[#0F172A]"
+                className="mt-1 font-mono text-lg font-extrabold text-[#11182B]"
               >
                 {formatNumberBR(draft.quantification.system_power_kwp, 2)} kWp
               </p>
@@ -464,12 +423,12 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
             </div>
 
             <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB]/60 p-3.5">
-              <span className="text-[10px] font-bold uppercase tracking-wide text-[#92400E]">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#92400E]">
                 Potência Inversor (CA)
               </span>
               <p
                 id="art-quant-kw"
-                className="mt-1 font-mono text-xl font-extrabold text-[#0F172A]"
+                className="mt-1 font-mono text-lg font-extrabold text-[#11182B]"
               >
                 {formatNumberBR(draft.quantification.inverter_power_kw, 2)} kW
               </p>
@@ -479,12 +438,12 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
             </div>
 
             <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
-              <span className="text-[10px] font-bold uppercase tracking-wide text-[#64748B]">
-                Tensão &amp; Padrão de Entrada
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                Tensão &amp; Padrão
               </span>
               <p
                 id="art-quant-voltage"
-                className="mt-1 font-mono text-base font-extrabold text-[#0F172A]"
+                className="mt-1 font-mono text-sm sm:text-base font-extrabold text-[#11182B]"
               >
                 {voltageLevel} · {draft.quantification.connection_type}
               </p>
@@ -494,7 +453,7 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
             </div>
 
             <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5]/60 p-3.5">
-              <span className="text-[10px] font-bold uppercase tracking-wide text-[#047857]">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#047857]">
                 Valor do Contrato
               </span>
               <p
@@ -503,390 +462,508 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
               >
                 {formatCurrencyBRL(draft.contract_value_brl)}
               </p>
-              <p className="text-[11px] text-[#065F46]">Integrado à Proposta Comercial</p>
+              <p className="text-[11px] text-[#065F46]">Sincronizado c/ Proposta</p>
             </div>
-          </div>
-
-          {/* Campos Editáveis Oficiais */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="art-doc-type">Documento / Conselho</Label>
-              <Select
-                id="art-doc-type"
-                value={docType}
-                onChange={(e) => {
-                  const next = e.target.value as ArtDocumentType;
-                  setDocType(next);
-                  if (next === "TRT" && councilName.startsWith("CREA")) {
-                    setCouncilName("CFT / CRT");
-                  } else if (next === "ART" && councilName.startsWith("CFT")) {
-                    setCouncilName(`CREA-${draft.client_site.detected_state}`);
-                  }
-                }}
-              >
-                <option value="ART">ART — CREA (Engenharia)</option>
-                <option value="TRT">TRT — CFT (Técnico Industrial)</option>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="art-council-name">Conselho Regional</Label>
-              <Input
-                id="art-council-name"
-                placeholder="Ex: CREA-SP"
-                className="font-mono"
-                value={councilName}
-                onChange={(e) => setCouncilName(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="art-protocol-number">Nº Protocolo / Rascunho CREA/CFT</Label>
-              <Input
-                id="art-protocol-number"
-                placeholder="Ex: 28027230261234567"
-                className="font-mono"
-                value={protocolNumber}
-                onChange={(e) => setProtocolNumber(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="art-contract-value">Valor do Contrato (R$)</Label>
-              <Input
-                id="art-contract-value"
-                type="number"
-                step="100"
-                min="0"
-                className="font-mono font-semibold"
-                value={contractValue}
-                onChange={(e) => setContractValue(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="art-voltage-level">Tensão de Atendimento</Label>
-              <Select
-                id="art-voltage-level"
-                value={voltageLevel}
-                onChange={(e) => {
-                  setVoltageLevel(e.target.value as ArtVoltageOption);
-                  setObsEditedManually(false);
-                }}
-              >
-                <option value="127V/220V">127V / 220V (Baixa Tensão)</option>
-                <option value="220V/380V">220V / 380V (Baixa Tensão)</option>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="art-start-date">Data de Início</Label>
-              <Input
-                id="art-start-date"
-                type="date"
-                className="font-mono"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="art-end-date">Previsão de Término</Label>
-              <Input
-                id="art-end-date"
-                type="date"
-                className="font-mono"
-                value={expectedEndDate}
-                onChange={(e) => setExpectedEndDate(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Coordenadas (Lat / Long)</Label>
-              <div className="grid grid-cols-2 gap-1.5">
-                <Input
-                  id="art-latitude"
-                  placeholder="Latitude"
-                  className="font-mono text-xs px-2"
-                  value={latitude}
-                  onChange={(e) => setLatitude(e.target.value)}
-                />
-                <Input
-                  id="art-longitude"
-                  placeholder="Longitude"
-                  className="font-mono text-xs px-2"
-                  value={longitude}
-                  onChange={(e) => setLongitude(e.target.value)}
-                />
-              </div>
-              <p className="text-[10px] text-[#64748B]">
-                {draft.client_site.coordinates_source === "manual"
-                  ? "Coordenadas personalizadas"
-                  : `Ref. automática: ${draft.client_site.detected_location}`}
-              </p>
-            </div>
-          </div>
-
-          {/* Observações Normativas Editáveis + cópia rápida */}
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label htmlFor="art-observations">
-                Observações / Descrição Complementar das Atividades Técnicas
-              </Label>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-7 text-xs"
-                onClick={() => copyToClipboard(observations, "obs", "Texto de observações da ART")}
-              >
-                {copiedKey === "obs" ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-[#10B981]" />
-                    Observações copiadas
-                  </>
-                ) : (
-                  <>
-                    <ClipboardCopy className="h-3.5 w-3.5" />
-                    Copiar somente observações
-                  </>
-                )}
-              </Button>
-            </div>
-            <Textarea
-              id="art-observations"
-              className="min-h-[96px] text-xs leading-relaxed"
-              value={observations}
-              onChange={(e) => {
-                setObsEditedManually(true);
-                setObservations(e.target.value);
-              }}
-            />
           </div>
         </CardContent>
       </Card>
 
-      {/* Grid Inferior: Assinatura (Digitalizada vs Gov.br/ICP-Brasil) + Dados Autopreenchidos */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        {/* Opção de Assinatura no PDF */}
-        <Card className="xl:col-span-7">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <PenTool className="h-4 w-4 text-[#F59E0B]" />
-              Modo de Assinatura no Espelho PDF
-            </CardTitle>
-            <CardDescription>
-              Escolha entre embutir automaticamente a assinatura digitalizada do Perfil Técnico ou preparar áreas formais para assinatura digital Gov.br / ICP-Brasil.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {/* Opção A: Assinatura Digitalizada */}
-              <button
-                id="btn-sig-mode-digitalized"
-                type="button"
-                onClick={() => setSignatureMode("digitalized")}
-                className={cn(
-                  "rounded-xl border p-4 text-left transition-all cursor-pointer flex flex-col justify-between gap-3",
-                  signatureMode === "digitalized"
-                    ? "border-[#10B981] bg-[#ECFDF5]/70 ring-2 ring-[#10B981]/20"
-                    : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1]",
-                )}
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold uppercase tracking-wide text-[#0F172A]">
-                      A · Assinatura Digitalizada
-                    </span>
-                    {signatureMode === "digitalized" && <Badge variant="emerald">Selecionado</Badge>}
-                  </div>
-                  <p className="text-xs text-[#475569]">
-                    Insere automaticamente o PNG transparente salvo em Meu Perfil Técnico acima do carimbo do RT.
-                  </p>
-                </div>
+      {/* 2. Navegação em 2 Etapas Claras */}
+      <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F1F5F9] p-1">
+        <button
+          id="subtab-art-form"
+          type="button"
+          onClick={() => setActiveSection("form")}
+          className={cn(
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer",
+            activeSection === "form"
+              ? "bg-[#11182B] text-white shadow-xs"
+              : "text-[#475569] hover:text-[#11182B]",
+          )}
+        >
+          <FileSignature className={cn("h-3.5 w-3.5", activeSection === "form" && "text-[#F5A114]")} />
+          1. Escopo &amp; Dados Oficiais
+        </button>
+        <button
+          id="subtab-art-signature"
+          type="button"
+          onClick={() => setActiveSection("signature")}
+          className={cn(
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer",
+            activeSection === "signature"
+              ? "bg-[#11182B] text-white shadow-xs"
+              : "text-[#475569] hover:text-[#11182B]",
+          )}
+        >
+          <PenTool className={cn("h-3.5 w-3.5", activeSection === "signature" && "text-[#F5A114]")} />
+          2. Assinatura, Conferência &amp; Portal
+        </button>
+      </div>
 
-                <div className="rounded-lg border border-[#E2E8F0] bg-white p-2.5 h-16 flex items-center justify-center transparency-checkerboard">
-                  {resolvedSignature ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={resolvedSignature}
-                      alt="Assinatura digitalizada do RT"
-                      className="max-h-12 max-w-full object-contain"
+      {/* ==================== ETAPA 1: ESCOPO & DADOS OFICIAIS ==================== */}
+      {activeSection === "form" && (
+        <div className="space-y-5">
+          {/* Seleção 1-Clique de Tipo de Serviço */}
+          <Card className="border-[#E2E8F0] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+              <CardTitle className="text-base">Escopo Técnico Pré-Moldado (1 Clique)</CardTitle>
+              <CardDescription className="text-xs">
+                Preenche automaticamente as atividades e observações normativas para o conselho.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4 sm:p-5">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {draft.available_presets.map((preset) => {
+                  const selected = servicePreset === preset.key;
+                  return (
+                    <button
+                      key={preset.key}
+                      id={`btn-art-preset-${preset.key}`}
+                      type="button"
+                      onClick={() => handleSelectPreset(preset.key)}
+                      className={cn(
+                        "rounded-xl border p-3.5 text-left transition-all cursor-pointer",
+                        selected
+                          ? "border-[#11182B] bg-[#11182B] text-white shadow-xs"
+                          : "border-[#E2E8F0] bg-[#F8FAFC] text-[#11182B] hover:border-[#F5A114] hover:bg-white",
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-extrabold uppercase tracking-wide">
+                          {preset.short_label}
+                        </span>
+                        {selected && (
+                          <span className="rounded bg-[#F5A114] px-1.5 py-0.5 text-[10px] font-extrabold text-[#11182B]">
+                            ATIVO
+                          </span>
+                        )}
+                      </div>
+                      <p
+                        className={cn(
+                          "mt-1 text-xs leading-snug",
+                          selected ? "text-slate-300" : "text-[#64748B]",
+                        )}
+                      >
+                        {preset.full_title}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Dados Oficiais organizados em 2 blocos limpos */}
+          <Card className="border-[#E2E8F0] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+              <CardTitle className="text-base">Dados Oficiais da {draft.document_type}</CardTitle>
+              <CardDescription className="text-xs">
+                Campos sincronizados com o espelho PDF e com a exportação para o portal {draft.council_name}.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-5 space-y-5">
+              {/* Grupo A: Conselho & Contrato */}
+              <div className="space-y-3">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  Conselho &amp; Contrato
+                </p>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="art-doc-type">Documento / Conselho</Label>
+                    <Select
+                      id="art-doc-type"
+                      value={docType}
+                      onChange={(e) => {
+                        const next = e.target.value as ArtDocumentType;
+                        setDocType(next);
+                        if (next === "TRT" && councilName.startsWith("CREA")) {
+                          setCouncilName("CFT / CRT");
+                        } else if (next === "ART" && councilName.startsWith("CFT")) {
+                          setCouncilName(`CREA-${draft.client_site.detected_state}`);
+                        }
+                      }}
+                    >
+                      <option value="ART">ART — CREA (Engenharia)</option>
+                      <option value="TRT">TRT — CFT (Técnico Industrial)</option>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="art-council-name">Conselho Regional</Label>
+                    <Input
+                      id="art-council-name"
+                      placeholder="Ex: CREA-SP"
+                      className="font-mono"
+                      value={councilName}
+                      onChange={(e) => setCouncilName(e.target.value)}
                     />
-                  ) : (
-                    <span className="text-[11px] italic text-[#94A3B8]">
-                      Nenhuma assinatura PNG cadastrada
-                    </span>
-                  )}
-                </div>
-              </button>
-
-              {/* Opção B: Gov.br / ICP-Brasil */}
-              <button
-                id="btn-sig-mode-icp"
-                type="button"
-                onClick={() => setSignatureMode("icp_brasil")}
-                className={cn(
-                  "rounded-xl border p-4 text-left transition-all cursor-pointer flex flex-col justify-between gap-3",
-                  signatureMode === "icp_brasil"
-                    ? "border-[#0F172A] bg-[#F8FAFC] ring-2 ring-[#0F172A]/15"
-                    : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1]",
-                )}
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold uppercase tracking-wide text-[#0F172A]">
-                      B · Gov.br / ICP-Brasil
-                    </span>
-                    {signatureMode === "icp_brasil" && <Badge variant="navy">Selecionado</Badge>}
                   </div>
-                  <p className="text-xs text-[#475569]">
-                    Gera quadros reservados com hash de integridade para assinatura eletrônica qualificada (Gov.br ou e-CPF).
-                  </p>
-                </div>
 
-                <div className="rounded-lg border border-dashed border-blue-400 bg-blue-50/50 p-2.5 h-16 flex flex-col items-center justify-center text-center">
-                  <ShieldCheck className="h-4 w-4 text-blue-700" />
-                  <span className="mt-1 text-[10px] font-bold text-blue-800">
-                    Área Reservada ICP-Brasil / Gov.br
-                  </span>
-                </div>
-              </button>
-            </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="art-protocol-number">Nº Protocolo / Rascunho CREA/CFT</Label>
+                    <Input
+                      id="art-protocol-number"
+                      placeholder="Ex: 28027230261234567"
+                      className="font-mono"
+                      value={protocolNumber}
+                      onChange={(e) => setProtocolNumber(e.target.value)}
+                    />
+                  </div>
 
-            {/* Painel retrátil de visualização da Cópia Estruturada (Texto / JSON) */}
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Code2 className="h-4 w-4 text-[#0F172A]" />
-                  <span className="text-xs font-bold uppercase tracking-wide text-[#0F172A]">
-                    Exportação Estruturada para Portal {draft.council_name}
-                  </span>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="art-contract-value">Valor do Contrato (R$)</Label>
+                    <Input
+                      id="art-contract-value"
+                      type="number"
+                      step="100"
+                      min="0"
+                      className="font-mono font-semibold"
+                      value={contractValue}
+                      onChange={(e) => setContractValue(e.target.value)}
+                    />
+                  </div>
                 </div>
+              </div>
 
-                <div className="flex items-center gap-1.5">
-                  <button
-                    id="btn-art-format-text"
-                    type="button"
-                    onClick={() => setCopyFormat("text")}
-                    className={cn(
-                      "rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
-                      copyFormat === "text"
-                        ? "bg-[#0F172A] text-white"
-                        : "bg-white border border-[#E2E8F0] text-[#475569]",
-                    )}
-                  >
-                    Texto Limpo
-                  </button>
-                  <button
-                    id="btn-art-format-json"
-                    type="button"
-                    onClick={() => setCopyFormat("json")}
-                    className={cn(
-                      "rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
-                      copyFormat === "json"
-                        ? "bg-[#0F172A] text-white"
-                        : "bg-white border border-[#E2E8F0] text-[#475569]",
-                    )}
-                  >
-                    JSON
-                  </button>
+              <Separator />
+
+              {/* Grupo B: Obra, Tensão & Cronograma */}
+              <div className="space-y-3">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  Obra, Tensão &amp; Cronograma
+                </p>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="art-voltage-level">Tensão de Atendimento</Label>
+                    <Select
+                      id="art-voltage-level"
+                      value={voltageLevel}
+                      onChange={(e) => {
+                        setVoltageLevel(e.target.value as ArtVoltageOption);
+                        setObsEditedManually(false);
+                      }}
+                    >
+                      <option value="127V/220V">127V / 220V (Baixa Tensão)</option>
+                      <option value="220V/380V">220V / 380V (Baixa Tensão)</option>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label>Coordenadas (Lat / Long)</Label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Input
+                        id="art-latitude"
+                        placeholder="Latitude"
+                        className="font-mono text-xs px-2.5"
+                        value={latitude}
+                        onChange={(e) => setLatitude(e.target.value)}
+                      />
+                      <Input
+                        id="art-longitude"
+                        placeholder="Longitude"
+                        className="font-mono text-xs px-2.5"
+                        value={longitude}
+                        onChange={(e) => setLongitude(e.target.value)}
+                      />
+                    </div>
+                    <p className="text-[10px] text-[#64748B]">
+                      {draft.client_site.coordinates_source === "manual"
+                        ? "Coordenadas personalizadas"
+                        : `Ref. automática: ${draft.client_site.detected_location}`}
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="art-start-date">Data de Início</Label>
+                    <Input
+                      id="art-start-date"
+                      type="date"
+                      className="font-mono"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="art-end-date">Previsão de Término</Label>
+                    <Input
+                      id="art-end-date"
+                      type="date"
+                      className="font-mono"
+                      value={expectedEndDate}
+                      onChange={(e) => setExpectedEndDate(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <Separator />
+
+              {/* Observações Normativas */}
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label htmlFor="art-observations">
+                    Observações / Descrição Complementar das Atividades Técnicas
+                  </Label>
                   <Button
-                    id="btn-toggle-structured-preview"
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
-                    onClick={() => setShowStructuredPreview((v) => !v)}
+                    className="h-7 text-xs"
+                    onClick={() => copyToClipboard(observations, "obs", "Texto de observações da ART")}
                   >
-                    {showStructuredPreview ? "Ocultar prévia" : "Visualizar"}
+                    {copiedKey === "obs" ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                        Observações copiadas
+                      </>
+                    ) : (
+                      <>
+                        <ClipboardCopy className="h-3.5 w-3.5" />
+                        Copiar somente observações
+                      </>
+                    )}
                   </Button>
                 </div>
+                <Textarea
+                  id="art-observations"
+                  className="min-h-[100px] text-xs leading-relaxed"
+                  value={observations}
+                  onChange={(e) => {
+                    setObsEditedManually(true);
+                    setObservations(e.target.value);
+                  }}
+                />
               </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
-              {showStructuredPreview && (
-                <pre
-                  id="art-structured-preview"
-                  className="max-h-72 overflow-auto rounded-lg border border-[#CBD5E1] bg-[#0F172A] p-3.5 font-mono text-[11px] leading-relaxed text-slate-100 whitespace-pre-wrap"
+      {/* ==================== ETAPA 2: ASSINATURA, CONFERÊNCIA & PORTAL ==================== */}
+      {activeSection === "signature" && (
+        <div className="space-y-5">
+          {/* Modo de Assinatura */}
+          <Card className="border-[#E2E8F0] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <PenTool className="h-4 w-4 text-[#F5A114]" />
+                Modo de Assinatura no Espelho PDF
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Embuta a assinatura PNG salva no Perfil Técnico ou reserve área qualificada Gov.br / ICP-Brasil.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-5 space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <button
+                  id="btn-sig-mode-digitalized"
+                  type="button"
+                  onClick={() => setSignatureMode("digitalized")}
+                  className={cn(
+                    "rounded-xl border p-4 text-left transition-all cursor-pointer flex flex-col justify-between gap-3",
+                    signatureMode === "digitalized"
+                      ? "border-[#10B981] bg-[#ECFDF5]/65 ring-2 ring-[#10B981]/20"
+                      : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1]",
+                  )}
                 >
-                  {structuredPayloadText}
-                </pre>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-extrabold uppercase tracking-wide text-[#11182B]">
+                        A · Assinatura Digitalizada
+                      </span>
+                      {signatureMode === "digitalized" && <Badge variant="emerald">Ativo</Badge>}
+                    </div>
+                    <p className="text-xs text-[#475569]">
+                      Insere automaticamente o PNG transparente salvo em Meu Perfil Técnico acima do carimbo do RT.
+                    </p>
+                  </div>
 
-        {/* Conferência Rápida dos Dados Puxados Automaticamente */}
-        <Card className="xl:col-span-5">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <BadgeCheck className="h-4 w-4 text-[#10B981]" />
-              Dados Puxados Automaticamente
-            </CardTitle>
-            <CardDescription>
-              Sincronizados em tempo real com o Perfil Técnico e o Projeto.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4 text-xs">
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-1.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-[#0F172A]">
-                <UserCheck className="h-3.5 w-3.5 text-[#F59E0B]" />
-                Responsável Técnico &amp; Contratada
-              </div>
-              <p className="font-bold text-sm text-[#0F172A]">
-                {draft.responsible.engineer_name || "Não preenchido"}
-              </p>
-              <p className="text-[#475569]">
-                {draft.responsible.professional_title} ·{" "}
-                <span className="font-mono font-semibold text-[#0F172A]">
-                  {draft.responsible.registration_number || "CREA/CFT pendente"}
-                </span>
-              </p>
-              {draft.responsible.rnp && (
-                <p className="font-mono text-[#64748B]">RNP: {draft.responsible.rnp}</p>
-              )}
-              <Separator className="my-2" />
-              <p className="font-semibold text-[#0F172A]">
-                {draft.responsible.company_name || "Empresa não cadastrada"}
-              </p>
-              <p className="font-mono text-[#64748B]">
-                CNPJ: {draft.responsible.company_cnpj || "N/A"}
-              </p>
-            </div>
+                  <div className="rounded-lg border border-[#E2E8F0] bg-white p-2.5 h-16 flex items-center justify-center transparency-checkerboard">
+                    {resolvedSignature ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={resolvedSignature}
+                        alt="Assinatura digitalizada do RT"
+                        className="max-h-12 max-w-full object-contain"
+                      />
+                    ) : (
+                      <span className="text-[11px] italic text-[#94A3B8]">
+                        Nenhuma assinatura PNG cadastrada
+                      </span>
+                    )}
+                  </div>
+                </button>
 
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-1.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-[#0F172A]">
-                <MapPin className="h-3.5 w-3.5 text-[#F59E0B]" />
-                Contratante &amp; Local da Obra
-              </div>
-              <p className="font-bold text-sm text-[#0F172A]">{draft.client_site.client_name}</p>
-              <p className="font-mono text-[#475569]">
-                CPF/CNPJ: {draft.client_site.client_document || "Não informado"}
-              </p>
-              <p className="text-[#475569] leading-snug">
-                {draft.client_site.installation_address}
-              </p>
-              <p className="font-mono text-[11px] text-[#64748B]">
-                WGS-84: {latitude}, {longitude}
-              </p>
-            </div>
+                <button
+                  id="btn-sig-mode-icp"
+                  type="button"
+                  onClick={() => setSignatureMode("icp_brasil")}
+                  className={cn(
+                    "rounded-xl border p-4 text-left transition-all cursor-pointer flex flex-col justify-between gap-3",
+                    signatureMode === "icp_brasil"
+                      ? "border-[#11182B] bg-[#F8FAFC] ring-2 ring-[#11182B]/15"
+                      : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1]",
+                  )}
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-extrabold uppercase tracking-wide text-[#11182B]">
+                        B · Gov.br / ICP-Brasil
+                      </span>
+                      {signatureMode === "icp_brasil" && <Badge variant="navy">Ativo</Badge>}
+                    </div>
+                    <p className="text-xs text-[#475569]">
+                      Gera quadros reservados com hash de integridade para assinatura eletrônica qualificada.
+                    </p>
+                  </div>
 
-            <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5 space-y-1.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-[#0F172A]">
-                <Zap className="h-3.5 w-3.5 text-[#F59E0B]" />
-                Atividades Inclusas na {draft.document_type}
+                  <div className="rounded-lg border border-dashed border-blue-400 bg-blue-50/50 p-2.5 h-16 flex flex-col items-center justify-center text-center">
+                    <ShieldCheck className="h-4 w-4 text-blue-700" />
+                    <span className="mt-1 text-[10px] font-bold text-blue-800">
+                      Área Reservada ICP-Brasil / Gov.br
+                    </span>
+                  </div>
+                </button>
               </div>
-              <ul className="space-y-1 pl-4 list-disc text-[#334155]">
-                {draft.quantification.activities.map((act, idx) => (
-                  <li key={idx}>{act}</li>
-                ))}
-              </ul>
-              <p className="pt-1 font-mono text-[10px] text-[#64748B]">
-                {draft.quantification.tos_reference}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+
+              {/* Exportação Estruturada */}
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Code2 className="h-4 w-4 text-[#11182B]" />
+                    <span className="text-xs font-bold uppercase tracking-wide text-[#11182B]">
+                      Exportação Estruturada ({draft.council_name})
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      id="btn-art-format-text"
+                      type="button"
+                      onClick={() => setCopyFormat("text")}
+                      className={cn(
+                        "rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
+                        copyFormat === "text"
+                          ? "bg-[#11182B] text-white"
+                          : "bg-white border border-[#E2E8F0] text-[#475569]",
+                      )}
+                    >
+                      Texto Limpo
+                    </button>
+                    <button
+                      id="btn-art-format-json"
+                      type="button"
+                      onClick={() => setCopyFormat("json")}
+                      className={cn(
+                        "rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
+                        copyFormat === "json"
+                          ? "bg-[#11182B] text-white"
+                          : "bg-white border border-[#E2E8F0] text-[#475569]",
+                      )}
+                    >
+                      JSON
+                    </button>
+                    <Button
+                      id="btn-toggle-structured-preview"
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-xs bg-white"
+                      onClick={() => setShowStructuredPreview((v) => !v)}
+                    >
+                      {showStructuredPreview ? "Ocultar" : "Visualizar"}
+                    </Button>
+                  </div>
+                </div>
+
+                {showStructuredPreview && (
+                  <pre
+                    id="art-structured-preview"
+                    className="max-h-72 overflow-auto rounded-lg border border-[#CBD5E1] bg-[#11182B] p-3.5 font-mono text-[11px] leading-relaxed text-slate-100 whitespace-pre-wrap"
+                  >
+                    {structuredPayloadText}
+                  </pre>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Conferência dos Dados Puxados Automaticamente */}
+          <Card className="border-[#E2E8F0] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <BadgeCheck className="h-4 w-4 text-[#10B981]" />
+                Conferência dos Dados Autopreenchidos
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Sincronizados automaticamente com seu Perfil Técnico e com o Projeto.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-5 space-y-4 text-xs">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                    <UserCheck className="h-3.5 w-3.5 text-[#F5A114]" />
+                    Responsável Técnico &amp; Contratada
+                  </div>
+                  <p className="font-bold text-sm text-[#11182B]">
+                    {draft.responsible.engineer_name || "Não preenchido"}
+                  </p>
+                  <p className="text-[#475569]">
+                    {draft.responsible.professional_title} ·{" "}
+                    <span className="font-mono font-semibold text-[#11182B]">
+                      {draft.responsible.registration_number || "CREA/CFT pendente"}
+                    </span>
+                  </p>
+                  {draft.responsible.rnp && (
+                    <p className="font-mono text-[#64748B]">RNP: {draft.responsible.rnp}</p>
+                  )}
+                  <Separator className="my-1.5" />
+                  <p className="font-semibold text-[#11182B]">
+                    {draft.responsible.company_name || "Empresa não cadastrada"}
+                  </p>
+                  <p className="font-mono text-[#64748B]">
+                    CNPJ: {draft.responsible.company_cnpj || "N/A"}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                    <MapPin className="h-3.5 w-3.5 text-[#F5A114]" />
+                    Contratante &amp; Local da Obra
+                  </div>
+                  <p className="font-bold text-sm text-[#11182B]">{draft.client_site.client_name}</p>
+                  <p className="font-mono text-[#475569]">
+                    CPF/CNPJ: {draft.client_site.client_document || "Não informado"}
+                  </p>
+                  <p className="text-[#475569] leading-snug">
+                    {draft.client_site.installation_address}
+                  </p>
+                  <p className="font-mono text-[11px] text-[#64748B]">
+                    WGS-84: {latitude}, {longitude}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                  <Zap className="h-3.5 w-3.5 text-[#F5A114]" />
+                  Atividades Inclusas na {draft.document_type}
+                </div>
+                <ul className="space-y-1 pl-4 list-disc text-[#334155]">
+                  {draft.quantification.activities.map((act, idx) => (
+                    <li key={idx}>{act}</li>
+                  ))}
+                </ul>
+                <p className="pt-1 font-mono text-[10px] text-[#64748B]">
+                  {draft.quantification.tos_reference}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

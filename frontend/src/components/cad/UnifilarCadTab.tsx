@@ -5,8 +5,6 @@ import {
   AlertCircle,
   BookOpen,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Download,
   FileCode2,
   GitBranch,
@@ -65,8 +63,10 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
     null,
   );
 
+  // Inspetor organizado em 3 sub-abas abaixo do desenho
+  const [activeInspector, setActiveInspector] = useState<"rules" | "layers" | "library">("rules");
+
   // Biblioteca de Modelos Unifilares e Multifilares (ABNT + Concessionárias)
-  const [showLibrary, setShowLibrary] = useState<boolean>(true);
   const [libraryScope, setLibraryScope] = useState<"current" | "all">("current");
   const [libraryTypeFilter, setLibraryTypeFilter] = useState<UnifilarMode | "ALL">("ALL");
   const [librarySearch, setLibrarySearch] = useState<string>("");
@@ -105,9 +105,9 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
     };
   }, [project.id, mode, sheetFormat, utilityRule, includeStringBox]);
 
-  // Carrega a Biblioteca de Modelos Unifilares/Multifilares da concessionária ou de todo o Brasil
+  // Carrega a Biblioteca de Modelos Unifilares/Multifilares quando o usuário acessa a sub-aba Biblioteca
   useEffect(() => {
-    if (!showLibrary) return;
+    if (activeInspector !== "library") return;
     let cancelled = false;
     const timer = setTimeout(async () => {
       setLibraryLoading(true);
@@ -131,7 +131,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [showLibrary, libraryScope, libraryTypeFilter, librarySearch, utilityRule]);
+  }, [activeInspector, libraryScope, libraryTypeFilter, librarySearch, utilityRule]);
 
   function handleApplyLibraryModel(model: DiagramModelTemplate) {
     setUtilityOverride(model.utility_key);
@@ -192,12 +192,12 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {feedback && (
         <div
           id="cad-feedback-banner"
           className={cn(
-            "flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium",
+            "flex items-center gap-2.5 rounded-xl border px-4 py-3 text-xs sm:text-sm font-medium",
             feedback.type === "success"
               ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
               : "border-red-200 bg-red-50 text-red-700",
@@ -212,99 +212,99 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
         </div>
       )}
 
-      {/* Barra de Controle Paramétrico CAD (Unifilar & Multifilar) */}
-      <Card className="border-[#CBD5E1]">
-        <CardHeader className="pb-4">
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex items-start gap-3">
+      {/* 1. Barra de Controle Paramétrico CAD */}
+      <Card className="border-[#E2E8F0] shadow-xs">
+        <CardContent className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3 min-w-0">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#11182B] text-[#F5A114]">
                 <FileCode2 className="h-5 w-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <CardTitle>Gerador CAD Unifilar &amp; Multifilar (.DXF)</CardTitle>
+                  <h2 className="font-display text-base sm:text-lg font-extrabold text-[#11182B]">
+                    Diagramas CAD Unifilar &amp; Multifilar
+                  </h2>
                   {preview && (
-                    <Badge variant="navy" className="font-mono">
+                    <Badge variant="navy" className="font-mono text-[10px]">
                       {preview.norm_code}
                     </Badge>
                   )}
                   {loading && (
-                    <Badge variant="amber">
+                    <Badge variant="amber" className="text-[10px]">
                       <Loader2 className="h-3 w-3 animate-spin" />
-                      Desenhando DXF...
+                      Renderizando...
                     </Badge>
                   )}
                 </div>
-                <CardDescription>
-                  Desenho vetorial nativo via ezdxf (AutoCAD R2010 / ZWCAD / LibreCAD) conforme ABNT NBR 16690, NBR 5410, IEC 60617 e modelos das 66 concessionárias do Brasil.
-                </CardDescription>
+                <p className="text-xs text-[#64748B]">
+                  Vetorial nativo `.DXF` (AutoCAD / ZWCAD / LibreCAD) conforme ABNT NBR 16690, NBR 5410 e concessionárias.
+                </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Button
                 id="btn-download-cad-svg"
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={downloadingSvg || loading}
                 onClick={handleDownloadSvg}
               >
                 {downloadingSvg ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <ImageIcon className="h-4 w-4" />
+                  <ImageIcon className="h-3.5 w-3.5" />
                 )}
-                Baixar Prévia SVG
+                Baixar SVG
               </Button>
               <Button
                 id="btn-download-cad-dxf"
                 type="button"
-                size="lg"
+                size="sm"
                 disabled={downloadingDxf || loading}
                 onClick={handleDownloadDxf}
+                className="font-bold"
               >
                 {downloadingDxf ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     Gerando .DXF...
                   </>
                 ) : (
                   <>
-                    <Download className="h-4 w-4" />
+                    <Download className="h-3.5 w-3.5" />
                     Baixar .DXF (AutoCAD)
                   </>
                 )}
               </Button>
             </div>
           </div>
-        </CardHeader>
 
-        <CardContent className="space-y-4">
-          {/* Seletor de 3 Modos: Unifilar Simplificado | Unifilar Completo | Multifilar Completo */}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          {/* Seletor Limpo dos 3 Tipos de Diagrama */}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             <button
               id="btn-cad-mode-simplified"
               type="button"
               onClick={() => setMode("simplified")}
               className={cn(
-                "rounded-xl border p-3.5 text-left transition-all cursor-pointer",
+                "rounded-xl border p-3 text-left transition-all cursor-pointer",
                 mode === "simplified"
                   ? "border-[#11182B] bg-[#11182B] text-white shadow-xs"
                   : "border-[#E2E8F0] bg-[#F8FAFC] text-[#11182B] hover:border-[#F5A114] hover:bg-white",
               )}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-extrabold uppercase tracking-wide">
-                  1 · Unifilar Simplificado
-                </span>
+                <span className="text-xs font-extrabold">1 · Unifilar Simplificado</span>
                 {mode === "simplified" && (
-                  <span className="rounded bg-[#F5A114] px-1.5 py-0.5 text-[10px] font-extrabold text-[#11182B]">
+                  <span className="rounded bg-[#F5A114] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[#11182B]">
                     ATIVO
                   </span>
                 )}
               </div>
-              <p className={cn("mt-1 text-xs", mode === "simplified" ? "text-slate-300" : "text-[#64748B]")}>
-                Fluxo rápido para entrada de acesso: Arranjo FV → Inversor → Disjuntor CA → QGBT → Medidor Bidirecional → Rede.
+              <p className={cn("mt-1 text-[11px] leading-snug", mode === "simplified" ? "text-slate-300" : "text-[#64748B]")}>
+                Fluxo rápido: Arranjo FV → Inversor → QGBT → Medidor → Rede.
               </p>
             </button>
 
@@ -313,24 +313,22 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
               type="button"
               onClick={() => setMode("complete")}
               className={cn(
-                "rounded-xl border p-3.5 text-left transition-all cursor-pointer",
+                "rounded-xl border p-3 text-left transition-all cursor-pointer",
                 mode === "complete"
                   ? "border-[#11182B] bg-[#11182B] text-white shadow-xs"
                   : "border-[#E2E8F0] bg-[#F8FAFC] text-[#11182B] hover:border-[#F5A114] hover:bg-white",
               )}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-extrabold uppercase tracking-wide">
-                  2 · Unifilar Completo
-                </span>
+                <span className="text-xs font-extrabold">2 · Unifilar Completo</span>
                 {mode === "complete" && (
-                  <span className="rounded bg-[#F5A114] px-1.5 py-0.5 text-[10px] font-extrabold text-[#11182B]">
+                  <span className="rounded bg-[#F5A114] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[#11182B]">
                     ATIVO
                   </span>
                 )}
               </div>
-              <p className={cn("mt-1 text-xs", mode === "complete" ? "text-slate-300" : "text-[#64748B]")}>
-                ABNT NBR 16690: Strings/MPPT, String Box CC (DPS + Secc.), Proteções CA, Eletrodutos e Malha PE.
+              <p className={cn("mt-1 text-[11px] leading-snug", mode === "complete" ? "text-slate-300" : "text-[#64748B]")}>
+                NBR 16690: Strings/MPPT, String Box CC, Proteções CA e Malha PE.
               </p>
             </button>
 
@@ -339,19 +337,19 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
               type="button"
               onClick={() => setMode("multifilar")}
               className={cn(
-                "rounded-xl border p-3.5 text-left transition-all cursor-pointer",
+                "rounded-xl border p-3 text-left transition-all cursor-pointer",
                 mode === "multifilar"
                   ? "border-[#11182B] bg-[#11182B] text-white shadow-xs"
                   : "border-[#E2E8F0] bg-[#F8FAFC] text-[#11182B] hover:border-[#F5A114] hover:bg-white",
               )}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1 text-xs font-extrabold uppercase tracking-wide">
+                <span className="inline-flex items-center gap-1 text-xs font-extrabold">
                   <GitBranch className="h-3.5 w-3.5 text-[#F5A114]" />
-                  3 · Multifilar Completo
+                  3 · Multifilar
                 </span>
                 {mode === "multifilar" ? (
-                  <span className="rounded bg-[#F5A114] px-1.5 py-0.5 text-[10px] font-extrabold text-[#11182B]">
+                  <span className="rounded bg-[#F5A114] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[#11182B]">
                     ATIVO
                   </span>
                 ) : (
@@ -360,76 +358,84 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
                   </span>
                 )}
               </div>
-              <p className={cn("mt-1 text-xs", mode === "multifilar" ? "text-slate-300" : "text-[#64748B]")}>
-                Todos os fios individuais: +CC / -CC / PE, fases L1/L2/L3, Neutro (N), polos dos disjuntores, DPS Y e BEP.
+              <p className={cn("mt-1 text-[11px] leading-snug", mode === "multifilar" ? "text-slate-300" : "text-[#64748B]")}>
+                Fios individuais: +CC / -CC / PE, fases L1/L2/L3, Neutro e BEP.
               </p>
             </button>
           </div>
 
-          {/* Parâmetros de Norma (Pesquisável em todas as 66 Concessionárias), Folha e String Box */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="cad-utility-search">Concessionária &amp; Carimbo (Brasil)</Label>
+          {/* Parâmetros da Prancha */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 pt-1">
+            <div className="space-y-1">
+              <Label htmlFor="cad-utility-search" className="text-xs">
+                Concessionária &amp; Carimbo
+              </Label>
               <UtilitySearchCombobox
                 id="cad-utility-search"
                 value={utilityRule}
                 highlightUtilityKey={project.utility_company}
+                compact
                 onChange={(nextKey) => setUtilityOverride(nextKey)}
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="cad-sheet-format">Formato da Prancha ABNT</Label>
+            <div className="space-y-1">
+              <Label htmlFor="cad-sheet-format" className="text-xs">
+                Formato ABNT
+              </Label>
               <Select
                 id="cad-sheet-format"
                 value={sheetFormat}
                 onChange={(e) => setSheetFormat(e.target.value as SheetFormat)}
+                className="h-9 text-xs"
               >
-                <option value="A3">Folha A3 Paisagem (420 × 297 mm — Padrão)</option>
+                <option value="A3">Folha A3 Paisagem (420 × 297 mm)</option>
                 <option value="A4">Folha A4 Paisagem (297 × 210 mm)</option>
               </Select>
             </div>
 
-            <div className="space-y-1.5">
-              <Label>Proteção CC (Completo / Multifilar)</Label>
+            <div className="space-y-1">
+              <Label className="text-xs">Proteção CC Externa</Label>
               <button
                 id="btn-cad-toggle-stringbox"
                 type="button"
                 disabled={mode === "simplified"}
                 onClick={() => setIncludeStringBox((v) => !v)}
                 className={cn(
-                  "h-10 w-full rounded-lg border px-3 text-xs font-semibold text-left flex items-center justify-between transition-colors cursor-pointer disabled:opacity-50",
+                  "h-9 w-full rounded-lg border px-3 text-xs font-semibold text-left flex items-center justify-between transition-colors cursor-pointer disabled:opacity-50",
                   includeStringBox
                     ? "border-[#10B981] bg-[#ECFDF5] text-[#047857]"
                     : "border-[#CBD5E1] bg-white text-[#475569]",
                 )}
               >
-                <span>String Box CC Externa (DPS + Secc.)</span>
-                <span className="font-mono font-bold">{includeStringBox ? "SIM" : "NÃO"}</span>
+                <span className="truncate">String Box CC (DPS + Secc.)</span>
+                <span className="font-mono font-bold shrink-0 ml-2">
+                  {includeStringBox ? "SIM" : "NÃO"}
+                </span>
               </button>
             </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* Visualizador CAD Interativo de Alta Resolução */}
-      <Card className="overflow-hidden border-[#CBD5E1]">
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#11182B] px-4 py-3 text-white">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-mono font-bold text-[#F5A114]">
+      {/* 2. Visualizador CAD Interativo (Hero em Largura Total) */}
+      <Card className="overflow-hidden border-[#CBD5E1] shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#11182B] px-4 py-2.5 text-white">
+          <div className="flex flex-wrap items-center gap-2 text-xs min-w-0">
+            <span className="font-mono font-bold text-[#F5A114] truncate">
               {preview?.dxf_filename || "Diagrama.dxf"}
             </span>
             {preview && (
               <>
                 <span className="text-slate-500">·</span>
-                <span className="text-slate-300">
-                  {preview.dxf_entity_count} entidades vetoriais · {preview.sheet_format} · {preview.dxf_version}
+                <span className="text-slate-300 text-[11px]">
+                  {preview.dxf_entity_count} entidades · {preview.sheet_format} · {preview.dxf_version}
                 </span>
               </>
             )}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => setZoomPct((z) => Math.max(70, z - 20))}
@@ -438,7 +444,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
             >
               <ZoomOut className="h-3.5 w-3.5" />
             </button>
-            <span className="min-w-[46px] text-center font-mono text-xs font-semibold text-slate-200">
+            <span className="min-w-[44px] text-center font-mono text-xs font-semibold text-slate-200">
               {zoomPct}%
             </span>
             <button
@@ -460,14 +466,14 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
           </div>
         </div>
 
-        <CardContent className="p-4 bg-[#E2E8F0]/60">
+        <CardContent className="p-3.5 bg-[#E2E8F0]/55">
           {!preview ? (
             <div className="flex items-center justify-center py-24 text-sm text-[#475569] gap-2">
               <Loader2 className="h-5 w-5 animate-spin text-[#F5A114]" />
               Renderizando prancha CAD...
             </div>
           ) : (
-            <div className="overflow-auto rounded-lg border border-[#CBD5E1] bg-white shadow-sm max-h-[680px]">
+            <div className="overflow-auto rounded-lg border border-[#CBD5E1] bg-white shadow-xs max-h-[600px]">
               <div
                 id="cad-svg-canvas"
                 className="mx-auto transition-all duration-150 p-2 [&_svg]:w-full [&_svg]:h-auto [&_svg]:block"
@@ -479,18 +485,213 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
         </CardContent>
       </Card>
 
-      {/* Biblioteca de Modelos Unifilares & Multifilares (ABNT + Todas as Concessionárias) */}
-      <Card id="diagram-models-library-card" className="border-[#CBD5E1]">
-        <CardHeader className="pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#B45309]">
-                <BookOpen className="h-4 w-4" />
+      {/* 3. Inspetor Técnico em 3 Sub-Abas Limpas */}
+      <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F1F5F9] p-1">
+        <button
+          id="subtab-cad-rules"
+          type="button"
+          onClick={() => setActiveInspector("rules")}
+          className={cn(
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer",
+            activeInspector === "rules"
+              ? "bg-[#11182B] text-white shadow-xs"
+              : "text-[#475569] hover:text-[#11182B]",
+          )}
+        >
+          <ShieldAlert className={cn("h-3.5 w-3.5", activeInspector === "rules" && "text-[#F5A114]")} />
+          1. Regras &amp; Carimbo
+        </button>
+        <button
+          id="subtab-cad-layers"
+          type="button"
+          onClick={() => setActiveInspector("layers")}
+          className={cn(
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer",
+            activeInspector === "layers"
+              ? "bg-[#11182B] text-white shadow-xs"
+              : "text-[#475569] hover:text-[#11182B]",
+          )}
+        >
+          <Layers className={cn("h-3.5 w-3.5", activeInspector === "layers" && "text-[#F5A114]")} />
+          2. Camadas .DXF &amp; Strings
+        </button>
+        <button
+          id="subtab-cad-library"
+          type="button"
+          onClick={() => setActiveInspector("library")}
+          className={cn(
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer",
+            activeInspector === "library"
+              ? "bg-[#11182B] text-white shadow-xs"
+              : "text-[#475569] hover:text-[#11182B]",
+          )}
+        >
+          <BookOpen className={cn("h-3.5 w-3.5", activeInspector === "library" && "text-[#F5A114]")} />
+          3. Biblioteca de Modelos (66)
+        </button>
+      </div>
+
+      {/* INSPETOR 1: REGRAS DA CONCESSIONÁRIA & CARIMBO */}
+      {activeInspector === "rules" && preview && (
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <Card className="border-[#E2E8F0] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <ShieldAlert className="h-4 w-4 text-[#F5A114]" />
+                Regras Aplicadas — {preview.utility_display_name}
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Norma {preview.norm_code} · Selo {preview.title_block.stamp_layout}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4 sm:p-5 space-y-3 text-xs">
+              <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-3 text-[#92400E] font-semibold">
+                {preview.warning_plaque_text}
               </div>
+              <ul className="space-y-2 text-[#334155] leading-relaxed">
+                {preview.mandatory_notes.map((note, idx) => (
+                  <li key={idx}>{note}</li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+
+          <Card className="border-[#E2E8F0] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+              <CardTitle className="text-base">Dados Preenchidos no Carimbo (.DXF)</CardTitle>
+              <CardDescription className="text-xs">
+                Selo técnico inserido automaticamente na prancha.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4 sm:p-5 divide-y divide-[#F1F5F9] text-xs">
+              <div className="flex justify-between gap-2 py-2">
+                <span className="text-[#64748B]">Cliente</span>
+                <span className="font-semibold text-[#11182B] text-right">
+                  {preview.title_block.client_name}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2 py-2">
+                <span className="text-[#64748B]">Potência</span>
+                <span className="font-mono font-bold text-[#11182B] text-right">
+                  {preview.title_block.system_power_label}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2 py-2">
+                <span className="text-[#64748B]">Concessionária</span>
+                <span className="font-mono font-semibold text-[#11182B] text-right">
+                  {preview.title_block.utility_label}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2 py-2">
+                <span className="text-[#64748B]">Empresa</span>
+                <span className="font-semibold text-[#11182B] text-right">
+                  {preview.title_block.company_name}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2 py-2">
+                <span className="text-[#64748B]">Responsável Técnico</span>
+                <span className="font-semibold text-[#11182B] text-right">
+                  {preview.title_block.engineer_name} ({preview.title_block.registration_number})
+                </span>
+              </div>
+              <div className="flex justify-between gap-2 pt-2">
+                <span className="text-[#64748B]">Escala / Data</span>
+                <span className="font-mono text-[#11182B]">
+                  {preview.title_block.scale_label} · {preview.title_block.issue_date_br}
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* INSPETOR 2: CAMADAS .DXF & STRINGS CC */}
+      {activeInspector === "layers" && preview && (
+        <div className="space-y-5">
+          <Card className="border-[#E2E8F0] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Layers className="h-4 w-4 text-[#F5A114]" />
+                Camadas (Layers) do Arquivo .DXF
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Organização padronizada pronta para edição em AutoCAD, ZWCAD e LibreCAD.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4 sm:p-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {preview.layers.map((layer) => (
+                  <div
+                    key={layer.name}
+                    className="flex items-start gap-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5"
+                  >
+                    <span
+                      className="mt-1 h-3 w-3 shrink-0 rounded-full border border-black/15"
+                      style={{ backgroundColor: layer.color_hex }}
+                    />
+                    <div className="min-w-0">
+                      <p className="font-mono text-xs font-bold text-[#11182B]">{layer.name}</p>
+                      <p className="text-[11px] text-[#64748B] leading-snug">{layer.description}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {(mode === "complete" || mode === "multifilar") && (
+            <Card className="border-[#E2E8F0] shadow-xs">
+              <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+                <CardTitle className="text-base">
+                  Divisão de Strings CC por MPPT (NBR 16690)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 sm:p-5">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E2E8F0] text-[10px] font-bold uppercase text-[#64748B]">
+                        <th className="py-2 pr-2">String / MPPT</th>
+                        <th className="py-2 px-2 text-center">Série</th>
+                        <th className="py-2 px-2 text-right">Vmpp / Voc</th>
+                        <th className="py-2 px-2 text-right">Imp</th>
+                        <th className="py-2 pl-2">Cabo CC / Proteção</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F1F5F9] font-mono tabular-nums">
+                      {preview.strings.map((st) => (
+                        <tr key={st.string_index}>
+                          <td className="py-2.5 pr-2 font-bold text-[#11182B]">
+                            STR {st.string_index} → MPPT {st.mppt_index}
+                          </td>
+                          <td className="py-2.5 px-2 text-center">{st.modules_in_series} mód.</td>
+                          <td className="py-2.5 px-2 text-right">
+                            {st.estimated_vmpp_v}V / {st.estimated_voc_v}V
+                          </td>
+                          <td className="py-2.5 px-2 text-right">{st.estimated_imp_a} A</td>
+                          <td className="py-2.5 pl-2 font-sans text-[#475569]">
+                            {st.dc_cable_spec} · {st.fuse_spec}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
+
+      {/* INSPETOR 3: BIBLIOTECA DE MODELOS ABNT + CONCESSIONÁRIAS */}
+      {activeInspector === "library" && (
+        <Card id="diagram-models-library-card" className="border-[#E2E8F0] shadow-xs">
+          <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <CardTitle className="text-base">
-                    Biblioteca de Modelos Unifilares &amp; Multifilares (ABNT + Concessionárias)
+                    Biblioteca de Modelos Unifilares &amp; Multifilares
                   </CardTitle>
                   {libraryData && (
                     <Badge variant="amber" className="font-mono text-[10px]">
@@ -498,37 +699,16 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
                     </Badge>
                   )}
                 </div>
-                <CardDescription>
-                  Catálogo parametrizado com modelos oficiais das concessionárias brasileiras e normas ABNT NBR 16690, NBR 5410, NBR 5444 e IEC 60617.
+                <CardDescription className="text-xs mt-0.5">
+                  Modelos parametrizados das concessionárias do Brasil conforme ABNT NBR 16690, NBR 5410 e IEC 60617.
                 </CardDescription>
               </div>
             </div>
+          </CardHeader>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setShowLibrary((v) => !v)}
-            >
-              {showLibrary ? (
-                <>
-                  Recolher
-                  <ChevronUp className="h-3.5 w-3.5" />
-                </>
-              ) : (
-                <>
-                  Abrir Biblioteca
-                  <ChevronDown className="h-3.5 w-3.5" />
-                </>
-              )}
-            </Button>
-          </div>
-        </CardHeader>
-
-        {showLibrary && (
-          <CardContent className="space-y-4">
-            {/* Barra de Filtros da Biblioteca */}
-            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+          <CardContent className="p-4 sm:p-5 space-y-4">
+            {/* Filtros */}
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
@@ -540,7 +720,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
                       : "bg-[#F1F5F9] text-[#475569] hover:text-[#11182B]",
                   )}
                 >
-                  Modelos de {utilityRule} (3)
+                  {utilityRule} (3)
                 </button>
                 <button
                   id="btn-library-scope-all"
@@ -553,12 +733,12 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
                       : "bg-[#F1F5F9] text-[#475569] hover:text-[#11182B]",
                   )}
                 >
-                  Todo o Brasil ({libraryData?.total_utilities ?? 66} distribuidoras)
+                  Todo o Brasil ({libraryData?.total_utilities ?? 66})
                 </button>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="relative min-w-[210px] flex-1 sm:flex-initial">
+                <div className="relative min-w-[200px] flex-1 sm:flex-initial">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]" />
                   <Input
                     id="diagram-library-search-input"
@@ -578,7 +758,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
                   id="diagram-library-type-filter"
                   value={libraryTypeFilter}
                   onChange={(e) => setLibraryTypeFilter(e.target.value as UnifilarMode | "ALL")}
-                  className="h-8 w-auto min-w-[150px] text-xs"
+                  className="h-8 w-auto min-w-[140px] text-xs"
                 >
                   <option value="ALL">Todos os Tipos</option>
                   <option value="simplified">Unifilar Simplificado</option>
@@ -595,7 +775,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
                 Carregando biblioteca de modelos...
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 max-h-[380px] overflow-y-auto pr-1">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 max-h-[400px] overflow-y-auto pr-1">
                 {(libraryData?.models || []).slice(0, 24).map((mdl) => {
                   const isActive =
                     preview?.diagram_model_id === mdl.model_id ||
@@ -641,17 +821,9 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
                         <p className="text-[11px] leading-relaxed text-[#475569]">
                           {mdl.utility_specific_notes}
                         </p>
-
-                        <ul className="space-y-0.5 text-[10px] text-[#334155]">
-                          {mdl.required_elements.slice(0, 4).map((el, i) => (
-                            <li key={i} className="truncate">
-                              • {el}
-                            </li>
-                          ))}
-                        </ul>
                       </div>
 
-                      <div className="mt-3 pt-2.5 border-t border-[#E2E8F0]">
+                      <div className="mt-3 pt-2.5 border-t border-[#F1F5F9]">
                         <Button
                           type="button"
                           size="sm"
@@ -671,15 +843,15 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
 
             {libraryData && libraryData.models.length > 24 && (
               <p className="text-[11px] text-[#64748B] text-center">
-                Exibindo 24 de {libraryData.models.length} modelos — utilize a busca acima para localizar qualquer concessionária específica.
+                Exibindo 24 de {libraryData.models.length} modelos — utilize a busca acima para localizar qualquer concessionária.
               </p>
             )}
 
-            {/* Normas ABNT de Referência */}
+            {/* Base Normativa ABNT */}
             {libraryData?.abnt_reference_standards && (
               <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
                 <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#475569] mb-2">
-                  Base Normativa ABNT &amp; ANEEL Integrada aos Modelos
+                  Base Normativa ABNT &amp; ANEEL Integrada
                 </p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {libraryData.abnt_reference_standards.map((std) => (
@@ -690,168 +862,14 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
                       <p className="font-mono text-[10px] font-extrabold text-[#11182B]">
                         {std.code}
                       </p>
-                      <p className="mt-0.5 text-[10px] leading-snug text-[#64748B]">
-                        {std.scope}
-                      </p>
+                      <p className="mt-0.5 text-[10px] leading-snug text-[#64748B]">{std.scope}</p>
                     </div>
                   ))}
                 </div>
               </div>
             )}
           </CardContent>
-        )}
-      </Card>
-
-      {/* Detalhamento Técnico: Layers CAD, Strings & Regras da Concessionária */}
-      {preview && (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-          {/* Layers CAD + Divisão por Strings */}
-          <div className="xl:col-span-7 space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Layers className="h-4 w-4 text-[#F5A114]" />
-                  Camadas (Layers) do Arquivo .DXF
-                </CardTitle>
-                <CardDescription>
-                  Organização padronizada pronta para edição em AutoCAD, ZWCAD e LibreCAD.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {preview.layers.map((layer) => (
-                    <div
-                      key={layer.name}
-                      className="flex items-start gap-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5"
-                    >
-                      <span
-                        className="mt-1 h-3 w-3 shrink-0 rounded-full border border-black/15"
-                        style={{ backgroundColor: layer.color_hex }}
-                      />
-                      <div className="min-w-0">
-                        <p className="font-mono text-xs font-bold text-[#11182B]">{layer.name}</p>
-                        <p className="text-[11px] text-[#64748B] leading-snug">
-                          {layer.description}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-
-            {(mode === "complete" || mode === "multifilar") && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">
-                    Divisão de Strings CC por MPPT (NBR 16690)
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead>
-                        <tr className="border-b border-[#E2E8F0] text-[10px] font-bold uppercase text-[#64748B]">
-                          <th className="py-2 pr-2">String / MPPT</th>
-                          <th className="py-2 px-2 text-center">Série</th>
-                          <th className="py-2 px-2 text-right">Vmpp / Voc</th>
-                          <th className="py-2 px-2 text-right">Imp</th>
-                          <th className="py-2 pl-2">Cabo CC / Proteção</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E2E8F0] font-mono tabular-nums">
-                        {preview.strings.map((st) => (
-                          <tr key={st.string_index}>
-                            <td className="py-2 pr-2 font-bold text-[#11182B]">
-                              STR {st.string_index} → MPPT {st.mppt_index}
-                            </td>
-                            <td className="py-2 px-2 text-center">{st.modules_in_series} mód.</td>
-                            <td className="py-2 px-2 text-right">
-                              {st.estimated_vmpp_v}V / {st.estimated_voc_v}V
-                            </td>
-                            <td className="py-2 px-2 text-right">{st.estimated_imp_a} A</td>
-                            <td className="py-2 pl-2 font-sans text-[#475569]">
-                              {st.dc_cable_spec} · {st.fuse_spec}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-          </div>
-
-          {/* Carimbo Autopreenchido + Notas Obrigatórias da Concessionária */}
-          <div className="xl:col-span-5 space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <ShieldAlert className="h-4 w-4 text-[#F5A114]" />
-                  Regras Aplicadas — {preview.utility_display_name}
-                </CardTitle>
-                <CardDescription>
-                  Norma {preview.norm_code} · Selo {preview.title_block.stamp_layout}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3 text-xs">
-                <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-3 text-[#92400E] font-semibold">
-                  {preview.warning_plaque_text}
-                </div>
-                <ul className="space-y-2 text-[#334155] leading-relaxed">
-                  {preview.mandatory_notes.map((note, idx) => (
-                    <li key={idx}>{note}</li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Dados Preenchidos no Carimbo (.DXF)</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-1.5 text-xs">
-                <div className="flex justify-between gap-2 py-1 border-b border-[#E2E8F0]">
-                  <span className="text-[#64748B]">Cliente</span>
-                  <span className="font-semibold text-[#11182B] text-right">
-                    {preview.title_block.client_name}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-2 py-1 border-b border-[#E2E8F0]">
-                  <span className="text-[#64748B]">Potência</span>
-                  <span className="font-mono font-bold text-[#11182B] text-right">
-                    {preview.title_block.system_power_label}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-2 py-1 border-b border-[#E2E8F0]">
-                  <span className="text-[#64748B]">Concessionária</span>
-                  <span className="font-mono font-semibold text-[#11182B] text-right">
-                    {preview.title_block.utility_label}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-2 py-1 border-b border-[#E2E8F0]">
-                  <span className="text-[#64748B]">Empresa</span>
-                  <span className="font-semibold text-[#11182B] text-right">
-                    {preview.title_block.company_name}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-2 py-1 border-b border-[#E2E8F0]">
-                  <span className="text-[#64748B]">Responsável Técnico</span>
-                  <span className="font-semibold text-[#11182B] text-right">
-                    {preview.title_block.engineer_name} ({preview.title_block.registration_number})
-                  </span>
-                </div>
-                <div className="flex justify-between gap-2 py-1">
-                  <span className="text-[#64748B]">Escala / Data</span>
-                  <span className="font-mono text-[#11182B]">
-                    {preview.title_block.scale_label} · {preview.title_block.issue_date_br}
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
+        </Card>
       )}
     </div>
   );
