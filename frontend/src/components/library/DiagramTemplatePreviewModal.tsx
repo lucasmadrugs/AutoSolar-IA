@@ -6,6 +6,8 @@ import {
   CheckCircle2,
   Compass,
   Download,
+  ExternalLink,
+  FileCheck2,
   Layers,
   Loader2,
   X,
@@ -19,7 +21,12 @@ import {
   downloadLibraryDiagramTemplateDxf,
   previewLibraryDiagramTemplate,
 } from "@/lib/api";
-import type { SheetFormat, UnifilarMode, UnifilarPreview } from "@/lib/types";
+import type {
+  OfficialDiagramDocument,
+  SheetFormat,
+  UnifilarMode,
+  UnifilarPreview,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export interface DiagramPreviewTarget {
@@ -28,6 +35,7 @@ export interface DiagramPreviewTarget {
   initialMode: UnifilarMode;
   initialSheet?: SheetFormat;
   isUniversal?: boolean;
+  officialDocuments?: OfficialDiagramDocument[];
 }
 
 interface DiagramTemplatePreviewModalProps {
@@ -320,6 +328,44 @@ export function DiagramTemplatePreviewModal({
                   </ul>
                 </div>
               </div>
+
+              {target.officialDocuments && target.officialDocuments.length > 0 && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
+                  <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-900">
+                    <FileCheck2 className="h-3.5 w-3.5 text-emerald-700" />
+                    Modelos e Normas Oficiais Disponibilizados pela {target.utilityName} ({target.officialDocuments.length})
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {target.officialDocuments.map((doc) => (
+                      <a
+                        key={doc.doc_id}
+                        href={doc.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-start justify-between gap-2 rounded-lg border border-emerald-200/80 bg-white px-3 py-2 text-left transition-colors hover:border-emerald-400 hover:bg-emerald-50/40"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
+                              {doc.file_format}
+                            </span>
+                            <span className="text-[10px] font-semibold text-[#64748B]">
+                              {doc.doc_type_label}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 line-clamp-1 text-xs font-bold text-[#11182B]">
+                            {doc.title}
+                          </p>
+                          <p className="line-clamp-1 text-[11px] text-[#64748B]">
+                            {doc.includes_drawings}
+                          </p>
+                        </div>
+                        <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           ) : null}
         </div>

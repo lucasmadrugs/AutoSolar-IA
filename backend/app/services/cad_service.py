@@ -24,6 +24,7 @@ from app.schemas.cad import (
 )
 from app.services.concessionarias_rules import (
     ConcessionariaCadRule,
+    extract_primary_norm_code,
     get_concessionaria_rule,
     get_utility_diagram_models,
 )
@@ -406,7 +407,7 @@ def _draw_sheet_frame_and_title_block(
     header_title = f"{title_block.stamp_header} — {mode_label.upper()}"
     if len(header_title) > 78:
         header_title = f"{header_title[:75]}..."
-    primary_norm = rule.norm_code.split("/")[0].strip()
+    primary_norm = extract_primary_norm_code(rule.norm_code)
     d.text(
         header_title,
         30,

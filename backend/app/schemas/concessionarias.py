@@ -5,6 +5,13 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 DiagramModelType = Literal["simplified", "complete", "multifilar"]
+OfficialDiagramDocType = Literal[
+    "diagram_template",
+    "norm_with_diagrams",
+    "project_model",
+    "technical_guide",
+]
+OfficialDiagramFileFormat = Literal["PDF", "PNG", "XLSM", "DWG/PDF", "PORTAL"]
 DeliveryRequirementLevel = Literal["obrigatorio", "condicional", "recomendado"]
 DeliveryCategory = Literal[
     "projeto_cad",
@@ -15,6 +22,18 @@ DeliveryCategory = Literal[
     "protocolo",
 ]
 DeliveryActionTab = Literal["tecnico", "proposta", "art", "cad", "homologacao", "perfil"]
+
+
+class OfficialDiagramDocumentInfo(BaseModel):
+    doc_id: str
+    title: str
+    doc_type: OfficialDiagramDocType
+    doc_type_label: str
+    norm_ref: str
+    file_format: OfficialDiagramFileFormat
+    url: str
+    includes_drawings: str
+    verified_year: str
 
 
 class DiagramModelTemplateInfo(BaseModel):
@@ -70,6 +89,7 @@ class ConcessionariaSummaryResponse(BaseModel):
     diagram_models_count: int
     mandatory_deliverables_count: int
     total_deliverables_count: int
+    official_documents: list[OfficialDiagramDocumentInfo] = Field(default_factory=list)
 
 
 class ConcessionariaDetailResponse(ConcessionariaSummaryResponse):
@@ -94,6 +114,8 @@ class ConcessionariasListResponse(BaseModel):
 class DiagramLibraryResponse(BaseModel):
     total_utilities: int
     total_models: int
+    official_documents_count: int = 0
+    utilities_with_official_docs: int = 0
     abnt_reference_standards: list[dict[str, str]]
     universal_models: list[DiagramModelTemplateInfo] = Field(default_factory=list)
     models: list[DiagramModelTemplateInfo]

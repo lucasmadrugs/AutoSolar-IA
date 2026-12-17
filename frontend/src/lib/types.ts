@@ -917,6 +917,26 @@ export type DeliveryCategory =
   | "protocolo";
 export type DeliveryActionTab = "tecnico" | "proposta" | "art" | "cad" | "homologacao" | "perfil";
 
+export type OfficialDiagramDocType =
+  | "diagram_template"
+  | "norm_with_diagrams"
+  | "project_model"
+  | "technical_guide";
+
+export type OfficialDiagramFileFormat = "PDF" | "PNG" | "XLSM" | "DWG/PDF" | "PORTAL";
+
+export interface OfficialDiagramDocument {
+  doc_id: string;
+  title: string;
+  doc_type: OfficialDiagramDocType;
+  doc_type_label: string;
+  norm_ref: string;
+  file_format: OfficialDiagramFileFormat;
+  url: string;
+  includes_drawings: string;
+  verified_year: string;
+}
+
 export interface DiagramModelTemplate {
   model_id: string;
   utility_key: string;
@@ -970,6 +990,7 @@ export interface ConcessionariaSummary {
   diagram_models_count: number;
   mandatory_deliverables_count: number;
   total_deliverables_count: number;
+  official_documents?: OfficialDiagramDocument[];
 }
 
 export interface ConcessionariaDetail extends ConcessionariaSummary {
@@ -1000,6 +1021,8 @@ export interface AbntReferenceStandard {
 export interface DiagramLibraryResponse {
   total_utilities: number;
   total_models: number;
+  official_documents_count?: number;
+  utilities_with_official_docs?: number;
   abnt_reference_standards: AbntReferenceStandard[];
   universal_models?: DiagramModelTemplate[];
   models: DiagramModelTemplate[];

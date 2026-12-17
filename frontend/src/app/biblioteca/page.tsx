@@ -130,6 +130,10 @@ export default function BibliotecaPage() {
   const [diagUf, setDiagUf] = useState<string>("ALL");
   const [diagGroup, setDiagGroup] = useState<string>("ALL");
   const [diagTypeFilter, setDiagTypeFilter] = useState<"ALL" | UnifilarMode>("ALL");
+  const [diagOfficialFilter, setDiagOfficialFilter] = useState<
+    "ALL" | "with_official" | "direct_template"
+  >("ALL");
+  const [expandedOfficialDocs, setExpandedOfficialDocs] = useState<Record<string, boolean>>({});
   const [showAllUtilities, setShowAllUtilities] = useState(false);
   const [downloadingDxfKey, setDownloadingDxfKey] = useState<string | null>(null);
 
@@ -369,21 +373,58 @@ export default function BibliotecaPage() {
     return map;
   }, [diagramLibrary]);
 
+  const utilitiesWithOfficialCount = useMemo(
+    () =>
+      diagramLibrary?.utilities_with_official_docs ??
+      concessionarias.filter((c) => (c.official_documents?.length ?? 0) > 0).length,
+    [diagramLibrary, concessionarias],
+  );
+
+  const officialDocsTotalCount = useMemo(
+    () => diagramLibrary?.official_documents_count ?? 0,
+    [diagramLibrary],
+  );
+
+  const utilitiesWithDirectTemplateCount = useMemo(
+    () =>
+      concessionarias.filter((c) =>
+        (c.official_documents || []).some(
+          (d) =>
+            d.doc_type === "diagram_template" ||
+            (d.doc_type === "project_model" && d.file_format !== "PORTAL"),
+        ),
+      ).length,
+    [concessionarias],
+  );
+
   // Concessionárias filtradas na Aba 2
   const filteredConcessionarias = useMemo(() => {
     const term = normalizeText(diagSearch);
     return concessionarias.filter((c) => {
       if (diagUf !== "ALL" && !c.states.includes(diagUf)) return false;
       if (diagGroup !== "ALL" && c.group_name !== diagGroup) return false;
+      const docs = c.official_documents || [];
+      if (diagOfficialFilter === "with_official" && docs.length === 0) return false;
+      if (
+        diagOfficialFilter === "direct_template" &&
+        !docs.some(
+          (d) =>
+            d.doc_type === "diagram_template" ||
+            (d.doc_type === "project_model" && d.file_format !== "PORTAL"),
+        )
+      ) {
+        return false;
+      }
       if (term) {
+        const docsHay = docs.map((d) => `${d.title} ${d.norm_ref} ${d.includes_drawings}`).join(" ");
         const hay = normalizeText(
-          `${c.utility_key} ${c.short_name} ${c.display_name} ${c.group_name} ${c.norm_code} ${c.norm_title} ${c.states.join(" ")}`,
+          `${c.utility_key} ${c.short_name} ${c.display_name} ${c.group_name} ${c.norm_code} ${c.norm_title} ${c.states.join(" ")} ${docsHay}`,
         );
         if (!hay.includes(term)) return false;
       }
       return true;
     });
-  }, [concessionarias, diagUf, diagGroup, diagSearch]);
+  }, [concessionarias, diagUf, diagGroup, diagSearch, diagOfficialFilter]);
 
   const universalModels = useMemo(() => {
     const all = diagramLibrary?.universal_models || [];
@@ -392,7 +433,10 @@ export default function BibliotecaPage() {
   }, [diagramLibrary, diagTypeFilter]);
 
   const isUtilityFilterActive =
-    diagSearch.trim().length > 0 || diagUf !== "ALL" || diagGroup !== "ALL";
+    diagSearch.trim().length > 0 ||
+    diagUf !== "ALL" ||
+    diagGroup !== "ALL" ||
+    diagOfficialFilter !== "ALL";
   const visibleConcessionarias =
     showAllUtilities || isUtilityFilterActive
       ? filteredConcessionarias
@@ -550,7 +594,7 @@ export default function BibliotecaPage() {
             {loading ? "—" : (diagramLibrary?.total_models ?? 0) + (diagramLibrary?.universal_models?.length ?? 3)}
           </p>
           <p className="mt-0.5 text-xs text-[#64748B]">
-            Universal ABNT + {diagramLibrary?.total_utilities ?? 66} concessionárias
+            Universal + {diagramLibrary?.total_utilities ?? 66} conc. · {utilitiesWithOfficialCount} c/ oficial
           </p>
         </div>
 
@@ -1125,16 +1169,25 @@ export default function BibliotecaPage() {
               {/* Modelos por Concessionária (66 Concessionárias Brasileiras) */}
               <section className="space-y-4">
                 <Card className="border-[#E2E8F0] shadow-xs">
-                  <CardContent className="space-y-3 p-4 sm:p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardContent className="space-y-3.5 p-4 sm:p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <h2 className="font-display text-base font-extrabold text-[#11182B]">
                           Modelos das Concessionárias do Brasil ({filteredConcessionarias.length})
                         </h2>
                         <p className="text-xs text-[#64748B]">
-                          Cada concessionária possui 3 padrões vetoriais (Simplificado, Unifilar Completo e Multifilar) com carimbo e notas obrigatórias da norma local.
+                          Padrões vetoriais ABNT (Simplificado, Unifilar Completo e Multifilar) integrados aos modelos e normas oficiais publicados pelas distribuidoras.
                         </p>
                       </div>
+
+                      {utilitiesWithOfficialCount > 0 && (
+                        <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800">
+                          <FileCheck2 className="h-3.5 w-3.5 text-emerald-600" />
+                          <span>
+                            {utilitiesWithOfficialCount} concessionárias com docs oficiais ({officialDocsTotalCount} arquivos)
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
@@ -1144,7 +1197,7 @@ export default function BibliotecaPage() {
                           id="input-lib-diag-search"
                           value={diagSearch}
                           onChange={(e) => setDiagSearch(e.target.value)}
-                          placeholder="Pesquisar concessionária, UF, grupo ou norma (ex: CPFL, CEMIG, GED)..."
+                          placeholder="Pesquisar concessionária, UF, norma ou modelo (ex: CEMIG, DUB, NDU 013, DWG)..."
                           className="pl-9"
                         />
                       </div>
@@ -1195,6 +1248,62 @@ export default function BibliotecaPage() {
                         </select>
                       </div>
                     </div>
+
+                    {/* Filtros rápidos de acervo oficial das concessionárias */}
+                    <div className="flex flex-wrap items-center gap-2 border-t border-[#F1F5F9] pt-3">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                        Acervo Oficial:
+                      </span>
+                      <button
+                        id="btn-lib-filter-official-all"
+                        type="button"
+                        onClick={() => setDiagOfficialFilter("ALL")}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer",
+                          diagOfficialFilter === "ALL"
+                            ? "bg-[#11182B] text-white"
+                            : "border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#CBD5E1]",
+                        )}
+                      >
+                        Todas ({concessionarias.length})
+                      </button>
+                      <button
+                        id="btn-lib-filter-official-docs"
+                        type="button"
+                        onClick={() =>
+                          setDiagOfficialFilter((prev) =>
+                            prev === "with_official" ? "ALL" : "with_official",
+                          )
+                        }
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer",
+                          diagOfficialFilter === "with_official"
+                            ? "bg-emerald-700 text-white shadow-2xs"
+                            : "border border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/70",
+                        )}
+                      >
+                        <FileCheck2 className="h-3.5 w-3.5" />
+                        Com Modelo / Norma Oficial ({utilitiesWithOfficialCount})
+                      </button>
+                      <button
+                        id="btn-lib-filter-direct-templates"
+                        type="button"
+                        onClick={() =>
+                          setDiagOfficialFilter((prev) =>
+                            prev === "direct_template" ? "ALL" : "direct_template",
+                          )
+                        }
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer",
+                          diagOfficialFilter === "direct_template"
+                            ? "bg-[#D97706] text-white shadow-2xs"
+                            : "border border-amber-200 bg-amber-50/80 text-amber-900 hover:bg-amber-100/70",
+                        )}
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        Prancha / Template Direto ({utilitiesWithDirectTemplateCount})
+                      </button>
+                    </div>
                   </CardContent>
                 </Card>
 
@@ -1207,6 +1316,17 @@ export default function BibliotecaPage() {
                     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                       {visibleConcessionarias.map((util) => {
                         const utilModels = modelsByUtility.get(util.utility_key) || [];
+                        const officialDocs = util.official_documents || [];
+                        const hasDirectTemplate = officialDocs.some(
+                          (d) =>
+                            d.doc_type === "diagram_template" ||
+                            (d.doc_type === "project_model" && d.file_format !== "PORTAL"),
+                        );
+                        const isDocsExpanded = Boolean(expandedOfficialDocs[util.utility_key]);
+                        const visibleOfficialDocs = isDocsExpanded
+                          ? officialDocs
+                          : officialDocs.slice(0, 2);
+
                         const activeModes: UnifilarMode[] =
                           diagTypeFilter === "ALL"
                             ? ["simplified", "complete", "multifilar"]
@@ -1237,6 +1357,12 @@ export default function BibliotecaPage() {
                                         {st}
                                       </span>
                                     ))}
+                                    {officialDocs.length > 0 && (
+                                      <Badge variant="emerald" className="text-[10px]">
+                                        <FileCheck2 className="h-3 w-3" />
+                                        {hasDirectTemplate ? "Template Oficial" : "Norma Oficial"}
+                                      </Badge>
+                                    )}
                                     {util.requires_visible_ac_disconnect && (
                                       <Badge variant="amber" className="text-[10px]">
                                         Exige DSV CA
@@ -1276,6 +1402,71 @@ export default function BibliotecaPage() {
                                   Folha padrão: <strong className="font-mono text-[#334155]">{util.default_sheet}</strong>
                                 </span>
                               </div>
+
+                              {/* Documentos e modelos oficiais publicados pela concessionária */}
+                              {officialDocs.length > 0 && (
+                                <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-2.5 space-y-1.5">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-900">
+                                      Disponibilizado pela Concessionária ({officialDocs.length})
+                                    </span>
+                                    {officialDocs.length > 2 && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setExpandedOfficialDocs((prev) => ({
+                                            ...prev,
+                                            [util.utility_key]: !isDocsExpanded,
+                                          }))
+                                        }
+                                        className="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer"
+                                      >
+                                        {isDocsExpanded
+                                          ? "Recolher"
+                                          : `+${officialDocs.length - 2} docs`}
+                                      </button>
+                                    )}
+                                  </div>
+
+                                  <div className="space-y-1.5">
+                                    {visibleOfficialDocs.map((doc) => (
+                                      <a
+                                        key={doc.doc_id}
+                                        href={doc.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title={`${doc.title} — ${doc.includes_drawings}`}
+                                        className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200/70 bg-white px-2.5 py-1.5 transition-colors hover:border-emerald-400 hover:bg-emerald-50/30"
+                                      >
+                                        <div className="min-w-0 flex-1">
+                                          <div className="flex items-center gap-1.5">
+                                            <span
+                                              className={cn(
+                                                "shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold",
+                                                doc.doc_type === "diagram_template"
+                                                  ? "bg-amber-100 text-amber-900"
+                                                  : "bg-emerald-100 text-emerald-800",
+                                              )}
+                                            >
+                                              {doc.file_format}
+                                            </span>
+                                            <span className="truncate text-[11px] font-bold text-[#11182B]">
+                                              {doc.title}
+                                            </span>
+                                          </div>
+                                          <p className="mt-0.5 truncate text-[10px] text-[#64748B]">
+                                            {doc.includes_drawings}
+                                          </p>
+                                        </div>
+                                        <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-bold text-emerald-700">
+                                          Abrir
+                                          <ExternalLink className="h-3 w-3" />
+                                        </span>
+                                      </a>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
                             </div>
 
                             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F5F9] pt-3">
@@ -1291,6 +1482,7 @@ export default function BibliotecaPage() {
                                         initialMode: mode,
                                         initialSheet: mode === "multifilar" ? "A3" : util.default_sheet,
                                         isUniversal: false,
+                                        officialDocuments: officialDocs,
                                       })
                                     }
                                     className="inline-flex items-center gap-1 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#11182B] hover:border-[#11182B] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
