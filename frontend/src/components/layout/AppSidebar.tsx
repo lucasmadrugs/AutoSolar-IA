@@ -7,6 +7,7 @@ import {
   BadgeCheck,
   FolderKanban,
   LayoutDashboard,
+  Library,
   Lock,
   LogOut,
   Menu,
@@ -50,6 +51,13 @@ const NAV_ITEMS: NavItem[] = [
     icon: FolderKanban,
     match: (pathname) =>
       pathname === "/projetos" || (pathname.startsWith("/projetos/") && pathname !== "/projetos/novo"),
+  },
+  {
+    id: "nav-biblioteca",
+    label: "Biblioteca",
+    href: "/biblioteca",
+    icon: Library,
+    match: (pathname) => pathname === "/biblioteca" || pathname.startsWith("/biblioteca/"),
   },
   {
     id: "nav-perfil-tecnico",

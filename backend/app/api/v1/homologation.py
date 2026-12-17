@@ -162,6 +162,7 @@ async def create_equipment_document(
     power_label: str = Form(default=""),
     inmetro_registry: str = Form(default=""),
     specs_json: str = Form(default="{}"),
+    suppliers_json: str = Form(default="[]"),
     datasheet_file: UploadFile | None = File(default=None),
     inmetro_file: UploadFile | None = File(default=None),
     db: Session = Depends(get_db),
@@ -188,6 +189,17 @@ async def create_equipment_document(
         except Exception:
             parsed_specs = {}
 
+    parsed_suppliers: list[str] = []
+    if suppliers_json and suppliers_json.strip():
+        try:
+            raw_sup = json.loads(suppliers_json)
+            if isinstance(raw_sup, list):
+                parsed_suppliers = [str(s).strip() for s in raw_sup if str(s).strip()]
+        except Exception:
+            parsed_suppliers = []
+    if not parsed_suppliers:
+        parsed_suppliers = ["Cadastro Próprio da Integradora"]
+
     doc = EquipmentDocument(
         integrador_id=ctx.integrador_id,
         category=category,
@@ -200,7 +212,7 @@ async def create_equipment_document(
         inmetro_filename=inm_name,
         inmetro_url=inm_url,
         specs_json=parsed_specs,
-        suppliers_json=["Cadastro Próprio da Integradora"],
+        suppliers_json=parsed_suppliers,
         is_popular=False,
         popularity_rank=500,
         datasheet_source_type="custom_upload" if ds_url else "reference",

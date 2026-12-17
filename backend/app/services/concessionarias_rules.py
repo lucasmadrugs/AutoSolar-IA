@@ -1689,14 +1689,63 @@ def resolve_utility_key(raw_utility: str | None) -> str:
     return "CPFL Paulista"
 
 
+UNIVERSAL_ABNT_CAD_RULE = ConcessionariaCadRule(
+    utility_key="UNIVERSAL_ABNT",
+    short_name="Universal ABNT",
+    display_name="Modelo Universal ABNT — Padrão Nacional (Micro e Minigeração)",
+    group_name="Padrão Nacional ABNT / ANEEL",
+    states=("BR",),
+    region="BR",
+    aneel_type="Concessionária",
+    norm_code="ABNT NBR 16690 / NBR 5410",
+    norm_title="Padrão Nacional Universal de Diagramas Unifilares e Multifilares para SFVCR",
+    stamp_header="PROJETO ELÉTRICO FOTOVOLTAICO — MODELO UNIVERSAL ABNT",
+    stamp_layout="Carimbo Técnico Universal ABNT (NBR 10068)",
+    default_sheet="A3",
+    meter_label="MEDIDOR BIDIRECIONAL\n(PADRÃO CONCESSIONÁRIA)",
+    main_breaker_label="DISJUNTOR GERAL\nDO PADRÃO (DPG)",
+    entrance_pattern_label="PADRÃO DE ENTRADA BT\n(CONFORME CONCESSIONÁRIA LOCAL)",
+    requires_visible_ac_disconnect=False,
+    visible_disconnect_label="CHAVE SECCIONADORA\nVISÍVEL CA (SE EXIGIDO)",
+    warning_plaque_text="CUIDADO — RISCO DE CHOQUE ELÉTRICO — GERAÇÃO PRÓPRIA (ABNT NBR 16690)",
+    mandatory_notes=(
+        "1. Projeto elaborado em conformidade integral com ABNT NBR 16690:2019, ABNT NBR 5410:2004, ABNT NBR 5444 / IEC 60617 e ABNT NBR 16612:2020.",
+        "2. Inversor interativo certificado pelo INMETRO (Portaria nº 140/2022) com proteção anti-ilhamento conforme ABNT NBR IEC 62116 / NBR 16149 (ANSI 27/59/81O/81U).",
+        "3. Condutores CC solares 1,8 kV resistentes a UV e condutores CA isolação 0,6/1 kV com queda de tensão máxima <= 2%.",
+        "4. Proteção contra surtos (DPS Classe II CC e CA) e equipotencialização das estruturas metálicas no BEP com resistência de aterramento <= 10 Ohms.",
+        "5. Instalar placa de advertência de geração própria junto ao padrão de entrada e ao quadro de distribuição conforme ANEEL REN 1.000/2021.",
+    ),
+    hsp=5.15,
+    v_mono=220,
+    v_tri=380,
+    default_tariff_brl_kwh=0.92,
+    fio_b_share=0.28,
+    portal_name="ANEEL / ABNT Padrão Nacional",
+    portal_url="https://www.gov.br/aneel/pt-br/assuntos/geracao-distribuida",
+    budget_deadline_days=15,
+    inspection_deadline_days=7,
+    diagram_unifilar_note="Modelo universal compatível com qualquer distribuidora ou permissionária brasileira, estruturado segundo ABNT NBR 16690, NBR 5410, IEC 60617 e ANEEL REN 1.000/2021.",
+    diagram_multifilar_note="Esquema multifilar universal completo (CC polarizado + CA Fases/Neutro/PE + BEP) segundo ABNT NBR 5410 e NBR 16690 para montagem de quadros e vistoria.",
+    delivery_requirements=(),
+    keywords=("universal", "abnt", "padrao nacional", "nbr 16690", "nbr 5410", "aneel"),
+)
+
+
 def get_concessionaria_rule(utility_company: str | None, *, preserve_legacy_key: bool = True) -> ConcessionariaCadRule:
-    """Retorna a regra técnica completa da concessionária (com retrocompatibilidade para os 8 aliases legados)."""
+    """Retorna a regra técnica completa da concessionária (com retrocompatibilidade para os 8 aliases legados e Modelo Universal ABNT)."""
     raw = (utility_company or "").strip()
+    if _normalize_search(raw) in ("universal", "universal_abnt", "universal abnt", "modelo universal", "modelo universal abnt"):
+        return UNIVERSAL_ABNT_CAD_RULE
     canonical_key = resolve_utility_key(raw)
     rule = CONCESSIONARIAS_CAD_RULES[canonical_key]
     if preserve_legacy_key and raw in ("CPFL", "Enel", "Cemig", "Energisa", "Neoenergia", "Copel", "Celesc", "Equatorial"):
         return dataclasses.replace(rule, utility_key=raw)
     return rule
+
+
+def get_universal_diagram_models() -> list[DiagramModelTemplateInfo]:
+    """Retorna os 3 modelos universais ABNT (Unifilar Simplificado, Unifilar Completo e Multifilar Completo)."""
+    return get_utility_diagram_models(UNIVERSAL_ABNT_CAD_RULE)
 
 
 def get_utility_diagram_models(rule: ConcessionariaCadRule) -> list[DiagramModelTemplateInfo]:
@@ -1903,10 +1952,18 @@ def list_diagram_library(
     diagram_type: str | None = None,
     q: str | None = None,
 ) -> DiagramLibraryResponse:
+    universal_models = get_universal_diagram_models()
+    if diagram_type and diagram_type.strip() and diagram_type.strip().upper() != "ALL":
+        dt_u = diagram_type.strip().lower()
+        universal_models = [m for m in universal_models if m.diagram_type == dt_u]
+
     rules = list(CONCESSIONARIAS_CAD_RULES.values())
     if utility and utility.strip() and utility.strip().upper() != "ALL":
-        canonical = resolve_utility_key(utility)
-        rules = [CONCESSIONARIAS_CAD_RULES[canonical]]
+        if _normalize_search(utility) in ("universal", "universal_abnt", "universal abnt", "modelo universal"):
+            rules = []
+        else:
+            canonical = resolve_utility_key(utility)
+            rules = [CONCESSIONARIAS_CAD_RULES[canonical]]
 
     models: list[DiagramModelTemplateInfo] = []
     for r in rules:
@@ -1935,5 +1992,6 @@ def list_diagram_library(
         total_utilities=len(CONCESSIONARIAS_CAD_RULES),
         total_models=len(models),
         abnt_reference_standards=ABNT_DIAGRAM_STANDARDS,
+        universal_models=universal_models,
         models=models,
     )

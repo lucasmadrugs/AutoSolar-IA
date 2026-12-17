@@ -95,6 +95,7 @@ class DiagramLibraryResponse(BaseModel):
     total_utilities: int
     total_models: int
     abnt_reference_standards: list[dict[str, str]]
+    universal_models: list[DiagramModelTemplateInfo] = Field(default_factory=list)
     models: list[DiagramModelTemplateInfo]
 
 

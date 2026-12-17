@@ -670,6 +670,10 @@ export interface EquipmentSpecs {
   vmpp_v?: number;
   isc_a?: number;
   imp_a?: number;
+  voc?: number;
+  vmpp?: number;
+  isc?: number;
+  imp?: number;
   efficiency_pct?: number;
   area_m2?: number;
   beta_voc?: number;
@@ -997,6 +1001,7 @@ export interface DiagramLibraryResponse {
   total_utilities: number;
   total_models: number;
   abnt_reference_standards: AbntReferenceStandard[];
+  universal_models?: DiagramModelTemplate[];
   models: DiagramModelTemplate[];
 }
 

@@ -192,24 +192,24 @@ export function DatasheetPreviewModal({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#334155]">
-            {isModule && specs.voc_v ? (
+            {isModule && (specs.voc_v ?? specs.voc) ? (
               <>
                 <span className="rounded bg-white border border-[#E2E8F0] px-2 py-0.5">
-                  Voc: <strong>{formatNumberBR(specs.voc_v, 2)} V</strong>
+                  Voc: <strong>{formatNumberBR(Number(specs.voc_v ?? specs.voc), 2)} V</strong>
                 </span>
-                {specs.vmpp_v && (
+                {(specs.vmpp_v ?? specs.vmpp) && (
                   <span className="rounded bg-white border border-[#E2E8F0] px-2 py-0.5">
-                    Vmpp: <strong>{formatNumberBR(specs.vmpp_v, 2)} V</strong>
+                    Vmpp: <strong>{formatNumberBR(Number(specs.vmpp_v ?? specs.vmpp), 2)} V</strong>
                   </span>
                 )}
-                {specs.isc_a && (
+                {(specs.isc_a ?? specs.isc) && (
                   <span className="rounded bg-white border border-[#E2E8F0] px-2 py-0.5">
-                    Isc: <strong>{formatNumberBR(specs.isc_a, 2)} A</strong>
+                    Isc: <strong>{formatNumberBR(Number(specs.isc_a ?? specs.isc), 2)} A</strong>
                   </span>
                 )}
                 {specs.efficiency_pct && (
                   <span className="rounded bg-white border border-[#E2E8F0] px-2 py-0.5">
-                    Ef.: <strong>{formatNumberBR(specs.efficiency_pct, 1)}%</strong>
+                    Ef.: <strong>{formatNumberBR(Number(specs.efficiency_pct), 1)}%</strong>
                   </span>
                 )}
               </>

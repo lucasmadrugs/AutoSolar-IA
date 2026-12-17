@@ -30,6 +30,7 @@ import type {
   QuickSizingRequest,
   QuickSizingResponse,
   RegisterIntegradorInput,
+  SheetFormat,
   SupplierInfo,
   TechnicalProfile,
   TechnicalProfileInput,
@@ -549,6 +550,7 @@ export async function createEquipmentDocument(params: {
   datasheet_file?: File | null;
   inmetro_file?: File | null;
   specs_json?: Record<string, unknown> | null;
+  suppliers?: string[] | null;
 }): Promise<EquipmentDocument> {
   const form = new FormData();
   form.append("category", params.category);
@@ -558,6 +560,9 @@ export async function createEquipmentDocument(params: {
   form.append("inmetro_registry", params.inmetro_registry);
   if (params.specs_json) {
     form.append("specs_json", JSON.stringify(params.specs_json));
+  }
+  if (params.suppliers && params.suppliers.length > 0) {
+    form.append("suppliers_json", JSON.stringify(params.suppliers));
   }
   if (params.datasheet_file) form.append("datasheet_file", params.datasheet_file);
   if (params.inmetro_file) form.append("inmetro_file", params.inmetro_file);
@@ -756,6 +761,57 @@ export async function getDiagramModelsLibrary(params?: {
     cache: "no-store",
   });
   return handleResponse<DiagramLibraryResponse>(res);
+}
+
+export async function previewLibraryDiagramTemplate(params: {
+  utility: string;
+  mode: UnifilarMode;
+  sheetFormat?: SheetFormat;
+  includeStringBox?: boolean;
+}): Promise<UnifilarPreview> {
+  const query = new URLSearchParams();
+  query.set("utility", params.utility);
+  query.set("mode", params.mode);
+  if (params.sheetFormat) query.set("sheet_format", params.sheetFormat);
+  if (params.includeStringBox !== undefined) {
+    query.set("include_string_box", String(params.includeStringBox));
+  }
+  const res = await apiFetch(`/api/v1/concessionarias/diagram-library/preview?${query.toString()}`, {
+    cache: "no-store",
+  });
+  return handleResponse<UnifilarPreview>(res);
+}
+
+export async function downloadLibraryDiagramTemplateDxf(params: {
+  utility: string;
+  mode: UnifilarMode;
+  sheetFormat?: SheetFormat;
+  includeStringBox?: boolean;
+}): Promise<{ filename: string; size: number }> {
+  const query = new URLSearchParams();
+  query.set("utility", params.utility);
+  query.set("mode", params.mode);
+  if (params.sheetFormat) query.set("sheet_format", params.sheetFormat);
+  if (params.includeStringBox !== undefined) {
+    query.set("include_string_box", String(params.includeStringBox));
+  }
+  const res = await apiFetch(`/api/v1/concessionarias/diagram-library/dxf?${query.toString()}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    let detail = `Erro ao baixar modelo .DXF (HTTP ${res.status})`;
+    try {
+      const data = await res.json();
+      if (typeof data?.detail === "string") detail = data.detail;
+    } catch {
+      // ignora
+    }
+    throw new Error(detail);
+  }
+  const blob = await res.blob();
+  const filename =
+    res.headers.get("X-Cad-Filename") || `Modelo_${params.utility}_${params.mode}.dxf`;
+  return triggerBrowserDownload(blob, filename);
 }
 
 export async function updateProject(
