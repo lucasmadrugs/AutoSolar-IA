@@ -16,6 +16,9 @@ frontend/out/
 frontend/.env.local
 frontend/tsconfig.tsbuildinfo
 
+# Normas brutas baixadas localmente (binários fora do Git)
+storage/normas_brutas/
+
 # OS / Editor
 .DS_Store
 *.log
