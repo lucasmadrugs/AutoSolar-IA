@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import {
-  ArrowRight,
   ChevronDown,
   ChevronUp,
   Cpu,
@@ -10,7 +9,6 @@ import {
   Grid2x2,
   Loader2,
   Save,
-  Sliders,
   TrendingUp,
   Zap,
 } from "lucide-react";
@@ -38,8 +36,7 @@ interface QuickSizingPanelProps {
   sizing: QuickSizingResponse | null;
   loading: boolean;
   saving: boolean;
-  currentStep: 1 | 2 | 3;
-  onGoToStep: (step: 1 | 2 | 3) => void;
+  onGoToClientStep: () => void;
   onSaveProject: () => void;
   canSave: boolean;
 }
@@ -48,8 +45,7 @@ export function QuickSizingPanel({
   sizing,
   loading,
   saving,
-  currentStep,
-  onGoToStep,
+  onGoToClientStep,
   onSaveProject,
   canSave,
 }: QuickSizingPanelProps) {
@@ -97,7 +93,7 @@ export function QuickSizingPanel({
 
   return (
     <>
-      <Card className="sticky top-6 overflow-hidden border-[#CBD5E1] shadow-sm">
+      <Card id="card-system-summary" className="sticky top-6 overflow-hidden border-[#CBD5E1] shadow-sm">
         {/* Cabeçalho enxuto */}
         <CardHeader className="bg-[#0F172A] text-white py-4 px-5">
           <div className="flex items-center justify-between gap-2">
@@ -178,21 +174,9 @@ export function QuickSizingPanel({
 
               {/* Equipamentos (compacto) */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                    Equipamentos
-                  </span>
-                  {currentStep !== 3 && (
-                    <button
-                      type="button"
-                      onClick={() => onGoToStep(3)}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F172A] hover:text-[#D97706] cursor-pointer"
-                    >
-                      <Sliders className="h-3 w-3 text-[#F59E0B]" />
-                      Personalizar
-                    </button>
-                  )}
-                </div>
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  Equipamentos Selecionados
+                </span>
 
                 <div className="rounded-xl border border-[#E2E8F0] bg-white divide-y divide-[#F1F5F9]">
                   {/* Módulo */}
@@ -252,7 +236,7 @@ export function QuickSizingPanel({
                 </div>
               </div>
 
-              {/* Detalhes elétricos recolhíveis (limpo por padrão) */}
+              {/* Detalhes elétricos recolhíveis */}
               <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
                 <button
                   id="btn-toggle-electrical-details"
@@ -299,70 +283,37 @@ export function QuickSizingPanel({
 
               <Separator />
 
-              {/* CTA contextual ao passo atual */}
-              {currentStep < 3 ? (
-                <div className="space-y-2">
-                  <Button
-                    id="btn-sidebar-next-step"
-                    type="button"
-                    size="lg"
-                    className="w-full"
-                    onClick={() => onGoToStep((currentStep + 1) as 2 | 3)}
-                  >
-                    {currentStep === 1 ? "Continuar: Dados do Cliente" : "Continuar: Equipamentos"}
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                  {canSave && (
-                    <Button
-                      id="btn-save-project"
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="w-full"
-                      disabled={saving}
-                      onClick={onSaveProject}
-                    >
-                      {saving ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Save className="h-3.5 w-3.5" />
-                      )}
-                      Salvar Projeto Agora
-                    </Button>
-                  )}
-                </div>
-              ) : (
-                <Button
-                  id="btn-save-project"
-                  type="button"
-                  size="lg"
-                  className="w-full"
-                  disabled={!canSave || saving}
-                  onClick={onSaveProject}
-                >
-                  {saving ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Salvando projeto...
-                    </>
-                  ) : (
-                    <>
-                      <Save className="h-4 w-4" />
-                      Salvar Projeto Fotovoltaico
-                    </>
-                  )}
-                </Button>
-              )}
+              {/* CTA final */}
+              <Button
+                id="btn-save-project"
+                type="button"
+                size="lg"
+                className="w-full"
+                disabled={!canSave || saving}
+                onClick={onSaveProject}
+              >
+                {saving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Salvando projeto...
+                  </>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4" />
+                    Salvar Projeto Fotovoltaico
+                  </>
+                )}
+              </Button>
 
-              {currentStep === 3 && !canSave && (
+              {!canSave && (
                 <p className="text-center text-[11px] text-amber-700">
                   Preencha o <strong>Nome do Cliente</strong> e o <strong>Endereço</strong> na{" "}
                   <button
                     type="button"
-                    onClick={() => onGoToStep(2)}
+                    onClick={onGoToClientStep}
                     className="underline font-bold cursor-pointer"
                   >
-                    Etapa 2
+                    Etapa 1
                   </button>{" "}
                   para salvar.
                 </p>
