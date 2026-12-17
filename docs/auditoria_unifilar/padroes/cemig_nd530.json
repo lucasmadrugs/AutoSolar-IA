@@ -1,0 +1,318 @@
+{
+  "versao_schema": "1.0",
+  "pattern_id": "cemig_nd530",
+  "grupo_economico": "Cemig",
+  "concessionarias_cobertas": [
+    {
+      "id": "cemig-d",
+      "utility_key": "Cemig-D",
+      "nome_oficial": "Cemig Distribuição S.A.",
+      "ufs": ["MG"]
+    }
+  ],
+  "norma_principal": {
+    "codigo": "ND-5.30",
+    "titulo": "Requisitos para a Conexão de Geração Distribuída ao Sistema de Distribuição Cemig D — Conexão em Baixa Tensão",
+    "revisao_verificada": "Junho/2025 (DocuSign 51316E26-AFAE-4FC5-BB2B-39B078005B9C)",
+    "normas_complementares": [
+      "ND-5.31 (2025) — Conexão de Geração Distribuída em Média Tensão",
+      "ND-5.1 (Mar/2026) — Fornecimento de Energia Elétrica em Tensão Secundária (Individual)",
+      "ND-5.2 — Fornecimento de Energia Elétrica em Tensão Secundária (Edificações Coletivas)",
+      "Cartilha de Orientação a Responsáveis Técnicos — MICRO-GD (Ago/2025)",
+      "Manual do Usuário — Sistema APR Web (Ago/2025)"
+    ]
+  },
+  "auditoria_verificacao": {
+    "data_verificacao": "2026-12-17",
+    "nivel_verificacao": "local_pdf_e_inspecao_visual_completa",
+    "possui_pdf_local_em_disco": true,
+    "inspecao_visual_desenhos_concluida": true,
+    "arquivos_locais_analisados": [
+      {
+        "arquivo": "storage/normas_brutas/cemig-d/norma_mmgd__ND_5.30_Conexao-em-BT.pdf",
+        "formato": "PDF",
+        "qtd_paginas": 62,
+        "texto_pesquisavel": true,
+        "tamanho_bytes": 1236751,
+        "sha256": "54189e5eb71d7ac2f34dc481eee59d065f749295f3993e73aa016b9aa46e478c",
+        "url_origem": "https://www.cemig.com.br/wp-content/uploads/2025/10/ND_5.30_Conexao-em-BT.pdf"
+      },
+      {
+        "arquivo": "storage/normas_brutas/cemig-d/cad_unifilar__0DUB_Diagrama_Unifilar_Basico.png",
+        "formato": "PNG",
+        "dimensoes_px": "818x603",
+        "qtd_paginas": 1,
+        "texto_pesquisavel": false,
+        "tamanho_bytes": 110369,
+        "sha256": "eaae962bde3a074bb45f07472559746364c1401390b6854f604dc00126e2d035",
+        "url_origem": "https://www.cemig.com.br/wp-content/uploads/2025/10/0DUB_Diagrama_Unifilar_Basico.png"
+      },
+      {
+        "arquivo": "storage/normas_brutas/cemig-d/termos_vistoria__Cartilha-Orientacao-Responsaveis-Tecnicos-MICRO-GD.pdf",
+        "formato": "PDF",
+        "qtd_paginas": 9,
+        "texto_pesquisavel": true,
+        "tamanho_bytes": 1434914,
+        "sha256": "edf30b158a13f4fef32082f89fcaddc8ea2efaf09ad2df6f43a55f8572cc1843",
+        "url_origem": "https://www.cemig.com.br/wp-content/uploads/2025/08/Cartilha-Orientacao-Responsaveis-Tecnicos-MICRO-GD.pdf"
+      },
+      {
+        "arquivo": "storage/normas_brutas/cemig-d/formularios__Sistema-APR-Web-Manual-do-Usuario.pdf",
+        "formato": "PDF",
+        "qtd_paginas": 40,
+        "texto_pesquisavel": true,
+        "tamanho_bytes": 3119256,
+        "sha256": "0fd7171824a632050e633734effbc6be1c57e8234716f8403254f5318d6b5e3d",
+        "url_origem": "https://www.cemig.com.br/wp-content/uploads/2025/08/Sistema-APR-Web-Manual-do-Usuario.pdf"
+      },
+      {
+        "arquivo": "storage/normas_brutas/cemig-d/norma_mmgd__ND_5.31_Conexao-em-MT.pdf",
+        "formato": "PDF",
+        "qtd_paginas": 171,
+        "texto_pesquisavel": true,
+        "tamanho_bytes": 5703839,
+        "sha256": "ab8174144b97bd8a7119befba8d7939596708a4fd2ae1ec8b8bcbc1ac86cbf8c",
+        "url_origem": "https://www.cemig.com.br/wp-content/uploads/2025/10/ND_5.31_Conexao-em-MT-.pdf"
+      },
+      {
+        "arquivo": "storage/normas_brutas/cemig-d/padrao_entrada__nd5_1_000001p.pdf",
+        "formato": "PDF",
+        "qtd_paginas": 205,
+        "texto_pesquisavel": true,
+        "tamanho_bytes": 8407204,
+        "sha256": "ffdbd926d0eb331cd3951227482a94534ae8746bff98bfeb7a50afc298972f75",
+        "url_origem": "https://www.cemig.com.br/wp-content/uploads/2025/10/nd5_1_000001p.pdf"
+      }
+    ],
+    "fontes_oficiais_consultadas": [
+      "https://www.cemig.com.br/geracao-distribuida/manual-de-geracao-distribuida/",
+      "https://www.cemig.com.br/normas-tecnicas/normas-tecnicas-de-conexao/"
+    ],
+    "pendencia_para_100_porcento_visual": null
+  },
+  "desenhos_oficiais_localizados": [
+    {
+      "codigo_desenho": "ND-5.30 Anexo 1",
+      "titulo": "Exemplo de Diagrama Elétrico (aceita Unifilar ou Multifilar)",
+      "documento_origem": "ND-5.30 (Jun/2025)",
+      "pagina": "54-55",
+      "aplicacao": "BT_com_inversor",
+      "inspecionado_visualmente": true,
+      "resumo_verificado": "Prancha completa em 2 faixas horizontais (superior: Gerador G -> Cabos CC -> Inversor =/~ com DPS e GND 1#10mm² -> Cabos CA F1/F2 -> Disjuntor Curva C -> QDC com barramento cobre, PE, N, DPS AC e Cargas; inferior: Rede Cemig + GND Existente | fronteira Cemig/Acessante | Padrão de entrada Caixa CM-2 com Medidor Bidirecional kWh ANTES do Disjuntor + miniatura da Placa de Advertência). Carimbo com coluna lateral esquerda 'DISTRIBUIÇÃO AUTOMÁTICA DE CÓPIAS (ND-2.6)' e rodapé completo."
+    },
+    {
+      "codigo_desenho": "0DUB_Diagrama_Unifilar_Basico.png",
+      "titulo": "Anexo 1 — Exemplo de D.U.B. (Diagrama Unifilar Básico < 10 kW)",
+      "documento_origem": "Portal Manual GD Cemig (Out/2025, base gráfica 2016)",
+      "pagina": "1 (imagem 818x603 px)",
+      "aplicacao": "BT_com_inversor",
+      "inspecionado_visualmente": true,
+      "resumo_verificado": "Mesma estrutura de prancha do Anexo 1 da ND-5.30, acrescentando caixa de destaque no topo: 'Obs.: Devem ser representados, obrigatoriamente, todos os módulos fotovoltaicos e inversores da central geradora'. Atenção: o PNG legado exibe Disjuntor antes do Medidor, mas a ND-5.30 Jun/2025 vigente (Fig. 3 p. 28 e Anexo 1 p. 55) atualizou a sequência para Medidor Bidirecional ANTES do Disjuntor de entrada."
+    },
+    {
+      "codigo_desenho": "ND-5.30 Figura 3",
+      "titulo": "Conexão de geradores (com utilização de inversor) à rede de BT da Cemig D",
+      "documento_origem": "ND-5.30 (Jun/2025)",
+      "pagina": "28",
+      "aplicacao": "BT_com_inversor",
+      "inspecionado_visualmente": true,
+      "resumo_verificado": "Esquema simplificado BT sem DSV: Rede BT Cemig -> fronteira tracejada Cemig/Acessante -> Padrão de entrada [Caixa de medição direta/indireta: Medição -> Disjuntor de entrada] -> bifurcação para Cargas e para Disjuntor -> Inversor CA/CC -> Gerador G."
+    },
+    {
+      "codigo_desenho": "ND-5.30 Figura 1",
+      "titulo": "Diagrama unifilar para conexão de microgeração em EMUC (UC exclusiva)",
+      "documento_origem": "ND-5.30 (Jun/2025)",
+      "pagina": "26",
+      "aplicacao": "BT_EMUC",
+      "inspecionado_visualmente": true,
+      "resumo_verificado": "Conexão de microgeração em Empreendimento com Múltiplas Unidades Consumidoras (UC exclusiva para o gerador instalada no térreo, vedadas caixas CM-1, CM-13 e CM-19)."
+    },
+    {
+      "codigo_desenho": "ND-5.30 Figura 2",
+      "titulo": "Diagrama unifilar para conexão da medição em EMUC (via cargas do condomínio)",
+      "documento_origem": "ND-5.30 (Jun/2025)",
+      "pagina": "27",
+      "aplicacao": "BT_EMUC",
+      "inspecionado_visualmente": true,
+      "resumo_verificado": "Conexão de microgeração em EMUC compartilhando a UC de cargas do condomínio com circuito exclusivo do gerador até o ponto de interligação."
+    },
+    {
+      "codigo_desenho": "ND-5.30 Figura 4",
+      "titulo": "Conexão de geradores (sem utilização de inversor) à rede de BT da Cemig D",
+      "documento_origem": "ND-5.30 (Jun/2025)",
+      "pagina": "32",
+      "aplicacao": "BT_sem_inversor",
+      "inspecionado_visualmente": true,
+      "resumo_verificado": "Gerador hidráulico ou térmico sem inversor: exige DSV após o Padrão de Entrada + Painel de Proteção com Disjuntor de sincronismo 52 e relés ANSI 27, 59, 81/O, 81/U, 25, 62, 47, 67, 32 e 46."
+    },
+    {
+      "codigo_desenho": "ND-5.30 Figuras 5 e 6",
+      "titulo": "Instalação de Caixa CM6-DSV / CM7-DSV (quando DSV for exigido)",
+      "documento_origem": "ND-5.30 (Jun/2025)",
+      "pagina": "39",
+      "aplicacao": "BT_sem_inversor",
+      "inspecionado_visualmente": true,
+      "resumo_verificado": "Especifica CM6-DSV (mono) / CM7-DSV (bi/tri), 63A (<=60A), 100A (60-100A), 250A (>100A), altura 1500 ± 100 mm, lateral ou abaixo da CM (50 ± 10 mm), acionamento voltado para o interior."
+    },
+    {
+      "codigo_desenho": "ND-5.30 Figuras 10 e 11",
+      "titulo": "Placa de Advertência — Modelo 1 (25x18 cm) e Modelo 2 (20x14,4 cm)",
+      "documento_origem": "ND-5.30 (Jun/2025)",
+      "pagina": "49",
+      "aplicacao": "Placa",
+      "inspecionado_visualmente": true,
+      "resumo_verificado": "Faixa superior preta com letras amarelas 'CUIDADO', corpo amarelo com letras pretas 'RISCO DE CHOQUE ELÉTRICO / GERAÇÃO PRÓPRIA' e borda preta arredondada."
+    },
+    {
+      "codigo_desenho": "ND-5.31 Figuras 16-19 e Anexo 1",
+      "titulo": "Diagramas Unifilares de Minigeração em Média Tensão (<= 300 kW e > 300 kW)",
+      "documento_origem": "ND-5.31 (2025)",
+      "pagina": "88-96, 117",
+      "aplicacao": "MT",
+      "inspecionado_visualmente": true,
+      "resumo_verificado": "Fig. 16 (p. 88) SE nº 1 até 300 kW e Anexo 1 (p. 117) novo produtor independente/autoprodutor com inversor (religador 27/59/81O/81U/67/67N, subestação de medição, proteções 32/67/67N/51V, disjuntor, trafo Δ/Y aterrado, inversor CA/CC e gerador G)."
+    },
+    {
+      "codigo_desenho": "ND-5.1 Desenhos 37-47 e 70-71",
+      "titulo": "Caixas de Medição CM-1 a CM-19 e Esquemas de Ligação dos Medidores",
+      "documento_origem": "ND-5.1 (Mar/2026)",
+      "pagina": "138-147, 175-176",
+      "aplicacao": "Padrao_Entrada",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Referência construtiva oficial das caixas CM-2, CM-14 e CM-3 exigidas para medição bidirecional na ND-5.30."
+    }
+  ],
+  "prancha_e_carimbo": {
+    "formatos_aceitos": ["A4", "A3", "A2", "A1", "A0"],
+    "formato_padrao_recomendado": "A3",
+    "aceita_unifilar_ou_multifilar": true,
+    "regra_cor_desenho": "SOMENTE NA COR PRETA (Manual APR Web, p. 24: Projetos Elétricos de Entrada de Energia e DUB devem ser apresentados exclusivamente na cor preta).",
+    "formato_arquivo_protocolo": ["PDF", "EXCEL", "ZIP"],
+    "limite_tamanho_anexo_mb": {
+      "apr_web": 20,
+      "agencia_virtual": 3
+    },
+    "geracao_automatica_portal": false,
+    "estrutura_carimbo": {
+      "coluna_esquerda_vertical": "DISTRIBUIÇÃO AUTOMÁTICA DE CÓPIAS (colunas: DISTR. | QTDE | TIPO | ÓRGÃO | ND-2.6 | CLASSIFICAÇÃO)",
+      "rodape_blocos_esquerda_para_direita": [
+        "Tabela ALTERAÇÕES (a, b: DATA | FEITO | VISTO | APROV.)",
+        "Campo NOTA:",
+        "Tabela técnica (PROJ. | DES. | CONF. | VISTO | APROV. | DATA)",
+        "Espaço LOGO DA EMPRESA",
+        "Título institucional (NOME DA EMPRESA / MICROGERAÇÃO: Energia Solar/Eólica / DIAGRAMA ELÉTRICO / MODELO INSTALAÇÃO)",
+        "Bloco final (Nº XXXXX/20XX | FOLHA 1/1 | ARQ.)"
+      ]
+    }
+  },
+  "topologia_unifilar_bt_com_inversor": {
+    "orientacao_visual": "Duas faixas horizontais (Esquerda -> Direita), conforme Anexo 1 da ND-5.30 p. 55",
+    "faixa_superior": [
+      "Gerador Fotovoltaico (círculo G; TODOS os módulos FV representados; estrutura metálica aterrada 1# ___ mm² GND -> Terra da Instalação)",
+      "Condutores CC (1# ___ mm² por polo)",
+      "Inversor CC/CA (símbolo = / ~, potência kW AC / tensão VDC, saída de dados, DPS CC/CA e aterramento 1#10 mm² GND)",
+      "Condutores CA (1# ___ mm² FASE 01 / FASE 02 / FASE 03 + tensão nominal)",
+      "Disjuntor CA do Inversor (___ A - Curva C)",
+      "Quadro de Distribuição de Circuitos — QDC (Barramento de cobre com capacidade mínima de condução explícita em A, Barramento N, Barramento PE 'Terra da Instalação', DPS AC em fases e neutro, e saída para CARGAS)"
+    ],
+    "faixa_inferior": [
+      "Rede BT Cemig (tensão nominal + GND existente)",
+      "Linha vertical tracejada de fronteira: CEMIG (acessada) ↑ / ACESSANTE ↓",
+      "Padrão de Entrada Individual / Caixa de Medição Direta (indicar modelo explícito: CM-2, CM-14 ou CM-3)",
+      "MEDIDOR BIDIRECIONAL CEMIG (kWh) — posicionado ANTES do Disjuntor de Entrada na ND-5.30 Jun/2025",
+      "DISJUNTOR DE ENTRADA / DPG (___ A)",
+      "Miniatura/indicação da Placa de Advertência ('CUIDADO / RISCO DE CHOQUE ELÉTRICO / GERAÇÃO PRÓPRIA')",
+      "Interligação de Fases, Neutro e GND do Padrão de Entrada até o QDC"
+    ],
+    "ordem_padrao_entrada_verificada": "Medidor Bidirecional Cemig (kWh) -> Disjuntor de Entrada (DPG) [ND-5.30 Jun/2025 Fig. 3 p. 28 e Anexo 1 p. 55; diverge do PNG DUB legado de 2016 que exibia Disjuntor -> Medidor]",
+    "fronteira_concessionaria_acessante": "Linha tracejada indicando CEMIG (acessada) de um lado e ACESSANTE do outro, imediatamente antes da Caixa de Medição",
+    "elementos_obrigatorios_no_diagrama": [
+      "Representação obrigatória de TODOS os módulos fotovoltaicos (quantidade, potência unitária, fabricante/modelo) e TODOS os inversores",
+      "Indicação explícita do modelo da Caixa de Medição (CM-2 ou CM-14 para <= 125 A; CM-3 para 125 A a 200 A)",
+      "Capacidade do Disjuntor de Entrada (DPG) e do Disjuntor CA de proteção do inversor (Curva C)",
+      "Capacidade mínima de condução do barramento de cobre do QDC",
+      "Seção dos condutores CC, CA e aterramento (mín. 10 mm² no GND do inversor conforme Anexo 1)",
+      "DPS CC e DPS CA (fases e neutro) e conexão ao Terra da Instalação",
+      "BESS / baterias e geradores particulares existentes, quando houver",
+      "Controle/dispositivos de não injeção quando operação Grid Zero / Zero Export",
+      "Planta de situação e arranjo físico (posições de carga e geração) + coordenadas UTM do padrão de entrada"
+    ],
+    "regras_medicao_coletiva_agrupada": "Em edificações coletivas (EMUC) ou agrupamentos no mesmo número predial (com ou sem disjuntor geral), representar obrigatoriamente a proteção geral e TODAS as demais UCs existentes no local, inclusive outras centrais de GD (ND-5.30 Seção 2.2 p. 16-18 e Cartilha RT Micro-GD Item 2 p. 3).",
+    "formula_potencia_instalada": "Potência Ativa Total = min(Σ potência nominal dos módulos FV, Σ potência nominal dos inversores) [Cartilha RT Micro-GD Item 5 p. 5]"
+  },
+  "protecoes_e_dsv": {
+    "dsv_obrigatorio_bt_com_inversor": false,
+    "dsv_quando_exigido": "Obrigatório apenas para geradores SEM inversor (máquinas girantes hidráulicas/térmicas — ND-5.30 Fig. 4 p. 32 e Tabela 4 p. 38): caixa CM6-DSV (mono) ou CM7-DSV (bi/tri), 63A (<=60A), 100A (60-100A), 250A (>100A).",
+    "protecoes_cc": [
+      "DPS CC conforme tensão do arranjo",
+      "Seccionamento e proteção de sobrecorrente CC conforme ABNT NBR 16690"
+    ],
+    "protecoes_ca": [
+      "Disjuntor de entrada (DPG) na caixa de medição conforme ND-5.1",
+      "Disjuntor termomagnético CA Curva C dedicado ao circuito do inversor",
+      "DPS CA em fases e neutro no QDC",
+      "Barramento de cobre no QDC com capacidade mínima declarada"
+    ],
+    "protecoes_interface_inversor": [
+      "Inversor certificado INMETRO (Portaria nº 140/2022)",
+      "Anti-ilhamento conforme ABNT NBR IEC 62116",
+      "Funções integradas ANSI 27, 59, 81U e 81O (ND-5.30; em MT ND-5.31, funções 47/25 dispensadas > 75 kW só com inversores)"
+    ],
+    "regras_especiais_conexao": [
+      "Projeto e DUB submetidos no APR Web devem ser monocromáticos (somente cor preta).",
+      "Em Grid Zero / Zero Export, detalhar no diagrama o controlador e os sensores/dispositivos que impedem injeção na rede."
+    ]
+  },
+  "padrao_entrada_e_medicao": {
+    "norma_padrao_entrada": "ND-5.1 (Individual BT) / ND-5.2 (Coletiva BT)",
+    "caixas_aceitas_gd": [
+      "CM-2 ou CM-14 para disjuntor de entrada <= 125 A",
+      "CM-3 para disjuntor de entrada de 125 A a 200 A"
+    ],
+    "caixas_nao_aceitas_gd": ["CM-1", "CM-13", "CM-19"],
+    "disposicao_padrao": "Altura do ramal 3500 mm ou 5500 mm conforme Fig. 9 (p. 45); caixa DSV (quando exigida) a 1500 ± 100 mm do piso e 50 ± 10 mm lateral ou abaixo da CM."
+  },
+  "placa_advertencia": {
+    "texto_exato": "CUIDADO / RISCO DE CHOQUE ELÉTRICO / GERAÇÃO PRÓPRIA",
+    "identidade_visual": "Faixa preta superior com texto amarelo 'CUIDADO'; fundo amarelo com texto preto 'RISCO DE CHOQUE ELÉTRICO / GERAÇÃO PRÓPRIA' e borda preta arredondada (ND-5.30 Fig. 10-11 p. 49).",
+    "dimensoes_mm": {
+      "modelo_1_padrao": "250 x 180 mm (25 x 18 cm)",
+      "modelo_2_caixa_medicao": "200 x 144 mm (20 x 14,4 cm)"
+    },
+    "material_e_espessura": "Metálico ou PVC resistente a intempéries, espessura mínima de 1 mm (ND-5.30 Seção 5.4 p. 48).",
+    "quantidade_minima": 1,
+    "fixacao_e_localizacao": "Fixada junto à caixa de medição (Modelo 2 próprio para tampa/corpo da caixa). PROIBIDO furar caixa metálica.",
+    "proibicoes": [
+      "Proibido uso de adesivo",
+      "Proibida publicidade ou logotipo de integrador/empresa na placa",
+      "Proibido furar caixa de medição metálica"
+    ],
+    "placas_adicionais": []
+  },
+  "notas_obrigatorias_prancha": [
+    "Devem ser representados, obrigatoriamente, todos os módulos fotovoltaicos e inversores da central geradora.",
+    "Indicar expressamente o tipo da Caixa de Medição (CM-2 ou CM-14 até 125 A; CM-3 de 125 A a 200 A; vedadas CM-1, CM-13 e CM-19).",
+    "Indicar a capacidade mínima de condução (A) do barramento de cobre do QDC.",
+    "Em edificações coletivas ou agrupamentos no mesmo número predial, representar proteção geral e todas as demais UCs existentes.",
+    "Instalar placa de advertência ND-5.30 (25x18 cm ou 20x14,4 cm, metálica/PVC >= 1 mm, sem adesivo e sem logo de integrador)."
+  ],
+  "principais_motivos_reprova": [
+    "Divergência > 100 m nas coordenadas UTM do padrão de entrada (Cartilha RT Micro-GD Item 3 p. 3 — maior motivo de reprova).",
+    "Omissão das demais UCs existentes no mesmo número predial em agrupamentos/EMUC (Item 2 p. 3).",
+    "Ausência do tipo de caixa de medição no Diagrama Unifilar ou uso de caixas não aceitas CM-1/CM-13/CM-19 (Itens 8-9 p. 5-6).",
+    "Omissão de módulos individuais ou inversores na representação do diagrama (ND-5.30 Seção 2.2 e DUB).",
+    "Envio de projeto/DUB colorido no APR Web em desacordo com a regra 'somente na cor preta' (Manual APR Web p. 24).",
+    "Divergência na Potência Ativa Total = min(Σ módulos, Σ inversores) entre diagrama, formulário e ART/TRT (Item 5 p. 5)."
+  ],
+  "parametros_futuro_gerador_cad": {
+    "stamp_layout_key": "CEMIG_ND530",
+    "pronto_para_template_exclusivo_dxf": true,
+    "diferenciais_geometricos_vs_universal": [
+      "Plotagem 100% monocromática (cor preta) no modo protocolo APR Web.",
+      "Layout em 2 faixas horizontais (Geração+QDC superior; Rede+Padrão CM inferior) com fronteira vertical tracejada CEMIG/ACESSANTE.",
+      "Ordem Medidor Bidirecional -> Disjuntor de Entrada dentro da Caixa CM (ND-5.30 Jun/2025).",
+      "Carimbo estilo Cemig com coluna esquerda vertical 'DISTRIBUIÇÃO AUTOMÁTICA DE CÓPIAS (ND-2.6)' e tabela de revisões no rodapé.",
+      "Bloco explícito de tipo de caixa CM (CM-2/CM-14/CM-3), capacidade do barramento de cobre do QDC e miniatura da placa 250x180 / 200x144 mm."
+    ]
+  }
+}

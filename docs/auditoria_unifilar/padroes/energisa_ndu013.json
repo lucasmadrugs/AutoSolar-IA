@@ -1,0 +1,247 @@
+{
+  "versao_schema": "1.0",
+  "pattern_id": "energisa_ndu013",
+  "grupo_economico": "Grupo Energisa",
+  "concessionarias_cobertas": [
+    { "id": "energisa-minas-rio", "utility_key": "Energisa Minas Rio", "nome_oficial": "Energisa Minas Rio — Distribuidora de Energia S.A.", "ufs": ["MG", "RJ", "SP"] },
+    { "id": "energisa-sul-sudeste", "utility_key": "Energisa Sul-Sudeste", "nome_oficial": "Energisa Sul-Sudeste — Distribuidora de Energia S.A.", "ufs": ["SP", "PR", "MG"] },
+    { "id": "energisa-mt", "utility_key": "Energisa MT", "nome_oficial": "Energisa Mato Grosso — Distribuidora de Energia S.A.", "ufs": ["MT"] },
+    { "id": "energisa-ms", "utility_key": "Energisa MS", "nome_oficial": "Energisa Mato Grosso do Sul — Distribuidora de Energia S.A.", "ufs": ["MS"] },
+    { "id": "energisa-to", "utility_key": "Energisa TO", "nome_oficial": "Energisa Tocantins — Distribuidora de Energia S.A.", "ufs": ["TO"] },
+    { "id": "energisa-pb", "utility_key": "Energisa PB", "nome_oficial": "Energisa Paraíba — Distribuidora de Energia S.A.", "ufs": ["PB"] },
+    { "id": "energisa-borborema", "utility_key": "Energisa Borborema", "nome_oficial": "Energisa Borborema — Distribuidora de Energia S.A.", "ufs": ["PB"] },
+    { "id": "energisa-se", "utility_key": "Energisa SE", "nome_oficial": "Energisa Sergipe — Distribuidora de Energia S.A.", "ufs": ["SE"] },
+    { "id": "energisa-ro", "utility_key": "Energisa RO", "nome_oficial": "Energisa Rondônia — Distribuidora de Energia S.A.", "ufs": ["RO"] },
+    { "id": "energisa-ac", "utility_key": "Energisa AC", "nome_oficial": "Energisa Acre — Distribuidora de Energia S.A.", "ufs": ["AC"] }
+  ],
+  "norma_principal": {
+    "codigo": "NDU-013",
+    "titulo": "Critérios para a Conexão em Baixa Tensão de Acessantes de Geração Distribuída ao Sistema de Distribuição",
+    "revisao_verificada": "Versão 9.0 (Abril/2026, publicada 02/12/2025, >113 págs)",
+    "normas_complementares": [
+      "NDU-015 — Critérios para a Conexão em Média Tensão de Acessantes de Geração Distribuída",
+      "NDU-001 — Fornecimento de Energia Elétrica em Tensão Secundária (Edificações Individuais)",
+      "NDU-003 — Fornecimento de Energia Elétrica em Tensão Secundária (Edificações com Múltiplas UCs)"
+    ]
+  },
+  "auditoria_verificacao": {
+    "data_verificacao": "2026-12-17",
+    "nivel_verificacao": "texto_oficial_verificado_pdf_local_pendente_waf",
+    "possui_pdf_local_em_disco": false,
+    "inspecao_visual_desenhos_concluida": false,
+    "arquivos_locais_analisados": [],
+    "fontes_oficiais_consultadas": [
+      "https://www.energisa.com.br/sites/energisa/files/media/documents/2026-12/NDU%20013%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20Baixa%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o.pdf",
+      "https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20015%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20M%C3%A9dia%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o_0.pdf",
+      "https://www.energisa.com.br/normas-tecnicas"
+    ],
+    "pendencia_para_100_porcento_visual": {
+      "motivo": "Portal energisa.com.br bloqueia download automatizado via HTTP 403 (WAF). Sumário, requisitos e catálogo da Seção 13 (Desenhos NDU 013.01 a 013.23) foram confirmados no texto indexado oficial da NDU-013 v9.0, mas os desenhos vetoriais (pp. 70-94) aguardam PDF local para inspeção visual direta.",
+      "arquivos_para_upload_manual": [
+        "NDU-013 (Versão 9.0, Abr/2026).pdf -> storage/normas_brutas/energisa-mt/ (ou qualquer UN do Grupo Energisa; o script de deduplicação SHA-256 compartilha para as 10 UNs)"
+      ]
+    }
+  },
+  "desenhos_oficiais_localizados": [
+    {
+      "codigo_desenho": "NDU 013.01",
+      "titulo": "Diagrama Unifilar para Sistema Fotovoltaico",
+      "documento_origem": "NDU-013 v9.0 (Abr/2026), Seção 13 Desenhos (pp. 70-94)",
+      "pagina": "Seção 13 (pp. 70-94)",
+      "aplicacao": "BT_com_inversor",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Modelo oficial principal de Diagrama Unifilar para microgeração fotovoltaica em BT nas 10 concessionárias do Grupo Energisa (citado na Seção 7.2 item 'b': 'Conforme Desenhos NDU 013.01 a 03')."
+    },
+    {
+      "codigo_desenho": "NDU 013.04",
+      "titulo": "Diagrama Trifilar para Sistema Fotovoltaico sem Transformador",
+      "documento_origem": "NDU-013 v9.0 (Abr/2026), Seção 13",
+      "pagina": "Seção 13 (pp. 70-94)",
+      "aplicacao": "BT_com_inversor",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Modelo trifilar/multifilar oficial para conexão de sistema fotovoltaico BT sem transformador."
+    },
+    {
+      "codigo_desenho": "NDU 013.05",
+      "titulo": "Diagrama Trifilar para Sistema Fotovoltaico com Transformador",
+      "documento_origem": "NDU-013 v9.0 (Abr/2026), Seção 13",
+      "pagina": "Seção 13 (pp. 70-94)",
+      "aplicacao": "BT_com_inversor",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Modelo trifilar oficial para sistema fotovoltaico com transformador acoplador."
+    },
+    {
+      "codigo_desenho": "NDU 013.06 / 013.07 / 013.08",
+      "titulo": "Diagramas Trifilares para Sistemas Eólico (sem/com trafo) e Hidráulico/Térmico",
+      "documento_origem": "NDU-013 v9.0 (Abr/2026), Seção 13",
+      "pagina": "Seção 13 (pp. 70-94)",
+      "aplicacao": "BT_sem_inversor",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Modelos específicos da biblioteca NDU-013 para fontes não fotovoltaicas."
+    },
+    {
+      "codigo_desenho": "NDU 013.09",
+      "titulo": "Diagrama de Blocos para Sistema Fotovoltaico",
+      "documento_origem": "NDU-013 v9.0 (Abr/2026), Seção 13",
+      "pagina": "Seção 13 (pp. 70-94)",
+      "aplicacao": "Blocos",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Modelo oficial do Diagrama de Blocos obrigatório junto ao Diagrama Unifilar e Memorial Descritivo (Seção 7.2 item 'j')."
+    },
+    {
+      "codigo_desenho": "NDU 013.10",
+      "titulo": "Curva de Operação do Sistema de Geração Distribuída em Função da Frequência da Rede",
+      "documento_origem": "NDU-013 v9.0 (Abr/2026), Seção 13",
+      "pagina": "Seção 13 (pp. 70-94)",
+      "aplicacao": "Protecao",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Curva normativa de resposta frequência-potência / desconexão do inversor."
+    },
+    {
+      "codigo_desenho": "NDU 013.11",
+      "titulo": "Planta de Situação",
+      "documento_origem": "NDU-013 v9.0 (Abr/2026), Seção 13",
+      "pagina": "p. 78-82 (conforme revisão v9.0)",
+      "aplicacao": "Localizacao",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Modelo oficial de Planta de Situação exigida no processo de solicitação de acesso."
+    },
+    {
+      "codigo_desenho": "NDU 013.12",
+      "titulo": "Detalhes Construtivos",
+      "documento_origem": "NDU-013 v9.0 (Abr/2026), Seção 13",
+      "pagina": "Seção 13 (pp. 70-94)",
+      "aplicacao": "Padrao_Entrada",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Detalhes complementares de instalação/padrão conforme NDU-013."
+    },
+    {
+      "codigo_desenho": "NDU 013.13",
+      "titulo": "Padrão de Entrada e Sinalização de Segurança (Placa de Advertência)",
+      "documento_origem": "NDU-013 v9.0 (Abr/2026), Seção 11.9 (p. 66) e Seção 13",
+      "pagina": "p. 66 + Seção 13",
+      "aplicacao": "Placa",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Define posicionamento e layout da placa de advertência em PVC ou acrílico (mín. 1 mm) com tinta anticorrosiva."
+    },
+    {
+      "codigo_desenho": "NDU 013.14 / NDU 013.15",
+      "titulo": "Exemplos de Diagrama Unifilar com SAE (sem Geração / com inversor único para SAE e Geração)",
+      "documento_origem": "NDU-013 v9.0 (Abr/2026), Seção 9 e Seção 13",
+      "pagina": "Seção 13 (pp. 70-94)",
+      "aplicacao": "SAE",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Modelos oficiais da v9.0 para Sistemas de Armazenamento de Energia (SAE / BESS) com ou sem geração fotovoltaica."
+    },
+    {
+      "codigo_desenho": "NDU 013.23",
+      "titulo": "Diagrama Trifilar para Sistema Fotovoltaico Híbrido com Baterias",
+      "documento_origem": "NDU-013 v9.0 (Abr/2026), Seção 9 e Seção 13",
+      "pagina": "Seção 13",
+      "aplicacao": "SAE",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Modelo trifilar oficial da v9.0 para sistemas fotovoltaicos híbridos com banco de baterias."
+    }
+  ],
+  "prancha_e_carimbo": {
+    "formatos_aceitos": ["A4", "A3", "A2", "A1"],
+    "formato_padrao_recomendado": "A3",
+    "aceita_unifilar_ou_trifilar": true,
+    "exige_diagrama_de_blocos_adicional": true,
+    "regra_cor_desenho": "Sem restrição de cor única registrada nos trechos oficiais consultados.",
+    "formato_arquivo_protocolo": ["PDF"],
+    "geracao_automatica_portal": false,
+    "estrutura_carimbo": {
+      "detalhamento_geometria": "Pendente inspeção visual direta do Desenho NDU 013.01 (Seção 13, pp. 70-94) após upload local.",
+      "campos_obrigatorios_verificados": [
+        "Identificação da UC, acessante e concessionária do Grupo Energisa",
+        "Referência aos Desenhos NDU 013.01 (Unifilar) e NDU 013.09 (Blocos)",
+        "Responsável Técnico com registro profissional (CREA/CFT)"
+      ]
+    }
+  },
+  "topologia_unifilar_bt_com_inversor": {
+    "orientacao_visual": "Pendente inspeção visual direta dos Desenhos NDU 013.01 (Unifilar) e NDU 013.09 (Blocos)",
+    "ordem_fluxo_rede_para_gerador": [
+      "Rede de Distribuição BT Energisa (tensão nominal da UN conforme Tabela 1 da NDU-013)",
+      "Padrão de Entrada NDU-001 (ou NDU-003 para múltiplas UCs) — Medição bidirecional e proteção geral",
+      "Quadro de distribuição / Cargas + Aterramento",
+      "Proteção CA e Inversor CC/CA (com proteções de interface e AFCI conforme Seção 11.8 v9.0)",
+      "Proteções CC e Arranjo Fotovoltaico (e SAE/Baterias quando híbrido — Desenhos 013.14, 013.15, 013.23)"
+    ],
+    "ordem_padrao_entrada_verificada": "Pendente confirmação visual direta do Desenho NDU 013.01 e NDU 013.13",
+    "fronteira_concessionaria_acessante": "Ponto de conexão na UC; vedada interligação elétrica entre UCs diferentes (Seção 6).",
+    "elementos_obrigatorios_no_diagrama": [
+      "Diagrama Unifilar ou Trifilar completo abrangendo Geração, Carga, Aterramento, Proteção e Medição (NDU 013.01 a 03)",
+      "Diagrama de Blocos do sistema fotovoltaico (NDU 013.09)",
+      "Indicação obrigatória de grupos geradores particulares já existentes na UC (Seção 6 item 'i')",
+      "Especificação do padrão de entrada NDU-001 / NDU-003 e medição bidirecional",
+      "Sistema de armazenamento SAE/BESS ou controle Grid Zero (Seção 8.9 e Seção 9), quando aplicável",
+      "Planta de Situação conforme Desenho NDU 013.11"
+    ],
+    "regras_medicao_coletiva_agrupada": "Conexão em EMUC regulada pela Seção 8.3 e NDU-003; estritamente proibida interligação elétrica entre unidades consumidoras distintas.",
+    "formula_potencia_instalada": "Conforme Lei 14.300/2022 e REN ANEEL 1.000/2021 (menor valor entre potência dos módulos e dos inversores)."
+  },
+  "protecoes_e_dsv": {
+    "dsv_obrigatorio_bt_com_inversor": false,
+    "dsv_quando_exigido": "Dispensado em BT para sistemas com inversor homologado; aplicável a geração sem inversor ou exigências específicas de MT (NDU-015).",
+    "protecoes_cc": [
+      "Proteção contra surtos (DPS CC) e sobrecorrente conforme ABNT NBR 16690",
+      "Proteção contra Arco Elétrico (AFCI) — exigência destacada na Seção 11.8 da NDU-013 v9.0 (Abr/2026)"
+    ],
+    "protecoes_ca": [
+      "Disjuntor geral no padrão NDU-001 / NDU-003",
+      "Disjuntor CA dedicado ao circuito do inversor e DPS CA",
+      "Malha de aterramento e equipotencialização conforme NDU-001 e NBR 5410"
+    ],
+    "protecoes_interface_inversor": [
+      "Inversor homologado INMETRO (Portaria nº 140/2022) atendendo Seção 8.4 e Curva de Frequência NDU 013.10",
+      "Atendimento a comandos de controle operacional / COI (curtailment) previstos na NDU-013 v9.0"
+    ],
+    "regras_especiais_conexao": [
+      "Exige entrega conjunta de Diagrama Unifilar (NDU 013.01) + Diagrama de Blocos (NDU 013.09) + Planta de Situação (NDU 013.11) + Memorial Descritivo.",
+      "Tensões secundárias nominais por UN padronizadas na Tabela 1 (p. 21) da NDU-013 v9.0."
+    ]
+  },
+  "padrao_entrada_e_medicao": {
+    "norma_padrao_entrada": "NDU-001 (BT individual) e NDU-003 (múltiplas UCs)",
+    "tensoes_tabela_1_ndu013_p21": {
+      "380_220V": ["EMR (Minas Rio)", "EMT (MT)", "EPB (PB/Borborema)", "ESE (SE)", "ETO (TO)"],
+      "220_127V": ["EAC (AC)", "EMS (MS)", "ERO (RO)", "ESS (Sul-Sudeste)"]
+    }
+  },
+  "placa_advertencia": {
+    "texto_exato": "CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA",
+    "dimensoes_mm": "pendente_inspecao_visual_pdf_local (verificar cotas exatas no Desenho NDU 013.13 da NDU-013 v9.0)",
+    "material_e_espessura": "PVC ou acrílico com espessura mínima de 1 mm e tinta anticorrosiva (NDU-013 v9.0 Seção 11.9 p. 66).",
+    "quantidade_minima": 1,
+    "fixacao_e_localizacao": "Junto ao padrão de entrada / caixa de medição conforme Desenho NDU 013.13.",
+    "proibicoes": [
+      "Não utilizar material com espessura inferior a 1 mm ou tinta não anticorrosiva"
+    ],
+    "placas_adicionais": []
+  },
+  "notas_obrigatorias_prancha": [
+    "Projeto conforme NDU-013 v9.0 (Desenhos NDU 013.01 Unifilar FV, NDU 013.09 Blocos FV, NDU 013.11 Planta de Situação e NDU 013.13 Sinalização) e NDU-001.",
+    "Incluir proteção contra arco elétrico (AFCI) conforme Seção 11.8 da NDU-013 v9.0 e proteções de interface homologadas INMETRO (Portaria 140/2022).",
+    "Declarar expressamente a existência ou inexistência de grupos geradores particulares na UC (Seção 6 item 'i'); vedada interligação entre UCs distintas.",
+    "Instalar placa de advertência em PVC ou acrílico (espessura mín. 1 mm, tinta anticorrosiva) conforme Desenho NDU 013.13: 'CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA'."
+  ],
+  "principais_motivos_reprova": [
+    "Envio apenas do Diagrama Unifilar sem o Diagrama de Blocos obrigatório (NDU 013.09) ou sem Planta de Situação (NDU 013.11).",
+    "Omissão de grupos geradores particulares já existentes na unidade consumidora (Seção 6 item 'i').",
+    "Interligação indevida de circuitos entre unidades consumidoras distintas.",
+    "Desatualização frente à NDU-013 v9.0 (AFCI Seção 11.8, SAE/baterias Desenhos 013.14/013.15/013.23 ou Grid Zero Seção 8.9).",
+    "Placa de advertência fora da especificação de PVC/acrílico >= 1 mm com tinta anticorrosiva (Desenho NDU 013.13)."
+  ],
+  "parametros_futuro_gerador_cad": {
+    "stamp_layout_key": "ENERGISA_NDU013",
+    "pronto_para_template_exclusivo_dxf": false,
+    "bloqueio_template_exclusivo": "Aguarda upload manual do PDF NDU-013 v9.0 em storage/normas_brutas/energisa-mt/ para inspeção visual dos Desenhos NDU 013.01, 013.09 e 013.13 (pp. 70-94).",
+    "diferenciais_geometricos_vs_universal": [
+      "Prancha dupla ou bloco lateral integrado contendo Diagrama Unifilar (NDU 013.01) + Diagrama de Blocos (NDU 013.09).",
+      "Indicação de proteção AFCI (Seção 11.8 v9.0) e campo de declaração de grupos geradores existentes.",
+      "Variante dedicada para SAE/Baterias (Desenhos 013.14, 013.15 e 013.23)."
+    ]
+  }
+}

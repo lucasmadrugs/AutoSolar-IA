@@ -1,0 +1,227 @@
+{
+  "versao_schema": "1.0",
+  "pattern_id": "cpfl_ged15303",
+  "grupo_economico": "Grupo CPFL Energia",
+  "concessionarias_cobertas": [
+    {
+      "id": "cpfl-paulista",
+      "utility_key": "CPFL Paulista",
+      "nome_oficial": "CPFL Paulista — Cia. Paulista de Força e Luz",
+      "ufs": ["SP"]
+    },
+    {
+      "id": "cpfl-piratininga",
+      "utility_key": "CPFL Piratininga",
+      "nome_oficial": "CPFL Piratininga — Cia. Piratininga de Força e Luz",
+      "ufs": ["SP"]
+    },
+    {
+      "id": "cpfl-santa-cruz",
+      "utility_key": "CPFL Santa Cruz",
+      "nome_oficial": "CPFL Santa Cruz — Cia. Luz e Força Santa Cruz",
+      "ufs": ["SP", "PR", "MG"]
+    },
+    {
+      "id": "rge-sul",
+      "utility_key": "RGE Sul",
+      "nome_oficial": "RGE Sul Distribuidora de Energia S.A. (Grupo CPFL)",
+      "ufs": ["RS"]
+    }
+  ],
+  "norma_principal": {
+    "codigo": "GED-15303",
+    "titulo": "Conexão de Micro e Minigeração Distribuída sob Sistema de Compensação de Energia Elétrica",
+    "revisao_verificada": "Versão 1.7 (31/12/2020, 62 págs) + Cartilha GD CPFL (Out/2024, 35 págs)",
+    "normas_complementares": [
+      "GED-13 — Fornecimento em Tensão Secundária de Distribuição",
+      "GED-15578 (v1.7, 27/02/2018, 14 págs) — Padrão de Entrada para Micro e Minigeração Distribuída",
+      "Cartilha GD CPFL (Out/2024, 35 págs) — Guia de Aprovação e Exemplos de Diagrama Unifilar",
+      "Cartilha_Geracao_Distr.pdf (Mai/2022, 26 págs) — Orientações de Conexão e Placas de Advertência",
+      "GED-150217 (RGE Sul) — Padrões técnicos complementares RS"
+    ]
+  },
+  "auditoria_verificacao": {
+    "data_verificacao": "2026-12-17",
+    "nivel_verificacao": "texto_oficial_verificado_pdf_local_pendente_waf",
+    "possui_pdf_local_em_disco": false,
+    "inspecao_visual_desenhos_concluida": false,
+    "arquivos_locais_analisados": [],
+    "fontes_oficiais_consultadas": [
+      "https://www.cpfl.com.br/sites/cpfl/files/2021-12/GED-15303.pdf",
+      "https://www.cpfl.com.br/sites/cpfl/files/2024-10/CARTILHA%20GD%20CPFL.pdf",
+      "https://www.cpfl.com.br/mini-e-microgeracao",
+      "https://www.cpfl.com.br/normas-tecnicas",
+      "https://rge-rs.com.br/normas-tecnicas"
+    ],
+    "pendencia_para_100_porcento_visual": {
+      "motivo": "Portal cpfl.com.br bloqueia download automatizado via HTTP 403 (Cloudflare). Texto oficial e sumários foram verificados em documentos públicos indexados, mas os desenhos vetoriais das pranchas (GED-15303 Anexos B.1/B.2/C e Cartilha GD CPFL pp. 29-31) aguardam PDF local para inspeção pixel a pixel.",
+      "arquivos_para_upload_manual": [
+        "GED-15303.pdf -> storage/normas_brutas/cpfl-paulista/",
+        "CARTILHA GD CPFL.pdf (Out/2024) -> storage/normas_brutas/cpfl-paulista/"
+      ]
+    }
+  },
+  "desenhos_oficiais_localizados": [
+    {
+      "codigo_desenho": "GED-15303 Anexo B.1",
+      "titulo": "Diagrama Unifilar Funcional (Baixa Tensão)",
+      "documento_origem": "GED-15303 v1.7 (62 págs)",
+      "pagina": "Seção Diagramas Unifilares p. 27 + Anexo B.1",
+      "aplicacao": "BT_com_inversor",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Diagrama unifilar funcional oficial de referência em BT da norma GED-15303, acompanhado das notas obrigatórias do Anexo B.3."
+    },
+    {
+      "codigo_desenho": "GED-15303 Anexo B.2",
+      "titulo": "Diagrama Unifilar Funcional (Média Tensão)",
+      "documento_origem": "GED-15303 v1.7 (62 págs)",
+      "pagina": "Anexo B.2",
+      "aplicacao": "MT",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Diagrama unifilar funcional de referência em Média Tensão com notas no Anexo B.3."
+    },
+    {
+      "codigo_desenho": "GED-15303 Anexo B.3",
+      "titulo": "Notas para os Anexos B.1 e B.2",
+      "documento_origem": "GED-15303 v1.7 (62 págs)",
+      "pagina": "Anexo B.3",
+      "aplicacao": "BT_com_inversor",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Notas técnicas normativas complementares aos diagramas unifilares funcionais B.1 e B.2."
+    },
+    {
+      "codigo_desenho": "GED-15303 Anexo C",
+      "titulo": "Modelo de Placa de Advertência",
+      "documento_origem": "GED-15303 v1.7 (62 págs)",
+      "pagina": "Anexo C",
+      "aplicacao": "Placa",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Especifica a placa rígida de advertência em aço inoxidável ou alumínio anodizado com gravação indelével ('CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA')."
+    },
+    {
+      "codigo_desenho": "Cartilha GD CPFL p. 29",
+      "titulo": "Exemplo de Diagrama Unifilar — Entrada com um único medidor",
+      "documento_origem": "CARTILHA GD CPFL (Out/2024, 35 págs)",
+      "pagina": "29",
+      "aplicacao": "BT_com_inversor",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Exemplo oficial ilustrado de entrada individual BT com ponto de conexão, ramal principal, disjuntor, medidor único, bitola de cabos, inversor e módulos FV."
+    },
+    {
+      "codigo_desenho": "Cartilha GD CPFL p. 30",
+      "titulo": "Exemplo de Diagrama Unifilar — Medição coletiva / agrupada",
+      "documento_origem": "CARTILHA GD CPFL (Out/2024, 35 págs)",
+      "pagina": "30",
+      "aplicacao": "BT_EMUC",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Exemplo oficial exigindo a representação de TODOS os medidores existentes no agrupamento/condomínio, detalhando claramente qual medidor recebe a MMGD."
+    },
+    {
+      "codigo_desenho": "Cartilha GD CPFL p. 31",
+      "titulo": "Exemplo de Diagrama Unifilar — Posto primário simplificado",
+      "documento_origem": "CARTILHA GD CPFL (Out/2024, 35 págs)",
+      "pagina": "31",
+      "aplicacao": "MT",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Exemplo oficial de unifilar para unidades atendidas por posto primário simplificado."
+    }
+  ],
+  "prancha_e_carimbo": {
+    "formatos_aceitos": ["A4", "A3", "A2", "A1"],
+    "formato_padrao_recomendado": "A3",
+    "regra_cor_desenho": "Sem restrição de cor única registrada nos trechos oficiais consultados (padrão CAD legível).",
+    "formato_arquivo_protocolo": ["DWG", "PDF"],
+    "portal_protocolo": "Portal Projetos Particulares CPFL / RGE (serviços 60/61)",
+    "geracao_automatica_portal": false,
+    "estrutura_carimbo": {
+      "detalhamento_geometria": "Pendente inspeção visual direta do GED-15303 Anexo B.1 e Cartilha GD CPFL pp. 29-31 após upload local.",
+      "campos_obrigatorios_verificados": [
+        "Identificação do acessante / UC e endereço",
+        "Potência instalada kW = min(Σ módulos, Σ inversores) idêntica aos Anexos E, F, ART/TRT e capa do portal",
+        "Identificação e assinatura do Responsável Técnico (CREA/CFT)"
+      ]
+    }
+  },
+  "topologia_unifilar_bt_com_inversor": {
+    "orientacao_visual": "Pendente inspeção visual direta dos desenhos das pp. 29-31 da Cartilha GD CPFL e Anexo B.1 do GED-15303",
+    "ordem_fluxo_rede_para_gerador": [
+      "Ponto de conexão com a rede de distribuição CPFL / RGE",
+      "Ramal principal e padrão de entrada existente no local (GED-13 / GED-15578)",
+      "Proteção geral (capacidade nominal do disjuntor) e Medidor(es) existente(s) (indicando medição direta <= 120 A ou indireta com 3 TCs + Chave de Aferição > 38/66 kW)",
+      "Condutores CA (bitola, quantidade de fases e neutro) e proteção CA da geração",
+      "Inversor(es) com fabricante, modelo e potência nominal",
+      "Arranjo / Central Geradora FV (módulos: fabricante, modelo, quantidade e potência)"
+    ],
+    "ordem_padrao_entrada_verificada": "Pendente confirmação visual da ordem exata no desenho do Anexo B.1 / Cartilha p. 29",
+    "fronteira_concessionaria_acessante": "Ponto de entrega / conexão da UC (vedada alteração exclusiva em função da GD, GED-15303 item 3.7)",
+    "elementos_obrigatorios_no_diagrama": [
+      "Todo o padrão de entrada existente no local desde o ponto de conexão com a rede CPFL",
+      "Ramal principal, capacidade do disjuntor geral e proteções CA/CC",
+      "TODOS os medidores existentes no local (especialmente em medição agrupada/coletiva), destacando qual recebe a MMGD",
+      "Bitola dos cabos, quantidade de fases e neutro",
+      "Inversor(es): fabricante, modelo e potência",
+      "Módulos fotovoltaicos: fabricante, modelo, quantidade e potência",
+      "Consistência exata de potência instalada entre Diagrama Unifilar, Anexo E, Anexo F, ART/TRT e capa do site Projetos Particulares"
+    ],
+    "regras_medicao_coletiva_agrupada": "Obrigatório representar TODOS os medidores existentes no agrupamento/condomínio no Diagrama Unifilar, detalhando claramente qual UC recebe o sistema de MMGD (Cartilha GD CPFL Out/2024 p. 30 e p. 33 — principal causa de reprovação).",
+    "formula_potencia_instalada": "Potência Instalada = min(Σ módulos, Σ inversores), devendo coincidir integralmente em todos os anexos e na capa do portal Projetos Particulares."
+  },
+  "protecoes_e_dsv": {
+    "dsv_obrigatorio_bt_com_inversor": false,
+    "dsv_quando_exigido": "Dispensado em BT para sistemas com inversor (GED-15578 v1.7); exigido para geração sem inversor ou casos específicos em MT.",
+    "protecoes_cc": [
+      "Proteção contra surtos (DPS CC) e seccionamento conforme ABNT NBR 16690"
+    ],
+    "protecoes_ca": [
+      "Disjuntor geral no padrão de entrada compatível com GED-13 / GED-15578",
+      "Disjuntor CA dedicado ao circuito do inversor e DPS CA"
+    ],
+    "protecoes_interface_inversor": [
+      "Inversor certificado INMETRO (Portaria nº 140/2022) com anti-ilhamento NBR IEC 62116"
+    ],
+    "regras_especiais_conexao": [
+      "Anexo F substitui o Memorial Descritivo tradicional no processo CPFL.",
+      "Anexo E varia por faixa de potência: E.1 (<= 10 kW), E.2 (10 a 75 kW), E.3 (> 75 kW).",
+      "Anexo G exigido para rateio de créditos; Anexo I exigido para SCRPI / Zero Grid."
+    ]
+  },
+  "padrao_entrada_e_medicao": {
+    "norma_padrao_entrada": "GED-13 (Fornecimento BT) + GED-15578 v1.7 (Padrão de Entrada MMGD)",
+    "limite_medicao_direta": "Medidor bidirecional direto limitado a 120 A: Multi 100 / Pedestal 100 / Caixa Tipo E (até 38 kW na Tab. 1A ou 66 kW na Tab. 1B).",
+    "medicao_indireta": "Acima de 38 kW (Tab. 1A) ou 66 kW (Tab. 1B) exige padrão Multi 200 / Híbrido / M4+T com 3 TCs + Chave de Aferição (GED-15578 v1.7)."
+  },
+  "placa_advertencia": {
+    "texto_exato": "CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA",
+    "dimensoes_mm": "pendente_inspecao_visual_pdf_local (verificar cotas exatas no Anexo C do GED-15303; não assumir 250x180 mm sem inspeção direta)",
+    "material_e_espessura": "Aço inoxidável ou alumínio anodizado com gravação indelével (GED-15303 Anexo C + Cartilha_Geracao_Distr Mai/2022 p. 22).",
+    "quantidade_minima": 2,
+    "fixacao_e_localizacao": "Mínimo 2 placas obrigatórias: (1) fixada externamente na tampa da caixa de medição COM REBITES; (2) fixada no ponto de entrega (poste, parede, cabine ou duto subterrâneo) COM PARAFUSOS OU CINTAS METÁLICAS.",
+    "proibicoes": [
+      "Não utilizar material não indelével ou fixação inadequada sem rebites/parafusos/cintas metálicas"
+    ],
+    "placas_adicionais": []
+  },
+  "notas_obrigatorias_prancha": [
+    "Conformidade com GED-15303 (Anexos B.1/B.2/B.3 e C), GED-13, GED-15578, ABNT NBR 5410 e ABNT NBR 16690.",
+    "Representação integral do padrão de entrada existente e, em medições agrupadas/coletivas, de TODOS os medidores do local.",
+    "Instalação de no mínimo 2 placas de advertência em aço inox ou alumínio anodizado com gravação indelével ('CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA'): tampa da caixa de medição (rebites) e ponto de entrega (parafusos/cintas metálicas).",
+    "Potência instalada = min(Σ módulos, Σ inversores), idêntica ao Anexo E, Anexo F, ART/TRT e capa do portal Projetos Particulares."
+  ],
+  "principais_motivos_reprova": [
+    "Omissão dos demais medidores existentes em entradas com medição agrupada/coletiva (principal causa de reprova apontada na Cartilha GD CPFL Out/2024 p. 33).",
+    "Divergência de potência instalada entre Diagrama Unifilar, Anexo E, Anexo F, ART/TRT e capa do site Projetos Particulares.",
+    "Ausência de dados completos do padrão de entrada (ramal principal, disjuntor, bitola de cabos, nº de fases e neutro) ou dos equipamentos (fabricante/modelo/potência).",
+    "Não adequação para medição indireta (Multi 200 / 3 TCs + Chave de Aferição) quando exceder o limite de 120 A (38 kW / 66 kW) do medidor direto (GED-15578).",
+    "Instalação de apenas 1 placa ou uso de material diferente de aço inox / alumínio anodizado na vistoria."
+  ],
+  "parametros_futuro_gerador_cad": {
+    "stamp_layout_key": "CPFL_GED15303",
+    "pronto_para_template_exclusivo_dxf": false,
+    "bloqueio_template_exclusivo": "Aguarda upload manual de GED-15303.pdf e CARTILHA GD CPFL.pdf em storage/normas_brutas/cpfl-paulista/ para inspeção visual da geometria de prancha, carimbo e cotas do Anexo C.",
+    "diferenciais_geometricos_vs_universal": [
+      "Bloco dedicado para medição coletiva/agrupada listando todos os medidores do local e destacando a UC com MMGD.",
+      "Chamada explícita das 2 placas metálicas (inox/alumínio anodizado) com método de fixação (rebites na caixa + parafusos/cintas no ponto de entrega).",
+      "Indicador de tipo de medição GED-15578 (Direta <= 120 A vs. Indireta 3 TCs + Chave de Aferição)."
+    ]
+  }
+}

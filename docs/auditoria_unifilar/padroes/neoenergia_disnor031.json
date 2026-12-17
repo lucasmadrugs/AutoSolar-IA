@@ -1,0 +1,192 @@
+{
+  "versao_schema": "1.0",
+  "pattern_id": "neoenergia_disnor031",
+  "grupo_economico": "Grupo Neoenergia",
+  "concessionarias_cobertas": [
+    { "id": "neoenergia-coelba", "utility_key": "Neoenergia Coelba", "nome_oficial": "Neoenergia Coelba — Cia. de Eletricidade do Estado da Bahia", "ufs": ["BA"] },
+    { "id": "neoenergia-celpe", "utility_key": "Neoenergia Celpe", "nome_oficial": "Neoenergia Pernambuco (Celpe)", "ufs": ["PE"] },
+    { "id": "neoenergia-cosern", "utility_key": "Neoenergia Cosern", "nome_oficial": "Neoenergia Cosern — Cia. Energética do Rio Grande do Norte", "ufs": ["RN"] },
+    { "id": "neoenergia-elektro", "utility_key": "Neoenergia Elektro", "nome_oficial": "Neoenergia Elektro — Elektro Redes S.A.", "ufs": ["SP", "MS"] },
+    { "id": "neoenergia-brasilia", "utility_key": "Neoenergia Brasília", "nome_oficial": "Neoenergia Distribuição Brasília (antiga CEB-D)", "ufs": ["DF"] }
+  ],
+  "norma_principal": {
+    "codigo": "DIS-NOR-031",
+    "titulo": "Conexão de Microgeradores ao Sistema de Distribuição",
+    "revisao_verificada": "Revisão 02 (16/05/2025, 41 págs) + Revisão 01 (22/02/2022, 25 págs) + Cartilha MMGD Interativa (31 págs)",
+    "normas_complementares": [
+      "DIS-NOR-033 Rev. 05 (Mai/2025) — Conexão de Minigeradores ao Sistema de Distribuição (MT)",
+      "DIS-NOR-030 (Rev. 07) — Fornecimento de Energia Elétrica em Tensão Secundária de Distribuição",
+      "Planilha Oficial 'Projeto MMGD Neoenergia (.xlsm)'",
+      "Cartilha Interativa MMGD Neoenergia (Brasília / Grupo, 31 págs)"
+    ]
+  },
+  "auditoria_verificacao": {
+    "data_verificacao": "2026-12-17",
+    "nivel_verificacao": "texto_oficial_verificado_pdf_local_pendente_waf",
+    "possui_pdf_local_em_disco": false,
+    "inspecao_visual_desenhos_concluida": false,
+    "arquivos_locais_analisados": [],
+    "fontes_oficiais_consultadas": [
+      "https://www.neoenergia.com/documents/d/sp/dis-nor-031-pdf?download=true",
+      "https://www.neoenergia.com/documents/d/rn/dis-nor-031-01-dis-nor-031-conexao-de-microgeradores-ao-sistema-de-distribuicao-rev-1?download=true",
+      "https://www.neoenergia.com/documents/d/rn/dis-nor-033-1-pdf?download=true",
+      "https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf",
+      "https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true",
+      "https://www.neoenergia.com/web/sp/normas-tecnicas"
+    ],
+    "pendencia_para_100_porcento_visual": {
+      "motivo": "Portal neoenergia.com bloqueia download automatizado via HTTP 403 (WAF). Texto normativo integral da Cartilha MMGD (31 págs) e das seções técnicas da DIS-NOR-031 Rev. 01/02 foi verificado em fontes oficiais indexadas, mas as figuras vetoriais (Figura 6 SCRPI, Anexos pp. 37-41 e planilha .xlsm) aguardam PDF local para inspeção visual direta.",
+      "arquivos_para_upload_manual": [
+        "DIS-NOR-031 (Rev. 02, Mai/2025).pdf -> storage/normas_brutas/neoenergia-coelba/ (compartilhada via SHA-256 para as 5 distribuidoras Neoenergia)",
+        "Projeto-MMGD-Neoenergia.xlsm -> storage/normas_brutas/neoenergia-coelba/"
+      ]
+    }
+  },
+  "desenhos_oficiais_localizados": [
+    {
+      "codigo_desenho": "Gerador Automático do Portal GD + Projeto MMGD (.xlsm)",
+      "titulo": "Diagrama Unifilar gerado automaticamente pelo Portal GD / Planilha Projeto MMGD Neoenergia",
+      "documento_origem": "DIS-NOR-031 Rev. 01 item 7.6.1 (p. 14) e Cartilha MMGD (pp. 8, 10, 19-21)",
+      "pagina": "Portal GD + Cartilha pp. 8, 10, 19-21",
+      "aplicacao": "BT_com_inversor",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Na microgeração BT padrão, o próprio Portal GD da Neoenergia gera automaticamente Formulário, Memorial e Diagrama Unifilar a partir dos dados informados (além da planilha macro-habilitada Projeto MMGD .xlsm). Quando enviado projeto próprio, a análise verifica 5 pontos objetivos da Cartilha p. 10."
+    },
+    {
+      "codigo_desenho": "DIS-NOR-031 Rev. 02 Figura 6 (Item 7.12)",
+      "titulo": "Diagrama esquemático orientativo SCRPI (Sistema de Controle de Exportação / Zero Grid)",
+      "documento_origem": "DIS-NOR-031 Rev. 02 (16/05/2025, 41 págs)",
+      "pagina": "Item 7.12 (pp. 28-34) + Item 7.13 (p. 35 SCRPI com BESS)",
+      "aplicacao": "SCRPI",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Esquema orientativo com Medidor de Exportação (ME), Controlador de Exportação (CE) e comunicação com fio, acompanhado do Anexo I — Termo de Responsabilidade Técnica Zero Grid."
+    },
+    {
+      "codigo_desenho": "DIS-NOR-031 Rev. 00 / Rev. 01 Figuras 1 e 2",
+      "titulo": "Esquemas Simplificados de Conexão BT (Fig. 1 com Inversor / Fig. 2 sem Inversor)",
+      "documento_origem": "DIS-NOR-031 Rev. 00 / Rev. 01 (Fev/2022)",
+      "pagina": "p. 15-16 (Rev. 01)",
+      "aplicacao": "BT_com_inversor",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Esquema simplificado com inversor dispensando DSV (Quadro 1 Nota 1 p. 15) e esquema sem inversor exigindo DSV e proteção externa."
+    },
+    {
+      "codigo_desenho": "DIS-NOR-033 Rev. 05 Anexo IV",
+      "titulo": "Diagramas Unifilares Orientativos de Minigeração Distribuída (MT)",
+      "documento_origem": "DIS-NOR-033 Rev. 05 (Mai/2025)",
+      "pagina": "Anexo IV",
+      "aplicacao": "MT",
+      "inspecionado_visualmente": false,
+      "resumo_verificado": "Diagramas unifilares de referência para conexão de minigeração em Média Tensão nas 5 distribuidoras Neoenergia."
+    }
+  ],
+  "prancha_e_carimbo": {
+    "formatos_aceitos": ["A4", "A3"],
+    "formato_padrao_recomendado": "A3",
+    "regra_cor_desenho": "Sem restrição de cor única registrada nos trechos oficiais consultados.",
+    "formato_arquivo_protocolo": ["PDF", "XLSM"],
+    "geracao_automatica_portal": true,
+    "estrutura_carimbo": {
+      "detalhamento_geometria": "Pendente inspeção visual direta da planilha .xlsm e anexos da DIS-NOR-031 Rev. 02 após upload local.",
+      "campos_obrigatorios_verificados": [
+        "Espaço reservado para carimbo da Distribuidora (DIS-NOR-031 Rev. 00)",
+        "Nome por extenso e nº do registro CREA ou CFT/TRT do Responsável Técnico",
+        "Assinatura do Responsável Técnico (obrigatória no unifilar; cliente nos formulários — Cartilha MMGD p. 10)"
+      ]
+    }
+  },
+  "topologia_unifilar_bt_com_inversor": {
+    "orientacao_visual": "Pendente inspeção visual direta da DIS-NOR-031 Rev. 02 e planilha Projeto MMGD (.xlsm)",
+    "ordem_fluxo_rede_para_gerador": [
+      "Rede de Distribuição BT Neoenergia",
+      "Padrão de Entrada DIS-NOR-030 (Medidor bidirecional ou 2 medidores unidirecionais + Disjuntor geral compatível com o instalado em campo)",
+      "Proteções CA (disjuntor dedicado e DPS CA) e indicação explícita das FASES de conexão de cada inversor",
+      "Inversor(es) homologado(s) INMETRO (vedado inversor monofásico em sistema trifásico; desequilíbrio entre fases <= 63 A)",
+      "Proteções CC (DPS CC / seccionamento) e Arranjo de Módulos FV (esquema de ligações de strings)",
+      "Quando SCRPI / Zero Grid: Medidor de Exportação (ME) + Controlador (CE) + comunicação com fio (Fig. 6)"
+    ],
+    "ordem_padrao_entrada_verificada": "Padrão BT conforme DIS-NOR-030; Cartilha MMGD p. 10 enfatiza conferência rigorosa da compatibilidade entre disjuntor informado no unifilar e disjuntor efetivamente instalado.",
+    "fronteira_concessionaria_acessante": "Ponto de conexão na UC conforme DIS-NOR-030 / DIS-NOR-031.",
+    "elementos_obrigatorios_no_diagrama": [
+      "Representação e disposição elétrica de todos os equipamentos (Cartilha MMGD p. 10)",
+      "Proteções CA e CC do sistema de geração",
+      "Padrão de entrada e compatibilidade exata entre o disjuntor informado e o instalado",
+      "Esquemas de ligações dos módulos fotovoltaicos e inversores",
+      "Indicação explícita das fases de conexão de TODOS os inversores (DIS-NOR-031 Rev. 02 item 7.6 p. 16-17)",
+      "Assinatura do Responsável Técnico (e espaço para carimbo da Distribuidora + nome por extenso e nº CREA/CFT)",
+      "Em projetos Zero Grid / SCRPI: Medidor de Exportação ME, Controlador CE e comunicação cabeada (Item 7.12 Fig. 6)"
+    ],
+    "regras_medicao_coletiva_agrupada": "Regida pela DIS-NOR-030 e DIS-NOR-031 com indicação da UC e compatibilidade do padrão coletivo.",
+    "formula_potencia_instalada": "Conforme Lei 14.300/2022 e DIS-NOR-031 Rev. 02 item 7.3 (ART/TRT de projeto e execução compatível com a potência dos módulos ou inversores)."
+  },
+  "protecoes_e_dsv": {
+    "dsv_obrigatorio_bt_com_inversor": false,
+    "dsv_quando_exigido": "Dispensado para sistemas com inversor (DIS-NOR-031 Rev. 01 Quadro 1 Nota 1 p. 15); exigido apenas para geração sem inversor.",
+    "protecoes_cc": [
+      "Proteções CC do arranjo FV (DPS CC, seccionamento e sobrecorrente conforme ABNT NBR 16690)"
+    ],
+    "protecoes_ca": [
+      "Disjuntor geral do padrão de entrada DIS-NOR-030 idêntico ao instalado em campo",
+      "Disjuntor CA dedicado e DPS CA"
+    ],
+    "protecoes_interface_inversor": [
+      "Inversor certificado INMETRO atendendo ABNT NBR 16149, NBR 16150 e NBR IEC 62116 (Item 7.8 pp. 18-23)",
+      "Anti-ilhamento com desconexão <= 2 s",
+      "Tempo de reconexão >= 180 s",
+      "Injeção de corrente CC na rede <= 0,5% da corrente nominal em até 1 s"
+    ],
+    "regras_especiais_conexao": [
+      "PROIBIDO conectar inversores monofásicos em sistemas trifásicos (DIS-NOR-031 Rev. 02 item 7.7.1 p. 17).",
+      "Desequilíbrio máximo permitido entre fases = 63 A (I_fase_max - I_fase_min <= 63 A) (DIS-NOR-031 Rev. 02 item 7.6 pp. 16-17).",
+      "Obrigatório informar explicitamente as fases de conexão de todos os inversores no projeto.",
+      "SCRPI / Zero Grid exige comunicação com fio entre Medidor de Exportação (ME) e Controlador (CE) + Anexo I (Termo de Responsabilidade Técnica Zero Grid)."
+    ]
+  },
+  "padrao_entrada_e_medicao": {
+    "norma_padrao_entrada": "DIS-NOR-030 (Rev. 07) — Fornecimento em Tensão Secundária",
+    "medicao": "Medidor bidirecional (ou 2 medidores unidirecionais com sinalização dedicada de fluxo direto/reverso)."
+  },
+  "placa_advertencia": {
+    "texto_exato": "CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA",
+    "dimensoes_mm": {
+      "placa_principal_norma_unificada": "pendente_inspecao_visual_pdf_local (verificar cotas exatas no item 7.11 da DIS-NOR-031 Rev. 02; na Cartilha MMGD Brasília p. 11 consta referência ND.64.02.01/1 de 250 x 150 mm com texto 'CUIDADO – GERAÇÃO PRÓPRIA')",
+      "placa_adicional_dois_medidores": "100 x 50 mm (10 x 5 cm)"
+    },
+    "material_e_espessura": "PVC, aço inoxidável ou alumínio (DIS-NOR-031 Rev. 02 item 7.11 / Rev. 01 item 7.9 p. 19).",
+    "quantidade_minima": 1,
+    "fixacao_e_localizacao": "Fixada junto ao padrão de medição. Quando houver 2 medidores unidirecionais, instalar placa adicional 10 x 5 cm parafusada logo acima das caixas identificando fluxo direto (consumo) e fluxo reverso (geração).",
+    "proibicoes": [],
+    "placas_adicionais": [
+      {
+        "condicao": "Instalações com 2 medidores unidirecionais",
+        "dimensoes_mm": "100 x 50 mm (10 x 5 cm)",
+        "material": "PVC, aço inoxidável ou alumínio",
+        "fixacao": "Parafusada logo acima das caixas de medição",
+        "conteudo": "Identificação do medidor de fluxo direto (consumo) e fluxo reverso (geração)"
+      }
+    ]
+  },
+  "notas_obrigatorias_prancha": [
+    "Conformidade com DIS-NOR-031 Rev. 02 (Mai/2025), DIS-NOR-030, ABNT NBR 16149, NBR 16150, NBR IEC 62116, NBR 5410 e NBR 16690.",
+    "Fases de conexão de todos os inversores declaradas; desequilíbrio máximo entre fases <= 63 A; vedados inversores monofásicos em instalações trifásicas (DIS-NOR-031 Rev. 02 itens 7.6 e 7.7.1).",
+    "Proteções integradas do inversor: anti-ilhamento <= 2 s, reconexão >= 180 s, injeção CC <= 0,5% em 1 s.",
+    "Placa de advertência em PVC, aço inox ou alumínio junto à medição ('CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA'); se 2 medidores unidirecionais, placa adicional 10 x 5 cm parafusada indicando fluxo direto/reverso."
+  ],
+  "principais_motivos_reprova": [
+    "Uso de inversor monofásico em unidade consumidora trifásica (vedado no item 7.7.1 da DIS-NOR-031 Rev. 02).",
+    "Ausência de indicação das fases de conexão dos inversores ou desequilíbrio entre fases superior a 63 A (item 7.6).",
+    "Incompatibilidade entre o disjuntor de entrada informado no Diagrama Unifilar e o disjuntor efetivamente instalado em campo (Cartilha MMGD p. 10).",
+    "Falta de assinatura do Responsável Técnico no diagrama ou divergência de potência na ART/TRT (item 7.3).",
+    "Em projetos SCRPI / Zero Grid, ausência de comunicação cabeada entre ME e CE ou falta do Anexo I assinado (item 7.12)."
+  ],
+  "parametros_futuro_gerador_cad": {
+    "stamp_layout_key": "NEOENERGIA_DISNOR031",
+    "pronto_para_template_exclusivo_dxf": false,
+    "bloqueio_template_exclusivo": "Aguarda upload manual de DIS-NOR-031 Rev. 02 e Projeto-MMGD-Neoenergia.xlsm em storage/normas_brutas/neoenergia-coelba/ para inspeção visual das figuras e carimbo.",
+    "diferenciais_geometricos_vs_universal": [
+      "Quadro de distribuição de fases por inversor com validação automática de desequilíbrio <= 63 A e bloqueio de inversor 1F em UC 3F.",
+      "Espaço reservado no carimbo para carimbo oficial da Distribuidora Neoenergia + nome por extenso e CREA/CFT do RT.",
+      "Variante SCRPI / Zero Grid conforme Figura 6 (Medidor de Exportação ME + Controlador CE + enlace com fio)."
+    ]
+  }
+}

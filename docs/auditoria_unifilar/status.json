@@ -1,7 +1,7 @@
 {
   "versao_schema": "1.0",
   "gerado_em": "2026-12-17",
-  "etapa_atual": "etapa_1_auditoria_inventario_concluida",
+  "etapa_atual": "etapa_2_padroes_4_grandes_salvos",
   "modo_execucao": "somente_leitura_sem_alterar_gerador",
   "protocolo": "anti_alucinacao_estrito",
   "arquitetura_gerador_atual": {
@@ -51,8 +51,8 @@
     "arquivos_locais_storage_key_no_banco": 0,
     "arquivos_locais_equipamentos_inmetro_nao_normas": 89,
     "status_inicial_contagem": {
-      "possui_modelo_oficial_local": 0,
-      "possui_norma_sem_modelo_pronto": 51,
+      "possui_norma_sem_modelo_pronto": 50,
+      "possui_modelo_oficial_local": 1,
       "apenas_link_portal": 11,
       "pendente_documento": 4
     },
@@ -72,8 +72,16 @@
         "DCELT"
       ]
     },
-    "exige_inspecao_visual_count": 66,
-    "total_lotes": 12
+    "exige_inspecao_visual_count": 65,
+    "total_lotes": 12,
+    "padroes_unifilares_salvos_concessionarias": 20,
+    "padroes_unifilares_salvos_arquivos": [
+      "docs/auditoria_unifilar/padroes/cemig_nd530.json",
+      "docs/auditoria_unifilar/padroes/cpfl_ged15303.json",
+      "docs/auditoria_unifilar/padroes/energisa_ndu013.json",
+      "docs/auditoria_unifilar/padroes/neoenergia_disnor031.json"
+    ],
+    "catalogo_4_grandes": "docs/auditoria_unifilar/01_padroes_4_grandes_concessionarias.md"
   },
   "lotes": [
     {
@@ -354,7 +362,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_01",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -419,8 +427,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e lista de desenhos verificados em fontes oficiais CPFL; download automático do PDF bloqueado por Cloudflare HTTP 403. Aguarda upload manual de GED-15303.pdf e CARTILHA GD CPFL.pdf em storage/normas_brutas/cpfl-paulista/ para inspeção visual pixel a pixel.",
+        "desenhos_confirmados_texto_oficial": "GED-15303 v1.7 (Seção Diagramas Unifilares p. 27, Anexos B.1 BT, B.2 MT, B.3 Notas, C Placa); Cartilha GD CPFL Out/2024 (Exemplos pp. 29, 30, 31); GED-15578 v1.7 (Padrão MMGD 120 A)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/cpfl_ged15303.json"
     },
     {
       "id": "cpfl-piratininga",
@@ -435,7 +445,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_01",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -500,8 +510,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e lista de desenhos verificados em fontes oficiais CPFL; download automático do PDF bloqueado por Cloudflare HTTP 403. Aguarda upload manual de GED-15303.pdf e CARTILHA GD CPFL.pdf em storage/normas_brutas/cpfl-paulista/ para inspeção visual pixel a pixel.",
+        "desenhos_confirmados_texto_oficial": "GED-15303 v1.7 (Seção Diagramas Unifilares p. 27, Anexos B.1 BT, B.2 MT, B.3 Notas, C Placa); Cartilha GD CPFL Out/2024 (Exemplos pp. 29, 30, 31); GED-15578 v1.7 (Padrão MMGD 120 A)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/cpfl_ged15303.json"
     },
     {
       "id": "cpfl-santa-cruz",
@@ -518,7 +530,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_01",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -583,8 +595,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e lista de desenhos verificados em fontes oficiais CPFL; download automático do PDF bloqueado por Cloudflare HTTP 403. Aguarda upload manual de GED-15303.pdf e CARTILHA GD CPFL.pdf em storage/normas_brutas/cpfl-paulista/ para inspeção visual pixel a pixel.",
+        "desenhos_confirmados_texto_oficial": "GED-15303 v1.7 (Seção Diagramas Unifilares p. 27, Anexos B.1 BT, B.2 MT, B.3 Notas, C Placa); Cartilha GD CPFL Out/2024 (Exemplos pp. 29, 30, 31); GED-15578 v1.7 (Padrão MMGD 120 A)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/cpfl_ged15303.json"
     },
     {
       "id": "rge-sul",
@@ -599,7 +613,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_01",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -672,8 +686,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e lista de desenhos verificados em fontes oficiais CPFL; download automático do PDF bloqueado por Cloudflare HTTP 403. Aguarda upload manual de GED-15303.pdf e CARTILHA GD CPFL.pdf em storage/normas_brutas/cpfl-paulista/ para inspeção visual pixel a pixel.",
+        "desenhos_confirmados_texto_oficial": "GED-15303 v1.7 (Seção Diagramas Unifilares p. 27, Anexos B.1 BT, B.2 MT, B.3 Notas, C Placa); Cartilha GD CPFL Out/2024 (Exemplos pp. 29, 30, 31); GED-15578 v1.7 (Padrão MMGD 120 A)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/cpfl_ged15303.json"
     },
     {
       "id": "edp-sp",
@@ -868,7 +884,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_02",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -933,8 +949,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e catálogo da Seção 13 verificados na NDU-013 v9.0 oficial; download automático do PDF bloqueado por WAF HTTP 403. Aguarda upload manual de NDU-013 v9.0 em storage/normas_brutas/energisa-mt/ para inspeção visual dos desenhos.",
+        "desenhos_confirmados_texto_oficial": "NDU-013 v9.0 Abr/2026 Seção 13 (pp. 70-94): Desenhos NDU 013.01 (Unifilar FV), 013.04/05 (Trifilar FV), 013.09 (Diagrama de Blocos FV), 013.11 (Planta de Situação), 013.13 (Placa de Advertência), 013.14/15/23 (SAE/Baterias)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/energisa_ndu013.json"
     },
     {
       "id": "energisa-sul-sudeste",
@@ -951,7 +969,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_02",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -1016,8 +1034,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e catálogo da Seção 13 verificados na NDU-013 v9.0 oficial; download automático do PDF bloqueado por WAF HTTP 403. Aguarda upload manual de NDU-013 v9.0 em storage/normas_brutas/energisa-mt/ para inspeção visual dos desenhos.",
+        "desenhos_confirmados_texto_oficial": "NDU-013 v9.0 Abr/2026 Seção 13 (pp. 70-94): Desenhos NDU 013.01 (Unifilar FV), 013.04/05 (Trifilar FV), 013.09 (Diagrama de Blocos FV), 013.11 (Planta de Situação), 013.13 (Placa de Advertência), 013.14/15/23 (SAE/Baterias)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/energisa_ndu013.json"
     },
     {
       "id": "energisa-mt",
@@ -1032,7 +1052,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_02",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -1097,8 +1117,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e catálogo da Seção 13 verificados na NDU-013 v9.0 oficial; download automático do PDF bloqueado por WAF HTTP 403. Aguarda upload manual de NDU-013 v9.0 em storage/normas_brutas/energisa-mt/ para inspeção visual dos desenhos.",
+        "desenhos_confirmados_texto_oficial": "NDU-013 v9.0 Abr/2026 Seção 13 (pp. 70-94): Desenhos NDU 013.01 (Unifilar FV), 013.04/05 (Trifilar FV), 013.09 (Diagrama de Blocos FV), 013.11 (Planta de Situação), 013.13 (Placa de Advertência), 013.14/15/23 (SAE/Baterias)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/energisa_ndu013.json"
     },
     {
       "id": "energisa-ms",
@@ -1113,7 +1135,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_02",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -1178,8 +1200,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e catálogo da Seção 13 verificados na NDU-013 v9.0 oficial; download automático do PDF bloqueado por WAF HTTP 403. Aguarda upload manual de NDU-013 v9.0 em storage/normas_brutas/energisa-mt/ para inspeção visual dos desenhos.",
+        "desenhos_confirmados_texto_oficial": "NDU-013 v9.0 Abr/2026 Seção 13 (pp. 70-94): Desenhos NDU 013.01 (Unifilar FV), 013.04/05 (Trifilar FV), 013.09 (Diagrama de Blocos FV), 013.11 (Planta de Situação), 013.13 (Placa de Advertência), 013.14/15/23 (SAE/Baterias)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/energisa_ndu013.json"
     },
     {
       "id": "energisa-to",
@@ -1194,7 +1218,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_02",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -1259,8 +1283,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e catálogo da Seção 13 verificados na NDU-013 v9.0 oficial; download automático do PDF bloqueado por WAF HTTP 403. Aguarda upload manual de NDU-013 v9.0 em storage/normas_brutas/energisa-mt/ para inspeção visual dos desenhos.",
+        "desenhos_confirmados_texto_oficial": "NDU-013 v9.0 Abr/2026 Seção 13 (pp. 70-94): Desenhos NDU 013.01 (Unifilar FV), 013.04/05 (Trifilar FV), 013.09 (Diagrama de Blocos FV), 013.11 (Planta de Situação), 013.13 (Placa de Advertência), 013.14/15/23 (SAE/Baterias)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/energisa_ndu013.json"
     },
     {
       "id": "energisa-pb",
@@ -1275,7 +1301,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_03",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -1340,8 +1366,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e catálogo da Seção 13 verificados na NDU-013 v9.0 oficial; download automático do PDF bloqueado por WAF HTTP 403. Aguarda upload manual de NDU-013 v9.0 em storage/normas_brutas/energisa-mt/ para inspeção visual dos desenhos.",
+        "desenhos_confirmados_texto_oficial": "NDU-013 v9.0 Abr/2026 Seção 13 (pp. 70-94): Desenhos NDU 013.01 (Unifilar FV), 013.04/05 (Trifilar FV), 013.09 (Diagrama de Blocos FV), 013.11 (Planta de Situação), 013.13 (Placa de Advertência), 013.14/15/23 (SAE/Baterias)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/energisa_ndu013.json"
     },
     {
       "id": "energisa-borborema",
@@ -1356,7 +1384,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_03",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -1421,8 +1449,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e catálogo da Seção 13 verificados na NDU-013 v9.0 oficial; download automático do PDF bloqueado por WAF HTTP 403. Aguarda upload manual de NDU-013 v9.0 em storage/normas_brutas/energisa-mt/ para inspeção visual dos desenhos.",
+        "desenhos_confirmados_texto_oficial": "NDU-013 v9.0 Abr/2026 Seção 13 (pp. 70-94): Desenhos NDU 013.01 (Unifilar FV), 013.04/05 (Trifilar FV), 013.09 (Diagrama de Blocos FV), 013.11 (Planta de Situação), 013.13 (Placa de Advertência), 013.14/15/23 (SAE/Baterias)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/energisa_ndu013.json"
     },
     {
       "id": "energisa-se",
@@ -1437,7 +1467,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_03",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -1502,8 +1532,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e catálogo da Seção 13 verificados na NDU-013 v9.0 oficial; download automático do PDF bloqueado por WAF HTTP 403. Aguarda upload manual de NDU-013 v9.0 em storage/normas_brutas/energisa-mt/ para inspeção visual dos desenhos.",
+        "desenhos_confirmados_texto_oficial": "NDU-013 v9.0 Abr/2026 Seção 13 (pp. 70-94): Desenhos NDU 013.01 (Unifilar FV), 013.04/05 (Trifilar FV), 013.09 (Diagrama de Blocos FV), 013.11 (Planta de Situação), 013.13 (Placa de Advertência), 013.14/15/23 (SAE/Baterias)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/energisa_ndu013.json"
     },
     {
       "id": "energisa-ro",
@@ -1518,7 +1550,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_03",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -1583,8 +1615,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e catálogo da Seção 13 verificados na NDU-013 v9.0 oficial; download automático do PDF bloqueado por WAF HTTP 403. Aguarda upload manual de NDU-013 v9.0 em storage/normas_brutas/energisa-mt/ para inspeção visual dos desenhos.",
+        "desenhos_confirmados_texto_oficial": "NDU-013 v9.0 Abr/2026 Seção 13 (pp. 70-94): Desenhos NDU 013.01 (Unifilar FV), 013.04/05 (Trifilar FV), 013.09 (Diagrama de Blocos FV), 013.11 (Planta de Situação), 013.13 (Placa de Advertência), 013.14/15/23 (SAE/Baterias)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/energisa_ndu013.json"
     },
     {
       "id": "energisa-ac",
@@ -1599,7 +1633,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_03",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -1664,8 +1698,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e catálogo da Seção 13 verificados na NDU-013 v9.0 oficial; download automático do PDF bloqueado por WAF HTTP 403. Aguarda upload manual de NDU-013 v9.0 em storage/normas_brutas/energisa-mt/ para inspeção visual dos desenhos.",
+        "desenhos_confirmados_texto_oficial": "NDU-013 v9.0 Abr/2026 Seção 13 (pp. 70-94): Desenhos NDU 013.01 (Unifilar FV), 013.04/05 (Trifilar FV), 013.09 (Diagrama de Blocos FV), 013.11 (Planta de Situação), 013.13 (Placa de Advertência), 013.14/15/23 (SAE/Baterias)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/energisa_ndu013.json"
     },
     {
       "id": "neoenergia-coelba",
@@ -1680,7 +1716,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_04",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -1753,8 +1789,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e Cartilha MMGD integral verificados em fontes oficiais Neoenergia; download automático do PDF bloqueado por WAF HTTP 403. Aguarda upload manual de DIS-NOR-031 Rev. 02 e Projeto-MMGD.xlsm em storage/normas_brutas/neoenergia-coelba/ para inspeção visual.",
+        "desenhos_confirmados_texto_oficial": "DIS-NOR-031 Rev. 02 Mai/2025 (Item 7.12 Fig. 6 SCRPI, Anexo I Zero Grid) + Rev. 01 Fig. 1-2 + Gerador Automático Portal GD + Planilha Projeto MMGD (.xlsm) + Cartilha MMGD (31 págs, p. 10) + DIS-NOR-033 Rev. 05 Anexo IV (MT)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/neoenergia_disnor031.json"
     },
     {
       "id": "neoenergia-celpe",
@@ -1769,7 +1807,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_04",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -1842,8 +1880,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e Cartilha MMGD integral verificados em fontes oficiais Neoenergia; download automático do PDF bloqueado por WAF HTTP 403. Aguarda upload manual de DIS-NOR-031 Rev. 02 e Projeto-MMGD.xlsm em storage/normas_brutas/neoenergia-coelba/ para inspeção visual.",
+        "desenhos_confirmados_texto_oficial": "DIS-NOR-031 Rev. 02 Mai/2025 (Item 7.12 Fig. 6 SCRPI, Anexo I Zero Grid) + Rev. 01 Fig. 1-2 + Gerador Automático Portal GD + Planilha Projeto MMGD (.xlsm) + Cartilha MMGD (31 págs, p. 10) + DIS-NOR-033 Rev. 05 Anexo IV (MT)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/neoenergia_disnor031.json"
     },
     {
       "id": "neoenergia-cosern",
@@ -1858,7 +1898,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_04",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -1931,8 +1971,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e Cartilha MMGD integral verificados em fontes oficiais Neoenergia; download automático do PDF bloqueado por WAF HTTP 403. Aguarda upload manual de DIS-NOR-031 Rev. 02 e Projeto-MMGD.xlsm em storage/normas_brutas/neoenergia-coelba/ para inspeção visual.",
+        "desenhos_confirmados_texto_oficial": "DIS-NOR-031 Rev. 02 Mai/2025 (Item 7.12 Fig. 6 SCRPI, Anexo I Zero Grid) + Rev. 01 Fig. 1-2 + Gerador Automático Portal GD + Planilha Projeto MMGD (.xlsm) + Cartilha MMGD (31 págs, p. 10) + DIS-NOR-033 Rev. 05 Anexo IV (MT)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/neoenergia_disnor031.json"
     },
     {
       "id": "neoenergia-elektro",
@@ -1948,7 +1990,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_04",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -2021,8 +2063,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e Cartilha MMGD integral verificados em fontes oficiais Neoenergia; download automático do PDF bloqueado por WAF HTTP 403. Aguarda upload manual de DIS-NOR-031 Rev. 02 e Projeto-MMGD.xlsm em storage/normas_brutas/neoenergia-coelba/ para inspeção visual.",
+        "desenhos_confirmados_texto_oficial": "DIS-NOR-031 Rev. 02 Mai/2025 (Item 7.12 Fig. 6 SCRPI, Anexo I Zero Grid) + Rev. 01 Fig. 1-2 + Gerador Automático Portal GD + Planilha Projeto MMGD (.xlsm) + Cartilha MMGD (31 págs, p. 10) + DIS-NOR-033 Rev. 05 Anexo IV (MT)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/neoenergia_disnor031.json"
     },
     {
       "id": "neoenergia-brasilia",
@@ -2037,7 +2081,7 @@
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_04",
       "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "etapa_2_status": "padrao_texto_oficial_salvo_aguarda_pdf_local",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -2110,8 +2154,10 @@
         ],
         "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
         "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "motivo_inspecao_visual": "Texto normativo e Cartilha MMGD integral verificados em fontes oficiais Neoenergia; download automático do PDF bloqueado por WAF HTTP 403. Aguarda upload manual de DIS-NOR-031 Rev. 02 e Projeto-MMGD.xlsm em storage/normas_brutas/neoenergia-coelba/ para inspeção visual.",
+        "desenhos_confirmados_texto_oficial": "DIS-NOR-031 Rev. 02 Mai/2025 (Item 7.12 Fig. 6 SCRPI, Anexo I Zero Grid) + Rev. 01 Fig. 1-2 + Gerador Automático Portal GD + Planilha Projeto MMGD (.xlsm) + Cartilha MMGD (31 págs, p. 10) + DIS-NOR-033 Rev. 05 Anexo IV (MT)."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/neoenergia_disnor031.json"
     },
     {
       "id": "equatorial-pa",
@@ -2935,8 +2981,8 @@
       "regiao": "SE",
       "tipo_agente": "Concessionária",
       "lote_id": "LOTE_07",
-      "status_inicial": "possui_norma_sem_modelo_pronto",
-      "etapa_2_status": "pendente",
+      "status_inicial": "possui_modelo_oficial_local",
+      "etapa_2_status": "concluido_inspecao_visual_e_padrao_salvo",
       "gerador_atual": {
         "modo_template": "universal_apenas_texto",
         "template_geometria_exclusiva": false,
@@ -2948,9 +2994,53 @@
         "norm_code_cad_rule": "ND-5.30 (Jun/2025) / ND-5.31 / ND-5.1"
       },
       "arquivos_locais": {
-        "possui_arquivo_local": false,
-        "storage_keys": [],
-        "observacao": "Nenhum PDF/DOCX/DWG/DXF/PNG de norma ou modelo da concessionária salvo localmente em disco ou no cofre privado."
+        "possui_arquivo_local": true,
+        "quantidade_arquivos": 6,
+        "arquivos": [
+          {
+            "arquivo": "storage/normas_brutas/cemig-d/cad_unifilar__0DUB_Diagrama_Unifilar_Basico.png",
+            "formato": "PNG",
+            "qtd_paginas": 1,
+            "texto_pesquisavel": false,
+            "sha256": "eaae962bde3a074bb45f07472559746364c1401390b6854f604dc00126e2d035"
+          },
+          {
+            "arquivo": "storage/normas_brutas/cemig-d/formularios__Sistema-APR-Web-Manual-do-Usuario.pdf",
+            "formato": "PDF",
+            "qtd_paginas": 40,
+            "texto_pesquisavel": true,
+            "sha256": "0fd7171824a632050e633734effbc6be1c57e8234716f8403254f5318d6b5e3d"
+          },
+          {
+            "arquivo": "storage/normas_brutas/cemig-d/norma_mmgd__ND_5.30_Conexao-em-BT.pdf",
+            "formato": "PDF",
+            "qtd_paginas": 62,
+            "texto_pesquisavel": true,
+            "sha256": "54189e5eb71d7ac2f34dc481eee59d065f749295f3993e73aa016b9aa46e478c"
+          },
+          {
+            "arquivo": "storage/normas_brutas/cemig-d/norma_mmgd__ND_5.31_Conexao-em-MT.pdf",
+            "formato": "PDF",
+            "qtd_paginas": 171,
+            "texto_pesquisavel": true,
+            "sha256": "ab8174144b97bd8a7119befba8d7939596708a4fd2ae1ec8b8bcbc1ac86cbf8c"
+          },
+          {
+            "arquivo": "storage/normas_brutas/cemig-d/padrao_entrada__nd5_1_000001p.pdf",
+            "formato": "PDF",
+            "qtd_paginas": 205,
+            "texto_pesquisavel": true,
+            "sha256": "ffdbd926d0eb331cd3951227482a94534ae8746bff98bfeb7a50afc298972f75"
+          },
+          {
+            "arquivo": "storage/normas_brutas/cemig-d/termos_vistoria__Cartilha-Orientacao-Responsaveis-Tecnicos-MICRO-GD.pdf",
+            "formato": "PDF",
+            "qtd_paginas": 9,
+            "texto_pesquisavel": true,
+            "sha256": "edf30b158a13f4fef32082f89fcaddc8ea2efaf09ad2df6f43a55f8572cc1843"
+          }
+        ],
+        "observacao": "6 arquivos oficiais validados em storage/normas_brutas/cemig-d/ e publicados na Biblioteca Técnica."
       },
       "fontes_remotas_mapeadas": {
         "possui_url_norma_direta": true,
@@ -2980,7 +3070,7 @@
         "url_pagina_normas": "https://www.cemig.com.br/normas-tecnicas/normas-tecnicas-de-conexao/"
       },
       "inspecao_modelo_unifilar": {
-        "pagina_pdf_confirmada": null,
+        "pagina_pdf_confirmada": "ND-5.30 Jun/2025: Fig. 1 (p. 26), Fig. 2 (p. 27), Fig. 3 (p. 28), Fig. 4 (p. 32), Fig. 5-6 (p. 39), Fig. 9 (p. 45), Fig. 10-11 (p. 49), Anexo 1 (pp. 54-55); 0DUB_Diagrama_Unifilar_Basico.png (818x603 px); ND-5.31: Fig. 16-19 (pp. 88-96), Anexo 1 (p. 117); APR Web Manual p. 24 (somente cor preta); Cartilha RT Micro-GD pp. 3-6.",
         "referencias_anexos_metadados": [
           {
             "origem": "concessionarias_rules.py::cemig_dub_model_png",
@@ -3015,10 +3105,11 @@
             "descricao_desenhos_anexos": "Downloads oficiais: DUB (<10 kW), Plantas de Situação, Modelos de Memorial Micro/Mini GD e formulários."
           }
         ],
-        "pdf_pesquisavel": "nao_avaliado_sem_arquivo_local",
-        "exige_inspecao_visual": true,
-        "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
-      }
+        "pdf_pesquisavel": true,
+        "exige_inspecao_visual": false,
+        "motivo_inspecao_visual": "Inspeção visual direta 100% concluída nos arquivos locais de storage/normas_brutas/cemig-d/."
+      },
+      "padrao_salvo": "docs/auditoria_unifilar/padroes/cemig_nd530.json"
     },
     {
       "id": "light",
@@ -5478,5 +5569,6 @@
         "motivo_inspecao_visual": "Arquivo oficial não está salvo localmente para extração de texto/renderização; desenhos unifilares, carimbos e tabelas de proteção exigem verificação visual direta após download/anexo na Etapa 2."
       }
     }
-  ]
+  ],
+  "atualizado_em": "2026-12-17"
 }
