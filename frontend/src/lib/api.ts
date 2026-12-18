@@ -8,7 +8,6 @@ import type {
   ConcessionariaDetail,
   ConcessionariaNormasSummary,
   ConcessionariasListResponse,
-  CrmTableRow,
   CrmUpdate,
   DashboardSummary,
   DiagramLibraryResponse,
@@ -319,11 +318,6 @@ export async function listProjects(params?: {
     cache: "no-store",
   });
   return handleResponse<Project[]>(res);
-}
-
-export async function listCrm(): Promise<CrmTableRow[]> {
-  const res = await apiFetch("/api/projetos/crm", { cache: "no-store" });
-  return handleResponse<CrmTableRow[]>(res);
 }
 
 export async function getProjectCrm(projectId: string): Promise<ProjectCrm> {

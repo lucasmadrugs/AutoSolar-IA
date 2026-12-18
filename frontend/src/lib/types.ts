@@ -249,7 +249,7 @@ export const CRM_STAGES = [
 ] as const;
 export type CrmStage = (typeof CRM_STAGES)[number];
 
-export interface CrmDates {
+export interface CrmUpdate {
   data_contato: string | null;
   data_aceite: string | null;
   data_contrato: string | null;
@@ -257,15 +257,6 @@ export interface CrmDates {
   data_instalacao: string | null;
   data_concluido: string | null;
   instalado: boolean;
-}
-
-export interface CrmTableRow extends CrmDates {
-  id: string;
-  code: string;
-  client_name: string;
-}
-
-export interface CrmUpdate extends CrmDates {
   aceite: boolean;
   contrato: boolean;
   pagamento: boolean;
