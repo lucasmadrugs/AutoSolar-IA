@@ -77,6 +77,15 @@ class Project(Base):
     cliente = relationship("Cliente", back_populates="projects")
     technical_profile = relationship("TechnicalProfile", back_populates="projects")
     proposta = relationship("Proposta", back_populates="project", uselist=False, cascade="all, delete-orphan")
+    acompanhamento = relationship(
+        "ProjetoAcompanhamento",
+        primaryjoin=(
+            "and_(Project.id == ProjetoAcompanhamento.projeto_id, "
+            "Project.integrador_id == ProjetoAcompanhamento.tenant_id)"
+        ),
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
     attachments = relationship(
         "ProjectAttachment",
         back_populates="project",

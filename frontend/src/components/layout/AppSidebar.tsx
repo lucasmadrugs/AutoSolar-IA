@@ -13,6 +13,7 @@ import {
   Menu,
   PlusCircle,
   ShieldCheck,
+  UsersRound,
   X,
 } from "lucide-react";
 
@@ -53,6 +54,13 @@ const NAV_ITEMS: NavItem[] = [
       pathname === "/projetos" || (pathname.startsWith("/projetos/") && pathname !== "/projetos/novo"),
   },
   {
+    id: "nav-crm",
+    label: "CRM",
+    href: "/crm",
+    icon: UsersRound,
+    match: (pathname) => pathname === "/crm",
+  },
+  {
     id: "nav-biblioteca",
     label: "Biblioteca",
     href: "/biblioteca",
@@ -84,9 +92,9 @@ export function AppSidebar() {
   const onboardingLocked = Boolean(user && !user.profile_complete);
 
   const navContent = (
-    <div className="flex h-full flex-col bg-[#11182B] text-white">
+    <div className="flex h-full flex-col overflow-y-auto bg-[#11182B] text-white">
       {/* Marca Oficial AUTOSOLAR IA */}
-      <div className="relative overflow-hidden px-5 py-6 border-b border-white/10">
+      <div className="relative shrink-0 overflow-hidden px-5 py-6 border-b border-white/10">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-10 left-1/2 h-24 w-44 -translate-x-1/2 rounded-full bg-[#F5A114]/12 blur-2xl"

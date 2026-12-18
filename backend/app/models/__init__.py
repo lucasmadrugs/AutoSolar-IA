@@ -9,6 +9,7 @@ from app.models.normas import (
     NormaConcessionariaRegra,
 )
 from app.models.project import Project
+from app.models.projeto_acompanhamento import ProjetoAcompanhamento
 from app.models.proposta import Proposta
 from app.models.technical_profile import TechnicalProfile
 
@@ -22,6 +23,7 @@ __all__ = [
     "NormaConcessionariaRegra",
     "Project",
     "ProjectAttachment",
+    "ProjetoAcompanhamento",
     "Proposta",
     "TechnicalProfile",
     "Usuario",
