@@ -237,7 +237,7 @@ def sync_biblioteca_to_supabase(
         publish_ns = uuid.UUID("c4d5e6f7-8899-4111-9222-aabbccddeeff")
         now = datetime.now(timezone.utc)
 
-        for rec in records:
+        for rec in ([] if skip_storage_upload else records):
             slug = rec["concessionaria_slug"]
             is_nacional = slug == "nacional"
             rel_path = rec["arquivo_relativo"]

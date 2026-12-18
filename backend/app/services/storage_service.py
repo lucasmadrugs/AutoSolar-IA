@@ -91,6 +91,41 @@ def _supabase_encoded_key(storage_key: str) -> str:
     return quote(storage_key.lstrip("/"), safe="/")
 
 
+def _supabase_request(
+    method: str,
+    url: str,
+    *,
+    extra_headers: dict[str, str] | None = None,
+    timeout: float = 30.0,
+    **kwargs: Any,
+) -> httpx.Response:
+    """
+    Executa chamada autenticada ao Supabase Storage compatível tanto com chaves legadas
+    `service_role` (JWT `eyJ...`) quanto com as novas Secret API Keys (`sb_secret_...`,
+    que exigem envio apenas no header `apikey`, sem `Authorization: Bearer`).
+    """
+    key = (settings.supabase_service_role_key or "").strip()
+    base_extra = dict(extra_headers or {})
+    if key.startswith("sb_secret_"):
+        header_variants = [
+            {"apikey": key, **base_extra},
+        ]
+    else:
+        header_variants = [
+            {"Authorization": f"Bearer {key}", "apikey": key, **base_extra},
+            {"apikey": key, **base_extra},
+        ]
+
+    last_resp: httpx.Response | None = None
+    for hdrs in header_variants:
+        resp = httpx.request(method, url, headers=hdrs, timeout=timeout, **kwargs)
+        last_resp = resp
+        if resp.status_code not in (400, 401):
+            return resp
+    assert last_resp is not None
+    return last_resp
+
+
 def ensure_supabase_storage_bucket(
     *,
     bucket_name: str | None = None,
@@ -104,20 +139,21 @@ def ensure_supabase_storage_bucket(
 
     target_bucket = bucket_name or settings.supabase_storage_bucket
     base = settings.supabase_url.rstrip("/")
-    headers = {
-        "Authorization": f"Bearer {settings.supabase_service_role_key}",
-        "apikey": settings.supabase_service_role_key,
-        "Content-Type": "application/json",
-    }
 
-    get_resp = httpx.get(f"{base}/storage/v1/bucket/{quote(target_bucket, safe='')}", headers=headers, timeout=20.0)
+    get_resp = _supabase_request(
+        "GET",
+        f"{base}/storage/v1/bucket/{quote(target_bucket, safe='')}",
+        extra_headers={"Content-Type": "application/json"},
+        timeout=20.0,
+    )
     if get_resp.status_code == 200:
         data = get_resp.json()
         return {"bucket": target_bucket, "created": False, "public": bool(data.get("public", False))}
 
-    create_resp = httpx.post(
+    create_resp = _supabase_request(
+        "POST",
         f"{base}/storage/v1/bucket",
-        headers=headers,
+        extra_headers={"Content-Type": "application/json"},
         json={
             "id": target_bucket,
             "name": target_bucket,
@@ -167,13 +203,13 @@ def put_private_bytes(
             f"{settings.supabase_url.rstrip('/')}/storage/v1/object/"
             f"{settings.supabase_storage_bucket}/{_supabase_encoded_key(storage_key)}"
         )
-        headers = {
-            "Authorization": f"Bearer {settings.supabase_service_role_key}",
-            "apikey": settings.supabase_service_role_key,
-            "Content-Type": content_type,
-            "x-upsert": "true",
-        }
-        resp = httpx.post(url, content=raw_bytes, headers=headers, timeout=90.0)
+        resp = _supabase_request(
+            "POST",
+            url,
+            content=raw_bytes,
+            extra_headers={"Content-Type": content_type, "x-upsert": "true"},
+            timeout=90.0,
+        )
         if resp.status_code not in (200, 201):
             raise HTTPException(
                 status_code=502,
@@ -209,11 +245,7 @@ def read_private_file_bytes(storage_key_or_ref: str | None) -> bytes | None:
                 f"{settings.supabase_url.rstrip('/')}/storage/v1/object/authenticated/"
                 f"{settings.supabase_storage_bucket}/{_supabase_encoded_key(key)}"
             )
-            headers = {
-                "Authorization": f"Bearer {settings.supabase_service_role_key}",
-                "apikey": settings.supabase_service_role_key,
-            }
-            resp = httpx.get(url, headers=headers, timeout=60.0)
+            resp = _supabase_request("GET", url, timeout=60.0)
             return resp.content if resp.status_code == 200 else None
 
         target = _resolve_local_private_path(key)
@@ -252,11 +284,7 @@ def delete_private_file(storage_key_or_ref: str | None) -> bool:
                 f"{settings.supabase_url.rstrip('/')}/storage/v1/object/"
                 f"{settings.supabase_storage_bucket}/{_supabase_encoded_key(key)}"
             )
-            headers = {
-                "Authorization": f"Bearer {settings.supabase_service_role_key}",
-                "apikey": settings.supabase_service_role_key,
-            }
-            resp = httpx.delete(url, headers=headers, timeout=20.0)
+            resp = _supabase_request("DELETE", url, timeout=20.0)
             return resp.status_code in (200, 204)
 
         target = _resolve_local_private_path(key)
@@ -350,12 +378,13 @@ def generate_signed_download_url(
             f"{settings.supabase_url.rstrip('/')}/storage/v1/object/sign/"
             f"{settings.supabase_storage_bucket}/{_supabase_encoded_key(storage_key)}"
         )
-        headers = {
-            "Authorization": f"Bearer {settings.supabase_service_role_key}",
-            "apikey": settings.supabase_service_role_key,
-            "Content-Type": "application/json",
-        }
-        resp = httpx.post(url, json={"expiresIn": ttl}, headers=headers, timeout=20.0)
+        resp = _supabase_request(
+            "POST",
+            url,
+            json={"expiresIn": ttl},
+            extra_headers={"Content-Type": "application/json"},
+            timeout=20.0,
+        )
         if resp.status_code == 200:
             signed_path = resp.json().get("signedURL") or resp.json().get("signedUrl") or ""
             full_url = f"{settings.supabase_url.rstrip('/')}/storage/v1{signed_path}"
