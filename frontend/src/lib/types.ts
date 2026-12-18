@@ -358,6 +358,14 @@ export interface ProjectUpdateInput {
   notes?: string;
 }
 
+export interface MonthlyFinancialSummary {
+  month: string;
+  revenue_brl: number;
+  gross_profit_brl: number;
+  paid_projects: number;
+  estimated_projects: number;
+}
+
 export interface DashboardSummary {
   total_projects: number;
   total_power_kwp: number;
@@ -369,6 +377,7 @@ export interface DashboardSummary {
   profile_company_name: string | null;
   profile_engineer_name: string | null;
   recent_projects: Project[];
+  monthly_financials: MonthlyFinancialSummary[];
 }
 
 export interface ProposalConfigInput {
