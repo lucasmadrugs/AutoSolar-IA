@@ -79,6 +79,21 @@ class Settings(BaseSettings):
         return path
 
     @property
+    def supabase_base_url(self) -> str | None:
+        """Normaliza SUPABASE_URL para a origem limpa (`https://<ref>.supabase.co`), removendo sufixos como `/rest/v1/`."""
+        if not self.supabase_url:
+            return None
+        from urllib.parse import urlparse
+
+        raw = self.supabase_url.strip()
+        if not raw:
+            return None
+        parsed = urlparse(raw)
+        if parsed.scheme and parsed.netloc:
+            return f"{parsed.scheme}://{parsed.netloc}"
+        return raw.rstrip("/")
+
+    @property
     def equipment_assets_path(self) -> Path:
         path = Path(self.equipment_assets_dir)
         if not path.is_absolute():

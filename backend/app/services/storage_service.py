@@ -134,11 +134,11 @@ def ensure_supabase_storage_bucket(
     """
     Garante que o bucket privado no Supabase Storage exista (cria com `public=False` caso ainda não exista).
     """
-    if not settings.supabase_url or not settings.supabase_service_role_key:
+    base = settings.supabase_base_url
+    if not base or not settings.supabase_service_role_key:
         raise RuntimeError("SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY são obrigatórios.")
 
     target_bucket = bucket_name or settings.supabase_storage_bucket
-    base = settings.supabase_url.rstrip("/")
 
     get_resp = _supabase_request(
         "GET",
@@ -198,9 +198,10 @@ def put_private_bytes(
         client.put_object(**put_kwargs)
         return "s3"
 
-    if backend == "supabase" and settings.supabase_url and settings.supabase_service_role_key:
+    supa_base = settings.supabase_base_url
+    if backend == "supabase" and supa_base and settings.supabase_service_role_key:
         url = (
-            f"{settings.supabase_url.rstrip('/')}/storage/v1/object/"
+            f"{supa_base}/storage/v1/object/"
             f"{settings.supabase_storage_bucket}/{_supabase_encoded_key(storage_key)}"
         )
         resp = _supabase_request(
@@ -240,9 +241,10 @@ def read_private_file_bytes(storage_key_or_ref: str | None) -> bytes | None:
             except Exception:
                 return None
 
-        if backend == "supabase" and settings.supabase_url and settings.supabase_service_role_key:
+        supa_base = settings.supabase_base_url
+        if backend == "supabase" and supa_base and settings.supabase_service_role_key:
             url = (
-                f"{settings.supabase_url.rstrip('/')}/storage/v1/object/authenticated/"
+                f"{supa_base}/storage/v1/object/authenticated/"
                 f"{settings.supabase_storage_bucket}/{_supabase_encoded_key(key)}"
             )
             resp = _supabase_request("GET", url, timeout=60.0)
@@ -279,9 +281,10 @@ def delete_private_file(storage_key_or_ref: str | None) -> bool:
             except Exception:
                 return False
 
-        if backend == "supabase" and settings.supabase_url and settings.supabase_service_role_key:
+        supa_base = settings.supabase_base_url
+        if backend == "supabase" and supa_base and settings.supabase_service_role_key:
             url = (
-                f"{settings.supabase_url.rstrip('/')}/storage/v1/object/"
+                f"{supa_base}/storage/v1/object/"
                 f"{settings.supabase_storage_bucket}/{_supabase_encoded_key(key)}"
             )
             resp = _supabase_request("DELETE", url, timeout=20.0)
@@ -373,9 +376,10 @@ def generate_signed_download_url(
         )
         return signed_url, ttl, expires_at
 
-    if backend == "supabase" and settings.supabase_url and settings.supabase_service_role_key:
+    supa_base = settings.supabase_base_url
+    if backend == "supabase" and supa_base and settings.supabase_service_role_key:
         url = (
-            f"{settings.supabase_url.rstrip('/')}/storage/v1/object/sign/"
+            f"{supa_base}/storage/v1/object/sign/"
             f"{settings.supabase_storage_bucket}/{_supabase_encoded_key(storage_key)}"
         )
         resp = _supabase_request(
@@ -387,7 +391,7 @@ def generate_signed_download_url(
         )
         if resp.status_code == 200:
             signed_path = resp.json().get("signedURL") or resp.json().get("signedUrl") or ""
-            full_url = f"{settings.supabase_url.rstrip('/')}/storage/v1{signed_path}"
+            full_url = f"{supa_base}/storage/v1{signed_path}"
             return full_url, ttl, expires_at
         raise HTTPException(
             status_code=502,
