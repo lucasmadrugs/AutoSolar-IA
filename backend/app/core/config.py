@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -57,6 +59,14 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @model_validator(mode="after")
+    def _auto_activate_cloud_storage(self) -> "Settings":
+        # Se STORAGE_BACKEND não foi fixado explicitamente, ativa Supabase Storage automaticamente quando configurado
+        explicit_backend = "storage_backend" in self.model_fields_set or bool(os.environ.get("STORAGE_BACKEND"))
+        if not explicit_backend and self.supabase_url and self.supabase_service_role_key:
+            self.storage_backend = "supabase"
+        return self
 
     @property
     def cors_origins_list(self) -> list[str]:
