@@ -142,6 +142,8 @@ class ProjectResponse(BaseModel):
     dc_cable_section_mm2: float
     estimated_monthly_generation_kwh: float
     estimated_monthly_savings_brl: float
+    project_price_brl: float
+    project_price_is_estimate: bool
     estimated_annual_savings_brl: float
     sizing_details: dict[str, Any]
     proposal_config: dict[str, Any] = Field(default_factory=dict)

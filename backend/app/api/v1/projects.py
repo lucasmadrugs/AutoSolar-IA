@@ -31,6 +31,7 @@ from app.schemas.project import (
 from app.schemas.sizing import MonthlyConsumptionItem, QuickSizingRequest
 from app.services.audit_service import record_audit_log
 from app.services.concessionarias_rules import LEGACY_UTILITY_ALIASES, resolve_utility_key
+from app.services.financial_engine import project_price_brl
 from app.services.solar_engine import calculate_quick_sizing
 from app.services.storage_service import (
     delete_private_file,
@@ -86,6 +87,8 @@ def _serialize_project(project: Project) -> ProjectResponse:
         dc_cable_section_mm2=project.dc_cable_section_mm2,
         estimated_monthly_generation_kwh=project.estimated_monthly_generation_kwh,
         estimated_monthly_savings_brl=project.estimated_monthly_savings_brl,
+        project_price_brl=project_price_brl(project),
+        project_price_is_estimate=not (project.proposal_config or {}).get("final_price_brl"),
         estimated_annual_savings_brl=project.estimated_annual_savings_brl,
         sizing_details=project.sizing_details,
         proposal_config=project.proposal_config or {},
