@@ -8,15 +8,25 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from app.core.config import settings
 
 
+def normalize_database_url(url: str) -> str:
+    """Normaliza URIs padrão do Supabase/Postgres (`postgres://` ou `postgresql://`) para SQLAlchemy + psycopg3."""
+    clean = (url or "").strip()
+    if clean.startswith("postgres://"):
+        return "postgresql+psycopg://" + clean.removeprefix("postgres://")
+    if clean.startswith("postgresql://") and "+psycopg" not in clean.split("://", 1)[0]:
+        return "postgresql+psycopg://" + clean.removeprefix("postgresql://")
+    return clean
+
+
 def _build_engine():
-    url = settings.database_url
+    url = normalize_database_url(settings.database_url)
     if url.startswith("sqlite"):
         return create_engine(
             url,
             connect_args={"check_same_thread": False},
             future=True,
         )
-    # Configuração pronta para PostgreSQL (Supabase Free / Neon Free / AWS RDS)
+    # Configuração pronta para PostgreSQL (Supabase Free/Pro, Neon Free ou AWS RDS)
     return create_engine(
         url,
         pool_pre_ping=True,
@@ -78,6 +88,7 @@ def init_db() -> None:
 
     inspector = inspect(engine)
     tables = set(inspector.get_table_names())
+    bool_false = "FALSE" if engine.dialect.name == "postgresql" else "0"
 
     with engine.begin() as conn:
         if "projects" in tables:
@@ -93,7 +104,7 @@ def init_db() -> None:
             if "cliente_id" not in cols:
                 conn.execute(text("ALTER TABLE projects ADD COLUMN cliente_id VARCHAR(36)"))
             if "anonimizado_lgpd" not in cols:
-                conn.execute(text("ALTER TABLE projects ADD COLUMN anonimizado_lgpd BOOLEAN DEFAULT 0 NOT NULL"))
+                conn.execute(text(f"ALTER TABLE projects ADD COLUMN anonimizado_lgpd BOOLEAN DEFAULT {bool_false} NOT NULL"))
 
         if "technical_profiles" in tables:
             cols = {col["name"] for col in inspector.get_columns("technical_profiles")}
@@ -122,7 +133,7 @@ def init_db() -> None:
             if "suppliers_json" not in cols:
                 conn.execute(text("ALTER TABLE equipment_documents ADD COLUMN suppliers_json JSON DEFAULT '[]' NOT NULL"))
             if "is_popular" not in cols:
-                conn.execute(text("ALTER TABLE equipment_documents ADD COLUMN is_popular BOOLEAN DEFAULT 0 NOT NULL"))
+                conn.execute(text(f"ALTER TABLE equipment_documents ADD COLUMN is_popular BOOLEAN DEFAULT {bool_false} NOT NULL"))
             if "popularity_rank" not in cols:
                 conn.execute(text("ALTER TABLE equipment_documents ADD COLUMN popularity_rank INTEGER DEFAULT 999 NOT NULL"))
             if "datasheet_source_type" not in cols:

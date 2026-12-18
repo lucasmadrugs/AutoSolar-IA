@@ -97,15 +97,17 @@ export const NORMA_STATUS_META: Record<
 export const NORMA_ALLOWED_EXTENSIONS = [
   ".pdf",
   ".docx",
+  ".doc",
   ".odt",
   ".xlsx",
   ".xlsm",
+  ".xls",
   ".dwg",
   ".dxf",
   ".zip",
 ] as const;
 
-export const NORMA_MAX_FILE_BYTES = 25 * 1024 * 1024; // 25 MB
+export const NORMA_MAX_FILE_BYTES = 30 * 1024 * 1024; // 30 MB
 
 export function validateNormaFileClient(file: File): string | null {
   const lower = file.name.toLowerCase();
@@ -117,7 +119,7 @@ export function validateNormaFileClient(file: File): string | null {
     return "O arquivo selecionado está vazio.";
   }
   if (file.size > NORMA_MAX_FILE_BYTES) {
-    return "O arquivo ultrapassa o limite máximo de 25 MB.";
+    return "O arquivo ultrapassa o limite máximo de 30 MB.";
   }
   return null;
 }

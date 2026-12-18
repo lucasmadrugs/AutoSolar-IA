@@ -841,9 +841,23 @@ async def update_norma_documento(
         doc.formato = upload_meta["formato"]
         new_upload_performed = True
         if old_key and old_key != doc.storage_key:
-            delete_private_file(old_key)
+            refs = db.execute(
+                select(NormaConcessionariaDocumento.id).where(
+                    NormaConcessionariaDocumento.storage_key == old_key,
+                    NormaConcessionariaDocumento.id != doc.id,
+                ).limit(1)
+            ).scalar_one_or_none()
+            if refs is None:
+                delete_private_file(old_key)
     elif remover_arquivo and old_key:
-        delete_private_file(old_key)
+        refs = db.execute(
+            select(NormaConcessionariaDocumento.id).where(
+                NormaConcessionariaDocumento.storage_key == old_key,
+                NormaConcessionariaDocumento.id != doc.id,
+            ).limit(1)
+        ).scalar_one_or_none()
+        if refs is None:
+            delete_private_file(old_key)
         doc.storage_key = None
         doc.original_filename = None
         doc.content_type = None
@@ -891,7 +905,13 @@ def delete_norma_documento(
     db.commit()
 
     if storage_key:
-        delete_private_file(storage_key)
+        still_referenced = db.execute(
+            select(NormaConcessionariaDocumento.id).where(
+                NormaConcessionariaDocumento.storage_key == storage_key,
+            ).limit(1)
+        ).scalar_one_or_none()
+        if still_referenced is None:
+            delete_private_file(storage_key)
 
     record_audit_log(
         db,

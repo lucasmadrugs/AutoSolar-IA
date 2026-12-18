@@ -53,7 +53,7 @@ AUDIT_DIR = REPO_ROOT / "docs" / "auditoria_unifilar"
 MANIFEST_PATH = AUDIT_DIR / "download_manifest.json"
 MANUAL_QUEUE_PATH = AUDIT_DIR / "fila_download_manual.md"
 
-ALLOWED_EXTENSIONS = {".pdf", ".docx", ".odt", ".xlsx", ".xlsm", ".dwg", ".dxf", ".png", ".zip"}
+ALLOWED_EXTENSIONS = {".pdf", ".docx", ".doc", ".odt", ".xlsx", ".xlsm", ".xls", ".dwg", ".dxf", ".png", ".zip"}
 
 HTML_SIGNATURES = (
     b"<!doctype html",
@@ -300,6 +300,20 @@ def validate_binary_payload(
                 "motivo_erro": "formato_invalido",
                 "detalhe": f"Container Office/ZIP corrompido: {exc}",
             }
+
+    # 4b. Office Legado OLE2 (.doc / .xls)
+    if raw_bytes.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
+        hint_ext = Path(filename_hint).suffix.lower()
+        detected_ext = hint_ext if hint_ext in {".doc", ".xls"} else (
+            ".xls" if b"W\x00o\x00r\x00k\x00b\x00o\x00o\x00k" in raw_bytes[:8192] else ".doc"
+        )
+        return {
+            "valid": True,
+            "ext": detected_ext,
+            "qtd_paginas": None,
+            "texto_pesquisavel": True,
+            "amostra_chars_texto": None,
+        }
 
     # 5. AutoCAD DWG (AC10xx)
     if raw_bytes.startswith(b"AC10"):
@@ -871,6 +885,7 @@ def run(
     recorded_rels = {r["arquivo_relativo"] for r in valid_records}
 
     if apenas_escanear:
+        curated_meta = _load_curated_metadata()
         # Em modo --apenas-escanear, reavalia a fila manual a partir do catálogo menos os arquivos já presentes no disco
         for conc in concs:
             slug = conc.id
@@ -904,12 +919,22 @@ def run(
                     continue
 
                 prev_meta = prev_by_rel.get(rel_path)
-                url_orig = prev_meta.get("url_origem") if prev_meta else None
-                cats = prev_meta.get("categorias") if prev_meta else ["manual_local"]
+                cmeta = curated_meta.get(rel_path)
+                url_orig = (cmeta.get("url_oficial") if cmeta else None) or (
+                    prev_meta.get("url_origem") if prev_meta else None
+                )
+                cats = (
+                    cmeta.get("categorias")
+                    if (cmeta and cmeta.get("categorias"))
+                    else (prev_meta.get("categorias") if prev_meta else ["manual_local"])
+                )
                 if url_orig:
                     existing_valid_urls_for_slug.add(url_orig)
                 for cat in cats:
                     existing_valid_cats_for_slug.add(cat)
+                if cmeta and cmeta.get("target_seed_categories"):
+                    for cat in cmeta["target_seed_categories"]:
+                        existing_valid_cats_for_slug.add(cat)
 
                 valid_records.append(
                     {
@@ -921,10 +946,23 @@ def run(
                         "nome_arquivo": path.name,
                         "extensao": val["ext"],
                         "categorias": cats,
-                        "titulo": (prev_meta.get("titulo") if prev_meta else path.stem),
-                        "codigo_norma": (prev_meta.get("codigo_norma") if prev_meta else ""),
-                        "revisao": (prev_meta.get("revisao") if prev_meta else ""),
-                        "origem": (prev_meta.get("origem") if prev_meta else "manual_local"),
+                        "titulo": (
+                            (cmeta.get("titulo") if cmeta else None)
+                            or (prev_meta.get("titulo") if prev_meta else path.stem)
+                        ),
+                        "codigo_norma": (
+                            (cmeta.get("codigo_norma") if cmeta else None)
+                            or (prev_meta.get("codigo_norma") if prev_meta else "")
+                        ),
+                        "revisao": (
+                            (cmeta.get("revisao") if cmeta else None)
+                            or (prev_meta.get("revisao") if prev_meta else "")
+                        ),
+                        "origem": (
+                            "google_drive_importado"
+                            if cmeta
+                            else (prev_meta.get("origem") if prev_meta else "manual_local")
+                        ),
                         "url_origem": url_orig,
                         "data_download": (
                             prev_meta.get("data_download")
@@ -936,7 +974,7 @@ def run(
                         "texto_pesquisavel": val["texto_pesquisavel"],
                         "sha256": hashlib.sha256(raw_bytes).hexdigest(),
                         "duplicado_de": None,
-                        "status": "valido" if prev_meta else "valido_manual",
+                        "status": "valido" if (prev_meta or cmeta) else "valido_manual",
                     }
                 )
                 recorded_rels.add(rel_path)
@@ -945,7 +983,7 @@ def run(
             for item in catalog_by_slug.get(slug, []):
                 if item["kind"] == "direct_url" and item["url_origem"] in existing_valid_urls_for_slug:
                     continue
-                if item["kind"] != "direct_url" and any(c in existing_valid_cats_for_slug for c in item["categorias"]):
+                if any(c in existing_valid_cats_for_slug for c in item["categorias"]):
                     continue
                 prev_fail = (
                     prev_fail_by_key.get((slug, item["url_origem"]))
@@ -1117,9 +1155,11 @@ _MIME_BY_EXT: dict[str, str] = {
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".doc": "application/msword",
     ".odt": "application/vnd.oasis.opendocument.text",
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     ".xlsm": "application/vnd.ms-excel.sheet.macroEnabled.12",
+    ".xls": "application/vnd.ms-excel",
     ".dwg": "application/acad",
     ".dxf": "application/dxf",
     ".zip": "application/zip",
@@ -1131,19 +1171,33 @@ _FORMATO_BY_EXT: dict[str, str] = {
     ".jpg": "PNG",
     ".jpeg": "PNG",
     ".docx": "DOCX",
+    ".doc": "DOC",
     ".odt": "ODT",
     ".xlsx": "XLSX",
     ".xlsm": "XLSM",
+    ".xls": "XLS",
     ".dwg": "DWG/DXF",
     ".dxf": "DWG/DXF",
     ".zip": "ZIP",
 }
 
 
+def _load_curated_metadata() -> dict[str, dict[str, Any]]:
+    """Carrega metadados curados de importações verificadas (ex.: Google Drive), indexados por arquivo_relativo."""
+    meta_path = AUDIT_DIR / "curadoria_arquivos_meta.json"
+    if not meta_path.is_file():
+        return {}
+    try:
+        return json.loads(meta_path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
 def publish_valid_files_to_biblioteca(manifest: dict[str, Any]) -> dict[str, Any]:
     """
     Publica os arquivos válidos do manifesto no cofre privado (`global/normas/{slug}/...`)
-    e vincula cada arquivo aos registros globais de `normas_concessionaria_documentos`,
+    e vincula cada arquivo aos registros globais de `normas_concessionaria_documentos`
+    (incluindo Base Regulatória Nacional em `storage/normas_brutas/nacional/`),
     tornando-os imediatamente visualizáveis e baixáveis em `/biblioteca` -> Normas & Concessionárias.
     """
     import uuid
@@ -1151,6 +1205,7 @@ def publish_valid_files_to_biblioteca(manifest: dict[str, Any]) -> dict[str, Any
 
     publish_ns = uuid.UUID("c4d5e6f7-8899-4111-9222-aabbccddeeff")
     now = datetime.now(timezone.utc)
+    curated_meta = _load_curated_metadata()
 
     init_db()
     db = SessionLocal()
@@ -1159,29 +1214,66 @@ def publish_valid_files_to_biblioteca(manifest: dict[str, Any]) -> dict[str, Any
         existing_docs = db.execute(
             select(NormaConcessionariaDocumento).where(
                 NormaConcessionariaDocumento.tenant_id.is_(None),
-                NormaConcessionariaDocumento.concessionaria_id.is_not(None),
             )
         ).scalars().all()
 
         docs_by_slug_url: dict[tuple[str, str], list[NormaConcessionariaDocumento]] = defaultdict(list)
+        docs_by_slug_cat: dict[tuple[str, str], list[NormaConcessionariaDocumento]] = defaultdict(list)
         docs_by_id: dict[str, NormaConcessionariaDocumento] = {}
         for d in existing_docs:
             docs_by_id[d.id] = d
-            if d.concessionaria_id and d.url_oficial:
-                docs_by_slug_url[(d.concessionaria_id, d.url_oficial.strip())].append(d)
+            slug_key = d.concessionaria_id or "nacional"
+            docs_by_slug_cat[(slug_key, d.categoria)].append(d)
+            if d.url_oficial:
+                docs_by_slug_url[(slug_key, d.url_oficial.strip())].append(d)
 
         stored_files_count = 0
         updated_db_rows = 0
         created_db_rows = 0
         concs_published: set[str] = set()
 
-        for rec in manifest.get("arquivos_validos", []):
+        # Combina arquivos válidos de concessionárias + Base Regulatória Nacional (nacional/)
+        records_to_publish: list[dict[str, Any]] = list(manifest.get("arquivos_validos", []))
+        nacional_dir = STORAGE_ROOT / "nacional"
+        if nacional_dir.is_dir():
+            for npath in sorted(nacional_dir.glob("*")):
+                if not npath.is_file() or npath.name.startswith("."):
+                    continue
+                nrel = f"storage/normas_brutas/nacional/{npath.name}"
+                nraw = npath.read_bytes()
+                nval = validate_binary_payload(nraw, filename_hint=npath.name)
+                if not nval["valid"]:
+                    continue
+                cmeta = curated_meta.get(nrel, {})
+                records_to_publish.append(
+                    {
+                        "concessionaria_slug": "nacional",
+                        "arquivo_relativo": nrel,
+                        "nome_arquivo": npath.name,
+                        "extensao": nval["ext"],
+                        "categorias": cmeta.get("categorias") or ["norma_mmgd"],
+                        "titulo": cmeta.get("titulo") or npath.stem,
+                        "codigo_norma": cmeta.get("codigo_norma") or "",
+                        "revisao": cmeta.get("revisao") or "",
+                        "data_publicacao": cmeta.get("data_publicacao") or "",
+                        "resumo_exigencias": cmeta.get("resumo_exigencias") or "",
+                        "url_origem": cmeta.get("url_oficial") or "",
+                        "qtd_paginas": nval["qtd_paginas"],
+                        "sha256": hashlib.sha256(nraw).hexdigest(),
+                        "target_doc_ids": cmeta.get("target_doc_ids") or [],
+                        "status_verificacao": cmeta.get("status_verificacao") or "oficial_verificado",
+                    }
+                )
+
+        for rec in records_to_publish:
             slug = rec["concessionaria_slug"]
+            is_nacional = slug == "nacional"
             rel_path = rec["arquivo_relativo"]
             disk_path = REPO_ROOT / rel_path
             if not disk_path.is_file():
                 continue
 
+            cmeta = curated_meta.get(rel_path, {})
             raw_bytes = disk_path.read_bytes()
             ext = rec.get("extensao", disk_path.suffix.lower()).lower()
             content_type = _MIME_BY_EXT.get(ext, "application/octet-stream")
@@ -1200,15 +1292,35 @@ def publish_valid_files_to_biblioteca(manifest: dict[str, Any]) -> dict[str, Any
                 content_type=content_type,
             )
             stored_files_count += 1
-            concs_published.add(slug)
+            if not is_nacional:
+                concs_published.add(slug)
 
-            url_orig = (rec.get("url_origem") or "").strip()
+            url_orig = (cmeta.get("url_oficial") or rec.get("url_origem") or "").strip()
             pages = rec.get("qtd_paginas")
             sha_short = (rec.get("sha256") or "")[:12]
             pages_note = f"{pages} págs. · " if pages else ""
-            vault_tag = f"Validado no cofre local ({pages_note}SHA-256 {sha_short})."
+            source_note = cmeta.get("origem_label") or "Validado no cofre local"
+            vault_tag = f"{source_note} ({pages_note}SHA-256 {sha_short})."
 
-            matched = docs_by_slug_url.get((slug, url_orig), []) if url_orig else []
+            # 1) Vinculação explícita por target_doc_ids (curadoria verificada, ex.: seed oficial de Base Nacional ou concessionária)
+            matched: list[NormaConcessionariaDocumento] = []
+            explicit_ids = cmeta.get("target_doc_ids") or rec.get("target_doc_ids") or []
+            for tid in explicit_ids:
+                if tid in docs_by_id:
+                    matched.append(docs_by_id[tid])
+
+            # 2) Vinculação por target_seed_categories (atualiza os cards oficiais do seed sem criar duplicatas)
+            if not matched and cmeta.get("target_seed_categories"):
+                for cat_key in cmeta["target_seed_categories"]:
+                    for candidate in docs_by_slug_cat.get((slug, cat_key), []):
+                        # Prioriza o card principal do seed (sem sobrescrever outro arquivo diferente já vinculado por outro doc)
+                        if not candidate.storage_key or candidate.storage_key == storage_key:
+                            matched.append(candidate)
+
+            # 3) Vinculação por (slug, url_oficial)
+            if not matched and url_orig:
+                matched = list(docs_by_slug_url.get((slug, url_orig), []))
+
             if matched:
                 for doc in matched:
                     doc.storage_key = storage_key
@@ -1217,38 +1329,54 @@ def publish_valid_files_to_biblioteca(manifest: dict[str, Any]) -> dict[str, Any
                     doc.file_size = len(raw_bytes)
                     doc.formato = formato
                     doc.ultima_verificacao_em = now
+                    if cmeta.get("revisao"):
+                        doc.revisao = cmeta["revisao"][:80]
+                    if cmeta.get("data_publicacao"):
+                        doc.data_publicacao = cmeta["data_publicacao"][:40]
+                    if cmeta.get("codigo_norma") and not doc.codigo_norma:
+                        doc.codigo_norma = cmeta["codigo_norma"][:120]
                     if doc.status_verificacao in {"pendente_upload_manual", "link_portal_sem_pdf"}:
-                        doc.status_verificacao = "oficial_verificado"
+                        doc.status_verificacao = cmeta.get("status_verificacao") or "oficial_verificado"
                     if "SHA-256" not in (doc.observacao_verificacao or ""):
                         base_obs = (doc.observacao_verificacao or "").strip()
                         doc.observacao_verificacao = f"{base_obs} {vault_tag}".strip()
                     updated_db_rows += 1
             else:
-                # Documento oficial adicional (ex.: ND-5.31 MT, PT.DT.PDN.00058 MT, FECOERGS) ou arquivo manual local
+                # Documento oficial complementar (ex.: ND-5.2, ND-5.3, GED-19397 BESS, NDU-015, Anexos E/F/G.1, etc.)
                 doc_id = str(uuid.uuid5(publish_ns, f"vault:{slug}:{nome_arquivo}"))
-                cats = rec.get("categorias") or ["norma_mmgd"]
+                cats = cmeta.get("categorias") or rec.get("categorias") or ["norma_mmgd"]
                 primary_cat = cats[0] if cats[0] in CATEGORY_LABELS else "norma_mmgd"
+                titulo = (cmeta.get("titulo") or rec.get("titulo") or disk_path.stem)[:240]
+                codigo_norma = (cmeta.get("codigo_norma") or rec.get("codigo_norma") or "")[:120]
+                revisao = (cmeta.get("revisao") or rec.get("revisao") or "")[:80]
+                data_pub = (cmeta.get("data_publicacao") or rec.get("data_publicacao") or "")[:40]
+                resumo_txt = (
+                    cmeta.get("resumo_exigencias")
+                    or rec.get("resumo_exigencias")
+                    or "Norma técnica ou modelo oficial complementar validado e disponibilizado no cofre da Biblioteca."
+                )
+                target_status = cmeta.get("status_verificacao") or (
+                    "oficial_verificado" if (url_orig or cmeta) else "arquivo_proprio"
+                )
                 existing_extra = docs_by_id.get(doc_id)
                 if existing_extra is None:
                     new_doc = NormaConcessionariaDocumento(
                         id=doc_id,
                         tenant_id=None,
-                        concessionaria_id=slug,
+                        concessionaria_id=None if is_nacional else slug,
                         categoria=primary_cat,
-                        titulo=(rec.get("titulo") or disk_path.stem)[:240],
-                        codigo_norma=(rec.get("codigo_norma") or "")[:120],
-                        revisao=(rec.get("revisao") or "")[:80],
-                        data_publicacao="",
+                        titulo=titulo,
+                        codigo_norma=codigo_norma,
+                        revisao=revisao,
+                        data_publicacao=data_pub,
                         formato=formato,
                         url_oficial=url_orig or None,
                         storage_key=storage_key,
                         original_filename=nome_arquivo,
                         content_type=content_type,
                         file_size=len(raw_bytes),
-                        resumo_exigencias=(
-                            "Norma técnica ou modelo oficial complementar validado e disponibilizado no cofre da Biblioteca."
-                        ),
-                        status_verificacao="oficial_verificado" if url_orig else "arquivo_proprio",
+                        resumo_exigencias=resumo_txt,
+                        status_verificacao=target_status,
                         ultima_verificacao_em=now,
                         observacao_verificacao=vault_tag,
                     )
@@ -1256,12 +1384,20 @@ def publish_valid_files_to_biblioteca(manifest: dict[str, Any]) -> dict[str, Any
                     docs_by_id[doc_id] = new_doc
                     created_db_rows += 1
                 else:
+                    existing_extra.categoria = primary_cat
+                    existing_extra.titulo = titulo
+                    existing_extra.codigo_norma = codigo_norma
+                    existing_extra.revisao = revisao
+                    existing_extra.data_publicacao = data_pub
+                    existing_extra.resumo_exigencias = resumo_txt
                     existing_extra.storage_key = storage_key
                     existing_extra.original_filename = nome_arquivo
                     existing_extra.content_type = content_type
                     existing_extra.file_size = len(raw_bytes)
                     existing_extra.formato = formato
+                    existing_extra.status_verificacao = target_status
                     existing_extra.ultima_verificacao_em = now
+                    existing_extra.observacao_verificacao = vault_tag
                     updated_db_rows += 1
 
         db.commit()

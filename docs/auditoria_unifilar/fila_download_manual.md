@@ -1,6 +1,6 @@
 # Fila de Download Manual — Normas & Modelos das 66 Concessionárias
 
-**Atualizado em:** `2026-12-17 21:28 UTC`  
+**Atualizado em:** `2026-12-18 01:41 UTC`  
 **Como usar:** Baixe o arquivo oficial no portal da concessionária e solte-o na pasta exata indicada (`storage/normas_brutas/{slug}/`). Depois execute:
 
 ```bash
@@ -14,40 +14,23 @@ backend/.venv/bin/python scripts/baixar_normas_publicas.py --apenas-escanear
 | Indicador | Quantidade |
 | --- | ---: |
 | Concessionárias com pelo menos 1 item pendente na fila manual | **66 / 66** |
-| Total de itens na fila manual | **329** |
-| Concessionárias com >= 1 PDF válido já salvo no disco | **28 / 66** |
-| Arquivos válidos no disco (total / únicos por SHA-256) | **78** / **40** |
+| Total de itens na fila manual | **221** |
+| Concessionárias com >= 1 PDF válido já salvo no disco | **48 / 66** |
+| Arquivos válidos no disco (total / únicos por SHA-256) | **298** / **111** |
 
 ### Distribuição por Motivo
 
 | Código do Motivo | Descrição | Itens |
 | --- | --- | ---: |
-| `apenas_link_portal_sem_pdf` | Apenas página/portal oficial (sem link direto do arquivo) | **135** |
-| `sem_url_cadastrada` | Sem URL cadastrada (upload manual obrigatório) | **106** |
-| `bloqueio_403_ou_waf` | Bloqueio HTTP 403 / WAF no servidor da concessionária | **60** |
-| `bloqueio_cloudflare_captcha` | Bloqueio Cloudflare / CAPTCHA / anti-bot | **17** |
+| `sem_url_cadastrada` | Sem URL cadastrada (upload manual obrigatório) | **102** |
+| `apenas_link_portal_sem_pdf` | Apenas página/portal oficial (sem link direto do arquivo) | **99** |
+| `bloqueio_403_ou_waf` | Bloqueio HTTP 403 / WAF no servidor da concessionária | **9** |
 | `link_quebrado_404` | Link quebrado (HTTP 404 / 410) | **5** |
-| `erro_http` | Erro HTTP do servidor remoto | **5** |
+| `erro_http` | Erro HTTP do servidor remoto | **4** |
+| `bloqueio_cloudflare_captcha` | Bloqueio Cloudflare / CAPTCHA / anti-bot | **1** |
 | `pagina_html_nao_binario` | Resposta HTML disfarçada de arquivo (não é binário válido) | **1** |
 
 ---
-
-## Celesc-DIS — Celesc Distribuição S.A. (`SC`)
-
-- **Grupo:** Celesc · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/celesc-dis/`
-- **Página oficial / Portal:** https://www.celesc.com.br/geracao-distribuida
-- **Canal técnico:** Portal Autenticado Conecte Celesc / PEPWeb (conecte.celesc.com.br)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD | Instrução Normativa Celesc I-432.0004 — Micro e Minigeração Distribuída (`I-432.0004`) | `sem_url_cadastrada` | [Abrir página/link](https://www.celesc.com.br/geracao-distribuida) |
-| Padrão de Entrada | Normas Celesc I-321.0001 / E-321.0001 — Padrão de Entrada em Baixa Tensão (220/380V) (`I-321.0001 / E-321.0001`) | `sem_url_cadastrada` | [Abrir página/link](https://www.celesc.com.br/geracao-distribuida) |
-| Memorial Descritivo | Modelo de Memorial Descritivo Celesc (PEPWeb / I-432.0004) (`I-432.0004 · Memorial`) | `sem_url_cadastrada` | [Abrir página/link](https://www.celesc.com.br/geracao-distribuida) |
-| Formulários | Formulário de Solicitação de Acesso Celesc (PEPWeb / Conecte Celesc) (`I-432.0004 · PEPWeb`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://conecte.celesc.com.br) |
-| Procuração | Procuração do Titular da UC — Protocolo PEPWeb Celesc (`I-432.0004 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.celesc.com.br/geracao-distribuida) |
-| CAD / Unifilar | Padrão de Diagrama Unifilar Celesc (I-432.0004 · 220/380V) (`I-432.0004 · E-321.0001`) | `sem_url_cadastrada` | [Abrir página/link](https://www.celesc.com.br/geracao-distribuida) |
-| Termos & Vistoria | Termos de Rateio, Ciência de Inversão de Fluxo e Vistoria Celesc (`I-432.0004 · Vistoria`) | `sem_url_cadastrada` | [Abrir página/link](https://www.celesc.com.br/geracao-distribuida) |
 
 ## CFLO / Bragança (Ref.) — Concessionárias Municipais / Padrão Nacional ANEEL (Genérico) (`SP, MG, PR, SC, RS, GO, BA, SE, ES, MS, MT, RJ`)
 
@@ -309,315 +292,6 @@ backend/.venv/bin/python scripts/baixar_normas_publicas.py --apenas-escanear
 | Formulários | Formulários de Solicitação de Orçamento de Conexão (COOPERA (SC)) (`FECO-G-03 · Formulários`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.coopera.com.br/geracao-distribuida) |
 | Procuração | Procuração do Titular / Associado (COOPERA (SC)) (`FECO-G-03 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.coopera.com.br/normas-tecnicas) |
 
-## CPFL Paulista — CPFL Paulista — Cia. Paulista de Força e Luz (`SP`)
-
-- **Grupo:** Grupo CPFL Energia · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/cpfl-paulista/`
-- **Página oficial / Portal:** https://www.cpfl.com.br/normas-tecnicas
-- **Canal técnico:** Portal Projetos Particulares · Rateio/GD: comercialgd@cpfl.com.br
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD | Norma Oficial GED-15303 — Micro e Minigeração Distribuída (CPFL Paulista) (`GED-15303`) | `bloqueio_cloudflare_captcha` (HTTP 403) | [Abrir página/link](https://www.cpfl.com.br/sites/cpfl/files/2021-12/GED-15303.pdf) |
-| Padrão de Entrada | Norma GED-13 — Fornecimento em Tensão Secundária de Distribuição (BT) (`GED-13`) | `bloqueio_cloudflare_captcha` (HTTP 403) | [Abrir página/link](https://www.cpfl.com.br/sites/cpfl/files/ligacao-nova/GED-13.pdf) |
-| Memorial Descritivo, CAD / Unifilar | Memorial Descritivo Técnico Integrado (Diretrizes GED-15303 / Cartilha GD) (`GED-15303 · Cartilha GD`) | `bloqueio_cloudflare_captcha` (HTTP 403) | [Abrir página/link](https://www.cpfl.com.br/sites/cpfl/files/2024-10/CARTILHA%20GD%20CPFL.pdf) |
-| Formulários | Formulários Oficiais GED-15303 — Anexos E, F, G.1 e G.2 (Central CPFL) (`GED-15303 · Anexos E / F / G`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cpfl.com.br/mini-e-microgeracao) |
-| Procuração | Procuração do Titular da UC (PF / PJ — Regras Cartilha GD CPFL) (`Cartilha GD CPFL · GED-15303`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cpfl.com.br/normas-tecnicas) |
-| Termos & Vistoria | Declaração de Conformidade SCRPI / Zero Grid (GED-15303) e Termo Art. 73-A (`GED-15303 · Zero Grid / LPI / Art. 73-A`) | `bloqueio_cloudflare_captcha` (HTTP 403) | [Abrir página/link](https://www.cpfl.com.br/sites/cpfl/files/2025-01/Declara%C3%A7%C3%A3o%20de%20Conformidade%20-%20SCRPI_GED15303%20-%20ZeroGrid.docx) |
-
-## CPFL Piratininga — CPFL Piratininga — Cia. Piratininga de Força e Luz (`SP`)
-
-- **Grupo:** Grupo CPFL Energia · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/cpfl-piratininga/`
-- **Página oficial / Portal:** https://www.cpfl.com.br/normas-tecnicas
-- **Canal técnico:** Portal Projetos Particulares · Rateio/GD: anexogpira@cpfl.com.br
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD | Norma Oficial GED-15303 — Micro e Minigeração Distribuída (CPFL Piratininga) (`GED-15303`) | `bloqueio_cloudflare_captcha` (HTTP 403) | [Abrir página/link](https://www.cpfl.com.br/sites/cpfl/files/2021-12/GED-15303.pdf) |
-| Padrão de Entrada | Norma GED-13 — Fornecimento em Tensão Secundária de Distribuição (BT) (`GED-13`) | `bloqueio_cloudflare_captcha` (HTTP 403) | [Abrir página/link](https://www.cpfl.com.br/sites/cpfl/files/ligacao-nova/GED-13.pdf) |
-| Memorial Descritivo, CAD / Unifilar | Memorial Descritivo Técnico Integrado (Diretrizes GED-15303 / Cartilha GD) (`GED-15303 · Cartilha GD`) | `bloqueio_cloudflare_captcha` (HTTP 403) | [Abrir página/link](https://www.cpfl.com.br/sites/cpfl/files/2024-10/CARTILHA%20GD%20CPFL.pdf) |
-| Formulários | Formulários Oficiais GED-15303 — Anexos E, F, G.1 e G.2 (Central CPFL) (`GED-15303 · Anexos E / F / G`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cpfl.com.br/mini-e-microgeracao) |
-| Procuração | Procuração do Titular da UC (PF / PJ — Regras Cartilha GD CPFL) (`Cartilha GD CPFL · GED-15303`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cpfl.com.br/normas-tecnicas) |
-| Termos & Vistoria | Declaração de Conformidade SCRPI / Zero Grid (GED-15303) e Termo Art. 73-A (`GED-15303 · Zero Grid / LPI / Art. 73-A`) | `bloqueio_cloudflare_captcha` (HTTP 403) | [Abrir página/link](https://www.cpfl.com.br/sites/cpfl/files/2025-01/Declara%C3%A7%C3%A3o%20de%20Conformidade%20-%20SCRPI_GED15303%20-%20ZeroGrid.docx) |
-
-## CPFL Santa Cruz — CPFL Santa Cruz — Cia. Luz e Força Santa Cruz (`SP, PR, MG`)
-
-- **Grupo:** Grupo CPFL Energia · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/cpfl-santa-cruz/`
-- **Página oficial / Portal:** https://www.cpfl.com.br/normas-tecnicas
-- **Canal técnico:** Portal Projetos Particulares · Rateio/GD: anexogsanta@cpfl.com.br
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD | Norma Oficial GED-15303 — Micro e Minigeração Distribuída (CPFL Santa Cruz) (`GED-15303`) | `bloqueio_cloudflare_captcha` (HTTP 403) | [Abrir página/link](https://www.cpfl.com.br/sites/cpfl/files/2021-12/GED-15303.pdf) |
-| Padrão de Entrada | Norma GED-13 — Fornecimento em Tensão Secundária de Distribuição (BT) (`GED-13`) | `bloqueio_cloudflare_captcha` (HTTP 403) | [Abrir página/link](https://www.cpfl.com.br/sites/cpfl/files/ligacao-nova/GED-13.pdf) |
-| Memorial Descritivo, CAD / Unifilar | Memorial Descritivo Técnico Integrado (Diretrizes GED-15303 / Cartilha GD) (`GED-15303 · Cartilha GD`) | `bloqueio_cloudflare_captcha` (HTTP 403) | [Abrir página/link](https://www.cpfl.com.br/sites/cpfl/files/2024-10/CARTILHA%20GD%20CPFL.pdf) |
-| Formulários | Formulários Oficiais GED-15303 — Anexos E, F, G.1 e G.2 (Central CPFL) (`GED-15303 · Anexos E / F / G`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cpfl.com.br/mini-e-microgeracao) |
-| Procuração | Procuração do Titular da UC (PF / PJ — Regras Cartilha GD CPFL) (`Cartilha GD CPFL · GED-15303`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cpfl.com.br/normas-tecnicas) |
-| Termos & Vistoria | Declaração de Conformidade SCRPI / Zero Grid (GED-15303) e Termo Art. 73-A (`GED-15303 · Zero Grid / LPI / Art. 73-A`) | `bloqueio_cloudflare_captcha` (HTTP 403) | [Abrir página/link](https://www.cpfl.com.br/sites/cpfl/files/2025-01/Declara%C3%A7%C3%A3o%20de%20Conformidade%20-%20SCRPI_GED15303%20-%20ZeroGrid.docx) |
-
-## RGE Sul — RGE Sul Distribuidora de Energia S.A. (Grupo CPFL) (`RS`)
-
-- **Grupo:** Grupo CPFL Energia · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/rge-sul/`
-- **Página oficial / Portal:** https://rge-rs.com.br/normas-tecnicas
-- **Canal técnico:** Portal Projetos Particulares · Rateio/GD: microgeracaorge@cpfl.com.br
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD | Norma Oficial GED-15303 — Micro e Minigeração Distribuída (RGE Sul) (`GED-15303`) | `bloqueio_cloudflare_captcha` (HTTP 403) | [Abrir página/link](https://www.cpfl.com.br/sites/cpfl/files/2021-12/GED-15303.pdf) |
-| Padrão de Entrada | Norma GED-13 — Fornecimento em Tensão Secundária de Distribuição (BT) (`GED-13`) | `bloqueio_cloudflare_captcha` (HTTP 403) | [Abrir página/link](https://www.cpfl.com.br/sites/cpfl/files/ligacao-nova/GED-13.pdf) |
-| Memorial Descritivo, CAD / Unifilar | Memorial Descritivo Técnico Integrado (Diretrizes GED-15303 / Cartilha GD) (`GED-15303 · Cartilha GD`) | `bloqueio_cloudflare_captcha` (HTTP 403) | [Abrir página/link](https://www.cpfl.com.br/sites/cpfl/files/2024-10/CARTILHA%20GD%20CPFL.pdf) |
-| Formulários | Formulários Oficiais GED-15303 — Anexos E, F, G.1 e G.2 (Central CPFL) (`GED-15303 · Anexos E / F / G`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cpfl.com.br/mini-e-microgeracao) |
-| Procuração | Procuração do Titular da UC (PF / PJ — Regras Cartilha GD CPFL) (`Cartilha GD CPFL · GED-15303`) | `sem_url_cadastrada` | [Abrir página/link](https://rge-rs.com.br/normas-tecnicas) |
-| Termos & Vistoria | Declaração de Conformidade SCRPI / Zero Grid (GED-15303) e Termo Art. 73-A (`GED-15303 · Zero Grid / LPI / Art. 73-A`) | `bloqueio_cloudflare_captcha` (HTTP 403) | [Abrir página/link](https://www.cpfl.com.br/sites/cpfl/files/2025-01/Declara%C3%A7%C3%A3o%20de%20Conformidade%20-%20SCRPI_GED15303%20-%20ZeroGrid.docx) |
-
-## Energisa AC — Energisa Acre — Distribuidora de Energia S.A. (antiga Eletroacre) (`AC`)
-
-- **Grupo:** Grupo Energisa · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-ac/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, Memorial Descritivo, CAD / Unifilar | Norma Oficial NDU-013 (v9.0) — Conexão de GD em Baixa Tensão (Energisa AC) (`NDU-013`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-12/NDU%20013%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20Baixa%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o.pdf) |
-| Padrão de Entrada | Norma Oficial NDU-001 — Fornecimento de Energia em Tensão Secundária (BT) (`NDU-001`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20001%20-%20Fornecimento%20de%20Energia%20El%C3%A9trica%20em%20Tens%C3%A3o%20Secund%C3%A1ria%20a%20Edifica%C3%A7%C3%B5es%20Individuais_0.pdf) |
-| Formulários | Formulários de Orçamento de Conexão, Orçamento Estimado e SCEE (Portal Energisa) (`NDU-013 · Formulários GD`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/para-sua-casa/servicos/outros-servicos/geracao-distribuida) |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-| Termos & Vistoria | Termos de Cadastro/Descadastro de Beneficiária, Modalidade e Troca de Titularidade (`Termos GD Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/termos-para-formularios) |
-| Norma MMGD | Norma Oficial NDU-015 — Conexão de GD em Média Tensão (`NDU-015 (Jul/2026)`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20015%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20M%C3%A9dia%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o_0.pdf) |
-
-## Energisa Borborema — Energisa Borborema — Distribuidora de Energia S.A. (Campina Grande/PB) (`PB`)
-
-- **Grupo:** Grupo Energisa · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-borborema/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, Memorial Descritivo, CAD / Unifilar | Norma Oficial NDU-013 (v9.0) — Conexão de GD em Baixa Tensão (Energisa Borborema) (`NDU-013`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-12/NDU%20013%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20Baixa%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o.pdf) |
-| Padrão de Entrada | Norma Oficial NDU-001 — Fornecimento de Energia em Tensão Secundária (BT) (`NDU-001`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20001%20-%20Fornecimento%20de%20Energia%20El%C3%A9trica%20em%20Tens%C3%A3o%20Secund%C3%A1ria%20a%20Edifica%C3%A7%C3%B5es%20Individuais_0.pdf) |
-| Formulários | Formulários de Orçamento de Conexão, Orçamento Estimado e SCEE (Portal Energisa) (`NDU-013 · Formulários GD`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/para-sua-casa/servicos/outros-servicos/geracao-distribuida) |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-| Termos & Vistoria | Termos de Cadastro/Descadastro de Beneficiária, Modalidade e Troca de Titularidade (`Termos GD Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/termos-para-formularios) |
-| Norma MMGD | Norma Oficial NDU-015 — Conexão de GD em Média Tensão (`NDU-015 (Jul/2026)`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20015%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20M%C3%A9dia%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o_0.pdf) |
-
-## Energisa Minas Rio — Energisa Minas Rio — Distribuidora de Energia S.A. (incl. Nova Friburgo) (`MG, RJ, SP`)
-
-- **Grupo:** Grupo Energisa · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-minas-rio/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, Memorial Descritivo, CAD / Unifilar | Norma Oficial NDU-013 (v9.0) — Conexão de GD em Baixa Tensão (Energisa Minas Rio) (`NDU-013`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-12/NDU%20013%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20Baixa%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o.pdf) |
-| Padrão de Entrada | Norma Oficial NDU-001 — Fornecimento de Energia em Tensão Secundária (BT) (`NDU-001`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20001%20-%20Fornecimento%20de%20Energia%20El%C3%A9trica%20em%20Tens%C3%A3o%20Secund%C3%A1ria%20a%20Edifica%C3%A7%C3%B5es%20Individuais_0.pdf) |
-| Formulários | Formulários de Orçamento de Conexão, Orçamento Estimado e SCEE (Portal Energisa) (`NDU-013 · Formulários GD`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/para-sua-casa/servicos/outros-servicos/geracao-distribuida) |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-| Termos & Vistoria | Termos de Cadastro/Descadastro de Beneficiária, Modalidade e Troca de Titularidade (`Termos GD Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/termos-para-formularios) |
-| Norma MMGD | Norma Oficial NDU-015 — Conexão de GD em Média Tensão (`NDU-015 (Jul/2026)`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20015%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20M%C3%A9dia%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o_0.pdf) |
-
-## Energisa MS — Energisa Mato Grosso do Sul — Distribuidora de Energia S.A. (`MS`)
-
-- **Grupo:** Grupo Energisa · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-ms/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, Memorial Descritivo, CAD / Unifilar | Norma Oficial NDU-013 (v9.0) — Conexão de GD em Baixa Tensão (Energisa MS) (`NDU-013`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-12/NDU%20013%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20Baixa%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o.pdf) |
-| Padrão de Entrada | Norma Oficial NDU-001 — Fornecimento de Energia em Tensão Secundária (BT) (`NDU-001`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20001%20-%20Fornecimento%20de%20Energia%20El%C3%A9trica%20em%20Tens%C3%A3o%20Secund%C3%A1ria%20a%20Edifica%C3%A7%C3%B5es%20Individuais_0.pdf) |
-| Formulários | Formulários de Orçamento de Conexão, Orçamento Estimado e SCEE (Portal Energisa) (`NDU-013 · Formulários GD`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/para-sua-casa/servicos/outros-servicos/geracao-distribuida) |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-| Termos & Vistoria | Termos de Cadastro/Descadastro de Beneficiária, Modalidade e Troca de Titularidade (`Termos GD Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/termos-para-formularios) |
-| Norma MMGD | Norma Oficial NDU-015 — Conexão de GD em Média Tensão (`NDU-015 (Jul/2026)`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20015%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20M%C3%A9dia%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o_0.pdf) |
-
-## Energisa MT — Energisa Mato Grosso — Distribuidora de Energia S.A. (`MT`)
-
-- **Grupo:** Grupo Energisa · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-mt/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, Memorial Descritivo, CAD / Unifilar | Norma Oficial NDU-013 (v9.0) — Conexão de GD em Baixa Tensão (Energisa MT) (`NDU-013`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-12/NDU%20013%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20Baixa%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o.pdf) |
-| Padrão de Entrada | Norma Oficial NDU-001 — Fornecimento de Energia em Tensão Secundária (BT) (`NDU-001`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20001%20-%20Fornecimento%20de%20Energia%20El%C3%A9trica%20em%20Tens%C3%A3o%20Secund%C3%A1ria%20a%20Edifica%C3%A7%C3%B5es%20Individuais_0.pdf) |
-| Formulários | Formulários de Orçamento de Conexão, Orçamento Estimado e SCEE (Portal Energisa) (`NDU-013 · Formulários GD`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/para-sua-casa/servicos/outros-servicos/geracao-distribuida) |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-| Termos & Vistoria | Termos de Cadastro/Descadastro de Beneficiária, Modalidade e Troca de Titularidade (`Termos GD Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/termos-para-formularios) |
-| Norma MMGD | Norma Oficial NDU-015 — Conexão de GD em Média Tensão (`NDU-015 (Jul/2026)`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20015%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20M%C3%A9dia%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o_0.pdf) |
-
-## Energisa PB — Energisa Paraíba — Distribuidora de Energia S.A. (`PB`)
-
-- **Grupo:** Grupo Energisa · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-pb/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, Memorial Descritivo, CAD / Unifilar | Norma Oficial NDU-013 (v9.0) — Conexão de GD em Baixa Tensão (Energisa PB) (`NDU-013`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-12/NDU%20013%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20Baixa%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o.pdf) |
-| Padrão de Entrada | Norma Oficial NDU-001 — Fornecimento de Energia em Tensão Secundária (BT) (`NDU-001`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20001%20-%20Fornecimento%20de%20Energia%20El%C3%A9trica%20em%20Tens%C3%A3o%20Secund%C3%A1ria%20a%20Edifica%C3%A7%C3%B5es%20Individuais_0.pdf) |
-| Formulários | Formulários de Orçamento de Conexão, Orçamento Estimado e SCEE (Portal Energisa) (`NDU-013 · Formulários GD`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/para-sua-casa/servicos/outros-servicos/geracao-distribuida) |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-| Termos & Vistoria | Termos de Cadastro/Descadastro de Beneficiária, Modalidade e Troca de Titularidade (`Termos GD Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/termos-para-formularios) |
-| Norma MMGD | Norma Oficial NDU-015 — Conexão de GD em Média Tensão (`NDU-015 (Jul/2026)`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20015%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20M%C3%A9dia%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o_0.pdf) |
-
-## Energisa RO — Energisa Rondônia — Distribuidora de Energia S.A. (antiga Ceron) (`RO`)
-
-- **Grupo:** Grupo Energisa · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-ro/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, Memorial Descritivo, CAD / Unifilar | Norma Oficial NDU-013 (v9.0) — Conexão de GD em Baixa Tensão (Energisa RO) (`NDU-013`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-12/NDU%20013%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20Baixa%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o.pdf) |
-| Padrão de Entrada | Norma Oficial NDU-001 — Fornecimento de Energia em Tensão Secundária (BT) (`NDU-001`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20001%20-%20Fornecimento%20de%20Energia%20El%C3%A9trica%20em%20Tens%C3%A3o%20Secund%C3%A1ria%20a%20Edifica%C3%A7%C3%B5es%20Individuais_0.pdf) |
-| Formulários | Formulários de Orçamento de Conexão, Orçamento Estimado e SCEE (Portal Energisa) (`NDU-013 · Formulários GD`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/para-sua-casa/servicos/outros-servicos/geracao-distribuida) |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-| Termos & Vistoria | Termos de Cadastro/Descadastro de Beneficiária, Modalidade e Troca de Titularidade (`Termos GD Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/termos-para-formularios) |
-| Norma MMGD | Norma Oficial NDU-015 — Conexão de GD em Média Tensão (`NDU-015 (Jul/2026)`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20015%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20M%C3%A9dia%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o_0.pdf) |
-
-## Energisa SE — Energisa Sergipe — Distribuidora de Energia S.A. (`SE`)
-
-- **Grupo:** Grupo Energisa · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-se/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, Memorial Descritivo, CAD / Unifilar | Norma Oficial NDU-013 (v9.0) — Conexão de GD em Baixa Tensão (Energisa SE) (`NDU-013`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-12/NDU%20013%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20Baixa%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o.pdf) |
-| Padrão de Entrada | Norma Oficial NDU-001 — Fornecimento de Energia em Tensão Secundária (BT) (`NDU-001`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20001%20-%20Fornecimento%20de%20Energia%20El%C3%A9trica%20em%20Tens%C3%A3o%20Secund%C3%A1ria%20a%20Edifica%C3%A7%C3%B5es%20Individuais_0.pdf) |
-| Formulários | Formulários de Orçamento de Conexão, Orçamento Estimado e SCEE (Portal Energisa) (`NDU-013 · Formulários GD`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/para-sua-casa/servicos/outros-servicos/geracao-distribuida) |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-| Termos & Vistoria | Termos de Cadastro/Descadastro de Beneficiária, Modalidade e Troca de Titularidade (`Termos GD Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/termos-para-formularios) |
-| Norma MMGD | Norma Oficial NDU-015 — Conexão de GD em Média Tensão (`NDU-015 (Jul/2026)`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20015%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20M%C3%A9dia%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o_0.pdf) |
-
-## Energisa Sul-Sudeste — Energisa Sul-Sudeste — Distribuidora de Energia S.A. (`SP, PR, MG`)
-
-- **Grupo:** Grupo Energisa · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-sul-sudeste/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, Memorial Descritivo, CAD / Unifilar | Norma Oficial NDU-013 (v9.0) — Conexão de GD em Baixa Tensão (Energisa Sul-Sudeste) (`NDU-013`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-12/NDU%20013%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20Baixa%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o.pdf) |
-| Padrão de Entrada | Norma Oficial NDU-001 — Fornecimento de Energia em Tensão Secundária (BT) (`NDU-001`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20001%20-%20Fornecimento%20de%20Energia%20El%C3%A9trica%20em%20Tens%C3%A3o%20Secund%C3%A1ria%20a%20Edifica%C3%A7%C3%B5es%20Individuais_0.pdf) |
-| Formulários | Formulários de Orçamento de Conexão, Orçamento Estimado e SCEE (Portal Energisa) (`NDU-013 · Formulários GD`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/para-sua-casa/servicos/outros-servicos/geracao-distribuida) |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-| Termos & Vistoria | Termos de Cadastro/Descadastro de Beneficiária, Modalidade e Troca de Titularidade (`Termos GD Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/termos-para-formularios) |
-| Norma MMGD | Norma Oficial NDU-015 — Conexão de GD em Média Tensão (`NDU-015 (Jul/2026)`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20015%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20M%C3%A9dia%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o_0.pdf) |
-
-## Energisa TO — Energisa Tocantins — Distribuidora de Energia S.A. (`TO`)
-
-- **Grupo:** Grupo Energisa · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-to/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, Memorial Descritivo, CAD / Unifilar | Norma Oficial NDU-013 (v9.0) — Conexão de GD em Baixa Tensão (Energisa TO) (`NDU-013`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-12/NDU%20013%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20Baixa%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o.pdf) |
-| Padrão de Entrada | Norma Oficial NDU-001 — Fornecimento de Energia em Tensão Secundária (BT) (`NDU-001`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20001%20-%20Fornecimento%20de%20Energia%20El%C3%A9trica%20em%20Tens%C3%A3o%20Secund%C3%A1ria%20a%20Edifica%C3%A7%C3%B5es%20Individuais_0.pdf) |
-| Formulários | Formulários de Orçamento de Conexão, Orçamento Estimado e SCEE (Portal Energisa) (`NDU-013 · Formulários GD`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/para-sua-casa/servicos/outros-servicos/geracao-distribuida) |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-| Termos & Vistoria | Termos de Cadastro/Descadastro de Beneficiária, Modalidade e Troca de Titularidade (`Termos GD Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/termos-para-formularios) |
-| Norma MMGD | Norma Oficial NDU-015 — Conexão de GD em Média Tensão (`NDU-015 (Jul/2026)`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20015%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20M%C3%A9dia%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o_0.pdf) |
-
-## Neoenergia Brasília — Neoenergia Distribuição Brasília (antiga CEB-D) (`DF`)
-
-- **Grupo:** Grupo Neoenergia · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/neoenergia-brasilia/`
-- **Página oficial / Portal:** https://www.neoenergia.com/web/brasilia/sua-casa/normas-tecnicas
-- **Canal técnico:** Portal GD Neoenergia (Neoenergia Brasília) · Central 0800 012 2200
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, CAD / Unifilar | Norma Oficial DIS-NOR-031 (Mai/2025) — Conexão de Microgeradores BT (Neoenergia Brasília) (`DIS-NOR-031`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/sp/dis-nor-031-pdf?download=true) |
-| Padrão de Entrada | Norma Oficial DIS-NOR-030 (Rev. 07) — Fornecimento em Tensão Secundária (BT) (`DIS-NOR-030`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/sp/dis-nor-030-rev07?download=true) |
-| Memorial Descritivo | Projeto Modelo Oficial MMGD (.XLSM) — FSA + Memorial Descritivo + Unifilar (`DIS-NOR-031 · Projeto Modelo`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true) |
-| Formulários | Cartilha Interativa Oficial MMGD — Fluxo de Formulários, Documentação e Rateio (`Cartilha MMGD Neoenergia`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf) |
-| Procuração | Requisitos de Procuração Pública ou Particular (Portal Neoenergia) (`Diretrizes Neoenergia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.neoenergia.com/geracao-distribuida) |
-| Termos & Vistoria | Norma Oficial DIS-NOR-082 (Rev. 00 Out/2026) — SCRPI e Inversão de Fluxo (`DIS-NOR-082`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/sp/dis-nor-082-rev00-pdf?download=true) |
-| Norma MMGD | Norma Oficial DIS-NOR-033 (Mai/2025) — Minigeração MT (Figuras 1–5) (`DIS-NOR-033 (Mai/2025)`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/rn/dis-nor-033-1-pdf?download=true) |
-
-## Neoenergia Celpe — Neoenergia Pernambuco (Celpe) (`PE`)
-
-- **Grupo:** Grupo Neoenergia · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/neoenergia-celpe/`
-- **Página oficial / Portal:** https://www.neoenergia.com/web/pernambuco
-- **Canal técnico:** Portal GD Neoenergia (Neoenergia Celpe) · Central 0800 012 2200
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, CAD / Unifilar | Norma Oficial DIS-NOR-031 (Mai/2025) — Conexão de Microgeradores BT (Neoenergia Celpe) (`DIS-NOR-031`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/sp/dis-nor-031-pdf?download=true) |
-| Padrão de Entrada | Norma Oficial DIS-NOR-030 (Rev. 07) — Fornecimento em Tensão Secundária (BT) (`DIS-NOR-030`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/sp/dis-nor-030-rev07?download=true) |
-| Memorial Descritivo | Projeto Modelo Oficial MMGD (.XLSM) — FSA + Memorial Descritivo + Unifilar (`DIS-NOR-031 · Projeto Modelo`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true) |
-| Formulários | Cartilha Interativa Oficial MMGD — Fluxo de Formulários, Documentação e Rateio (`Cartilha MMGD Neoenergia`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf) |
-| Procuração | Requisitos de Procuração Pública ou Particular (Portal Neoenergia) (`Diretrizes Neoenergia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.neoenergia.com/geracao-distribuida) |
-| Termos & Vistoria | Norma Oficial DIS-NOR-082 (Rev. 00 Out/2026) — SCRPI e Inversão de Fluxo (`DIS-NOR-082`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/sp/dis-nor-082-rev00-pdf?download=true) |
-| Norma MMGD | Norma Oficial DIS-NOR-033 (Mai/2025) — Minigeração MT (Figuras 1–5) (`DIS-NOR-033 (Mai/2025)`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/rn/dis-nor-033-1-pdf?download=true) |
-
-## Neoenergia Coelba — Neoenergia Coelba — Cia. de Eletricidade do Estado da Bahia (`BA`)
-
-- **Grupo:** Grupo Neoenergia · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/neoenergia-coelba/`
-- **Página oficial / Portal:** https://www.neoenergia.com/web/bahia
-- **Canal técnico:** Portal GD Neoenergia (Neoenergia Coelba) · Central 0800 012 2200
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, CAD / Unifilar | Norma Oficial DIS-NOR-031 (Mai/2025) — Conexão de Microgeradores BT (Neoenergia Coelba) (`DIS-NOR-031`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/sp/dis-nor-031-pdf?download=true) |
-| Padrão de Entrada | Norma Oficial DIS-NOR-030 (Rev. 07) — Fornecimento em Tensão Secundária (BT) (`DIS-NOR-030`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/sp/dis-nor-030-rev07?download=true) |
-| Memorial Descritivo | Projeto Modelo Oficial MMGD (.XLSM) — FSA + Memorial Descritivo + Unifilar (`DIS-NOR-031 · Projeto Modelo`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true) |
-| Formulários | Cartilha Interativa Oficial MMGD — Fluxo de Formulários, Documentação e Rateio (`Cartilha MMGD Neoenergia`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf) |
-| Procuração | Requisitos de Procuração Pública ou Particular (Portal Neoenergia) (`Diretrizes Neoenergia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.neoenergia.com/geracao-distribuida) |
-| Termos & Vistoria | Norma Oficial DIS-NOR-082 (Rev. 00 Out/2026) — SCRPI e Inversão de Fluxo (`DIS-NOR-082`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/sp/dis-nor-082-rev00-pdf?download=true) |
-| Norma MMGD | Norma Oficial DIS-NOR-033 (Mai/2025) — Minigeração MT (Figuras 1–5) (`DIS-NOR-033 (Mai/2025)`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/rn/dis-nor-033-1-pdf?download=true) |
-
-## Neoenergia Cosern — Neoenergia Cosern — Cia. Energética do Rio Grande do Norte (`RN`)
-
-- **Grupo:** Grupo Neoenergia · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/neoenergia-cosern/`
-- **Página oficial / Portal:** https://www.neoenergia.com/web/rn
-- **Canal técnico:** Portal GD Neoenergia (Neoenergia Cosern) · Central 0800 012 2200
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, CAD / Unifilar | Norma Oficial DIS-NOR-031 (Mai/2025) — Conexão de Microgeradores BT (Neoenergia Cosern) (`DIS-NOR-031`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/sp/dis-nor-031-pdf?download=true) |
-| Padrão de Entrada | Norma Oficial DIS-NOR-030 (Rev. 07) — Fornecimento em Tensão Secundária (BT) (`DIS-NOR-030`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/sp/dis-nor-030-rev07?download=true) |
-| Memorial Descritivo | Projeto Modelo Oficial MMGD (.XLSM) — FSA + Memorial Descritivo + Unifilar (`DIS-NOR-031 · Projeto Modelo`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true) |
-| Formulários | Cartilha Interativa Oficial MMGD — Fluxo de Formulários, Documentação e Rateio (`Cartilha MMGD Neoenergia`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf) |
-| Procuração | Requisitos de Procuração Pública ou Particular (Portal Neoenergia) (`Diretrizes Neoenergia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.neoenergia.com/geracao-distribuida) |
-| Termos & Vistoria | Norma Oficial DIS-NOR-082 (Rev. 00 Out/2026) — SCRPI e Inversão de Fluxo (`DIS-NOR-082`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/sp/dis-nor-082-rev00-pdf?download=true) |
-| Norma MMGD | Norma Oficial DIS-NOR-033 (Mai/2025) — Minigeração MT (Figuras 1–5) (`DIS-NOR-033 (Mai/2025)`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/rn/dis-nor-033-1-pdf?download=true) |
-
-## Neoenergia Elektro — Neoenergia Elektro — Elektro Redes S.A. (`SP, MS`)
-
-- **Grupo:** Grupo Neoenergia · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/neoenergia-elektro/`
-- **Página oficial / Portal:** https://www.neoenergia.com/web/sp/normas-tecnicas
-- **Canal técnico:** Portal GD Neoenergia (Neoenergia Elektro) · Central 0800 012 2200
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, CAD / Unifilar | Norma Oficial DIS-NOR-031 (Mai/2025) — Conexão de Microgeradores BT (Neoenergia Elektro) (`DIS-NOR-031`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/sp/dis-nor-031-pdf?download=true) |
-| Padrão de Entrada | Norma Oficial DIS-NOR-030 (Rev. 07) — Fornecimento em Tensão Secundária (BT) (`DIS-NOR-030`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/sp/dis-nor-030-rev07?download=true) |
-| Memorial Descritivo | Projeto Modelo Oficial MMGD (.XLSM) — FSA + Memorial Descritivo + Unifilar (`DIS-NOR-031 · Projeto Modelo`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true) |
-| Formulários | Cartilha Interativa Oficial MMGD — Fluxo de Formulários, Documentação e Rateio (`Cartilha MMGD Neoenergia`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf) |
-| Procuração | Requisitos de Procuração Pública ou Particular (Portal Neoenergia) (`Diretrizes Neoenergia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.neoenergia.com/geracao-distribuida) |
-| Termos & Vistoria | Norma Oficial DIS-NOR-082 (Rev. 00 Out/2026) — SCRPI e Inversão de Fluxo (`DIS-NOR-082`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/sp/dis-nor-082-rev00-pdf?download=true) |
-| Norma MMGD | Norma Oficial DIS-NOR-033 (Mai/2025) — Minigeração MT (Figuras 1–5) (`DIS-NOR-033 (Mai/2025)`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/rn/dis-nor-033-1-pdf?download=true) |
-
 ## Amazonas Energia — Amazonas Energia S.A. (Âmbar Energia AM) (`AM`)
 
 - **Grupo:** Independentes Norte · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
@@ -648,16 +322,27 @@ backend/.venv/bin/python scripts/baixar_normas_publicas.py --apenas-escanear
 | Formulários | Anexos de Solicitação e Consulta de Acesso — DT-DTE-01/NT-001 (`DT-DTE-01/NT-001 · Anexos`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.ambarenergia-rr.com.br/informacoes/normas-tecnicas/) |
 | Procuração | Procuração do Titular da UC — Roraima / Âmbar Energia RR (`Procuração GD RR`) | `sem_url_cadastrada` | [Abrir página/link](https://www.ambarenergia-rr.com.br/informacoes/normas-tecnicas/) |
 
+## Celesc-DIS — Celesc Distribuição S.A. (`SC`)
+
+- **Grupo:** Celesc · **Status local:** 4 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/celesc-dis/`
+- **Página oficial / Portal:** https://www.celesc.com.br/geracao-distribuida
+- **Canal técnico:** Portal Autenticado Conecte Celesc / PEPWeb (conecte.celesc.com.br)
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Padrão de Entrada | Normas Celesc I-321.0001 / E-321.0001 — Padrão de Entrada em Baixa Tensão (220/380V) (`I-321.0001 / E-321.0001`) | `sem_url_cadastrada` | [Abrir página/link](https://www.celesc.com.br/geracao-distribuida) |
+| Procuração | Procuração do Titular da UC — Protocolo PEPWeb Celesc (`I-432.0004 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.celesc.com.br/geracao-distribuida) |
+
 ## Cemig-D — Cemig Distribuição S.A. (`MG`)
 
-- **Grupo:** Cemig · **Status local:** 5 PDF(s) válido(s) já no disco
+- **Grupo:** Cemig · **Status local:** 9 PDF(s) válido(s) já no disco
 - **Pasta para soltar os arquivos:** `storage/normas_brutas/cemig-d/`
 - **Página oficial / Portal:** https://www.cemig.com.br/normas-tecnicas/normas-tecnicas-de-conexao/
 - **Canal técnico:** Portal PART/APR Web (partapr.cemig.com.br) · Tel: 116 (MG) / 0800 721 0116
 
 | Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
 | --- | --- | --- | --- |
-| Memorial Descritivo | Modelos Oficiais de Memorial Descritivo (Micro GD e Mini GD) — Manual GD Cemig (`ND-5.30 · Manual GD Cemig`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cemig.com.br/geracao-distribuida/manual-de-geracao-distribuida/) |
 | Procuração | Procuração Obrigatória para Micro e Mini GD (Comunicado PART/APR Cemig) (`Comunicado PART/APR Cemig`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://partapr.cemig.com.br/PARTAPR/) |
 
 ## DCELT (Içara/SC) — DCELT Energia — Distribuidora Catarinense de Energia Elétrica (SC) (`SC`)
@@ -758,7 +443,6 @@ backend/.venv/bin/python scripts/baixar_normas_publicas.py --apenas-escanear
 
 | Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
 | --- | --- | --- | --- |
-| Norma MMGD, Memorial Descritivo, CAD / Unifilar, Termos & Vistoria | Norma Oficial FECOERUSC FECO-G-03 (V 01/2026) — Micro e Minigeração (CERBRANORTE (SC)) (`FECO-G-03`) | `erro_http` (HTTP 415) | [Abrir página/link](https://www.cooperalianca.com.br/downloads/515) |
 | Padrão de Entrada | Norma FECO-D-04 — Fornecimento em Tensão Secundária BT (CERBRANORTE (SC)) (`FECO-D-04`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cerbranorte.com.br/) |
 | Formulários | Formulários de Solicitação de Orçamento de Conexão (CERBRANORTE (SC)) (`FECO-G-03 · Formulários`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cerbranorte.com.br/) |
 | Procuração | Procuração do Titular / Associado (CERBRANORTE (SC)) (`FECO-G-03 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cerbranorte.com.br/) |
@@ -850,22 +534,63 @@ backend/.venv/bin/python scripts/baixar_normas_publicas.py --apenas-escanear
 
 ## Copel-DIS — Copel Distribuição S.A. (`PR`)
 
-- **Grupo:** Copel · **Status local:** 1 PDF(s) válido(s) já no disco
+- **Grupo:** Copel · **Status local:** 5 PDF(s) válido(s) já no disco
 - **Pasta para soltar os arquivos:** `storage/normas_brutas/copel-dis/`
 - **Página oficial / Portal:** https://www.copel.com/site/copel-distribuicao/geracao-distribuida/conexao/
 - **Canal técnico:** Copel Portal GD / Sistema SOL (copel.com/site/copel-distribuicao/geracao-distribuida)
 
 | Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
 | --- | --- | --- | --- |
-| Norma MMGD | Norma Técnica Copel NTC 905200 — Acesso de Micro e Minigeração Distribuída (`NTC 905200`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.copel.com/site/copel-distribuicao/geracao-distribuida/monte-o-projeto/) |
 | Padrão de Entrada | Norma Técnica Copel NTC 901100 — Fornecimento em Tensão Secundária (BT) (`NTC 901100`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.copel.com/site/copel-distribuicao/geracao-distribuida/conexao/) |
-| Memorial Descritivo | Memorial Descritivo Modelo UFV (.DOCX) — Central 'Monte o Projeto' Copel (`NTC 905200 · Modelo UFV Word`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.copel.com/site/copel-distribuicao/geracao-distribuida/monte-o-projeto/) |
 | Formulários | Formulário de Adesão ao SCEE & Modelos por Modalidade (BT / PT ≤ 300 kVA / Cabine) (`NTC 905200 · Central de Modelos`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.copel.com/site/copel-distribuicao/geracao-distribuida/monte-o-projeto/) |
-| CAD / Unifilar | Padrão de Diagrama Unifilar Copel (NTC 905200 / NTC 901100) (`NTC 905200 · NTC 901100`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.copel.com/site/copel-distribuicao/geracao-distribuida/monte-o-projeto/) |
+
+## CPFL Paulista — CPFL Paulista — Cia. Paulista de Força e Luz (`SP`)
+
+- **Grupo:** Grupo CPFL Energia · **Status local:** 8 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/cpfl-paulista/`
+- **Página oficial / Portal:** https://www.cpfl.com.br/normas-tecnicas
+- **Canal técnico:** Portal Projetos Particulares · Rateio/GD: comercialgd@cpfl.com.br
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Procuração | Procuração do Titular da UC (PF / PJ — Regras Cartilha GD CPFL) (`Cartilha GD CPFL · GED-15303`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cpfl.com.br/normas-tecnicas) |
+
+## CPFL Piratininga — CPFL Piratininga — Cia. Piratininga de Força e Luz (`SP`)
+
+- **Grupo:** Grupo CPFL Energia · **Status local:** 8 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/cpfl-piratininga/`
+- **Página oficial / Portal:** https://www.cpfl.com.br/normas-tecnicas
+- **Canal técnico:** Portal Projetos Particulares · Rateio/GD: anexogpira@cpfl.com.br
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Procuração | Procuração do Titular da UC (PF / PJ — Regras Cartilha GD CPFL) (`Cartilha GD CPFL · GED-15303`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cpfl.com.br/normas-tecnicas) |
+
+## CPFL Santa Cruz — CPFL Santa Cruz — Cia. Luz e Força Santa Cruz (`SP, PR, MG`)
+
+- **Grupo:** Grupo CPFL Energia · **Status local:** 8 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/cpfl-santa-cruz/`
+- **Página oficial / Portal:** https://www.cpfl.com.br/normas-tecnicas
+- **Canal técnico:** Portal Projetos Particulares · Rateio/GD: anexogsanta@cpfl.com.br
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Procuração | Procuração do Titular da UC (PF / PJ — Regras Cartilha GD CPFL) (`Cartilha GD CPFL · GED-15303`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cpfl.com.br/normas-tecnicas) |
+
+## RGE Sul — RGE Sul Distribuidora de Energia S.A. (Grupo CPFL) (`RS`)
+
+- **Grupo:** Grupo CPFL Energia · **Status local:** 8 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/rge-sul/`
+- **Página oficial / Portal:** https://rge-rs.com.br/normas-tecnicas
+- **Canal técnico:** Portal Projetos Particulares · Rateio/GD: microgeracaorge@cpfl.com.br
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Procuração | Procuração do Titular da UC (PF / PJ — Regras Cartilha GD CPFL) (`Cartilha GD CPFL · GED-15303`) | `sem_url_cadastrada` | [Abrir página/link](https://rge-rs.com.br/normas-tecnicas) |
 
 ## EDP ES — EDP Espírito Santo Distribuição de Energia S.A. (`ES`)
 
-- **Grupo:** Grupo EDP Brasil · **Status local:** 4 PDF(s) válido(s) já no disco
+- **Grupo:** Grupo EDP Brasil · **Status local:** 5 PDF(s) válido(s) já no disco
 - **Pasta para soltar os arquivos:** `storage/normas_brutas/edp-es/`
 - **Página oficial / Portal:** https://www.edp.com.br/normas-e-padroes-tecnicos/
 - **Canal técnico:** EDP Online / Portal GINP (EDP ES)
@@ -877,7 +602,7 @@ backend/.venv/bin/python scripts/baixar_normas_publicas.py --apenas-escanear
 
 ## EDP SP — EDP São Paulo Distribuição de Energia S.A. (`SP`)
 
-- **Grupo:** Grupo EDP Brasil · **Status local:** 4 PDF(s) válido(s) já no disco
+- **Grupo:** Grupo EDP Brasil · **Status local:** 5 PDF(s) válido(s) já no disco
 - **Pasta para soltar os arquivos:** `storage/normas_brutas/edp-sp/`
 - **Página oficial / Portal:** https://www.edp.com.br/normas-e-padroes-tecnicos/
 - **Canal técnico:** EDP Online / Portal GINP (EDP SP)
@@ -889,7 +614,7 @@ backend/.venv/bin/python scripts/baixar_normas_publicas.py --apenas-escanear
 
 ## Enel CE — Enel Distribuição Ceará (antiga Coelce) (`CE`)
 
-- **Grupo:** Grupo Enel Brasil · **Status local:** 4 PDF(s) válido(s) já no disco
+- **Grupo:** Grupo Enel Brasil · **Status local:** 8 PDF(s) válido(s) já no disco
 - **Pasta para soltar os arquivos:** `storage/normas_brutas/enel-ce/`
 - **Página oficial / Portal:** https://www.enel.com.br/pt-saopaulo/normas-tecnicas.html
 - **Canal técnico:** Portal GD Enel CE (enel.com.br / PortalGD)
@@ -902,7 +627,7 @@ backend/.venv/bin/python scripts/baixar_normas_publicas.py --apenas-escanear
 
 ## Enel RJ — Enel Distribuição Rio (antiga Ampla) (`RJ`)
 
-- **Grupo:** Grupo Enel Brasil · **Status local:** 3 PDF(s) válido(s) já no disco
+- **Grupo:** Grupo Enel Brasil · **Status local:** 7 PDF(s) válido(s) já no disco
 - **Pasta para soltar os arquivos:** `storage/normas_brutas/enel-rj/`
 - **Página oficial / Portal:** https://www.enel.com.br/pt-saopaulo/normas-tecnicas.html
 - **Canal técnico:** Portal GD Enel RJ (enel.com.br / PortalGD)
@@ -915,7 +640,7 @@ backend/.venv/bin/python scripts/baixar_normas_publicas.py --apenas-escanear
 
 ## Enel SP — Enel Distribuição São Paulo (antiga Eletropaulo) (`SP`)
 
-- **Grupo:** Grupo Enel Brasil · **Status local:** 3 PDF(s) válido(s) já no disco
+- **Grupo:** Grupo Enel Brasil · **Status local:** 10 PDF(s) válido(s) já no disco
 - **Pasta para soltar os arquivos:** `storage/normas_brutas/enel-sp/`
 - **Página oficial / Portal:** https://www.enel.com.br/pt-saopaulo/normas-tecnicas.html
 - **Canal técnico:** Portal GD Enel SP (enel.com.br / PortalGD)
@@ -926,93 +651,260 @@ backend/.venv/bin/python scripts/baixar_normas_publicas.py --apenas-escanear
 | Memorial Descritivo | Lista Oficial de Documentação & Requisitos de Memorial Descritivo (Enel) (`Documentação GD Enel`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.enel.com.br/pt-saopaulo/Corporativo_e_Governo/geracao-distribuida/canais-de-atendimento/documentacao-necessaria.html) |
 | Procuração | Procuração Oficial para Representante Legal / Integrador (Regras Enel) (`Regras de Atendimento Enel`) | `sem_url_cadastrada` | [Abrir página/link](https://www.enel.com.br/pt-saopaulo/normas-tecnicas.html) |
 
+## Energisa AC — Energisa Acre — Distribuidora de Energia S.A. (antiga Eletroacre) (`AC`)
+
+- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-ac/`
+- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
+- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
+
+## Energisa Borborema — Energisa Borborema — Distribuidora de Energia S.A. (Campina Grande/PB) (`PB`)
+
+- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-borborema/`
+- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
+- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
+
+## Energisa Minas Rio — Energisa Minas Rio — Distribuidora de Energia S.A. (incl. Nova Friburgo) (`MG, RJ, SP`)
+
+- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-minas-rio/`
+- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
+- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
+
+## Energisa MS — Energisa Mato Grosso do Sul — Distribuidora de Energia S.A. (`MS`)
+
+- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-ms/`
+- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
+- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
+
+## Energisa MT — Energisa Mato Grosso — Distribuidora de Energia S.A. (`MT`)
+
+- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-mt/`
+- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
+- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
+
+## Energisa PB — Energisa Paraíba — Distribuidora de Energia S.A. (`PB`)
+
+- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-pb/`
+- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
+- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
+
+## Energisa RO — Energisa Rondônia — Distribuidora de Energia S.A. (antiga Ceron) (`RO`)
+
+- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-ro/`
+- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
+- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
+
+## Energisa SE — Energisa Sergipe — Distribuidora de Energia S.A. (`SE`)
+
+- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-se/`
+- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
+- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
+
+## Energisa Sul-Sudeste — Energisa Sul-Sudeste — Distribuidora de Energia S.A. (`SP, PR, MG`)
+
+- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-sul-sudeste/`
+- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
+- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
+
+## Energisa TO — Energisa Tocantins — Distribuidora de Energia S.A. (`TO`)
+
+- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-to/`
+- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
+- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
+
 ## CEEE Equatorial — CEEE Equatorial — Cia. Estadual de Distribuição de Energia Elétrica (RS) (`RS`)
 
-- **Grupo:** Grupo Equatorial Energia · **Status local:** 4 PDF(s) válido(s) já no disco
+- **Grupo:** Grupo Equatorial Energia · **Status local:** 6 PDF(s) válido(s) já no disco
 - **Pasta para soltar os arquivos:** `storage/normas_brutas/ceee-equatorial/`
 - **Página oficial / Portal:** https://ceee.equatorialenergia.com.br/
 - **Canal técnico:** Portal GD CEEE Equatorial (ceee.equatorialenergia.com.br)
 
 | Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
 | --- | --- | --- | --- |
-| Padrão de Entrada | Norma NT.00001.EQTL (Rev. 09) — Fornecimento de Energia Elétrica em Baixa Tensão (`NT.00001.EQTL`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://al.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/) |
 | Procuração | Procuração Autenticada / Digital do Titular (Critério Anexo I NT.00020.EQTL) (`NT.00020.EQTL · Anexo I`) | `sem_url_cadastrada` | [Abrir página/link](https://ceee.equatorialenergia.com.br/) |
 
 ## Equatorial AL — Equatorial Alagoas Distribuidora de Energia S.A. (antiga Ceal) (`AL`)
 
-- **Grupo:** Grupo Equatorial Energia · **Status local:** 3 PDF(s) válido(s) já no disco
+- **Grupo:** Grupo Equatorial Energia · **Status local:** 5 PDF(s) válido(s) já no disco
 - **Pasta para soltar os arquivos:** `storage/normas_brutas/equatorial-al/`
 - **Página oficial / Portal:** https://al.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/
 - **Canal técnico:** Portal GD Equatorial AL (al.equatorialenergia.com.br)
 
 | Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
 | --- | --- | --- | --- |
-| Padrão de Entrada | Norma NT.00001.EQTL (Rev. 09) — Fornecimento de Energia Elétrica em Baixa Tensão (`NT.00001.EQTL`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://al.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/) |
 | Procuração | Procuração Autenticada / Digital do Titular (Critério Anexo I NT.00020.EQTL) (`NT.00020.EQTL · Anexo I`) | `sem_url_cadastrada` | [Abrir página/link](https://al.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/) |
 
 ## Equatorial AP (CEA) — CEA Equatorial — Cia. de Eletricidade do Amapá (`AP`)
 
-- **Grupo:** Grupo Equatorial Energia · **Status local:** 3 PDF(s) válido(s) já no disco
+- **Grupo:** Grupo Equatorial Energia · **Status local:** 5 PDF(s) válido(s) já no disco
 - **Pasta para soltar os arquivos:** `storage/normas_brutas/equatorial-ap/`
 - **Página oficial / Portal:** https://ap.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/
 - **Canal técnico:** Portal GD Equatorial AP (CEA) (ap.equatorialenergia.com.br)
 
 | Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
 | --- | --- | --- | --- |
-| Padrão de Entrada | Norma NT.00001.EQTL (Rev. 09) — Fornecimento de Energia Elétrica em Baixa Tensão (`NT.00001.EQTL`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://al.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/) |
 | Procuração | Procuração Autenticada / Digital do Titular (Critério Anexo I NT.00020.EQTL) (`NT.00020.EQTL · Anexo I`) | `sem_url_cadastrada` | [Abrir página/link](https://ap.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/) |
 
 ## Equatorial GO — Equatorial Goiás Distribuidora de Energia S.A. (antiga Enel GO / Celg) (`GO`)
 
-- **Grupo:** Grupo Equatorial Energia · **Status local:** 3 PDF(s) válido(s) já no disco
+- **Grupo:** Grupo Equatorial Energia · **Status local:** 5 PDF(s) válido(s) já no disco
 - **Pasta para soltar os arquivos:** `storage/normas_brutas/equatorial-go/`
 - **Página oficial / Portal:** https://go.equatorialenergia.com.br/institucional/normas-tecnicas/
 - **Canal técnico:** Portal GD Equatorial GO (go.equatorialenergia.com.br)
 
 | Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
 | --- | --- | --- | --- |
-| Padrão de Entrada | Norma NT.00001.EQTL (Rev. 09) — Fornecimento de Energia Elétrica em Baixa Tensão (`NT.00001.EQTL`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://al.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/) |
 | Procuração | Procuração Autenticada / Digital do Titular (Critério Anexo I NT.00020.EQTL) (`NT.00020.EQTL · Anexo I`) | `sem_url_cadastrada` | [Abrir página/link](https://go.equatorialenergia.com.br/institucional/normas-tecnicas/) |
 
 ## Equatorial MA — Equatorial Maranhão Distribuidora de Energia S.A. (antiga Cemar) (`MA`)
 
-- **Grupo:** Grupo Equatorial Energia · **Status local:** 3 PDF(s) válido(s) já no disco
+- **Grupo:** Grupo Equatorial Energia · **Status local:** 5 PDF(s) válido(s) já no disco
 - **Pasta para soltar os arquivos:** `storage/normas_brutas/equatorial-ma/`
 - **Página oficial / Portal:** https://ma.equatorialenergia.com.br/
 - **Canal técnico:** Portal GD Equatorial MA (ma.equatorialenergia.com.br)
 
 | Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
 | --- | --- | --- | --- |
-| Padrão de Entrada | Norma NT.00001.EQTL (Rev. 09) — Fornecimento de Energia Elétrica em Baixa Tensão (`NT.00001.EQTL`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://al.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/) |
 | Procuração | Procuração Autenticada / Digital do Titular (Critério Anexo I NT.00020.EQTL) (`NT.00020.EQTL · Anexo I`) | `sem_url_cadastrada` | [Abrir página/link](https://ma.equatorialenergia.com.br/) |
 
 ## Equatorial PA — Equatorial Pará Distribuidora de Energia S.A. (antiga Celpa) (`PA`)
 
-- **Grupo:** Grupo Equatorial Energia · **Status local:** 3 PDF(s) válido(s) já no disco
+- **Grupo:** Grupo Equatorial Energia · **Status local:** 5 PDF(s) válido(s) já no disco
 - **Pasta para soltar os arquivos:** `storage/normas_brutas/equatorial-pa/`
 - **Página oficial / Portal:** https://pa.equatorialenergia.com.br/
 - **Canal técnico:** Portal GD Equatorial PA (pa.equatorialenergia.com.br)
 
 | Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
 | --- | --- | --- | --- |
-| Padrão de Entrada | Norma NT.00001.EQTL (Rev. 09) — Fornecimento de Energia Elétrica em Baixa Tensão (`NT.00001.EQTL`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://al.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/) |
 | Procuração | Procuração Autenticada / Digital do Titular (Critério Anexo I NT.00020.EQTL) (`NT.00020.EQTL · Anexo I`) | `sem_url_cadastrada` | [Abrir página/link](https://pa.equatorialenergia.com.br/) |
 
 ## Equatorial PI — Equatorial Piauí Distribuidora de Energia S.A. (antiga Cepisa) (`PI`)
 
-- **Grupo:** Grupo Equatorial Energia · **Status local:** 3 PDF(s) válido(s) já no disco
+- **Grupo:** Grupo Equatorial Energia · **Status local:** 5 PDF(s) válido(s) já no disco
 - **Pasta para soltar os arquivos:** `storage/normas_brutas/equatorial-pi/`
 - **Página oficial / Portal:** https://pi.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/
 - **Canal técnico:** Portal GD Equatorial PI (pi.equatorialenergia.com.br)
 
 | Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
 | --- | --- | --- | --- |
-| Padrão de Entrada | Norma NT.00001.EQTL (Rev. 09) — Fornecimento de Energia Elétrica em Baixa Tensão (`NT.00001.EQTL`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://al.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/) |
 | Procuração | Procuração Autenticada / Digital do Titular (Critério Anexo I NT.00020.EQTL) (`NT.00020.EQTL · Anexo I`) | `sem_url_cadastrada` | [Abrir página/link](https://pi.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/) |
+
+## Neoenergia Brasília — Neoenergia Distribuição Brasília (antiga CEB-D) (`DF`)
+
+- **Grupo:** Grupo Neoenergia · **Status local:** 4 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/neoenergia-brasilia/`
+- **Página oficial / Portal:** https://www.neoenergia.com/web/brasilia/sua-casa/normas-tecnicas
+- **Canal técnico:** Portal GD Neoenergia (Neoenergia Brasília) · Central 0800 012 2200
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Memorial Descritivo | Projeto Modelo Oficial MMGD (.XLSM) — FSA + Memorial Descritivo + Unifilar (`DIS-NOR-031 · Projeto Modelo`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true) |
+| Formulários | Cartilha Interativa Oficial MMGD — Fluxo de Formulários, Documentação e Rateio (`Cartilha MMGD Neoenergia`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf) |
+| Procuração | Requisitos de Procuração Pública ou Particular (Portal Neoenergia) (`Diretrizes Neoenergia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.neoenergia.com/geracao-distribuida) |
+
+## Neoenergia Celpe — Neoenergia Pernambuco (Celpe) (`PE`)
+
+- **Grupo:** Grupo Neoenergia · **Status local:** 4 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/neoenergia-celpe/`
+- **Página oficial / Portal:** https://www.neoenergia.com/web/pernambuco
+- **Canal técnico:** Portal GD Neoenergia (Neoenergia Celpe) · Central 0800 012 2200
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Memorial Descritivo | Projeto Modelo Oficial MMGD (.XLSM) — FSA + Memorial Descritivo + Unifilar (`DIS-NOR-031 · Projeto Modelo`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true) |
+| Formulários | Cartilha Interativa Oficial MMGD — Fluxo de Formulários, Documentação e Rateio (`Cartilha MMGD Neoenergia`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf) |
+| Procuração | Requisitos de Procuração Pública ou Particular (Portal Neoenergia) (`Diretrizes Neoenergia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.neoenergia.com/geracao-distribuida) |
+
+## Neoenergia Coelba — Neoenergia Coelba — Cia. de Eletricidade do Estado da Bahia (`BA`)
+
+- **Grupo:** Grupo Neoenergia · **Status local:** 4 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/neoenergia-coelba/`
+- **Página oficial / Portal:** https://www.neoenergia.com/web/bahia
+- **Canal técnico:** Portal GD Neoenergia (Neoenergia Coelba) · Central 0800 012 2200
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Memorial Descritivo | Projeto Modelo Oficial MMGD (.XLSM) — FSA + Memorial Descritivo + Unifilar (`DIS-NOR-031 · Projeto Modelo`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true) |
+| Formulários | Cartilha Interativa Oficial MMGD — Fluxo de Formulários, Documentação e Rateio (`Cartilha MMGD Neoenergia`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf) |
+| Procuração | Requisitos de Procuração Pública ou Particular (Portal Neoenergia) (`Diretrizes Neoenergia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.neoenergia.com/geracao-distribuida) |
+
+## Neoenergia Cosern — Neoenergia Cosern — Cia. Energética do Rio Grande do Norte (`RN`)
+
+- **Grupo:** Grupo Neoenergia · **Status local:** 4 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/neoenergia-cosern/`
+- **Página oficial / Portal:** https://www.neoenergia.com/web/rn
+- **Canal técnico:** Portal GD Neoenergia (Neoenergia Cosern) · Central 0800 012 2200
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Memorial Descritivo | Projeto Modelo Oficial MMGD (.XLSM) — FSA + Memorial Descritivo + Unifilar (`DIS-NOR-031 · Projeto Modelo`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true) |
+| Formulários | Cartilha Interativa Oficial MMGD — Fluxo de Formulários, Documentação e Rateio (`Cartilha MMGD Neoenergia`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf) |
+| Procuração | Requisitos de Procuração Pública ou Particular (Portal Neoenergia) (`Diretrizes Neoenergia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.neoenergia.com/geracao-distribuida) |
+
+## Neoenergia Elektro — Neoenergia Elektro — Elektro Redes S.A. (`SP, MS`)
+
+- **Grupo:** Grupo Neoenergia · **Status local:** 6 PDF(s) válido(s) já no disco
+- **Pasta para soltar os arquivos:** `storage/normas_brutas/neoenergia-elektro/`
+- **Página oficial / Portal:** https://www.neoenergia.com/web/sp/normas-tecnicas
+- **Canal técnico:** Portal GD Neoenergia (Neoenergia Elektro) · Central 0800 012 2200
+
+| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
+| --- | --- | --- | --- |
+| Memorial Descritivo | Projeto Modelo Oficial MMGD (.XLSM) — FSA + Memorial Descritivo + Unifilar (`DIS-NOR-031 · Projeto Modelo`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true) |
+| Procuração | Requisitos de Procuração Pública ou Particular (Portal Neoenergia) (`Diretrizes Neoenergia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.neoenergia.com/geracao-distribuida) |
 
 ## Light — Light Serviços de Eletricidade S.A. (RJ) (`RJ`)
 
-- **Grupo:** Light · **Status local:** 5 PDF(s) válido(s) já no disco
+- **Grupo:** Light · **Status local:** 19 PDF(s) válido(s) já no disco
 - **Pasta para soltar os arquivos:** `storage/normas_brutas/light/`
 - **Página oficial / Portal:** https://www.light.com.br/SitePages/page-downloads.aspx
 - **Canal técnico:** Light Virtual / Central de Downloads (light.com.br/SitePages/page-downloads.aspx)

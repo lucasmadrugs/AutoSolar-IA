@@ -1,0 +1,54 @@
+# Conexão & Sincronização com o Supabase — AutoSolar IA
+
+O **AutoSolar IA** já possui suporte nativo de ponta a ponta ao **Supabase** (PostgreSQL 15+ com Row-Level Security multi-tenant + Supabase Storage 100% privado com Signed URLs temporárias + compatibilidade opcional com Supabase Auth).
+
+---
+
+## 1. Variáveis de Ambiente Necessárias (`backend/.env`)
+
+```env
+# Banco PostgreSQL do Supabase (Direct ou Session/Transaction Pooler)
+# Aceita tanto `postgresql://` quanto `postgresql+psycopg://` (normalizado automaticamente)
+DATABASE_URL=postgresql://postgres.<PROJECT_REF>:<SENHA>@aws-0-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require
+
+# Storage Privado no Supabase
+STORAGE_BACKEND=supabase
+SUPABASE_URL=https://<PROJECT_REF>.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=<SUA_SERVICE_ROLE_KEY>
+SUPABASE_STORAGE_BUCKET=autosolar-private
+
+# Opcional: habilitar validação de JWT emitidos pelo Supabase Auth
+SUPABASE_JWT_SECRET=
+```
+
+> **Segurança:** Nunca comite `backend/.env` nem chaves `service_role` no Git. O arquivo `backend/.env` já está protegido no `.gitignore`.
+
+---
+
+## 2. Sincronização Automática em Um Comando (`scripts/conectar_supabase.py`)
+
+O script [`scripts/conectar_supabase.py`](../scripts/conectar_supabase.py) executa automaticamente:
+
+1. **Validação de conectividade** com o PostgreSQL do Supabase e com a API de Storage.
+2. **Criação de schema + Migrations SQL com RLS Multi-Tenant:**
+   - `Base.metadata.create_all()` (`init_db()`).
+   - [`backend/migrations/sql/001_multi_tenant_rls_lgpd.sql`](../backend/migrations/sql/001_multi_tenant_rls_lgpd.sql) (isolamento multi-tenant + LGPD).
+   - [`backend/migrations/sql/002_normas_concessionarias_rls.sql`](../backend/migrations/sql/002_normas_concessionarias_rls.sql) (66 concessionárias + normas globais/privadas com RLS).
+3. **Provisionamento do Bucket Privado:** garante a existência do bucket `autosolar-private` com `public = false` e limite de `50 MB` por arquivo.
+4. **Seed & Upload Deduplicado por `SHA-256` da Biblioteca Técnica:**
+   - Popula os 55 equipamentos solares (módulos e inversores), as 66 concessionárias, a Base Regulatória Nacional e os checklists de projeto.
+   - Sobe os arquivos validados do cofre (`storage/normas_brutas/`) para `global/normas/...` no Supabase Storage **deduplicando por `SHA-256`** entre concessionárias do mesmo grupo econômico (economizando ~75% de espaço no plano gratuito de 1 GB!).
+5. **Smoke Test Ponta a Ponta:** confirma contagens SQL, políticas RLS ativas, geração de Signed URL e leitura de cabeçalho `%PDF-` diretamente do Supabase Storage.
+
+### Comandos
+
+```bash
+# 1. Testar conectividade sem alterar dados
+backend/.venv/bin/python scripts/conectar_supabase.py --apenas-testar
+
+# 2. Executar migração, RLS, seed e sincronização completa da Biblioteca
+backend/.venv/bin/python scripts/conectar_supabase.py
+
+# 3. Sincronizar apenas banco PostgreSQL/RLS (sem enviar binários ao Storage)
+backend/.venv/bin/python scripts/conectar_supabase.py --pular-upload-storage
+```

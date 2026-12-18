@@ -87,6 +87,58 @@ def _resolve_local_private_path(storage_key: str) -> Path:
     return target
 
 
+def _supabase_encoded_key(storage_key: str) -> str:
+    return quote(storage_key.lstrip("/"), safe="/")
+
+
+def ensure_supabase_storage_bucket(
+    *,
+    bucket_name: str | None = None,
+    file_size_limit: int = 52_428_800,
+) -> dict[str, Any]:
+    """
+    Garante que o bucket privado no Supabase Storage exista (cria com `public=False` caso ainda não exista).
+    """
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        raise RuntimeError("SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY são obrigatórios.")
+
+    target_bucket = bucket_name or settings.supabase_storage_bucket
+    base = settings.supabase_url.rstrip("/")
+    headers = {
+        "Authorization": f"Bearer {settings.supabase_service_role_key}",
+        "apikey": settings.supabase_service_role_key,
+        "Content-Type": "application/json",
+    }
+
+    get_resp = httpx.get(f"{base}/storage/v1/bucket/{quote(target_bucket, safe='')}", headers=headers, timeout=20.0)
+    if get_resp.status_code == 200:
+        data = get_resp.json()
+        return {"bucket": target_bucket, "created": False, "public": bool(data.get("public", False))}
+
+    create_resp = httpx.post(
+        f"{base}/storage/v1/bucket",
+        headers=headers,
+        json={
+            "id": target_bucket,
+            "name": target_bucket,
+            "public": False,
+            "file_size_limit": file_size_limit,
+        },
+        timeout=20.0,
+    )
+    if create_resp.status_code in (200, 201):
+        return {"bucket": target_bucket, "created": True, "public": False}
+
+    # Concorrência/bucket já existente em algumas versões do Supabase retorna 400/409
+    if create_resp.status_code == 409 or "already exists" in create_resp.text.lower():
+        return {"bucket": target_bucket, "created": False, "public": False}
+
+    raise RuntimeError(
+        f"Falha ao criar/verificar bucket privado '{target_bucket}' no Supabase Storage "
+        f"(HTTP {create_resp.status_code}): {create_resp.text[:300]}"
+    )
+
+
 def put_private_bytes(
     *,
     storage_key: str,
@@ -113,7 +165,7 @@ def put_private_bytes(
     if backend == "supabase" and settings.supabase_url and settings.supabase_service_role_key:
         url = (
             f"{settings.supabase_url.rstrip('/')}/storage/v1/object/"
-            f"{settings.supabase_storage_bucket}/{storage_key}"
+            f"{settings.supabase_storage_bucket}/{_supabase_encoded_key(storage_key)}"
         )
         headers = {
             "Authorization": f"Bearer {settings.supabase_service_role_key}",
@@ -121,7 +173,7 @@ def put_private_bytes(
             "Content-Type": content_type,
             "x-upsert": "true",
         }
-        resp = httpx.post(url, content=raw_bytes, headers=headers, timeout=30.0)
+        resp = httpx.post(url, content=raw_bytes, headers=headers, timeout=90.0)
         if resp.status_code not in (200, 201):
             raise HTTPException(
                 status_code=502,
@@ -155,13 +207,13 @@ def read_private_file_bytes(storage_key_or_ref: str | None) -> bytes | None:
         if backend == "supabase" and settings.supabase_url and settings.supabase_service_role_key:
             url = (
                 f"{settings.supabase_url.rstrip('/')}/storage/v1/object/authenticated/"
-                f"{settings.supabase_storage_bucket}/{key}"
+                f"{settings.supabase_storage_bucket}/{_supabase_encoded_key(key)}"
             )
             headers = {
                 "Authorization": f"Bearer {settings.supabase_service_role_key}",
                 "apikey": settings.supabase_service_role_key,
             }
-            resp = httpx.get(url, headers=headers, timeout=20.0)
+            resp = httpx.get(url, headers=headers, timeout=60.0)
             return resp.content if resp.status_code == 200 else None
 
         target = _resolve_local_private_path(key)
@@ -198,7 +250,7 @@ def delete_private_file(storage_key_or_ref: str | None) -> bool:
         if backend == "supabase" and settings.supabase_url and settings.supabase_service_role_key:
             url = (
                 f"{settings.supabase_url.rstrip('/')}/storage/v1/object/"
-                f"{settings.supabase_storage_bucket}/{key}"
+                f"{settings.supabase_storage_bucket}/{_supabase_encoded_key(key)}"
             )
             headers = {
                 "Authorization": f"Bearer {settings.supabase_service_role_key}",
@@ -296,7 +348,7 @@ def generate_signed_download_url(
     if backend == "supabase" and settings.supabase_url and settings.supabase_service_role_key:
         url = (
             f"{settings.supabase_url.rstrip('/')}/storage/v1/object/sign/"
-            f"{settings.supabase_storage_bucket}/{storage_key}"
+            f"{settings.supabase_storage_bucket}/{_supabase_encoded_key(storage_key)}"
         )
         headers = {
             "Authorization": f"Bearer {settings.supabase_service_role_key}",
@@ -453,7 +505,7 @@ async def save_uploaded_file(
     }
 
 
-NORMA_MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024  # 25 MB
+NORMA_MAX_FILE_SIZE_BYTES = 30 * 1024 * 1024  # 30 MB
 
 NORMA_ALLOWED_EXTENSIONS: dict[str, tuple[str, set[str]]] = {
     ".pdf": ("PDF", {"application/pdf"}),
@@ -462,6 +514,13 @@ NORMA_ALLOWED_EXTENSIONS: dict[str, tuple[str, set[str]]] = {
         {
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/zip",
+            "application/octet-stream",
+        },
+    ),
+    ".doc": (
+        "DOC",
+        {
+            "application/msword",
             "application/octet-stream",
         },
     ),
@@ -487,6 +546,13 @@ NORMA_ALLOWED_EXTENSIONS: dict[str, tuple[str, set[str]]] = {
             "application/vnd.ms-excel.sheet.macroenabled.12",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "application/zip",
+            "application/octet-stream",
+        },
+    ),
+    ".xls": (
+        "XLS",
+        {
+            "application/vnd.ms-excel",
             "application/octet-stream",
         },
     ),
@@ -565,6 +631,12 @@ def _validate_norma_magic_bytes(ext: str, raw_bytes: bytes) -> None:
                 status_code=400,
                 detail=f"Arquivo inválido: o conteúdo não possui assinatura estrutural válida para {ext.upper()}.",
             )
+    elif ext in {".doc", ".xls"}:
+        if not head.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Arquivo inválido: o conteúdo não possui assinatura OLE2 válida para {ext.upper()}.",
+            )
     elif ext == ".dwg":
         if not head.startswith(b"AC10"):
             raise HTTPException(
@@ -587,7 +659,7 @@ async def save_norma_uploaded_file(
     tenant_id: str | None,
     concessionaria_slug: str,
 ) -> dict[str, Any]:
-    """Valida extensão, MIME real, magic bytes e tamanho (<= 25 MB) e grava no cofre privado particionado."""
+    """Valida extensão, MIME real, magic bytes e tamanho (<= 30 MB) e grava no cofre privado particionado."""
     original_name = Path(upload.filename or "documento").name
     ext = Path(original_name).suffix.lower()
 
@@ -612,7 +684,7 @@ async def save_norma_uploaded_file(
     if len(raw_bytes) > NORMA_MAX_FILE_SIZE_BYTES:
         raise HTTPException(
             status_code=400,
-            detail="O arquivo excede o limite máximo de 25 MB para normas e modelos.",
+            detail="O arquivo excede o limite máximo de 30 MB para normas e modelos.",
         )
 
     _validate_norma_magic_bytes(ext, raw_bytes)
