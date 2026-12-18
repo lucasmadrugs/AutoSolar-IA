@@ -80,11 +80,18 @@ def init_db() -> None:
         integrador,
         normas,
         project,
+        projeto_acompanhamento,
         proposta,
         technical_profile,
     )
 
-    Base.metadata.create_all(bind=engine)
+    # No PostgreSQL, a migration cria o CRM e ativa o RLS na mesma transação.
+    tables_to_create = None
+    if engine.dialect.name == "postgresql":
+        tables_to_create = [
+            table for table in Base.metadata.sorted_tables if table.name != "projeto_acompanhamento"
+        ]
+    Base.metadata.create_all(bind=engine, tables=tables_to_create)
 
     inspector = inspect(engine)
     tables = set(inspector.get_table_names())

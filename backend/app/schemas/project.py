@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -73,6 +73,43 @@ class ProjectUpdate(BaseModel):
     notes: str | None = Field(default=None, max_length=2000)
 
 
+class CrmDates(BaseModel):
+    data_contato: date | None = None
+    data_aceite: date | None = None
+    data_contrato: date | None = None
+    data_pagamento: date | None = None
+    data_instalacao: date | None = None
+    data_concluido: date | None = None
+    instalado: bool = False
+
+
+class CrmTableRow(CrmDates):
+    id: str
+    code: str
+    client_name: str
+
+
+class CrmUpdate(CrmDates):
+    model_config = ConfigDict(extra="forbid")
+
+    aceite: bool = False
+    contrato: bool = False
+    pagamento: bool = False
+    concluido: bool = False
+    observacoes: str | None = Field(default=None, max_length=500)
+
+
+class CrmResponse(CrmUpdate):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str | None = None
+    projeto_id: str
+    tenant_id: str
+    etapa_atual: str = "Dimensionado"
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
 class ProjectResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -82,6 +119,8 @@ class ProjectResponse(BaseModel):
     anonimizado_lgpd: bool = False
     code: str
     status: str
+    crm_etapa: str = "Dimensionado"
+    data_instalacao: date | None = None
     technical_profile_id: str | None
     client_name: str
     client_document: str

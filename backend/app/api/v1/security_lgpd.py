@@ -205,7 +205,7 @@ def anonymize_cliente_lgpd(
     projects = (
         db.execute(
             select(Project)
-            .options(selectinload(Project.attachments))
+            .options(selectinload(Project.attachments), selectinload(Project.acompanhamento))
             .where(
                 Project.integrador_id == ctx.integrador_id,
                 Project.cliente_id == cliente.id,
@@ -243,6 +243,8 @@ def anonymize_cliente_lgpd(
         proj.client_document = ANONYMIZED_PLACEHOLDER
         proj.installation_address = ANONYMIZED_PLACEHOLDER
         proj.notes = ANONYMIZED_PLACEHOLDER if proj.notes else None
+        if proj.acompanhamento:
+            proj.acompanhamento.observacoes = None
         proj.anonimizado_lgpd = True
 
     cliente.anonymize_lgpd()

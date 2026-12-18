@@ -8,6 +8,8 @@ import type {
   ConcessionariaDetail,
   ConcessionariaNormasSummary,
   ConcessionariasListResponse,
+  CrmTableRow,
+  CrmUpdate,
   DashboardSummary,
   DiagramLibraryResponse,
   DocumentDownloadUrlResponse,
@@ -28,6 +30,7 @@ import type {
   NormaStatusVerificacao,
   Project,
   ProjectCreateInput,
+  ProjectCrm,
   ProjectDeliveryChecklist,
   ProjectDeliveryChecklistUpdate,
   ProjectUpdateInput,
@@ -305,15 +308,36 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
 export async function listProjects(params?: {
   search?: string;
   utility?: string;
+  etapa?: string;
 }): Promise<Project[]> {
   const query = new URLSearchParams();
   if (params?.search) query.set("search", params.search);
   if (params?.utility && params.utility !== "ALL") query.set("utility", params.utility);
+  if (params?.etapa) query.set("etapa", params.etapa);
   const qs = query.toString();
   const res = await apiFetch(`/api/v1/projects${qs ? `?${qs}` : ""}`, {
     cache: "no-store",
   });
   return handleResponse<Project[]>(res);
+}
+
+export async function listCrm(): Promise<CrmTableRow[]> {
+  const res = await apiFetch("/api/projetos/crm", { cache: "no-store" });
+  return handleResponse<CrmTableRow[]>(res);
+}
+
+export async function getProjectCrm(projectId: string): Promise<ProjectCrm> {
+  const res = await apiFetch(`/api/projetos/${projectId}/crm`, { cache: "no-store" });
+  return handleResponse<ProjectCrm>(res);
+}
+
+export async function saveProjectCrm(projectId: string, payload: CrmUpdate): Promise<ProjectCrm> {
+  const res = await apiFetch(`/api/projetos/${projectId}/crm`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<ProjectCrm>(res);
 }
 
 export async function getProject(projectId: string): Promise<Project> {

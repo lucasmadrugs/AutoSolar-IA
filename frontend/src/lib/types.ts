@@ -243,6 +243,41 @@ export interface ProjectAttachment {
   created_at: string;
 }
 
+export const CRM_STAGES = [
+  "Dimensionado", "Contato", "Aceite", "Contrato", "Pagamento",
+  "Instalação Agendada", "Instalado", "Concluído",
+] as const;
+export type CrmStage = (typeof CRM_STAGES)[number];
+
+export interface CrmDates {
+  data_contato: string | null;
+  data_aceite: string | null;
+  data_contrato: string | null;
+  data_pagamento: string | null;
+  data_instalacao: string | null;
+  data_concluido: string | null;
+  instalado: boolean;
+}
+
+export interface CrmTableRow extends CrmDates {
+  id: string;
+  code: string;
+  client_name: string;
+}
+
+export interface CrmUpdate extends CrmDates {
+  aceite: boolean;
+  contrato: boolean;
+  pagamento: boolean;
+  concluido: boolean;
+  observacoes: string | null;
+}
+
+export interface ProjectCrm extends CrmUpdate {
+  projeto_id: string;
+  etapa_atual: CrmStage;
+}
+
 export interface Project {
   id: string;
   integrador_id: string;
@@ -250,6 +285,8 @@ export interface Project {
   anonimizado_lgpd: boolean;
   code: string;
   status: string;
+  crm_etapa: CrmStage;
+  data_instalacao: string | null;
   technical_profile_id: string | null;
   client_name: string;
   client_document: string;

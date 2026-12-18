@@ -39,6 +39,7 @@ import { ArtGeneratorTab } from "@/components/art/ArtGeneratorTab";
 import { UnifilarCadTab } from "@/components/cad/UnifilarCadTab";
 import { HomologationDossierTab } from "@/components/homologation/HomologationDossierTab";
 import { UtilityNormasDrawer } from "@/components/library/UtilityNormasDrawer";
+import { ProjectCrmCard } from "@/components/project/ProjectCrmCard";
 import {
   UtilityDeliveryChecklistSidebar,
   type ChecklistSummaryMeta,
@@ -434,6 +435,11 @@ function ProjectDetailContent() {
               Dossiê
             </TabsTrigger>
           </TabsList>
+
+          {/* Preserva as alterações ainda não salvas ao navegar pelas abas técnicas. */}
+          <div hidden={activeTab !== "tecnico"} className="mt-5">
+            <ProjectCrmCard key={`${project.id}-${project.anonimizado_lgpd}`} projectId={project.id} />
+          </div>
 
           {/* ==================== ABA 1: RESUMO ==================== */}
           <TabsContent value="tecnico" className="space-y-5">
