@@ -33,9 +33,9 @@ const NAV_ITEMS: NavItem[] = [
   {
     id: "nav-dashboard",
     label: "Dashboard",
-    href: "/",
+    href: "/dashboard",
     icon: LayoutDashboard,
-    match: (pathname) => pathname === "/",
+    match: (pathname) => pathname === "/dashboard",
   },
   {
     id: "nav-novo-projeto",
@@ -93,7 +93,7 @@ export function AppSidebar() {
         />
         <div className="relative flex items-center justify-between gap-2">
           <Link
-            href={onboardingLocked ? "/perfil?onboarding=1" : "/"}
+            href={onboardingLocked ? "/perfil?onboarding=1" : "/dashboard"}
             className="flex flex-col items-start group"
             onClick={() => setMobileOpen(false)}
           >
@@ -270,7 +270,7 @@ export function AppSidebar() {
     <>
       {/* Top bar mobile */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-[#11182B] px-4 text-white border-b border-white/10 lg:hidden">
-        <Link href={onboardingLocked ? "/perfil?onboarding=1" : "/"} className="flex items-center">
+        <Link href={onboardingLocked ? "/perfil?onboarding=1" : "/dashboard"} className="flex items-center">
           <AutoSolarLogo variant="dark" className="h-[22px] w-auto" />
         </Link>
         <button

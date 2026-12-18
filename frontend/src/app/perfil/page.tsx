@@ -284,7 +284,7 @@ export default function TechnicalProfilePage() {
           {feedback.type === "success" && justUnlockedOnboarding && (
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Button id="btn-onboarding-go-dashboard" asChild variant="outline" size="sm">
-                <Link href="/">
+                <Link href="/dashboard">
                   <LayoutDashboard className="h-4 w-4" />
                   Ir para o Dashboard
                 </Link>

@@ -1,26 +1,33 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
+import { hasSessionCookie } from "@/lib/sessionCookies";
 import "./globals.css";
 
 import { AuthProvider } from "@/components/auth/AuthProvider";
 
-const inter = Inter({
-  subsets: ["latin"],
+const inter = localFont({
+  src: "./fonts/inter-latin-wght-normal.woff2",
+  weight: "100 900",
   variable: "--font-inter",
   display: "swap",
 });
 
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
+const plusJakarta = localFont({
+  src: [
+    { path: "./fonts/plus-jakarta-sans-latin-600-normal.woff2", weight: "600" },
+    { path: "./fonts/plus-jakarta-sans-latin-700-normal.woff2", weight: "700" },
+    { path: "./fonts/plus-jakarta-sans-latin-800-normal.woff2", weight: "800" },
+  ],
   variable: "--font-jakarta",
-  weight: ["600", "700", "800"],
   display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
+const jetbrainsMono = localFont({
+  src: [
+    { path: "./fonts/jetbrains-mono-latin-500-normal.woff2", weight: "500" },
+    { path: "./fonts/jetbrains-mono-latin-600-normal.woff2", weight: "600" },
+  ],
   variable: "--font-jetbrains",
-  weight: ["500", "600"],
   display: "swap",
 });
 
@@ -30,7 +37,7 @@ export const metadata: Metadata = {
     "Plataforma SaaS de engenharia fotovoltaica para integradores de energia solar no Brasil: leitura inteligente de faturas, dimensionamento determinístico, proposta PDF, ART, CAD DXF e homologação.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -41,7 +48,7 @@ export default function RootLayout({
       className={`${inter.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#F8FAFC] text-[#11182B]">
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider hasCookie={await hasSessionCookie()}>{children}</AuthProvider>
       </body>
     </html>
   );
