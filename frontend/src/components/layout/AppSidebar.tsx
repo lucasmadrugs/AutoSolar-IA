@@ -13,7 +13,6 @@ import {
   Menu,
   PlusCircle,
   ShieldCheck,
-  UsersRound,
   X,
 } from "lucide-react";
 
@@ -52,13 +51,6 @@ const NAV_ITEMS: NavItem[] = [
     icon: FolderKanban,
     match: (pathname) =>
       pathname === "/projetos" || (pathname.startsWith("/projetos/") && pathname !== "/projetos/novo"),
-  },
-  {
-    id: "nav-crm",
-    label: "CRM",
-    href: "/crm",
-    icon: UsersRound,
-    match: (pathname) => pathname === "/crm",
   },
   {
     id: "nav-biblioteca",
