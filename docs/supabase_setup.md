@@ -11,12 +11,12 @@ O **AutoSolar IA** já possui suporte nativo de ponta a ponta ao **Supabase** (P
 # Aceita tanto `postgresql://` quanto `postgresql+psycopg://` (normalizado automaticamente)
 DATABASE_URL=postgresql://postgres.<PROJECT_REF>:<SENHA>@aws-0-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require
 
-# Storage Privado no Supabase
+# Storage Privado no Supabase (ativado automaticamente quando SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY estão definidos)
 STORAGE_BACKEND=supabase
+# Sufixos como `/rest/v1/` são removidos automaticamente pela aplicação
 SUPABASE_URL=https://<PROJECT_REF>.supabase.co
-# Aceita tanto a nova Secret Key (`sb_secret_...`) quanto a chave legada `service_role` (`eyJ...`)
-# Copie em: Supabase Dashboard -> Project Settings -> API Keys
-SUPABASE_SERVICE_ROLE_KEY=<SUA_SECRET_OU_SERVICE_ROLE_KEY>
+# Use a chave `service_role` (JWT `eyJ...` em Project Settings -> API Keys -> Legacy API Keys) para a API de Storage v1
+SUPABASE_SERVICE_ROLE_KEY=<SUA_SERVICE_ROLE_JWT>
 SUPABASE_STORAGE_BUCKET=autosolar-private
 
 # Opcional: habilitar validação de JWT emitidos pelo Supabase Auth
