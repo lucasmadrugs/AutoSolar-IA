@@ -172,7 +172,7 @@ export default function MyProjectsPage() {
               key={project.id}
               className="transition-all hover:border-[#CBD5E1] hover:shadow-sm"
             >
-              <CardContent className="p-5 space-y-4">
+              <CardContent className="p-3 min-[360px]:p-5 space-y-4">
                 {/* Linha superior: Identificação + Ações */}
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="space-y-1.5 min-w-0 flex-1">
@@ -233,7 +233,7 @@ export default function MyProjectsPage() {
                 </div>
 
                 {/* Linha inferior: 4 indicadores técnicos e financeiros em largura total */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 max-[360px]:[&>div]:px-2">
                   <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] px-3.5 py-2.5">
                     <span className="text-[10px] font-bold uppercase tracking-wide text-[#64748B]">
                       Sistema
@@ -258,28 +258,28 @@ export default function MyProjectsPage() {
                     </p>
                   </div>
 
-                  <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] px-3.5 py-2.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wide text-[#64748B]">
-                      Proteção CA
-                    </span>
-                    <p className="mt-0.5 font-mono text-sm font-bold text-[#0F172A]">
-                      Disjuntor {project.breaker_rating_a} A
-                    </p>
-                    <p className="text-[11px] text-[#64748B] font-mono">
-                      Cabo CA {project.ac_cable_section_mm2} mm²
-                    </p>
-                  </div>
-
                   <div className="rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] px-3.5 py-2.5">
                     <span className="text-[10px] font-bold uppercase tracking-wide text-[#047857]">
                       Economia / Mês
                     </span>
-                    <p className="mt-0.5 font-mono text-sm font-extrabold text-[#047857] tabular-nums">
+                    <p className="mt-0.5 font-mono text-xs sm:text-sm font-extrabold text-[#047857] tabular-nums wrap-anywhere">
                       {formatCurrencyBRL(project.estimated_monthly_savings_brl)}
                     </p>
                     <p className="text-[11px] text-[#059669] font-mono">
                       Criado em {formatDateBR(project.created_at)}
                     </p>
+                  </div>
+
+                  <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] px-3.5 py-2.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-[#64748B]">
+                      Valor do Projeto
+                    </span>
+                    <p className="mt-0.5 font-mono text-xs sm:text-sm font-extrabold text-[#0F172A] tabular-nums wrap-anywhere">
+                      {project.project_price_brl == null ? "—" : formatCurrencyBRL(project.project_price_brl)}
+                    </p>
+                    {project.project_price_is_estimate && (
+                      <p className="text-[11px] text-[#64748B]">Estimativa</p>
+                    )}
                   </div>
                 </div>
               </CardContent>

@@ -278,6 +278,8 @@ export interface Project {
   status: string;
   crm_etapa: CrmStage;
   data_instalacao: string | null;
+  project_price_brl: number;
+  project_price_is_estimate: boolean;
   technical_profile_id: string | null;
   client_name: string;
   client_document: string;

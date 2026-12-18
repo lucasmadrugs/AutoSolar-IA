@@ -190,6 +190,20 @@ def _estimate_base_cost_brl(system_power_kwp: float) -> float:
     return round(system_power_kwp * 1000.0 * cost_per_wp, 2)
 
 
+def _price_with_margin(base_cost_brl: float, margin_percent: float) -> float:
+    return round(base_cost_brl * (1.0 + margin_percent / 100.0), 2)
+
+
+def project_price_brl(project: Project) -> float:
+    """Investimento total da proposta, sem calcular o fluxo de caixa na listagem."""
+    saved = project.proposal_config or {}
+    if saved.get("final_price_brl"):
+        return round(saved["final_price_brl"], 2)
+    cost = saved.get("base_cost_brl") or _estimate_base_cost_brl(project.system_power_kwp)
+    margin = saved.get("margin_percent", ProposalConfigInput().margin_percent)
+    return _price_with_margin(round(cost, 2), round(margin, 1))
+
+
 def _format_years_months(years_decimal: float | None) -> str:
     if years_decimal is None or not math.isfinite(years_decimal) or years_decimal <= 0:
         return "> 25 anos"
@@ -384,13 +398,13 @@ def build_commercial_proposal_analysis(
         margin_percent = round(((final_price_brl / base_cost_brl) - 1.0) * 100.0, 1) if base_cost_brl > 0 else 0.0
     elif config_override is not None and "margin_percent" in config_override.model_fields_set:
         margin_percent = round(cfg.margin_percent, 1)
-        final_price_brl = round(base_cost_brl * (1.0 + margin_percent / 100.0), 2)
+        final_price_brl = _price_with_margin(base_cost_brl, margin_percent)
     elif cfg.final_price_brl:
         final_price_brl = round(cfg.final_price_brl, 2)
         margin_percent = round(((final_price_brl / base_cost_brl) - 1.0) * 100.0, 1) if base_cost_brl > 0 else 0.0
     else:
         margin_percent = round(cfg.margin_percent, 1)
-        final_price_brl = round(base_cost_brl * (1.0 + margin_percent / 100.0), 2)
+        final_price_brl = _price_with_margin(base_cost_brl, margin_percent)
 
     price_per_wp_brl = round(final_price_brl / max(project.system_power_kwp * 1000.0, 1.0), 2)
     cash_price_brl = round(final_price_brl * (1.0 - cfg.cash_discount_percent / 100.0), 2)
