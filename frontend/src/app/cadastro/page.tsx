@@ -171,6 +171,7 @@ export default function CadastroIntegradorPage() {
             <div className="mt-5 pt-4 border-t border-[#E2E8F0] text-center text-sm text-[#475569]">
               Já possui conta?{" "}
               <Link
+                prefetch={false}
                 id="link-go-login"
                 href="/login"
                 className="font-bold text-[#11182B] underline decoration-[#F5A114] decoration-2 underline-offset-4 hover:text-[#D98B08]"
@@ -185,6 +186,7 @@ export default function CadastroIntegradorPage() {
           <ShieldCheck className="h-4 w-4 text-[#10B981]" />
           <span>Ao criar sua conta, consulte nossa</span>
           <Link
+            prefetch={false}
             href="/politica-de-dados"
             className="font-semibold text-[#11182B] underline underline-offset-2 hover:text-[#D98B08]"
           >

@@ -33,11 +33,29 @@ const PUBLIC_AUTH_ROUTES = new Set(["/login", "/cadastro"]);
 const OPEN_INFO_ROUTES = new Set(["/politica-de-dados"]);
 const ONBOARDING_ALLOWED_ROUTES = new Set(["/perfil", "/politica-de-dados"]);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+interface AuthProviderProps {
+  children: React.ReactNode;
+  hasCookie: boolean;
+}
+
+export function AuthProvider({ children, hasCookie }: AuthProviderProps) {
   const pathname = usePathname();
+  // A página institucional nunca consulta a API, mesmo com cookies antigos.
+  if (pathname === "/") return children;
+
+  return (
+    <SessionProvider pathname={pathname} hasCookie={hasCookie}>
+      {children}
+    </SessionProvider>
+  );
+}
+
+function SessionProvider({ children, hasCookie, pathname }: AuthProviderProps & { pathname: string }) {
   const router = useRouter();
   const [user, setUser] = useState<AuthUserInfo | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Uma API hospedada em outro domínio pode ter seus próprios cookies.
+  const checkSession = hasCookie || Boolean(process.env.NEXT_PUBLIC_API_URL);
+  const [loading, setLoading] = useState(checkSession);
 
   const isAuthRoute = PUBLIC_AUTH_ROUTES.has(pathname);
   const isOpenInfoRoute = OPEN_INFO_ROUTES.has(pathname);
@@ -54,6 +72,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!checkSession) return;
     let active = true;
     getAuthSession()
       .then((session) => {
@@ -68,7 +87,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [checkSession]);
 
   useEffect(() => {
     if (loading) return;
@@ -77,7 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } else if (user && !user.profile_complete && !isAllowedDuringOnboarding) {
       router.replace("/perfil?onboarding=1");
     } else if (user && user.profile_complete && isAuthRoute) {
-      router.replace("/");
+      router.replace("/dashboard");
     }
   }, [loading, user, isAuthRoute, isOpenInfoRoute, isAllowedDuringOnboarding, router]);
 

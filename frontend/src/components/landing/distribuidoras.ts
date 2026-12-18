@@ -1,0 +1,26 @@
+// Nomes públicos de CONCESSIONARIAS_CAD_RULES (backend/app/services/concessionarias_rules.py).
+// Atualize com o catálogo da API. A landing deve funcionar sem o backend.
+export const distribuidoras = [
+  "Amazonas Energia", "CEEE Equatorial", "Celesc-DIS",
+  "Cemig-D", "CERBRANORTE (SC)", "CERCOS (SE)",
+  "CERFOX (RS)", "CERIM (SP)", "CERMISSÕES (RS)",
+  "CERMOFUL (SC)", "CERRP (SP)", "CERSUL (SC)",
+  "CERTEL (RS)", "CFLO / Bragança (Ref.)", "CHESP (Ceres/GO)",
+  "Cocel (Campo Largo)", "COOPERA (SC)", "CooperAliança",
+  "Copel-DIS", "COPREL (RS)", "CPFL Paulista",
+  "CPFL Piratininga", "CPFL Santa Cruz", "CRERAL (RS)",
+  "DCELT (Içara/SC)", "Demei (Ijuí)", "DMED (Poços de Caldas)",
+  "EDP ES", "EDP SP", "EFLJC (João Cesa)",
+  "EFLUL (Urussanga)", "Eletrocar (Carazinho)", "ELFSM (Santa Maria)",
+  "Enel CE", "Enel RJ", "Enel SP",
+  "Energisa AC", "Energisa Borborema", "Energisa Minas Rio",
+  "Energisa MS", "Energisa MT", "Energisa PB",
+  "Energisa RO", "Energisa SE", "Energisa Sul-Sudeste",
+  "Energisa TO", "Equatorial AL", "Equatorial AP (CEA)",
+  "Equatorial GO", "Equatorial MA", "Equatorial PA",
+  "Equatorial PI", "Forcel (Coronel Vivida)", "Hidropan (Panambi)",
+  "Ienergia", "Light", "Mux Energia",
+  "Neoenergia Brasília", "Neoenergia Celpe", "Neoenergia Coelba",
+  "Neoenergia Cosern", "Neoenergia Elektro", "Nova Palma (UHENPAL)",
+  "RGE Sul", "Roraima Energia", "Sulgipe",
+];
