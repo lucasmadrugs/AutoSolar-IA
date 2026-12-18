@@ -14,7 +14,9 @@ DATABASE_URL=postgresql://postgres.<PROJECT_REF>:<SENHA>@aws-0-sa-east-1.pooler.
 # Storage Privado no Supabase
 STORAGE_BACKEND=supabase
 SUPABASE_URL=https://<PROJECT_REF>.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=<SUA_SERVICE_ROLE_KEY>
+# Aceita tanto a nova Secret Key (`sb_secret_...`) quanto a chave legada `service_role` (`eyJ...`)
+# Copie em: Supabase Dashboard -> Project Settings -> API Keys
+SUPABASE_SERVICE_ROLE_KEY=<SUA_SECRET_OU_SERVICE_ROLE_KEY>
 SUPABASE_STORAGE_BUCKET=autosolar-private
 
 # Opcional: habilitar validação de JWT emitidos pelo Supabase Auth
