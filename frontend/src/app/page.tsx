@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { FinancialOverview } from "@/components/dashboard/FinancialOverview";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDashboardSummary } from "@/lib/api";
@@ -52,7 +53,7 @@ export default function DashboardPage() {
             Dashboard
           </h1>
           <p className="mt-1 text-sm text-[#64748B]">
-            Resumo dos seus projetos fotovoltaicos e economia estimada.
+            Projetos fotovoltaicos, economia dos clientes e resultados financeiros.
           </p>
         </div>
 
@@ -211,6 +212,10 @@ export default function DashboardPage() {
               </CardContent>
             </Card>
           </div>
+
+          {summary?.monthly_financials?.length ? (
+            <FinancialOverview months={summary.monthly_financials} />
+          ) : null}
 
           {/* Projetos Recentes */}
           <Card>

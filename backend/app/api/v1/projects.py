@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, status
@@ -31,7 +31,7 @@ from app.schemas.project import (
 from app.schemas.sizing import MonthlyConsumptionItem, QuickSizingRequest
 from app.services.audit_service import record_audit_log
 from app.services.concessionarias_rules import LEGACY_UTILITY_ALIASES, resolve_utility_key
-from app.services.financial_engine import project_price_brl
+from app.services.financial_engine import monthly_financials, project_price_brl
 from app.services.solar_engine import calculate_quick_sizing
 from app.services.storage_service import (
     delete_private_file,
@@ -163,7 +163,10 @@ def get_dashboard_summary(
                 selectinload(Project.attachments),
                 selectinload(Project.cliente),
                 joinedload(Project.acompanhamento).load_only(
-                    ProjetoAcompanhamento.etapa_atual, ProjetoAcompanhamento.data_instalacao
+                    ProjetoAcompanhamento.etapa_atual,
+                    ProjetoAcompanhamento.data_instalacao,
+                    ProjetoAcompanhamento.pagamento,
+                    ProjetoAcompanhamento.data_pagamento,
                 ),
             )
             .where(Project.integrador_id == ctx.integrador_id)
@@ -194,6 +197,7 @@ def get_dashboard_summary(
         profile_company_name=profile.company_name if profile and profile.company_name else ctx.integrador_nome,
         profile_engineer_name=profile.engineer_name if profile and profile.engineer_name else ctx.usuario_nome,
         recent_projects=[_serialize_project(p) for p in projects[:6]],
+        monthly_financials=monthly_financials(projects, today=date.today()),
     )
 
 

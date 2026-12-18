@@ -155,6 +155,14 @@ class ProjectResponse(BaseModel):
     updated_at: datetime
 
 
+class MonthlyFinancialSummary(BaseModel):
+    month: date
+    revenue_brl: float
+    gross_profit_brl: float
+    paid_projects: int
+    estimated_projects: int
+
+
 class DashboardSummaryResponse(BaseModel):
     total_projects: int
     total_power_kwp: float
@@ -166,3 +174,4 @@ class DashboardSummaryResponse(BaseModel):
     profile_company_name: str | None
     profile_engineer_name: str | None
     recent_projects: list[ProjectResponse]
+    monthly_financials: list[MonthlyFinancialSummary]

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core import database
 from app.main import app
 from app.models.projeto_acompanhamento import ProjetoAcompanhamento
+from app.services.financial_engine import monthly_financials
 
 
 @pytest.fixture
@@ -52,6 +53,71 @@ def create_project(client, name="Cliente Solar"):
 def count_rows():
     with Session(database.engine) as db:
         return db.scalar(select(func.count()).select_from(ProjetoAcompanhamento))
+
+
+def dashboard_months(client):
+    res = client.get("/api/v1/projects/dashboard/summary")
+    assert res.status_code == 200, res.text
+    return res.json()["monthly_financials"]
+
+
+def test_dashboard_paid_projects_by_payment_date(client):
+    register(client, "A")
+    today = date.today()
+    previous = today.replace(day=1) - timedelta(days=1)
+    months = dashboard_months(client)
+    assert len(months) == 12
+    assert all(m["revenue_brl"] == m["gross_profit_brl"] == m["paid_projects"] == 0 for m in months)
+    assert months[-1]["month"] == today.replace(day=1).isoformat()
+    assert months[-2]["month"] == previous.replace(day=1).isoformat()
+
+    first = create_project(client)
+    second = create_project(client)
+    for project, price, cost in [(first, 15000.11, 11000.07), (second, 9000.09, 9500.21)]:
+        res = client.put(f"/api/v1/projects/{project['id']}/proposal/config", json={
+            "final_price_brl": price, "base_cost_brl": cost, "cash_discount_percent": 8,
+        })
+        assert res.status_code == 200, res.text
+
+    url = f"/api/projetos/{first['id']}/crm"
+    client.put(url, json={"contrato": True, "concluido": True})
+    assert dashboard_months(client)[-1]["revenue_brl"] == 0
+    for _ in range(2):
+        assert client.put(url, json={"pagamento": True}).status_code == 200
+    client.put(f"/api/projetos/{second['id']}/crm", json={"pagamento": True, "instalado": True})
+    current = dashboard_months(client)[-1]
+    assert current["paid_projects"] == 2 and current["estimated_projects"] == 0
+    assert current["revenue_brl"] == 24000.20
+    assert current["gross_profit_brl"] == 3499.92
+
+    client.put(url, json={"data_pagamento": previous.isoformat()})
+    months = dashboard_months(client)
+    assert months[-2]["revenue_brl"] == 15000.11
+    assert months[-2]["gross_profit_brl"] == 4000.04
+    assert months[-1]["gross_profit_brl"] == -500.12
+    client.put(url, json={"pagamento": False})
+    assert dashboard_months(client)[-2]["paid_projects"] == 0
+
+    client.cookies.clear()
+    register(client, "B")
+    assert all(m["paid_projects"] == 0 for m in dashboard_months(client))
+
+
+def test_dashboard_estimates_and_date_range(client):
+    register(client, "A")
+    project = create_project(client)
+    url = f"/api/projetos/{project['id']}/crm"
+    proposal = client.get(f"/api/v1/projects/{project['id']}/proposal").json()
+    client.put(url, json={"pagamento": True})
+    month = dashboard_months(client)[-1]
+    assert month["estimated_projects"] == month["paid_projects"] == 1
+    assert month["revenue_brl"] == proposal["final_price_brl"]
+    assert month["gross_profit_brl"] == round(proposal["final_price_brl"] - proposal["base_cost_brl"], 2)
+    client.put(url, json={"data_pagamento": (date.today() + timedelta(days=1)).isoformat()})
+    assert all(m["paid_projects"] == 0 for m in dashboard_months(client))
+
+    months = monthly_financials([], today=date(2027, 1, 1))
+    assert [m.month for m in months] == [date(2026, n, 1) for n in range(2, 13)] + [date(2027, 1, 1)]
 
 
 def test_new_project_has_no_crm_row(client):
