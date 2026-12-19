@@ -6,6 +6,7 @@ export const landingConfig = {
   dashboard: "/dashboard",
   cadastro: "/cadastro",
   cta: "Começar agora",
+  ofertaInicial: "Seu primeiro projeto é grátis.",
   demonstracao: "",
   whatsapp: "",
   email: "",

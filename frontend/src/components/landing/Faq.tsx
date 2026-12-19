@@ -16,7 +16,7 @@ const questions = [
   ],
   [
     "O AutoSolar IA já contempla a minha concessionária?",
-    "Consulte a lista de 66 concessionárias e permissionárias na seção de cobertura nacional. Antes de protocolar, confira a versão vigente da norma local. A distribuidora é responsável pela análise e aprovação do projeto.",
+    "A busca por nome ou UF inclui 66 concessionárias e permissionárias. Antes de protocolar, confira a versão vigente da norma local. A distribuidora é responsável pela análise e aprovação do projeto.",
   ],
   [
     "A plataforma substitui a assinatura do responsável técnico (CREA/CFT)?",
@@ -53,8 +53,11 @@ export function Faq() {
                 {question}<Plus aria-hidden />
               </button>
             </h3>
-            <div id={`resposta-${i}`} className={s.answer} aria-hidden={active !== i}>
-              <div><p>{answer}</p></div>
+            <div id={`resposta-${i}`} className={s.answer} aria-hidden={active !== i} inert={active !== i}>
+              <div>
+                <p>{answer}</p>
+                {i === 2 && <a href="#concessionarias">Consultar minha concessionária</a>}
+              </div>
             </div>
           </div>
         ))}

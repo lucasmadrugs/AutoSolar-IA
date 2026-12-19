@@ -31,11 +31,11 @@ export default async function LandingPage() {
         <Steps />
         <Coverage />
         <Audience />
-        <Access />
+        {!hasSession && <Access />}
         <Faq />
         <Closing hasSession={hasSession} />
       </main>
-      <Footer />
+      <Footer hasSession={hasSession} />
     </div>
   );
 }
