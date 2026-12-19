@@ -506,7 +506,7 @@ def update_project(
         effective_min_temp = (
             payload.min_ambient_temp_c
             if payload.min_ambient_temp_c is not None
-            else float(prev_sizing.get("min_ambient_temp_c") or 5.0)
+            else float(prev_sizing.get("min_ambient_temp_c", 5.0))
         )
         effective_structure = (
             payload.structure_type

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections import Counter
 from dataclasses import dataclass
 from typing import Any
 
@@ -400,6 +401,40 @@ def _select_ac_cable(
     return max_section, round((delta_v / voltage_v) * 100.0, 2)
 
 
+# A string box, os fusíveis e o DPS CC indicados no projeto são de 1.000 V.
+# O limite do arranjo não altera a tensão nominal de entrada do datasheet.
+DC_PROTECTION_LIMIT_V = 1000
+
+
+def dc_voltage_limit(inverter_max_dc_v: int) -> int:
+    return min(inverter_max_dc_v, DC_PROTECTION_LIMIT_V)
+
+
+def corrected_module_voc(voc: float, beta_voc: float, min_temp_c: float) -> float:
+    return voc * (1.0 + (beta_voc / 100.0) * (min_temp_c - 25.0))
+
+
+def plan_dc_strings(
+    module_count: int, mppt_count: int, inverter_max_dc_v: int, voc_cold: float
+) -> list[tuple[int, int]]:
+    """Pares (módulos em série, MPPT) usados pelo dimensionamento, CAD e memorial."""
+    max_series = max(1, math.floor(dc_voltage_limit(inverter_max_dc_v) / max(voc_cold, 1.0)))
+    minimum = math.ceil(module_count / max_series)
+    count = max(minimum, mppt_count if module_count >= mppt_count * 3 else 1)
+    base, extra = divmod(module_count, count)
+
+    # Em paralelo, separe comprimentos diferentes em grupos distintos de MPPTs.
+    if count > mppt_count > 1 and extra:
+        long_mppts = max(1, min(mppt_count - 1, round(mppt_count * extra / count)))
+        short_mppts = mppt_count - long_mppts
+        return (
+            [(base + 1, 1 + i % long_mppts) for i in range(extra)]
+            + [(base, 1 + long_mppts + i % short_mppts) for i in range(count - extra)]
+        )
+
+    return [(base + int(i < extra), 1 + i % mppt_count) for i in range(count)]
+
+
 def _build_string_plan(
     module_count: int,
     mppt_count: int,
@@ -408,28 +443,26 @@ def _build_string_plan(
     inverter_type: str,
     inverter_qty: int,
     strings_per_mppt: int,
-) -> tuple[str, int]:
-    """Calcula a divisão de strings e o maior número de módulos em série respeitando Voc_max."""
+) -> tuple[str, int, int]:
+    """Resumo do arranjo, maior série e maior número de strings em paralelo por MPPT."""
     if inverter_type == "micro":
         # APsystems DS3D liga 2 módulos em série por MPPT (max_dc 120V); Hoymiles/Deye ligam 1 módulo por MPPT (60-65V)
         max_series = 2 if (max_dc_voltage_v >= 100 and strings_per_mppt >= 2 and module_count >= 2) else 1
         label = (
             f"{inverter_qty} microinversor(es) · {module_count} módulo(s) ({mppt_count} MPPTs independentes)"
         )
-        return label, max_series
+        return label, max_series, 1
 
-    max_safe_series = max(1, math.floor(max_dc_voltage_v / max(voc_corrected_per_module, 1.0)))
-    strings = max(1, math.ceil(module_count / max_safe_series))
-    if strings < mppt_count and module_count >= mppt_count * 3:
-        strings = mppt_count
-    base = module_count // strings
-    rem = module_count % strings
-    max_series = base + (1 if rem > 0 else 0)
+    plan = plan_dc_strings(module_count, mppt_count, max_dc_voltage_v, voc_corrected_per_module)
+    strings = len(plan)
+    base, rem = divmod(module_count, strings)
+    max_series = max(modules for modules, _ in plan)
+    parallel = max(Counter(mppt for _, mppt in plan).values())
     if rem == 0:
         label = f"{strings} string(s) de {base} módulos ({mppt_count} MPPTs)"
     else:
         label = f"{rem} string(s) de {base + 1} mód. + {strings - rem} string(s) de {base} mód. ({mppt_count} MPPTs)"
-    return label, max_series
+    return label, max_series, parallel
 
 
 def _estimate_capex_brl_per_wp(system_power_kwp: float, inverter_type: str = "string") -> float:
@@ -591,10 +624,10 @@ def calculate_quick_sizing(
     mod_imp = float(module_spec["imp"])
     mod_beta_voc = float(module_spec["beta_voc"])
 
-    voc_corr_factor = 1.0 + (mod_beta_voc / 100.0) * (payload.min_ambient_temp_c - 25.0)
-    voc_per_mod_cold = mod_voc * voc_corr_factor
+    voc_per_mod_cold = corrected_module_voc(mod_voc, mod_beta_voc, payload.min_ambient_temp_c)
+    dc_limit = dc_voltage_limit(unit_inv.max_dc_voltage_v)
 
-    string_config, max_series = _build_string_plan(
+    string_config, max_series, parallel = _build_string_plan(
         module_count=module_count,
         mppt_count=total_mppt_count,
         max_dc_voltage_v=unit_inv.max_dc_voltage_v,
@@ -603,18 +636,21 @@ def calculate_quick_sizing(
         inverter_qty=inv_qty,
         strings_per_mppt=unit_inv.strings_per_mppt,
     )
-    voc_max_corrected_v = round(max_series * voc_per_mod_cold, 1)
-    voc_within_limit = voc_max_corrected_v <= unit_inv.max_dc_voltage_v + 1e-6
+    voc_max = max_series * voc_per_mod_cold
+    voc_max_corrected_v = round(voc_max, 1)
+    voc_within_limit = voc_max <= dc_limit + 1e-6
     if not voc_within_limit:
         notes.append(
             f"Atenção NBR 16690: Voc_max corrigido ({voc_max_corrected_v:.1f} V a {payload.min_ambient_temp_c:g}°C) "
-            f"ultrapassa a tensão máxima CC do inversor ({unit_inv.max_dc_voltage_v} V)."
+            f"ultrapassa o limite CC do arranjo ({dc_limit} V)."
         )
 
-    mppt_current_compatible = mod_imp <= unit_inv.max_input_current_a * 1.05
+    mppt_current = mod_imp * parallel
+    mppt_current_compatible = mppt_current <= unit_inv.max_input_current_a
     if not mppt_current_compatible:
         notes.append(
-            f"Atenção de corrente MPPT: Impp do módulo ({mod_imp:.2f} A) excede a corrente máxima por MPPT do inversor ({unit_inv.max_input_current_a:.1f} A)."
+            f"A corrente no MPPT ({parallel} × {mod_imp:.2f} A = {mppt_current:.2f} A) excede o limite "
+            f"de {unit_inv.max_input_current_a:.1f} A. Revise o arranjo e o inversor."
         )
 
     # 4. Corrente CA nominal e disjuntor de proteção (NBR 5410 / NBR 16690)
@@ -654,7 +690,7 @@ def calculate_quick_sizing(
         dc_eff_dist = payload.dc_cable_distance_m
         dc_cable_spec = f"Cabo Solar {dc_cable_mm2:g} mm² 1,8 kV CC (NBR 16612 — Preto/Vermelho + Terra)"
         dps_voltage_ac = "275V" if nominal_voltage_v <= 220 else "440V"
-        dps_cc_v = "1000V DC" if unit_inv.max_dc_voltage_v >= 800 else "600V–1000V DC"
+        dps_cc_v = f"{DC_PROTECTION_LIMIT_V}V DC" if unit_inv.max_dc_voltage_v >= 800 else f"600V–{DC_PROTECTION_LIMIT_V}V DC"
         dps_spec = f"DPS Classe II CA ({dps_voltage_ac} / 20–40 kA) + DPS Classe II CC ({dps_cc_v})"
 
     dc_vmpp_string = max(max_series * mod_vmpp, 30.0)
@@ -717,6 +753,7 @@ def calculate_quick_sizing(
         inverter_phase=unit_inv.phase,
         inverter_mppt_count=total_mppt_count,
         inverter_max_dc_v=unit_inv.max_dc_voltage_v,
+        dc_voltage_limit_v=dc_limit,
         inverter_mppt_range_v=f"{unit_inv.mppt_min_v}–{unit_inv.mppt_max_v} V",
         inverter_max_input_current_a=unit_inv.max_input_current_a,
         inverter_inmetro_registry=selected_inv_doc.inmetro_registry if selected_inv_doc else "",

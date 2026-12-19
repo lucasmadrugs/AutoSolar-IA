@@ -200,7 +200,7 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
             assert proto_after["manual_checked"] is True
             assert proto_after["completed"] is True
 
-            # 8. Regressão: usina comercial grande (~68 kWp / >120 módulos) respeita Voc_max <= 1000V e gera CAD limpo
+            # 8. Regressão: usina comercial grande (69,54 kWp / 114 módulos) respeita Voc_max <= 1000V e gera CAD limpo
             big_res = client.post(
                 "/api/v1/projects",
                 json={
@@ -218,6 +218,11 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
             big_id = big_res.json()["id"]
             assert big_res.json()["system_power_kwp"] > 50.0
             big_hom = client.get(f"/api/v1/projects/{big_id}/homologation").json()
+            # O inversor admite 1.100 V, mas a seccionadora e o DPS CC são de 1.000 V.
+            big_sizing = big_res.json()["sizing_details"]
+            assert big_sizing["inverter_max_dc_v"] == big_hom["calculations"]["inverter_max_dc_v"] == 1100
+            assert big_sizing["dc_voltage_limit_v"] == big_hom["calculations"]["dc_voltage_limit_v"] == 1000
+            assert big_sizing["voc_max_corrected_v"] == big_hom["calculations"]["voc_max_corrected_v"]
             assert big_hom["calculations"]["voc_within_limit"] is True
             assert big_hom["calculations"]["voc_max_corrected_v"] <= 1000.0
             big_cad = client.post(
@@ -225,8 +230,37 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
                 json={"mode": "multifilar", "sheet_format": "A3", "include_string_box": True},
             )
             assert big_cad.status_code == 200
-            assert len(big_cad.json()["strings"]) > 4
-            assert sum(s["modules_in_series"] for s in big_cad.json()["strings"]) == big_res.json()["module_count"]
+            strings = big_cad.json()["strings"]
+            assert len(strings) == 7
+            assert max(s["modules_in_series"] for s in strings) == big_hom["calculations"]["max_modules_in_series"] == 17
+            for mppt in range(1, big_sizing["inverter_mppt_count"] + 1):
+                # Strings ligadas em paralelo a um MPPT têm o mesmo número de módulos.
+                assert len({s["modules_in_series"] for s in strings if s["mppt_index"] == mppt}) == 1
+            assert sum(s["modules_in_series"] for s in strings) == big_res.json()["module_count"]
+
+            # A Voc está dentro do limite, mas a soma de duas strings ultrapassa 26 A.
+            parallel = client.post(
+                "/api/v1/projects",
+                json={
+                    "client_name": "Teste de corrente MPPT",
+                    "installation_address": "Unidade de teste em Campinas",
+                    "utility_company": "CPFL Paulista",
+                    "connection_type": "Trifásico",
+                    "consumption_history": [{"month": "JAN/26", "kwh": 3800}],
+                    "module_power_wp": 610,
+                    "module_count_override": 53,
+                    "min_ambient_temp_c": 0,
+                },
+            )
+            assert parallel.status_code == 201
+            parallel_id = parallel.json()["id"]
+            assert parallel.json()["sizing_details"]["mppt_current_compatible"] is False
+            dossier = client.get(f"/api/v1/projects/{parallel_id}/homologation").json()
+            assert dossier["calculations"]["voc_within_limit"] is True
+            assert any(c["code"] == "MPPT_CURRENT" and c["status"] == "warning" for c in dossier["checklist"])
+            updated = client.patch(f"/api/v1/projects/{parallel_id}", json={"module_count_override": 53})
+            assert updated.status_code == 200
+            assert updated.json()["sizing_details"]["min_ambient_temp_c"] == 0
 
             # 9. Regressão: Bifásico > 12.8 kWp em concessionária 380V (Celesc-DIS) sobe para inversor Trifásico 380V + Voc <= 1000V
             up_res = client.post(
@@ -247,7 +281,9 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
             assert up_body["sizing_details"]["nominal_voltage_v"] == 380
             assert "Trifásico 380V" in up_body["sizing_details"]["inverter_phase"]
             up_hom = client.get(f"/api/v1/projects/{up_body['id']}/homologation").json()
-            assert up_hom["calculations"]["inverter_max_dc_v"] == 1000
+            assert up_hom["calculations"]["inverter_max_dc_v"] == up_body["sizing_details"]["inverter_max_dc_v"] == 1100
+            assert up_hom["calculations"]["dc_voltage_limit_v"] == 1000
+            assert up_hom["calculations"]["voc_max_corrected_v"] <= 1000
             assert up_hom["calculations"]["voc_within_limit"] is True
             assert "√3" in up_hom["calculations"]["ac_formula_text"]
 

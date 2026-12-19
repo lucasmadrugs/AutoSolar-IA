@@ -254,21 +254,23 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
   // Recalcula checklist e memória de cálculo em tempo real com debounce suave
   useEffect(() => {
     if (!initializedRef.current) return;
+    let active = true;
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
     debounceRef.current = setTimeout(async () => {
       setSyncing(true);
       try {
         const updated = await previewProjectHomologation(project.id, buildPayload());
-        setDossier(updated);
+        if (active) setDossier(updated);
       } catch {
         // ignora erros transitórios de digitação incompleta
       } finally {
-        setSyncing(false);
+        if (active) setSyncing(false);
       }
     }, 320);
 
     return () => {
+      active = false;
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -685,7 +687,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
               </p>
               <p className="mt-0.5 font-mono text-xs sm:text-sm font-extrabold text-[#11182B]">
                 {formatNumberBR(calc.voc_max_corrected_v, 0)}V{" "}
-                <span className="text-[10px] font-normal text-[#64748B]">/ {calc.inverter_max_dc_v}V</span>
+                <span className="text-[10px] font-normal text-[#64748B]">/ {calc.dc_voltage_limit_v ?? calc.inverter_max_dc_v}V</span>
               </p>
             </div>
             <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
@@ -1549,7 +1551,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                   <p className="mt-1 font-mono text-sm font-extrabold text-[#11182B]">
                     {formatNumberBR(calc.voc_max_corrected_v, 1)} V
                   </p>
-                  <p className="text-[10px] text-[#64748B]">Limite {calc.inverter_max_dc_v} V CC</p>
+                  <p className="text-[10px] text-[#64748B]">Limite {calc.dc_voltage_limit_v ?? calc.inverter_max_dc_v} V CC</p>
                 </div>
 
                 <div
