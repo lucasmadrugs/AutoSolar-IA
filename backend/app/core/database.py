@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from collections.abc import Generator
 
-from sqlalchemy import create_engine, inspect, text
+from pathlib import Path
+
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import settings
@@ -24,12 +26,14 @@ def _build_engine():
         return create_engine(
             url,
             connect_args={"check_same_thread": False},
+            hide_parameters=True,
             future=True,
         )
     # Configuração pronta para PostgreSQL (Supabase Free/Pro, Neon Free ou AWS RDS)
     return create_engine(
         url,
         pool_pre_ping=True,
+        hide_parameters=True,
         pool_size=10,
         max_overflow=20,
         future=True,
@@ -52,22 +56,32 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
+def _set_tenant(connection, tenant: str, role: str) -> None:
+    connection.exec_driver_sql("SET LOCAL ROLE autosolar_tenant")
+    connection.execute(text(
+        "SELECT set_config('app.current_integrador_id', :tenant, true), "
+        "set_config('app.current_user_role', :role, true)"
+    ), {"tenant": tenant, "role": role})
+
+
+def _restore_tenant(db, transaction, connection) -> None:
+    if not transaction.nested:
+        _set_tenant(connection, *db.info["autosolar_scope"])
+
+
 def apply_postgres_rls_context(db: Session, integrador_id: str, user_role: str = "") -> None:
-    """
-    Aplica o contexto de sessão do PostgreSQL para políticas Row-Level Security (RLS).
-    Em SQLite (desenvolvimento gratuito local), o isolamento é garantido pelas consultas filtradas no ORM.
-    """
-    bind = db.get_bind()
-    if bind is not None and bind.dialect.name == "postgresql":
-        db.execute(
-            text("SELECT set_config('app.current_integrador_id', :tid, true)"),
-            {"tid": integrador_id},
-        )
-        if user_role:
-            db.execute(
-                text("SELECT set_config('app.current_user_role', :role, true)"),
-                {"role": user_role},
-            )
+    """Reaplica o contexto após commit/rollback sem deixar estado no pool."""
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    if not integrador_id:
+        raise ValueError("Integrador obrigatório")
+    if "autosolar_scope" not in db.info:
+        db.info["autosolar_scope"] = (integrador_id, user_role)
+        event.listen(db, "after_begin", _restore_tenant)
+        if db.in_transaction():
+            _set_tenant(db.connection(), integrador_id, user_role)
+    elif db.info["autosolar_scope"] != (integrador_id, user_role):
+        raise ValueError("Contexto de integradora não pode mudar na mesma sessão")
 
 
 def init_db() -> None:
@@ -85,19 +99,31 @@ def init_db() -> None:
         technical_profile,
     )
 
-    # No PostgreSQL, a migration cria o CRM e ativa o RLS na mesma transação.
-    tables_to_create = None
-    if engine.dialect.name == "postgresql":
-        tables_to_create = [
-            table for table in Base.metadata.sorted_tables if table.name != "projeto_acompanhamento"
-        ]
-    Base.metadata.create_all(bind=engine, tables=tables_to_create)
+    from app.core.encryption_migration import migrate_sensitive_data
+    from app.core.security_crypto import get_fernet
 
-    inspector = inspect(engine)
-    tables = set(inspector.get_table_names())
-    bool_false = "FALSE" if engine.dialect.name == "postgresql" else "0"
+    get_fernet()  # Valide a configuração antes de modificar o esquema.
 
     with engine.begin() as conn:
+        if conn.dialect.name == "sqlite":
+            # SQLite não inicia uma transação para DDL por padrão.
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+        if conn.dialect.name == "postgresql":
+            conn.exec_driver_sql("SELECT pg_advisory_xact_lock(70420183)")
+        Base.metadata.create_all(bind=conn)
+        inspector = inspect(conn)
+        tables = set(inspector.get_table_names())
+        bool_false = "FALSE" if conn.dialect.name == "postgresql" else "0"
+        if "usuarios" in tables:
+            columns = {c["name"] for c in inspector.get_columns("usuarios")}
+            for name, definition in (
+                ("reset_digest", "VARCHAR(64)"),
+                ("reset_expiry", "INTEGER"),
+                ("password_changed_at", "INTEGER NOT NULL DEFAULT 0"),
+            ):
+                if name not in columns:
+                    conn.execute(text(f"ALTER TABLE usuarios ADD COLUMN {name} {definition}"))
+
         if "projects" in tables:
             cols = {col["name"] for col in inspector.get_columns("projects")}
             if "proposal_config" not in cols:
@@ -149,3 +175,8 @@ def init_db() -> None:
                 )
             if "official_source_url" not in cols:
                 conn.execute(text("ALTER TABLE equipment_documents ADD COLUMN official_source_url VARCHAR(500)"))
+
+        migrate_sensitive_data(conn, Base.metadata)
+        if conn.dialect.name == "postgresql":
+            policy = Path(__file__).resolve().parents[2] / "migrations/sql/rls_autosolar.sql"
+            conn.execute(text(policy.read_text(encoding="utf-8")))

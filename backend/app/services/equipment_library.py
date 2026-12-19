@@ -115,6 +115,8 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
     dos grandes fornecedores solares do Brasil, vinculando datasheets PDF oficiais
     baixados em /backend/assets/equipamentos e registros INMETRO.
     """
+    if db.get_bind().dialect.name == "postgresql":
+        db.connection().exec_driver_sql("SET LOCAL app.catalog_sync = 'on'")
     base_dir = settings.equipment_assets_path
     base_dir.mkdir(parents=True, exist_ok=True)
 

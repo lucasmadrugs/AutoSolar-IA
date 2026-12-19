@@ -16,6 +16,16 @@ from fastapi import HTTPException, UploadFile
 from PIL import Image
 
 from app.core.config import settings
+from app.core.security_crypto import get_fernet
+
+FILE_PREFIX = b"autosolar:fernet:v1:"
+
+
+def _open_file(data: bytes) -> bytes:
+    if data.startswith(FILE_PREFIX):
+        return get_fernet().decrypt(data[len(FILE_PREFIX):])
+    return data  # Objetos anteriores à criptografia de arquivos.
+
 
 MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024  # 15 MB
 
@@ -171,7 +181,7 @@ def ensure_supabase_storage_bucket(
 
     raise RuntimeError(
         f"Falha ao criar/verificar bucket privado '{target_bucket}' no Supabase Storage "
-        f"(HTTP {create_resp.status_code}): {create_resp.text[:300]}"
+        f"(HTTP {create_resp.status_code})."
     )
 
 
@@ -183,6 +193,9 @@ def put_private_bytes(
 ) -> str:
     """Armazena bytes em bucket 100% privado (local_private gratuito, S3/Cloudflare R2 ou Supabase Storage)."""
     backend = settings.storage_backend
+    if storage_key.startswith("tenants/"):
+        raw_bytes = FILE_PREFIX + get_fernet().encrypt(raw_bytes)
+        content_type = "application/octet-stream"
 
     if backend == "s3" and settings.s3_bucket_name and settings.s3_access_key_id:
         client = _get_s3_client()
@@ -237,9 +250,10 @@ def read_private_file_bytes(storage_key_or_ref: str | None) -> bytes | None:
             try:
                 client = _get_s3_client()
                 obj = client.get_object(Bucket=settings.s3_bucket_name, Key=key)
-                return obj["Body"].read()
+                raw = obj["Body"].read()
             except Exception:
                 return None
+            return _open_file(raw)
 
         supa_base = settings.supabase_base_url
         if backend == "supabase" and supa_base and settings.supabase_service_role_key:
@@ -248,10 +262,10 @@ def read_private_file_bytes(storage_key_or_ref: str | None) -> bytes | None:
                 f"{settings.supabase_storage_bucket}/{_supabase_encoded_key(key)}"
             )
             resp = _supabase_request("GET", url, timeout=60.0)
-            return resp.content if resp.status_code == 200 else None
+            return _open_file(resp.content) if resp.status_code == 200 else None
 
         target = _resolve_local_private_path(key)
-        return target.read_bytes() if target.is_file() else None
+        return _open_file(target.read_bytes()) if target.is_file() else None
 
     # Compatibilidade graciosa com arquivos legados em /uploads/...
     if storage_key_or_ref.startswith("/uploads/"):
@@ -266,7 +280,7 @@ def read_private_file_bytes(storage_key_or_ref: str | None) -> bytes | None:
     return None
 
 
-def delete_private_file(storage_key_or_ref: str | None) -> bool:
+def delete_private_file(storage_key_or_ref: str | None, *, missing_ok: bool = False) -> bool:
     """Exclui permanentemente um arquivo do bucket privado (usado no Direito ao Esquecimento LGPD)."""
     if not storage_key_or_ref:
         return False
@@ -290,11 +304,13 @@ def delete_private_file(storage_key_or_ref: str | None) -> bool:
             resp = _supabase_request("DELETE", url, timeout=20.0)
             return resp.status_code in (200, 204)
 
+        if backend in ("s3", "supabase"):
+            return False  # Sem configuração remota, não confirme uma exclusão local.
         target = _resolve_local_private_path(key)
         if target.is_file():
             target.unlink()
             return True
-        return False
+        return missing_ok and not target.exists()
 
     if storage_key_or_ref.startswith("/uploads/"):
         rel = storage_key_or_ref.removeprefix("/uploads/")
@@ -306,6 +322,7 @@ def delete_private_file(storage_key_or_ref: str | None) -> bool:
         if legacy.is_file():
             legacy.unlink()
             return True
+        return missing_ok and not legacy.exists()
 
     return False
 
@@ -360,51 +377,14 @@ def generate_signed_download_url(
     """
     ttl = expires_in_seconds or settings.signed_url_ttl_seconds
     expires_at = datetime.now(timezone.utc) + timedelta(seconds=ttl)
-    backend = settings.storage_backend
-
-    if backend == "s3" and settings.s3_bucket_name and settings.s3_access_key_id:
-        client = _get_s3_client()
-        signed_url = client.generate_presigned_url(
-            "get_object",
-            Params={
-                "Bucket": settings.s3_bucket_name,
-                "Key": storage_key,
-                "ResponseContentDisposition": f'inline; filename="{original_filename}"',
-                "ResponseContentType": content_type,
-            },
-            ExpiresIn=ttl,
-        )
-        return signed_url, ttl, expires_at
-
-    supa_base = settings.supabase_base_url
-    if backend == "supabase" and supa_base and settings.supabase_service_role_key:
-        url = (
-            f"{supa_base}/storage/v1/object/sign/"
-            f"{settings.supabase_storage_bucket}/{_supabase_encoded_key(storage_key)}"
-        )
-        resp = _supabase_request(
-            "POST",
-            url,
-            json={"expiresIn": ttl},
-            extra_headers={"Content-Type": "application/json"},
-            timeout=20.0,
-        )
-        if resp.status_code == 200:
-            signed_path = resp.json().get("signedURL") or resp.json().get("signedUrl") or ""
-            full_url = f"{supa_base}/storage/v1{signed_path}"
-            return full_url, ttl, expires_at
-        raise HTTPException(
-            status_code=502,
-            detail=f"Falha ao assinar URL no Supabase Storage (HTTP {resp.status_code}).",
-        )
-
-    # Modo gratuito local_private: gera URL assinada HMAC/JWT válida por 10 minutos
+    # Todos os provedores entregam anexos pelo backend para decifrar o conteúdo.
     token = jwt.encode(
         {
             "type": "signed_download",
             "key": storage_key,
             "integrador_id": integrador_id,
-            "filename": original_filename,
+            "filename": get_fernet().encrypt(original_filename.encode()).decode(),
+            "encrypted_filename": True,
             "content_type": content_type,
             "exp": int(expires_at.timestamp()),
         },
@@ -420,10 +400,13 @@ def verify_signed_download_token(token: str) -> dict[str, str]:
         payload = jwt.decode(token, settings.jwt_secret_key, algorithms=["HS256"])
         if payload.get("type") != "signed_download" or not payload.get("key"):
             raise HTTPException(status_code=403, detail="URL assinada inválida.")
+        filename = str(payload.get("filename") or "documento")
+        if payload.get("encrypted_filename"):
+            filename = get_fernet().decrypt(filename.encode()).decode()
         return {
             "key": str(payload["key"]),
             "integrador_id": str(payload.get("integrador_id") or ""),
-            "filename": str(payload.get("filename") or "documento"),
+            "filename": filename,
             "content_type": str(payload.get("content_type") or "application/octet-stream"),
         }
     except jwt.ExpiredSignatureError as exc:

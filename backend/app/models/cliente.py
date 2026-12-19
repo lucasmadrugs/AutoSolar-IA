@@ -3,14 +3,13 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 from app.core.security_crypto import (
     ANONYMIZED_PLACEHOLDER,
-    decrypt_sensitive,
-    encrypt_sensitive,
+    EncryptedText,
     hash_cpf_cnpj,
 )
 
@@ -32,14 +31,14 @@ class Cliente(Base):
         String(36), ForeignKey("integradores.id", ondelete="CASCADE"), nullable=False, index=True
     )
 
-    nome: Mapped[str] = mapped_column(String(200), nullable=False)
+    nome: Mapped[str] = mapped_column(EncryptedText(), nullable=False)
 
     # Campos sensíveis armazenados criptografados com Fernet (LGPD_ENCRYPTION_KEY)
-    cpf_cnpj: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    cpf_cnpj: Mapped[str] = mapped_column(EncryptedText(), nullable=False, default="")
     cpf_cnpj_hash: Mapped[str] = mapped_column(String(64), nullable=False, default="", index=True)
-    telefone: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    email: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    endereco_completo: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    telefone: Mapped[str] = mapped_column(EncryptedText(), nullable=False, default="")
+    email: Mapped[str] = mapped_column(EncryptedText(), nullable=False, default="")
+    endereco_completo: Mapped[str] = mapped_column(EncryptedText(), nullable=False, default="")
 
     # Controle de Direito ao Esquecimento (LGPD Art. 18)
     anonimizado_lgpd: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
@@ -62,30 +61,30 @@ class Cliente(Base):
         endereco_completo: str | None = None,
     ) -> None:
         if cpf_cnpj is not None:
-            self.cpf_cnpj = encrypt_sensitive(cpf_cnpj)
+            self.cpf_cnpj = cpf_cnpj
             self.cpf_cnpj_hash = hash_cpf_cnpj(cpf_cnpj)
         if telefone is not None:
-            self.telefone = encrypt_sensitive(telefone)
+            self.telefone = telefone
         if email is not None:
-            self.email = encrypt_sensitive(email)
+            self.email = email
         if endereco_completo is not None:
-            self.endereco_completo = encrypt_sensitive(endereco_completo)
+            self.endereco_completo = endereco_completo
 
     @property
     def decrypted_cpf_cnpj(self) -> str:
-        return decrypt_sensitive(self.cpf_cnpj)
+        return self.cpf_cnpj
 
     @property
     def decrypted_telefone(self) -> str:
-        return decrypt_sensitive(self.telefone)
+        return self.telefone
 
     @property
     def decrypted_email(self) -> str:
-        return decrypt_sensitive(self.email)
+        return self.email
 
     @property
     def decrypted_endereco_completo(self) -> str:
-        return decrypt_sensitive(self.endereco_completo)
+        return self.endereco_completo
 
     def anonymize_lgpd(self) -> None:
         self.nome = ANONYMIZED_PLACEHOLDER

@@ -79,6 +79,7 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
             assert (
                 client.post(
                     "/api/v1/auth/register",
+                    headers={"X-Declaracao": "privacidade-v1"},
                     json={
                         "nome_empresa": "SolBrasil Engenharia Fotovoltaica Ltda",
                         "cnpj": "41.829.310/0001-52",
@@ -123,11 +124,13 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
             sample_pdf, sample_name = generate_sample_invoice_pdf("cpfl_residencial")
             ext = client.post(
                 "/api/v1/extraction/invoice",
+                headers={"X-Declaracao": "dados-cliente-v1+leitura-automatica-v1"},
                 files={"file": (sample_name, sample_pdf, "application/pdf")},
             ).json()
 
             project = client.post(
                 "/api/v1/projects",
+                headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
                     "client_name": ext["extracted"]["client_name"],
                     "client_document": ext["extracted"]["client_document"],

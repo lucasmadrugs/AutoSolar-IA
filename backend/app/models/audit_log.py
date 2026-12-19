@@ -4,10 +4,11 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, JSON, String
+from sqlalchemy import DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
+from app.core.security_crypto import EncryptedJSON, EncryptedText
 
 
 def _utcnow() -> datetime:
@@ -32,5 +33,5 @@ class AuditLog(Base):
     timestamp: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False, index=True
     )
-    ip: Mapped[str] = mapped_column(String(64), nullable=False, default="")
-    detalhes: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    ip: Mapped[str] = mapped_column(EncryptedText(), nullable=False, default="")
+    detalhes: Mapped[dict[str, Any]] = mapped_column(EncryptedJSON(), nullable=False, default=dict)

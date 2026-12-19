@@ -91,6 +91,7 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
             assert (
                 client.post(
                     "/api/v1/auth/register",
+                    headers={"X-Declaracao": "privacidade-v1"},
                     json={
                         "nome_empresa": "Carioca Solar Engenharia Ltda",
                         "cnpj": "33.111.222/0001-99",
@@ -104,6 +105,7 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
 
             proj_res = client.post(
                 "/api/v1/projects",
+                headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
                     "client_name": "Condomínio Atlântico Sul",
                     "client_document": "12.345.678/0001-90",
@@ -203,6 +205,7 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
             # 8. Regressão: usina comercial grande (69,54 kWp / 114 módulos) respeita Voc_max <= 1000V e gera CAD limpo
             big_res = client.post(
                 "/api/v1/projects",
+                headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
                     "client_name": "Indústria Metalúrgica Atlas",
                     "client_document": "44.555.666/0001-77",
@@ -241,6 +244,7 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
             # A Voc está dentro do limite, mas a soma de duas strings ultrapassa 26 A.
             parallel = client.post(
                 "/api/v1/projects",
+                headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
                     "client_name": "Teste de corrente MPPT",
                     "installation_address": "Unidade de teste em Campinas",
@@ -265,6 +269,7 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
             # 9. Regressão: Bifásico > 12.8 kWp em concessionária 380V (Celesc-DIS) sobe para inversor Trifásico 380V + Voc <= 1000V
             up_res = client.post(
                 "/api/v1/projects",
+                headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
                     "client_name": "Mercado Central Catarinense",
                     "client_document": "55.666.777/0001-88",
@@ -290,6 +295,7 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
             # 10. Regressão: filtro por concessionária canônica ("CPFL Paulista") encontra projeto legado ("CPFL")
             leg_res = client.post(
                 "/api/v1/projects",
+                headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
                     "client_name": "Residência Legado CPFL",
                     "client_document": "111.222.333-44",

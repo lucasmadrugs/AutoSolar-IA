@@ -98,6 +98,9 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
+                <Link href="/esqueci-minha-senha" className="flex min-h-11 items-center justify-end text-sm font-semibold text-slate-800 underline decoration-amber-500 underline-offset-4">
+                  Esqueci minha senha
+                </Link>
               </div>
 
               <Button

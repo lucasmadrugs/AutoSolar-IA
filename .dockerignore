@@ -7,13 +7,16 @@ backend/**/__pycache__
 backend/.pytest_cache
 backend/*.db
 backend/*.sqlite3
-backend/.env
 backend/uploads
 backend/private_storage
 frontend/node_modules
 frontend/.next
 frontend/out
-frontend/.env.local
 frontend/tsconfig.tsbuildinfo
 *.log
 .DS_Store
+
+# Credenciais locais e de produção
+**/.env
+**/.env.*
+**/*.env

@@ -3,10 +3,11 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, String, Text, case, false, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, String, case, false, func
 from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from app.core.database import Base
+from app.core.security_crypto import EncryptedText
 
 
 class ProjetoAcompanhamento(Base):
@@ -30,7 +31,7 @@ class ProjetoAcompanhamento(Base):
     instalado: Mapped[bool] = mapped_column(Boolean, server_default=false())
     concluido: Mapped[bool] = mapped_column(Boolean, server_default=false())
     data_concluido: Mapped[date | None] = mapped_column(Date)
-    observacoes: Mapped[str | None] = mapped_column(Text)
+    observacoes: Mapped[str | None] = mapped_column(EncryptedText())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

@@ -4,10 +4,11 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import DateTime, Float, ForeignKey, JSON, String
+from sqlalchemy import DateTime, Float, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+from app.core.security_crypto import EncryptedJSON, EncryptedText
 
 
 def _utcnow() -> datetime:
@@ -27,11 +28,11 @@ class Proposta(Base):
         String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, unique=True, index=True
     )
 
-    titulo: Mapped[str] = mapped_column(String(240), nullable=False, default="")
+    titulo: Mapped[str] = mapped_column(EncryptedText(), nullable=False, default="")
     valor_final_brl: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     margem_percent: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     payback_simples_anos: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
-    config_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    config_json: Mapped[dict[str, Any]] = mapped_column(EncryptedJSON(), nullable=False, default=dict)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(

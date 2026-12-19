@@ -3,10 +3,11 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import DDL, Boolean, DateTime, ForeignKey, Integer, String, event
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.core.database import Base
+from app.core.security_crypto import EncryptedText, email_lookup
 
 
 def _utcnow() -> datetime:
@@ -19,8 +20,8 @@ class Integrador(Base):
     __tablename__ = "integradores"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    nome_empresa: Mapped[str] = mapped_column(String(200), nullable=False)
-    cnpj: Mapped[str] = mapped_column(String(24), nullable=False, default="")
+    nome_empresa: Mapped[str] = mapped_column(EncryptedText(), nullable=False)
+    cnpj: Mapped[str] = mapped_column(EncryptedText(), nullable=False, default="")
     plano: Mapped[str] = mapped_column(String(32), nullable=False, default="free_dev")
     ativo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
@@ -46,8 +47,18 @@ class Usuario(Base):
     integrador_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("integradores.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    nome: Mapped[str] = mapped_column(String(200), nullable=False)
-    email: Mapped[str] = mapped_column(String(200), unique=True, index=True, nullable=False)
+    nome: Mapped[str] = mapped_column(EncryptedText(), nullable=False)
+    email: Mapped[str] = mapped_column(EncryptedText(), nullable=False)
+    email_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+
+    @validates("email")
+    def _index_email(self, key, value):
+        self.email_hash = email_lookup(value)
+        return value.strip().lower()
+
+    reset_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    reset_expiry: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    password_changed_at: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(32), nullable=False, default="admin")
     ativo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
@@ -59,3 +70,18 @@ class Usuario(Base):
     )
 
     integrador = relationship("Integrador", back_populates="usuarios")
+
+
+class RecoveryLimit(Base):
+    """Contadores temporários compartilhados pelos processos da API."""
+
+    __tablename__ = "recovery_limits"
+    bucket: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires: Mapped[int] = mapped_column(Integer, index=True)
+    requests: Mapped[int] = mapped_column(Integer)
+
+
+event.listen(
+    RecoveryLimit.__table__, "after_create",
+    DDL("ALTER TABLE recovery_limits ENABLE ROW LEVEL SECURITY").execute_if(dialect="postgresql"),
+)

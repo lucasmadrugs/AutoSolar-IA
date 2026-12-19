@@ -902,6 +902,7 @@ export interface AuthSessionResponse {
 }
 
 export interface RegisterIntegradorInput {
+  marketing_email: boolean;
   nome_empresa: string;
   cnpj?: string;
   nome_usuario: string;
