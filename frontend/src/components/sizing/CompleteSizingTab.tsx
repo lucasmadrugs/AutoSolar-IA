@@ -141,9 +141,10 @@ export function CompleteSizingTab({
   const [acCableDistanceM, setAcCableDistanceM] = useState<number>(
     initialSizing?.ac_cable_distance_m ?? Number(homConfig.ac_cable_distance_m || 15),
   );
-  const [minAmbientTempC, setMinAmbientTempC] = useState<number>(
-    initialSizing?.min_ambient_temp_c ?? Number(homConfig.min_ambient_temp_c || 5),
+  const [temperatureInput, setTemperatureInput] = useState(
+    String(initialSizing?.min_ambient_temp_c ?? homConfig.min_ambient_temp_c ?? 5),
   );
+  const minAmbientTempC = temperatureInput === "" ? 5 : Number(temperatureInput);
 
   // Cálculo ao vivo & persistência
   const [liveSizing, setLiveSizing] = useState<QuickSizingResponse>(initialSizing);
@@ -252,6 +253,7 @@ export function CompleteSizingTab({
       return;
     }
 
+    let active = true;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       setCalculating(true);
@@ -272,8 +274,11 @@ export function CompleteSizingTab({
         inverter_quantity: inverterQuantity,
         structure_type: structureType,
       })
-        .then((res) => setLiveSizing(res))
+        .then((res) => {
+          if (active) setLiveSizing(res);
+        })
         .catch((err) => {
+          if (!active) return;
           setFeedback({
             type: "error",
             text:
@@ -282,10 +287,13 @@ export function CompleteSizingTab({
                 : "Erro ao recalcular o dimensionamento completo.",
           });
         })
-        .finally(() => setCalculating(false));
+        .finally(() => {
+          if (active) setCalculating(false);
+        });
     }, 180);
 
     return () => {
+      active = false;
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -792,7 +800,7 @@ export function CompleteSizingTab({
               >
                 {formatNumberBR(liveSizing.voc_max_corrected_v || 0, 0)}V{" "}
                 <span className="text-[11px] font-normal text-[#64748B]">
-                  / {liveSizing.inverter_max_dc_v || 600}V
+                  / {liveSizing.dc_voltage_limit_v ?? liveSizing.inverter_max_dc_v ?? 600}V
                 </span>
               </p>
             </div>
@@ -1712,8 +1720,9 @@ export function CompleteSizingTab({
                       type="number"
                       min={-10}
                       max={25}
-                      value={minAmbientTempC}
-                      onChange={(e) => setMinAmbientTempC(Number(e.target.value) || 5)}
+                      value={temperatureInput}
+                      onChange={(e) => setTemperatureInput(e.target.value)}
+                      onBlur={() => setTemperatureInput(String(Math.min(25, Math.max(-10, minAmbientTempC))))}
                       className="h-9 font-mono text-xs"
                     />
                   </div>

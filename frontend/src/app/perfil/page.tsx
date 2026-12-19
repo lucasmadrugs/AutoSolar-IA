@@ -18,6 +18,7 @@ import {
   UserCheck,
 } from "lucide-react";
 
+import { MarketingPreference } from "./MarketingPreference";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { ImageUploadZone } from "@/components/profile/ImageUploadZone";
 import {
@@ -615,6 +616,7 @@ export default function TechnicalProfilePage() {
           </div>
         </form>
       )}
+      {!loading && user && <MarketingPreference key={user.usuario_id} />}
     </div>
   );
 }

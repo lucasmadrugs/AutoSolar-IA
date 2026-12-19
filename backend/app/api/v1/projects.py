@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+from typing import Literal
+
 import uuid
 from datetime import date, datetime, timezone
 from urllib.parse import quote
 
+from fastapi import Header
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session, contains_eager, joinedload, selectinload
@@ -44,6 +47,9 @@ router = APIRouter(prefix="/projects", tags=["Projetos Fotovoltaicos"])
 
 def _generate_project_code(db: Session) -> str:
     year = datetime.now(timezone.utc).year
+    if db.get_bind().dialect.name == "postgresql":
+        seq = db.scalar(select(func.nextval("public.autosolar_project_code_seq")))
+        return f"AS-{year}-{seq:04d}"
     count = db.execute(select(func.count(Project.id))).scalar_one()
     seq = count + 1
     while True:
@@ -275,6 +281,7 @@ def create_project(
     payload: ProjectCreate,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    x_declaracao: Literal["dados-cliente-v1"] = Header(...),
 ) -> ProjectResponse:
     """Cria um novo projeto isolado ao integrador, criptografando dados LGPD do cliente e promovendo arquivos para o caminho definitivo."""
     sizing = calculate_quick_sizing(
@@ -393,6 +400,7 @@ def create_project(
         entidade_id=project.id,
         ip=ctx.client_ip,
         detalhes={
+            "declaracao": x_declaracao,
             "project_code": project.code,
             "cliente_id": cliente.id,
             "system_power_kwp": project.system_power_kwp,
@@ -506,7 +514,7 @@ def update_project(
         effective_min_temp = (
             payload.min_ambient_temp_c
             if payload.min_ambient_temp_c is not None
-            else float(prev_sizing.get("min_ambient_temp_c") or 5.0)
+            else float(prev_sizing.get("min_ambient_temp_c", 5.0))
         )
         effective_structure = (
             payload.structure_type

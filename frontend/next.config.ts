@@ -1,5 +1,13 @@
 import type { NextConfig } from "next";
 
+// O Next incorpora variáveis NEXT_PUBLIC_* ao JavaScript entregue ao navegador.
+for (const name of Object.keys(process.env)) {
+  if (/^NEXT_PUBLIC_.*(?:API_KEY|SECRET|SERVICE_ROLE|ACCESS_KEY|ENCRYPTION_KEY|DATABASE_URL|PRIVATE_KEY)/i.test(name)
+      && process.env[name]) {
+    throw new Error("Credencial em variável pública. Configure as chaves somente no backend.");
+  }
+}
+
 const backendOrigin = process.env.BACKEND_INTERNAL_URL || "http://127.0.0.1:8000";
 
 const nextConfig: NextConfig = {

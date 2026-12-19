@@ -169,6 +169,7 @@ export interface QuickSizingResponse {
   inverter_phase: string;
   inverter_mppt_count: number;
   inverter_max_dc_v?: number;
+  dc_voltage_limit_v?: number;
   inverter_mppt_range_v?: string;
   inverter_max_input_current_a?: number;
   inverter_inmetro_registry?: string;
@@ -814,6 +815,7 @@ export interface EngineeringCalculationSummary {
   max_modules_in_series: number;
   voc_max_corrected_v: number;
   inverter_max_dc_v: number;
+  dc_voltage_limit_v: number;
   voc_within_limit: boolean;
   dc_design_current_a: number;
 
@@ -900,6 +902,7 @@ export interface AuthSessionResponse {
 }
 
 export interface RegisterIntegradorInput {
+  marketing_email: boolean;
   nome_empresa: string;
   cnpj?: string;
   nome_usuario: string;

@@ -876,8 +876,9 @@ function ProjectDetailContent() {
                       <div className="flex items-start gap-2 text-xs text-red-800">
                         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
                         <span>
-                          <strong>Ação irreversível:</strong> removerá permanentemente os anexos e
-                          dados pessoais deste cliente, mantendo apenas os parâmetros técnicos.
+                          <strong>Ação irreversível.</strong> Esta ação substitui dados de identificação em
+                          todos os projetos deste cliente na empresa e solicita a exclusão dos anexos
+                          e fotos. Os parâmetros técnicos e as cópias já exportadas permanecem.
                         </span>
                       </div>
                       <div className="flex items-center gap-2">

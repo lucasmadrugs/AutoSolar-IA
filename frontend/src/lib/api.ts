@@ -141,14 +141,31 @@ export async function getAuthSession(): Promise<AuthSessionResponse> {
   return handleResponse<AuthSessionResponse>(res);
 }
 
+function declaration(confirmed: boolean, version: string) {
+  if (!confirmed) throw new Error("Confirme a declaração para continuar.");
+  return { "X-Declaracao": version };
+}
+
+export async function marketingPreference(enabled?: boolean): Promise<boolean> {
+  const res = await apiFetch("/api/v1/auth/marketing", enabled === undefined
+    ? { cache: "no-store" }
+    : {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ marketing_email: enabled }),
+      });
+  return (await handleResponse<{ marketing_email: boolean }>(res)).marketing_email;
+}
+
 export async function registerIntegrador(
+  confirmed: boolean,
   payload: RegisterIntegradorInput,
 ): Promise<AuthSessionResponse> {
   const res = await apiFetch(
     "/api/v1/auth/register",
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { ...declaration(confirmed, "privacidade-v1"), "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     },
     false,
@@ -248,6 +265,7 @@ export async function uploadProfileAsset(
 // ==================== EXTRAÇÃO & DIMENSIONAMENTO ====================
 
 export async function extractInvoice(
+  confirmed: boolean,
   file: File,
   modulePowerWp = 555,
 ): Promise<InvoiceExtractionResponse> {
@@ -256,16 +274,18 @@ export async function extractInvoice(
   form.append("module_power_wp", String(modulePowerWp));
   const res = await apiFetch("/api/v1/extraction/invoice", {
     method: "POST",
+    headers: declaration(confirmed, "dados-cliente-v1+leitura-automatica-v1"),
     body: form,
   });
   return handleResponse<InvoiceExtractionResponse>(res);
 }
 
-export async function uploadComplementaryAttachment(file: File): Promise<UploadedFileRef> {
+export async function uploadComplementaryAttachment(confirmed: boolean, file: File): Promise<UploadedFileRef> {
   const form = new FormData();
   form.append("file", file);
   const res = await apiFetch("/api/v1/extraction/attachment", {
     method: "POST",
+    headers: declaration(confirmed, "dados-cliente-v1"),
     body: form,
   });
   return handleResponse<UploadedFileRef>(res);
@@ -339,10 +359,10 @@ export async function getProject(projectId: string): Promise<Project> {
   return handleResponse<Project>(res);
 }
 
-export async function createProject(payload: ProjectCreateInput): Promise<Project> {
+export async function createProject(confirmed: boolean, payload: ProjectCreateInput): Promise<Project> {
   const res = await apiFetch("/api/v1/projects", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { ...declaration(confirmed, "dados-cliente-v1"), "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
   return handleResponse<Project>(res);
@@ -680,13 +700,14 @@ export async function downloadHomologationDocument(
 }
 
 export async function downloadHomologationZip(
+  confirmed: boolean,
   projectId: string,
   projectCode: string,
   payload?: HomologationConfigInput,
 ): Promise<{ filename: string; size: number }> {
   const res = await apiFetch(`/api/v1/projects/${projectId}/homologation/dossier/zip`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { ...declaration(confirmed, "revisao-tecnica-v1"), "Content-Type": "application/json" },
     body: payload ? JSON.stringify(payload) : "{}",
   });
   if (!res.ok) {
@@ -706,13 +727,14 @@ export async function downloadHomologationZip(
 }
 
 export async function downloadHomologationUnifiedPdf(
+  confirmed: boolean,
   projectId: string,
   projectCode: string,
   payload?: HomologationConfigInput,
 ): Promise<{ filename: string; size: number }> {
   const res = await apiFetch(`/api/v1/projects/${projectId}/homologation/dossier/unified-pdf`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { ...declaration(confirmed, "revisao-tecnica-v1"), "Content-Type": "application/json" },
     body: payload ? JSON.stringify(payload) : "{}",
   });
   if (!res.ok) {
@@ -1042,3 +1064,15 @@ export function getNormaArquivoUrl(docId: string, download = false): string {
   return `${API_BASE}/api/biblioteca/normas/arquivos/${encodeURIComponent(docId)}${download ? "?download=true" : ""}`;
 }
 
+
+export async function recoverPassword(data: { email: string } | { token: string; password: string }) {
+  const action = "email" in data ? "forgot-password" : "reset-password";
+  const res = await apiFetch(`/api/v1/auth/${action}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  }, false);
+  if (res.status === 422) throw new Error("Confira os dados informados.");
+  if (res.status >= 500) throw new Error("Recuperação indisponível no momento. Tente novamente mais tarde.");
+  return handleResponse<{ message: string }>(res);
+}

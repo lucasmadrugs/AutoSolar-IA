@@ -1,0 +1,190 @@
+"use client";
+
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight, Calculator, ChartNoAxesCombined, FileSignature, Files, ScanLine, Waypoints, X, ZoomIn, ZoomOut } from "lucide-react";
+
+import { Diagram } from "./Diagram";
+import { DataRows, Dossier, Invoice, Projection } from "./Examples";
+import { acesso, landingConfig } from "./landingConfig";
+import s from "./landing.module.css";
+import d from "./projectDemo.module.css";
+
+function DiagramSheet() {
+  const [zoomed, setZoomed] = useState(false);
+  const Icon = zoomed ? ZoomOut : ZoomIn;
+  return (
+    <div className={d.sheet}>
+      <div className={d.tools}>
+        <button type="button" aria-controls="prancha-demo" onClick={() => setZoomed(!zoomed)}>
+          <Icon aria-hidden />{zoomed ? "Ajustar à tela" : "Ampliar prancha"}
+        </button>
+        {zoomed && <span>Role para ver os detalhes</span>}
+      </div>
+      <div id="prancha-demo" role="region" aria-label="Prancha do projeto"
+        className={`${s.blueprint} ${zoomed ? d.zoomed : ""}`} tabIndex={zoomed ? 0 : undefined}>
+        <Diagram id="demo" />
+      </div>
+    </div>
+  );
+}
+
+const stages = [
+  {
+    label: "Fatura", Icon: ScanLine,
+    title: "Confira os dados da conta de energia",
+    text: "A IA extrai os dados do PDF ou da foto. Confira o consumo, a tarifa e a classe da unidade antes de dimensionar o sistema.",
+    visual: <Invoice />,
+  },
+  {
+    label: "Cálculo", Icon: Calculator,
+    title: "Revise os cálculos elétricos",
+    text: "O motor em Python calcula a corrente, os cabos e as proteções. O exemplo usa rede trifásica de 380 V e fator de potência unitário.",
+    visual: <DataRows rows={[
+      ["Potência do arranjo", "10,54 kWp"],
+      ["Inversor", "10,0 kW"],
+      ["Corrente CA", "15,19 A"],
+      ["Disjuntor", "40 A"],
+      ["Cabo CA", "10 mm²"],
+      ["Queda de tensão", "0,54%"],
+    ]} />,
+  },
+  {
+    label: "Proposta", Icon: ChartNoAxesCombined,
+    title: "Apresente o prazo de retorno",
+    text: "A proposta em PDF relaciona custos, geração e economia estimada. O prazo de retorno muda com a tarifa, o consumo e as regras de compensação da Lei 14.300.",
+    visual: <Projection />,
+  },
+  {
+    label: "ART", Icon: FileSignature,
+    title: "Prepare a ART para revisão",
+    text: "O espelho reúne os dados do projeto e do perfil técnico. O profissional habilitado confere as informações, emite o documento no conselho e assina.",
+    visual: <DataRows rows={[
+      ["Documento", "Espelho da ART"],
+      ["Projeto", "AS-2026-0001"],
+      ["Atividade", "Projeto elétrico"],
+      ["Potência instalada", "10,0 kW CA"],
+      ["Situação", "Em revisão"],
+    ]} />,
+  },
+  {
+    label: "Unifilar .DXF", Icon: Waypoints,
+    title: "Verifique a conexão com a rede",
+    text: "Siga o circuito do arranjo até a rede. Edite as camadas, a simbologia e o carimbo do .DXF no AutoCAD ou LibreCAD.",
+    visual: <DiagramSheet />,
+  },
+  {
+    label: "Memorial", Icon: Files,
+    title: "Reúna os arquivos para o protocolo",
+    text: "Confira o memorial e os anexos exigidos pela distribuidora. Exporte o dossiê em .ZIP e acompanhe a próxima etapa do cliente no CRM.",
+    visual: <Dossier />,
+  },
+];
+
+const OpenDemo = createContext<(step: number) => void>(() => {});
+
+export function DemoButton({ children, step = 0, className, label }: {
+  children: ReactNode; step?: number; className: string; label?: string;
+}) {
+  const open = useContext(OpenDemo);
+  return (
+    <button type="button" className={className} aria-label={label} aria-haspopup="dialog" onClick={() => open(step)}>
+      {children}
+    </button>
+  );
+}
+
+export function DemoPipeline() {
+  return (
+    <ol aria-label="Explorar as etapas do projeto" className={s.pipeline}>
+      {stages.map(({ label, Icon }, i) => (
+        <li key={label}>
+          <DemoButton className={s.stage} step={i} label={`Ver etapa de ${label}`}>
+            <Icon aria-hidden />{label}
+          </DemoButton>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function ProjectDemo({ children, hasSession }: { children: ReactNode; hasSession: boolean }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const nextButton = useRef<HTMLButtonElement>(null);
+  const [index, setIndex] = useState<number | null>(null);
+  const stage = index == null ? null : stages[index];
+
+  function goTo(i: number) {
+    body.current?.scrollTo(0, 0);
+    setIndex(i);
+  }
+
+  function open(i: number) {
+    goTo(i);
+    dialog.current?.showModal();
+  }
+
+  return (
+    <>
+      <OpenDemo.Provider value={open}>{children}</OpenDemo.Provider>
+      <dialog
+        ref={dialog}
+        className={d.dialog}
+        aria-labelledby="demo-title"
+        onClose={() => setIndex(null)}
+        onClick={e => {
+          if (e.target === e.currentTarget) dialog.current?.close();
+        }}
+      >
+        <div className={d.header}>
+          <div id="demo-title">Projeto <span>AS-2026-0001</span></div>
+          <span>Prévia ilustrativa</span>
+          <button type="button" aria-label="Fechar demonstração" onClick={() => dialog.current?.close()}>
+            <X aria-hidden />
+          </button>
+        </div>
+        {stage && index !== null && (
+          <>
+            <div ref={body} className={d.body}>
+              <nav className={d.nav} aria-label="Etapas da demonstração">
+                {stages.map(({ label, Icon }, i) => (
+                  <button type="button" key={label} aria-current={i === index ? "step" : undefined}
+                    onClick={() => goTo(i)}>
+                    <Icon aria-hidden />{label}
+                  </button>
+                ))}
+              </nav>
+              <div className={d.content}>
+                <span className={s.kicker}>Etapa {index + 1} de {stages.length}</span>
+                <h2 aria-live="polite" aria-atomic="true">{stage.title}</h2>
+                <p>{stage.text}</p>
+                <div key={stage.label} className={`${s.visual} ${d.visual}`}>{stage.visual}</div>
+              </div>
+            </div>
+            <div className={d.controls}>
+              <button type="button" disabled={index === 0} className={`${s.action} ${s.secondary}`}
+                onClick={() => {
+                  if (index === 1) nextButton.current?.focus({ preventScroll: true });
+                  goTo(index - 1);
+                }}>
+                <ArrowLeft aria-hidden /> Anterior
+              </button>
+              {index < stages.length - 1 ? (
+                <button ref={nextButton} type="button" className={`${s.action} ${s.primary}`} onClick={() => goTo(index + 1)}>
+                  Próxima etapa <ArrowRight aria-hidden />
+                </button>
+              ) : (
+                <a href={hasSession ? landingConfig.dashboard : acesso.href} className={`${s.action} ${s.primary}`}
+                  ref={node => {
+                    if (node && document.activeElement === document.body) node.focus({ preventScroll: true });
+                  }}>
+                  {hasSession ? "Acessar painel" : acesso.label} <ArrowRight aria-hidden />
+                </a>
+              )}
+            </div>
+          </>
+        )}
+      </dialog>
+    </>
+  );
+}

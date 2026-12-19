@@ -1,4 +1,4 @@
-// Prancha demonstrativa. As duas instâncias têm definições SVG independentes.
+// Prancha demonstrativa. As instâncias têm definições SVG independentes.
 export function Diagram({ id }: { id: string }) {
   return (
     <svg viewBox="0 0 720 324" fill="none" stroke="currentColor" strokeLinejoin="round"

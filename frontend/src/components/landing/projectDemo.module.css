@@ -1,0 +1,99 @@
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(960px, 94vw);
+  max-width: none;
+  max-height: 94dvh;
+  padding: 0;
+  background: var(--surface);
+  color: var(--ink);
+  border: 0;
+  border-radius: 12px;
+  overscroll-behavior: contain;
+}
+
+.dialog[open] { display: flex; flex-direction: column; }
+.dialog::backdrop { background: rgb(15 23 42 / .65); }
+:global(html):has(.dialog[open]) { overflow: hidden; }
+.header, .controls { display: flex; align-items: center; flex-shrink: 0; gap: 16px; }
+.header { padding: 10px 20px 10px 28px; border-bottom: 1px solid var(--border); font-weight: 650; }
+.header div span { font: 600 15px var(--mono); }
+.header > span { color: var(--ink-muted); font-size: 13px; font-weight: 450; }
+.header button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  margin-left: auto;
+}
+.header button:hover { background: var(--surface-subtle); }
+.body { display: grid; grid-template-columns: 192px 1fr; overflow-y: auto; }
+.nav { display: flex; flex-direction: column; background: var(--surface-subtle); border-right: 1px solid var(--border); padding-block: 24px; }
+.nav button {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-left: 24px;
+  border-left: 3px solid transparent;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--ink-muted);
+}
+.nav button:hover { background: var(--border); }
+.nav button[aria-current] { background: var(--surface); border-color: var(--amber-500); color: var(--ink); font-weight: 700; }
+.dialog .nav button:focus-visible { outline-offset: -4px; }
+.nav svg { width: 19px; }
+.content { min-width: 0; padding: 32px; display: flex; flex-direction: column; min-height: 566px; }
+.content > span { justify-content: flex-start; font-size: 12px; }
+.dialog .content h2 { margin-block: 12px; font-size: clamp(24px, 2.2vw, 32px); }
+.content p { font-size: 15px; }
+.content .visual { grid-template-columns: minmax(0, 1fr); margin-top: 20px; }
+.sheet { min-width: 0; }
+.tools, .tools button { display: flex; align-items: center; gap: 8px; }
+.tools { justify-content: space-between; font-size: 12px; color: var(--ink-muted); }
+.tools button { min-height: 44px; font-weight: 600; font-size: 14px; color: var(--ink); }
+.tools button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.tools svg { width: 18px; }
+.sheet > div[role="region"] { overflow: auto; max-height: 318px; max-width: none; }
+.sheet > div[role="region"]:focus-visible { outline: 3px solid var(--amber-600); outline-offset: 2px; }
+.sheet .zoomed svg { width: max(860px, 175%); max-width: none; }
+
+.content .visual > * { max-width: 100%; }
+.content .visual > svg, .content .visual > dl { max-width: 540px; }
+.content .visual > dl { font-size: 16px; }
+.controls { border-top: 1px solid var(--border); justify-content: space-between; padding: 16px 28px; }
+.controls > :disabled { color: var(--ink-muted); opacity: .55; cursor: default; }
+.controls > * { min-height: 46px; }
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open], .visual { animation: reveal 180ms ease-out; }
+}
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(4px); }
+}
+@media (max-width: 760px) {
+  .dialog { width: min(96vw, 560px); max-height: 95dvh; }
+  .header { gap: 8px; padding: 8px 12px 8px 18px; font-size: 14px; }
+  .header div span { font-size: 13px; }
+  .header > span { font-size: 11px; }
+  .body { display: block; }
+  .nav { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; border: 0; }
+  .nav button { border: 0; border-bottom: 2px solid transparent; justify-content: center; padding: 0; gap: 6px; font-size: 12px; min-height: 44px; }
+  .nav svg { width: 15px; }
+  .content { padding: 24px 18px; min-height: 500px; }
+  .content p { font-size: 14px; }
+  .sheet > div[role="region"] { max-height: 240px; }
+  .tools { font-size: 11px; }
+  .content .visual { margin-top: 12px; }
+  .visual dl > div { padding-block: 9px; }
+  .content .visual > dl { font-size: 13px; }
+  .controls { padding: 12px; gap: 8px; }
+  .controls > * { padding: 10px 12px; gap: 6px; font-size: 13px; white-space: normal; }
+  .controls svg { width: 16px; }
+}
+@media (max-width: 370px) {
+  .header div span { display: block; }
+  .nav svg, .controls svg { display: none; }
+}

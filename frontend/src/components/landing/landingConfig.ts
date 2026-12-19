@@ -6,11 +6,16 @@ export const landingConfig = {
   dashboard: "/dashboard",
   cadastro: "/cadastro",
   cta: "Começar agora",
+  ofertaInicial: "Seu primeiro projeto é grátis.",
   demonstracao: "",
   whatsapp: "",
   email: "",
+  // Identifique o controlador e valide o canal de direitos antes da publicação.
+  razaoSocial: "",
+  emailPrivacidade: "",
+  encarregado: "",
   cnpj: "",
-  termos: "",
+  termos: "/termos-de-uso",
   privacidade: "/politica-de-dados",
   descricao: "Engenharia fotovoltaica de precisão para integradoras e responsáveis técnicos no Brasil.",
   // Use o preço completo com moeda e periodicidade. Publique só depoimentos autorizados.

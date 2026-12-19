@@ -1,12 +1,11 @@
-import { ArrowRight, ChevronDown, FileCheck2, HardHat, Laptop, Layers, LockKeyhole, SolarPanel, TrendingUp, UserRound } from "lucide-react";
+import { ArrowRight, FileCheck2, HardHat, Laptop, Layers, LockKeyhole, SolarPanel, TrendingUp, UserRound } from "lucide-react";
 
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
 import { acesso, contato, landingConfig, navegacao } from "./landingConfig";
 import { distribuidoras } from "./distribuidoras";
+import { UtilitySearch } from "./UtilitySearch";
 import { StartButton } from "./Hero";
 import s from "./landing.module.css";
-
-const groups = ["CPFL", "Cemig", "Copel", "Celesc", "Energisa", "Neoenergia", "Enel", "Light", "EDP", "Equatorial"];
 
 export function Coverage() {
   return (
@@ -15,22 +14,16 @@ export function Coverage() {
         <div className={s.coverage}>
           <div>
             <h2><span>{distribuidoras.length}</span> concessionárias mapeadas</h2>
-            <p>Consulte as normas e os modelos de cada distribuidora para conferir o projeto antes do protocolo.</p>
-            <ul className={s.groups}>
-              {groups.map(group => <li key={group}>{group}</li>)}
-            </ul>
+            <p>Busque por nome, UF ou código da norma. Confira a norma vigente antes de protocolar.</p>
+            <UtilitySearch />
           </div>
           <div className={s.governance}>
             <h3>Segurança e governança técnica</h3>
-            <p><LockKeyhole aria-hidden /><span>Os arquivos são privados. A arquitetura multi-tenant isola os dados de cada integradora com RLS por empresa e <code>tenant_id</code> no CRM.</span></p>
+            <p><LockKeyhole aria-hidden /><span>Os arquivos ficam em armazenamento privado. As políticas de segurança por linha (RLS) isolam cada integradora por <code>tenant_id</code> no CRM.</span></p>
             <p><Layers aria-hidden />A estrutura dos documentos considera a Lei 14.300/2022 e a REN ANEEL 1.000/2021.</p>
             <p><FileCheck2 aria-hidden />A revisão, a emissão e a assinatura final cabem ao responsável técnico. A aprovação depende da distribuidora.</p>
           </div>
         </div>
-        <details className={s.directory}>
-          <summary>Ver lista de concessionárias <ChevronDown aria-hidden /></summary>
-          <ul>{distribuidoras.map(name => <li key={name}>{name}</li>)}</ul>
-        </details>
       </div>
     </section>
   );
@@ -92,7 +85,7 @@ export function Access() {
             <Laptop aria-hidden />
             <div>
               <h3>Quero conhecer a plataforma</h3>
-              <p>{contato ? "Converse com a equipe AutoSolar IA." : "Cadastre sua integradora para começar."}</p>
+              <p>{landingConfig.ofertaInicial || (contato ? "Converse com a equipe AutoSolar IA." : "Cadastre sua integradora para começar.")}</p>
             </div>
             <a className={`${s.action} ${s.primary}`} href={acesso.href}>
               {acesso.label}<ArrowRight aria-hidden />
@@ -117,16 +110,18 @@ export function Closing({ hasSession }: { hasSession: boolean }) {
         <h2>Transforme sua engenharia em vantagem comercial.</h2>
         <div className={s.actions}>
           <StartButton hasSession={hasSession} />
-          <a className={`${s.action} ${s.secondary}`} href={landingConfig.login}>
-            Entrar na plataforma
-          </a>
+          {!hasSession && (
+            <a className={`${s.action} ${s.secondary}`} href={landingConfig.login}>
+              Entrar na plataforma
+            </a>
+          )}
         </div>
       </div>
     </section>
   );
 }
 
-export function Footer() {
+export function Footer({ hasSession }: { hasSession: boolean }) {
   return (
     <footer className={s.dark}>
       <div className={`${s.container} ${s.footer}`}>
@@ -143,8 +138,14 @@ export function Footer() {
         </nav>
         <nav aria-label="Acesso">
           <strong>Acesso</strong>
-          <a href={landingConfig.login}>Entrar</a>
-          <a href="#acesso">{landingConfig.cta}</a>
+          {hasSession ? (
+            <a href={landingConfig.dashboard}>Acessar painel</a>
+          ) : (
+            <>
+              <a href={landingConfig.login}>Entrar</a>
+              <a href="#acesso">{landingConfig.cta}</a>
+            </>
+          )}
           <a href="#como-funciona">Como funciona</a>
         </nav>
         <nav aria-label="Institucional">

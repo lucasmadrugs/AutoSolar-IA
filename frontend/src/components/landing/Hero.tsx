@@ -2,6 +2,7 @@ import { ArrowRight, Check, CirclePlay } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { acesso, landingConfig } from "./landingConfig";
+import { DemoButton, ProjectDemo } from "./ProjectDemo";
 import { ProjectPreview } from "./ProjectPreview";
 import s from "./landing.module.css";
 
@@ -18,27 +19,32 @@ export function StartButton({ hasSession }: { hasSession: boolean }) {
 export function Hero({ hasSession }: { hasSession: boolean }) {
   return (
     <section className={s.hero} aria-labelledby="titulo">
-      <div className={`${s.container} ${s.heroGrid}`}>
-        <div>
-          <p className={s.kicker}>Engenharia fotovoltaica</p>
-          <h1 id="titulo">Da fatura ao dossiê de homologação <span>em minutos<span>.</span></span></h1>
-          <p className={s.lead}>
-            Leia a fatura com IA, dimensione o sistema com cálculos determinísticos e gere proposta com payback, ART, unifilar .DXF e memorial em um só fluxo.
-          </p>
-          <div className={s.actions}>
-            <StartButton hasSession={hasSession} />
-            <a href="#como-funciona" className={`${s.action} ${s.secondary}`}>
-              <CirclePlay aria-hidden /> Ver como funciona
-            </a>
+      <ProjectDemo hasSession={hasSession}>
+        <div className={`${s.container} ${s.heroGrid}`}>
+          <div>
+            <p className={s.kicker}>Engenharia solar para integradoras</p>
+            <h1 id="titulo">Da fatura ao dossiê de homologação <span>em minutos<span>.</span></span></h1>
+            <p className={s.lead}>
+              Gere o diagrama unifilar em .DXF e economize tempo no CAD. A IA lê a fatura, o motor em Python dimensiona o sistema e você revisa a proposta com payback, a ART e o memorial.
+            </p>
+            {!hasSession && landingConfig.ofertaInicial && (
+              <strong className={s.offer}>{landingConfig.ofertaInicial}</strong>
+            )}
+            <div className={s.actions}>
+              <StartButton hasSession={hasSession} />
+              <DemoButton className={`${s.action} ${s.secondary}`}>
+                <CirclePlay aria-hidden /> Ver demonstração
+              </DemoButton>
+            </div>
+            <ul className={s.proof}>
+              <li><Check aria-hidden />AutoCAD .DXF</li>
+              <li><Check aria-hidden />Lei 14.300<span>e REN 1.000</span></li>
+              <li><Check aria-hidden />66 concessionárias</li>
+            </ul>
           </div>
-          <ul className={s.proof}>
-            <li><Check aria-hidden />AutoCAD .DXF</li>
-            <li><Check aria-hidden />Lei 14.300<span>e REN 1.000</span></li>
-            <li><Check aria-hidden />66 concessionárias</li>
-          </ul>
+          <ProjectPreview />
         </div>
-        <ProjectPreview />
-      </div>
+      </ProjectDemo>
     </section>
   );
 }
@@ -74,7 +80,7 @@ const pillars = [
   },
   {
     title: "RLS",
-    text: "Dados de cada integradora isolados por empresa",
+    text: "Dados de clientes isolados por integradora",
     drawing: <>
       <path d="M24 3q6 5 18 7v12q0 14-18 23Q6 36 6 22V10q12-2 18-7Z" />
       <g stroke="var(--amber-600)">

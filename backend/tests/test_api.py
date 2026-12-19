@@ -56,6 +56,7 @@ def test_full_stage1_api_flow(tmp_path: Path):
 
             reg = client.post(
                 "/api/v1/auth/register",
+                headers={"X-Declaracao": "privacidade-v1"},
                 json={
                     "nome_empresa": "SolBrasil Engenharia Fotovoltaica Ltda",
                     "cnpj": "41.829.310/0001-52",
@@ -105,6 +106,7 @@ def test_full_stage1_api_flow(tmp_path: Path):
             sample_pdf, sample_name = generate_sample_invoice_pdf("cpfl_residencial")
             ext_res = client.post(
                 "/api/v1/extraction/invoice",
+                headers={"X-Declaracao": "dados-cliente-v1+leitura-automatica-v1"},
                 files={"file": (sample_name, sample_pdf, "application/pdf")},
                 data={"module_power_wp": "555"},
             )
@@ -121,6 +123,7 @@ def test_full_stage1_api_flow(tmp_path: Path):
             # 4. Criação de projeto com a fatura extraída
             create_res = client.post(
                 "/api/v1/projects",
+                headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
                     "client_name": ext_body["extracted"]["client_name"],
                     "client_document": ext_body["extracted"]["client_document"],
@@ -185,6 +188,7 @@ def test_image_ocr_and_fallback_extraction(tmp_path: Path):
         with TestClient(app) as client:
             reg = client.post(
                 "/api/v1/auth/register",
+                headers={"X-Declaracao": "privacidade-v1"},
                 json={
                     "nome_empresa": "OCR Solar Ltda",
                     "nome_usuario": "Eng. Teste",
@@ -200,6 +204,7 @@ def test_image_ocr_and_fallback_extraction(tmp_path: Path):
             blank.save(blank_buf, format="PNG")
             fb_res = client.post(
                 "/api/v1/extraction/invoice",
+                headers={"X-Declaracao": "dados-cliente-v1+leitura-automatica-v1"},
                 files={"file": ("fatura_ilegivel.png", blank_buf.getvalue(), "image/png")},
             )
             assert fb_res.status_code == 200
@@ -222,6 +227,7 @@ def test_image_ocr_and_fallback_extraction(tmp_path: Path):
 
             ocr_res = client.post(
                 "/api/v1/extraction/invoice",
+                headers={"X-Declaracao": "dados-cliente-v1+leitura-automatica-v1"},
                 files={"file": ("fatura_enel.png", ocr_buf.getvalue(), "image/png")},
             )
             assert ocr_res.status_code == 200

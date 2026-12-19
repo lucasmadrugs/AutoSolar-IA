@@ -1,4 +1,5 @@
-import { Cable, Check, CircuitBoard, FolderClosed, SquareActivity, Zap } from "lucide-react";
+import { Cable, CircuitBoard, Expand, FolderClosed, SquareActivity, Zap } from "lucide-react";
+import { DemoButton, DemoPipeline } from "./ProjectDemo";
 import { Diagram } from "./Diagram";
 import s from "./landing.module.css";
 
@@ -8,7 +9,6 @@ const metrics = [
   { Icon: CircuitBoard, label: "Disjuntor", value: "40 A" },
   { Icon: Cable, label: "Cabo CA", value: "10 mm²" },
 ];
-const steps = ["Fatura", "Cálculo", "Proposta", "ART", "Unifilar .DXF", "Memorial"];
 
 export function ProjectPreview() {
   return (
@@ -27,10 +27,13 @@ export function ProjectPreview() {
           </div>
         ))}
       </dl>
-      <div className={s.blueprint}><Diagram id="projeto" /></div>
-      <ol aria-label="Etapas concluídas" className={s.pipeline}>
-        {steps.map(step => <li key={step}><Check aria-hidden />{step}</li>)}
-      </ol>
+      <div className={s.blueprint}>
+        <Diagram id="projeto" />
+        <DemoButton className={s.expand} label="Ver diagrama unifilar" step={4}>
+          <span><Expand aria-hidden /></span>
+        </DemoButton>
+      </div>
+      <DemoPipeline />
     </figure>
   );
 }

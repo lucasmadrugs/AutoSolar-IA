@@ -111,6 +111,7 @@ export default function NewProjectWizardPage() {
   const { user } = useAuth();
 
   // Navegação limpa em 2 etapas: 1) Dados do Cliente e Fatura | 2) Equipamentos (+ Resumo do Sistema)
+  const [declared, setDeclared] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
   const [showDetailedMonths, setShowDetailedMonths] = useState(false);
   const [showOptionalClient, setShowOptionalClient] = useState(false);
@@ -306,7 +307,7 @@ export default function NewProjectWizardPage() {
     setExtractionError(null);
     setFormError(null);
     try {
-      const result = await extractInvoice(file, modulePowerWp);
+      const result = await extractInvoice(declared, file, modulePowerWp);
       setExtractionResult(result);
       setInvoiceAttachment(result.attachment);
 
@@ -355,7 +356,7 @@ export default function NewProjectWizardPage() {
     try {
       const uploaded: UploadedFileRef[] = [];
       for (const file of files) {
-        const ref = await uploadComplementaryAttachment(file);
+        const ref = await uploadComplementaryAttachment(declared, file);
         uploaded.push(ref);
       }
       setComplementaryAttachments((prev) => [...prev, ...uploaded]);
@@ -418,7 +419,7 @@ export default function NewProjectWizardPage() {
         ...complementaryAttachments,
       ];
 
-      const created = await createProject({
+      const created = await createProject(declared, {
         client_name: clientName.trim(),
         client_document: clientDocument.trim(),
         client_phone: clientPhone.trim(),
@@ -453,7 +454,7 @@ export default function NewProjectWizardPage() {
     }
   }
 
-  const canSave = clientName.trim().length >= 2 && installationAddress.trim().length >= 5;
+  const canSave = declared && clientName.trim().length >= 2 && installationAddress.trim().length >= 5;
   const remainingQuickSamples = Math.max(0, QUICK_SAMPLE_MAX_USES - platformUses);
   const showQuickSample = usageLoaded && remainingQuickSamples > 0;
 
@@ -484,6 +485,7 @@ export default function NewProjectWizardPage() {
                 key={item.id}
                 id={`btn-step-${item.id}`}
                 type="button"
+                disabled={item.id === 2 && !declared}
                 onClick={() => {
                   setFormError(null);
                   setStep(item.id);
@@ -745,8 +747,8 @@ export default function NewProjectWizardPage() {
                   <div>
                     <CardTitle className="text-base">Fatura e Consumo</CardTitle>
                     <CardDescription className="text-xs">
-                      Envie a conta de luz (opcional) para preenchimento automático e confirme o
-                      consumo mensal.
+                      Preencha o consumo manualmente ou confirme a declaração para enviar a fatura.
+                      A declaração também é necessária para salvar o projeto.
                     </CardDescription>
                   </div>
                 </div>
@@ -757,7 +759,12 @@ export default function NewProjectWizardPage() {
             </CardHeader>
 
             <CardContent className="space-y-5">
-              <InvoiceDropzone
+              <label className="flex min-h-11 items-start gap-3 text-sm leading-6 text-slate-800">
+                <input type="checkbox" checked={declared} onChange={e => setDeclared(e.target.checked)}
+                  className="mt-1 size-4 shrink-0 accent-slate-900" />
+                Declaro que tenho base legal para usar e compartilhar os dados deste cliente neste projeto.
+              </label>
+              {declared && <InvoiceDropzone
                 extracting={extracting}
                 extractionResult={extractionResult}
                 extractionError={extractionError}
@@ -770,7 +777,7 @@ export default function NewProjectWizardPage() {
                 onSampleInvoice={handleSampleInvoice}
                 onComplementaryFiles={handleComplementaryFiles}
                 onRemoveComplementary={handleRemoveComplementary}
-              />
+              />}
 
               <Separator />
 
@@ -829,6 +836,7 @@ export default function NewProjectWizardPage() {
           <div className="flex justify-end">
             <Button
               id="btn-next-to-equipments"
+              disabled={!declared}
               type="button"
               size="lg"
               onClick={() => {

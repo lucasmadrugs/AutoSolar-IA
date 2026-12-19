@@ -6,7 +6,6 @@ backend/**/__pycache__/
 backend/*.db
 backend/*.sqlite3
 backend/.pytest_cache/
-backend/.env
 backend/uploads/
 backend/private_storage/
 
@@ -14,7 +13,6 @@ backend/private_storage/
 frontend/node_modules/
 frontend/.next/
 frontend/out/
-frontend/.env.local
 frontend/tsconfig.tsbuildinfo
 
 # Normas brutas baixadas localmente (binários fora do Git)
@@ -23,3 +21,9 @@ storage/normas_brutas/
 # OS / Editor
 .DS_Store
 *.log
+
+# Credenciais locais e de produção
+.env
+.env.*
+*.env
+!.env.example

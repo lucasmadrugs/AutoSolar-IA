@@ -25,6 +25,11 @@ echo "[AutoSolar IA] Subindo Backend FastAPI em http://127.0.0.1:8000 ..."
 ) &
 BACKEND_PID=$!
 
+# O FastAPI já recebeu as credenciais. Não as repasse ao Next.js nem ao healthcheck.
+unset DATABASE_URL JWT_SECRET_KEY SUPABASE_JWT_SECRET LGPD_ENCRYPTION_KEY
+unset SUPABASE_SERVICE_ROLE_KEY S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY
+unset OPENAI_API_KEY GEMINI_API_KEY RESEND_API_KEY AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+
 # Aguarda o backend ficar saudável antes de expor o frontend
 for i in $(seq 1 40); do
   if curl -fsS http://127.0.0.1:8000/health >/dev/null 2>&1; then

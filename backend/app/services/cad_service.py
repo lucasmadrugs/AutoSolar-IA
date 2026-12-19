@@ -29,6 +29,7 @@ from app.services.concessionarias_rules import (
     get_utility_diagram_models,
 )
 from app.services.pdf_service import _fmt_num
+from app.services.solar_engine import corrected_module_voc, plan_dc_strings
 
 # Definição oficial dos 7 layers CAD exigidos
 CAD_LAYERS: list[tuple[str, int, tuple[int, int, int], int, str, str]] = [
@@ -106,22 +107,13 @@ def _compute_strings(project: Project) -> list[UnifilarStringDetail]:
         return details
 
     beta_voc = float(sizing.get("module_beta_voc") or -0.25)
-    min_temp = float(sizing.get("min_ambient_temp_c") or 5.0)
-    voc_cold = voc_mod * (1.0 + (beta_voc / 100.0) * (min_temp - 25.0))
-    max_per_string = max(1, math.floor(max_dc_v / max(voc_cold, 1.0)))
-
-    strings_count = max(1, math.ceil(total_modules / max_per_string))
-    if strings_count < mppt_count and total_modules >= mppt_count * 3:
-        strings_count = mppt_count
-
-    base = total_modules // strings_count
-    rem = total_modules % strings_count
-    needs_fuse = strings_count > mppt_count
+    min_temp = float(sizing.get("min_ambient_temp_c", 5.0))
+    voc_cold = corrected_module_voc(voc_mod, beta_voc, min_temp)
+    plan = plan_dc_strings(total_modules, mppt_count, max_dc_v, voc_cold)
+    needs_fuse = len(plan) > mppt_count
 
     details = []
-    for idx in range(strings_count):
-        mods = base + (1 if idx < rem else 0)
-        mppt = (idx % mppt_count) + 1
+    for idx, (mods, mppt) in enumerate(plan):
         details.append(
             UnifilarStringDetail(
                 string_index=idx + 1,

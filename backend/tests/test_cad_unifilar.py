@@ -53,6 +53,7 @@ def test_cad_unifilar_modes_layers_utilities_and_dxf_validity(tmp_path: Path):
             assert (
                 client.post(
                     "/api/v1/auth/register",
+                    headers={"X-Declaracao": "privacidade-v1"},
                     json={
                         "nome_empresa": "SolBrasil Engenharia Fotovoltaica Ltda",
                         "cnpj": "41.829.310/0001-52",
@@ -80,11 +81,13 @@ def test_cad_unifilar_modes_layers_utilities_and_dxf_validity(tmp_path: Path):
             sample_pdf, sample_name = generate_sample_invoice_pdf("cpfl_residencial")
             ext = client.post(
                 "/api/v1/extraction/invoice",
+                headers={"X-Declaracao": "dados-cliente-v1+leitura-automatica-v1"},
                 files={"file": (sample_name, sample_pdf, "application/pdf")},
             ).json()
 
             project = client.post(
                 "/api/v1/projects",
+                headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
                     "client_name": ext["extracted"]["client_name"],
                     "client_document": ext["extracted"]["client_document"],
@@ -151,7 +154,7 @@ def test_cad_unifilar_modes_layers_utilities_and_dxf_validity(tmp_path: Path):
             assert "ENEL" in enel_texts.upper()
             assert "SECC. VISÍVEL CA" in enel_texts
 
-            # 3. Modo Completo — Cemig (verifica ND 5.30 + DPG)
+            # 3. Modo Completo — Cemig (verifica ND-5.30 + DPG)
             dxf_cemig = client.post(
                 f"/api/v1/projects/{pid}/cad/unifilar/dxf",
                 json={"mode": "complete", "sheet_format": "A4", "utility_override": "Cemig"},
@@ -159,7 +162,7 @@ def test_cad_unifilar_modes_layers_utilities_and_dxf_validity(tmp_path: Path):
             assert dxf_cemig.status_code == 200
             doc_cemig = ezdxf.read(io.StringIO(dxf_cemig.content.decode("utf-8")))
             cemig_texts = "\n".join(e.dxf.text for e in doc_cemig.modelspace().query("TEXT"))
-            assert "ND 5.30" in cemig_texts
+            assert "NORMA: ND-5.30  |  PROJETO:" in cemig_texts
             assert "DPG" in cemig_texts
     finally:
         app.dependency_overrides.clear()

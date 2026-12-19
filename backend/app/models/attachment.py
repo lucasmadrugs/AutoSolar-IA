@@ -7,6 +7,7 @@ from sqlalchemy import DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+from app.core.security_crypto import EncryptedText
 
 
 def _utcnow() -> datetime:
@@ -27,7 +28,7 @@ class ProjectAttachment(Base):
     )
 
     category: Mapped[str] = mapped_column(String(32), nullable=False, default="invoice")
-    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    original_filename: Mapped[str] = mapped_column(EncryptedText(), nullable=False)
     stored_filename: Mapped[str] = mapped_column(String(255), nullable=False)
     content_type: Mapped[str] = mapped_column(String(120), nullable=False, default="application/octet-stream")
     file_size: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

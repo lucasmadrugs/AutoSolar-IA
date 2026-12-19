@@ -65,6 +65,7 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
         with TestClient(app) as client:
             reg_res = client.post(
                 "/api/v1/auth/register",
+                headers={"X-Declaracao": "privacidade-v1"},
                 json={
                     "nome_empresa": "SolBrasil Engenharia Fotovoltaica Ltda",
                     "cnpj": "41.829.310/0001-52",
@@ -129,11 +130,13 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
             # 3. Cria projeto a partir de fatura CPFL (Bifásico, 5,55 kWp / Inversor 5,0 kW)
             ext = client.post(
                 "/api/v1/extraction/invoice",
+                headers={"X-Declaracao": "dados-cliente-v1+leitura-automatica-v1"},
                 files={"file": ("fatura_cpfl.pdf", sample_pdf, "application/pdf")},
             ).json()
 
             project = client.post(
                 "/api/v1/projects",
+                headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
                     "client_name": ext["extracted"]["client_name"],
                     "client_document": ext["extracted"]["client_document"],
@@ -259,7 +262,7 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
                     assert len(pages) >= 1
 
             # 10. Valida Dossiê Completo (.ZIP) com todos os 8 arquivos padronizados
-            zip_res = client.post(f"/api/v1/projects/{pid}/homologation/dossier/zip")
+            zip_res = client.post(f"/api/v1/projects/{pid}/homologation/dossier/zip", headers={"X-Declaracao": "revisao-tecnica-v1"})
             assert zip_res.status_code == 200
             assert zip_res.headers["content-type"] == "application/zip"
             with zipfile.ZipFile(io.BytesIO(zip_res.content), "r") as zf:
@@ -280,7 +283,7 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
                         zip_pdf_pages += len(r.pages)
 
             # 11. Valida Dossiê Unificado (PDF Único) com capa + índice paginado exato
-            unified_res = client.post(f"/api/v1/projects/{pid}/homologation/dossier/unified-pdf")
+            unified_res = client.post(f"/api/v1/projects/{pid}/homologation/dossier/unified-pdf", headers={"X-Declaracao": "revisao-tecnica-v1"})
             assert unified_res.status_code == 200
             assert unified_res.headers["content-type"] == "application/pdf"
             unified_reader = PdfReader(io.BytesIO(unified_res.content))
@@ -331,6 +334,7 @@ def test_unified_dossier_with_nullable_client_document_and_minimal_profile(tmp_p
         with TestClient(app) as client:
             reg = client.post(
                 "/api/v1/auth/register",
+                headers={"X-Declaracao": "privacidade-v1"},
                 json={
                     "nome_empresa": "Solar Minimalista Teste",
                     "cnpj": "22.333.444/0001-55",
@@ -343,6 +347,7 @@ def test_unified_dossier_with_nullable_client_document_and_minimal_profile(tmp_p
 
             create_res = client.post(
                 "/api/v1/projects",
+                headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
                     "client_name": "Cliente Sem Documento",
                     "client_document": "",
@@ -369,7 +374,7 @@ def test_unified_dossier_with_nullable_client_document_and_minimal_profile(tmp_p
             finally:
                 db.close()
 
-            unified_res = client.post(f"/api/v1/projects/{pid}/homologation/dossier/unified-pdf", json={})
+            unified_res = client.post(f"/api/v1/projects/{pid}/homologation/dossier/unified-pdf", headers={"X-Declaracao": "revisao-tecnica-v1"}, json={})
             assert unified_res.status_code == 200, unified_res.text
             assert unified_res.content.startswith(b"%PDF-")
             reader = PdfReader(io.BytesIO(unified_res.content))

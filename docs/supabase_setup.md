@@ -54,3 +54,26 @@ backend/.venv/bin/python scripts/conectar_supabase.py
 # 3. Sincronizar apenas banco PostgreSQL/RLS (sem enviar binários ao Storage)
 backend/.venv/bin/python scripts/conectar_supabase.py --pular-upload-storage
 ```
+
+## Isolamento por integradora no PostgreSQL
+
+O FastAPI aplica [rls_autosolar.sql](../backend/migrations/sql/rls_autosolar.sql) na
+mesma transação em que inicializa as tabelas. O script de conexão também executa
+essa migração depois das anteriores. A configuração exige o esquema `public` e
+uma conexão de serviço proprietária das tabelas, com permissão para criar o papel
+`autosolar_tenant` ou com esse papel já concedido diretamente. O papel deve ser
+`NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE`. Se a instalação falhar,
+a API interrompe a inicialização. Reserve uma janela para a primeira atualização
+pois a criação das políticas exige bloqueios nas tabelas.
+
+A autenticação, a recuperação de senha e a carga inicial usam a conexão de serviço.
+Nas operações da integradora, a API assume `autosolar_tenant` e define a empresa
+validada no servidor por transação. O contexto é reaplicado após commit ou rollback.
+O frontend acessa o FastAPI. Os papéis `anon` e `authenticated` não recebem acesso
+direto a essas tabelas. As normas globais permanecem compartilhadas e podem ser
+gerenciadas pelos administradores, conforme a regra da biblioteca.
+
+Para testar em PostgreSQL descartável, defina `AUTOSOLAR_TEST_POSTGRES_URL` e execute
+`python -m pytest -q tests/test_postgres_rls.py` em `backend`. O teste cria empresas e
+projetos fictícios e usa uma única conexão no pool. SQLite continua usando os filtros
+da API e não oferece RLS nativo.

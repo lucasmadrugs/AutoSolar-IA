@@ -31,7 +31,7 @@ def client(tmp_path, monkeypatch):
 
 
 def register(client, name):
-    res = client.post("/api/v1/auth/register", json={
+    res = client.post("/api/v1/auth/register", headers={"X-Declaracao": "privacidade-v1"}, json={
         "nome_empresa": f"Solar {name}", "nome_usuario": f"Engenheiro {name}",
         "email": f"crm-{name}@example.com", "password": "Solar@2026",
     })
@@ -40,7 +40,7 @@ def register(client, name):
 
 
 def create_project(client, name="Cliente Solar"):
-    res = client.post("/api/v1/projects", json={
+    res = client.post("/api/v1/projects", headers={"X-Declaracao": "dados-cliente-v1"}, json={
         "client_name": name,
         "installation_address": "Rua do Sol, 10",
         "utility_company": "CPFL",

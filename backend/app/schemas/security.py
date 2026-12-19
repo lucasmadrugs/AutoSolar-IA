@@ -3,10 +3,15 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import StrictBool, BaseModel, ConfigDict, Field
+
+
+class MarketingPreference(BaseModel):
+    marketing_email: StrictBool
 
 
 class RegisterIntegradorRequest(BaseModel):
+    marketing_email: StrictBool = False
     nome_empresa: str = Field(..., min_length=2, max_length=200)
     cnpj: str = Field(default="", max_length=24)
     nome_usuario: str = Field(..., min_length=2, max_length=200)

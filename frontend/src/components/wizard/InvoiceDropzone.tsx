@@ -61,6 +61,14 @@ export function InvoiceDropzone({
 
   return (
     <div className="space-y-4">
+      <p className="text-sm leading-6 text-slate-600">
+        Ao enviar a fatura, você inicia a leitura automática. Se a IA estiver ativa, até 5.000 caracteres, incluindo possíveis
+        dados pessoais, poderão ser enviados à OpenAI. Para preencher sem IA, pule o envio e informe o consumo abaixo.{" "}
+        <a className="font-semibold underline" href="/politica-de-dados" target="_blank" rel="noopener noreferrer">
+          Consulte a política de privacidade
+        </a>.
+      </p>
+
       {/* Zona principal Drag-and-Drop da Fatura */}
       <div
         onDragOver={(e) => {

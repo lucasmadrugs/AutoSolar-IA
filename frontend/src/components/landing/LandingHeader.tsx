@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, LogIn, Menu, X } from "lucide-react";
 
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
@@ -11,6 +11,33 @@ import s from "./landing.module.css";
 export function LandingHeader({ hasSession }: { hasSession: boolean }) {
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
+  const [current, setCurrent] = useState("");
+
+  useEffect(() => {
+    // Uma faixa estreita no início da área de leitura identifica a seção atual.
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const href = "#" + entry.target.id;
+        if (entry.isIntersecting) setCurrent(href);
+        else setCurrent(previous => previous === href ? "" : previous);
+      }
+    }, { rootMargin: "-25% 0px -74% 0px" });
+
+    for (const [, href] of navegacao) {
+      const section = document.querySelector(href);
+      if (section) observer.observe(section);
+    }
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const desktop = window.matchMedia("(min-width: 1041px)");
+    const close = () => setOpen(false);
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, [open]);
+
   const accountLink = (
     <Button asChild variant="outline" className={`${s.action} ${hasSession ? s.primary : s.secondary}`}>
       <a href={hasSession ? landingConfig.dashboard : landingConfig.login}>
@@ -19,7 +46,9 @@ export function LandingHeader({ hasSession }: { hasSession: boolean }) {
     </Button>
   );
   const links = navegacao.map(([text, href]) => (
-    <a key={href} href={href} onClick={() => setOpen(false)}>{text}</a>
+    <a key={href} href={href} aria-current={current === href ? "location" : undefined} onClick={() => setOpen(false)}>
+      {text}
+    </a>
   ));
 
   return (
@@ -60,6 +89,18 @@ export function LandingHeader({ hasSession }: { hasSession: boolean }) {
           </button>
         </div>
       </div>
+      {open && (
+        <button
+          type="button"
+          className={s.menuBackdrop}
+          tabIndex={-1}
+          aria-label="Dispensar menu"
+          onClick={() => {
+            setOpen(false);
+            toggle.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
       <nav id="menu-principal" className={s.mobileNav} aria-label="Menu de navegação" hidden={!open}>
         <div className={s.container}>
           {links}

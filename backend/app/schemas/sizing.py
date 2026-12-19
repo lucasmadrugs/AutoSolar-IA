@@ -90,6 +90,7 @@ class QuickSizingResponse(BaseModel):
 
     # Verificações técnicas NBR 16690 / NBR 5410
     voc_max_corrected_v: float = 0.0
+    dc_voltage_limit_v: int
     voc_within_limit: bool = True
     mppt_current_compatible: bool = True
     phase_compatible: bool = True
