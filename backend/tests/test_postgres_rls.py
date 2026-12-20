@@ -73,6 +73,13 @@ def test_rls_postgres(engine, monkeypatch):
         })
         assert response.status_code == 201, response.text
         ids.append((tenant, response.json()["id"]))
+        editor_path = f"/api/projetos/{ids[-1][1]}/diagrama/editor"
+        manifest = client.get(editor_path).json()
+        result = client.put(editor_path, json={
+            "revisao": 0, "variante": manifest["variante"],
+            "overrides_ativos": {"bloco_nota_extra": {"ativo": True, "values": {"descricao": "Estudo"}}},
+        })
+        assert result.status_code == 200 and result.json()["revisao"] == 1
         # A agregação de usos consulta o JSON de projetos sob o mesmo contexto RLS.
         kits = client.get("/api/v1/bom/kits", params={"alvo_kwp": 5, "ligacao": "Bifásico"})
         assert kits.status_code == 200 and kits.json() == []
@@ -101,6 +108,13 @@ def test_rls_postgres(engine, monkeypatch):
     with Session(engine) as db:
         database.apply_postgres_rls_context(db, b, "admin")
         assert db.scalars(text("SELECT id FROM projects")).all() == [pb]
+        assert db.scalars(text("SELECT projeto_id FROM projeto_diagrama_overrides")).all() == [pb]
+        assert db.execute(text("DELETE FROM projeto_diagrama_overrides WHERE projeto_id=:pa"), {"pa": pa}).rowcount == 0
+        with pytest.raises(DBAPIError) as error:
+            db.execute(text("""INSERT INTO projeto_diagrama_overrides
+                (id, tenant_id, projeto_id, variante, revisao, schema_version, overrides, criado_em)
+                VALUES (:id, :b, :pa, 'teste', 1, 1, '{}', now())"""), {"id": str(uuid4()), "b": b, "pa": pa})
+        assert error.value.orig.sqlstate == "42501"
 
     with Session(engine) as db:
         database.apply_postgres_rls_context(db, a, "admin")

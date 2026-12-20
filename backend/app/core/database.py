@@ -182,3 +182,4 @@ def init_db() -> None:
             policy = Path(__file__).resolve().parents[2] / "migrations/sql/rls_autosolar.sql"
             conn.execute(text(policy.read_text(encoding="utf-8")))
             conn.execute(text((policy.parents[1] / "add_projeto_bom_detalhado.sql").read_text(encoding="utf-8")))
+            conn.execute(text((policy.parents[1] / "add_projeto_diagrama_overrides.sql").read_text(encoding="utf-8")))

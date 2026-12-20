@@ -602,14 +602,77 @@ export interface ArtDraft {
 }
 
 export type UnifilarMode = "simplified" | "complete" | "multifilar";
-export type SheetFormat = "A1" | "A3" | "A4";
+export type SheetFormat = "A1" | "A2" | "A3" | "A4";
 
 export interface UnifilarRequest {
+  orientacao?: "paisagem" | "retrato";
   mode?: UnifilarMode;
   sheet_format?: SheetFormat;
   utility_override?: UtilityCompany | null;
   include_string_box?: boolean;
   force_visible_ac_disconnect?: boolean | null;
+}
+
+export interface ZoneEdit {
+  ativo?: boolean | null;
+  desbloqueado?: boolean;
+  values?: Record<string, string>;
+}
+
+export type DiagramEdits = Record<string, ZoneEdit>;
+
+export interface DiagramZone {
+  zone_id: string;
+  zone_type: string;
+  label: string;
+  group: string;
+  bbox: { x: number; y: number; w: number; h: number };
+  z_index: number;
+  state: "ativo" | "opcional_oculto" | "slot_insercao";
+  removable: boolean;
+  locked_by_norm: boolean;
+  required_fields: string[];
+  values: Record<string, string>;
+  fields_schema: {
+    key: string;
+    label: string;
+    type: "text" | "select";
+    options: string[];
+    max_length: number;
+  }[];
+}
+
+export interface EditorManifest {
+  schema_version: 1;
+  revisao: number;
+  variante: string;
+  projeto_id: string;
+  concessionaria_slug: string;
+  modelo_id: string;
+  origem_layout: "modelo_oficial_reproduzido" | "conforme_texto_norma" | "universal_fallback";
+  personalizado: boolean;
+  canvas: {
+    formato: SheetFormat;
+    orientacao: "paisagem" | "retrato";
+    width_mm: number;
+    height_mm: number;
+    aspect_ratio: number;
+    dxf_version: string;
+    entity_count: number;
+  };
+  capabilities: Record<string, boolean>;
+  zones: DiagramZone[];
+  insert_slots: {
+    slot_id: string;
+    zone_type: string;
+    label: string;
+    anchor: { x: number; y: number };
+    default_position_option: string;
+    allowed_positions: string[];
+  }[];
+  preview: { format: "svg"; data: string };
+  alertas_normativos: string[];
+  overrides_ativos: DiagramEdits;
 }
 
 export interface UnifilarStringDetail {
@@ -653,6 +716,9 @@ export interface UnifilarTitleBlockData {
 }
 
 export interface UnifilarPreview {
+  campos_carimbo: [string, string][];
+  personalizado: boolean;
+  revisao: number;
   project_id: string;
   project_code: string;
   mode: UnifilarMode;

@@ -11,6 +11,8 @@ import type {
   CrmUpdate,
   DashboardSummary,
   DiagramLibraryResponse,
+  DiagramEdits,
+  EditorManifest,
   DocumentDownloadUrlResponse,
   EquipmentCategory,
   EquipmentDocument,
@@ -494,6 +496,39 @@ export async function downloadProjectArtPdf(
 }
 
 // ==================== DIAGRAMA UNIFILAR CAD ====================
+
+export async function getDiagramEditor(projectId: string, options: UnifilarRequest, signal: AbortSignal) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(options)) {
+    if (value != null) query.set(key, String(value));
+  }
+  const res = await apiFetch(`/api/projetos/${projectId}/diagrama/editor?${query}`, { signal, cache: "no-store" });
+  return handleResponse<EditorManifest>(res);
+}
+
+export async function getDiagramRevision(model: EditorManifest, revision: number) {
+  const query = new URLSearchParams({ variante: model.variante });
+  const res = await apiFetch(`/api/projetos/${model.projeto_id}/diagrama/editor/revisoes/${revision}?${query}`, {
+    cache: "no-store",
+  });
+  return handleResponse<DiagramEdits>(res);
+}
+
+export async function renderDiagramEdit(
+  model: EditorManifest, options: UnifilarRequest, edits: DiagramEdits, save: boolean, signal?: AbortSignal,
+) {
+  const path = `/api/projetos/${model.projeto_id}/diagrama/editor`;
+  const res = await apiFetch(save ? path : path + "/preview", {
+    method: save ? "PUT" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...options, schema_version: model.schema_version, revisao: model.revisao,
+      variante: model.variante, overrides_ativos: edits,
+    }),
+    signal,
+  });
+  return handleResponse<EditorManifest>(res);
+}
 
 export async function previewUnifilarCad(
   projectId: string,
