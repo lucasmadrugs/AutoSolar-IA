@@ -39,7 +39,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { ProjectKits } from "@/components/library/KitCatalog";
+import { SavedConfigurations } from "@/components/library/KitCatalog";
 import { BomNav, BomEditor, NewMaterial, Presets } from "./BomEditor";
 import { BomSummary } from "./BomSummary";
 import type { Configuration, Library } from "@/lib/bom";
@@ -52,7 +52,11 @@ import {
   syncEquipmentSuppliers,
   updateProject,
 } from "@/lib/api";
-import { formatCurrencyBRL, formatNumberBR } from "@/lib/formatters";
+import {
+  formatCurrencyBRL,
+  formatKwpBR,
+  formatNumberBR,
+} from "@/lib/formatters";
 import {
   type EquipmentCategory,
   type EquipmentDocument,
@@ -386,6 +390,7 @@ export function CompleteSizingTab({
       };
     update({
       ...config,
+      kit_id: undefined,
       values,
       lines,
       ...(section === 1
@@ -651,7 +656,7 @@ export function CompleteSizingTab({
               </div>
               <CardDescription className="text-xs mt-0.5">
                 <strong className="font-mono text-[#11182B]">
-                  {formatNumberBR(liveSizing.system_power_kwp, 2)} kWp
+                  {formatKwpBR(liveSizing.system_power_kwp)} kWp
                 </strong>{" "}
                 ·{" "}
                 {formatNumberBR(liveSizing.estimated_monthly_generation_kwh, 0)}{" "}
@@ -664,11 +669,15 @@ export function CompleteSizingTab({
             </div>
 
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto [&>button]:grow">
-              {editor && !calculating && !saving && (
-                <ProjectKits
+              {editor && (
+                <SavedConfigurations
                   project_id={project.id}
+                  target={liveSizing.system_power_kwp}
+                  connection={project.connection_type}
+                  presets={(close) => <Presets {...editor} close={close} />}
                   config={config}
                   blocked={!!blocked}
+                  pending={calculating || saving}
                   dirty={dirty}
                   initialKit={initialKit}
                   load={(next, name) => {
@@ -873,8 +882,7 @@ export function CompleteSizingTab({
               setShowCustomForm(false);
             }}
           />
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            {editor && <Presets {...editor} />}
+          <div className="flex flex-wrap items-center justify-end gap-2.5">
             <div className="flex items-center gap-1.5 shrink-0">
               <Button
                 id="btn-sync-suppliers"

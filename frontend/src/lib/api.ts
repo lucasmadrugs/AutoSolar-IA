@@ -29,6 +29,7 @@ import type {
   NormaStatusVerificacao,
   Project,
   ProjectCreateInput,
+  KitSite,
   ProjectCrm,
   ProjectDeliveryChecklist,
   ProjectDeliveryChecklistUpdate,
@@ -1104,7 +1105,7 @@ export async function saveMaterials(items:Material[],pdf?:File) {
   }
 }
 
-import type { SolarKit } from "./bom";
+import type { KitSelection, SolarKit } from "./bom";
 
 type KitSource = { project_id: string; config?: Configuration };
 type KitName = Pick<SolarKit, "nome" | "descricao" | "favorito">;
@@ -1120,7 +1121,14 @@ async function kitRequest<T>(path: string, method: string, data?: unknown) {
 }
 
 export const kitApi = {
-  list: () => kitRequest<SolarKit[]>("", "GET"),
+  list: (target?: number, connection?: string) => {
+    const query = new URLSearchParams();
+    if (target) query.set("alvo_kwp", String(target));
+    if (connection) query.set("ligacao", connection);
+    return kitRequest<SolarKit[]>(query.size ? `?${query}` : "", "GET");
+  },
+  preview: (site: KitSite, kit: KitSelection) =>
+    kitRequest<QuickSizingResponse & { revisao: string }>("/prever", "POST", { ...site, kit }),
   projects: () => kitRequest<Pick<Project, "id" | "code" | "client_name">[]>("/projetos", "GET"),
   create: (data: KitName & KitSource) => kitRequest<SolarKit>("", "POST", data),
   edit: (kit: SolarKit, data: Partial<KitName> & { origem?: KitSource }) =>

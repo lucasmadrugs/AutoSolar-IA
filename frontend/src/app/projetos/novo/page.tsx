@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Boxes,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -19,7 +20,6 @@ import {
   Minus,
   Plus,
   RefreshCw,
-  Save,
   Scale,
   Sliders,
   Star,
@@ -43,6 +43,7 @@ import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { ConsumptionHistoryGrid } from "@/components/wizard/ConsumptionHistoryGrid";
+import { NewProjectKits, useNewProjectKits } from "@/components/wizard/NewProjectKits";
 import { InvoiceDropzone } from "@/components/wizard/InvoiceDropzone";
 import {
   QuickSizingPanel,
@@ -107,6 +108,19 @@ const STEPS: { id: 1 | 2; title: string; subtitle: string }[] = [
 ];
 
 export default function NewProjectWizardPage() {
+  return (
+    <React.Suspense fallback={<Loader2 aria-label="Abrindo novo projeto" className="mx-auto my-8 size-6 animate-spin text-amber-500" />}>
+      <WizardRoute />
+    </React.Suspense>
+  );
+}
+
+function WizardRoute() {
+  const initialKit = useSearchParams().get("kit");
+  return <NewProjectWizard key={initialKit} initialKit={initialKit} />;
+}
+
+function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
   const router = useRouter();
   const { user } = useAuth();
 
@@ -138,7 +152,9 @@ export default function NewProjectWizardPage() {
   const [notes, setNotes] = useState("");
 
   // Equipamentos (Etapa 2)
-  const [equipmentMode, setEquipmentMode] = useState<"auto" | "custom">("auto");
+  const [equipmentMode, setEquipmentMode] = useState<"auto" | "kit" | "custom">(
+    initialKit ? "kit" : "auto",
+  );
   const [modulePowerWp, setModulePowerWp] = useState<number>(555);
   const [completeOverrides, setCompleteOverrides] = useState<CompleteSizingOverrides>({
     moduleDocId: null,
@@ -163,13 +179,8 @@ export default function NewProjectWizardPage() {
   const [complementaryAttachments, setComplementaryAttachments] = useState<UploadedFileRef[]>([]);
   const [uploadingComplementary, setUploadingComplementary] = useState(false);
 
-  // Estado do Dimensionamento ao vivo
-  const [sizing, setSizing] = useState<QuickSizingResponse | null>(null);
-  const [sizingLoading, setSizingLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -213,47 +224,52 @@ export default function NewProjectWizardPage() {
     };
   }, [user?.integrador_id]);
 
-  // Recalcula o Dimensionamento em tempo real
+  const site = useMemo(() => ({
+    installation_address: installationAddress.trim(),
+    utility_company: utilityCompany,
+    connection_type: connectionType,
+    tariff_brl_kwh: Number(tariffBrlKwh.replace(",", ".")) || 0.92,
+    consumption_history: consumptionHistory,
+    module_power_wp: modulePowerWp,
+  }), [installationAddress, utilityCompany, connectionType, tariffBrlKwh, consumptionHistory, modulePowerWp]);
+
+  const manual = equipmentMode === "custom";
+  const usingKit = equipmentMode === "kit";
+  const sizingInput = useMemo(() => ({
+    utility_company: utilityCompany,
+    connection_type: connectionType,
+    tariff_brl_kwh: site.tariff_brl_kwh,
+    consumption_history: consumptionHistory,
+    module_power_wp: modulePowerWp,
+    module_doc_id: manual ? completeOverrides.moduleDocId : null,
+    inverter_doc_id: manual ? completeOverrides.inverterDocId : null,
+    module_count_override: manual ? completeOverrides.moduleCountOverride : null,
+    inverter_quantity: manual ? completeOverrides.inverterQuantity : null,
+    structure_type: completeOverrides.structureType,
+  }), [utilityCompany, connectionType, site.tariff_brl_kwh, consumptionHistory, modulePowerWp, manual, completeOverrides]);
+  const [calculation, setCalculation] = useState<{
+    input: typeof sizingInput;
+    data?: QuickSizingResponse;
+    error?: string;
+  }>();
   useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-
-    const parsedTariff = Number(tariffBrlKwh.replace(",", "."));
-    const safeTariff = Number.isFinite(parsedTariff) && parsedTariff > 0.1 ? parsedTariff : 0.92;
-
-    debounceRef.current = setTimeout(() => {
-      setSizingLoading(true);
-      calculateQuickSizing({
-        utility_company: utilityCompany,
-        connection_type: connectionType,
-        tariff_brl_kwh: safeTariff,
-        consumption_history: consumptionHistory,
-        module_power_wp: modulePowerWp,
-        module_doc_id: equipmentMode === "custom" ? completeOverrides.moduleDocId : null,
-        inverter_doc_id: equipmentMode === "custom" ? completeOverrides.inverterDocId : null,
-        module_count_override:
-          equipmentMode === "custom" ? completeOverrides.moduleCountOverride : null,
-        inverter_quantity: equipmentMode === "custom" ? completeOverrides.inverterQuantity : null,
-        structure_type: completeOverrides.structureType,
-      })
-        .then((res) => setSizing(res))
-        .catch(() => {
-          // Mantém o último cálculo válido
-        })
-        .finally(() => setSizingLoading(false));
+    let active = true;
+    const timer = setTimeout(() => {
+      calculateQuickSizing(sizingInput)
+        .then((data) => { if (active) setCalculation({ input: sizingInput, data }); })
+        .catch((err) => { if (active) setCalculation({ input: sizingInput, error: err.message }); });
     }, 180);
-
     return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      active = false;
+      clearTimeout(timer);
     };
-  }, [
-    utilityCompany,
-    connectionType,
-    tariffBrlKwh,
-    consumptionHistory,
-    modulePowerWp,
-    equipmentMode,
-    completeOverrides,
-  ]);
+  }, [sizingInput]);
+
+  const result = calculation?.input === sizingInput ? calculation : null;
+  const sizing = result?.data ?? null;
+  const kits = useNewProjectKits(step === 2 && usingKit && !!result, site, initialKit, sizing?.system_power_kwp);
+  const review = usingKit ? kits.sizing : sizing;
+  const ready = !!review && (!usingKit || (!!kits.selection && !review.bom?.alerts.some(a => a.level === "error")));
 
   const modules = useMemo(
     () => library.filter((d) => d.category === "module" && (!popularOnly || d.is_popular)),
@@ -325,7 +341,6 @@ export default function NewProjectWizardPage() {
         setConsumptionHistory(ext.consumption_history);
         setAvgKwhInput(String(Math.round(ext.average_consumption_kwh || 550)));
       }
-      setSizing(result.quick_sizing);
     } catch (err) {
       setExtractionError(
         err instanceof Error ? err.message : "Não foi possível processar o arquivo enviado.",
@@ -412,6 +427,7 @@ export default function NewProjectWizardPage() {
       return;
     }
 
+    if (!ready || saving) return;
     setSaving(true);
     try {
       const attachments: UploadedFileRef[] = [
@@ -424,38 +440,25 @@ export default function NewProjectWizardPage() {
         client_document: clientDocument.trim(),
         client_phone: clientPhone.trim(),
         client_email: clientEmail.trim(),
-        installation_address: installationAddress.trim(),
-        utility_company: utilityCompany,
-        connection_type: connectionType,
-        tariff_brl_kwh: parsedTariff,
-        consumption_history: consumptionHistory,
-        module_power_wp: sizing?.module_power_wp || modulePowerWp,
-        module_doc_id:
-          equipmentMode === "custom"
-            ? (completeOverrides.moduleDocId ?? sizing?.selected_module_doc_id ?? null)
-            : (sizing?.selected_module_doc_id ?? null),
-        inverter_doc_id:
-          equipmentMode === "custom"
-            ? (completeOverrides.inverterDocId ?? sizing?.selected_inverter_doc_id ?? null)
-            : (sizing?.selected_inverter_doc_id ?? null),
-        module_count_override:
-          equipmentMode === "custom" ? completeOverrides.moduleCountOverride : null,
-        inverter_quantity: equipmentMode === "custom" ? completeOverrides.inverterQuantity : null,
-        structure_type: completeOverrides.structureType,
+        ...site,
+        ...(usingKit ? { kit: kits.selection } : {
+          ...sizingInput,
+          module_power_wp: sizing?.module_power_wp || modulePowerWp,
+          module_doc_id: sizingInput.module_doc_id ?? sizing?.selected_module_doc_id ?? null,
+          inverter_doc_id: sizingInput.inverter_doc_id ?? sizing?.selected_inverter_doc_id ?? null,
+        }),
         notes: notes.trim() || undefined,
         attachments,
       });
 
       registerPlatformUsage();
-      const kit = new URLSearchParams(window.location.search).get("kit");
       const destination = new URLSearchParams({ created: "1" });
-      if (kit) {
-        destination.set("kit", kit);
-        destination.set("tab", "dimensionamento");
-      }
+      if (usingKit) destination.set("tab", "dimensionamento");
       router.push(`/projetos/${created.id}?${destination}`);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Erro ao salvar projeto.");
+      if (usingKit) kits.reload();
+      window.scrollTo({ top: 0, behavior: "smooth" });
       setSaving(false);
     }
   }
@@ -491,7 +494,7 @@ export default function NewProjectWizardPage() {
                 key={item.id}
                 id={`btn-step-${item.id}`}
                 type="button"
-                disabled={item.id === 2 && !declared}
+                disabled={saving || (item.id === 2 && !declared)}
                 onClick={() => {
                   setFormError(null);
                   setStep(item.id);
@@ -848,6 +851,7 @@ export default function NewProjectWizardPage() {
               onClick={() => {
                 setFormError(null);
                 setStep(2);
+                window.scrollTo({ top: 0 });
               }}
             >
               Continuar para Equipamentos
@@ -860,7 +864,7 @@ export default function NewProjectWizardPage() {
       {/* ==================== ETAPA 2: EQUIPAMENTOS + RESUMO DO SISTEMA ==================== */}
       {step === 2 && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-          <div className="lg:col-span-7 space-y-5">
+          <div className="min-w-0 lg:col-span-7 space-y-5">
             <Card>
               <CardHeader className="pb-3">
                 <div className="flex items-center gap-2.5">
@@ -870,46 +874,36 @@ export default function NewProjectWizardPage() {
                   <div>
                     <CardTitle className="text-base">Escolha dos Equipamentos</CardTitle>
                     <CardDescription className="text-xs">
-                      Use o dimensionamento automático ou selecione modelos específicos da
-                      biblioteca.
+                      Dimensione pelo consumo, reutilize um kit ou escolha os modelos.
                     </CardDescription>
                   </div>
                 </div>
               </CardHeader>
               <CardContent className="space-y-5">
-                {/* Alternador Automático vs Biblioteca */}
-                <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-1.5">
-                  <button
-                    id="btn-mode-quick-sizing"
-                    type="button"
-                    onClick={() => setEquipmentMode("auto")}
-                    className={cn(
-                      "flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition-all cursor-pointer",
-                      equipmentMode === "auto"
-                        ? "bg-[#0F172A] text-white shadow-xs"
-                        : "text-[#475569] hover:text-[#0F172A]",
-                    )}
-                  >
-                    <Zap className="h-3.5 w-3.5 text-[#F59E0B]" />
-                    Automático (Rápido)
-                  </button>
-                  <button
-                    id="btn-mode-complete-sizing"
-                    type="button"
-                    onClick={() => setEquipmentMode("custom")}
-                    className={cn(
-                      "flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition-all cursor-pointer",
-                      equipmentMode === "custom"
-                        ? "bg-[#0F172A] text-white shadow-xs"
-                        : "text-[#475569] hover:text-[#0F172A]",
-                    )}
-                  >
-                    <Sliders className="h-3.5 w-3.5 text-[#F59E0B]" />
-                    Escolher Equipamentos
-                  </button>
+                <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                  {([
+                    ["auto", "quick", Zap, "Automático"],
+                    ["kit", "kit", Boxes, "Kits da empresa"],
+                    ["custom", "complete", Sliders, "Manual"],
+                  ] as const).map(([mode, id, Icon, label]) => (
+                    <button
+                      key={mode}
+                      id={`btn-mode-${id}-sizing`}
+                      type="button"
+                      disabled={saving}
+                      aria-pressed={equipmentMode === mode}
+                      onClick={() => { setEquipmentMode(mode); setFormError(null); }}
+                      className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center text-[11px] font-bold text-slate-600 transition hover:bg-slate-100 aria-pressed:bg-slate-900 aria-pressed:text-white sm:flex-row sm:gap-2 sm:text-xs"
+                    >
+                      <Icon className="size-4 shrink-0 text-amber-500" />
+                      {label}
+                    </button>
+                  ))}
                 </div>
 
-                {equipmentMode === "auto" ? (
+                {usingKit ? (
+                  <NewProjectKits state={kits} editSite={() => setStep(1)} />
+                ) : equipmentMode === "auto" ? (
                   <div className="space-y-3">
                     <Label>Potência do Módulo Fotovoltaico</Label>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -1192,45 +1186,28 @@ export default function NewProjectWizardPage() {
                 <div className="flex items-center gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5]/60 px-3.5 py-2.5 text-xs text-[#065F46]">
                   <FileCheck2 className="h-4 w-4 shrink-0 text-[#10B981]" />
                   <span>
-                    Os datasheets oficiais e registros INMETRO dos equipamentos selecionados são
-                    anexados automaticamente ao Dossiê de Homologação.
+                    O dossiê inclui as fichas disponíveis. Confira os registros INMETRO aplicáveis.
                   </span>
                 </div>
               </CardContent>
             </Card>
 
             <div className="flex items-center justify-between gap-3">
-              <Button type="button" variant="outline" onClick={() => setStep(1)}>
+              <Button type="button" variant="outline" disabled={saving} onClick={() => setStep(1)}>
                 <ArrowLeft className="h-4 w-4" />
                 Voltar para Dados e Fatura
-              </Button>
-              <Button
-                id="btn-save-project-step2"
-                type="button"
-                size="lg"
-                disabled={!canSave || saving}
-                onClick={handleSaveProject}
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Salvando projeto...
-                  </>
-                ) : (
-                  <>
-                    <Save className="h-4 w-4" />
-                    Salvar Projeto Fotovoltaico
-                  </>
-                )}
               </Button>
             </div>
           </div>
 
           {/* Coluna Direita Sticky: Resumo do Sistema (apenas na etapa de Equipamentos) */}
-          <div className="lg:col-span-5">
+          <div className="min-w-0 lg:col-span-5 lg:sticky lg:top-6">
             <QuickSizingPanel
-              sizing={sizing}
-              loading={sizingLoading}
+              sizing={review}
+              kitMode={usingKit}
+              reference={sizing}
+              sizingError={usingKit ? kits.error : result?.error}
+              loading={!result || kits.loading}
               saving={saving}
               onGoToClientStep={() => {
                 setFormError(null);

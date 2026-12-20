@@ -1,4 +1,4 @@
-import type { Bom, Configuration } from "./bom";
+import type { Bom, Configuration, KitSelection } from "./bom";
 export const UTILITY_COMPANIES = [
   "CPFL Paulista",
   "Enel SP",
@@ -313,7 +313,13 @@ export interface Project {
   updated_at: string;
 }
 
+export type KitSite = Pick<ProjectCreateInput,
+  "installation_address" | "utility_company" | "connection_type" | "tariff_brl_kwh" |
+  "consumption_history" | "module_power_wp"
+>;
+
 export interface ProjectCreateInput {
+  kit?: KitSelection & { revisao: string };
   client_name: string;
   client_document: string;
   client_phone?: string;

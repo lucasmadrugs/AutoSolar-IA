@@ -14,6 +14,7 @@ from app.models.bom import BomPreset, CatalogItem
 from app.schemas.bom import CATEGORIES, FIELDS, CatalogInput, Configuration, Preset
 from app.services.bom_service import catalog_for, legacy_configuration, simulate
 from app.services.equipment_library import save_equipment_pdf
+from app.services.kit_service import preset_preferences
 
 router = APIRouter(prefix="/bom", tags=["Equipamentos e materiais"])
 DB = Annotated[Session, Depends(get_db)]
@@ -34,7 +35,9 @@ def library(db: DB, ctx: Tenant):
             }
             for row in rows
         ],
-        "presets": [{"nome": p.nome, "config": p.config} for p in presets],
+        "presets": [
+            {"nome": p.nome, "config": p.config, "preferencias": preset_preferences(p.config)} for p in presets
+        ],
     }
 
 
@@ -80,7 +83,7 @@ def save_preset(payload: Preset, db: DB, ctx: Tenant):
     if row is None:
         row = BomPreset(tenant_id=ctx.integrador_id, nome=payload.nome)
         db.add(row)
-    row.config = payload.config.model_dump(exclude_unset=True)
+    row.config = preset_preferences(payload.config.model_dump(exclude_unset=True))
     db.commit()
     return {"nome": payload.nome}
 

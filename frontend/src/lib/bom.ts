@@ -18,6 +18,7 @@ export type Edit = {
   catalogo?: string;
 };
 export interface Configuration {
+  kit_id?: string | null;
   module_doc_id?: string | null;
   inverter_doc_id?: string | null;
   values?: Record<string, Value>;
@@ -42,7 +43,7 @@ export interface Library {
   fields: Record<string, Field>;
   categories: string[];
   catalog: Material[];
-  presets: { nome: string; config: Configuration }[];
+  presets: { nome: string; config: Configuration; preferencias: Configuration }[];
 }
 export interface Line extends Material {
   section: number;
@@ -66,7 +67,16 @@ export interface Bom {
   };
 }
 
+export type KitSelection = {
+  id: string;
+  versao: number;
+  precos: "kit" | "catalogo";
+};
+
 export interface SolarKit {
+  projetos?: number;
+  distancia_kwp?: number;
+  alerta_ligacao?: string;
   id: string;
   nome: string;
   descricao: string;
@@ -82,6 +92,7 @@ export interface SolarKit {
     estrutura: string;
     bateria: boolean;
     arranjo: string;
+    fase?: string;
     tensao: number;
     itens: number;
     sem_preco: number;

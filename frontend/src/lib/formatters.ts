@@ -14,6 +14,12 @@ export function formatNumberBR(value: number, decimals = 1): string {
   }).format(Number.isFinite(value) ? value : 0);
 }
 
+// A terceira casa de kWp distingue potências que diferem por um watt.
+const powerBR = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+export function formatKwpBR(value: number): string {
+  return powerBR.format(value);
+}
+
 export function formatDateBR(isoString: string): string {
   // DATE não representa um instante em UTC. Preserve o dia em qualquer fuso.
   if (/^\d{4}-\d{2}-\d{2}$/.test(isoString)) return isoString.split("-").reverse().join("/");

@@ -105,68 +105,156 @@ type Props = {
   notify: (text: string, error?: boolean) => void;
 };
 
-export function Presets({ library, config, update, reload, notify }: Props) {
+export function Presets({
+  library,
+  bom,
+  config,
+  update,
+  reload,
+  notify,
+  close,
+  pending,
+}: Props & { close: () => void }) {
   const [editing, setEditing] = useState(false);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [selected, setSelected] = useState("");
+  const preset = library.presets.find((p) => p.nome === selected);
+  const replacing = library.presets.some((p) => p.nome === name.trim());
+  function load() {
+    if (!preset) return;
+    const prefs = preset.preferencias;
+    const lines = { ...config.lines };
+    for (const [key, line] of Object.entries(prefs.lines ?? {}))
+      lines[key] = { ...lines[key], ...line };
+    update({
+      ...config,
+      values: { ...config.values, ...prefs.values },
+      lines,
+      extras: [...new Set([...(config.extras ?? []), ...(prefs.extras ?? [])])],
+    });
+    notify(
+      `Padrão “${preset.nome}” carregado na prévia. Revise antes de aplicar.`,
+    );
+    close();
+  }
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Select
-        className={input}
-        aria-label="Aplicar padrão da empresa"
-        value=""
-        onChange={(e) => {
-          const preset = library.presets.find((p) => p.nome === e.target.value);
-          if (preset) update(preset.config);
-        }}
-      >
-        <option value="">Padrões da empresa ({library.presets.length})</option>
-        {library.presets.map((p) => (
-          <option key={p.nome}>{p.nome}</option>
-        ))}
-      </Select>
+    <div className="space-y-4 text-sm">
+      <p className="text-xs leading-relaxed text-slate-600">
+        Reutilize preferências de estrutura, proteções, materiais e serviços. Os
+        módulos, inversores e dados do local continuam os deste projeto.
+      </p>
       {editing ? (
         <form
-          className="flex min-w-0 flex-wrap gap-2"
+          className="space-y-3"
           onSubmit={async (e) => {
             e.preventDefault();
-            const name = String(
-              new FormData(e.currentTarget).get("nome"),
-            ).trim();
+            setBusy(true);
+            setError("");
             try {
-              await saveBomPreset(name, config);
+              await saveBomPreset(name.trim(), {
+                ...config,
+                values: { ...config.values, roof: String(bom.values.roof) },
+              });
               await reload();
               notify("Padrão salvo para a empresa.");
-              setEditing(false);
+              close();
             } catch (err) {
-              notify(String(err), true);
+              setError(
+                err instanceof Error ? err.message : "Erro ao salvar o padrão.",
+              );
+            } finally {
+              setBusy(false);
             }
           }}
         >
           <Input
             required
             maxLength={100}
-            name="nome"
-            className="h-9 w-52 text-xs"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
             placeholder="Nome do padrão"
+            aria-label="Nome do padrão"
           />
-          <Button size="sm">Salvar</Button>
+          {replacing && (
+            <p className="text-xs text-amber-800">
+              Já existe um padrão com este nome. Ao salvar, ele será
+              substituído.
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="text-xs text-red-800">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => setEditing(false)}
+            >
+              Cancelar
+            </Button>
+            <Button size="sm" disabled={pending || busy || !name.trim()}>
+              {replacing ? "Substituir padrão" : "Salvar padrão"}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <>
+          {library.presets.length ? (
+            <div className="space-y-3 rounded-xl border border-slate-200 p-3">
+              <Select
+                aria-label="Aplicar padrão da empresa"
+                value={selected}
+                onChange={(e) => setSelected(e.target.value)}
+              >
+                <option value="">Selecione um padrão</option>
+                {library.presets.map((p) => (
+                  <option key={p.nome}>{p.nome}</option>
+                ))}
+              </Select>
+              {preset && (
+                <p className="text-xs text-slate-600">
+                  {String(
+                    preset.preferencias.values?.roof ?? "Estrutura do projeto",
+                  )}{" "}
+                  · {Object.keys(preset.preferencias.values ?? {}).length}{" "}
+                  ajustes ·{" "}
+                  {Object.keys(preset.preferencias.lines ?? {}).length} itens
+                  personalizados
+                </p>
+              )}
+              <Button
+                type="button"
+                variant="navy"
+                size="sm"
+                disabled={!preset}
+                onClick={load}
+              >
+                Carregar na prévia
+              </Button>
+            </div>
+          ) : (
+            <p className="rounded-lg bg-slate-50 p-4 text-xs text-slate-600">
+              Nenhum padrão salvo. Guarde os ajustes atuais para reutilizá-los
+              em outras obras.
+            </p>
+          )}
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setEditing(false)}
+            disabled={pending}
+            className="h-auto whitespace-normal py-2 text-xs"
+            onClick={() => setEditing(true)}
           >
-            Cancelar
+            Salvar como Padrão da Empresa
           </Button>
-        </form>
-      ) : (
-        <Button
-          variant="outline"
-          size="sm"
-          className="whitespace-normal text-xs"
-          onClick={() => setEditing(true)}
-        >
-          Salvar como Padrão da Empresa
-        </Button>
+        </>
       )}
     </div>
   );

@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas.bom import Configuration
+from app.schemas.bom import Configuration, Key, Strict
 from app.schemas.extraction import UploadedFileRef
 from app.schemas.sizing import ConnectionType, MonthlyConsumptionItem, UtilityCompany
 
@@ -26,17 +26,35 @@ class ProjectAttachmentResponse(BaseModel):
     created_at: datetime
 
 
-class ProjectCreate(BaseModel):
-    client_name: str = Field(..., min_length=2, max_length=200)
-    client_document: str = Field(default="", max_length=24)
-    client_phone: str = Field(default="", max_length=40)
-    client_email: str = Field(default="", max_length=160)
+class KitSelection(Strict):
+    id: Key
+    versao: int = Field(ge=1)
+    precos: Literal["kit", "catalogo"] = "kit"
+
+
+class ProjectSite(BaseModel):
     installation_address: str = Field(..., min_length=5, max_length=500)
     utility_company: UtilityCompany = "CPFL"
     connection_type: ConnectionType = "Bifásico"
     tariff_brl_kwh: float = Field(default=0.92, gt=0.1, le=5.0)
     consumption_history: list[MonthlyConsumptionItem] = Field(..., min_length=1, max_length=12)
     module_power_wp: int = Field(default=555, ge=330, le=750)
+
+
+class KitPreview(ProjectSite):
+    kit: KitSelection
+
+
+class ReviewedKit(KitSelection):
+    revisao: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class ProjectCreate(ProjectSite):
+    kit: ReviewedKit | None = None
+    client_name: str = Field(..., min_length=2, max_length=200)
+    client_document: str = Field(default="", max_length=24)
+    client_phone: str = Field(default="", max_length=40)
+    client_email: str = Field(default="", max_length=160)
     module_doc_id: str | None = Field(default=None, max_length=36)
     inverter_doc_id: str | None = Field(default=None, max_length=36)
     module_count_override: int | None = Field(default=None, ge=1, le=2000)

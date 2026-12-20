@@ -183,6 +183,7 @@ export default function BibliotecaPage() {
         setDiagramLibrary(diagRes);
         setNormasData(normasRes);
         if (
+          requestedTab === "kits" ||
           requestedTab === "normas" ||
           requestedTab === "diagrams" ||
           requestedTab === "inmetro" ||

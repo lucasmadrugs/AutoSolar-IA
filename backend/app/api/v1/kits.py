@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
@@ -18,7 +18,16 @@ from app.core.database import get_db
 from app.models.bom import BomKit
 from app.models.project import Project
 from app.schemas.bom import Configuration, Key, Strict
+from app.schemas.project import KitPreview
+from app.schemas.sizing import ConnectionType
 from app.services.bom_service import legacy_configuration, simulate
+from app.services.kit_service import (
+    SITE_FIELDS,
+    STALE,
+    get_owned_kit,
+    kit_configuration,
+    preview_revision,
+)
 
 router = APIRouter(prefix="/bom/kits", tags=["Kits do integrador"])
 DB = Annotated[Session, Depends(get_db)]
@@ -26,7 +35,6 @@ Tenant = Annotated[CurrentIntegradorContext, Depends(get_current_integrador)]
 Name = Annotated[str, Field(min_length=1, max_length=100)]
 Description = Annotated[str, Field(max_length=400)]
 Version = Annotated[int, Field(ge=1)]
-STALE = "O kit mudou em outra sessão. Atualize a lista antes de continuar."
 
 
 class Source(Strict):
@@ -52,15 +60,6 @@ class Destination(Strict):
     project_id: Key
     versao: Version
     precos: Literal["kit", "catalogo"] = "kit"
-
-
-def owned(db, ctx, kit_id, version):
-    kit = db.scalar(select(BomKit).filter_by(tenant_id=ctx.integrador_id, id=kit_id))
-    if kit is None:
-        raise HTTPException(404, "Kit indisponível.")
-    if kit.versao != version:
-        raise HTTPException(409, STALE)
-    return kit
 
 
 def describe(kit):
@@ -98,6 +97,7 @@ def capture(db, ctx, source, kit):
     # Fixar modelos e quantidades inclusive quando a seleção de origem era automática.
     # Não copiar cliente, endereço, anexos, coordenadas ou atestados específicos da obra.
     config = Configuration.model_validate(bom["config"]).model_dump(exclude_unset=True)
+    config.pop("kit_id", None)
     config.update(
         module_doc_id=sizing["selected_module_doc_id"], inverter_doc_id=sizing["selected_inverter_doc_id"]
     )
@@ -124,6 +124,7 @@ def capture(db, ctx, source, kit):
         "estrutura": values["roof"],
         "bateria": values["battery"] == "Sim",
         "arranjo": sizing["string_configuration"],
+        "fase": sizing["inverter_phase"],
         "tensao": values["voltage"],
         "itens": len(bom["items"]),
         "sem_preco": bom["totals"]["unpriced"],
@@ -132,28 +133,54 @@ def capture(db, ctx, source, kit):
     }
 
 
-SITE_FIELDS = (
-    "latitude",
-    "location",
-    "confirmed",
-    "cbm",
-    "fault",
-    "link",
-    "min_temp",
-    "temperature",
-    "spda",
-    "separated",
-)
-
-
 @router.get("")
-def list_kits(db: DB, ctx: Tenant):
+def list_kits(
+    db: DB,
+    ctx: Tenant,
+    alvo_kwp: Annotated[float | None, Query(gt=0, le=1_000_000)] = None,
+    ligacao: ConnectionType | None = None,
+):
+    # Apenas projetos efetivamente salvos. Simulações e reaplicações não somam usos.
+    origin = Project.sizing_details["bom"]["config"]["kit_id"].as_string()
+    projects = (
+        select(origin.label("kit_id"))
+        .where(
+            Project.integrador_id == ctx.integrador_id,
+            Project.anonimizado_lgpd.is_(False),
+        )
+        .subquery()
+    )
+    counts = dict(
+        db.execute(
+            select(projects.c.kit_id, func.count())
+            .where(projects.c.kit_id.is_not(None))
+            .group_by(projects.c.kit_id)
+        ).all()
+    )
     rows = db.scalars(
         select(BomKit)
         .filter_by(tenant_id=ctx.integrador_id)
         .order_by(BomKit.favorito.desc(), BomKit.atualizado_em.desc(), BomKit.nome)
     )
-    return [describe(k) for k in rows]
+    results = []
+    for kit in rows:
+        info = describe(kit)
+        info["projetos"] = counts.get(kit.id, 0)
+        if alvo_kwp is not None and kit.resumo.get("kwp") is not None:
+            info["distancia_kwp"] = round(abs(kit.resumo["kwp"] - alvo_kwp), 4)
+        if ligacao and ligacao != "Trifásico" and "Trifásico" in kit.resumo.get("fase", ""):
+            info["alerta_ligacao"] = "O inversor exige ligação trifásica."
+        results.append(info)
+    return results
+
+
+@router.post("/prever")
+def preview_new_project(data: KitPreview, db: DB, ctx: Tenant):
+    # Sem cliente, anexos, código de projeto ou escrita no banco.
+    kit = get_owned_kit(db, ctx.integrador_id, data.kit.id, data.kit.versao)
+    project = Project(integrador_id=ctx.integrador_id, **data.model_dump(exclude={"kit"}))
+    sizing = simulate(db, project, kit_configuration(kit, project, data.kit.precos))
+    return {**sizing, "revisao": preview_revision(sizing)}
 
 
 @router.get("/projetos")
@@ -183,7 +210,7 @@ def create_kit(data: Create, db: DB, ctx: Tenant):
 
 @router.patch("/{kit_id}")
 def edit_kit(kit_id: str, data: EditKit, db: DB, ctx: Tenant):
-    kit = owned(db, ctx, kit_id, data.versao)
+    kit = get_owned_kit(db, ctx.integrador_id, kit_id, data.versao)
     if data.origem is not None:
         capture(db, ctx, data.origem, kit)
     if data.nome is not None:
@@ -199,19 +226,12 @@ def edit_kit(kit_id: str, data: EditKit, db: DB, ctx: Tenant):
 
 @router.delete("/{kit_id}", status_code=204)
 def delete_kit(kit_id: str, versao: Annotated[int, Query(ge=1)], db: DB, ctx: Tenant):
-    db.delete(owned(db, ctx, kit_id, versao))
+    db.delete(get_owned_kit(db, ctx.integrador_id, kit_id, versao))
     save(db)
 
 
 @router.post("/{kit_id}/simular")
 def use_kit(kit_id: str, data: Destination, db: DB, ctx: Tenant):
-    kit = owned(db, ctx, kit_id, data.versao)
+    kit = get_owned_kit(db, ctx.integrador_id, kit_id, data.versao)
     project = get_owned_project_or_403(db, data.project_id, ctx)
-    config = Configuration.model_validate(kit.config).model_dump(exclude_unset=True)
-    if data.precos == "catalogo":
-        for line in config["lines"].values():
-            line.pop("preco_unitario", None)
-    target = (project.sizing_details or {}).get("bom")
-    local = target["config"].get("values", {}) if target else legacy_configuration(project).values
-    config["values"].update({key: local[key] for key in SITE_FIELDS if key in local})
-    return simulate(db, project, Configuration.model_validate(config))
+    return simulate(db, project, kit_configuration(kit, project, data.precos))

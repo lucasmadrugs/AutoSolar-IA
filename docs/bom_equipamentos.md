@@ -4,19 +4,31 @@
 
 Ao abrir Equipamentos, o sistema lê a configuração aplicada ou monta uma sugestão a partir do dimensionamento anterior. Simular e restaurar uma seção só alteram o rascunho. **Aplicar no Projeto & Dossiê** recalcula no servidor, recusa erros críticos e salva a configuração, os detalhes de cálculo, os itens com preço e os totais em `projects.sizing_details.bom` (versão 1). Os campos de dimensionamento antigos continuam disponíveis. A proposta, a ART/TRT, o unifilar, o memorial e o ZIP usam esse registro. O ZIP inclui `bom_materiais.csv` em UTF-8, separado por ponto e vírgula, e os PDFs disponíveis em `datasheets/`.
 
-**Modo rápido** mostra as principais escolhas de cada grupo. **Modo completo** permite preencher dados da ficha, métodos, correntes, distâncias e premissas. Use **Restaurar recomendação normativa** para retirar as seleções manuais da seção. **Salvar como Padrão da Empresa** guarda a configuração para reutilização nos projetos da mesma empresa. Antes de aplicar um padrão, confira os parâmetros do local e a seleção dos equipamentos.
+**Modo rápido** mostra as principais escolhas de cada grupo. **Modo completo** permite preencher dados da ficha, métodos, correntes, distâncias e premissas. Use **Restaurar recomendação normativa** para retirar as seleções manuais da seção.
+
+## Configurações salvas
+
+Em **Equipamentos → Configurações salvas**, escolha o que deseja reutilizar.
+
+- **Kits** guardam o conjunto de módulos, inversores, quantidades, ajustes, materiais e preços. Use **Salvar como kit** para registrar a seleção atual. Resolva os erros críticos antes de salvar.
+- **Padrões da empresa** aplicam preferências de estrutura, proteção, materiais e serviços sobre o rascunho atual. Os modelos de geração, quantidades de módulos e inversores, metragens de cabos e condições específicas da obra são preservados. Escolha **Salvar como Padrão da Empresa** para guardar as preferências. Um nome já cadastrado permite substituir o padrão.
+- **Carregar na prévia** permite conferir as mudanças. Um kit substitui as alterações pendentes. Revise os trechos, as proteções e os alertas e use **Aplicar no Projeto & Dossiê** para salvar.
+
+## Escolha do kit em um novo projeto
+
+Depois de informar o cliente e o consumo, escolha **Automático**, **Kits da empresa** ou **Manual**. Em **Kits da empresa**, a potência de referência vem do dimensionamento pelo consumo. Pesquise por nome, modelo ou potência e filtre por tensão e estrutura. A indicação de potência mais próxima considera a lista filtrada e prioriza kits sem conflito de fase conhecido. Confira a tensão disponível na unidade e os avisos da prévia.
+
+Ao escolher o kit, decida entre manter os preços salvos e usar a tabela atual da empresa. Valores ausentes ficam pendentes. O resumo identifica preços parciais e só exibe retorno estimado com o orçamento completo. **Criar projeto com kit** salva os dados do cliente e a lista de materiais juntos. Se a versão, os preços ou o resultado técnico mudarem durante a revisão, confira a prévia atualizada antes de tentar novamente.
 
 ## Catálogo de kits do integrador
 
-- Em **Equipamentos → Catálogo de kits → Salvar como kit**, dê um nome à seleção atual. Inclua uma descrição se quiser e marque os kits mais usados como favoritos. Resolva os erros críticos antes de salvar. Itens sem preço continuam sinalizados no catálogo.
-- Em **Biblioteca → Catálogo de kits → Novo kit**, selecione um projeto de origem. O catálogo usa a BOM já aplicada ou, em projetos antigos, a recomendação calculada pelo servidor. Essa operação preserva o projeto de origem.
-- Pesquise por nome, descrição, modelo, estrutura ou potência. Em **Usar kit**, selecione um projeto de destino ou crie um projeto. Dentro de Equipamentos, a seleção já se refere ao projeto aberto.
-- **Carregar na prévia** substitui as alterações pendentes na aba. Escolha entre manter os preços do kit ou consultar a tabela atual da empresa. Na segunda opção um preço ausente continua pendente. Aplique só depois de revisar as quantidades, os trechos, as proteções e o escopo para o local.
-- O lápis altera os dados do kit. Para atualizar a composição, abra o catálogo pela aba Equipamentos e marque a substituição pela seleção atual. A lixeira pede confirmação. Projetos que receberam o kit conservam a versão aplicada, mesmo que a empresa edite ou exclua o kit.
+Em **Biblioteca → Catálogo de kits**, marque favoritos, edite ou exclua kits. **Novo kit** usa a lista de materiais do projeto selecionado ou a recomendação calculada para projetos antigos. O lápis permite substituir a composição a partir de outro projeto. Os projetos que receberam o kit conservam a versão aplicada. **Usar kit** abre a prévia em um projeto existente ou seleciona o kit no assistente de criação.
+
+**Mais usados** ordena pelo número de projetos da empresa que guardam a referência ao kit. Simulações, reaplicações no mesmo projeto e registros anonimizados não aumentam a contagem. Projetos antigos sem referência ficam fora da contagem até que um kit seja aplicado. A troca do módulo ou inversor principal desfaz o vínculo.
 
 O kit fixa os modelos de geração e suas quantidades, inclusive quando a seleção de origem foi automática. O motor recalcula os resultados técnicos e comerciais. O destino fornece a concessionária, as temperaturas locais, a latitude, as condições do SPDA, o curto-circuito presumido e as confirmações de segurança. Nomes, dados cadastrais, anexos e vínculos com o projeto de origem ficam fora do registro. Evite dados pessoais em campos livres.
 
-A tabela `bom_kits` é privada por empresa, com controle de versão contra alterações concorrentes. O servidor expõe `GET` e `POST /api/v1/bom/kits`, `PATCH` e `DELETE /api/v1/bom/kits/{id}`, `GET /api/v1/bom/kits/projetos` e `POST /api/v1/bom/kits/{id}/simular`. Edição, exclusão e simulação exigem a versão visualizada. Em caso de conflito, a API responde com HTTP 409. Para instalações que já aplicaram a primeira versão da migration de materiais, execute o mesmo arquivo novamente para criar o catálogo de kits com RLS.
+A tabela `bom_kits` é privada por empresa, com controle de versão contra alterações concorrentes. O servidor expõe `GET` e `POST /api/v1/bom/kits`, `PATCH` e `DELETE /api/v1/bom/kits/{id}`, `GET /api/v1/bom/kits/projetos` e `POST /api/v1/bom/kits/{id}/simular`. A lista aceita `alvo_kwp` e `ligacao`. Para uma obra nova, envie os dados do local e `kit` com `id`, `versao` e `precos` a `POST /api/v1/bom/kits/prever`. Inclua a `revisao` retornada em `kit` ao chamar `POST /api/v1/projects`. Edição, exclusão e simulação exigem a versão visualizada. Em caso de conflito, a API responde com HTTP 409. Para instalações que já aplicaram a primeira versão da migration de materiais, execute o mesmo arquivo novamente para criar o catálogo de kits com RLS.
 
 ## Tabela de preços
 

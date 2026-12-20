@@ -329,6 +329,7 @@ class ExtraInverter(Strict):
 
 
 class Configuration(Strict):
+    kit_id: Key | None = None
     module_doc_id: Key | None = None
     inverter_doc_id: Key | None = None
     values: dict[str, int | float | str | bool] = Field(default_factory=dict)

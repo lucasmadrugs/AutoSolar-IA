@@ -1,0 +1,218 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { Loader2, ArrowLeftRight } from "lucide-react";
+import { KitPicker } from "@/components/library/KitPicker";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
+import type { SolarKit, KitSelection } from "@/lib/bom";
+import type { KitSite } from "@/lib/types";
+import { kitApi } from "@/lib/api";
+import { formatKwpBR } from "@/lib/formatters";
+
+type Query = { connection: string; target?: number };
+type Request = { selection: KitSelection; site: KitSite };
+type Result<Key, Data> = { key: Key; data?: Data; error?: string };
+
+// A prévia só habilita a criação enquanto corresponde ao local, à versão e aos preços escolhidos.
+export function useNewProjectKits(
+  active: boolean,
+  site: KitSite,
+  initialKit: string | null,
+  target?: number,
+) {
+  const [id, setId] = useState(initialKit);
+  const [prices, setPrices] = useState<KitSelection["precos"]>("kit");
+  const [retry, setRetry] = useState(0);
+  const [list, setList] = useState<Result<Query, SolarKit[]>>();
+  const [preview, setPreview] =
+    useState<Result<Request, Awaited<ReturnType<typeof kitApi.preview>>>>();
+  const query = useMemo(
+    () => (active ? { connection: site.connection_type, target, retry } : null),
+    [active, site.connection_type, target, retry],
+  );
+  useEffect(() => {
+    if (!query) return;
+    let current = true;
+    kitApi
+      .list(query.target, query.connection)
+      .then((data) => {
+        if (current) setList({ key: query, data });
+      })
+      .catch((e) => {
+        if (current) setList({ key: query, error: e.message });
+      });
+    return () => {
+      current = false;
+    };
+  }, [query]);
+  const result = list?.key === query ? list : undefined;
+  const kit = result?.data?.find((k) => k.id === id);
+  const request = useMemo(
+    () =>
+      kit
+        ? {
+            selection: { id: kit.id, versao: kit.versao, precos: prices },
+            site,
+          }
+        : null,
+    [kit, site, prices],
+  );
+  useEffect(() => {
+    if (!request || request.site.installation_address.length < 5) return;
+    let current = true;
+    kitApi
+      .preview(request.site, request.selection)
+      .then((data) => {
+        if (!data.bom || !data.revisao)
+          throw new Error("Não foi possível calcular os materiais do kit.");
+        if (current) setPreview({ key: request, data });
+      })
+      .catch((e) => {
+        if (current) setPreview({ key: request, error: e.message });
+      });
+    return () => {
+      current = false;
+    };
+  }, [request]);
+  const response = preview?.key === request ? preview : undefined;
+  const missingSite = !!request && site.installation_address.length < 5;
+  const error =
+    result?.error ||
+    response?.error ||
+    (id && result?.data && !kit
+      ? "Este kit não está mais disponível. Escolha outro kit."
+      : "");
+  return {
+    kit,
+    kits: result?.data,
+    prices,
+    setPrices,
+    target,
+    connection: site.connection_type,
+    error,
+    reload: () => setRetry((n) => n + 1),
+    choose: (item?: SolarKit) => {
+      setId(item?.id ?? null);
+      setPrices("kit");
+    },
+    missingSite,
+    loading: active && (!result || (!!request && !response && !missingSite)),
+    sizing: response?.data ?? null,
+    selection:
+      response?.data && request
+        ? { ...request.selection, revisao: response.data.revisao }
+        : undefined,
+  };
+}
+
+export function NewProjectKits({
+  state,
+  editSite,
+}: {
+  state: ReturnType<typeof useNewProjectKits>;
+  editSite: () => void;
+}) {
+  const { kit, kits, prices, setPrices, choose, error, target, connection } =
+    state;
+  return (
+    <div className="space-y-3 text-xs [overflow-wrap:anywhere]">
+      {error && (
+        <div
+          role="alert"
+          className="space-y-2 rounded-lg bg-red-50 p-3 text-red-800"
+        >
+          <p>{error}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={state.reload}
+          >
+            Atualizar lista
+          </Button>
+        </div>
+      )}
+      {!kits && !error && (
+        <Loader2
+          aria-label="Carregando kits"
+          className="mx-auto my-6 size-6 animate-spin text-amber-500"
+        />
+      )}
+      {kit ? (
+        <>
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-slate-600">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="text-sm text-slate-900">{kit.nome}</strong>
+              <Button
+                variant="outline"
+                type="button"
+                size="sm"
+                onClick={() => choose()}
+              >
+                <ArrowLeftRight />
+                Trocar kit
+              </Button>
+            </div>
+            {kit.descricao && <p>{kit.descricao}</p>}
+            <p className="font-semibold text-slate-900">
+              {formatKwpBR(kit.resumo.kwp)} kWp · {kit.resumo.tensao} V ·{" "}
+              {kit.resumo.estrutura}
+              {kit.resumo.bateria && " · Bateria"}
+            </p>
+            {target && (
+              <p>
+                Estimativa pelo consumo · {formatKwpBR(target)} kWp ·{" "}
+                {connection}
+              </p>
+            )}
+            {kit.alerta_ligacao && (
+              <p className="font-medium text-amber-800">{kit.alerta_ligacao}</p>
+            )}
+          </div>
+          <label className="block space-y-1.5 font-semibold">
+            <span>Preços do projeto</span>
+            <Select
+              className="text-xs"
+              value={prices}
+              onChange={(e) =>
+                setPrices(e.target.value === "catalogo" ? "catalogo" : "kit")
+              }
+            >
+              <option value="kit">Manter os preços do kit</option>
+              <option value="catalogo">Usar a tabela atual da empresa</option>
+            </Select>
+          </label>
+          {state.missingSite && (
+            <button
+              type="button"
+              onClick={editSite}
+              className="font-semibold text-amber-900 underline"
+            >
+              Informe o endereço na etapa 1 para calcular a prévia.
+            </button>
+          )}
+          <p className="leading-relaxed text-slate-600">
+            Revise a geração e os alertas. Ao criar o projeto, você poderá
+            ajustar as distâncias, a estrutura e os materiais em Equipamentos.
+          </p>
+          <a
+            className="block text-center font-semibold text-slate-900 underline underline-offset-4 lg:hidden"
+            href="#card-system-summary"
+          >
+            Ver resumo do sistema ↓
+          </a>
+        </>
+      ) : (
+        kits && (
+          <KitPicker
+            kits={kits}
+            target={target}
+            connection={connection}
+            onSelect={choose}
+          />
+        )
+      )}
+    </div>
+  );
+}

@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session
 from app.core import database
 from app.main import app
 
-
 pytestmark = pytest.mark.skipif(not os.getenv("AUTOSOLAR_TEST_POSTGRES_URL"), reason="PostgreSQL de teste não configurado")
 
 
@@ -74,6 +73,9 @@ def test_rls_postgres(engine, monkeypatch):
         })
         assert response.status_code == 201, response.text
         ids.append((tenant, response.json()["id"]))
+        # A agregação de usos consulta o JSON de projetos sob o mesmo contexto RLS.
+        kits = client.get("/api/v1/bom/kits", params={"alvo_kwp": 5, "ligacao": "Bifásico"})
+        assert kits.status_code == 200 and kits.json() == []
 
     (a, pa), (b, pb) = ids
     with Session(engine) as db:

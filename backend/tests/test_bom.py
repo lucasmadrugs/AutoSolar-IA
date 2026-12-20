@@ -449,4 +449,94 @@ def test_kit_price_policy(users):
         )
         assert response.status_code == 200, response.text
         assert response.json()["bom"]["totals"]["cost"] == total
+    site = {
+        "installation_address": "Campinas - SP",
+        "utility_company": "CPFL Paulista",
+        "consumption_history": [{"month": "JAN/26", "kwh": 710}],
+        "kit": {"id": kit["id"], "versao": 1, "precos": "catalogo"},
+    }
+    review = a.post(KITS + "/prever", json=site).json()
+    assert review["bom"]["totals"]["cost"] == 300
+    assert a.put("/api/v1/bom/catalogo", json=[dict(line, preco_unitario=6)]).status_code == 200
+    site["kit"]["revisao"] = review["revisao"]
+    changed = a.post(
+        "/api/v1/projects",
+        headers={"X-Declaracao": "dados-cliente-v1"},
+        json=dict(site, client_name="Prévia desatualizada"),
+    )
+    assert changed.status_code == 409 and "preços mudaram" in changed.json()["detail"]
     assert a.delete(KITS + "/" + kit["id"] + "?versao=1").status_code == 204
+
+
+def test_kit_new_project_preview_and_real_usage(users):
+    a, b, pid, _ = users
+    config = preview(a, pid)["config"]
+    config["values"].update(roof="Carport", modules=10, units=1, confirmed=True, latitude=-23)
+    kit = a.post(KITS, json={"project_id": pid, "nome": "Novo projeto", "config": config}).json()
+    choice = {"id": kit["id"], "versao": 1, "precos": "kit"}
+    site = {
+        "kit": choice,
+        "installation_address": "Campinas - SP",
+        "utility_company": "CPFL Paulista",
+        "consumption_history": [{"month": "JAN/26", "kwh": 710}],
+    }
+    preview_url = KITS + "/prever"
+    path = KITS + "/" + kit["id"]
+    headers = {"X-Declaracao": "dados-cliente-v1"}
+    payload = dict(site, kit=dict(choice, revisao="0" * 64), client_name="Teste criação com kit")
+    assert b.post(preview_url, json=site).status_code == 404
+    assert b.post("/api/v1/projects", json=payload, headers=headers).status_code == 404
+    assert not b.get(KITS + "/projetos").json()
+    before = a.get(KITS + "/projetos").json()
+    response = a.post(preview_url, json=site)
+    assert response.status_code == 200, response.text
+    sizing = response.json()
+    assert sizing["average_consumption_kwh"] == 710
+    assert sizing["bom"]["config"]["kit_id"] == kit["id"]
+    assert not sizing["bom"]["values"]["confirmed"]
+    assert sizing["bom"]["values"]["roof"] == "Carport"
+    info = a.get(KITS, params={"alvo_kwp": 6, "ligacao": "Bifásico"}).json()[0]
+    assert info["distancia_kwp"] == 0.45 and info["projetos"] == 0
+    assert info["resumo"]["fase"] == sizing["inverter_phase"]
+    assert a.patch(path, json={"versao": 1, "favorito": True}).status_code == 200
+    assert a.post(preview_url, json=site).status_code == 409
+    assert a.post("/api/v1/projects", json=payload, headers=headers).status_code == 409
+    assert a.get(KITS + "/projetos").json() == before
+    choice["versao"] = 2
+    payload["kit"].update(versao=2)
+    assert a.post("/api/v1/projects", json=payload, headers=headers).status_code == 409
+    assert a.get(KITS + "/projetos").json() == before
+    payload["kit"]["revisao"] = a.post(preview_url, json=site).json()["revisao"]
+    response = a.post("/api/v1/projects", json=payload, headers=headers)
+    assert response.status_code == 201, response.text
+    created = response.json()
+    bom = created["sizing_details"]["bom"]
+    assert bom["config"]["kit_id"] == kit["id"]
+    assert bom["items"] == sizing["bom"]["items"]
+    assert bom["totals"] == sizing["bom"]["totals"]
+    assert created["system_power_kwp"] == sizing["system_power_kwp"]
+    assert a.get(KITS).json()[0]["projetos"] == 1
+    assert a.patch("/api/v1/projects/" + created["id"], json={"bom": bom["config"]}).status_code == 200
+    assert a.get(KITS).json()[0]["projetos"] == 1
+    assert a.delete(path + "?versao=2").status_code == 204
+
+
+def test_preferences_omit_site_generation_and_quantities(users):
+    a, _, pid, _ = users
+    config = preview(a, pid)["config"]
+    config["values"].update(roof="Carport", latitude=-23, confirmed=True, units=2, modules=16)
+    config.update(
+        kit_id="old",
+        lines={
+            "module:id": {"preco_unitario": 1},
+            "cable_dc:id": {"preco_unitario": 2, "quantidade": 15},
+        },
+    )
+    result = a.put("/api/v1/bom/presets", json={"nome": "Garagem", "config": config})
+    assert result.status_code == 200
+    presets = a.get("/api/v1/bom").json()["presets"]
+    prefs = next(p["preferencias"] for p in presets if p["nome"] == "Garagem")
+    assert prefs["values"]["roof"] == "Carport"
+    assert not prefs["values"].keys() & {"modules", "units", "latitude", "confirmed", "dc_distance", "ac_distance"}
+    assert prefs["lines"] == {"cable_dc:id": {"preco_unitario": 2}}
+    assert not prefs.keys() & {"kit_id", "module_doc_id", "inverter_doc_id"}
