@@ -96,7 +96,7 @@ def test_ficha_sem_prova_nao_promove_universal(tmp_path, monkeypatch):
 
 def test_universal_e_contadores():
     library = list_diagram_library()
-    assert (library.total_utilities + 1, library.total_models + len(library.universal_models)) == (67, 201)
+    assert (library.total_utilities + 1, library.total_models + len(library.universal_models)) == (65, 195)
     project = reference_project("UNIVERSAL_ABNT", "Bifásico", 8, 555, 500)
     for mode, paper in [("simplified", "A4"), ("complete", "A2"), ("multifilar", "A1")]:
         data, meta = generate_unifilar_bundle(project, None, UnifilarRequest(mode=mode, sheet_format=paper))

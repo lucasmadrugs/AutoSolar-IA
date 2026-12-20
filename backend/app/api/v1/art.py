@@ -11,6 +11,7 @@ from app.core.auth import (
 )
 from app.core.database import get_db
 from app.models.project import Project
+from app.services.utility_modules.protocol import require_utility
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.art import ArtConfigInput, ArtDraftResponse
 from app.services.art_service import build_art_draft, generate_art_mirror_pdf
@@ -99,6 +100,7 @@ def generate_project_art_pdf(
 ) -> Response:
     """Gera o PDF A4 oficial de Espelho / Rascunho de ART ou TRT pronto para assinatura."""
     project = get_owned_project_or_403(db, project_id, ctx)
+    require_utility(project)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     draft = build_art_draft(project=project, profile=profile, config_override=payload)
     pdf_bytes = generate_art_mirror_pdf(draft=draft, profile=profile)

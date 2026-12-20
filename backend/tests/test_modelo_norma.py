@@ -41,7 +41,8 @@ def test_acesso_e_catalogo(api):
         "Energisa Sul-Sudeste": 16, "Energisa TO": 18, "Energisa PB": 18,
         "Energisa SE": 16, "Energisa RO": 16, "Energisa AC": 16,
     }
-    assert len(data) == 66
+    assert len(data) == 64
+    assert not {"Energisa Borborema", "CFLO (Energisa)"} & {r["utility_key"] for r in data}
     assert all(i["diagram_models_count"] == 3 for i in data)
     api.app.dependency_overrides[get_current_integrador] = lambda: object()
     for key in ("Neoenergia", "Neoenergia inexistente", "UNIVERSAL_ABNT", "../catalog.json"):
@@ -126,7 +127,8 @@ def test_energisa_caderno_e_dois_projetos(api, key):
         project = reference_project(key, mode, n, wp, kwh)
         project.homologation_config["uc_number"] = f"UC-{n}"
         data, preview = generate_unifilar_bundle(project, None, UnifilarRequest())
-        assert preview.sheet_format == "A1" and preview.requires_visible_ac_disconnect
+        assert preview.sheet_format == "A1" and not preview.requires_visible_ac_disconnect
+        assert preview.status_desenho == "estudo conforme norma"
         assert not preview.usa_base_universal and preview.tipo_evidencia == "conforme_texto_norma"
         doc = ezdxf.read(io.StringIO(data.decode()))
         audit = doc.audit()
@@ -163,7 +165,7 @@ def test_energisa_escopo_dps_e_dossie():
     assert "16 mm²" in energisa_entrance_spd("urbano_com_pda")
     assert "confirmar" in energisa_entrance_spd(None)
     p = reference_project("Energisa PB", "Trifásico", 20, 585, 1300)
-    for options in ({"sheet_format": "A3"}, {"force_visible_ac_disconnect": False},
+    for options in ({"sheet_format": "A3"},
                     {"mode": "simplified"}, {"utility_override": "Energisa"}):
         _, preview = generate_unifilar_bundle(p, None, UnifilarRequest(**options))
         assert preview.usa_base_universal

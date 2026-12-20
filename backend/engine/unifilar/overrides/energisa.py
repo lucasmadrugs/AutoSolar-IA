@@ -61,14 +61,17 @@ def render(*, drawer, spec, project, title_block, strings, entry):
     d.zone("cabo_ca", "Cabeamento CA")
     d.draw_conductor_ticks(120, 181, {"Monofásico": 1, "Bifásico": 2, "Trifásico": 3}[project.connection_type])
     label(d, 137, 188, 83, f"CA   /   {entry.phases}   /   {project.ac_cable_section_mm2:g} mm²")
-    # Desconexão visível e interrupção são funções distintas da tabela 11.
-    d.zone("chave_seccionadora_ca", "Chave seccionadora CA")
-    d.draw_disconnect_switch(24, 162, "DSV")
-    # A chave usa o eixo horizontal, com os dois terminais conectados em série.
-    d.line(24, 181, 16.5, 181, CA)
-    d.line(16.5, 181, 16.5, 162, CA)
-    d.line(31.5, 162, 31.5, 141, CA)
-    d.line(31.5, 141, 46, 141, CA)
+    # Tabela 11 trata da função de desconexão. Só desenhar a chave externa quando selecionada.
+    if spec.get("incluir_dsv"):
+        d.zone("chave_seccionadora_ca", "Chave seccionadora CA")
+        d.draw_disconnect_switch(24, 162, "DSV")
+        d.line(24, 181, 16.5, 181, CA)
+        d.line(16.5, 181, 16.5, 162, CA)
+        d.line(31.5, 162, 31.5, 141, CA)
+        d.line(31.5, 141, 46, 141, CA)
+    else:
+        d.line(24, 181, 24, 141, CA)
+        d.line(24, 141, 46, 141, CA)
     d.zone("inversor", "Inversor")
     d.rect(46, 129, 24, 24, EQUIP)
     d.line(46, 129, 70, 153, EQUIP)

@@ -331,7 +331,13 @@ function ProjectDetailContent() {
               compact
               onChange={(nextKey) => handleChangeUtility(nextKey)}
             />
+            {project.revisao_distribuidora_pendente && (
+              <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-950">
+                Distribuidora pendente de revisão. Selecione a empresa atual para liberar as exportações.
+              </p>
+            )}
             <button
+              disabled={project.revisao_distribuidora_pendente}
               id="btn-project-view-utility-normas"
               type="button"
               onClick={() => setNormasDrawerOpen(true)}

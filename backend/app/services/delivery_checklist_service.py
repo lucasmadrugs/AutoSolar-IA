@@ -12,6 +12,8 @@ from app.schemas.concessionarias import (
     ProjectDeliveryChecklistResponse,
     ProjectDeliveryChecklistUpdate,
 )
+from app.services.bt_entry import POLES
+from app.services.utility_modules import module_for
 from app.services.concessionarias_rules import DeliveryRequirementSpec, get_concessionaria_rule
 from app.services.homologation_service import (
     _compute_available_power_kw,
@@ -35,6 +37,9 @@ def _evaluate_auto_check(
     Retorna (is_auto_verified, auto_status ['ok'|'warning'|'pending'], auto_detail).
     """
     src = req.auto_check_source
+    module = module_for(get_concessionaria_rule(project.utility_company, preserve_legacy_key=False).utility_key)
+    if module and src in module.CHECKLIST:
+        return False, "warning", module.CHECKLIST[src]
     uc_number = str(hom_cfg.get("uc_number") or "").strip()
     entrance_photo = bool(hom_cfg.get("entrance_photo_url"))
     breaker_photo = bool(hom_cfg.get("breaker_photo_url"))
@@ -118,6 +123,9 @@ def build_project_delivery_checklist(
     protocol_number = str(hom_cfg.get("delivery_protocol_number") or "")
 
     entrance_voltage_v = int(rule.v_tri if project.connection_type == "Trifásico" else rule.v_mono)
+    module = module_for(rule.utility_key)
+    if module:
+        entrance_voltage_v = module.entry_voltage(module.CODES[rule.utility_key], hom_cfg.get("grid_voltage"), POLES[project.connection_type])
     entrance_breaker_a = int(hom_cfg.get("entrance_breaker_a") or _default_entrance_breaker(project, entrance_voltage_v))
     available_power_kw = _compute_available_power_kw(project.connection_type, entrance_voltage_v, entrance_breaker_a)
     power_within_limit = project.inverter_power_kw <= available_power_kw + 1e-6
@@ -165,7 +173,7 @@ def build_project_delivery_checklist(
     mandatory_items = [i for i in items if i.requirement_level == "obrigatorio"]
     mandatory_completed = sum(1 for i in mandatory_items if i.completed)
     total_completed = sum(1 for i in items if i.completed)
-    progress_pct = round((mandatory_completed / len(mandatory_items)) * 100) if mandatory_items else 100
+    progress_pct = round((mandatory_completed / len(mandatory_items)) * 100) if mandatory_items else 0
 
     return ProjectDeliveryChecklistResponse(
         project_id=project.id,

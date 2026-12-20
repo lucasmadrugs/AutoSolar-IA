@@ -36,6 +36,7 @@ from app.services.bom_service import apply_configuration
 from app.services.concessionarias_rules import (
     LEGACY_UTILITY_ALIASES,
     resolve_utility_key,
+    requires_utility_review,
 )
 from app.services.financial_engine import monthly_financials, project_price_brl
 from app.services.kit_service import get_owned_kit, kit_configuration, preview_revision
@@ -84,7 +85,8 @@ def _serialize_project(project: Project) -> ProjectResponse:
         client_phone=cliente.decrypted_telefone if cliente else "",
         client_email=cliente.decrypted_email if cliente else "",
         installation_address=project.installation_address,
-        utility_company=project.utility_company,
+        utility_company=project.utility_company or "",
+        revisao_distribuidora_pendente=requires_utility_review(project.utility_company),
         connection_type=project.connection_type,
         tariff_brl_kwh=project.tariff_brl_kwh,
         consumption_history=project.consumption_history,
@@ -282,6 +284,13 @@ def get_project(
     return response
 
 
+def validated_utility(value: str) -> str:
+    from app.services.utility_modules import BY_CODE, REVIEW_REQUIRED
+    if requires_utility_review(value):
+        raise HTTPException(422, REVIEW_REQUIRED)
+    return BY_CODE.get(value.strip().upper(), value.strip())
+
+
 @router.post("", response_model=ProjectResponse, status_code=status.HTTP_201_CREATED)
 def create_project(
     payload: ProjectCreate,
@@ -290,6 +299,7 @@ def create_project(
     x_declaracao: Literal["dados-cliente-v1"] = Header(...),
 ) -> ProjectResponse:
     """Cria um novo projeto isolado ao integrador, criptografando dados LGPD do cliente e promovendo arquivos para o caminho definitivo."""
+    payload.utility_company = validated_utility(payload.utility_company)
     kit = get_owned_kit(db, ctx.integrador_id, payload.kit.id, payload.kit.versao) if payload.kit else None
     sizing = calculate_quick_sizing(
         QuickSizingRequest(
@@ -455,7 +465,7 @@ def update_project(
         )
 
     if payload.utility_company is not None:
-        project.utility_company = payload.utility_company
+        project.utility_company = validated_utility(payload.utility_company)
         recalculate = True
     if payload.connection_type is not None:
         project.connection_type = payload.connection_type

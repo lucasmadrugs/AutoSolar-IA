@@ -34,7 +34,7 @@ class KitSelection(Strict):
 
 class ProjectSite(BaseModel):
     installation_address: str = Field(..., min_length=5, max_length=500)
-    utility_company: UtilityCompany = "CPFL"
+    utility_company: UtilityCompany
     connection_type: ConnectionType = "Bifásico"
     tariff_brl_kwh: float = Field(default=0.92, gt=0.1, le=5.0)
     consumption_history: list[MonthlyConsumptionItem] = Field(..., min_length=1, max_length=12)
@@ -148,6 +148,7 @@ class ProjectResponse(BaseModel):
     client_email: str = ""
     installation_address: str
     utility_company: str
+    revisao_distribuidora_pendente: bool = False
     connection_type: str
     tariff_brl_kwh: float
     consumption_history: list[dict[str, Any]]

@@ -9,6 +9,7 @@ from typing import Any
 from weasyprint import HTML
 
 from app.api.v1.profile import _is_profile_complete
+from app.services.utility_modules import module_for
 from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.art import (
@@ -237,6 +238,9 @@ def build_art_draft(
     if config_override is not None:
         merged.update(config_override.model_dump(exclude_unset=True))
 
+    module = module_for(project.utility_company)
+    if module:
+        merged["signature_mode"] = "icp_brasil"
     cfg = ArtConfigInput(**merged)
 
     detected_location, detected_state, _, _ = detect_solar_location(
@@ -274,6 +278,13 @@ def build_art_draft(
             detected_location,
             STATE_COORDINATES.get(detected_state, ("-23.5505", "-46.6333")),
         )
+        coord_source = "estimada_cidade"
+
+    # Versões anteriores salvaram o centro da cidade como se fosse um levantamento.
+    # Não promover essa estimativa a coordenadas de projeto ao reabrir o formulário.
+    if module and (coord_source != "manual" or (lat, lng) in CITY_COORDINATES.values()
+                   or (lat, lng) in STATE_COORDINATES.values()):
+        lat = lng = ""
         coord_source = "estimada_cidade"
 
     # Observações técnicas normativas (regenera se não houver override customizado ou se mudou preset sem texto custom)
@@ -316,7 +327,7 @@ def build_art_draft(
         installation_address=project.installation_address or "",
         detected_location=detected_location,
         detected_state=detected_state,
-        utility_company=project.utility_company or "CPFL",
+        utility_company=project.utility_company or "Distribuidora pendente",
         latitude=lat,
         longitude=lng,
         coordinates_source=coord_source,  # type: ignore[arg-type]
@@ -434,6 +445,7 @@ def build_art_draft(
         start_date=start_date,
         expected_end_date=expected_end_date,
         signature_mode=cfg.signature_mode,
+        status_assinatura=module.ICP if module else None,
         generated_at_br=now.strftime("%d/%m/%Y"),
         responsible=responsible,
         client_site=client_site,
@@ -450,7 +462,7 @@ def _render_art_mirror_html(
     profile: TechnicalProfile | None,
 ) -> str:
     logo_uri = _load_upload_as_data_uri(profile.logo_url if profile else None)
-    sig_uri = _load_upload_as_data_uri(profile.signature_url if profile else None)
+    sig_uri = None if draft.status_assinatura else _load_upload_as_data_uri(profile.signature_url if profile else None)
 
     doc_hash = hashlib.sha256(
         f"{draft.project_code}|{draft.protocol_number}|{draft.client_site.client_document}|{draft.quantification.system_power_kwp}".encode(
@@ -510,14 +522,14 @@ def _render_art_mirror_html(
     else:
         signature_section_html = f"""
         <div class="sig-mode-badge icp">
-          Modo de Assinatura: Preparado para Assinatura Eletrônica Qualificada (Gov.br / Certificado Digital ICP-Brasil)
+          {_esc(draft.status_assinatura) if draft.status_assinatura else "Modo de Assinatura: Preparado para Assinatura Eletrônica Qualificada (Gov.br / Certificado Digital ICP-Brasil)"}
         </div>
         <div class="signatures-grid">
           <div class="icp-box">
             <div class="icp-header">ÁREA RESERVADA — ASSINATURA DIGITAL (CONTRATADO / RT)</div>
             <div class="icp-drop-zone">
               Posicione aqui o carimbo de assinatura digital<br />
-              <strong>Gov.br (Ouro/Prata) ou Certificado Digital e-CPF / ICP-Brasil</strong>
+              <strong>{"Certificado digital ICP-Brasil" if draft.status_assinatura else "Gov.br (Ouro/Prata) ou Certificado Digital e-CPF / ICP-Brasil"}</strong>
             </div>
             <div class="icp-meta">
               <strong>{_esc(draft.responsible.engineer_name or "Responsável Técnico")}</strong><br />
@@ -1071,11 +1083,11 @@ def _render_art_mirror_html(
         </div>
         <div class="field">
           <div class="f-label">Latitude (WGS-84)</div>
-          <div class="f-value mono">{_esc(draft.client_site.latitude)}</div>
+          <div class="f-value mono">{_esc(draft.client_site.latitude or "Pendente")}</div>
         </div>
         <div class="field">
           <div class="f-label">Longitude (WGS-84)</div>
-          <div class="f-value mono">{_esc(draft.client_site.longitude)}</div>
+          <div class="f-value mono">{_esc(draft.client_site.longitude or "Pendente")}</div>
         </div>
       </div>
     </div>
@@ -1167,7 +1179,7 @@ def _render_art_mirror_html(
       <div class="art-box-body">
         <ul class="decl-list">
           <li><strong>Normas Técnicas:</strong> Declaro que o projeto e/ou a execução do sistema de microgeração fotovoltaica atendem integralmente às normas ABNT NBR 5410 (Instalações Elétricas de Baixa Tensão), ABNT NBR 16690 (Instalações Elétricas de Arranjos Fotovoltaicos), ABNT NBR 16612 (Cabos de Potência para Sistemas Fotovoltaicos), PRODIST Módulo 3, REN ANEEL nº 1000/2021 e Lei Federal nº 14.300/2022.</li>
-          <li><strong>Equipamentos Certificados:</strong> Os módulos fotovoltaicos e o inversor interativo possuem registro ativo de conformidade no INMETRO e atendem aos requisitos anti-ilhamento e de qualidade de energia da concessionária {_esc(draft.client_site.utility_company)}.</li>
+          <li><strong>Conformidade dos equipamentos</strong> · Verificar o registro INMETRO aplicável aos módulos e ao inversor, o anti-ilhamento e os requisitos de qualidade de energia da concessionária {_esc(draft.client_site.utility_company)}.</li>
           <li><strong>Acessibilidade e Arbitragem:</strong> Declaro ciência quanto às regras de acessibilidade aplicáveis (Decreto nº 5.296/2004) quando cabíveis e às normas de ética profissional vigentes no âmbito do {_esc(draft.council_name)}.</li>
         </ul>
       </div>

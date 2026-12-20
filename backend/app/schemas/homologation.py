@@ -15,7 +15,16 @@ class CreditAllocationItem(BaseModel):
 
 class EntryData(BaseModel):
     inverter_phases: Literal["L1", "L2", "L3", "L1-L2", "L1-L3", "L2-L3", "L1-L2-L3"] | None = None
-    grid_voltage: Literal["127/220", "220/380"] | None = None
+    zero_grid: bool = False
+    bess: bool = False
+    power_reduction: bool = False
+    emuc: bool = False
+    multiple_units: bool = False
+    coupling_transformer: bool = False
+    indirect_metering: bool = False
+    scrpi: bool = False
+    off_grid: bool = False
+    grid_voltage: Literal["127/220", "220/380", "127/254", "120/240", "115/230", "220/440"] | None = None
     mono_fv_single_pole: bool = False
     entrance_environment: Literal["urbano_sem_pda", "urbano_com_pda", "rural"] | None = None
     generation_installed: bool | None = None
@@ -149,12 +158,23 @@ class EngineeringCalculationSummary(BaseModel):
 class DossierPackageFileItem(BaseModel):
     filename: str
     title: str
-    file_type: Literal["PDF", "DXF"]
+    file_type: Literal["PDF", "DXF", "XLSX"]
     status: Literal["ready", "warning"]
     note: str
 
 
 class HomologationDossierResponse(EntryData):
+    revisao_distribuidora_pendente: bool = False
+    apto_para_protocolo: bool = False
+    status_desenho: str
+    status_assinatura: str | None = None
+    modulo_normativo: str | None = None
+    sigla_distribuidora: str | None = None
+    redes_disponiveis: list[str] = Field(default_factory=list)
+    bloqueios_exportacao: list[str] = Field(default_factory=list)
+    alertas_normativos: list[str] = Field(default_factory=list)
+    entregaveis: dict[str, str] = Field(default_factory=dict)
+    utm: dict[str, float | str | int] | None = None
     declared_entrance_breaker_a: int | None = None
     project_id: str
     project_code: str

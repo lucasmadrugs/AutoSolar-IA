@@ -19,6 +19,7 @@ from app.models.equipment_document import EquipmentDocument
 from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.homologation import (
+    EntryData,
     EquipmentDocumentResponse,
     EquipmentSyncResponse,
     HomologationConfigInput,
@@ -34,6 +35,7 @@ from app.services.equipment_library import (
     save_equipment_pdf,
     sync_suppliers_equipment_library,
 )
+from app.services.utility_modules.protocol import require_export
 from app.services.homologation_service import (
     evaluate_homologation_dossier,
     generate_access_form_pdf,
@@ -301,6 +303,7 @@ def save_project_homologation_config(
     dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
 
     existing_cfg = dict(project.homologation_config or {})
+    existing_cfg.update(payload.model_dump(exclude_unset=True, include=set(EntryData.model_fields)))
     existing_cfg.update(
         {
             "uc_number": dossier.uc_number,
@@ -384,6 +387,7 @@ def download_individual_homologation_pdf(
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     try:
         dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
+        require_export(dossier)
         safe_code = project.code.replace("/", "-")
 
         if doc_key == "memorial":

@@ -140,7 +140,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
   const [clientPhone, setClientPhone] = useState("");
   const [clientEmail, setClientEmail] = useState("");
   const [installationAddress, setInstallationAddress] = useState("");
-  const [utilityCompany, setUtilityCompany] = useState<UtilityCompany>("CPFL Paulista");
+  const [utilityCompany, setUtilityCompany] = useState<UtilityCompany>("");
   const [selectedUtilityMeta, setSelectedUtilityMeta] = useState<ConcessionariaSummary | null>(null);
   const [normasDrawerOpen, setNormasDrawerOpen] = useState(false);
   const [connectionType, setConnectionType] = useState<ConnectionType>("Bifásico");
@@ -253,6 +253,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
     error?: string;
   }>();
   useEffect(() => {
+    if (!utilityCompany) return;
     let active = true;
     const timer = setTimeout(() => {
       calculateQuickSizing(sizingInput)
@@ -263,7 +264,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
       active = false;
       clearTimeout(timer);
     };
-  }, [sizingInput]);
+  }, [sizingInput, utilityCompany]);
 
   const result = calculation?.input === sizingInput ? calculation : null;
   const sizing = result?.data ?? null;
@@ -463,7 +464,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
     }
   }
 
-  const canSave = declared && clientName.trim().length >= 2 && installationAddress.trim().length >= 5;
+  const canSave = declared && !!utilityCompany && clientName.trim().length >= 2 && installationAddress.trim().length >= 5;
   const remainingQuickSamples = Math.max(0, QUICK_SAMPLE_MAX_USES - platformUses);
   const showQuickSample = usageLoaded && remainingQuickSamples > 0;
 
@@ -494,7 +495,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                 key={item.id}
                 id={`btn-step-${item.id}`}
                 type="button"
-                disabled={saving || (item.id === 2 && !declared)}
+                disabled={saving || (item.id === 2 && (!declared || !utilityCompany))}
                 onClick={() => {
                   setFormError(null);
                   setStep(item.id);
@@ -627,9 +628,11 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                         · {selectedUtilityMeta.states.join("/")}
                       </p>
                     ) : (
-                      <span />
+                      <span className="text-xs text-amber-800">{!utilityCompany && "Selecione a distribuidora para continuar."}</span>
                     )}
                     <button
+                      hidden={!utilityCompany}
+                      disabled={!utilityCompany}
                       id="btn-wizard-view-utility-normas"
                       type="button"
                       onClick={() => setNormasDrawerOpen(true)}
@@ -845,7 +848,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
           <div className="flex justify-end">
             <Button
               id="btn-next-to-equipments"
-              disabled={!declared}
+              disabled={!declared || !utilityCompany}
               type="button"
               size="lg"
               onClick={() => {

@@ -24,9 +24,11 @@ from app.schemas.concessionarias import (
     ProjectDeliveryChecklistUpdate,
 )
 from app.services.cad_reference import reference_project
+from app.services.utility_modules import module_for
 from app.services.cad_service import generate_unifilar_bundle
 from app.services.concessionarias_rules import (
     NORM_BOOKS,
+    requires_utility_review,
     get_norm_book,
     get_concessionaria_rule,
     list_concessionarias,
@@ -118,6 +120,8 @@ def preview_diagram_library_template(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> UnifilarPreviewResponse:
     """Gera a prévia vetorial SVG (ezdxf) de qualquer modelo da Biblioteca (Universal ABNT ou Concessionária)."""
+    if utility != "UNIVERSAL_ABNT" and requires_utility_review(utility):
+        raise HTTPException(404, "Distribuidora ausente ou desativada.")
     ref_project = _build_library_reference_project(utility)
     profile = _get_tenant_profile(None, db, ctx.integrador_id)
     req = UnifilarRequest(
@@ -140,6 +144,8 @@ def download_diagram_library_template_dxf(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> Response:
     """Baixa o arquivo .DXF nativo (AutoCAD / LibreCAD) de qualquer modelo da Biblioteca (Universal ABNT ou Concessionária)."""
+    if utility != "UNIVERSAL_ABNT" and requires_utility_review(utility):
+        raise HTTPException(404, "Distribuidora ausente ou desativada.")
     ref_project = _build_library_reference_project(utility)
     profile = _get_tenant_profile(None, db, ctx.integrador_id)
     req = UnifilarRequest(
@@ -161,9 +167,19 @@ def download_diagram_library_template_dxf(
     )
 
 
+@router.get("/concessionarias/{utility_key}/manifesto")
+def module_manifest(utility_key: str):
+    module = module_for(get_concessionaria_rule(utility_key, preserve_legacy_key=False).utility_key)
+    if not module:
+        raise HTTPException(404, "Módulo normativo indisponível.")
+    return {**module.MANIFEST, "entregaveis": module.DELIVERABLES, "tabelas": module.TABLES}
+
+
 @router.get("/concessionarias/{utility_key}", response_model=ConcessionariaDetailResponse)
 def get_concessionaria_detail(utility_key: str) -> ConcessionariaDetailResponse:
     """Retorna norma técnica, modelos de diagramas e lista completa de exigências de entrega da concessionária."""
+    if requires_utility_review(utility_key):
+        raise HTTPException(404, "Distribuidora ausente ou desativada.")
     rule = get_concessionaria_rule(utility_key, preserve_legacy_key=False)
     return to_detail_response(rule)
 

@@ -33,7 +33,6 @@ UTILITY_PROFILES: dict[str, dict[str, float | int | str]] = {
     "CPFL": {"hsp": 4.88, "v_mono": 220, "v_tri": 220, "region": "SP / RS"},
     "Enel": {"hsp": 4.92, "v_mono": 220, "v_tri": 220, "region": "SP / RJ / CE"},
     "Cemig": {"hsp": 5.28, "v_mono": 220, "v_tri": 220, "region": "MG"},
-    "Energisa": {"hsp": 5.38, "v_mono": 220, "v_tri": 220, "region": "MG / MT / MS / NE"},
     "Neoenergia": {"hsp": 5.48, "v_mono": 220, "v_tri": 380, "region": "BA / PE / RN / DF / SP"},
     "Copel": {"hsp": 4.65, "v_mono": 220, "v_tri": 220, "region": "PR"},
     "Celesc": {"hsp": 4.55, "v_mono": 220, "v_tri": 380, "region": "SC"},
@@ -801,9 +800,6 @@ def calculate_quick_sizing(
 
 
 def energisa_entrance_spd(scenario: str | None) -> str:
-    """NDU-001 v7, p. 51, tabelas 2 e 3. Independente dos DPS do inversor."""
-    if scenario == "urbano_sem_pda":
-        return "DPS entrada II / 275 V / 6 mm² · urbano sem PDA"
-    if scenario in {"urbano_com_pda", "rural"}:
-        return "DPS entrada I / 275 V / 16 mm²"
-    return "DPS entrada / confirmar local e PDA · NDU-001, p. 51"
+    """Compatibilidade com consumidores da API anterior."""
+    from app.services.utility_modules.energisa import entrance_spd
+    return entrance_spd(scenario)

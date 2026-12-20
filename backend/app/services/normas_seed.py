@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from app.services.utility_modules import energisa
+
 import re
 import uuid
 from datetime import datetime, timezone
@@ -430,8 +432,8 @@ def _build_energisa_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             "norma_mmgd",
             f"Norma Oficial NDU-013 (v9.0) — Conexão de GD em Baixa Tensão ({rule.short_name})",
             codigo_norma="NDU-013",
-            revisao="Versão 9.0",
-            data_publicacao="2026-12",
+            revisao="9.0 · 01/04/2026",
+            data_publicacao="",
             formato="PDF",
             url_oficial="https://www.energisa.com.br/sites/energisa/files/media/documents/2026-12/NDU%20013%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20Baixa%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o.pdf",
             resumo_exigencias="Norma unificada das distribuidoras do Grupo Energisa para micro e minigeração em BT, com critérios de proteção, inversão de fluxo e desenhos oficiais.",
@@ -442,8 +444,8 @@ def _build_energisa_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             "padrao_entrada",
             "Norma Oficial NDU-001 — Fornecimento de Energia em Tensão Secundária (BT)",
             codigo_norma="NDU-001",
-            revisao="Jul/2026",
-            data_publicacao="2026-07",
+            revisao="7.0 · 01/11/2024",
+            data_publicacao="",
             formato="PDF",
             url_oficial="https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20001%20-%20Fornecimento%20de%20Energia%20El%C3%A9trica%20em%20Tens%C3%A3o%20Secund%C3%A1ria%20a%20Edifica%C3%A7%C3%B5es%20Individuais_0.pdf",
             resumo_exigencias="Define padrões de entrada individuais BT do Grupo Energisa: poste, ramal, caixa de medição, disjuntor geral, DPS e aterramento.",
@@ -452,21 +454,21 @@ def _build_energisa_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
         ),
         _doc(
             "memorial",
-            "Anexo II da NDU-013 — Memorial Descritivo de Geração Distribuída",
+            "Anexo II · Referência na p. 98 (modelo editável ausente)",
             codigo_norma="NDU-013 · Anexo II",
-            revisao="Versão 9.0",
-            data_publicacao="2026-12",
+            revisao="9.0 · 01/04/2026",
+            data_publicacao="",
             formato="PDF",
             url_oficial="https://www.energisa.com.br/sites/energisa/files/media/documents/2026-12/NDU%20013%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20Baixa%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o.pdf",
             resumo_exigencias="A NDU-013 exige elaboração do Memorial Descritivo conforme o formulário específico do Anexo II contendo memória de cálculo, proteções e equipamentos.",
-            status_verificacao="oficial_verificado",
+            status_verificacao="pendente_upload_manual",
             observacao_verificacao="Estrutura normativa no Anexo II da NDU-013; versões editáveis podem ser obtidas em energisa.com.br/normas-tecnicas.",
         ),
         _doc(
             "formularios",
             "Formulários de Orçamento de Conexão, Orçamento Estimado e SCEE (Portal Energisa)",
             codigo_norma="NDU-013 · Formulários GD",
-            revisao="v8.0 / v9.0",
+            revisao="v9.0",
             data_publicacao="2026",
             formato="PORTAL",
             url_oficial="https://www.energisa.com.br/para-sua-casa/servicos/outros-servicos/geracao-distribuida",
@@ -490,8 +492,8 @@ def _build_energisa_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             "cad_unifilar",
             "Desenhos Oficiais NDU 013.01 (Unifilar FV), NDU 013.09 (Blocos FV) e NDU 013.13 (Placa)",
             codigo_norma="NDU-013 v9.0 · Desenhos 01/09/13",
-            revisao="Versão 9.0",
-            data_publicacao="2026-12",
+            revisao="9.0 · 01/04/2026",
+            data_publicacao="",
             formato="PDF",
             url_oficial="https://www.energisa.com.br/sites/energisa/files/media/documents/2026-12/NDU%20013%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20Baixa%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o.pdf",
             resumo_exigencias="Desenhos oficiais normativos incorporados na NDU-013 v9.0 exigindo apresentação do Diagrama Unifilar, Diagrama de Blocos e Placa de Advertência.",
@@ -526,15 +528,15 @@ def _build_energisa_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
 
     regras = {
         "formatos_aceitos": ["PDF"],
-        "assinatura_aceita": "Assinatura digital (gov.br / ICP-Brasil) ou reconhecimento de firma em cartório na procuração (conforme orientação oficial Energisa)",
+        "assinatura_aceita": energisa.PROXY,
         "exige_modelo_memorial_proprio": True,
         "exige_modelo_procuracao_proprio": False,
-        "exige_reconhecimento_firma": True,
+        "exige_reconhecimento_firma": False,
         "exige_dwg_dxf": False,
         "exige_dsv_ca": False,
         "atencao_inversao_fluxo": True,
         "regras_inversao_fluxo": "Avaliação de inversão de fluxo aplicada conforme NDU-013 v9.0 e REN 1.059/2023; apresentar alternativa técnica quando apontada inversão.",
-        "obs_padrao_entrada": "Seguir NDU-001 (Jul/2026) para edificações individuais BT; verificar dimensionamento do disjuntor geral, caixa de medição e aterramento.",
+        "obs_padrao_entrada": energisa.DSV + " Seguir NDU 001 v7.0 (01/11/2024) para edificações individuais BT.",
         "pegadinhas_reprovacao": [
             "Enviar apenas o Diagrama Unifilar (NDU 013.01) e esquecer o Diagrama de Blocos (NDU 013.09) ou a placa padrão NDU 013.13.",
             "Procuração sem especificação expressa do responsável técnico ou sem validação/reconhecimento de firma aceito pela distribuidora.",
@@ -2899,7 +2901,7 @@ def ensure_normas_concessionarias_seeded(db: Session) -> dict[str, int]:
             conc = Concessionaria(
                 id=conc_id,
                 utility_key=rule.utility_key,
-                sigla=rule.short_name,
+                sigla=energisa.CODES.get(rule.utility_key, rule.short_name),
                 nome_oficial=rule.display_name,
                 grupo_economico=rule.group_name,
                 ufs=list(rule.states),
@@ -2915,7 +2917,7 @@ def ensure_normas_concessionarias_seeded(db: Session) -> dict[str, int]:
             added_concs += 1
         else:
             conc.utility_key = rule.utility_key
-            conc.sigla = rule.short_name
+            conc.sigla = energisa.CODES.get(rule.utility_key, rule.short_name)
             conc.nome_oficial = rule.display_name
             conc.grupo_economico = rule.group_name
             conc.ufs = list(rule.states)

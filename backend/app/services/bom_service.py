@@ -11,6 +11,7 @@ from app.models.normas import Concessionaria, NormaConcessionariaRegra
 from app.schemas.bom import FIELDS, ROOFS, Configuration
 from app.schemas.sizing import QuickSizingRequest
 from app.services.bom_electrical import electrical
+from app.services.utility_modules import module_for
 from app.services.bom_materials import materialize, totals
 from app.services.concessionarias_rules import LEGACY_UTILITY_ALIASES
 from app.services.equipment_library import get_accessible_equipment_doc
@@ -348,6 +349,9 @@ def simulate(db, project, config, *, legacy=False):
         fdi_status="error" if fdi > 150 else "warning" if "fdi" in alerts else "ok",
     )
     rules = utility_rules(db, project) if v["link"] else {}
+    module = module_for(project.utility_company)
+    if module:
+        warn("disconnect_review", module.DSV)
     v["utility_note"] = rules.get("obs_padrao_entrada", "")
     geometry(project, s, v, warn)
     plan = electrical(s, v, fleets, rules.get("exige_dsv_ca", False), error, warn)

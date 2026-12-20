@@ -155,7 +155,8 @@
       "DPS entrada",
       "QGBT"
     ],
-    "seccionadora_visivel": true,
+    "seccionadora_visivel": false,
+    "dsv_externo": "não verificado na NDU 013 v9",
     "rele_protecoes": "Tabela 11, p. 57. Confirmar atuação e coordenação pelo RT.",
     "dps": {
       "entrada": "NDU-001 tabelas 2 e 3, p. 51",
@@ -184,11 +185,11 @@
   ],
   "notas": [
     "ESE / 220/127 V. Rede 380/220 V no interior exige aprovação prévia.",
-    "Confirmar proteção do QGBT, interrupção, DSV e AFCI com o RT.",
+    "DSV externo não verificado na NDU 013 v9. Confirmar com a distribuidora.",
     "DPS de entrada conforme local e PDA. Neutro contínuo. Validar PE.",
     "Placa na entrada, PVC ou acrílico de 1 mm ou mais, sem adesivo.",
     "Declarar se já instalado. Anexar planta UTM e vista frontal aplicáveis.",
-    "Sem SAE ou transformador. Conferir vigência, assinatura e projeto."
+    "Estudo conforme norma. Aguardando assinatura ICP-Brasil pelo RT."
   ],
   "pendencia_normativa": "Em Sergipe, o estudo considera 220/127 V. A rede de 380/220 V em áreas do interior depende de aprovação prévia da distribuidora (NDU-013, p. 21). Verificar datas divergentes de capa e histórico.",
   "alcance_anexo": "Adaptação funcional de 013.01 sem transformador e 013.09. Carimbo próprio. Planta, carga e vista da entrada dependem de levantamento local."
