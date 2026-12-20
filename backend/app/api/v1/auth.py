@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from typing import Literal
+
+from fastapi import Header
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,18 +19,23 @@ from app.core.auth import (
     verify_password,
 )
 from app.api.v1.profile import _is_profile_complete
-from app.core.database import get_db
+from app.core.database import apply_postgres_rls_context, get_db
+from app.core.security_crypto import email_lookup
 from app.models.integrador import Integrador, Usuario
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.security import (
     AuthSessionResponse,
     AuthUserInfo,
     LoginRequest,
+    MarketingPreference,
     RegisterIntegradorRequest,
 )
+from app.api.v1.recovery import router as recovery_router
+from app.models.audit_log import AuditLog
 from app.services.audit_service import record_audit_log
 
 router = APIRouter(prefix="/auth", tags=["Autenticação Multi-Tenant (JWT HttpOnly)"])
+router.include_router(recovery_router)
 
 
 def _is_tenant_profile_complete(db: Session, integrador_id: str) -> bool:
@@ -56,16 +64,52 @@ def _build_user_info(
     )
 
 
+def _record_marketing(db: Session, company: str, user: str, enabled: bool) -> None:
+    record_audit_log(
+        db, integrador_id=company, usuario_id=user, entidade="usuario", entidade_id=user,
+        acao="MARKETING_EMAIL_OPT_IN" if enabled else "MARKETING_EMAIL_OPT_OUT",
+        detalhes={"versao": "1", "finalidade": "Novidades e ofertas por e-mail"},
+        commit=False,
+    )
+
+
+@router.get("/marketing")
+def get_marketing(
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> MarketingPreference:
+    latest = db.scalar(
+        select(AuditLog.acao).where(
+            AuditLog.usuario_id == ctx.usuario_id,
+            AuditLog.integrador_id == ctx.integrador_id,
+            AuditLog.acao.in_(["MARKETING_EMAIL_OPT_IN", "MARKETING_EMAIL_OPT_OUT"]),
+        ).order_by(AuditLog.timestamp.desc()).limit(1)
+    )
+    return MarketingPreference(marketing_email=latest == "MARKETING_EMAIL_OPT_IN")
+
+
+@router.put("/marketing")
+def update_marketing(
+    payload: MarketingPreference,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> MarketingPreference:
+    _record_marketing(db, ctx.integrador_id, ctx.usuario_id, payload.marketing_email)
+    db.commit()
+    return payload
+
+
 @router.post("/register", response_model=AuthSessionResponse, status_code=status.HTTP_201_CREATED)
 def register_integrador(
     payload: RegisterIntegradorRequest,
     request: Request,
     response: Response,
     db: Session = Depends(get_db),
+    x_declaracao: Literal["privacidade-v1"] = Header(...),
 ) -> AuthSessionResponse:
     """Cria uma nova organização integradora, seu usuário administrador e Perfil Técnico isolado."""
     normalized_email = payload.email.strip().lower()
-    existing = db.execute(select(Usuario).where(Usuario.email == normalized_email)).scalar_one_or_none()
+    existing = db.execute(select(Usuario).where(Usuario.email_hash == email_lookup(normalized_email))).scalar_one_or_none()
     if existing is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -90,6 +134,8 @@ def register_integrador(
         ativo=True,
     )
     db.add(usuario)
+    db.flush()
+    apply_postgres_rls_context(db, integrador.id, user_role=usuario.role)
 
     profile = TechnicalProfile(
         integrador_id=integrador.id,
@@ -98,28 +144,35 @@ def register_integrador(
         engineer_name=usuario.nome,
     )
     db.add(profile)
-    db.commit()
-    db.refresh(integrador)
-    db.refresh(usuario)
-    db.refresh(profile)
-
-    access_token, _ = issue_auth_cookies(response, usuario=usuario)
+    db.flush()
+    record_audit_log(
+        db, integrador_id=integrador.id, usuario_id=usuario.id, entidade="usuario",
+        entidade_id=usuario.id, acao="PRIVACY_NOTICE_READ",
+        detalhes={"declaracao": x_declaracao, "termos": "minuta-0.1-sem-aceite"},
+        commit=False,
+    )
+    if payload.marketing_email:
+        _record_marketing(db, integrador.id, usuario.id, True)
     record_audit_log(
         db,
         integrador_id=integrador.id,
         usuario_id=usuario.id,
         acao="REGISTER_INTEGRADOR",
+        commit=False,
         entidade="integrador",
         entidade_id=integrador.id,
         ip=extract_client_ip(request),
         detalhes={"email": usuario.email, "empresa": integrador.nome_empresa},
     )
 
-    return AuthSessionResponse(
+    access_token, _ = issue_auth_cookies(response, usuario=usuario)
+    result = AuthSessionResponse(
         authenticated=True,
         access_token=access_token,
         user=_build_user_info(usuario, integrador, profile_complete=_is_profile_complete(profile)),
     )
+    db.commit()
+    return result
 
 
 @router.post("/login", response_model=AuthSessionResponse)
@@ -131,7 +184,7 @@ def login_integrador(
 ) -> AuthSessionResponse:
     """Autentica o integrador e grava Access + Refresh tokens em cookies HttpOnly seguros."""
     normalized_email = payload.email.strip().lower()
-    usuario = db.execute(select(Usuario).where(Usuario.email == normalized_email)).scalar_one_or_none()
+    usuario = db.execute(select(Usuario).where(Usuario.email_hash == email_lookup(normalized_email))).scalar_one_or_none()
     if usuario is None or not verify_password(payload.password, usuario.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -146,6 +199,7 @@ def login_integrador(
     if integrador is None or not integrador.ativo:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Integrador inativo.")
 
+    apply_postgres_rls_context(db, integrador.id, user_role=usuario.role)
     access_token, _ = issue_auth_cookies(response, usuario=usuario)
     record_audit_log(
         db,
@@ -184,7 +238,7 @@ def refresh_session(
         )
     payload = decode_token_payload(refresh_token, expected_type="refresh")
     usuario = db.execute(select(Usuario).where(Usuario.id == str(payload.get("sub")))).scalar_one_or_none()
-    if usuario is None or not usuario.ativo:
+    if usuario is None or not usuario.ativo or payload.get("pwd", 0) != usuario.password_changed_at:
         clear_auth_cookies(response)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sessão inválida.")
 
@@ -195,6 +249,7 @@ def refresh_session(
         clear_auth_cookies(response)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Integrador inativo.")
 
+    apply_postgres_rls_context(db, integrador.id, user_role=usuario.role)
     access_token, _ = issue_auth_cookies(response, usuario=usuario)
     return AuthSessionResponse(
         authenticated=True,

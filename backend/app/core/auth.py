@@ -16,6 +16,7 @@ from app.core.config import settings
 from app.core.database import apply_postgres_rls_context, get_db
 from app.models.attachment import ProjectAttachment
 from app.models.cliente import Cliente
+from app.core.security_crypto import email_lookup
 from app.models.integrador import Integrador, Usuario
 from app.models.project import Project
 from app.services.audit_service import record_audit_log
@@ -72,8 +73,8 @@ def create_jwt_token(
     *,
     usuario_id: str,
     integrador_id: str,
-    email: str,
     role: str,
+    password_changed_at: int,
     token_type: str,
     expires_delta: timedelta,
 ) -> str:
@@ -81,8 +82,8 @@ def create_jwt_token(
     payload: dict[str, Any] = {
         "sub": usuario_id,
         "integrador_id": integrador_id,
-        "email": email,
         "role": role,
+        "pwd": password_changed_at,
         "type": token_type,
         "iat": int(now.timestamp()),
         "exp": int((now + expires_delta).timestamp()),
@@ -102,16 +103,16 @@ def issue_auth_cookies(
     access_token = create_jwt_token(
         usuario_id=usuario.id,
         integrador_id=usuario.integrador_id,
-        email=usuario.email,
         role=usuario.role,
+        password_changed_at=usuario.password_changed_at,
         token_type="access",
         expires_delta=access_delta,
     )
     refresh_token = create_jwt_token(
         usuario_id=usuario.id,
         integrador_id=usuario.integrador_id,
-        email=usuario.email,
         role=usuario.role,
+        password_changed_at=usuario.password_changed_at,
         token_type="refresh",
         expires_delta=refresh_delta,
     )
@@ -177,6 +178,7 @@ def decode_token_payload(token: str, expected_type: str = "access") -> dict[str,
                     or (sb_payload.get("user_metadata") or {}).get("integrador_id"),
                     "type": "access",
                     "provider": "supabase",
+                    "iat": sb_payload.get("iat", 0),
                 }
             except jwt.PyJWTError:
                 pass
@@ -223,7 +225,7 @@ def get_current_integrador(
         ).scalar_one_or_none()
         if usuario is None and payload.get("email"):
             usuario = db.execute(
-                select(Usuario).where(Usuario.email == str(payload["email"]).lower())
+                select(Usuario).where(Usuario.email_hash == email_lookup(str(payload["email"]).lower()))
             ).scalar_one_or_none()
     else:
         usuario = db.execute(select(Usuario).where(Usuario.id == sub)).scalar_one_or_none()
@@ -233,6 +235,13 @@ def get_current_integrador(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuário não encontrado ou desativado.",
         )
+
+    if provider == "supabase":
+        stale = usuario.password_changed_at and int(payload.get("iat") or 0) <= usuario.password_changed_at
+    else:
+        stale = payload.get("pwd", 0) != usuario.password_changed_at
+    if stale:
+        raise HTTPException(status_code=401, detail="Sessão encerrada. Entre novamente.")
 
     integrador = db.execute(
         select(Integrador).where(Integrador.id == usuario.integrador_id)

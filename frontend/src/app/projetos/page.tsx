@@ -13,18 +13,21 @@ import {
 } from "lucide-react";
 
 import { UtilitySearchCombobox } from "@/components/utilities/UtilitySearchCombobox";
+import { CrmBadge } from "@/components/project/CrmBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { deleteProject, listProjects } from "@/lib/api";
 import { formatCurrencyBRL, formatDateBR, formatNumberBR } from "@/lib/formatters";
-import type { Project } from "@/lib/types";
+import { CRM_STAGES, type Project } from "@/lib/types";
 
 export default function MyProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [search, setSearch] = useState("");
   const [utilityFilter, setUtilityFilter] = useState<string>("ALL");
+  const [stageFilter, setStageFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +40,7 @@ export default function MyProjectsPage() {
         const data = await listProjects({
           search: search.trim() || undefined,
           utility: utilityFilter,
+          etapa: stageFilter,
         });
         if (!cancelled) {
           setProjects(data);
@@ -55,7 +59,7 @@ export default function MyProjectsPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [search, utilityFilter]);
+  }, [search, utilityFilter, stageFilter]);
 
   async function handleDelete(project: Project) {
     if (!window.confirm(`Deseja excluir o projeto ${project.code} (${project.client_name})?`)) {
@@ -96,8 +100,8 @@ export default function MyProjectsPage() {
       {/* Barra de busca + filtro pesquisável de concessionárias do Brasil */}
       <Card>
         <CardContent className="p-4">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-            <div className="relative md:col-span-7">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_13rem] xl:grid-cols-[1.4fr_1fr_13rem]">
+            <div className="relative sm:col-span-2 xl:col-span-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
               <Input
                 id="projects-search-input"
@@ -108,7 +112,7 @@ export default function MyProjectsPage() {
               />
             </div>
 
-            <div className="md:col-span-5">
+            <div className="min-w-0">
               <UtilitySearchCombobox
                 id="projects-utility-filter"
                 value={utilityFilter}
@@ -117,6 +121,16 @@ export default function MyProjectsPage() {
                 onChange={(nextKey) => setUtilityFilter(nextKey)}
               />
             </div>
+            <Select
+              id="projects-stage-filter"
+              aria-label="Filtrar por etapa"
+              value={stageFilter}
+              onChange={(event) => setStageFilter(event.target.value)}
+              className="border-[#E2E8F0] font-semibold"
+            >
+              <option value="">Todas as etapas</option>
+              {CRM_STAGES.map((stage) => <option key={stage}>{stage}</option>)}
+            </Select>
           </div>
         </CardContent>
       </Card>
@@ -142,8 +156,8 @@ export default function MyProjectsPage() {
               Nenhum projeto encontrado
             </h2>
             <p className="mt-1 max-w-sm text-sm text-[#64748B]">
-              {search || utilityFilter !== "ALL"
-                ? "Tente limpar os filtros de busca ou concessionária."
+              {search || utilityFilter !== "ALL" || stageFilter
+                ? "Tente limpar a busca ou os filtros de concessionária e etapa."
                 : "Crie seu primeiro projeto anexando uma fatura de energia no Wizard."}
             </p>
             <Button asChild className="mt-5">
@@ -158,7 +172,7 @@ export default function MyProjectsPage() {
               key={project.id}
               className="transition-all hover:border-[#CBD5E1] hover:shadow-sm"
             >
-              <CardContent className="p-5 space-y-4">
+              <CardContent className="p-3 min-[360px]:p-5 space-y-4">
                 {/* Linha superior: Identificação + Ações */}
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="space-y-1.5 min-w-0 flex-1">
@@ -168,11 +182,16 @@ export default function MyProjectsPage() {
                       </span>
                       <Badge variant="outline">{project.utility_company}</Badge>
                       <Badge variant="default">{project.connection_type}</Badge>
-                      <Badge variant="emerald">Dimensionado</Badge>
+                      <CrmBadge stage={project.crm_etapa} />
                     </div>
                     <h2 className="font-display text-lg font-bold text-[#0F172A] leading-snug">
                       {project.client_name}
                     </h2>
+                    {project.data_instalacao && project.crm_etapa !== "Concluído" && (
+                      <p className="text-xs font-medium text-[#475569]">
+                        Instalação: {formatDateBR(project.data_instalacao)}
+                      </p>
+                    )}
                     <p className="text-xs text-[#64748B] truncate">
                       {project.installation_address}
                       {project.client_document ? ` · ${project.client_document}` : ""}
@@ -214,7 +233,7 @@ export default function MyProjectsPage() {
                 </div>
 
                 {/* Linha inferior: 4 indicadores técnicos e financeiros em largura total */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 max-[360px]:[&>div]:px-2">
                   <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] px-3.5 py-2.5">
                     <span className="text-[10px] font-bold uppercase tracking-wide text-[#64748B]">
                       Sistema
@@ -239,28 +258,28 @@ export default function MyProjectsPage() {
                     </p>
                   </div>
 
-                  <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] px-3.5 py-2.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wide text-[#64748B]">
-                      Proteção CA
-                    </span>
-                    <p className="mt-0.5 font-mono text-sm font-bold text-[#0F172A]">
-                      Disjuntor {project.breaker_rating_a} A
-                    </p>
-                    <p className="text-[11px] text-[#64748B] font-mono">
-                      Cabo CA {project.ac_cable_section_mm2} mm²
-                    </p>
-                  </div>
-
                   <div className="rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] px-3.5 py-2.5">
                     <span className="text-[10px] font-bold uppercase tracking-wide text-[#047857]">
                       Economia / Mês
                     </span>
-                    <p className="mt-0.5 font-mono text-sm font-extrabold text-[#047857] tabular-nums">
+                    <p className="mt-0.5 font-mono text-xs sm:text-sm font-extrabold text-[#047857] tabular-nums wrap-anywhere">
                       {formatCurrencyBRL(project.estimated_monthly_savings_brl)}
                     </p>
                     <p className="text-[11px] text-[#059669] font-mono">
                       Criado em {formatDateBR(project.created_at)}
                     </p>
+                  </div>
+
+                  <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] px-3.5 py-2.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-[#64748B]">
+                      Valor do Projeto
+                    </span>
+                    <p className="mt-0.5 font-mono text-xs sm:text-sm font-extrabold text-[#0F172A] tabular-nums wrap-anywhere">
+                      {project.project_price_brl == null ? "—" : formatCurrencyBRL(project.project_price_brl)}
+                    </p>
+                    {project.project_price_is_estimate && (
+                      <p className="text-[11px] text-[#64748B]">Estimativa</p>
+                    )}
                   </div>
                 </div>
               </CardContent>

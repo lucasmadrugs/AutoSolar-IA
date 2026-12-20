@@ -2,8 +2,9 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { landingConfig } from "@/components/landing/landingConfig";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Building2, Loader2, ShieldCheck, UserPlus } from "lucide-react";
+import { AlertCircle, Building2, Loader2, UserPlus } from "lucide-react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
@@ -26,12 +27,14 @@ export default function CadastroIntegradorPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const choices = new FormData(e.currentTarget);
     setSubmitting(true);
     setError(null);
     try {
-      const session = await registerIntegrador({
+      const session = await registerIntegrador(choices.has("privacy"), {
+        marketing_email: choices.has("marketing"),
         nome_empresa: nomeEmpresa,
         cnpj,
         nome_usuario: nomeUsuario,
@@ -148,6 +151,24 @@ export default function CadastroIntegradorPage() {
                 />
               </div>
 
+              <div className="text-sm leading-5 text-slate-700">
+                <div className="flex min-h-11 items-start gap-3">
+                  <input required id="privacy" name="privacy" type="checkbox" className="mt-0.5 size-4 shrink-0 accent-slate-900" />
+                  <div>
+                    <label htmlFor="privacy">Estou ciente da </label>
+                    <a href={landingConfig.privacidade} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+                      Política de Privacidade
+                    </a>.
+                  </div>
+                </div>
+                <label className="flex min-h-11 items-start gap-3">
+                  <input name="marketing" type="checkbox" className="mt-0.5 size-4 shrink-0 accent-slate-900" />
+                  Quero receber novidades e ofertas por e-mail (opcional).
+                </label>
+                <a href={landingConfig.termos} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline">
+                  Consultar a minuta dos Termos de Uso
+                </a>
+              </div>
               <Button
                 id="btn-submit-register"
                 type="submit"
@@ -171,6 +192,7 @@ export default function CadastroIntegradorPage() {
             <div className="mt-5 pt-4 border-t border-[#E2E8F0] text-center text-sm text-[#475569]">
               Já possui conta?{" "}
               <Link
+                prefetch={false}
                 id="link-go-login"
                 href="/login"
                 className="font-bold text-[#11182B] underline decoration-[#F5A114] decoration-2 underline-offset-4 hover:text-[#D98B08]"
@@ -180,17 +202,6 @@ export default function CadastroIntegradorPage() {
             </div>
           </CardContent>
         </Card>
-
-        <div className="flex items-center justify-center gap-1.5 text-xs text-[#64748B]">
-          <ShieldCheck className="h-4 w-4 text-[#10B981]" />
-          <span>Ao criar sua conta, consulte nossa</span>
-          <Link
-            href="/politica-de-dados"
-            className="font-semibold text-[#11182B] underline underline-offset-2 hover:text-[#D98B08]"
-          >
-            Política de Dados e Conformidade
-          </Link>
-        </div>
       </div>
     </div>
   );

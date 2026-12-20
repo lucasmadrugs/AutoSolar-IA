@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import math
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
+from app.schemas.project import MonthlyFinancialSummary
 from app.schemas.proposal import (
     CashFlowYearRow,
     EquipmentScopeItem,
@@ -188,6 +189,60 @@ def _estimate_base_cost_brl(system_power_kwp: float) -> float:
     else:
         cost_per_wp = 1.72
     return round(system_power_kwp * 1000.0 * cost_per_wp, 2)
+
+
+def _price_with_margin(base_cost_brl: float, margin_percent: float) -> float:
+    return round(base_cost_brl * (1.0 + margin_percent / 100.0), 2)
+
+
+def project_base_cost_brl(project: Project) -> float:
+    saved = project.proposal_config or {}
+    return round(saved.get("base_cost_brl") or _estimate_base_cost_brl(project.system_power_kwp), 2)
+
+
+def project_price_brl(project: Project) -> float:
+    """Investimento total da proposta, sem calcular o fluxo de caixa na listagem."""
+    saved = project.proposal_config or {}
+    if saved.get("final_price_brl"):
+        return round(saved["final_price_brl"], 2)
+    margin = saved.get("margin_percent", ProposalConfigInput().margin_percent)
+    return _price_with_margin(project_base_cost_brl(project), round(margin, 1))
+
+
+def monthly_financials(projects: list[Project], today: date) -> list[MonthlyFinancialSummary]:
+    """Últimos 12 meses, pelo pagamento do CRM. O último mês é o atual."""
+    by_month: dict[date, list[Project]] = {}
+    month = today.replace(day=1)
+    for _ in range(12):
+        by_month[month] = []
+        month = (month - timedelta(days=1)).replace(day=1)
+
+    for project in projects:
+        crm = project.acompanhamento
+        if not crm or not crm.pagamento or not crm.data_pagamento or crm.data_pagamento > today:
+            continue
+        paid_month = crm.data_pagamento.replace(day=1)
+        if paid_month in by_month:
+            by_month[paid_month].append(project)
+
+    summary = []
+    for month, paid in reversed(by_month.items()):
+        # Soma em centavos antes de subtrair os custos, inclusive em caso de prejuízo.
+        revenue = cost = estimated = 0
+        for project in paid:
+            revenue += round(project_price_brl(project) * 100)
+            cost += round(project_base_cost_brl(project) * 100)
+            saved = project.proposal_config or {}
+            if not saved.get("final_price_brl") or not saved.get("base_cost_brl"):
+                estimated += 1
+        summary.append(MonthlyFinancialSummary(
+            month=month,
+            revenue_brl=revenue / 100,
+            gross_profit_brl=(revenue - cost) / 100,
+            paid_projects=len(paid),
+            estimated_projects=estimated,
+        ))
+    return summary
 
 
 def _format_years_months(years_decimal: float | None) -> str:
@@ -384,13 +439,13 @@ def build_commercial_proposal_analysis(
         margin_percent = round(((final_price_brl / base_cost_brl) - 1.0) * 100.0, 1) if base_cost_brl > 0 else 0.0
     elif config_override is not None and "margin_percent" in config_override.model_fields_set:
         margin_percent = round(cfg.margin_percent, 1)
-        final_price_brl = round(base_cost_brl * (1.0 + margin_percent / 100.0), 2)
+        final_price_brl = _price_with_margin(base_cost_brl, margin_percent)
     elif cfg.final_price_brl:
         final_price_brl = round(cfg.final_price_brl, 2)
         margin_percent = round(((final_price_brl / base_cost_brl) - 1.0) * 100.0, 1) if base_cost_brl > 0 else 0.0
     else:
         margin_percent = round(cfg.margin_percent, 1)
-        final_price_brl = round(base_cost_brl * (1.0 + margin_percent / 100.0), 2)
+        final_price_brl = _price_with_margin(base_cost_brl, margin_percent)
 
     price_per_wp_brl = round(final_price_brl / max(project.system_power_kwp * 1000.0, 1.0), 2)
     cash_price_brl = round(final_price_brl * (1.0 - cfg.cash_discount_percent / 100.0), 2)

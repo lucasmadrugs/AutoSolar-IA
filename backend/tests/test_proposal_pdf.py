@@ -79,6 +79,7 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
             assert (
                 client.post(
                     "/api/v1/auth/register",
+                    headers={"X-Declaracao": "privacidade-v1"},
                     json={
                         "nome_empresa": "SolBrasil Engenharia Fotovoltaica Ltda",
                         "cnpj": "41.829.310/0001-52",
@@ -123,11 +124,13 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
             sample_pdf, sample_name = generate_sample_invoice_pdf("cpfl_residencial")
             ext = client.post(
                 "/api/v1/extraction/invoice",
+                headers={"X-Declaracao": "dados-cliente-v1+leitura-automatica-v1"},
                 files={"file": (sample_name, sample_pdf, "application/pdf")},
             ).json()
 
             project = client.post(
                 "/api/v1/projects",
+                headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
                     "client_name": ext["extracted"]["client_name"],
                     "client_document": ext["extracted"]["client_document"],
@@ -147,6 +150,9 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
             prop_res = client.get(f"/api/v1/projects/{pid}/proposal")
             assert prop_res.status_code == 200
             prop = prop_res.json()
+            card = client.get("/api/v1/projects").json()[0]
+            assert card["project_price_is_estimate"] is True
+            assert card["project_price_brl"] == prop["final_price_brl"]
             assert prop["detected_location"] == "Campinas - SP"
             assert 18.0 <= prop["system_losses_pct"] <= 20.0
             assert len(prop["monthly_comparison"]) == 12
@@ -180,6 +186,9 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
             assert cfg_body["cip_monthly_brl"] == 35.0
             assert cfg_body["validity_days"] == 20
             assert cfg_body["final_price_brl"] > prop["final_price_brl"]
+            card = client.get("/api/v1/projects").json()[0]
+            assert card["project_price_is_estimate"] is False
+            assert card["project_price_brl"] == cfg_body["final_price_brl"]
 
             # 5. Gera PDF A4 da Proposta Comercial e valida páginas e conteúdo textual
             pdf_res = client.post(f"/api/v1/projects/{pid}/proposal/pdf")

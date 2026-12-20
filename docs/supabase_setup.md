@@ -11,6 +11,10 @@ O **AutoSolar IA** já possui suporte nativo de ponta a ponta ao **Supabase** (P
 # Aceita tanto `postgresql://` quanto `postgresql+psycopg://` (normalizado automaticamente)
 DATABASE_URL=postgresql://postgres.<PROJECT_REF>:<SENHA>@aws-0-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require
 
+# Segredos privados obrigatórios para PostgreSQL. Preserve os valores já em uso.
+JWT_SECRET_KEY=<SEGREDO_JWT>
+LGPD_ENCRYPTION_KEY=<CHAVE_LGPD>
+
 # Storage Privado no Supabase (ativado automaticamente quando SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY estão definidos)
 STORAGE_BACKEND=supabase
 # Sufixos como `/rest/v1/` são removidos automaticamente pela aplicação
@@ -54,3 +58,55 @@ backend/.venv/bin/python scripts/conectar_supabase.py
 # 3. Sincronizar apenas banco PostgreSQL/RLS (sem enviar binários ao Storage)
 backend/.venv/bin/python scripts/conectar_supabase.py --pular-upload-storage
 ```
+
+## Isolamento por integradora no PostgreSQL
+
+O FastAPI aplica [rls_autosolar.sql](../backend/migrations/sql/rls_autosolar.sql) na
+mesma transação em que inicializa as tabelas. O script de conexão também executa
+essa migração depois das anteriores. A configuração exige o esquema `public` e
+uma conexão de serviço proprietária das tabelas, com permissão para criar o papel
+`autosolar_tenant` ou com esse papel já concedido diretamente. O papel deve ser
+`NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE`. Se a instalação falhar,
+a API interrompe a inicialização. Reserve uma janela para a primeira atualização
+pois a criação das políticas exige bloqueios nas tabelas.
+
+A autenticação, a recuperação de senha e a carga inicial usam a conexão de serviço.
+Nas operações da integradora, a API assume `autosolar_tenant` e define a empresa
+validada no servidor por transação. O contexto é reaplicado após commit ou rollback.
+O frontend acessa o FastAPI. Os papéis `anon` e `authenticated` não recebem acesso
+direto a essas tabelas. As normas globais permanecem compartilhadas e podem ser
+gerenciadas pelos administradores, conforme a regra da biblioteca.
+
+### Erro 500 ao entrar ou cadastrar no Render
+
+Procure `permission denied to set role "autosolar_tenant"` nos logs do Render.
+No PostgreSQL 16 ou superior, o criador de um papel pode administrá-lo sem poder
+assumi-lo. Nesse caso, até uma API que responde `200` em `/health` pode falhar
+ao executar `SET LOCAL ROLE` durante a autenticação.
+
+Na conexão usada pela API, confira a permissão com esta consulta (PostgreSQL 16+).
+
+```sql
+SELECT current_user, pg_has_role(current_user, 'autosolar_tenant', 'SET') AS pode_assumir;
+```
+
+Se o resultado for `false`, publique a versão corrigida no Render. Na inicialização,
+a migração concede `SET` à conta de serviço se ela puder administrar o papel.
+Se o banco exigir intervenção do administrador, ele pode executar o comando abaixo
+no SQL Editor do Supabase **somente se a conta da API for `postgres`**. Para outra
+conta, substitua `postgres` pelo papel de serviço confirmado na conexão da API.
+
+```sql
+GRANT autosolar_tenant TO postgres WITH SET TRUE, INHERIT FALSE;
+```
+
+O SQL Editor pode usar uma conta diferente da API. Verifique a permissão novamente
+com a conta da API e teste o login e o cadastro. Mantenha o RLS ativo e preserve
+as chaves existentes conforme o [guia de criptografia](criptografia.md).
+
+### Teste de isolamento
+
+Para testar em PostgreSQL descartável, defina `AUTOSOLAR_TEST_POSTGRES_URL` e execute
+`python -m pytest -q tests/test_postgres_rls.py` em `backend`. O teste cria empresas e
+projetos fictícios e usa uma única conexão no pool. SQLite continua usando os filtros
+da API e não oferece RLS nativo.

@@ -29,8 +29,8 @@ from app.services.concessionarias_rules import (
     get_utility_diagram_models,
 )
 from app.services.pdf_service import _fmt_num
-from app.services.solar_engine import _select_module_spec
 from app.services.normas_seed import utility_key_to_slug
+from app.services.solar_engine import _select_module_spec, corrected_module_voc, plan_dc_strings
 from engine.unifilar import EQUATORIAL_BT, FECOERGS_BT, REGIONAIS_BT, Layout, select_layout
 from engine.unifilar.blocks import CadDrawer, draw_sheet_frame_and_title_block
 
@@ -65,6 +65,11 @@ def _compute_strings(project: Project) -> list[UnifilarStringDetail]:
     inv_type = str(sizing.get("inverter_type") or "string")
     max_dc_v = int(sizing.get("inverter_max_dc_v") or (1000 if is_three_phase else 600))
     dc_mm2 = project.dc_cable_section_mm2
+    if dc_mm2 is None:
+        # Antes da persistência, a seção calculada pode existir apenas na saída da engine.
+        dc_mm2 = sizing.get("dc_cable_section_mm2")
+    if dc_mm2 is None or dc_mm2 <= 0:
+        raise ValueError("Projeto sem dimensionamento do cabo CC")
 
     if sizing.get("module_vmpp_v") and sizing.get("module_voc_v") and sizing.get("module_imp_a"):
         vmpp_mod = float(sizing["module_vmpp_v"])
@@ -104,21 +109,12 @@ def _compute_strings(project: Project) -> list[UnifilarStringDetail]:
 
     beta_voc = float(sizing.get("module_beta_voc") or -0.25)
     min_temp = float(sizing.get("min_ambient_temp_c", 5.0))
-    voc_cold = voc_mod * (1.0 + (beta_voc / 100.0) * (min_temp - 25.0))
-    max_per_string = max(1, math.floor(max_dc_v / max(voc_cold, 1.0)))
-
-    strings_count = max(1, math.ceil(total_modules / max_per_string))
-    if strings_count < mppt_count and total_modules >= mppt_count * 3:
-        strings_count = mppt_count
-
-    base = total_modules // strings_count
-    rem = total_modules % strings_count
-    needs_fuse = strings_count > mppt_count
+    voc_cold = corrected_module_voc(voc_mod, beta_voc, min_temp)
+    plan = plan_dc_strings(total_modules, mppt_count, max_dc_v, voc_cold)
+    needs_fuse = len(plan) > mppt_count
 
     details = []
-    for idx in range(strings_count):
-        mods = base + (1 if idx < rem else 0)
-        mppt = (idx % mppt_count) + 1
+    for idx, (mods, mppt) in enumerate(plan):
         details.append(
             UnifilarStringDetail(
                 string_index=idx + 1,

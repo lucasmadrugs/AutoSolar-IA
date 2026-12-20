@@ -111,6 +111,7 @@ class EngineeringCalculationSummary(BaseModel):
     max_modules_in_series: int
     voc_max_corrected_v: float
     inverter_max_dc_v: int
+    dc_voltage_limit_v: int
     voc_within_limit: bool
     dc_design_current_a: float
 

@@ -169,6 +169,7 @@ export interface QuickSizingResponse {
   inverter_phase: string;
   inverter_mppt_count: number;
   inverter_max_dc_v?: number;
+  dc_voltage_limit_v?: number;
   inverter_mppt_range_v?: string;
   inverter_max_input_current_a?: number;
   inverter_inmetro_registry?: string;
@@ -243,6 +244,32 @@ export interface ProjectAttachment {
   created_at: string;
 }
 
+export const CRM_STAGES = [
+  "Dimensionado", "Contato", "Aceite", "Contrato", "Pagamento",
+  "Instalação Agendada", "Instalado", "Concluído",
+] as const;
+export type CrmStage = (typeof CRM_STAGES)[number];
+
+export interface CrmUpdate {
+  data_contato: string | null;
+  data_aceite: string | null;
+  data_contrato: string | null;
+  data_pagamento: string | null;
+  data_instalacao: string | null;
+  data_concluido: string | null;
+  instalado: boolean;
+  aceite: boolean;
+  contrato: boolean;
+  pagamento: boolean;
+  concluido: boolean;
+  observacoes: string | null;
+}
+
+export interface ProjectCrm extends CrmUpdate {
+  projeto_id: string;
+  etapa_atual: CrmStage;
+}
+
 export interface Project {
   id: string;
   integrador_id: string;
@@ -250,6 +277,10 @@ export interface Project {
   anonimizado_lgpd: boolean;
   code: string;
   status: string;
+  crm_etapa: CrmStage;
+  data_instalacao: string | null;
+  project_price_brl: number;
+  project_price_is_estimate: boolean;
   technical_profile_id: string | null;
   client_name: string;
   client_document: string;
@@ -328,6 +359,14 @@ export interface ProjectUpdateInput {
   notes?: string;
 }
 
+export interface MonthlyFinancialSummary {
+  month: string;
+  revenue_brl: number;
+  gross_profit_brl: number;
+  paid_projects: number;
+  estimated_projects: number;
+}
+
 export interface DashboardSummary {
   total_projects: number;
   total_power_kwp: number;
@@ -339,6 +378,7 @@ export interface DashboardSummary {
   profile_company_name: string | null;
   profile_engineer_name: string | null;
   recent_projects: Project[];
+  monthly_financials: MonthlyFinancialSummary[];
 }
 
 export interface ProposalConfigInput {
@@ -783,6 +823,7 @@ export interface EngineeringCalculationSummary {
   max_modules_in_series: number;
   voc_max_corrected_v: number;
   inverter_max_dc_v: number;
+  dc_voltage_limit_v: number;
   voc_within_limit: boolean;
   dc_design_current_a: number;
 
@@ -870,6 +911,7 @@ export interface AuthSessionResponse {
 }
 
 export interface RegisterIntegradorInput {
+  marketing_email: boolean;
   nome_empresa: string;
   cnpj?: string;
   nome_usuario: string;

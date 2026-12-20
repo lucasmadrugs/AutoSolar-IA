@@ -4,11 +4,11 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, JSON, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
-from app.core.security_crypto import EncryptedText
+from app.core.security_crypto import EncryptedJSON, EncryptedText
 
 
 def _utcnow() -> datetime:
@@ -36,15 +36,15 @@ class Project(Base):
     anonimizado_lgpd: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
 
     # Dados do Cliente e da Unidade Consumidora (CPF/CNPJ e Endereço criptografados em repouso via Fernet)
-    client_name: Mapped[str] = mapped_column(String(200), nullable=False)
-    client_document: Mapped[str] = mapped_column(EncryptedText(), nullable=False, default="")
-    installation_address: Mapped[str] = mapped_column(EncryptedText(), nullable=False, default="")
+    client_name: Mapped[str] = mapped_column(EncryptedText(), nullable=False)
+    client_document: Mapped[str] = mapped_column(EncryptedText(empty_if_none=True), nullable=False, default="")
+    installation_address: Mapped[str] = mapped_column(EncryptedText(empty_if_none=True), nullable=False, default="")
     utility_company: Mapped[str] = mapped_column(String(60), nullable=False, index=True)
     connection_type: Mapped[str] = mapped_column(String(30), nullable=False)
     tariff_brl_kwh: Mapped[float] = mapped_column(Float, nullable=False, default=0.92)
 
     # Histórico de Consumo (12 meses)
-    consumption_history: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    consumption_history: Mapped[list[dict[str, Any]]] = mapped_column(EncryptedJSON(), nullable=False, default=list)
     average_consumption_kwh: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
 
     # Parâmetros e Resultados do Dimensionamento Rápido
@@ -62,11 +62,11 @@ class Project(Base):
     estimated_monthly_savings_brl: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     estimated_annual_savings_brl: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     sizing_details: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
-    proposal_config: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
-    art_config: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
-    homologation_config: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    proposal_config: Mapped[dict[str, Any]] = mapped_column(EncryptedJSON(), nullable=False, default=dict)
+    art_config: Mapped[dict[str, Any]] = mapped_column(EncryptedJSON(), nullable=False, default=dict)
+    homologation_config: Mapped[dict[str, Any]] = mapped_column(EncryptedJSON(), nullable=False, default=dict)
 
-    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    notes: Mapped[str | None] = mapped_column(EncryptedText(), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
@@ -77,6 +77,15 @@ class Project(Base):
     cliente = relationship("Cliente", back_populates="projects")
     technical_profile = relationship("TechnicalProfile", back_populates="projects")
     proposta = relationship("Proposta", back_populates="project", uselist=False, cascade="all, delete-orphan")
+    acompanhamento = relationship(
+        "ProjetoAcompanhamento",
+        primaryjoin=(
+            "and_(Project.id == ProjetoAcompanhamento.projeto_id, "
+            "Project.integrador_id == ProjetoAcompanhamento.tenant_id)"
+        ),
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
     attachments = relationship(
         "ProjectAttachment",
         back_populates="project",

@@ -15,6 +15,8 @@ export function formatNumberBR(value: number, decimals = 1): string {
 }
 
 export function formatDateBR(isoString: string): string {
+  // DATE não representa um instante em UTC. Preserve o dia em qualquer fuso.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(isoString)) return isoString.split("-").reverse().join("/");
   try {
     return new Intl.DateTimeFormat("pt-BR", {
       day: "2-digit",

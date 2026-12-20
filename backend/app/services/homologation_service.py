@@ -6,6 +6,7 @@ import html
 import io
 import math
 import zipfile
+from collections import Counter
 from datetime import datetime, timezone
 from typing import Any
 
@@ -46,6 +47,8 @@ from app.services.solar_engine import (
     COPPER_RESISTIVITY_OHM_MM2_M,
     STANDARD_BREAKERS_A,
     TEMPERATURE_GROUPING_FACTOR,
+    corrected_module_voc,
+    dc_voltage_limit,
 )
 
 # Catálogo elétrico STC dos módulos para memória de cálculo NBR 16690
@@ -155,11 +158,11 @@ def evaluate_homologation_dossier(
         "beta_voc": float(sizing.get("module_beta_voc") or fallback_stc["beta_voc"]),
     }
     max_series = max(s.modules_in_series for s in strings) if strings else max(project.module_count // 2, 1)
-    temp_delta = cfg.min_ambient_temp_c - 25.0
-    voc_correction_factor = 1.0 + (stc["beta_voc"] / 100.0) * temp_delta
-    voc_max_corrected = round(max_series * stc["voc"] * voc_correction_factor, 1)
+    voc_max = max_series * corrected_module_voc(stc["voc"], stc["beta_voc"], cfg.min_ambient_temp_c)
+    voc_max_corrected = round(voc_max, 1)
     inverter_max_dc_v = int(sizing.get("inverter_max_dc_v") or (1000 if is_three_phase_inverter else 600))
-    voc_within_limit = voc_max_corrected <= inverter_max_dc_v + 1e-6
+    dc_limit = dc_voltage_limit(inverter_max_dc_v)
+    voc_within_limit = voc_max <= dc_limit + 1e-6
     dc_design_current = round(1.25 * stc["isc"], 2)
 
     # Queda de tensão CC
@@ -223,6 +226,7 @@ def evaluate_homologation_dossier(
         max_modules_in_series=max_series,
         voc_max_corrected_v=voc_max_corrected,
         inverter_max_dc_v=inverter_max_dc_v,
+        dc_voltage_limit_v=dc_limit,
         voc_within_limit=voc_within_limit,
         dc_design_current_a=dc_design_current,
         dc_cable_section_mm2=dc_mm2,
@@ -360,12 +364,30 @@ def evaluate_homologation_dossier(
             title="Limites NBR 16690 / NBR 5410 (Voc_max e ΔV ≤ 2%)",
             status="ok" if electrical_ok else "error",
             detail=(
-                f"Voc_max = {_fmt_num(voc_max_corrected, 1)}V (≤ {inverter_max_dc_v}V) · "
+                f"Voc_max = {_fmt_num(voc_max_corrected, 1)}V (limite CC {dc_limit}V) · "
                 f"ΔV CC = {_fmt_num(dc_dv_pct, 2)}% · ΔV CA = {_fmt_num(ac_dv_pct, 2)}%."
             ),
             recommendation=None if electrical_ok else "Aumente a seção do condutor ou ajuste o número de módulos em série.",
         )
     )
+
+    # Confira a soma das correntes das strings ligadas à mesma entrada MPPT.
+    mppt_limit = sizing.get("inverter_max_input_current_a")
+    parallel = max(Counter(s.mppt_index for s in strings).values(), default=1)
+    mppt_current = stc["imp"] * (1 if is_micro else parallel)
+    if mppt_limit and mppt_current > float(mppt_limit):
+        checklist.append(
+            ComplianceCheckItem(
+                code="MPPT_CURRENT",
+                title="Corrente de entrada do MPPT",
+                status="warning",
+                detail=(
+                    f"Corrente de operação de {_fmt_num(mppt_current, 2)} A por MPPT, "
+                    f"acima dos {_fmt_num(float(mppt_limit), 2)} A do inversor."
+                ),
+                recommendation="Revise a distribuição das strings e confira a corrente admissível no datasheet.",
+            )
+        )
 
     # 5. Datasheets e Certificados INMETRO (Portaria 140/2022)
     inmetro_ok = bool(
@@ -1018,12 +1040,12 @@ def generate_technical_memorial_pdf(
       <div class="col">
         <div class="kv"><span>Coef. Térmico β_Voc / T_min</span><strong class="mono">{_fmt_num(calc.beta_voc_pct_c, 2)}%/°C · T_min = {_fmt_num(calc.min_ambient_temp_c, 0)}°C</strong></div>
         <div class="kv"><span>Maior String em Série</span><strong class="mono">{calc.max_modules_in_series} módulos</strong></div>
-        <div class="kv"><span>Tensão Voc,max Corrigida</span><strong class="mono">{_fmt_num(calc.voc_max_corrected_v, 1)} V (Limite {calc.inverter_max_dc_v} V) <span class="{'badge-ok' if calc.voc_within_limit else 'badge-err'}">{'OK' if calc.voc_within_limit else 'EXCEDE'}</span></strong></div>
+        <div class="kv"><span>Tensão Voc,max Corrigida</span><strong class="mono">{_fmt_num(calc.voc_max_corrected_v, 1)} V (Limite CC {calc.dc_voltage_limit_v} V) <span class="{'badge-ok' if calc.voc_within_limit else 'badge-err'}">{'OK' if calc.voc_within_limit else 'EXCEDE'}</span></strong></div>
         <div class="kv"><span>Corrente de Projeto CC (1,25×Isc)</span><strong class="mono">{_fmt_num(calc.dc_design_current_a, 2)} A</strong></div>
       </div>
     </div>
     <div class="formula">
-      Voc,max = N_série × Voc,STC × [1 + (β_Voc/100) × (T_min - 25)] = {calc.max_modules_in_series} × {_fmt_num(calc.module_voc_stc_v, 1)} × [1 + ({_fmt_num(calc.beta_voc_pct_c, 2)}/100) × ({_fmt_num(calc.min_ambient_temp_c, 0)} - 25)] = {_fmt_num(calc.voc_max_corrected_v, 1)} V ≤ {calc.inverter_max_dc_v} V
+      Voc,max = N_série × Voc,STC × [1 + (β_Voc/100) × (T_min - 25)] = {calc.max_modules_in_series} × {_fmt_num(calc.module_voc_stc_v, 1)} × [1 + ({_fmt_num(calc.beta_voc_pct_c, 2)}/100) × ({_fmt_num(calc.min_ambient_temp_c, 0)} - 25)] = {_fmt_num(calc.voc_max_corrected_v, 1)} V (limite do arranjo: {calc.dc_voltage_limit_v} V, inversor: {calc.inverter_max_dc_v} V)
     </div>
 
     <table class="t">

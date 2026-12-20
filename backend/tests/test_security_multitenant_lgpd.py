@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import patch
 
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
@@ -14,15 +15,17 @@ from app.main import app
 from app.services.invoice_extractor import generate_sample_invoice_pdf
 
 
-def _register(client: TestClient, *, empresa: str, nome: str, email: str, password: str = "Solar@2026"):
+def _register(client: TestClient, *, empresa: str, nome: str, email: str, marketing: bool = False, password: str = "Solar@2026"):
     res = client.post(
         "/api/v1/auth/register",
+        headers={"X-Declaracao": "privacidade-v1"},
         json={
             "nome_empresa": empresa,
             "cnpj": "41.829.310/0001-52",
             "nome_usuario": nome,
             "email": email,
             "password": password,
+            "marketing_email": marketing,
         },
     )
     assert res.status_code == 201, res.text
@@ -67,6 +70,10 @@ def test_multitenant_isolation_lgpd_encryption_signed_urls_audit_and_anonymizati
 
         # 2. Cria dois clientes HTTP isolados (dois integradores distintos com cookies HttpOnly separados)
         with TestClient(app) as client_a, TestClient(app) as client_b:
+            assert client_a.post("/api/v1/auth/register", json={
+                "nome_empresa": "Teste", "nome_usuario": "Teste", "email": "teste@example.org",
+                "password": "Teste@123",
+            }).status_code == 422
             reg_a = _register(
                 client_a,
                 empresa="SolBrasil Engenharia Ltda",
@@ -77,6 +84,15 @@ def test_multitenant_isolation_lgpd_encryption_signed_urls_audit_and_anonymizati
             assert "autosolar_refresh_token" in reg_a.cookies
             integrador_a_id = reg_a.json()["user"]["integrador_id"]
 
+            assert client_a.get("/api/v1/auth/marketing").json() == {"marketing_email": False}
+            for enabled in (True, False):
+                preference = {"marketing_email": enabled}
+                assert client_a.put("/api/v1/auth/marketing", json=preference).status_code == 200
+                assert client_a.get("/api/v1/auth/marketing").json() == preference
+            assert client_a.post("/api/v1/extraction/invoice", files={
+                "file": ("data.pdf", b"test", "application/pdf")
+            }).status_code == 422
+
             # Testa renovação de sessão via Refresh Token HttpOnly
             ref_res = client_a.post("/api/v1/auth/refresh")
             assert ref_res.status_code == 200
@@ -86,15 +102,19 @@ def test_multitenant_isolation_lgpd_encryption_signed_urls_audit_and_anonymizati
                 client_b,
                 empresa="HelioNorte Solar Ltda",
                 nome="Eng. Marina B",
+                marketing=True,
                 email="marina@helionorte.com.br",
             )
             integrador_b_id = reg_b.json()["user"]["integrador_id"]
             assert integrador_a_id != integrador_b_id
+            assert client_b.get("/api/v1/auth/marketing").json() == {"marketing_email": True}
+            assert client_a.get("/api/v1/auth/marketing").json() == {"marketing_email": False}
 
             # 3. Integrador A sobe fatura privada, cadastra equipamento customizado e cria projeto
             sample_pdf, sample_name = generate_sample_invoice_pdf("cpfl_residencial")
             ext_res = client_a.post(
                 "/api/v1/extraction/invoice",
+                headers={"X-Declaracao": "dados-cliente-v1+leitura-automatica-v1"},
                 files={"file": (sample_name, sample_pdf, "application/pdf")},
             )
             assert ext_res.status_code == 200
@@ -117,6 +137,7 @@ def test_multitenant_isolation_lgpd_encryption_signed_urls_audit_and_anonymizati
 
             proj_res = client_a.post(
                 "/api/v1/projects",
+                headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
                     "client_name": "CARLOS EDUARDO MENDES FERREIRA",
                     "client_document": "384.912.658-42",
@@ -143,9 +164,23 @@ def test_multitenant_isolation_lgpd_encryption_signed_urls_audit_and_anonymizati
             assert storage_key_a.startswith(f"tenants/{integrador_a_id}/projetos/{project_a_id}/invoice/")
             stored_file_path = Path(settings.private_storage_dir) / storage_key_a
             assert stored_file_path.is_file()
+            assert stored_file_path.read_bytes().startswith(b"autosolar:fernet:v1:")
 
             # 4. Valida criptografia Fernet EM REPOUSO diretamente no SQLite (sem texto puro!)
             with test_engine.connect() as conn:
+                for query in (
+                    "SELECT nome_empresa, cnpj FROM integradores",
+                    "SELECT nome, email FROM usuarios",
+                    "SELECT nome FROM clientes",
+                    "SELECT client_name, consumption_history, homologation_config FROM projects",
+                    "SELECT ip, detalhes FROM audit_logs",
+                    "SELECT original_filename FROM project_attachments",
+                    "SELECT engineer_name, company_name, cnpj FROM technical_profiles",
+                ):
+                    rows = conn.execute(text(query)).all()
+                    assert rows
+                    for row in rows:
+                        assert all(str(v).strip('"').startswith(FERNET_PREFIX) for v in row)
                 raw_cli = conn.execute(
                     text("SELECT cpf_cnpj, telefone, email, endereco_completo, cpf_cnpj_hash FROM clientes WHERE id = :cid"),
                     {"cid": cliente_a_id},
@@ -185,7 +220,7 @@ def test_multitenant_isolation_lgpd_encryption_signed_urls_audit_and_anonymizati
 
             signed_resp = client_a.get(dl_meta["download_url"])
             assert signed_resp.status_code == 200
-            assert signed_resp.content.startswith(b"%PDF-")
+            assert signed_resp.content == sample_pdf
 
             # Token adulterado deve ser bloqueado com HTTP 403
             tampered_resp = client_a.get("/api/v1/storage/signed?token=token_adulterado_invalido")
@@ -215,6 +250,14 @@ def test_multitenant_isolation_lgpd_encryption_signed_urls_audit_and_anonymizati
             assert any(log["acao"] == "CROSS_TENANT_ACCESS_BLOCKED" for log in logs_b)
 
             # 7. Valida Direito ao Esquecimento LGPD (POST /api/clientes/{id}/anonimizar)
+            with patch("app.api.v1.security_lgpd.delete_private_file", return_value=False):
+                failed = client_a.post(f"/api/clientes/{cliente_a_id}/anonimizar")
+                assert failed.status_code == 503
+                pending = client_a.get(f"/api/v1/projects/{project_a_id}").json()
+                assert not pending["anonimizado_lgpd"]
+                assert pending["attachments"][0]["id"] == doc_a_id
+                assert stored_file_path.exists()
+
             anon_res = client_a.post(f"/api/clientes/{cliente_a_id}/anonimizar")
             assert anon_res.status_code == 200, anon_res.text
             anon_data = anon_res.json()

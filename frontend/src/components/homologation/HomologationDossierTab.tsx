@@ -106,6 +106,8 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [reviewProject, setReviewProject] = useState<string | null>(null);
+  const acknowledged = reviewProject === project.id;
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState<"entrance_photo" | "breaker_photo" | null>(
     null,
@@ -275,21 +277,23 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
   // Recalcula checklist e memória de cálculo em tempo real com debounce suave
   useEffect(() => {
     if (!initializedRef.current) return;
+    let active = true;
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
     debounceRef.current = setTimeout(async () => {
       setSyncing(true);
       try {
         const updated = await previewProjectHomologation(project.id, buildPayload());
-        setDossier(updated);
+        if (active) setDossier(updated);
       } catch {
         // ignora erros transitórios de digitação incompleta
       } finally {
-        setSyncing(false);
+        if (active) setSyncing(false);
       }
     }, 320);
 
     return () => {
+      active = false;
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -362,7 +366,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
       const payload = buildPayload();
       await saveProjectHomologationConfig(project.id, payload);
       onConfigUpdated?.();
-      const result = await downloadHomologationZip(project.id, project.code, payload);
+      const result = await downloadHomologationZip(acknowledged, project.id, project.code, payload);
       setFeedback({
         type: "success",
         text: `Dossiê Completo (.ZIP) empacotado com os 8 arquivos padronizados: ${result.filename} (${formatFileSize(result.size)}).`,
@@ -384,7 +388,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
       const payload = buildPayload();
       await saveProjectHomologationConfig(project.id, payload);
       onConfigUpdated?.();
-      const result = await downloadHomologationUnifiedPdf(project.id, project.code, payload);
+      const result = await downloadHomologationUnifiedPdf(acknowledged, project.id, project.code, payload);
       setFeedback({
         type: "success",
         text: `Dossiê Unificado (PDF Único com Capa e Índice Paginado) gerado: ${result.filename} (${formatFileSize(result.size)}).`,
@@ -656,7 +660,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 variant="navy"
                 size="sm"
                 onClick={handleDownloadUnifiedPdf}
-                disabled={downloadingKey !== null}
+                disabled={!acknowledged || downloadingKey !== null}
               >
                 {downloadingKey === "unified" ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -670,7 +674,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 type="button"
                 size="sm"
                 onClick={handleDownloadZip}
-                disabled={downloadingKey !== null}
+                disabled={!acknowledged || downloadingKey !== null}
                 className="font-bold"
               >
                 {downloadingKey === "zip" ? (
@@ -684,6 +688,13 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
           </div>
 
           <Separator />
+
+          <label className="flex min-h-11 items-start gap-3 text-sm leading-6 text-slate-800">
+            <input type="checkbox" checked={acknowledged}
+              onChange={e => setReviewProject(e.target.checked ? project.id : null)}
+              className="mt-1 size-4 shrink-0 accent-slate-900" />
+            Para exportar o PDF ou ZIP, confirmo que o dossiê deve ser revisado por profissional habilitado antes do protocolo ou da execução.
+          </label>
 
           {/* Barra enxuta de status técnico instantâneo */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -715,7 +726,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
               </p>
               <p className="mt-0.5 font-mono text-xs sm:text-sm font-extrabold text-[#11182B]">
                 {formatNumberBR(calc.voc_max_corrected_v, 0)}V{" "}
-                <span className="text-[10px] font-normal text-[#64748B]">/ {calc.inverter_max_dc_v}V</span>
+                <span className="text-[10px] font-normal text-[#64748B]">/ {calc.dc_voltage_limit_v ?? calc.inverter_max_dc_v}V</span>
               </p>
             </div>
             <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
@@ -1642,7 +1653,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                   <p className="mt-1 font-mono text-sm font-extrabold text-[#11182B]">
                     {formatNumberBR(calc.voc_max_corrected_v, 1)} V
                   </p>
-                  <p className="text-[10px] text-[#64748B]">Limite {calc.inverter_max_dc_v} V CC</p>
+                  <p className="text-[10px] text-[#64748B]">Limite {calc.dc_voltage_limit_v ?? calc.inverter_max_dc_v} V CC</p>
                 </div>
 
                 <div

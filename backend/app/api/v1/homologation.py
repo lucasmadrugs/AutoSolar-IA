@@ -4,6 +4,7 @@ import json
 import logging
 from typing import Literal
 
+from fastapi import Header
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy import asc, desc, or_, select
 from sqlalchemy.orm import Session
@@ -442,6 +443,7 @@ def download_homologation_zip(
     payload: HomologationConfigInput | None = None,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    x_declaracao: Literal["revisao-tecnica-v1"] = Header(...),
 ) -> Response:
     """Gera e devolve o Dossiê Completo (.ZIP) padronizado para upload nos portais das concessionárias."""
     project = get_owned_project_or_403(db, project_id, ctx)
@@ -465,7 +467,7 @@ def download_homologation_zip(
         entidade="dossie",
         entidade_id=project.id,
         ip=ctx.client_ip,
-        detalhes={"filename": zip_name, "size_bytes": len(zip_bytes)},
+        detalhes={"declaracao": x_declaracao, "filename": zip_name, "size_bytes": len(zip_bytes)},
     )
 
     return Response(
@@ -484,6 +486,7 @@ def download_homologation_unified_pdf(
     payload: HomologationConfigInput | None = None,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    x_declaracao: Literal["revisao-tecnica-v1"] = Header(...),
 ) -> Response:
     """Gera e devolve o Dossiê Unificado em PDF Único com capa e índice paginado."""
     project = get_owned_project_or_403(db, project_id, ctx)
@@ -507,7 +510,7 @@ def download_homologation_unified_pdf(
         entidade="dossie",
         entidade_id=project.id,
         ip=ctx.client_ip,
-        detalhes={"filename": pdf_name, "size_bytes": len(pdf_bytes)},
+        detalhes={"declaracao": x_declaracao, "filename": pdf_name, "size_bytes": len(pdf_bytes)},
     )
 
     return Response(

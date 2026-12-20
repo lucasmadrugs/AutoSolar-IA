@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import os
+import secrets
 from pathlib import Path
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -18,21 +19,24 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
 
     # Banco de dados: SQLite local gratuito por padrão; PostgreSQL (Supabase/Neon/RDS) via DATABASE_URL
-    database_url: str = f"sqlite:///{(BACKEND_ROOT / 'autosolar.db').as_posix()}"
+    database_url: str = Field(default=f"sqlite:///{(BACKEND_ROOT / 'autosolar.db').as_posix()}", repr=False, exclude=True)
     upload_dir: str = str(BACKEND_ROOT / "uploads")
     private_storage_dir: str = str(BACKEND_ROOT / "private_storage")
     equipment_assets_dir: str = str(BACKEND_ROOT / "assets" / "equipamentos")
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
     # Autenticação JWT HttpOnly + compatibilidade opcional com Supabase Auth
-    jwt_secret_key: str = "autosolar-dev-jwt-secret-change-in-production-2026"
+    jwt_secret_key: str = Field(default="", repr=False, exclude=True)
+    resend_api_key: str = Field(default="", repr=False, exclude=True)
+    password_reset_from: str = ""
+    public_web_url: str = ""
     jwt_access_token_minutes: int = 30
     jwt_refresh_token_days: int = 14
     cookie_secure: bool = False
-    supabase_jwt_secret: str | None = None
+    supabase_jwt_secret: str | None = Field(default=None, repr=False, exclude=True)
 
     # Criptografia LGPD (Fernet) — em produção informar LGPD_ENCRYPTION_KEY no ambiente
-    lgpd_encryption_key: str | None = None
+    lgpd_encryption_key: str | None = Field(default=None, repr=False, exclude=True)
 
     # Storage Privado com URLs Assinadas (local_private gratuito | supabase | s3 / Cloudflare R2)
     storage_backend: Literal["local_private", "supabase", "s3"] = "local_private"
@@ -40,25 +44,44 @@ class Settings(BaseSettings):
 
     # Supabase Storage (opcional — camada gratuita 1 GB -> Pro)
     supabase_url: str | None = None
-    supabase_service_role_key: str | None = None
+    supabase_service_role_key: str | None = Field(default=None, repr=False, exclude=True)
     supabase_storage_bucket: str = "autosolar-private"
 
     # S3 / Cloudflare R2 (opcional — R2 oferece 10 GB grátis sem egress)
     s3_endpoint_url: str | None = None
-    s3_access_key_id: str | None = None
-    s3_secret_access_key: str | None = None
+    s3_access_key_id: str | None = Field(default=None, repr=False, exclude=True)
+    s3_secret_access_key: str | None = Field(default=None, repr=False, exclude=True)
     s3_bucket_name: str = "autosolar-private"
     s3_region: str = "sa-east-1"
 
     # Chaves opcionais para extração assistida por LLM/Vision
-    openai_api_key: str | None = None
-    gemini_api_key: str | None = None
+    openai_api_key: str | None = Field(default=None, repr=False, exclude=True)
+    gemini_api_key: str | None = Field(default=None, repr=False, exclude=True)
 
     model_config = SettingsConfigDict(
         env_file=str(BACKEND_ROOT / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
+        hide_input_in_errors=True,
     )
+
+    @model_validator(mode="after")
+    def _require_private_jwt_key(self) -> "Settings":
+        if self.jwt_secret_key.strip():
+            return self
+        if not self.database_url.startswith("sqlite") or self.cookie_secure:
+            raise ValueError("Configure JWT_SECRET_KEY no ambiente privado do backend.")
+        # Persistir entre reinícios locais, pois a chave também pode proteger dados em disco.
+        path = BACKEND_ROOT / ".env.jwt"
+        try:
+            with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as stream:
+                stream.write(secrets.token_urlsafe(48))
+        except FileExistsError:
+            pass
+        self.jwt_secret_key = path.read_text(encoding="utf-8").strip()
+        if not self.jwt_secret_key:
+            raise ValueError("Configuração JWT local vazia.")
+        return self
 
     @model_validator(mode="after")
     def _auto_activate_cloud_storage(self) -> "Settings":

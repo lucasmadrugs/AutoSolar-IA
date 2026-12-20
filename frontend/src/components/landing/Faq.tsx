@@ -1,0 +1,67 @@
+"use client";
+
+import { useState } from "react";
+import { Plus } from "lucide-react";
+
+import s from "./landing.module.css";
+
+const questions = [
+  [
+    "A inteligência artificial inventa os cálculos elétricos?",
+    "Não. A IA ajuda a ler a fatura. Você confere os dados de entrada e o motor em Python faz os cálculos de forma 100% determinística. Com as mesmas entradas, os resultados se repetem. A memória de cálculo permite conferir corrente, cabos, proteções e queda de tensão.",
+  ],
+  [
+    "Os diagramas .DXF abrem no AutoCAD e no LibreCAD?",
+    "Sim. O arquivo .DXF é vetorial e editável nos dois programas. Você pode revisar a simbologia, os cabos, as proteções e o carimbo em camadas separadas.",
+  ],
+  [
+    "O AutoSolar IA já contempla a minha concessionária?",
+    "A busca por nome ou UF inclui 66 concessionárias e permissionárias. Antes de protocolar, confira a versão vigente da norma local. A distribuidora é responsável pela análise e aprovação do projeto.",
+  ],
+  [
+    "A plataforma substitui a assinatura do responsável técnico (CREA/CFT)?",
+    "Não. O sistema prepara um espelho da ART ou do TRT. Cabe ao profissional habilitado revisar o projeto, emitir o documento no conselho competente e assinar a versão final.",
+  ],
+  [
+    "Os projetos e as faturas ficam protegidos contra o acesso de outras empresas?",
+    "Sim. A API restringe o acesso à integradora da sessão. No PostgreSQL, as políticas de segurança por linha (RLS) reforçam esse isolamento. Os documentos de clientes ficam em armazenamento privado, com links de acesso temporários.",
+  ],
+  [
+    "Preciso instalar algum software pesado ou configurar o AutoCAD?",
+    "Não. A leitura da fatura, os cálculos, a prévia do unifilar e a exportação dos arquivos funcionam no navegador. Você só precisa de um editor CAD se quiser modificar o .DXF após a exportação.",
+  ],
+];
+
+export function Faq() {
+  const [active, setActive] = useState<number | null>(null);
+  return (
+    <section id="faq" className={`${s.container} ${s.section} ${s.faq}`}>
+      <div>
+        <h2>Perguntas frequentes</h2>
+        <p>Dúvidas sobre os cálculos, os arquivos e a responsabilidade técnica.</p>
+      </div>
+      <div>
+        {questions.map(([question, answer], i) => (
+          <div key={question} className={s.question}>
+            <h3>
+              <button
+                type="button"
+                aria-expanded={active === i}
+                aria-controls={`resposta-${i}`}
+                onClick={() => setActive(active === i ? null : i)}
+              >
+                {question}<Plus aria-hidden />
+              </button>
+            </h3>
+            <div id={`resposta-${i}`} className={s.answer} aria-hidden={active !== i} inert={active !== i}>
+              <div>
+                <p>{answer}</p>
+                {i === 2 && <a href="#concessionarias">Consultar minha concessionária</a>}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+from typing import Literal
+
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from urllib.parse import quote
 
+from fastapi import Header
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import desc, func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, contains_eager, joinedload, selectinload
 
 from app.api.v1.profile import _is_profile_complete
 from app.core.auth import (
@@ -19,6 +22,7 @@ from app.core.security_crypto import hash_cpf_cnpj
 from app.models.attachment import ProjectAttachment
 from app.models.cliente import Cliente
 from app.models.project import Project
+from app.models.projeto_acompanhamento import ProjetoAcompanhamento
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.project import (
     DashboardSummaryResponse,
@@ -30,6 +34,7 @@ from app.schemas.project import (
 from app.schemas.sizing import MonthlyConsumptionItem, QuickSizingRequest
 from app.services.audit_service import record_audit_log
 from app.services.concessionarias_rules import LEGACY_UTILITY_ALIASES, resolve_utility_key
+from app.services.financial_engine import monthly_financials, project_price_brl
 from app.services.solar_engine import calculate_quick_sizing
 from app.services.storage_service import (
     delete_private_file,
@@ -42,6 +47,9 @@ router = APIRouter(prefix="/projects", tags=["Projetos Fotovoltaicos"])
 
 def _generate_project_code(db: Session) -> str:
     year = datetime.now(timezone.utc).year
+    if db.get_bind().dialect.name == "postgresql":
+        seq = db.scalar(select(func.nextval("public.autosolar_project_code_seq")))
+        return f"AS-{year}-{seq:04d}"
     count = db.execute(select(func.count(Project.id))).scalar_one()
     seq = count + 1
     while True:
@@ -54,6 +62,7 @@ def _generate_project_code(db: Session) -> str:
 
 def _serialize_project(project: Project) -> ProjectResponse:
     cliente = project.cliente
+    crm = project.acompanhamento
     return ProjectResponse(
         id=project.id,
         integrador_id=project.integrador_id,
@@ -61,6 +70,8 @@ def _serialize_project(project: Project) -> ProjectResponse:
         anonimizado_lgpd=project.anonimizado_lgpd,
         code=project.code,
         status=project.status,
+        crm_etapa=crm.etapa_atual if crm else "Dimensionado",
+        data_instalacao=crm.data_instalacao if crm else None,
         technical_profile_id=project.technical_profile_id,
         client_name=project.client_name,
         client_document=project.client_document,
@@ -82,6 +93,8 @@ def _serialize_project(project: Project) -> ProjectResponse:
         dc_cable_section_mm2=project.dc_cable_section_mm2,
         estimated_monthly_generation_kwh=project.estimated_monthly_generation_kwh,
         estimated_monthly_savings_brl=project.estimated_monthly_savings_brl,
+        project_price_brl=project_price_brl(project),
+        project_price_is_estimate=not (project.proposal_config or {}).get("final_price_brl"),
         estimated_annual_savings_brl=project.estimated_annual_savings_brl,
         sizing_details=project.sizing_details,
         proposal_config=project.proposal_config or {},
@@ -152,7 +165,16 @@ def get_dashboard_summary(
     projects = (
         db.execute(
             select(Project)
-            .options(selectinload(Project.attachments), selectinload(Project.cliente))
+            .options(
+                selectinload(Project.attachments),
+                selectinload(Project.cliente),
+                joinedload(Project.acompanhamento).load_only(
+                    ProjetoAcompanhamento.etapa_atual,
+                    ProjetoAcompanhamento.data_instalacao,
+                    ProjetoAcompanhamento.pagamento,
+                    ProjetoAcompanhamento.data_pagamento,
+                ),
+            )
             .where(Project.integrador_id == ctx.integrador_id)
             .order_by(desc(Project.created_at))
         )
@@ -181,6 +203,7 @@ def get_dashboard_summary(
         profile_company_name=profile.company_name if profile and profile.company_name else ctx.integrador_nome,
         profile_engineer_name=profile.engineer_name if profile and profile.engineer_name else ctx.usuario_nome,
         recent_projects=[_serialize_project(p) for p in projects[:6]],
+        monthly_financials=monthly_financials(projects, today=date.today()),
     )
 
 
@@ -188,16 +211,26 @@ def get_dashboard_summary(
 def list_projects(
     search: str | None = Query(default=None, description="Filtrar por cliente, CPF/CNPJ, código ou endereço"),
     utility: str | None = Query(default=None, description="Filtrar por concessionária"),
+    etapa: str | None = Query(default=None, description="Filtrar pela etapa atual do CRM"),
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> list[ProjectResponse]:
     """Lista apenas os projetos pertencentes ao integrador_id autenticado."""
     stmt = (
         select(Project)
-        .options(selectinload(Project.attachments), selectinload(Project.cliente))
+        .outerjoin(Project.acompanhamento)
+        .options(
+            selectinload(Project.attachments),
+            selectinload(Project.cliente),
+            contains_eager(Project.acompanhamento).load_only(
+                ProjetoAcompanhamento.etapa_atual, ProjetoAcompanhamento.data_instalacao
+            ),
+        )
         .where(Project.integrador_id == ctx.integrador_id)
         .order_by(desc(Project.created_at))
     )
+    if etapa and etapa != "ALL":
+        stmt = stmt.where(ProjetoAcompanhamento.etapa_atual == etapa.strip())
     if utility and utility != "ALL":
         canonical_key = resolve_utility_key(utility)
         matching_keys = {utility, canonical_key}
@@ -229,6 +262,7 @@ def get_project(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> ProjectResponse:
     project = get_owned_project_or_403(db, project_id, ctx)
+    response = _serialize_project(project)
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,
@@ -239,7 +273,7 @@ def get_project(
         ip=ctx.client_ip,
         detalhes={"project_code": project.code},
     )
-    return _serialize_project(project)
+    return response
 
 
 @router.post("", response_model=ProjectResponse, status_code=status.HTTP_201_CREATED)
@@ -247,6 +281,7 @@ def create_project(
     payload: ProjectCreate,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    x_declaracao: Literal["dados-cliente-v1"] = Header(...),
 ) -> ProjectResponse:
     """Cria um novo projeto isolado ao integrador, criptografando dados LGPD do cliente e promovendo arquivos para o caminho definitivo."""
     sizing = calculate_quick_sizing(
@@ -351,25 +386,29 @@ def create_project(
         )
 
     db.add(project)
-    db.commit()
-    db.refresh(project)
+    db.flush()
+    # O contexto RLS vale até o commit. Leia o projeto e grave a auditoria na mesma transação.
+    response = _serialize_project(project)
 
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,
         usuario_id=ctx.usuario_id,
         acao="CREATE_PROJECT",
+        commit=False,
         entidade="projeto",
         entidade_id=project.id,
         ip=ctx.client_ip,
         detalhes={
+            "declaracao": x_declaracao,
             "project_code": project.code,
             "cliente_id": cliente.id,
             "system_power_kwp": project.system_power_kwp,
             "attachments_count": len(project.attachments),
         },
     )
-    return _serialize_project(project)
+    db.commit()
+    return response
 
 
 @router.patch("/{project_id}", response_model=ProjectResponse)
@@ -475,7 +514,7 @@ def update_project(
         effective_min_temp = (
             payload.min_ambient_temp_c
             if payload.min_ambient_temp_c is not None
-            else float(prev_sizing.get("min_ambient_temp_c") or 5.0)
+            else float(prev_sizing.get("min_ambient_temp_c", 5.0))
         )
         effective_structure = (
             payload.structure_type
@@ -528,18 +567,20 @@ def update_project(
         hom_cfg["min_ambient_temp_c"] = sizing.min_ambient_temp_c
         project.homologation_config = hom_cfg
 
-    db.commit()
-    db.refresh(project)
+    db.flush()
+    response = _serialize_project(project)
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,
         usuario_id=ctx.usuario_id,
         acao="UPDATE_PROJECT",
+        commit=False,
         entidade="projeto",
         entidade_id=project.id,
         ip=ctx.client_ip,
     )
-    return _serialize_project(project)
+    db.commit()
+    return response
 
 
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)

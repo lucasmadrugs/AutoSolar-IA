@@ -2,8 +2,13 @@ from __future__ import annotations
 
 from typing import Literal
 
+from fastapi import Header
 from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.services.audit_service import record_audit_log
 from app.core.auth import CurrentIntegradorContext, get_current_integrador
 from app.schemas.extraction import InvoiceExtractionResponse, UploadedFileRef
 from app.schemas.sizing import QuickSizingRequest
@@ -19,12 +24,19 @@ async def extract_invoice_endpoint(
     file: UploadFile = File(...),
     module_power_wp: int = Form(default=555),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    db: Session = Depends(get_db),
+    x_declaracao: Literal["dados-cliente-v1+leitura-automatica-v1"] = Header(...),
 ) -> InvoiceExtractionResponse:
     """
     Recebe uma fatura de energia (PDF, JPG ou PNG), armazena no bucket privado do integrador
     (tenants/{integrador_id}/projetos/rascunho/invoice/...), realiza extração OCR/PDF/IA
     e retorna os dados estruturados + dimensionamento rápido imediato.
     """
+    record_audit_log(
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id,
+        acao="CLIENT_DATA_DECLARATION", entidade="rascunho",
+        detalhes={"declaracao": x_declaracao},
+    )
     saved = await save_uploaded_file(
         file,
         category="invoice",
@@ -78,8 +90,15 @@ async def extract_invoice_endpoint(
 async def upload_complementary_attachment(
     file: UploadFile = File(...),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    db: Session = Depends(get_db),
+    x_declaracao: Literal["dados-cliente-v1"] = Header(...),
 ) -> UploadedFileRef:
     """Faz upload privado de documentos complementares sob o prefixo do integrador autenticado."""
+    record_audit_log(
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id,
+        acao="CLIENT_DATA_DECLARATION", entidade="rascunho",
+        detalhes={"declaracao": x_declaracao},
+    )
     saved = await save_uploaded_file(
         file,
         category="complementary",

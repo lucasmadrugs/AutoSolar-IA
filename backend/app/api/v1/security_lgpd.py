@@ -109,7 +109,7 @@ def get_document_signed_download_url(
 def serve_local_private_signed_file(token: str = Query(..., min_length=10)) -> Response:
     """
     Entrega o arquivo do cofre privado local validando assinatura HMAC e expiração (10 min).
-    Usado no modo 100% gratuito local_private; em S3/Supabase a Signed URL aponta direto para o bucket.
+    O backend decifra os anexos privados para todos os provedores.
     """
     meta = verify_signed_download_token(token)
     raw = read_private_file_bytes(meta["key"])
@@ -121,7 +121,7 @@ def serve_local_private_signed_file(token: str = Query(..., min_length=10)) -> R
         media_type=meta["content_type"],
         headers={
             "Content-Disposition": f'inline; filename="{filename}"',
-            "Cache-Control": "private, max-age=300",
+            "Cache-Control": "private, no-store",
         },
     )
 
@@ -148,7 +148,7 @@ def serve_authenticated_tenant_asset(
     return Response(
         content=raw,
         media_type=mime or "application/octet-stream",
-        headers={"Cache-Control": "private, max-age=120"},
+        headers={"Cache-Control": "private, no-store"},
     )
 
 
@@ -205,7 +205,7 @@ def anonymize_cliente_lgpd(
     projects = (
         db.execute(
             select(Project)
-            .options(selectinload(Project.attachments))
+            .options(selectinload(Project.attachments), selectinload(Project.acompanhamento))
             .where(
                 Project.integrador_id == ctx.integrador_id,
                 Project.cliente_id == cliente.id,
@@ -215,19 +215,34 @@ def anonymize_cliente_lgpd(
         .all()
     )
 
+    def remove_file(ref: str | None) -> None:
+        try:
+            if delete_private_file(ref, missing_ok=True):
+                return
+        except Exception as exc:
+            db.rollback()
+            raise HTTPException(status_code=503, detail=storage_error) from exc
+        db.rollback()
+        raise HTTPException(status_code=503, detail=storage_error)
+
+    storage_error = (
+        "Anonimização incompleta. Não foi possível confirmar a remoção de todos os arquivos. "
+        "Alguns podem já ter sido removidos. Tente novamente."
+    )
     deleted_files = 0
     for proj in projects:
         # 1. Exclui todos os anexos (faturas e complementares) do bucket privado
         for att in list(proj.attachments):
-            if delete_private_file(att.storage_key or att.file_url):
-                deleted_files += 1
+            remove_file(att.storage_key or att.file_url)
+            deleted_files += 1
             db.delete(att)
 
         # 2. Exclui fotos do padrão de entrada e disjuntor + remove dados pessoais de rateio
         hom_cfg = dict(proj.homologation_config or {})
         for photo_field in ("entrance_photo_url", "breaker_photo_url"):
             photo_ref = hom_cfg.get(photo_field)
-            if photo_ref and delete_private_file(str(photo_ref)):
+            if photo_ref:
+                remove_file(str(photo_ref))
                 deleted_files += 1
             if photo_field in hom_cfg:
                 hom_cfg[photo_field] = None
@@ -243,6 +258,8 @@ def anonymize_cliente_lgpd(
         proj.client_document = ANONYMIZED_PLACEHOLDER
         proj.installation_address = ANONYMIZED_PLACEHOLDER
         proj.notes = ANONYMIZED_PLACEHOLDER if proj.notes else None
+        if proj.acompanhamento:
+            proj.acompanhamento.observacoes = None
         proj.anonimizado_lgpd = True
 
     cliente.anonymize_lgpd()
@@ -271,8 +288,8 @@ def anonymize_cliente_lgpd(
         projetos_afetados=len(projects),
         arquivos_excluidos=deleted_files,
         mensagem=(
-            f"Dados pessoais substituídos por {ANONYMIZED_PLACEHOLDER} e {deleted_files} arquivo(s) "
-            "excluído(s) permanentemente do bucket privado. Métricas técnicas preservadas."
+            "Campos de identificação substituídos. Métricas técnicas preservadas. "
+            "Confira separadamente as cópias exportadas."
         ),
     )
 

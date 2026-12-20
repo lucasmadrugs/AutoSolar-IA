@@ -33,9 +33,9 @@ const NAV_ITEMS: NavItem[] = [
   {
     id: "nav-dashboard",
     label: "Dashboard",
-    href: "/",
+    href: "/dashboard",
     icon: LayoutDashboard,
-    match: (pathname) => pathname === "/",
+    match: (pathname) => pathname === "/dashboard",
   },
   {
     id: "nav-novo-projeto",
@@ -84,16 +84,16 @@ export function AppSidebar() {
   const onboardingLocked = Boolean(user && !user.profile_complete);
 
   const navContent = (
-    <div className="flex h-full flex-col bg-[#11182B] text-white">
+    <div className="flex h-full flex-col overflow-y-auto bg-[#11182B] text-white">
       {/* Marca Oficial AUTOSOLAR IA */}
-      <div className="relative overflow-hidden px-5 py-6 border-b border-white/10">
+      <div className="relative shrink-0 overflow-hidden px-5 py-6 border-b border-white/10">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-10 left-1/2 h-24 w-44 -translate-x-1/2 rounded-full bg-[#F5A114]/12 blur-2xl"
         />
         <div className="relative flex items-center justify-between gap-2">
           <Link
-            href={onboardingLocked ? "/perfil?onboarding=1" : "/"}
+            href={onboardingLocked ? "/perfil?onboarding=1" : "/dashboard"}
             className="flex flex-col items-start group"
             onClick={() => setMobileOpen(false)}
           >
@@ -270,7 +270,7 @@ export function AppSidebar() {
     <>
       {/* Top bar mobile */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-[#11182B] px-4 text-white border-b border-white/10 lg:hidden">
-        <Link href={onboardingLocked ? "/perfil?onboarding=1" : "/"} className="flex items-center">
+        <Link href={onboardingLocked ? "/perfil?onboarding=1" : "/dashboard"} className="flex items-center">
           <AutoSolarLogo variant="dark" className="h-[22px] w-auto" />
         </Link>
         <button

@@ -29,7 +29,7 @@ export default function LoginPage() {
     try {
       const session = await loginIntegrador({ email, password });
       setUser(session.user);
-      router.replace(session.user.profile_complete ? "/" : "/perfil?onboarding=1");
+      router.replace(session.user.profile_complete ? "/dashboard" : "/perfil?onboarding=1");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível entrar. Verifique suas credenciais.");
     } finally {
@@ -98,6 +98,9 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
+                <Link href="/esqueci-minha-senha" className="flex min-h-11 items-center justify-end text-sm font-semibold text-slate-800 underline decoration-amber-500 underline-offset-4">
+                  Esqueci minha senha
+                </Link>
               </div>
 
               <Button
@@ -123,6 +126,7 @@ export default function LoginPage() {
             <div className="mt-5 pt-4 border-t border-[#E2E8F0] text-center text-sm text-[#475569]">
               Ainda não tem conta de integradora?{" "}
               <Link
+                prefetch={false}
                 id="link-go-register"
                 href="/cadastro"
                 className="font-bold text-[#11182B] underline decoration-[#F5A114] decoration-2 underline-offset-4 hover:text-[#D98B08]"
@@ -137,6 +141,7 @@ export default function LoginPage() {
           <ShieldCheck className="h-3.5 w-3.5 text-[#10B981]" />
           <span>Seus dados são protegidos.</span>
           <Link
+            prefetch={false}
             href="/politica-de-dados"
             className="font-semibold text-[#11182B] underline underline-offset-2 hover:text-[#D98B08]"
           >
