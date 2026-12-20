@@ -1,5 +1,6 @@
 """Executar somente em PostgreSQL descartável com AUTOSOLAR_TEST_POSTGRES_URL."""
 import os
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -12,13 +13,43 @@ from app.core import database
 from app.main import app
 
 
-@pytest.mark.skipif(not os.getenv("AUTOSOLAR_TEST_POSTGRES_URL"), reason="PostgreSQL de teste não configurado")
-def test_rls_postgres(monkeypatch):
+pytestmark = pytest.mark.skipif(not os.getenv("AUTOSOLAR_TEST_POSTGRES_URL"), reason="PostgreSQL de teste não configurado")
+
+
+@pytest.fixture
+def engine(monkeypatch):
     engine = create_engine(database.normalize_database_url(os.environ["AUTOSOLAR_TEST_POSTGRES_URL"]),
                            pool_size=1, max_overflow=0)
     assert engine.dialect.name == "postgresql"
     monkeypatch.setattr(database, "engine", engine)
-    database.init_db()
+    try:
+        database.init_db()
+        yield engine
+    finally:
+        engine.dispose()
+
+
+def test_migration_repairs_membership_without_set(engine):
+    policy = Path(__file__).resolve().parents[1] / "migrations/sql/rls_autosolar.sql"
+    # A simulação e o reparo ficam na mesma transação, revertida ao sair.
+    with engine.connect() as conn:
+        if conn.dialect.server_version_info < (16,):
+            pytest.skip("SET por associação existe a partir do PostgreSQL 16")
+        if not conn.scalar(text("SELECT pg_has_role(current_user, 'autosolar_tenant', 'MEMBER WITH ADMIN OPTION')")):
+            pytest.skip("A conexão de teste não administra o papel")
+        conn.exec_driver_sql("GRANT autosolar_tenant TO CURRENT_USER WITH SET FALSE, INHERIT FALSE")
+        can_set = text("""
+            SELECT EXISTS (SELECT FROM pg_auth_members WHERE roleid = 'autosolar_tenant'::regrole
+                           AND member = current_user::regrole AND set_option)
+        """)
+        assert not conn.scalar(can_set)
+        conn.execute(text(policy.read_text(encoding="utf-8")))
+        assert conn.scalar(can_set)
+        conn.exec_driver_sql("SET LOCAL ROLE autosolar_tenant")
+        assert conn.scalar(text("SELECT current_user")) == "autosolar_tenant"
+
+
+def test_rls_postgres(engine, monkeypatch):
     database.init_db()
 
     def test_db():
@@ -26,7 +57,7 @@ def test_rls_postgres(monkeypatch):
             yield session
 
     monkeypatch.setitem(app.dependency_overrides, database.get_db, test_db)
-    client = TestClient(app)
+    client = TestClient(app, base_url="https://testserver")
     ids = []
     for _ in range(2):
         email = f"{uuid4()}@example.org"
@@ -69,4 +100,3 @@ def test_rls_postgres(monkeypatch):
         database.apply_postgres_rls_context(db, b, "admin")
         assert db.scalars(text("SELECT id FROM projects")).all() == [pb]
     client.close()
-    engine.dispose()

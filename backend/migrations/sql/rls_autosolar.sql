@@ -17,7 +17,16 @@ BEGIN
                AND (rolsuper OR rolbypassrls OR rolcanlogin OR rolcreaterole OR rolinherit)) THEN
         RAISE EXCEPTION 'O papel autosolar_tenant deve ser restrito e sem login';
     END IF;
-    IF NOT pg_has_role(current_user, 'autosolar_tenant', 'MEMBER') OR NOT EXISTS (
+    -- Desde o PostgreSQL 16, quem cria o papel pode receber ADMIN sem SET.
+    -- A API precisa assumir o papel explicitamente, sem herdar seus privilégios.
+    IF current_setting('server_version_num')::int >= 160000 THEN
+        IF NOT EXISTS (
+            SELECT FROM pg_auth_members WHERE roleid = 'autosolar_tenant'::regrole
+              AND member = current_user::regrole AND set_option
+        ) THEN
+            EXECUTE format('GRANT autosolar_tenant TO %I WITH SET TRUE, INHERIT FALSE', current_user);
+        END IF;
+    ELSIF NOT EXISTS (
         SELECT FROM pg_auth_members WHERE roleid = 'autosolar_tenant'::regrole
           AND member = current_user::regrole
     ) THEN
