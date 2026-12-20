@@ -31,7 +31,7 @@ from app.services.audit_service import record_audit_log
 from app.services.normas_seed import VERIFIED_DATE_STR, ensure_normas_concessionarias_seeded
 from app.services.storage_service import (
     delete_private_file,
-    read_private_file_bytes,
+    read_norma_file_bytes,
     save_norma_uploaded_file,
 )
 
@@ -1016,15 +1016,22 @@ def get_norma_file_download(
             detail="Este registro ainda não possui arquivo anexado no cofre privado.",
         )
 
-    raw_bytes = read_private_file_bytes(doc.storage_key)
+    raw_bytes = read_norma_file_bytes(doc.storage_key, tenant_id=doc.tenant_id)
     if raw_bytes is None:
         raise HTTPException(
             status_code=404,
             detail="Arquivo não localizado no cofre de armazenamento.",
         )
 
-    filename = Path(doc.original_filename or f"{doc.id}.pdf").name
+    suffix = Path(doc.storage_key).suffix or (".pdf" if doc.formato == "PDF" else "")
+    filename = Path(doc.original_filename or f"{doc.id}{suffix}").name
     content_type = doc.content_type or "application/octet-stream"
+    if not raw_bytes or (doc.file_size and len(raw_bytes) != doc.file_size):
+        raise HTTPException(502, "O arquivo está vazio ou incompleto. Verifique o anexo.")
+    if content_type == "application/pdf" or filename.lower().endswith(".pdf"):
+        if not raw_bytes.startswith(b"%PDF-"):
+            raise HTTPException(502, "O anexo recebido não é um PDF válido.")
+        content_type = "application/pdf"
 
     record_audit_log(
         db,

@@ -1,9 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
-  Download,
   ExternalLink,
   FileText,
   Info,
@@ -12,7 +11,8 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { getNormaArquivoUrl } from "@/lib/api";
+import { fetchNormaArquivo } from "@/lib/api";
+import { NormaDownloadButton } from "./NormaDownloadButton";
 import { formatFileSize } from "@/lib/formatters";
 import type { NormaDocumento } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,62 @@ interface NormaPreviewModalProps {
   doc: NormaDocumento | null;
   onClose: () => void;
   onAttachFile: (doc: NormaDocumento) => void;
+}
+
+function NormaPreview({ doc, pdf }: { doc: NormaDocumento; pdf: boolean }) {
+  const [url, setUrl] = useState("");
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let objectUrl = "";
+    fetchNormaArquivo(doc.id, false, controller.signal)
+      .then((blob) => {
+        if (controller.signal.aborted) return;
+        const type = blob.type.split(";")[0];
+        if (pdf ? type !== "application/pdf" : !["image/png", "image/jpeg", "image/webp"].includes(type)) {
+          throw new Error("O formato recebido não permite a pré-visualização.");
+        }
+        objectUrl = URL.createObjectURL(blob);
+        setUrl(objectUrl);
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setError(err instanceof Error && !(err instanceof TypeError)
+          ? err.message : "Falha na conexão com a Biblioteca.");
+      });
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [doc.id, pdf, attempt]);
+
+  if (error) {
+    return (
+      <div role="alert" className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+        <p className="font-semibold">Não foi possível abrir o anexo</p>
+        <p>{error}</p>
+        <Button type="button" variant="outline" size="sm" onClick={() => {
+          setError("");
+          setAttempt((n) => n + 1);
+        }}>
+          Tentar novamente
+        </Button>
+      </div>
+    );
+  }
+  if (!url) return <p role="status" className="p-4 text-sm">Carregando arquivo…</p>;
+  return (
+    <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
+      {pdf ? (
+        <iframe title={doc.titulo} src={url} className="h-[520px] w-full bg-white" />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt={doc.titulo} className="mx-auto max-h-[540px] w-auto rounded-lg p-3" />
+      )}
+    </div>
+  );
 }
 
 export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewModalProps) {
@@ -118,12 +174,7 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
 
             <div className="flex flex-wrap items-center gap-2">
               {doc.has_uploaded_file && (
-                <Button asChild variant="navy" size="sm" className="h-8 text-xs">
-                  <a href={getNormaArquivoUrl(doc.id, true)} download>
-                    <Download className="h-3.5 w-3.5 text-[#F5A114]" />
-                    Baixar Arquivo
-                  </a>
-                </Button>
+                <NormaDownloadButton doc={doc} variant="navy">Baixar Arquivo</NormaDownloadButton>
               )}
               {doc.url_oficial && (
                 <Button asChild variant="outline" size="sm" className="h-8 text-xs">
@@ -192,24 +243,8 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
             </div>
           )}
 
-          {/* Embedded PDF or Image Viewer if uploaded */}
-          {isUploadedPdf ? (
-            <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
-              <iframe
-                title={doc.titulo}
-                src={getNormaArquivoUrl(doc.id, false)}
-                className="h-[520px] w-full bg-white"
-              />
-            </div>
-          ) : isUploadedImage ? (
-            <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={getNormaArquivoUrl(doc.id, false)}
-                alt={doc.titulo}
-                className="mx-auto max-h-[540px] w-auto rounded-lg border border-[#E2E8F0] bg-white object-contain shadow-xs"
-              />
-            </div>
+          {isUploadedPdf || isUploadedImage ? (
+            <NormaPreview key={doc.id} doc={doc} pdf={isUploadedPdf} />
           ) : doc.has_uploaded_file ? (
             <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-8 text-center">
               <FileText className="h-10 w-10 text-[#11182B]" />
@@ -218,15 +253,10 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
                   {doc.original_filename || doc.titulo}
                 </p>
                 <p className="text-xs text-[#64748B]">
-                  Formato {doc.formato} · {formatFileSize(doc.file_size)} armazenado no cofre privado
+                  Formato {doc.formato} · {formatFileSize(doc.file_size)}
                 </p>
               </div>
-              <Button asChild variant="navy" size="sm">
-                <a href={getNormaArquivoUrl(doc.id, true)} download>
-                  <Download className="h-4 w-4 text-[#F5A114]" />
-                  Baixar Arquivo Original
-                </a>
-              </Button>
+              <NormaDownloadButton doc={doc} variant="navy">Baixar Arquivo Original</NormaDownloadButton>
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-8 text-center">

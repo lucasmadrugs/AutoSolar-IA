@@ -31,6 +31,14 @@ SUPABASE_JWT_SECRET=
 
 ---
 
+### Biblioteca em serviços já publicados
+
+Configure o provedor `supabase` no **backend** do Render. Confira se a URL, a chave privada e o bucket acima pertencem ao mesmo projeto que hospeda os anexos. Em serviços existentes, os campos `sync: false` do Blueprint precisam estar preenchidos no painel do Render. Preserve as chaves de criptografia atuais. Antes de trocar o provedor de um serviço com uploads locais, garanta a persistência desses arquivos e planeje a migração.
+
+Após o deploy, confirme que `GET /health` retorna `storage_backend` igual a `supabase`. Entre na Biblioteca, abra uma norma com anexo e confira a visualização e o download. O contador indica vínculos cadastrados. A leitura do arquivo é verificada ao abrir.
+
+Se o serviço ainda estiver em `local_private`, a Biblioteca procura no Supabase somente normas globais ausentes no disco e somente quando as credenciais estão configuradas. Arquivos de integradoras permanecem no provedor selecionado. A consulta não requer republicar o acervo ou conceder acesso público ao bucket.
+
 ## 2. Sincronização Automática em Um Comando (`scripts/conectar_supabase.py`)
 
 O script [`scripts/conectar_supabase.py`](../scripts/conectar_supabase.py) executa automaticamente:

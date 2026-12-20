@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Download,
   ExternalLink,
   Eye,
   FileCheck2,
@@ -28,7 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { getNormaArquivoUrl } from "@/lib/api";
+import { NormaDownloadButton } from "./NormaDownloadButton";
 import { formatFileSize } from "@/lib/formatters";
 import type {
   ConcessionariaNormasSummary,
@@ -332,10 +331,10 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
             {doc.has_uploaded_file && (
               <span
                 className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-emerald-800"
-                title={doc.original_filename || "Disponível no cofre local"}
+                title={doc.original_filename || "Anexo cadastrado"}
               >
                 <FileCheck2 className="h-2.5 w-2.5 shrink-0" />
-                No Cofre{doc.file_size > 0 ? ` · ${formatFileSize(doc.file_size)}` : ""}
+                Anexo cadastrado{doc.file_size > 0 ? ` · ${formatFileSize(doc.file_size)}` : ""}
               </span>
             )}
           </div>
@@ -353,12 +352,9 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
             </Button>
 
             {doc.has_uploaded_file ? (
-              <Button asChild variant="outline" size="sm" className="h-7 flex-1 px-2 text-[11px]">
-                <a href={getNormaArquivoUrl(doc.id, true)} download>
-                  <Download className="h-3 w-3 text-emerald-700" />
-                  Baixar
-                </a>
-              </Button>
+              <NormaDownloadButton doc={doc} variant="outline" className="h-7 flex-1 px-2 text-[11px]">
+                Baixar
+              </NormaDownloadButton>
             ) : doc.url_oficial ? (
               <Button asChild variant="outline" size="sm" className="h-7 flex-1 px-2 text-[11px]">
                 <a href={doc.url_oficial} target="_blank" rel="noopener noreferrer">
@@ -544,7 +540,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                 )}
               >
                 <FileCheck2 className="h-3.5 w-3.5 text-emerald-600" />
-                Disponíveis no Cofre
+                Anexos cadastrados
                 <span className="rounded bg-black/5 px-1 font-mono text-[10px]">
                   {data.kpis.arquivos_no_cofre ?? 0}
                 </span>
@@ -777,10 +773,10 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                         {localFilesCount > 0 && (
                           <span
                             className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-800"
-                            title="Arquivos oficiais validados armazenados no cofre local da biblioteca, prontos para visualização e download"
+                            title="Registros com anexo cadastrado. O acesso é verificado ao abrir o arquivo."
                           >
                             <FileCheck2 className="h-3 w-3 text-emerald-600" />
-                            {localFilesCount} no cofre
+                            {localFilesCount} com anexo
                           </span>
                         )}
                       </div>
