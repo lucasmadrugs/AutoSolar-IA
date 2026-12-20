@@ -64,9 +64,15 @@ def panel(d, spec, project, title, strings, entry, *, stamp=None):
         ("Queda de tensão", f"CA   ΔV = {s['voltage_drop_percent']:.2f}%     /     CC   ΔV = {s['dc_voltage_drop_percent']:.2f}%"),
         ("Surtos", s["dps_specification"]),
     ]
+    if s.get("bom"):
+        from app.services.bom_documents import protection
+
+        dc, ac, earth = protection(s["bom"]["values"])
+        rows.extend([("Proteção CC", dc), ("Proteção CA", ac), ("Aterramento", earth)])
+    spacing = 72 / (len(rows) - 1)
     for i, (key, value) in enumerate(rows):
-        y = 248 - i * 9
-        d.line(243, y+4.5, 407, y+4.5, FRAME, color_rgb=(183, 193, 209))
+        y = 248 - i * spacing
+        d.line(243, y+spacing/2, 407, y+spacing/2, FRAME, color_rgb=(183, 193, 209))
         label(d, 244, y, 33, key, 2.4, MUTED)
         label(d, 279, y, 127, value, 2.45)
     d.line(238, 169, 412, 169, FRAME)

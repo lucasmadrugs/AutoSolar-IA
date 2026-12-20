@@ -89,6 +89,7 @@ def init_db() -> None:
     from app.models import (  # noqa: F401
         attachment,
         audit_log,
+        bom,
         cliente,
         equipment_document,
         integrador,
@@ -180,3 +181,4 @@ def init_db() -> None:
         if conn.dialect.name == "postgresql":
             policy = Path(__file__).resolve().parents[2] / "migrations/sql/rls_autosolar.sql"
             conn.execute(text(policy.read_text(encoding="utf-8")))
+            conn.execute(text((policy.parents[1] / "add_projeto_bom_detalhado.sql").read_text(encoding="utf-8")))

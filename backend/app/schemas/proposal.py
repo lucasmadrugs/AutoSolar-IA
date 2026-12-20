@@ -51,16 +51,16 @@ class ProposalBrandingConfig(BaseModel):
 class ProposalConfigInput(BaseModel):
     """Parâmetros comerciais, premissas financeiras e personalização visual editáveis pelo integrador."""
 
-    base_cost_brl: float | None = Field(default=None, gt=500, le=50_000_000)
+    base_cost_brl: float | None = Field(default=None, ge=0, le=50_000_000)
     margin_percent: float = Field(default=28.0, ge=0.0, le=200.0)
-    final_price_brl: float | None = Field(default=None, gt=500, le=50_000_000)
+    final_price_brl: float | None = Field(default=None, ge=0, le=50_000_000)
     cash_discount_percent: float = Field(default=5.0, ge=0.0, le=30.0)
     validity_days: int = Field(default=15, ge=1, le=90)
     cip_monthly_brl: float = Field(default=28.5, ge=0.0, le=2000.0, description="Iluminação Pública (CIP/COSIP)")
     energy_inflation_annual_pct: float = Field(default=8.0, ge=0.0, le=25.0)
     discount_rate_annual_pct: float = Field(default=10.0, ge=1.0, le=30.0, description="TMA anual para VPL/Payback Descontado")
     simultaneity_pct: float = Field(default=30.0, ge=5.0, le=85.0, description="Autoconsumo instantâneo (%)")
-    system_losses_pct: float = Field(default=19.0, ge=12.0, le=30.0, description="Perdas técnicas globais (~18% a 20%)")
+    system_losses_pct: float = Field(default=19.0, ge=12.0, le=35.0, description="Perdas técnicas globais (~18% a 20%)")
     financing_monthly_rate_pct: float = Field(default=1.49, ge=0.2, le=5.0)
     proposal_title: str | None = Field(default=None, max_length=180)
     commercial_notes: str | None = Field(default=None, max_length=1500)

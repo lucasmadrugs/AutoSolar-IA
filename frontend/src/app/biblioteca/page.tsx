@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   BookOpen,
+  Boxes,
   Building2,
   CheckCircle2,
   ChevronDown,
@@ -32,6 +33,7 @@ import {
   DiagramTemplatePreviewModal,
   type DiagramPreviewTarget,
 } from "@/components/library/DiagramTemplatePreviewModal";
+import { KitCatalog } from "@/components/library/KitCatalog";
 import { NormasConcessionariasTab } from "@/components/library/NormasConcessionariasTab";
 import { RegisterEquipmentForm } from "@/components/library/RegisterEquipmentForm";
 import {
@@ -65,7 +67,7 @@ import type {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type LibrarySectionTab = "datasheets" | "normas" | "diagrams" | "inmetro";
+type LibrarySectionTab = "kits" | "datasheets" | "normas" | "diagrams" | "inmetro";
 
 const CUSTOM_SUPPLIER_KEY = "__MEUS_CADASTROS__";
 
@@ -682,7 +684,7 @@ export default function BibliotecaPage() {
         </div>
       </div>
 
-      {/* Navegação segmentada em 4 seções claras (sem botão duplicado de Cadastrar Equipamento) */}
+      {/* Seções da biblioteca */}
       <div
         role="tablist"
         aria-label="Seções da Biblioteca Técnica"
@@ -695,6 +697,13 @@ export default function BibliotecaPage() {
             label: "Datasheets por Fornecedor",
             icon: FileText,
             count: equipmentDocs.length,
+          },
+          {
+            id: "kits" as const,
+            domId: "tab-lib-kits",
+            label: "Catálogo de kits",
+            icon: Boxes,
+            count: undefined,
           },
           {
             id: "normas" as const,
@@ -758,7 +767,7 @@ export default function BibliotecaPage() {
       </div>
 
       {/* Conteúdo principal */}
-      {loading ? (
+      {activeTab === "kits" ? <KitCatalog /> : loading ? (
         <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white text-sm text-[#475569]">
           <Loader2 className="h-6 w-6 animate-spin text-[#F5A114]" />
           <span>Carregando datasheets, normas das 66 concessionárias, diagramas e registros INMETRO...</span>

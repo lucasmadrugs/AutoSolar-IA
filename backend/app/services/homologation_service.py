@@ -30,6 +30,7 @@ from app.schemas.homologation import (
     HomologationConfigInput,
     HomologationDossierResponse,
 )
+from app.services.bom_documents import appendix, protection, zip_materials
 from app.services.art_service import build_art_draft, generate_art_mirror_pdf
 from app.services.bt_entry import review_entry
 from app.services.normas_seed import utility_key_to_slug
@@ -38,6 +39,7 @@ from app.services.cad_service import _compute_strings, generate_unifilar_bundle
 from app.services.concessionarias_rules import ConcessionariaCadRule, get_concessionaria_rule
 from app.services.equipment_library import (
     build_datasheets_and_inmetro_bundle_pdf,
+    equipment_documents_linked,
     match_project_equipment_docs,
 )
 from app.services.financial_engine import build_commercial_proposal_analysis
@@ -109,6 +111,9 @@ def _merge_config(project: Project, config_override: HomologationConfigInput | N
     merged: dict[str, Any] = {**saved}
     if config_override is not None:
         merged.update(config_override.model_dump(exclude_unset=True))
+    if (sizing := project.sizing_details or {}).get("bom"):
+        merged.update({k: sizing[k] for k in ("dc_cable_distance_m", "ac_cable_distance_m", "min_ambient_temp_c")})
+        merged.update(module_doc_id=sizing["selected_module_doc_id"], inverter_doc_id=sizing["selected_inverter_doc_id"])
     return HomologationConfigInput(**merged)
 
 
@@ -205,6 +210,21 @@ def evaluate_homologation_dossier(
         breaker_spec = entry.breaker_spec
     dps_spec = str(sizing.get("dps_specification") or "DPS Classe II CA/CC")
 
+    bom = sizing.get("bom")
+    if bom:
+        v = bom["values"]
+        stc["beta_voc"] = v["beta_voc"]
+        voc_max_corrected = sizing["voc_max_corrected_v"]
+        dc_limit = sizing["dc_voltage_limit_v"]
+        voc_within_limit = sizing["voc_within_limit"]
+        dc_design_current = v["dc_design"]
+        dc_ampacity_corr, dc_dv_v, dc_dv_pct = v["dc_corrected"], v["dc_drop_v"], sizing["dc_voltage_drop_percent"]
+        dc_formula = f"ΔV_CC = R × L × Imp / Vmp · {v['dc_distance']:g} m ida e volta + {v['slack']:g}% · {dc_dv_pct:g}%"
+        ac_amp_base, ac_amp_corr = v["ac_base"], v["ac_corrected"]
+        ac_dv_pct = sizing["voltage_drop_percent"]
+        ac_dv_v = round(ac_dv_pct * nominal_v / 100, 3)
+        ac_design_i = sizing["design_ac_current_a"]
+        ac_formula = f"ΔV_CA · inversor–QGBT {v['drop_ac']}% + QGBT–padrão {v['drop_feed']}% · total {ac_dv_pct:g}%"
     calculations = EngineeringCalculationSummary(
         nominal_voltage_v=nominal_v,
         voltage_label=voltage_label,
@@ -242,13 +262,13 @@ def evaluate_homologation_dossier(
         ac_breaker_rating_a=project.breaker_rating_a,
         ac_breaker_specification=breaker_spec,
         ac_ampacity_base_a=ac_amp_base,
-        ac_correction_factor=TEMPERATURE_GROUPING_FACTOR,
+        ac_correction_factor=v["correction"] if bom else TEMPERATURE_GROUPING_FACTOR,
         ac_ampacity_corrected_a=ac_amp_corr,
         ac_voltage_drop_v=ac_dv_v,
         ac_voltage_drop_pct=ac_dv_pct,
         ac_formula_text=ac_formula,
         dps_specification=dps_spec,
-        grounding_specification=(
+        grounding_specification=protection(v)[2] if bom else (
             "Conferir neutro na caixa de medição e haste da entrada (NT.00001, pp. 24–25). "
             "Dimensionar separadamente a malha de geração e o BEP (Anexo III, §8.5)."
             if slug in EQUATORIAL_BT else
@@ -357,11 +377,11 @@ def evaluate_homologation_dossier(
         )
 
     # 4. Conformidade Elétrica (Voc_max e Queda de Tensão <= 2%)
-    electrical_ok = voc_within_limit and dc_dv_pct <= 2.0 and ac_dv_pct <= 2.0
+    electrical_ok = voc_within_limit and dc_dv_pct <= (3.0 if bom else 2.0) and ac_dv_pct <= 2.0
     checklist.append(
         ComplianceCheckItem(
             code="ELECTRICAL_NORMS",
-            title="Limites NBR 16690 / NBR 5410 (Voc_max e ΔV ≤ 2%)",
+            title="Voc máxima e quedas CC / CA",
             status="ok" if electrical_ok else "error",
             detail=(
                 f"Voc_max = {_fmt_num(voc_max_corrected, 1)}V (limite CC {dc_limit}V) · "
@@ -375,7 +395,7 @@ def evaluate_homologation_dossier(
     mppt_limit = sizing.get("inverter_max_input_current_a")
     parallel = max(Counter(s.mppt_index for s in strings).values(), default=1)
     mppt_current = stc["imp"] * (1 if is_micro else parallel)
-    if mppt_limit and mppt_current > float(mppt_limit):
+    if not bom and mppt_limit and mppt_current > float(mppt_limit):
         checklist.append(
             ComplianceCheckItem(
                 code="MPPT_CURRENT",
@@ -389,21 +409,23 @@ def evaluate_homologation_dossier(
             )
         )
 
+    if bom:
+        for alert in bom["alerts"]:
+            checklist.append(ComplianceCheckItem(code="BOM_"+alert["code"], title="Equipamentos", status=alert["level"], detail=alert["message"]))
     # 5. Datasheets e Certificados INMETRO (Portaria 140/2022)
-    inmetro_ok = bool(
-        mod_doc and mod_doc.datasheet_url and mod_doc.inmetro_url and inv_doc and inv_doc.datasheet_url and inv_doc.inmetro_url
+    inmetro_ok = all(equipment_documents_linked(project, mod_doc, inv_doc))
+    inmetro_detail = (
+        "Fichas e documentos aplicáveis vinculados. Confira a validade dos registros."
+        if inmetro_ok else "Revise os certificados oficiais de cada modelo. Referências do catálogo não comprovam registro."
     )
+    if bom:
+        inmetro_detail += " Inversor principal · " + v["inmetro"]
     checklist.append(
         ComplianceCheckItem(
             code="INMETRO_DOCS",
             title="Datasheets e Registros INMETRO (Portaria 140/2022)",
             status="ok" if inmetro_ok else "warning",
-            detail=(
-                f"Módulo ({mod_doc.brand}: {mod_doc.inmetro_registry.split('—')[0].strip()}) e "
-                f"Inversor ({inv_doc.brand}: {inv_doc.inmetro_registry.split('—')[0].strip()}) vinculados."
-                if inmetro_ok and mod_doc and inv_doc
-                else "Um ou mais PDFs de Datasheet/INMETRO ainda não estão vinculados na Biblioteca."
-            ),
+            detail=inmetro_detail,
             recommendation=None if inmetro_ok else "Cadastre os PDFs oficiais na Biblioteca de Equipamentos abaixo.",
         )
     )
@@ -923,6 +945,18 @@ def generate_technical_memorial_pdf(
         else '<span style="font-size:7pt;font-style:italic;color:#94A3B8;">Assinatura Digitalizada RT</span>'
     )
 
+    sizing = project.sizing_details or {}
+    bom = sizing.get("bom")
+    dc_target = 3 if bom else 2
+    mod_ref = dossier.linked_module_doc.inmetro_registry if dossier.linked_module_doc else "A verificar"
+    inv_ref = dossier.linked_inverter_doc.inmetro_registry if dossier.linked_inverter_doc else "A verificar"
+    inv_protection = "Proteção 27/59/81O/81U + Anti-ilhamento NBR IEC 62116"
+    if bom:
+        if not dossier.linked_module_doc or not dossier.linked_module_doc.integrador_id:
+            mod_ref = "Conferir registro oficial do módulo"
+        if not dossier.linked_inverter_doc or not dossier.linked_inverter_doc.integrador_id or bom["values"]["exempt"] or sizing["inverter_unit_power_kw"] > 75:
+            inv_ref = bom["values"]["inmetro"]
+        inv_protection = protection(bom["values"])[1] + " · conferir anti-ilhamento na ficha"
     html_doc = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"/>
 <title>Memorial Descritivo Técnico — {_esc(project.code)}</title>
@@ -1054,22 +1088,22 @@ def generate_technical_memorial_pdf(
     </table>
   </div>
 
-  <h2>5. Dimensionamento de Condutores CC e CA (Ampacidade &amp; Queda de Tensão ≤ 2%)</h2>
+  <h2>5. Dimensionamento de Condutores CC e CA (Ampacidade e queda de tensão)</h2>
   <div class="box">
-    <p style="margin:0 0 4pt 0;"><strong>5.1 Circuito de Corrente Contínua (CC — ABNT NBR 16612 / NBR 16690):</strong> Cabo solar flexível isolação XLPE 1,8 kV CC, seção <strong>{_fmt_num(calc.dc_cable_section_mm2, 0)} mm²</strong>, comprimento médio {calc.dc_cable_distance_m:g} m. Capacidade corrigida Iz' = <strong>{_fmt_num(calc.dc_ampacity_corrected_a, 1)} A</strong> ≥ I_proj,CC ({_fmt_num(calc.dc_design_current_a, 2)} A).</p>
-    <div class="formula">{_esc(calc.dc_formula_text)} &nbsp;&nbsp;<span class="{'badge-ok' if calc.dc_voltage_drop_pct <= 2.0 else 'badge-err'}">{'APROVADO ≤ 2,0%' if calc.dc_voltage_drop_pct <= 2.0 else 'REVISAR'}</span></div>
+    <p style="margin:0 0 4pt 0;"><strong>5.1 Circuito de Corrente Contínua (CC — ABNT NBR 16612 / NBR 16690):</strong> {_esc(sizing['dc_cable_specification']) if bom else 'Cabo solar flexível isolação XLPE 1,8 kV CC'}, seção <strong>{_fmt_num(calc.dc_cable_section_mm2, 0)} mm²</strong>, comprimento médio {calc.dc_cable_distance_m:g} m. Capacidade corrigida Iz' = <strong>{_fmt_num(calc.dc_ampacity_corrected_a, 1)} A</strong> ≥ I_proj,CC ({_fmt_num(calc.dc_design_current_a, 2)} A).</p>
+    <div class="formula">{_esc(calc.dc_formula_text)} &nbsp;&nbsp;<span class="{'badge-ok' if calc.dc_voltage_drop_pct <= dc_target else 'badge-err'}">{f'APROVADO ≤ {dc_target}%' if calc.dc_voltage_drop_pct <= dc_target else 'REVISAR'}</span></div>
 
     <p>{_esc(next((item.detail for item in dossier.checklist if item.code == "BT_ENTRY"), ""))}</p>
-    <p style="margin:6pt 0 4pt 0;"><strong>5.2 Circuito de Corrente Alternada (CA — ABNT NBR 5410, Método B1):</strong> Condutor de cobre PVC 70°C, seção <strong>{_fmt_num(calc.ac_cable_section_mm2, 0)} mm²</strong>, comprimento médio {calc.ac_cable_distance_m:g} m. Corrente nominal Inom = {_fmt_num(calc.ac_nominal_current_a, 1)} A · I_proj = 1,25 × Inom = {_fmt_num(calc.ac_design_current_a, 1)} A · Ampacidade base Iz = {_fmt_num(calc.ac_ampacity_base_a, 0)} A · Fator correção (temp./agrup.) = {_fmt_num(calc.ac_correction_factor, 2)} → <strong>Iz' = {_fmt_num(calc.ac_ampacity_corrected_a, 1)} A</strong>.</p>
+    <p style="margin:6pt 0 4pt 0;"><strong>5.2 Circuito de Corrente Alternada (CA — ABNT NBR 5410):</strong> {_esc(sizing['ac_cable_specification']) if bom else 'Condutor de cobre PVC 70°C'}, seção <strong>{_fmt_num(calc.ac_cable_section_mm2, 1)} mm²</strong>, comprimento médio {calc.ac_cable_distance_m:g} m. Corrente nominal Inom = {_fmt_num(calc.ac_nominal_current_a, 1)} A · I_proj = 1,25 × Inom = {_fmt_num(calc.ac_design_current_a, 1)} A · Ampacidade base Iz = {_fmt_num(calc.ac_ampacity_base_a, 0)} A · Fator correção (temp./agrup.) = {_fmt_num(calc.ac_correction_factor, 2)} → <strong>Iz' = {_fmt_num(calc.ac_ampacity_corrected_a, 1)} A</strong>.</p>
     <div class="formula">{_esc(calc.ac_formula_text)} &nbsp;&nbsp;<span class="{'badge-ok' if calc.ac_voltage_drop_pct <= 2.0 else 'badge-err'}">{'APROVADO ≤ 2,0%' if calc.ac_voltage_drop_pct <= 2.0 else 'REVISAR'}</span></div>
   </div>
 
   <h2>6. Dimensionamento de Proteções, Interface e Aterramento</h2>
   <div class="box">
-    <div class="kv"><span>Inversor Interativo (INMETRO)</span><strong>{_esc(project.inverter_model)} · Proteção 27/59/81O/81U + Anti-ilhamento NBR IEC 62116</strong></div>
+    <div class="kv"><span>Inversor Interativo (INMETRO)</span><strong>{_esc(sizing.get("inverter_model") or project.inverter_model)} · {_esc(inv_protection)}</strong></div>
     <div class="kv"><span>Disjuntor de Proteção CA</span><strong>{_esc(calc.ac_breaker_specification)}</strong></div>
     <div class="kv"><span>Proteção contra Surtos (DPS)</span><strong>{_esc(calc.dps_specification)}</strong></div>
-    <div class="kv"><span>Seccionamento CC / String Box</span><strong>Chave seccionadora CC 1000V DC + DPS Classe II CC + proteção por MPPT (NBR 16690)</strong></div>
+    <div class="kv"><span>Seccionamento CC / String Box</span><strong>{_esc(protection(bom['values'])[0]) if bom else 'Chave seccionadora CC 1000V DC + DPS Classe II CC + proteção por MPPT (NBR 16690)'}</strong></div>
     <div class="kv"><span>Aterramento e Equipotencialização</span><strong>{_esc(calc.grounding_specification)}</strong></div>
   </div>
 
@@ -1099,8 +1133,8 @@ def generate_technical_memorial_pdf(
 
   <h2>8. Certificação INMETRO (Portaria 140/2022)</h2>
   <div class="box">
-    <div class="kv"><span>Módulo Fotovoltaico</span><strong>{_esc(dossier.linked_module_doc.model_name if dossier.linked_module_doc else calc.module_model)} · INMETRO: {_esc(dossier.linked_module_doc.inmetro_registry if dossier.linked_module_doc else "Conforme anexo")}</strong></div>
-    <div class="kv"><span>Inversor Interativo</span><strong>{_esc(dossier.linked_inverter_doc.model_name if dossier.linked_inverter_doc else project.inverter_model)} · INMETRO: {_esc(dossier.linked_inverter_doc.inmetro_registry if dossier.linked_inverter_doc else "Conforme anexo")}</strong></div>
+    <div class="kv"><span>Módulo Fotovoltaico</span><strong>{_esc(dossier.linked_module_doc.model_name if dossier.linked_module_doc else calc.module_model)} · INMETRO: {_esc(mod_ref)}</strong></div>
+    <div class="kv"><span>Inversor Interativo</span><strong>{_esc(dossier.linked_inverter_doc.model_name if dossier.linked_inverter_doc else project.inverter_model)} · INMETRO: {_esc(inv_ref)}</strong></div>
   </div>
 
   <!-- PÁGINA 4: ANEXO FOTOGRÁFICO, PLACA DE ADVERTÊNCIA E ASSINATURA RT -->
@@ -1143,6 +1177,7 @@ def generate_technical_memorial_pdf(
     </div>
   </div>
 
+{appendix(project, technical=True)}
 </body></html>"""
     pdf_bytes = HTML(string=html_doc).write_pdf(font_config=font_config)
     assert pdf_bytes is not None
@@ -1283,7 +1318,7 @@ def generate_access_form_pdf(
     <div class="box-h">4. DOCUMENTOS ANEXADOS AO PROTOCOLO ({_esc(rule.utility_key)})</div>
     <div class="box-b" style="font-size:7.6pt;">
       [ X ] Memorial Descritivo Técnico e de Cálculo &nbsp;&nbsp; [ X ] Diagrama Unifilar (CAD/PDF) &nbsp;&nbsp; [ X ] ART/TRT de Projeto e Execução<br/>
-      [ X ] Certificados INMETRO (Portaria 140/2022) e Datasheets &nbsp;&nbsp; [ X ] Procuração do Titular &nbsp;&nbsp; [ {'X' if dossier.remote_self_consumption else ' '} ] Lista de Rateio de Créditos
+      [ {'X' if any(check.code == 'INMETRO_DOCS' and check.status == 'ok' for check in dossier.checklist) else ' '} ] Certificados INMETRO (Portaria 140/2022) e Datasheets &nbsp;&nbsp; [ X ] Procuração do Titular &nbsp;&nbsp; [ {'X' if dossier.remote_self_consumption else ' '} ] Lista de Rateio de Créditos
     </div>
   </div>
 
@@ -1500,6 +1535,7 @@ def generate_homologation_zip(
 ) -> tuple[bytes, str]:
     """Empacota todo o dossiê de homologação em um arquivo .ZIP padronizado."""
     dossier, files = _build_all_dossier_artifacts(db, project, profile, config_override, include_dxf=True)
+    zip_materials(project,files)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
         for fname, content in files.items():

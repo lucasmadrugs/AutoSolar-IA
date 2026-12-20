@@ -117,6 +117,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
   );
   const [activeSection, setActiveSection] = useState<"uc" | "files" | "calc" | "library">("uc");
 
+  const bom = project.sizing_details.bom;
   // Campos de configuração da homologação
   const [ucNumber, setUcNumber] = useState("");
   const [consumerClass, setConsumerClass] = useState("B1 — Residencial");
@@ -501,9 +502,9 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
       });
       const updatedLib = await listEquipmentLibrary();
       setLibrary(updatedLib);
-      if (created.category === "module") {
+      if (!bom && created.category === "module") {
         setModuleDocId(created.id);
-      } else {
+      } else if (!bom) {
         setInverterDocId(created.id);
       }
       setNewEqBrand("");
@@ -515,7 +516,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
       setShowAddEquipment(false);
       setFeedback({
         type: "success",
-        text: `${created.model_name} cadastrado na biblioteca persistente INMETRO e vinculado a este projeto!`,
+        text: bom ? "Cadastro salvo. Selecione o novo equipamento na aba Equipamentos." : `${created.model_name} cadastrado e vinculado a este projeto!`,
       });
     } catch (err) {
       setFeedback({
@@ -1107,7 +1108,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 Unidade Consumidora &amp; Padrão de Entrada
               </CardTitle>
               <CardDescription className="text-xs">
-                Informe a UC, o disjuntor geral e distâncias para recalcular a potência disponibilizada e quedas de tensão.
+                {bom ? "Ajuste os equipamentos, as distâncias e a temperatura na aba Equipamentos." : "Informe a UC, o disjuntor geral e distâncias para recalcular a potência disponibilizada e quedas de tensão."}
               </CardDescription>
             </CardHeader>
             <CardContent className="p-5 space-y-4">
@@ -1258,7 +1259,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 <div className="space-y-1.5">
                   <Label htmlFor="input-dc-distance">Trecho CC (m)</Label>
                   <Input
-                    id="input-dc-distance"
+                    id="input-dc-distance" disabled={!!bom}
                     type="number"
                     min={2}
                     max={120}
@@ -1271,7 +1272,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 <div className="space-y-1.5">
                   <Label htmlFor="input-ac-distance">Trecho CA (m)</Label>
                   <Input
-                    id="input-ac-distance"
+                    id="input-ac-distance" disabled={!!bom}
                     type="number"
                     min={2}
                     max={150}
@@ -1284,7 +1285,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 <div className="space-y-1.5">
                   <Label htmlFor="input-min-temp">Temp. Mínima (°C)</Label>
                   <Input
-                    id="input-min-temp"
+                    id="input-min-temp" disabled={!!bom}
                     type="number"
                     min={-10}
                     max={25}
@@ -1659,7 +1660,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 <div
                   className={cn(
                     "rounded-xl border p-3",
-                    calc.dc_voltage_drop_pct <= 2.0
+                    calc.dc_voltage_drop_pct <= (bom ? 3 : 2)
                       ? "border-[#E2E8F0] bg-[#F8FAFC]"
                       : "border-red-300 bg-red-50",
                   )}
@@ -1810,7 +1811,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                   Módulo Fotovoltaico Vinculado
                 </Label>
                 <Select
-                  id="select-module-doc"
+                  id="select-module-doc" disabled={!!bom}
                   value={moduleDocId}
                   onChange={(e) => setModuleDocId(e.target.value)}
                   className="bg-white"
@@ -1894,7 +1895,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                   Inversor Interativo Vinculado
                 </Label>
                 <Select
-                  id="select-inverter-doc"
+                  id="select-inverter-doc" disabled={!!bom}
                   value={inverterDocId}
                   onChange={(e) => setInverterDocId(e.target.value)}
                   className="bg-white"

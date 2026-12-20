@@ -17,7 +17,7 @@ from app.services.homologation_service import (
     _compute_available_power_kw,
     _default_entrance_breaker,
 )
-from app.services.equipment_library import match_project_equipment_docs
+from app.services.equipment_library import equipment_documents_linked, match_project_equipment_docs
 
 
 def _evaluate_auto_check(
@@ -63,10 +63,10 @@ def _evaluate_auto_check(
 
     if src == "inmetro_docs_linked":
         if has_module_doc and has_inverter_doc:
-            return True, "ok", "Datasheets e registros INMETRO (módulo + inversor) vinculados ao dossiê."
+            return True, "ok", "Fichas e documentos aplicáveis vinculados. Confira a validade dos registros."
         if has_module_doc or has_inverter_doc:
-            return False, "warning", "Apenas 1 equipamento vinculado — confira módulo e inversor na biblioteca INMETRO."
-        return False, "pending", "Vincule os PDFs/registros INMETRO na aba Homologação & Dossiê."
+            return False, "warning", "Confira os certificados aplicáveis a todos os modelos selecionados."
+        return False, "pending", "Confira os certificados oficiais. Fichas de referência não comprovam registro."
 
     if src == "client_doc_ready":
         has_doc = bool((project.client_document or "").strip())
@@ -129,6 +129,7 @@ def build_project_delivery_checklist(
         inverter_doc_id=hom_cfg.get("inverter_doc_id"),
     )
 
+    module_ready, inverter_ready = equipment_documents_linked(project, module_doc, inverter_doc)
     items: list[ProjectDeliveryChecklistItem] = []
     for req in rule.delivery_requirements:
         is_auto_ok, auto_status, auto_detail = _evaluate_auto_check(
@@ -137,8 +138,8 @@ def build_project_delivery_checklist(
             profile=profile,
             hom_cfg=hom_cfg,
             power_within_limit=power_within_limit,
-            has_module_doc=module_doc is not None,
-            has_inverter_doc=inverter_doc is not None,
+            has_module_doc=module_ready,
+            has_inverter_doc=inverter_ready,
         )
         manual_checked = req.code in manual_checked_set
         # Itens manuais (ex: protocolo) só concluem com marcação manual; itens automáticos concluem via auto-check ou confirmação manual

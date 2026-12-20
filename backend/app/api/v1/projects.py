@@ -32,6 +32,8 @@ from app.schemas.project import (
     ProjectUpdate,
 )
 from app.schemas.sizing import MonthlyConsumptionItem, QuickSizingRequest
+from app.schemas.bom import Configuration
+from app.services.bom_service import apply_configuration
 from app.services.audit_service import record_audit_log
 from app.services.concessionarias_rules import LEGACY_UTILITY_ALIASES, resolve_utility_key
 from app.services.financial_engine import monthly_financials, project_price_brl
@@ -94,7 +96,7 @@ def _serialize_project(project: Project) -> ProjectResponse:
         estimated_monthly_generation_kwh=project.estimated_monthly_generation_kwh,
         estimated_monthly_savings_brl=project.estimated_monthly_savings_brl,
         project_price_brl=project_price_brl(project),
-        project_price_is_estimate=not (project.proposal_config or {}).get("final_price_brl"),
+        project_price_is_estimate=bool((project.sizing_details or {}).get("bom", {}).get("totals", {}).get("unpriced")) or not (project.proposal_config or {}).get("final_price_brl"),
         estimated_annual_savings_brl=project.estimated_annual_savings_brl,
         sizing_details=project.sizing_details,
         proposal_config=project.proposal_config or {},
@@ -472,7 +474,28 @@ def update_project(
     if any(f in payload.model_fields_set for f in sizing_override_fields):
         recalculate = True
 
-    if recalculate:
+    prior = (project.sizing_details or {}).get("bom")
+    if payload.bom is not None:
+        apply_configuration(db, project, payload.bom)
+    elif recalculate and prior:
+        config = Configuration.model_validate(prior["config"])
+        for field in ("module_doc_id", "inverter_doc_id"):
+            if field in payload.model_fields_set:
+                setattr(config, field, getattr(payload,field))
+        for field, name, multiplier in [
+            ("module_count_override","modules",1), ("inverter_quantity","units",1),
+            ("performance_ratio","pr",100), ("cable_distance_m","ac_distance",1),
+            ("dc_cable_distance_m","dc_distance",2), ("min_ambient_temp_c","min_temp",1),
+            ("structure_type","roof",1),
+        ]:
+            if field in payload.model_fields_set:
+                value = getattr(payload,field)
+                if value is None:
+                    config.values.pop(name,None)
+                else:
+                    config.values[name] = value * multiplier
+        apply_configuration(db,project,Configuration.model_validate(config.model_dump(exclude_unset=True)))
+    elif recalculate:
         prev_sizing = project.sizing_details or {}
         history_items = [MonthlyConsumptionItem(**item) for item in project.consumption_history]
 

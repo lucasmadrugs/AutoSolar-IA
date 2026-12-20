@@ -180,10 +180,10 @@ def _module_spec_from_doc(doc: EquipmentDocument, fallback_wp: int) -> dict[str,
     s = doc.specs_json or {}
     wp = int(s.get("power_wp") or _parse_first_number(doc.power_label or doc.model_name, float(fallback_wp)))
     wp = max(330, min(750, wp))
-    vmpp = float(s.get("vmpp") or 42.1)
-    voc = float(s.get("voc") or round(vmpp * 1.19, 2))
-    imp = float(s.get("imp") or round(wp / max(vmpp, 1.0), 2))
-    isc = float(s.get("isc") or round(imp * 1.06, 2))
+    vmpp = float(s.get("vmpp") or s.get("vmpp_v") or 42.1)
+    voc = float(s.get("voc") or s.get("voc_v") or round(vmpp * 1.19, 2))
+    imp = float(s.get("imp") or s.get("imp_a") or round(wp / max(vmpp, 1.0), 2))
+    isc = float(s.get("isc") or s.get("isc_a") or round(imp * 1.06, 2))
     return {
         "doc_id": doc.id,
         "brand": doc.brand,

@@ -503,7 +503,7 @@ function ProjectDetailContent() {
                     {formatCurrencyBRL(project.estimated_annual_savings_brl)}
                   </p>
                   <p className="mt-1 text-xs font-mono text-[#065F46]">
-                    Retorno estimado ~{formatNumberBR(sizing?.estimated_payback_years ?? 0, 1)} anos
+                    {sizing?.bom?.totals.unpriced ? "Retorno pendente de preços" : `Retorno estimado ~${formatNumberBR(sizing?.estimated_payback_years ?? 0, 1)} anos`}
                   </p>
                 </CardContent>
               </Card>
@@ -724,7 +724,7 @@ function ProjectDetailContent() {
                       <div className="flex items-center justify-between gap-2 py-3">
                         <span className="text-xs text-[#475569]">Investimento estimado (ref.)</span>
                         <span className="font-mono font-bold text-[#11182B] tabular-nums whitespace-nowrap">
-                          {formatCurrencyBRL(sizing?.estimated_capex_brl ?? 0)}
+                          {sizing?.bom?.totals.unpriced ? "Parcial · " : ""}{formatCurrencyBRL(sizing?.estimated_capex_brl ?? 0)}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2 py-3">
@@ -1014,6 +1014,7 @@ function ProjectDetailContent() {
 
         <TabsContent value="dimensionamento">
           <CompleteSizingTab
+            initialKit={searchParams.get("kit")}
             key={`${project.id}-${project.utility_company}-${project.connection_type}`}
             project={project}
             onProjectUpdated={(updated) => {

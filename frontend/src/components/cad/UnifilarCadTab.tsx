@@ -57,7 +57,9 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
   const [sheetFormat, setSheetFormat] = useState<SheetFormat>(() => defaultCadSheet(project.utility_company));
   const [utilityOverride, setUtilityOverride] = useState<UtilityCompany | null>(null);
   const utilityRule: UtilityCompany = utilityOverride ?? project.utility_company;
-  const [includeStringBox, setIncludeStringBox] = useState<boolean>(true);
+  const [manualBox, setIncludeStringBox] = useState(true);
+  const bom = project.sizing_details.bom;
+  const includeStringBox = bom ? bom.values.topology === "String Box CC externa" : manualBox;
   const [zoomPct, setZoomPct] = useState<number>(100);
 
   const [preview, setPreview] = useState<UnifilarPreview | null>(null);
@@ -405,7 +407,8 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
               <button
                 id="btn-cad-toggle-stringbox"
                 type="button"
-                disabled={mode === "simplified"}
+                disabled={mode === "simplified" || !!bom}
+                title={bom ? "Definido na aba Equipamentos" : undefined}
                 onClick={() => setIncludeStringBox((v) => !v)}
                 className={cn(
                   "h-9 w-full rounded-lg border px-3 text-xs font-semibold text-left flex items-center justify-between transition-colors cursor-pointer disabled:opacity-50",

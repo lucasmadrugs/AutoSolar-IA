@@ -1,0 +1,452 @@
+import csv
+import io
+import zipfile
+from decimal import ROUND_HALF_UP, Decimal
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from pypdf import PdfReader
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from app.core import database
+from app.core.config import settings
+from app.main import app
+from app.models.project import Project
+from app.services.equipment_library import ensure_default_equipment_library
+
+
+def register(client):
+    result = client.post(
+        "/api/v1/auth/register",
+        headers={"X-Declaracao": "privacidade-v1"},
+        json={
+            "nome_empresa": "Solar",
+            "nome_usuario": "Teste",
+            "email": f"{uuid4()}@example.org",
+            "password": "TesteSolar123",
+        },
+    )
+    assert result.status_code == 201
+
+
+@pytest.fixture(scope="module")
+def users(tmp_path_factory):
+    path = tmp_path_factory.mktemp("bom")
+    engine = create_engine(f"sqlite:///{path}/db.sqlite", connect_args={"check_same_thread": False})
+    database.Base.metadata.create_all(engine)
+
+    def session():
+        with Session(engine, autoflush=False) as db:
+            yield db
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(settings, "private_storage_dir", str(path / "private"))
+        patch.setitem(app.dependency_overrides, database.get_db, session)
+        with Session(engine) as db:
+            ensure_default_equipment_library(db)
+        a, b = TestClient(app), TestClient(app)
+        register(a)
+        register(b)
+
+        def create():
+            response = a.post(
+                "/api/v1/projects",
+                headers={"X-Declaracao": "dados-cliente-v1"},
+                json={
+                    "client_name": "Teste BOM",
+                    "installation_address": "Campinas - SP",
+                    "utility_company": "CPFL Paulista",
+                    "consumption_history": [{"month": "JAN/26", "kwh": 650}],
+                },
+            )
+            assert response.status_code == 201, response.text
+            return response.json()["id"]
+
+        create()
+        pid = create()
+        with Session(engine) as db:
+            p = db.get(Project, pid)
+            p.code = "AS-2026-0002"
+            db.commit()
+        yield a, b, pid, create
+        a.close()
+        b.close()
+    engine.dispose()
+
+
+def preview(a, pid, config=None):
+    response = a.post(f"/api/v1/bom/{pid}/preview", json=config)
+    assert response.status_code == 200, response.text
+    return response.json()["bom"]
+
+
+def test_legacy_read_only(users):
+    a, _, pid, _ = users
+    url = "/api/v1/projects/" + pid
+    before = a.get(url).json()
+    bom = preview(a, pid)
+    assert bom["values"]["modules"] == before["module_count"]
+    assert before["code"] == "AS-2026-0002"
+    assert "bom" not in before["sizing_details"]
+    assert all(row["preco_unitario"] is None for row in bom["items"])
+    assert a.get(url).json() == before
+
+
+@pytest.mark.parametrize(
+    "values,code,level",
+    [
+        (
+            {
+                "modules": 12,
+                "mppt_count": 1,
+                "parallel": 3,
+                "strings_per_mppt": 3,
+                "max_input_current_a": 50,
+                "fuse": "Sem fusível",
+            },
+            "gpv",
+            "error",
+        ),
+        ({"fuse": "Ambos os polos", "fuse_a": 10, "max_fuse": 25}, "fuse_range", "error"),
+        ({"fuse": "Ambos os polos", "fuse_a": 32, "max_fuse": 25}, "fuse_range", "error"),
+        ({"dc_insulation": "PVC comum"}, "pvc", "error"),
+        ({"dc_class": "DPS CA"}, "ucpv", "error"),
+        (
+            {"modules": 12, "mppt_count": 1, "max_dc_voltage_v": 1000, "mppt_max_v": 800, "ucpv": 600},
+            "ucpv",
+            "error",
+        ),
+        ({"dc_distance": 240, "dc_section": 4}, "dc_drop", "error"),
+        ({"breaker": 10}, "breaker", "error"),
+        ({"breaker": 63, "ac_section": 6, "ac_group": 2, "temperature": 40}, "breaker", "error"),
+        ({"male": "A", "female": "B"}, "mixed", "warning"),
+        ({"dr_type": "AC", "required_dr": "A"}, "dr", "warning"),
+        ({"dr_type": "A", "required_dr": "B"}, "dr", "warning"),
+        ({"spda": True, "separated": False, "dc_class": "II"}, "spda", "warning"),
+        ({"spda": True, "separated": False, "pe": 6}, "pe", "warning"),
+        ({"dr": "Sem DR", "dr_note": ""}, "dr_note", "error"),
+        ({"icu": 3, "fault": 5}, "icu", "error"),
+    ],
+)
+def test_alerts(users, values, code, level):
+    a, _, pid, _ = users
+    config = preview(a, pid)["config"]
+    config["values"].update(values)
+    result = preview(a, pid, config)
+    assert any(x["code"] == code and x["level"] == level for x in result["alerts"]), result["alerts"]
+    if level == "error":
+        assert a.patch("/api/v1/projects/" + pid, json={"bom": config}).status_code == 422
+
+
+def test_same_mppt_only_and_automatic_fuses(users):
+    a, _, pid, _ = users
+    config = preview(a, pid)["config"]
+    config["values"].update(
+        modules=12, mppt_count=1, parallel=3, strings_per_mppt=3, max_input_current_a=50, max_fuse=25
+    )
+    result = preview(a, pid, config)
+    assert not [x for x in result["alerts"] if x["level"] == "error"]
+    assert sum(x["quantidade"] for x in result["items"] if x["subcategoria"] == "gpv") == 6
+    config["values"].update(mppt_count=3, parallel=1)
+    assert preview(a, pid, config)["values"]["fuse"] == "Sem fusível"
+
+
+def test_cost_changes(users):
+    a, _, pid, _ = users
+    config = preview(a, pid)["config"]
+    config["values"].update(
+        pricing="Kit",
+        labor="Por módulo",
+        battery="Sim",
+        batteries=2,
+        freight=True,
+        bdi=10,
+        margin=20,
+        taxes=10,
+        discount=5,
+    )
+    config["lines"] = {}
+    # Valores sintéticos restritos ao teste.
+    prices = {"frame": 11, "battery": 2, "cable_ac": 3, "cable_dc": 4, "labor": 5, "freight": 6}
+    for x in preview(a, pid, config)["items"]:
+        config["lines"][x["chave"]] = {"preco_unitario": prices.get(x["subcategoria"], 0)}
+    cost = 11 + 2 * 2 + 15 * 3 * 3 + 24 * 2 * 4 + 10 * 5 + 6
+
+    def check(expected):
+        totals = preview(a, pid, config)["totals"]
+        assert totals["cost"] == expected
+        assert totals["per_wp"] == round(expected / 5550, 4)
+        assert totals["final"] == float(
+            (Decimal(expected) * Decimal("1.1") * Decimal("1.2") * Decimal(".95") / Decimal(".90")).quantize(
+                Decimal(".01"), rounding=ROUND_HALF_UP
+            )
+        )
+
+    check(cost)
+    config["values"].update(batteries=3, ac_distance=20, dc_distance=30, freight=False)
+    cost += 2 + 5 * 3 * 3 + 6 * 2 * 4 - 6
+    check(cost)
+    config["values"].update(roof="Metálico trapezoidal", dc_section=10)
+    changed = preview(a, pid, config)
+    assert changed["totals"]["unpriced"] == 2
+    check(cost - 11 - 30 * 2 * 4)
+
+
+def test_cross_tenant_catalog_and_preset(users):
+    a, b, pid, _ = users
+    row = {
+        "chave": "extra",
+        "categoria": "Estrutura",
+        "subcategoria": "extra",
+        "fabricante": "",
+        "modelo": "Serviço",
+        "unidade": "vb",
+        "preco_unitario": 1.25,
+    }
+    for client, price in [(a, 1.25), (b, 33)]:
+        assert client.get("/api/v1/bom").json()["presets"] == []
+        assert client.get("/api/v1/bom").json()["catalog"] == []
+        assert client.put("/api/v1/bom/catalogo", json=[dict(row, preco_unitario=price)]).status_code == 200
+        assert (
+            client.put(
+                "/api/v1/bom/presets", json={"nome": "Padrão", "config": {"values": {"margin": price}}}
+            ).status_code
+            == 200
+        )
+    for client, price in [(a, 1.25), (b, 33)]:
+        data = client.get("/api/v1/bom").json()
+        assert data["catalog"][0]["preco_unitario"] == price
+        assert data["presets"][0]["config"]["values"]["margin"] == price
+    assert b.post(f"/api/v1/bom/{pid}/preview").status_code in (403, 404)
+    assert b.patch("/api/v1/projects/" + pid, json={"bom": {}}).status_code in (403, 404)
+
+
+def pdf_text(content):
+    return " ".join(" ".join(page.extract_text().split()) for page in PdfReader(io.BytesIO(content)).pages)
+
+
+def test_applied_bom_documents(users):
+    a, _, _, create = users
+    pid = create()
+    url = "/api/v1/projects/" + pid
+    config = preview(a, pid)["config"]
+    config["values"].update(
+        roof="Carport",
+        curve="D",
+        curve_note="Conforme estudo",
+        dr_type="B",
+        dr_ma=100,
+        dc_class="I+II",
+        ac_class="I+II",
+        pe=16,
+        battery="Sim",
+        kwh=5,
+        backup="ATS",
+        entrance="Medição indireta TC/TP",
+        relay=True,
+        disconnect="Sim",
+        freight=True,
+        commissioning=True,
+    )
+    initial = preview(a, pid, config)
+    config["lines"] = {
+        x["chave"]: {
+            "preco_unitario": 100 if x["subcategoria"] == "module" else 0,
+            "incluir_na_proposta": x["subcategoria"] != "freight",
+        }
+        for x in initial["items"]
+    }
+    result = a.patch(url, json={"bom": config})
+    assert result.status_code == 200, result.text
+    assert result.json()["project_price_brl"] == 1000
+    assert a.post(url + "/proposal/preview", json={"margin_percent": 100}).json()["final_price_brl"] == 1000
+    proposal = a.get(url + "/proposal/pdf")
+    assert proposal.status_code == 200, proposal.text[:400]
+    text = pdf_text(proposal.content)
+    assert "Carport" in text and "Exclusões" in text and "Frete" in text and "1.000,00" in text
+    response = a.post(url + "/homologation/dossier/zip", headers={"X-Declaracao": "revisao-tecnica-v1"})
+    assert response.status_code == 200, response.text[:400]
+    with zipfile.ZipFile(io.BytesIO(response.content)) as z:
+        items = list(csv.DictReader(io.StringIO(z.read("bom_materiais.csv").decode("utf-8-sig")), delimiter=";"))
+        assert len(items) == len(initial["items"])
+        assert sum(x.startswith("datasheets/") for x in z.namelist()) >= 2
+        assert "Carport" in pdf_text(z.read("04_ART_Assinada.pdf"))
+        memorial = pdf_text(z.read("02_Memorial_Descritivo_Tecnico.pdf"))
+        assert "Carport" in memorial and "Rapid Shutdown" in memorial
+        dxf = z.read("03_Diagrama_Unifilar.dxf").decode()
+        for keyword in ["Curva D", "IDR tipo B", "I+II", "TC/TP", "16 mm²", "BEP", "Relé"]:
+            assert keyword in dxf
+    config["lines"][initial["items"][0]["chave"]]["preco_unitario"] = 112
+    assert preview(a, pid, config)["totals"]["delta"] == 120
+    result = a.patch(url, json={"tariff_brl_kwh": 1.1})
+    assert result.json()["sizing_details"]["bom"]["totals"]["cost"] == 1000
+
+
+def test_mixed_inverters_and_geometry(users):
+    a, _, _, create = users
+    pid = create()
+    config = preview(a, pid)["config"]
+    library = a.get("/api/v1/equipment-library").json()
+    extra = next(row["id"] for row in library if "SG4.0RS" in row["model_name"])
+    config["values"].update(modules=16, units=1, zero=True, spda=True, separated=False, latitude=-23, tilt=23)
+    config["inverters"] = [{"doc_id": extra, "units": 1, "modules": 6}]
+    bom = preview(a, pid, config)
+    assert sum(size for size, _ in bom["strings"]) == 16
+    assert len(bom["values"]["branches"]) == 2
+    assert bom["values"]["pe"] == 16
+    assert bom["values"]["dc_class"] == bom["values"]["ac_class"] == "I+II"
+    assert sum(x["quantidade"] for x in bom["items"] if x["subcategoria"] == "smart") == 1
+    config["values"]["azimuth"] = 180
+    assert preview(a, pid, config)["values"]["projection"] < bom["values"]["projection"]
+    result = a.patch("/api/v1/projects/" + pid, json={"bom": config})
+    assert result.status_code == 200, result.text
+    assert result.json()["inverter_power_kw"] == 9
+    assert result.json()["sizing_details"]["inverter_quantity"] == 2
+
+
+def test_catalog_pdf_and_price_snapshot(users):
+    from pypdf import PdfWriter
+
+    a, b, _, create = users
+    pid = create()
+    item = {
+        "chave": "privado",
+        "categoria": "Estrutura",
+        "subcategoria": "extra",
+        "unidade": "un",
+        "modelo": "Item de teste",
+        "preco_unitario": 12.34,
+    }
+    path = "/api/v1/bom/catalogo"
+    assert a.put(path, json=[item]).status_code == 200
+    pdf = io.BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    writer.write(pdf)
+    files = {"file": ("teste.pdf", pdf.getvalue(), "application/pdf")}
+    assert b.post(path + "/privado/pdf", files=files).status_code == 404
+    response = a.post(path + "/privado/pdf", files=files)
+    assert response.status_code == 200
+    url = response.json()["datasheet_url"]
+    assert a.get(url).content == pdf.getvalue()
+    assert b.get(url).status_code in (403, 404)
+    config = preview(a, pid)["config"]
+    config.update(extras=["privado"])
+    path_project = "/api/v1/projects/" + pid
+    result = a.patch(path_project, json={"bom": config})
+    assert result.status_code == 200, result.text
+    item["preco_unitario"] = 25
+    assert a.put(path, json=[item]).status_code == 200
+    assert preview(a, pid)["totals"]["cost"] == 12.34
+    assert preview(a, pid, config)["totals"]["cost"] == 25
+    response = a.post(path_project + "/homologation/dossier/zip", headers={"X-Declaracao": "revisao-tecnica-v1"})
+    assert response.status_code == 200, response.text[:400]
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        assert pdf.getvalue() in [archive.read(k) for k in archive.namelist() if k.startswith("datasheets/")]
+
+
+def test_unpriced_pdf_and_no_fabricated_certificates(users):
+    a, _, _, create = users
+    pid = create()
+    bom = preview(a, pid)
+    assert all(not item["certificacao_ref"] for item in bom["items"])
+    config = bom["config"]
+    result = a.patch("/api/v1/projects/" + pid, json={"bom": config})
+    assert result.status_code == 200, result.text
+    assert result.json()["project_price_is_estimate"]
+    assert result.json()["project_price_brl"] == 0
+    response = a.get("/api/v1/projects/" + pid + "/proposal/pdf")
+    assert response.status_code == 200, response.text[:500]
+    text = pdf_text(response.content)
+    assert "Não precificado" in text and "Orçamento parcial" in text
+
+
+KITS = "/api/v1/bom/kits"
+
+
+def test_kit_lifecycle_and_tenants(users):
+    a, b, pid, create = users
+    before = a.get("/api/v1/projects/" + pid).json()
+    config = preview(a, pid)["config"]
+    config["values"].update(
+        roof="Carport",
+        latitude=-24,
+        location="Local privado",
+        confirmed=True,
+        modules=10,
+        units=1,
+        spda=True,
+        separated=False,
+        battery="Sim",
+        kwh=5,
+    )
+    payload = {"project_id": pid, "nome": "Residencial", "descricao": "Cobertura", "config": config}
+    assert b.post(KITS, json=payload).status_code in (403, 404)
+    assert a.post(KITS, json=dict(payload, tenant_id="outro")).status_code == 422
+    invalid = dict(config, values={**config["values"], "dc_insulation": "PVC comum"})
+    assert a.post(KITS, json=dict(payload, config=invalid)).status_code == 422
+    result = a.post(KITS, json=payload)
+    assert result.status_code == 201, result.text
+    kit = result.json()
+    assert kit["resumo"]["kwp"] == 5.55 and kit["resumo"]["bateria"]
+    assert kit["resumo"]["sem_preco"] > 0
+    assert "Local privado" not in result.text and pid not in result.text
+    assert a.get("/api/v1/projects/" + pid).json() == before
+    assert b.get(KITS).json() == []
+    assert b.get(KITS + "/projetos").json() == []
+    choices = a.get(KITS + "/projetos").json()
+    assert any(row["id"] == pid for row in choices)
+    assert all(set(row) == {"id", "code", "client_name"} for row in choices)
+    assert a.post(KITS, json=dict(payload, nome=" RESIDENCIAL ")).status_code == 409
+    path = KITS + "/" + kit["id"]
+    assert b.patch(path, json={"versao": 1, "nome": "B"}).status_code == 404
+    assert b.delete(path + "?versao=1").status_code == 404
+    assert b.post(path + "/simular", json={"versao": 1, "project_id": pid}).status_code == 404
+    updated = a.patch(path, json={"nome": "Garagem", "versao": 1, "favorito": True}).json()
+    assert updated["versao"] == 2 and updated["favorito"]
+    assert a.patch(path, json={"versao": 1, "nome": "antigo"}).status_code == 409
+    assert a.delete(path + "?versao=1").status_code == 409
+    dest = create()
+    url = "/api/v1/projects/" + dest
+    original = a.get(url).json()
+    response = a.post(path + "/simular", json={"versao": 2, "project_id": dest})
+    assert response.status_code == 200, response.text
+    bom = response.json()["bom"]
+    assert bom["values"]["location"] != "Local privado" and not bom["values"]["confirmed"]
+    assert not bom["values"]["spda"] and bom["values"]["roof"] == "Carport"
+    assert bom["config"]["module_doc_id"] and bom["config"]["inverter_doc_id"]
+    assert a.get(url).json() == original
+    applied = a.patch(url, json={"bom": bom["config"]})
+    assert applied.status_code == 200, applied.text
+    snapshot = a.get(url).json()
+    config["values"]["roof"] = "Solo · tracker"
+    replaced = a.patch(path, json={"versao": 2, "origem": {"project_id": pid, "config": config}}).json()
+    assert replaced["resumo"]["estrutura"] == "Solo · tracker"
+    assert a.delete(path + "?versao=3").status_code == 204
+    assert a.get(url).json() == snapshot
+    assert not a.get(KITS).json()
+
+
+def test_kit_price_policy(users):
+    a, _, _, create = users
+    src, dst = create(), create()
+    config = preview(a, src)["config"]
+    config["values"].update(modules=10, units=1, dc_distance=30)
+    cable = next(x for x in preview(a, src, config)["items"] if x["subcategoria"] == "cable_dc")
+    key = cable["chave"]
+    config["lines"] = {key: {"preco_unitario": 4}}
+    assert a.patch("/api/v1/projects/" + src, json={"bom": config}).status_code == 200
+    kit = a.post(KITS, json={"project_id": src, "nome": "Teste preços"}).json()
+    line = {
+        k: cable[k] for k in ("categoria", "subcategoria", "modelo", "unidade", "chave", "especificacoes_json")
+    }
+    assert a.put("/api/v1/bom/catalogo", json=[dict(line, preco_unitario=5)]).status_code == 200
+    for policy, total in [("kit", 240), ("catalogo", 300), ("kit", 240)]:
+        response = a.post(
+            KITS + "/" + kit["id"] + "/simular", json={"project_id": dst, "versao": 1, "precos": policy}
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["bom"]["totals"]["cost"] == total
+    assert a.delete(KITS + "/" + kit["id"] + "?versao=1").status_code == 204

@@ -196,12 +196,16 @@ def _price_with_margin(base_cost_brl: float, margin_percent: float) -> float:
 
 
 def project_base_cost_brl(project: Project) -> float:
+    if bom := (project.sizing_details or {}).get("bom"):
+        return bom["totals"]["cost"]
     saved = project.proposal_config or {}
     return round(saved.get("base_cost_brl") or _estimate_base_cost_brl(project.system_power_kwp), 2)
 
 
 def project_price_brl(project: Project) -> float:
     """Investimento total da proposta, sem calcular o fluxo de caixa na listagem."""
+    if bom := (project.sizing_details or {}).get("bom"):
+        return bom["totals"]["final"]
     saved = project.proposal_config or {}
     if saved.get("final_price_brl"):
         return round(saved["final_price_brl"], 2)
@@ -233,7 +237,7 @@ def monthly_financials(projects: list[Project], today: date) -> list[MonthlyFina
             revenue += round(project_price_brl(project) * 100)
             cost += round(project_base_cost_brl(project) * 100)
             saved = project.proposal_config or {}
-            if not saved.get("final_price_brl") or not saved.get("base_cost_brl"):
+            if (project.sizing_details or {}).get("bom",{}).get("totals",{}).get("unpriced") or not saved.get("final_price_brl") or not saved.get("base_cost_brl"):
                 estimated += 1
         summary.append(MonthlyFinancialSummary(
             month=month,
@@ -291,6 +295,10 @@ def _price_installment(principal: float, monthly_rate: float, months: int) -> fl
 
 def _build_equipment_scope(project: Project) -> list[EquipmentScopeItem]:
     sizing = project.sizing_details or {}
+    if bom := sizing.get("bom"):
+        return [EquipmentScopeItem(category=x["categoria"],brand=x["fabricante"],model=x["modelo"],
+                    quantity=f"{x['quantidade']:g} {x['unidade']}", warranty="Conforme ficha")
+                for x in bom["items"] if x["incluir_na_proposta"]]
     module_model = str(sizing.get("module_model") or f"Módulo Monocristalino N-Type {project.module_power_wp}Wp")
     module_brand = str(sizing.get("module_brand") or (module_model.split(" ")[0] if module_model else "Tier 1"))
     inverter_brand = str(sizing.get("inverter_brand") or project.inverter_model.split(" ")[0] or "Inversor On-Grid")
@@ -398,8 +406,8 @@ def _build_proposal_legal_references(project: Project, validity_days: int) -> li
         f"CDC — Lei Federal nº 8.078/1990 (Arts. 6º III, 30, 31, 40, 50 e 52): transparência de preços, condições de pagamento, validade ({validity_days} dias) e garantias legais/contratuais.",
         "Marco Legal GD — Lei Federal nº 14.300/2022 (Arts. 16, 17 e 27): Sistema de Compensação de Energia Elétrica (SCEE — GD II), escalonamento da TUSD Fio B e custo de disponibilidade.",
         f"ANEEL REN nº 1.000/2021 (atualizada pela REN nº 1.059/2023) & PRODIST Módulo 3: conexão sujeita ao Orçamento de Conexão, vistoria e medidor bidirecional da {project.utility_company}.",
-        "Portaria INMETRO nº 140/2022 (PBE Fotovoltaico): módulos fotovoltaicos e inversores com registro ativo de conformidade e proteção anti-ilhamento.",
-        "ABNT NBR 16690:2019, NBR 5410:2004, NBR 16612 e NBR IEC 62116: segurança de arranjos FV, proteções CC/CA (DPS Classe II), cabeamento solar e queda de tensão <= 2%.",
+        "Portaria INMETRO nº 140/2022 (PBE Fotovoltaico): conferir registros aplicáveis e proteção anti-ilhamento.",
+        "ABNT NBR 16690:2019, NBR 5410:2004, NBR 16612 e NBR IEC 62116: segurança de arranjos FV, proteções CC/CA, cabeamento solar e queda de tensão.",
         "Leis Federais nº 5.194/1966 (CONFEA/CREA) e nº 13.639/2018 (CFT/CRT): projeto elétrico e instalação sob responsabilidade técnica formal com emissão de ART/TRT.",
         "LGPD — Lei Federal nº 13.709/2018 (Art. 7º, V): dados pessoais tratados exclusivamente para elaboração desta proposta, contrato e homologação junto à distribuidora.",
     ]
@@ -420,6 +428,9 @@ def build_commercial_proposal_analysis(
         override_data = config_override.model_dump(exclude_unset=True)
         merged_dict.update(override_data)
 
+    bom = (project.sizing_details or {}).get("bom")
+    if bom:
+        merged_dict.update(system_losses_pct=100-bom["values"]["pr"], simultaneity_pct=bom["values"]["simultaneity"])
     cfg = ProposalConfigInput(**merged_dict)
     branding = _resolve_proposal_branding(project=project, profile=profile, config_override=config_override)
 
@@ -434,7 +445,11 @@ def build_commercial_proposal_analysis(
     default_base_cost = _estimate_base_cost_brl(project.system_power_kwp)
     base_cost_brl = round(cfg.base_cost_brl if cfg.base_cost_brl else default_base_cost, 2)
 
-    if config_override is not None and "final_price_brl" in config_override.model_fields_set and cfg.final_price_brl:
+    if bom:
+        base_cost_brl = bom["totals"]["cost"]
+        final_price_brl = bom["totals"]["final"]
+        margin_percent = bom["values"]["margin"]
+    elif config_override is not None and "final_price_brl" in config_override.model_fields_set and cfg.final_price_brl:
         final_price_brl = round(cfg.final_price_brl, 2)
         margin_percent = round(((final_price_brl / base_cost_brl) - 1.0) * 100.0, 1) if base_cost_brl > 0 else 0.0
     elif config_override is not None and "margin_percent" in config_override.model_fields_set:
@@ -510,6 +525,7 @@ def build_commercial_proposal_analysis(
                 * seasonality[m_idx]
                 * DAYS_IN_MONTH[m_idx]
                 * performance_ratio
+                * (bom["values"]["yield_factor"] if bom else 1)
                 * degradation_factor
             )
             annual_gen_kwh += gen_kwh

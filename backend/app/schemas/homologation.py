@@ -26,8 +26,8 @@ class HomologationConfigInput(EntryData):
     consumer_class: str = Field(default="B1 — Residencial", max_length=60)
     subgroup: str = Field(default="Grupo B — Baixa Tensão", max_length=60)
     entrance_breaker_a: int | None = Field(default=None, ge=10, le=400)
-    dc_cable_distance_m: float = Field(default=12.0, ge=2.0, le=120.0)
-    ac_cable_distance_m: float = Field(default=15.0, ge=2.0, le=150.0)
+    dc_cable_distance_m: float = Field(default=12.0, ge=0.05, le=10000.0)
+    ac_cable_distance_m: float = Field(default=15.0, ge=0.1, le=20000.0)
     min_ambient_temp_c: float = Field(default=5.0, ge=-10.0, le=25.0)
     remote_self_consumption: bool = False
     credit_allocations: list[CreditAllocationItem] = Field(default_factory=list)

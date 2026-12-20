@@ -447,7 +447,13 @@ export default function NewProjectWizardPage() {
       });
 
       registerPlatformUsage();
-      router.push(`/projetos/${created.id}?created=1`);
+      const kit = new URLSearchParams(window.location.search).get("kit");
+      const destination = new URLSearchParams({ created: "1" });
+      if (kit) {
+        destination.set("kit", kit);
+        destination.set("tab", "dimensionamento");
+      }
+      router.push(`/projetos/${created.id}?${destination}`);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Erro ao salvar projeto.");
       setSaving(false);

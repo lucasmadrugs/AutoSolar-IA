@@ -78,6 +78,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
   const [baseCost, setBaseCost] = useState<string>("");
   const [marginPct, setMarginPct] = useState<string>("28");
   const [finalPrice, setFinalPrice] = useState<string>("");
+  const bom=project.sizing_details.bom
   const [pricingDriver, setPricingDriver] = useState<"margin" | "price">("margin");
   const [cashDiscount, setCashDiscount] = useState<string>("5");
   const [validityDays, setValidityDays] = useState<string>("15");
@@ -533,7 +534,8 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
             <CardHeader className="pb-3 border-b border-[#F1F5F9]">
               <CardTitle className="text-base">Precificação &amp; Condições Comerciais</CardTitle>
               <CardDescription className="text-xs">
-                Altere custo, margem ou preço final — os indicadores e parcelas recalculam na hora.
+                {bom?"Custo, margem, perdas, simultaneidade e valor final vêm de Equipamentos.":"Altere custo, margem ou preço final para recalcular os indicadores e parcelas."}
+                {bom?.totals.unpriced?<strong className="block text-amber-800">Orçamento parcial · {bom.totals.unpriced} itens sem preço. Revise antes de enviar.</strong>:null}
               </CardDescription>
             </CardHeader>
             <CardContent className="p-5 space-y-4">
@@ -541,7 +543,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
                 <div className="space-y-1.5">
                   <Label htmlFor="proposal-base-cost">Custo Base (R$)</Label>
                   <Input
-                    id="proposal-base-cost"
+                    id="proposal-base-cost" disabled={!!bom}
                     type="number"
                     step="100"
                     min="1000"
@@ -557,7 +559,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
                 <div className="space-y-1.5">
                   <Label htmlFor="proposal-margin">Margem (%)</Label>
                   <Input
-                    id="proposal-margin"
+                    id="proposal-margin" disabled={!!bom}
                     type="number"
                     step="0.5"
                     min="0"
@@ -570,7 +572,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
                     }}
                   />
                   <div className="flex flex-wrap gap-1">
-                    {MARGIN_PRESETS.map((preset) => (
+                    {!bom&&MARGIN_PRESETS.map((preset) => (
                       <button
                         key={preset}
                         type="button"
@@ -594,7 +596,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
                 <div className="space-y-1.5">
                   <Label htmlFor="proposal-final-price">Preço Final (R$)</Label>
                   <Input
-                    id="proposal-final-price"
+                    id="proposal-final-price" disabled={!!bom}
                     type="number"
                     step="100"
                     min="1000"
@@ -716,7 +718,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
                     <div className="space-y-1">
                       <Label htmlFor="proposal-simultaneity">Simultaneidade (%)</Label>
                       <Input
-                        id="proposal-simultaneity"
+                        id="proposal-simultaneity" disabled={!!bom}
                         type="number"
                         step="5"
                         min="5"
@@ -729,7 +731,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
                     <div className="space-y-1">
                       <Label htmlFor="proposal-losses">Perdas Globais (%)</Label>
                       <Input
-                        id="proposal-losses"
+                        id="proposal-losses" disabled={!!bom}
                         type="number"
                         step="0.5"
                         min="12"

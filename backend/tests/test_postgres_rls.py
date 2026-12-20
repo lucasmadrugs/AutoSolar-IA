@@ -99,4 +99,25 @@ def test_rls_postgres(engine, monkeypatch):
     with Session(engine) as db:
         database.apply_postgres_rls_context(db, b, "admin")
         assert db.scalars(text("SELECT id FROM projects")).all() == [pb]
+
+    with Session(engine) as db:
+        database.apply_postgres_rls_context(db, a, "admin")
+        db.execute(text("""INSERT INTO bom_kits(id,tenant_id,nome,nome_normalizado,descricao,favorito,config,resumo,atualizado_em,versao)
+                        VALUES (:id,:a,'Kit','kit','',false,'{}','{}',now(),1)"""), {"id":str(uuid4()),"a":a})
+        db.execute(text("INSERT INTO bom_presets(id,tenant_id,nome,config) VALUES (:id,:a,'P','{}')"),
+                   {"id":str(uuid4()),"a":a})
+        db.execute(text("""INSERT INTO bom_catalogo_itens(id,tenant_id,chave,categoria,subcategoria,fabricante,
+                        modelo,unidade,especificacoes_json,preco_unitario)
+                        VALUES (:id,:a,'cabo','Cabos','CC','','solar','m','{}',32)"""),
+                   {"id":str(uuid4()),"a":a})
+        db.commit()
+    with Session(engine) as db:
+        database.apply_postgres_rls_context(db, b, "admin")
+        for table in ("bom_presets","bom_catalogo_itens","bom_kits"):
+            assert db.scalar(text(f"SELECT count(*) FROM {table} WHERE tenant_id=:a"),{"a":a}) == 0
+            assert db.execute(text(f"UPDATE {table} SET tenant_id=:b WHERE tenant_id=:a"),{"a":a,"b":b}).rowcount == 0
+            assert db.execute(text(f"DELETE FROM {table} WHERE tenant_id=:a"),{"a":a}).rowcount == 0
+        with pytest.raises(DBAPIError):
+            db.execute(text("INSERT INTO bom_presets(id,tenant_id,nome,config) VALUES (:id,:a,'X','{}')"),
+                       {"id":str(uuid4()),"a":a})
     client.close()

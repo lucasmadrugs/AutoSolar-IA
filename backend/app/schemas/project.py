@@ -5,6 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.bom import Configuration
 from app.schemas.extraction import UploadedFileRef
 from app.schemas.sizing import ConnectionType, MonthlyConsumptionItem, UtilityCompany
 
@@ -50,6 +51,7 @@ class ProjectCreate(BaseModel):
 
 
 class ProjectUpdate(BaseModel):
+    bom: Configuration | None = None
     client_name: str | None = Field(default=None, min_length=2, max_length=200)
     client_document: str | None = Field(default=None, max_length=24)
     client_phone: str | None = Field(default=None, max_length=40)

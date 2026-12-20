@@ -1,3 +1,4 @@
+import type { Bom, Configuration } from "./bom";
 export const UTILITY_COMPANIES = [
   "CPFL Paulista",
   "Enel SP",
@@ -35,7 +36,7 @@ export const ROOF_STRUCTURE_TYPES = [
 
 export type RoofStructureType = (typeof ROOF_STRUCTURE_TYPES)[number] | string;
 
-export type InverterTopologyType = "string" | "micro" | "hybrid";
+export type InverterTopologyType = "string" | "micro" | "hybrid" | "mlpe";
 
 export type ProposalDesignTemplate =
   | "solar_tech"
@@ -131,6 +132,7 @@ export interface QuickSizingRequest {
 }
 
 export interface QuickSizingResponse {
+  bom?: Bom;
   utility_company: string;
   connection_type: string;
   nominal_voltage_v: number;
@@ -336,6 +338,7 @@ export interface ProjectCreateInput {
 }
 
 export interface ProjectUpdateInput {
+  bom?: Configuration;
   client_name?: string;
   client_document?: string;
   client_phone?: string;

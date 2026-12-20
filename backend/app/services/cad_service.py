@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from app.services.bom_documents import protection
+
 import io
 import math
 import re
@@ -60,6 +62,7 @@ def _rgb_to_hex(rgb: tuple[int, int, int]) -> str:
 def _compute_strings(project: Project) -> list[UnifilarStringDetail]:
     """Divide os módulos deterministicamente em strings por MPPT respeitando limites CC reais (NBR 16690)."""
     sizing = project.sizing_details or {}
+    v = sizing.get("bom", {}).get("values", {})
     mppt_count = max(1, int(sizing.get("inverter_mppt_count") or 2))
     is_three_phase = "Trifásico" in str(sizing.get("inverter_phase") or project.connection_type)
     inv_type = str(sizing.get("inverter_type") or "string")
@@ -84,6 +87,12 @@ def _compute_strings(project: Project) -> list[UnifilarStringDetail]:
     if total_modules <= 0:
         raise ValueError("Projeto sem dimensionamento dos módulos")
 
+    if v:
+        fuse = v["fuse"] if v["fuse"] == "Sem fusível" else f"Fusível gPV {v['fuse_a']:g}A/{v['dc_v']}V · {v['fuse']}"
+        return [UnifilarStringDetail(string_index=index,mppt_index=mppt,modules_in_series=n,
+                    estimated_vmpp_v=round(n*vmpp_mod,1), estimated_voc_v=round(n*voc_mod,1),
+                    estimated_imp_a=imp_mod,dc_cable_spec=sizing["dc_cable_specification"],fuse_spec=fuse)
+                for index,(n,mppt) in enumerate(sizing["bom"]["strings"],1)]
     if inv_type == "micro":
         # Topologia MLPE: 1 módulo por canal MPPT (ou 2 em série para DS3D >=100V)
         mods_per_channel = 2 if max_dc_v >= 100 and total_modules >= 2 else 1
@@ -185,6 +194,7 @@ def _draw_simplified_unifilar(
 ) -> None:
     """Modo 1 — Unifilar Simplificado (fluxo principal para solicitação de acesso)."""
     sizing = project.sizing_details or {}
+    v = sizing.get("bom", {}).get("values", {})
     is_three_phase = "Trifásico" in str(sizing.get("inverter_phase") or project.connection_type)
     cond_count = 5 if is_three_phase else 3
     cond_label = "3F+N+T" if is_three_phase else ("2F+T" if project.connection_type == "Bifásico" else "F+N+T")
@@ -249,12 +259,12 @@ def _draw_simplified_unifilar(
     )
 
     # 3. Proteção CA — Disjuntor (x = 198)
-    poles = "3P" if is_three_phase else ("2P" if project.connection_type == "Bifásico" else "1P/2P")
+    poles = sizing["breaker_poles"] if v else "3P" if is_three_phase else ("2P" if project.connection_type == "Bifásico" else "1P/2P")
     d.draw_breaker_symbol(
         198,
         y_bus,
         label_top=f"DISJ. CA {project.breaker_rating_a}A",
-        label_bottom=f"Curva C {poles} 6kA",
+        label_bottom=f"Curva {v['curve']} {poles} {v['icu']:g}kA" if v else f"Curva C {poles} 6kA",
     )
 
     # Cabo CA (Disjuntor -> QGBT)
@@ -335,7 +345,7 @@ def _draw_simplified_unifilar(
     summary_cols = [
         (32, 108, "ARRANJO FV", f"{_fmt_num(project.system_power_kwp, 2)} kWp ({project.module_count}x {project.module_power_wp}W)"),
         (108, 198, "INVERSOR", f"{project.inverter_model[:26]}"),
-        (198, 276, "PROTEÇÃO CA", f"Disj. {project.breaker_rating_a}A {poles} Curva C"),
+        (198, 276, "PROTEÇÃO CA", f"Disj. {project.breaker_rating_a}A {poles} Curva {v.get('curve','C')}"),
         (276, 344, "CABOS CA / CC", f"CA {project.ac_cable_section_mm2:g}mm² / CC {project.dc_cable_section_mm2:g}mm²"),
         (344, 402, "PADRÃO", f"{project.connection_type} {voltage_str}"),
     ]
@@ -370,6 +380,7 @@ def _draw_complete_unifilar(
 ) -> None:
     """Modo 2 — Unifilar Completo conforme ABNT NBR 16690 (Strings, String Box CC, Proteções CA, Condutores e Aterramento)."""
     sizing = project.sizing_details or {}
+    v = sizing.get("bom", {}).get("values", {})
     is_three_phase = "Trifásico" in str(sizing.get("inverter_phase") or project.connection_type)
     cond_count = 5 if is_three_phase else 3
     cond_label = "3F+N+T" if is_three_phase else ("2F+T" if project.connection_type == "Bifásico" else "F+N+T")
@@ -378,7 +389,7 @@ def _draw_complete_unifilar(
     conduit_ac = _conduit_diameter_mm(project.ac_cable_section_mm2, is_three_phase)
     voltage_drop = _voltage_drop_label(sizing)
     fdi = sizing.get("fdi_percent")
-    poles = "3P" if is_three_phase else ("2P" if project.connection_type == "Bifásico" else "1P/2P")
+    poles = sizing["breaker_poles"] if v else "3P" if is_three_phase else ("2P" if project.connection_type == "Bifásico" else "1P/2P")
     dps_ac_v, dps_dc_v = _dps_voltages(sizing)
     green = (16, 185, 129)
 
@@ -454,7 +465,7 @@ def _draw_complete_unifilar(
         sb_y_min = min(str_ys) - 16
         sb_y_max = max(str_ys) + 18
         d.rect(95, sb_y_min, 49, sb_y_max - sb_y_min, layer="5-PROTECOES", linetype="DASHED")
-        d.text("STRING BOX CC (IP65)", 119.5, sb_y_max + 3.5, height=2.0, layer="5-PROTECOES", color_rgb=(180, 83, 9))
+        d.text(f"STRING BOX CC {v['inputs']}E/{v['outputs']}S" if v else "STRING BOX CC (IP65)", 119.5, sb_y_max + 3.5, height=2.0, layer="5-PROTECOES", color_rgb=(180, 83, 9))
 
         for s_detail, sy in zip(visible_strings, str_ys):
             # Seccionadora CC + Fusível gPV (se houver mais strings que MPPTs)
@@ -499,13 +510,13 @@ def _draw_complete_unifilar(
     # ===== 4. PROTEÇÕES CA (QUADRO CA — x: 212..266) =====
     qca_w = 55.0 if visible_disconnect else 46.0
     d.rect(212, 152, qca_w, 72, layer="5-PROTECOES", linetype="DASHED")
-    d.text("PROTEÇÃO CA (STRING BOX CA)", 212 + qca_w / 2, 227.5, height=1.9, layer="5-PROTECOES", color_rgb=(180, 83, 9))
+    d.text(v.get("board", "PROTEÇÃO CA (STRING BOX CA)"), 212 + qca_w / 2, 227.5, height=1.9, layer="5-PROTECOES", color_rgb=(180, 83, 9))
 
     d.draw_breaker_symbol(
         226,
         y_bus,
         label_top=f"DJ {project.breaker_rating_a}A {poles}",
-        label_bottom="",
+        label_bottom=f"Curva {v['curve']} {v['icu']:g}kA" if v else "",
     )
     d.line(212, y_bus, 218, y_bus, layer="3-CABOS-CA")
 
@@ -522,7 +533,12 @@ def _draw_complete_unifilar(
         qca_right = 258.0
 
     # DPS Classe II CA derivado para PE
-    d.draw_spd_symbol(dps_ca_x, y_bus, y_pe, f"DPS CA {dps_ac_v}", cable_layer="3-CABOS-CA")
+    if v and v["ac_in"] != "Não":
+        d.text(f"DPS CA {v['ac_in']} integrado", 180, 166, height=1.6, layer="5-PROTECOES")
+    else:
+        d.draw_spd_symbol(dps_ca_x, y_bus, y_pe, f"DPS CA {dps_ac_v}", cable_layer="3-CABOS-CA")
+    if v and v["dr"]!="Sem DR":
+        d.text(f"{v['dr']} {v['dr_type']} {v['dr_ma']} mA", 236, 215, height=1.65, layer="5-PROTECOES")
 
     # ===== 5. CONDUTORES CA + ELETRODUTO (QCA -> QGBT) =====
     qgbt_x = 304.0
@@ -532,7 +548,7 @@ def _draw_complete_unifilar(
     d.multiline_text(
         [
             f"CA {project.ac_cable_section_mm2:g}mm² ({cond_label})",
-            f"PVC 750V · Ø{conduit_ac}mm",
+            v["ac_insulation"] if v else f"PVC 750V · Ø{conduit_ac}mm",
             voltage_drop,
         ],
         mid_ca_x,
@@ -613,7 +629,7 @@ def _draw_complete_unifilar(
     d.line(qgbt_x, y_pe - 3, qgbt_x, y_pe - 10, layer="3-CABOS-CA", color_rgb=green)
     d.draw_earth_symbol(qgbt_x, y_pe - 15)
     d.text(
-        "MALHA DE ATERRAMENTO PE — VERIFICAR PROJETO DE ATERRAMENTO",
+        protection(v)[2] if v else "MALHA DE ATERRAMENTO PE — VERIFICAR PROJETO DE ATERRAMENTO",
         172,
         y_pe - 6.5,
         height=1.85,
@@ -636,6 +652,7 @@ def _draw_multifilar_diagram(
     polos acoplados dos disjuntores, DPS em topologia real, barramentos do QGBT e medidor multi-terminal.
     """
     sizing = project.sizing_details or {}
+    v = sizing.get("bom", {}).get("values", {})
     is_three_phase = "Trifásico" in str(sizing.get("inverter_phase") or project.connection_type)
     is_two_phase = (not is_three_phase) and project.connection_type == "Bifásico"
     nominal_v = int(sizing.get("nominal_voltage_v") or (rule.v_tri if is_three_phase else rule.v_mono))
@@ -645,8 +662,8 @@ def _draw_multifilar_diagram(
     conduit_ac = _conduit_diameter_mm(ac_mm2, is_three_phase)
     voltage_drop = _voltage_drop_label(sizing)
     dps_ac_v, dps_dc_v = _dps_voltages(sizing)
-    poles_label = "3P" if is_three_phase else ("2P" if is_two_phase else "1P")
-    needs_fuse = len(strings) > max(1, int(sizing.get("inverter_mppt_count") or 2))
+    poles_label = sizing["breaker_poles"] if v else "3P" if is_three_phase else ("2P" if is_two_phase else "1P")
+    needs_fuse = v["fuse"] != "Sem fusível" if v else len(strings) > max(1, int(sizing.get("inverter_mppt_count") or 2))
 
     red_cc = (220, 38, 38)       # +CC Vermelho (NBR 16690)
     dark_cc = (30, 41, 59)       # -CC Preto (NBR 16690)
@@ -885,6 +902,10 @@ def _draw_multifilar_diagram(
             ("N", 192.0, neutral_col, False),
         ]
 
+    if v and is_two_phase:
+        ac_conductors = [wire for wire in ac_conductors if wire[0] != "N"]
+    if v and v["poles"] == len(ac_conductors):
+        ac_conductors = [(name,y,col,True) for name,y,col,_ in ac_conductors]
     phase_ys = [y for _, y, _, is_p in ac_conductors if is_p]
 
     # Rótulos dos bornes CA à direita do inversor
@@ -966,7 +987,7 @@ def _draw_multifilar_diagram(
             d.line(dsv_x, max(phase_ys) + 1.7, dsv_x, min(phase_ys) + 1.7, layer="5-PROTECOES", linetype="DASHED")
 
     d.multiline_text(
-        [f"DJ CA {poles_label}", f"{project.breaker_rating_a}A · Curva C"],
+        [f"DJ CA {poles_label}", f"{project.breaker_rating_a}A · Curva {v.get('curve','C')}"],
         brk_x,
         175.0,
         height=1.45,
@@ -991,7 +1012,7 @@ def _draw_multifilar_diagram(
     dps_w = max(14.0, len(ac_conductors) * 4.5 + 3.0)
     dps_mid_x = dps_x_start + (len(ac_conductors) - 1) * 2.25
     d.rect(dps_x_start - 2.5, 155.0, dps_w, 11.0, layer="5-PROTECOES")
-    d.text("DPS CA II", dps_mid_x, 162.5, height=1.45, layer="5-PROTECOES", color_rgb=amber_prot)
+    d.text(f"DPS CA {v.get('ac_class','II')}", dps_mid_x, 162.5, height=1.45, layer="5-PROTECOES", color_rgb=amber_prot)
     d.text(f"{len(ac_conductors)}P {dps_ac_v}", dps_mid_x, 158.2, height=1.35, layer="5-PROTECOES", color_rgb=amber_prot)
     d.line(dps_mid_x, 155.0, dps_mid_x, y_pe, layer="3-CABOS-CA", linetype="DASHED", color_rgb=green_pe)
 
@@ -999,7 +1020,7 @@ def _draw_multifilar_diagram(
     d.multiline_text(
         [
             f"CA {ac_mm2:g}mm² ({len(ac_conductors)}+PE)",
-            f"PVC 750V · Ø{conduit_ac}mm · {voltage_drop}",
+            f"{v['ac_insulation']} · {voltage_drop}" if v else f"PVC 750V · Ø{conduit_ac}mm · {voltage_drop}",
         ],
         (qca_right + qgbt_left) / 2,
         138.0,
@@ -1085,7 +1106,7 @@ def _draw_multifilar_diagram(
     d.line(302, y_pe - 3.0, 302, y_pe - 8.5, layer="3-CABOS-CA", color_rgb=green_pe)
     d.draw_earth_symbol(302, y_pe - 13.5)
     d.text(
-        "BARRAMENTO PE / BEP — VERIFICAR PROJETO DE ATERRAMENTO",
+        protection(v)[2] if v else "BARRAMENTO PE / BEP — VERIFICAR PROJETO DE ATERRAMENTO",
         172,
         y_pe - 6.8,
         height=1.7,
@@ -1157,6 +1178,14 @@ def generate_unifilar_bundle(
     )
     if regional and layout.render and req.force_visible_ac_disconnect is None:
         visible_disconnect = layout.spec["topologia"]["seccionadora_visivel"]
+    sizing = project.sizing_details or {}
+    v = sizing.get("bom", {}).get("values", {})
+    if v:
+        visible_disconnect = v["disconnect"] == "Sim"
+        req = req.model_copy(update={"include_string_box": v["topology"] == "String Box CC externa"})
+        config.update(zero_grid=v["zero"], bess=v["battery"] == "Sim",
+                      indirect_metering=v["entrance"] == "Medição indireta TC/TP",
+                      coupling_transformer="Transformador" in v["entrance"])
     studied_grid = (layout.spec or {}).get("topologia", {}).get("rede_fn_ff")
     if layout.render and (
         not _supports_bt_sheet(project, req, strings, config)
@@ -1275,6 +1304,14 @@ def generate_unifilar_bundle(
                 strings=strings,
                 include_string_box=req.include_string_box,
                 visible_disconnect=visible_disconnect,
+            )
+
+        if v:
+            dc, ac, earth = protection(v)
+            drawer.multiline_text(
+                [dc + " · " + sizing["dps_specification"], sizing["breaker_specification"] + " · " + ac,
+                 sizing["dc_cable_specification"] + " / " + sizing["ac_cable_specification"] + " · " + earth],
+                28, 93, height=1.45, line_gap=3, layer="5-PROTECOES",
             )
 
     # DXF ASCII em UTF-8 a partir de R2007.

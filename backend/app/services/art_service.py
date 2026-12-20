@@ -22,6 +22,7 @@ from app.schemas.art import (
     ArtTechnicalQuantification,
     ArtVoltageOption,
 )
+from app.services.bom_documents import scope
 from app.services.financial_engine import detect_solar_location
 from app.services.pdf_service import _fmt_brl, _fmt_num, _load_upload_as_data_uri
 
@@ -164,6 +165,8 @@ def _detect_default_voltage(project: Project) -> ArtVoltageOption:
 
 
 def _detect_default_contract_value(project: Project) -> float:
+    if bom := (project.sizing_details or {}).get("bom"):
+        return bom["totals"]["final"]
     proposal_cfg = project.proposal_config or {}
     if isinstance(proposal_cfg.get("final_price_brl"), (int, float)) and proposal_cfg["final_price_brl"] > 0:
         return round(float(proposal_cfg["final_price_brl"]), 2)
@@ -185,16 +188,34 @@ def _build_default_observations(
     dc_cable = str(sizing.get("dc_cable_specification") or f"Cabo Solar {project.dc_cable_section_mm2:g} mm²")
     dps_spec = str(sizing.get("dps_specification") or "DPS Classe II CA/CC")
 
+    connection = f"baixa tensão ({voltage_level} — padrão {project.connection_type})"
+    if sizing.get("bom", {}).get("values", {}).get("entrance") == "Cabine MT · Grupo A":
+        connection = "média tensão (cabine MT, Grupo A)"
     return (
-        f"{preset.full_title}, conectado em baixa tensão ({voltage_level} — padrão {project.connection_type}) "
+        f"{preset.full_title}, conectado em {connection} "
         f"junto à concessionária {project.utility_company}. "
         f"Arranjo composto por {project.module_count} módulos fotovoltaicos ({module_model}), "
         f"totalizando potência instalada de {_fmt_num(project.system_power_kwp, 2)} kWp (CC), "
-        f"acoplado a 01 inversor {project.inverter_model} de potência nominal {_fmt_num(project.inverter_power_kw, 2)} kW (CA). "
+        f"acoplado a {sizing.get('inverter_quantity',1)} inversor(es) {sizing.get('inverter_model') or project.inverter_model} de potência nominal {_fmt_num(project.inverter_power_kw, 2)} kW (CA). "
         f"Proteções e cabeamento dimensionados conforme ABNT NBR 5410, ABNT NBR 16690, ABNT NBR 16612, "
         f"PRODIST Módulo 3, REN ANEEL nº 1000/2021 e Lei nº 14.300/2022: "
         f"{breaker_spec}; {dps_spec}; {ac_cable}; {dc_cable}."
     )
+
+
+def refresh_art_defaults(project: Project) -> None:
+    """Só atualiza os campos que conferem com a versão automática antes da troca de kit."""
+    if not project.art_config:
+        return
+    config = dict(project.art_config)
+    preset = ART_SERVICE_PRESETS.get(config.get("service_preset") or "projeto_execucao")
+    voltage = config.get("voltage_level") or _detect_default_voltage(project)
+    obs = (config.get("technical_observations") or "").split("\n[BOM]")[0].strip()
+    if preset and obs == _build_default_observations(project, preset, voltage):
+        config.pop("technical_observations", None)
+    if config.get("contract_value_brl") == _detect_default_contract_value(project):
+        config.pop("contract_value_brl", None)
+    project.art_config = config
 
 
 def _format_iso_to_br(iso_date: str) -> str:
@@ -264,6 +285,9 @@ def build_art_draft(
     )
 
     sizing = project.sizing_details or {}
+    if bom := sizing.get("bom"):
+        base_obs = technical_observations.split("\n[BOM]")[0]
+        technical_observations = f"{base_obs}\n[BOM] {project.system_power_kwp:g} kWp · {project.inverter_power_kw:g} kW CA · {scope(bom['values'])}"
     module_model = str(sizing.get("module_model") or f"Módulo Monocristalino {project.module_power_wp} Wp")
     breaker_spec = str(sizing.get("breaker_specification") or f"Disjuntor DIN {project.breaker_rating_a}A Curva C")
     ac_cable = str(sizing.get("ac_cable_specification") or f"Cabo Cobre {project.ac_cable_section_mm2:g} mm²")

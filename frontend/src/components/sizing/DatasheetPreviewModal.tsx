@@ -154,9 +154,12 @@ export function DatasheetPreviewModal({
           </button>
         </div>
 
+        {activeDoc === "inmetro" && target.inmetroUrl?.startsWith("/equipment-assets/") && (
+          <p className="bg-amber-50 px-5 py-2 text-xs text-amber-900">Referência do catálogo. Verifique o registro no INMETRO e anexe o documento oficial aplicável.</p>
+        )}
         {/* Faixa de especificações técnicas + seletor Datasheet / INMETRO */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-2.5">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               id="btn-modal-tab-datasheet"
               type="button"
@@ -187,7 +190,7 @@ export function DatasheetPreviewModal({
               )}
             >
               <ShieldCheck className="h-3.5 w-3.5" />
-              Certificado INMETRO
+              {target.inmetroUrl?.startsWith("/equipment-assets/") ? "INMETRO · referência" : "Documento INMETRO"}
             </button>
           </div>
 
