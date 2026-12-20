@@ -63,7 +63,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
   const options = useMemo(() => ({
     mode,
     sheet_format: sheetFormat,
-    utility_override: utilityRule,
+    utility_override: utilityRule || null,
     include_string_box: includeStringBox,
     orientacao: orientation,
   }), [mode, sheetFormat, utilityRule, includeStringBox, orientation]);
@@ -239,6 +239,13 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
                     </Badge>
                   )}
                 </div>
+                {preview && (preview.bloqueios_exportacao.length > 0 || preview.status_desenho !== "validação pendente") && (
+                  <div className="my-2 space-y-1 text-xs leading-5">
+                    <p className="font-semibold text-amber-800">{preview.status_desenho}</p>
+                    {preview.bloqueios_exportacao.map(reason => <p className="text-red-800" key={reason}>{reason}</p>)}
+                    <p className="text-amber-900">{preview.pendencias_entrada.join(" ")}</p>
+                  </div>
+                )}
                 <p className="text-xs text-[#64748B]">
                   Vetorial nativo `.DXF` (AutoCAD / ZWCAD / LibreCAD) conforme ABNT NBR 16690, NBR 5410 e concessionárias.
                 </p>
@@ -251,7 +258,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={downloadingSvg || loading}
+                disabled={downloadingSvg || loading || !preview || !!preview.bloqueios_exportacao.length}
                 onClick={handleDownloadSvg}
               >
                 {downloadingSvg ? (
@@ -265,7 +272,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
                 id="btn-download-cad-dxf"
                 type="button"
                 size="sm"
-                disabled={downloadingDxf || loading}
+                disabled={downloadingDxf || loading || !preview || !!preview.bloqueios_exportacao.length}
                 onClick={handleDownloadDxf}
                 className="font-bold"
               >

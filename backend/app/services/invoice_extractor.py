@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import json
 import re
+from app.services.utility_modules import energisa
 from datetime import datetime
 from typing import Any
 
@@ -28,7 +29,7 @@ except ImportError:  # pragma: no cover
 
 MONTH_LABELS_PT = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"]
 
-# Palavras-chave e CNPJs sincronizados de todas as 66 concessionárias/permissionárias do Brasil
+# Palavras-chave e CNPJs sincronizados de todas as concessionárias/permissionárias do Brasil
 UTILITY_KEYWORDS: dict[str, list[str]] = {
     key: list(rule.keywords) for key, rule in CONCESSIONARIAS_CAD_RULES.items() if rule.keywords
 }
@@ -98,6 +99,8 @@ def _detect_utility(text_lower: str) -> tuple[UtilityCompany | None, bool]:
     norm = text_lower.translate(
         str.maketrans("áàâãäéèêëíìîïóòôõöúùûüç", "aaaaaeeeeiiiiooooouuuuc")
     )
+    if energisa.RETIRED.search(norm):
+        return None, False
     for kw, utility in _SORTED_UTILITY_MATCHERS:
         if kw in norm:
             return utility, True
@@ -266,7 +269,7 @@ async def _try_optional_ai_enrichment(raw_text: str) -> dict[str, Any] | None:
     prompt = (
         "Extraia os campos desta fatura de energia elétrica brasileira e responda SOMENTE em JSON válido "
         "com as chaves: client_name, client_document, installation_address, utility_company "
-        "(um de: CPFL, Enel, Cemig, Energisa, Neoenergia, Copel, Celesc, Equatorial), "
+        "(nome exato da distribuidora ou sigla canônica, vazio se ausente ou ambígua), "
         "connection_type (um de: Monofásico, Bifásico, Trifásico), tariff_brl_kwh (float), "
         "consumption_history (lista de até 12 itens {month: 'MMM/AA', kwh: float}).\n\n"
         f"TEXTO DA FATURA:\n{raw_text[:5000]}"
@@ -323,13 +326,13 @@ async def extract_invoice_data(
 
     # Concessionária
     utility, utility_found = _detect_utility(text_lower)
-    if not utility and ai_payload and ai_payload.get("utility_company"):
+    if not utility and not energisa.RETIRED.search(text_lower) and ai_payload and ai_payload.get("utility_company"):
         utility = resolve_utility_key(str(ai_payload["utility_company"]))
-        utility_found = True
+        utility_found = bool(utility)
     if utility_found and utility:
         score += 18
     else:
-        utility = "CPFL Paulista"
+        utility = ""
         warnings.append("Concessionária não identificada automaticamente — confirme no campo de pesquisa.")
 
     # Tipo de Ligação
@@ -496,9 +499,9 @@ def generate_sample_invoice_pdf(profile: str = "cpfl_residencial") -> tuple[byte
         f"CPF/CNPJ: {client_doc}",
         f"ENDERECO DA INSTALACAO: {address}",
         f"TIPO DE LIGACAO: {connection}",
-        f"CLASSE: B1 RESIDENCIAL / COMERCIAL BAIXA TENSAO",
+        "CLASSE: B1 RESIDENCIAL / COMERCIAL BAIXA TENSAO",
         f"TARIFA APLICADA: R$ {tariff}/kWh",
-        f"UNIDADE CONSUMIDORA (UC): 4008912745",
+        "UNIDADE CONSUMIDORA (UC): 4008912745",
     ]
     for line in lines:
         pdf.drawString(45, y, line)

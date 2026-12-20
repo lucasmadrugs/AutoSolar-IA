@@ -73,6 +73,7 @@ class ModeloNorma(BaseModel):
 
 
 class ConcessionariaSummaryResponse(BaseModel):
+    sigla: str | None = None
     modelo_norma: ModeloNorma | None = None
     utility_key: str
     short_name: str

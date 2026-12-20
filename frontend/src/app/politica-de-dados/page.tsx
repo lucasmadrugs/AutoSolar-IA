@@ -92,7 +92,7 @@ const LEGAL_NORMS_SECTIONS = [
     bullets: [
       "Sistema de Compensação de Energia Elétrica (SCEE — GD II) com escalonamento anual da componente TUSD Fio B (Art. 27 da Lei 14.300/2022).",
       "Aplicação correta do custo de disponibilidade conforme padrão de entrada (30 kWh Monofásico, 50 kWh Bifásico ou 100 kWh Trifásico).",
-      "Conexão à rede sujeita ao Orçamento de Conexão, vistoria técnica e instalação de medidor bidirecional pela distribuidora local (66 concessionárias/permissionárias sincronizadas no Brasil).",
+      "Conexão à rede sujeita ao Orçamento de Conexão, vistoria técnica e instalação de medidor bidirecional pela distribuidora local (64 concessionárias/permissionárias sincronizadas no Brasil).",
     ],
   },
   {

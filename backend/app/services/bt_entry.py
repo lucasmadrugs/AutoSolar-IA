@@ -1,6 +1,7 @@
 """Conferência da entrada em BT para as pranchas com um inversor string."""
 from dataclasses import dataclass
 
+from app.services.utility_modules import BY_SLUG
 from app.services.solar_engine import inverter_phase_current
 from engine.unifilar import EQ_TABELA_1, EQUATORIAL_BT, NEO_TABELA_2, REGIONAIS_BT, REGIONAIS_FN
 
@@ -43,12 +44,14 @@ def review_entry(project, slug: str, config: dict) -> EntryReview:
         phases += "-N"
     grid = config.get("grid_voltage")
     voltage = s["nominal_voltage_v"]
-    if grid not in ("127/220", "220/380"):
+    module = BY_SLUG.get(slug)
+    code = module.BY_SLUG[slug] if module else None
+    if grid not in (module.available_grids(code) if module else ("127/220", "220/380")):
         grid = "TENSÃO DA REDE PENDENTE"
         warnings.append("Confirmar a tensão da UC com a distribuidora.")
     else:
         line_neutral, line_line = map(int, grid.split("/"))
-        expected = line_neutral if poles == 1 else line_line
+        expected = module.entry_voltage(code, grid, poles) if module else (line_neutral if poles == 1 else line_line)
         if voltage != expected or (slug in NEO_TABELA_2 and line_line != 380):
             errors.append("Tensão incompatível com a ligação ou com o inversor. Redimensionar.")
         grid += " V"
@@ -98,27 +101,8 @@ def review_entry(project, slug: str, config: dict) -> EntryReview:
         if slug == "neoenergia-brasilia":
             warnings.append("Verificar DIS-ETE-145 e a vigência do parecer NDB-PTC-001 para a caixa.")
     spd = installed = ""
-    if slug.startswith("energisa-"):
-        from app.services.solar_engine import energisa_entrance_spd
-        # As provas só abrangem os dois cenários de rede previstos na ficha.
-        high = slug in ("energisa-to", "energisa-pb")
-        if config.get("grid_voltage") and grid != ("220/380 V" if high else "127/220 V"):
-            errors.append("Rede fora do cenário desta ficha. Verificar a tensão local na NDU-001.")
-        limit = 15.4 if poles == 1 else 17.7 if poles == 2 else 75
-        if slug in ("energisa-ac", "energisa-ro"):
-            # A tabela 3 confirma a rede, mas a 5 só informa limites para 120 e 240 V.
-            warnings.insert(0, "Confirmar GD em 220/127 V com a distribuidora (NDU-013, tabelas 3 e 5).")
-        elif project.inverter_power_kw > limit:
-            errors.append("Potência acima do limite da ligação na NDU-013, p. 45.")
-        if rating and rating > 100:
-            warnings.append("Confirmar tipo de medição e categoria de entrada pela NDU-001.")
-        warnings.append("Confirmar tensão local, carga, proteção do QGBT, DSV e DPS da entrada com o RT.")
-        demo = project.status == "modelo"
-        spd = energisa_entrance_spd("urbano_sem_pda" if demo else config.get("entrance_environment"))
-        state = False if demo else config.get("generation_installed")
-        installed = "Pendente" if state is None else "Sim" if state else "Não"
-        if state is None:
-            warnings.append("Informar se a microgeração já está instalada (NDU-013, p. 40).")
+    if module:
+        spd, installed = module.review_entry(project, code, config, poles, warnings, errors)
     if slug in REGIONAIS_BT:
         warnings.append("Estudo em edição arquivada. Confirmar vigência, medição e seccionamento com a distribuidora.")
     if slug in (*REGIONAIS_FN, *EQ_TABELA_1, *NEO_TABELA_2, "energisa-to", "energisa-pb", "enel-ce", "edp-es") and poles == 1:

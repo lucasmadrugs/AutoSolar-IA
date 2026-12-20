@@ -127,6 +127,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
   const [grid, setGrid] = useState<HomologationConfigInput["grid_voltage"]>(null);
   const [singlePole, setSinglePole] = useState(false);
   const [environment, setEnvironment] = useState<HomologationConfigInput["entrance_environment"]>(null);
+  const [modalities, setModalities] = useState({ zero_grid: false, bess: false, power_reduction: false, emuc: false });
   const [installed, setInstalled] = useState<boolean | null>(null);
   const [dcDistanceM, setDcDistanceM] = useState<string>("12");
   const [acDistanceM, setAcDistanceM] = useState<string>("15");
@@ -187,7 +188,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
         if (!mounted) return;
         setDossier(homData);
         setLibrary(libData);
-        setUtilityNormas(normasRes?.concessionarias?.[0] ?? null);
+        setUtilityNormas(homData.revisao_distribuidora_pendente ? null : normasRes?.concessionarias?.[0] ?? null);
         setUcNumber(homData.uc_number);
         setConsumerClass(homData.consumer_class);
         setSubgroup(homData.subgroup);
@@ -197,6 +198,8 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
         setSinglePole(homData.mono_fv_single_pole ?? false);
         setEnvironment(homData.entrance_environment ?? null);
         setInstalled(homData.generation_installed ?? null);
+        setModalities({ zero_grid: !!homData.zero_grid, bess: !!homData.bess,
+          power_reduction: !!homData.power_reduction, emuc: !!homData.emuc });
         setDcDistanceM(String(homData.calculations.dc_cable_distance_m));
         setAcDistanceM(String(homData.calculations.ac_cable_distance_m));
         setMinAmbientTempC(String(homData.calculations.min_ambient_temp_c));
@@ -257,6 +260,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
       mono_fv_single_pole: singlePole,
       entrance_environment: environment,
       generation_installed: installed,
+      ...modalities,
       entrance_breaker_a:
         Number.isInteger(parsedBreaker) && parsedBreaker >= 10 && parsedBreaker <= 400
           ? parsedBreaker
@@ -308,6 +312,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
     singlePole,
     environment,
     installed,
+    modalities,
     dcDistanceM,
     acDistanceM,
     minAmbientTempC,
@@ -542,9 +547,10 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
 
   const calc = dossier.calculations;
   const entry = dossier.checklist.find((item) => item.code === "BT_ENTRY");
-  const needsEntry = entry && entry.status !== "ok";
+  const blocked = dossier.bloqueios_exportacao.length > 0;
+  const needsEntry = !dossier.apto_para_protocolo || entry?.status !== "ok";
   const readiness = dossier.has_blocking_errors ? "Pendência crítica"
-    : needsEntry ? "Revisar entrada" : entry ? "Validar com RT" : "Apto para protocolo";
+    : needsEntry ? (entry ? "Revisar com RT" : "Entrada pendente") : "Apto para protocolo";
   const moduleDocs = library.filter((d) => d.category === "module");
   const inverterDocs = library.filter((d) => d.category === "inverter");
   const allocationTotal = creditAllocations.reduce(
@@ -553,7 +559,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
   );
   const allocationIs100 = Math.abs(allocationTotal - 100) <= 0.1;
 
-  const sortedChecklist = [...dossier.checklist].sort((a, b) => {
+  const sortedChecklist = dossier.checklist.filter(item => item.code !== "PROTOCOL").sort((a, b) => {
     const order = { error: 0, warning: 1, ok: 2 } as const;
     return order[a.status] - order[b.status];
   });
@@ -561,6 +567,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
   const getDirectDownloadMeta = (
     filename: string,
   ): { key: HomologationDocumentKey; btnId: string; label: string } | null => {
+    if (!filename.endsWith(".pdf")) return null;
     if (filename.startsWith("01_")) {
       return {
         key: "access_form",
@@ -608,7 +615,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="navy" className="font-mono text-[10px]">
-                  {dossier.utility_company} · {dossier.norm_code}
+                  {dossier.sigla_distribuidora ?? (dossier.utility_company || "Selecione a distribuidora")} · {dossier.norm_code}
                 </Badge>
                 <Badge
                   id="badge-checklist-score"
@@ -631,7 +638,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 )}
               </div>
               <h2 className="font-display text-base sm:text-lg font-extrabold text-[#11182B]">
-                Dossiê Completo de Homologação
+                Dossiê de Homologação
               </h2>
               <p className="text-xs text-[#64748B]">
                 Lei 14.300 · ANEEL REN 1.000/1.059 · ABNT NBR 16690 / NBR 5410 ·{" "}
@@ -661,7 +668,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 variant="navy"
                 size="sm"
                 onClick={handleDownloadUnifiedPdf}
-                disabled={!acknowledged || downloadingKey !== null}
+                disabled={blocked || syncing || !acknowledged || downloadingKey !== null}
               >
                 {downloadingKey === "unified" ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -675,7 +682,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 type="button"
                 size="sm"
                 onClick={handleDownloadZip}
-                disabled={!acknowledged || downloadingKey !== null}
+                disabled={blocked || syncing || !acknowledged || downloadingKey !== null}
                 className="font-bold"
               >
                 {downloadingKey === "zip" ? (
@@ -690,8 +697,40 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
 
           <Separator />
 
+          {blocked && (
+            <section role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs leading-5 text-red-900">
+              <h3 className="font-bold">Exportação bloqueada</h3>
+              <ul className="list-disc space-y-1 pl-4">
+                {dossier.bloqueios_exportacao.map(reason => <li key={reason}>{reason}</li>)}
+              </ul>
+            </section>
+          )}
+          {dossier.modulo_normativo && (
+            <section className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950">
+              <div className="flex flex-wrap items-center gap-2">
+                <strong>{dossier.sigla_distribuidora} · {dossier.status_desenho}</strong>
+                <span>{dossier.status_assinatura}</span>
+              </div>
+              {dossier.utm && <p className="font-mono">SIRGAS 2000 · UTM {dossier.utm.fuso}S · E {dossier.utm.easting.toFixed(6)} m · N {dossier.utm.northing.toFixed(6)} m</p>}
+              <p>Anexos I, II e III genéricos. Substitua pelos modelos oficiais antes do protocolo.</p>
+              <p>{dossier.alertas_normativos[0]}</p>
+              <details>
+                <summary className="cursor-pointer font-semibold">Conferir entregáveis e ressalvas da norma</summary>
+                <dl className="my-2 divide-y divide-amber-200">
+                  {Object.entries(dossier.entregaveis).map(([name, status]) => (
+                    <div className="flex flex-wrap justify-between gap-x-2 py-1" key={name}>
+                      <dt>{name}</dt><dd className="font-semibold">{status === "genérico com warning" ? "Modelo genérico" : status}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <ul className="list-disc space-y-1 pl-4">
+                  {dossier.alertas_normativos.slice(1).map(note => <li key={note}>{note}</li>)}
+                </ul>
+              </details>
+            </section>
+          )}
           <label className="flex min-h-11 items-start gap-3 text-sm leading-6 text-slate-800">
-            <input type="checkbox" checked={acknowledged}
+            <input type="checkbox" disabled={blocked} checked={acknowledged}
               onChange={e => setReviewProject(e.target.checked ? project.id : null)}
               className="mt-1 size-4 shrink-0 accent-slate-900" />
             Para exportar o PDF ou ZIP, confirmo que o dossiê deve ser revisado por profissional habilitado antes do protocolo ou da execução.
@@ -858,7 +897,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                   </span>
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Checklist normativo, Memorial Descritivo, Procuração e Formulários carregados automaticamente para {utilityNormas.nome_oficial}.
+                  Referências e modelos disponíveis para {utilityNormas.nome_oficial}.
                 </CardDescription>
               </div>
 
@@ -1191,7 +1230,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 </div>
               </div>
 
-              {entry && (
+              {(entry || dossier.modulo_normativo) && (
                 <div className="space-y-3 rounded-lg border border-slate-200 p-3">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
@@ -1201,8 +1240,12 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                         setSinglePole(false);
                       }}>
                         <option value="">Confirmar com a distribuidora</option>
-                        <option value="127/220">127/220 V</option>
-                        <option value="220/380">220/380 V</option>
+                        {grid && dossier.modulo_normativo && !dossier.redes_disponiveis.includes(grid) && (
+                          <option value={grid}>{grid} V · revisar</option>
+                        )}
+                        {(dossier.modulo_normativo ? dossier.redes_disponiveis : ["127/220", "220/380"]).map(value => (
+                          <option key={value} value={value}>{value} V</option>
+                        ))}
                       </Select>
                     </div>
                     <div className="space-y-1.5">
@@ -1218,7 +1261,19 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                       </Select>
                     </div>
                   </div>
-                  {project.utility_company.startsWith("Energisa ") && (
+                  {dossier.modulo_normativo && (
+                    <fieldset className="grid gap-2 text-xs sm:grid-cols-2">
+                      <legend className="mb-2 font-semibold">Modalidades adicionais da instalação</legend>
+                      {([["zero_grid", "Grid Zero"], ["bess", "Armazenamento / híbrido"],
+                        ["power_reduction", "Redução de potência"], ["emuc", "Agrupamento / EMUC"]] as const).map(([key, name]) => (
+                        <label key={key} className="flex items-center gap-2">
+                          <input type="checkbox" checked={modalities[key]} onChange={event =>
+                            setModalities({ ...modalities, [key]: event.target.checked })} />{name}
+                        </label>
+                      ))}
+                    </fieldset>
+                  )}
+                  {dossier.modulo_normativo && (
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div>
                         <Label htmlFor="energisa-pda">DPS de entrada · NDU-001</Label>
@@ -1248,7 +1303,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                     </label>
                   )}
                   <p className={cn("text-xs", needsEntry ? "text-amber-800" : "text-slate-600")}>
-                    {entry.detail}
+                    {entry?.detail}
                   </p>
                 </div>
               )}
@@ -1404,7 +1459,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                     Autoconsumo Remoto / Rateio de Créditos (Opcional)
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    Inclui a tabela oficial de rateio entre múltiplas UCs no Formulário de Acesso.
+                    Inclui a tabela de rateio entre múltiplas UCs no formulário de acesso.
                   </CardDescription>
                 </div>
                 <Button
@@ -1579,7 +1634,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                           variant="outline"
                           size="sm"
                           className="h-8 text-xs bg-white"
-                          disabled={downloadingKey !== null}
+                          disabled={blocked || syncing || downloadingKey !== null}
                           onClick={() => handleDownloadSingleDoc(dl.key, dl.label)}
                         >
                           {isBusy ? (
@@ -1591,7 +1646,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                         </Button>
                       ) : (
                         <Badge variant="outline" className="text-[10px] bg-white">
-                          Incluso no .ZIP / PDF
+                          {item.file_type === "PDF" ? "No ZIP e PDF" : "No ZIP"}
                         </Badge>
                       )}
                     </div>

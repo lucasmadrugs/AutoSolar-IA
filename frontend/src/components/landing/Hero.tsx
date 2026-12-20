@@ -39,7 +39,7 @@ export function Hero({ hasSession }: { hasSession: boolean }) {
             <ul className={s.proof}>
               <li><Check aria-hidden />AutoCAD .DXF</li>
               <li><Check aria-hidden />Lei 14.300<span>e REN 1.000</span></li>
-              <li><Check aria-hidden />66 concessionárias</li>
+              <li><Check aria-hidden />64 concessionárias</li>
             </ul>
           </div>
           <ProjectPreview />
@@ -51,7 +51,7 @@ export function Hero({ hasSession }: { hasSession: boolean }) {
 
 const pillars = [
   {
-    title: "66",
+    title: "64",
     text: "Concessionárias brasileiras mapeadas",
     drawing: <>
       <path d="M9 44 20 5h8l11 39M10 41l24-15-16-11M38 41 14 26l16-11" />

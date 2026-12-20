@@ -19,3 +19,6 @@ ezdxf>=1.4.0
 httpx>=0.28.0
 httpx2>=2.0.0,<3  # TestClient do Starlette
 pytest>=8.3.0
+
+pyproj>=3.7.2,<4
+openpyxl>=3.1.5,<4

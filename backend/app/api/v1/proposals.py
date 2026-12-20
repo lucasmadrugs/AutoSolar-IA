@@ -13,6 +13,7 @@ from app.core.auth import (
 )
 from app.core.database import get_db
 from app.models.project import Project
+from app.services.utility_modules.protocol import require_utility
 from app.models.proposta import Proposta
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.proposal import ProposalAnalysisResponse, ProposalConfigInput
@@ -138,6 +139,7 @@ def generate_project_proposal_pdf_post(
 ) -> Response:
     """Gera e devolve o PDF A4 oficial da Proposta Comercial (Simples ou Detalhada) com a identidade visual escolhida."""
     project = get_owned_project_or_403(db, project_id, ctx)
+    require_utility(project)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     try:
         analysis = build_commercial_proposal_analysis(project, config_override=payload, profile=profile)
@@ -187,6 +189,7 @@ def generate_project_proposal_pdf_get(
 ) -> Response:
     """Download direto do PDF da Proposta Comercial usando as condições comerciais e identidade salvas no projeto."""
     project = get_owned_project_or_403(db, project_id, ctx)
+    require_utility(project)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     try:
         analysis = build_commercial_proposal_analysis(project, profile=profile)

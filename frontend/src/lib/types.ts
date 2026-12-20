@@ -273,6 +273,7 @@ export interface ProjectCrm extends CrmUpdate {
 }
 
 export interface Project {
+  revisao_distribuidora_pendente: boolean;
   id: string;
   integrador_id: string;
   cliente_id: string | null;
@@ -581,6 +582,7 @@ export interface ArtTechnicalQuantification {
 }
 
 export interface ArtDraft {
+  status_assinatura?: string | null;
   project_id: string;
   project_code: string;
   document_type: ArtDocumentType;
@@ -716,6 +718,9 @@ export interface UnifilarTitleBlockData {
 }
 
 export interface UnifilarPreview {
+  status_desenho: string;
+  bloqueios_exportacao: string[];
+  pendencias_entrada: string[];
   campos_carimbo: [string, string][];
   personalizado: boolean;
   revisao: number;
@@ -762,7 +767,11 @@ export interface CreditAllocationItem {
 
 interface EntryData {
   inverter_phases?: "L1" | "L2" | "L3" | "L1-L2" | "L1-L3" | "L2-L3" | "L1-L2-L3" | null;
-  grid_voltage?: "127/220" | "220/380" | null;
+  grid_voltage?: "127/220" | "220/380" | "120/240" | "127/254" | "115/230" | "220/440" | null;
+  zero_grid?: boolean;
+  bess?: boolean;
+  power_reduction?: boolean;
+  emuc?: boolean;
   mono_fv_single_pole?: boolean;
   entrance_environment?: "urbano_sem_pda" | "urbano_com_pda" | "rural" | null;
   generation_installed?: boolean | null;
@@ -933,12 +942,23 @@ export interface EngineeringCalculationSummary {
 export interface DossierPackageFileItem {
   filename: string;
   title: string;
-  file_type: "PDF" | "DXF";
+  file_type: "PDF" | "DXF" | "XLSX";
   status: "ready" | "warning";
   note: string;
 }
 
 export interface HomologationDossier extends EntryData {
+  revisao_distribuidora_pendente: boolean;
+  apto_para_protocolo: boolean;
+  status_desenho: string;
+  status_assinatura: string | null;
+  modulo_normativo: string | null;
+  sigla_distribuidora: string | null;
+  bloqueios_exportacao: string[];
+  alertas_normativos: string[];
+  entregaveis: Record<string, string>;
+  redes_disponiveis: string[];
+  utm: { datum: string; fuso: number; hemisferio: string; easting: number; northing: number } | null;
   declared_entrance_breaker_a?: number | null;
   project_id: string;
   project_code: string;
@@ -1101,6 +1121,7 @@ export interface ConcessionariaSummary {
   } | null;
   utility_key: string;
   short_name: string;
+  sigla?: string | null;
   display_name: string;
   group_name: string;
   states: string[];

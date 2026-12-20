@@ -156,7 +156,8 @@
       "DPS entrada",
       "QGBT"
     ],
-    "seccionadora_visivel": true,
+    "seccionadora_visivel": false,
+    "dsv_externo": "não verificado na NDU 013 v9",
     "rele_protecoes": "Tabela 11, p. 57. Confirmar atuação e coordenação pelo RT.",
     "dps": {
       "entrada": "NDU-001 tabelas 2 e 3, p. 51",
@@ -185,11 +186,11 @@
   ],
   "notas": [
     "ERO / GD em 220/127 V pendente. Confirmar Tabelas 3 e 5 da NDU-013.",
-    "Confirmar proteção do QGBT, interrupção, DSV e AFCI com o RT.",
+    "DSV externo não verificado na NDU 013 v9. Confirmar com a distribuidora.",
     "DPS de entrada conforme local e PDA. Neutro contínuo. Validar PE.",
     "Placa na entrada, PVC ou acrílico de 1 mm ou mais, sem adesivo.",
     "Declarar se já instalado. Anexar planta UTM e vista frontal aplicáveis.",
-    "Sem SAE ou transformador. Conferir vigência, assinatura e projeto."
+    "Estudo conforme norma. Aguardando assinatura ICP-Brasil pelo RT."
   ],
   "pendencia_normativa": "Rondônia tem rede trifásica de 220/127 V na Tabela 3. A Tabela 5 indica somente 120 e 240 V para a ERO. Confirmar a potência e a ligação de GD com a distribuidora. Verificar datas divergentes de capa e histórico.",
   "alcance_anexo": "Adaptação funcional de 013.01 sem transformador e 013.09. Carimbo próprio. Planta, carga e vista da entrada dependem de levantamento local."

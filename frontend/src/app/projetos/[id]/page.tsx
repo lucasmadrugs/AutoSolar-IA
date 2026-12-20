@@ -22,8 +22,6 @@ import {
   Loader2,
   Mail,
   MapPin,
-  PanelRightClose,
-  PanelRightOpen,
   Paperclip,
   Phone,
   Scale,
@@ -246,52 +244,23 @@ function ProjectDetailContent() {
             </Link>
           </Button>
 
-          <div className="flex items-center gap-2">
-            {/* Desktop (xl+): Recolher / Expandir coluna direita */}
-            <Button
-              id="btn-toggle-delivery-sidebar"
-              type="button"
-              variant={showDeliverySidebar ? "outline" : "navy"}
-              size="sm"
-              className="hidden xl:inline-flex"
-              onClick={() => setShowDeliverySidebar((v) => !v)}
-            >
-              {showDeliverySidebar ? (
-                <>
-                  <PanelRightClose className="h-4 w-4 text-[#11182B]" />
-                  Recolher Checklist
-                </>
-              ) : (
-                <>
-                  <PanelRightOpen className="h-4 w-4 text-[#F5A114]" />
-                  Abrir Checklist
-                  {checklistSummary && (
-                    <span className="ml-0.5 rounded-full bg-[#F5A114]/20 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#F5A114]">
-                      {checklistSummary.progressPercent}%
-                    </span>
-                  )}
-                </>
-              )}
-            </Button>
-
-            {/* Mobile / Tablet (< xl): Abrir gaveta lateral */}
-            <Button
-              id="btn-open-mobile-checklist"
-              type="button"
-              variant="navy"
-              size="sm"
-              className="xl:hidden"
-              onClick={() => setMobileChecklistOpen(true)}
-            >
-              <ClipboardCheck className="h-4 w-4 text-[#F5A114]" />
-              Checklist Entregas
-              {checklistSummary && (
-                <span className="ml-0.5 rounded-full bg-[#F5A114]/20 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#F5A114]">
-                  {checklistSummary.progressPercent}%
-                </span>
-              )}
-            </Button>
-          </div>
+          {/* Mobile / Tablet (< xl): Abrir gaveta lateral */}
+          <Button
+            id="btn-open-mobile-checklist"
+            type="button"
+            variant="navy"
+            size="sm"
+            className="xl:hidden"
+            onClick={() => setMobileChecklistOpen(true)}
+          >
+            <ClipboardCheck className="h-4 w-4 text-[#F5A114]" />
+            Checklist Entregas
+            {checklistSummary && (
+              <span className="ml-0.5 rounded-full bg-[#F5A114]/20 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#F5A114]">
+                {checklistSummary.progressPercent}%
+              </span>
+            )}
+          </Button>
         </div>
 
         {justCreated && (
@@ -362,7 +331,13 @@ function ProjectDetailContent() {
               compact
               onChange={(nextKey) => handleChangeUtility(nextKey)}
             />
+            {project.revisao_distribuidora_pendente && (
+              <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-950">
+                Distribuidora pendente de revisão. Selecione a empresa atual para liberar as exportações.
+              </p>
+            )}
             <button
+              disabled={project.revisao_distribuidora_pendente}
               id="btn-project-view-utility-normas"
               type="button"
               onClick={() => setNormasDrawerOpen(true)}

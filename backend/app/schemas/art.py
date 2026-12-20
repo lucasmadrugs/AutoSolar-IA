@@ -86,6 +86,7 @@ class ArtTechnicalQuantification(BaseModel):
 
 
 class ArtDraftResponse(BaseModel):
+    status_assinatura: str | None = None
     project_id: str
     project_code: str
     document_type: ArtDocumentType

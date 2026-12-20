@@ -10,20 +10,22 @@ from collections import Counter
 from datetime import datetime, timezone
 from typing import Any
 
+from fastapi import HTTPException
 from pypdf import PdfReader, PdfWriter
+from app.schemas.homologation import EntryData
+from app.services.utility_modules import BY_SLUG, documents, module_for
+from app.services.utility_modules.protocol import protocol_status, require_export
 from sqlalchemy.orm import Session
 from weasyprint import HTML
 from weasyprint.text.fonts import FontConfiguration
 
 from app.api.v1.profile import _is_profile_complete
-from app.models.equipment_document import EquipmentDocument
 from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.art import ArtConfigInput
 from app.schemas.cad import UnifilarRequest
 from app.schemas.homologation import (
     ComplianceCheckItem,
-    CreditAllocationItem,
     DossierPackageFileItem,
     EngineeringCalculationSummary,
     EquipmentDocumentResponse,
@@ -32,10 +34,10 @@ from app.schemas.homologation import (
 )
 from app.services.bom_documents import appendix, protection, zip_materials
 from app.services.art_service import build_art_draft, generate_art_mirror_pdf
-from app.services.bt_entry import review_entry
+from app.services.bt_entry import POLES, review_entry
 from app.services.normas_seed import utility_key_to_slug
 from engine.unifilar import EQUATORIAL_BT, select_layout
-from app.services.cad_service import _compute_strings, generate_unifilar_bundle
+from app.services.cad_service import _compute_strings, _supports_bt_sheet, generate_unifilar_bundle
 from app.services.concessionarias_rules import ConcessionariaCadRule, get_concessionaria_rule
 from app.services.equipment_library import (
     build_datasheets_and_inmetro_bundle_pdf,
@@ -138,14 +140,17 @@ def evaluate_homologation_dossier(
 
     slug = utility_key_to_slug(get_concessionaria_rule(project.utility_company, preserve_legacy_key=False).utility_key)
     layout = select_layout(slug, "complete", rule.default_sheet, project.connection_type)
+    module = BY_SLUG.get(slug)
     entry = None
-    if (layout.render and (not layout.spec.get("somente_estudo") or project.status == "modelo")
+    if module:
+        entrance_voltage_v = module.entry_voltage(module.BY_SLUG[slug], cfg.grid_voltage, POLES[project.connection_type])
+    if ((module or layout.render) and (not (layout.spec or {}).get("somente_estudo") or project.status == "modelo")
             and cfg.subgroup.startswith("Grupo B") and sizing.get("inverter_type") == "string"
             and sizing.get("inverter_quantity") == 1 and sizing.get("breaker_specification")
             and sizing.get("nominal_voltage_v") and project.inverter_power_kw <= 75):
         entry = review_entry(project, slug, cfg.model_dump())
         voltage_label = entry.grid
-        if cfg.grid_voltage:
+        if cfg.grid_voltage and not module:
             fn, ff = map(int, cfg.grid_voltage.split("/"))
             entrance_voltage_v = fn if project.connection_type == "Monofásico" else ff
     entrance_breaker_a = cfg.entrance_breaker_a or _default_entrance_breaker(project, entrance_voltage_v)
@@ -269,6 +274,8 @@ def evaluate_homologation_dossier(
         ac_formula_text=ac_formula,
         dps_specification=dps_spec,
         grounding_specification=protection(v)[2] if bom else (
+            "Confirmar aterramento da UC, BEP, condutores e eletrodos conforme levantamento e NDU 001."
+            if module else
             "Conferir neutro na caixa de medição e haste da entrada (NT.00001, pp. 24–25). "
             "Dimensionar separadamente a malha de geração e o BEP (Anexo III, §8.5)."
             if slug in EQUATORIAL_BT else
@@ -353,7 +360,13 @@ def evaluate_homologation_dossier(
     profile_ok = _is_profile_complete(profile)
     has_sig = bool(profile and profile.signature_url)
     has_rnp = bool(profile and profile.rnp and profile.rnp.strip())
-    if profile_ok and has_sig:
+    if module and not profile_ok:
+        checklist.append(ComplianceCheckItem(code="TECHNICAL_PROFILE", title="Responsável técnico",
+            status="error", detail="Complete a identificação da empresa e o registro do RT em Meu Perfil Técnico."))
+    elif module and profile_ok:
+        checklist.append(ComplianceCheckItem(code="TECHNICAL_PROFILE", title="Responsável técnico",
+            status="warning", detail=module.ICP))
+    elif profile_ok and has_sig:
         checklist.append(
             ComplianceCheckItem(
                 code="TECHNICAL_PROFILE",
@@ -488,6 +501,13 @@ def evaluate_homologation_dossier(
                 power.title = "Confirmar o fator de potência da UC"
                 power.detail = ("Estimativa para FP unitário. Aplicar o fator de potência da instalação "
                                 "antes de confirmar o limite em kW (NT.00020, p. 45).")
+    supported = bool(module and layout.render and _supports_bt_sheet(
+        project, UnifilarRequest(include_string_box=not bom or v["topology"] == "String Box CC externa"),
+        strings, cfg.model_dump()) and not module.scope_errors(project, module.BY_SLUG[slug], cfg.model_dump()))
+    protocol = protocol_status(project, module, slug, cfg, layout, entry, supported, art_draft.client_site, checklist)
+    if protocol["bloqueios_exportacao"]:
+        checklist.append(ComplianceCheckItem(code="PROTOCOL", title="Exportação bloqueada",
+            status="error", detail=" ".join(protocol["bloqueios_exportacao"])))
     passed_count = sum(1 for item in checklist if item.status == "ok")
     has_blocking = any(item.status == "error" for item in checklist)
 
@@ -584,14 +604,28 @@ def evaluate_homologation_dossier(
                 item.status = "warning"
                 item.note = "Estudo com pendências de entrada. Conferir checklist antes de protocolar."
 
+    if module:
+        applicable_norms.extend(module.NORMS)
+        for item in package_files:
+            key = item.filename[:2]
+            if key == "04":
+                item.filename = documents.ART
+            notes = {"01": "Anexo I · " + documents.GENERIC, "02": "Anexo II · " + documents.GENERIC,
+                     "03": protocol["status_desenho"] + " · " + module.ICP, "04": module.ICP,
+                     "06": module.PROXY, "07": module.PLATE + " " + module.ALERTS["placa"]}
+            if key in notes:
+                item.status, item.note = "warning", notes[key]
+        for filename, title, kind in ((documents.SHEET, "Anexo II · Memorial Excel", "XLSX"),
+                                      (documents.COMPENSATION, "Anexo III · Compensação e rateio", "PDF")):
+            package_files.append(DossierPackageFileItem(filename=filename, title=title, file_type=kind,
+                                 status="warning", note=documents.GENERIC))
     return HomologationDossierResponse(
+        **protocol,
+        **cfg.model_dump(include=set(EntryData.model_fields)),
         declared_entrance_breaker_a=cfg.entrance_breaker_a,
-        inverter_phases=cfg.inverter_phases, grid_voltage=cfg.grid_voltage,
-        mono_fv_single_pole=cfg.mono_fv_single_pole,
-        entrance_environment=cfg.entrance_environment, generation_installed=cfg.generation_installed,
         project_id=project.id,
         project_code=project.code,
-        utility_company=rule.utility_key,
+        utility_company=project.utility_company or "",
         utility_display_name=rule.display_name,
         norm_code=rule.norm_code,
         uc_number=uc_display,
@@ -772,7 +806,9 @@ def _build_generation_bar_svg(project: Project, proposal_monthly: list[Any], avg
 def _plaque_data(project: Project) -> tuple[int, int, str, str | None]:
     canonical = get_concessionaria_rule(project.utility_company, preserve_legacy_key=False)
     layout = select_layout(utility_key_to_slug(canonical.utility_key), "complete", canonical.default_sheet, project.connection_type)
-    if (not layout.render or not layout.spec["topologia"].get("placa_gd")
+    # A placa pode estar documentada mesmo se faltar a prancha desta ligação.
+    if (not layout.spec or (not layout.render and not module_for(canonical.utility_key))
+            or not layout.spec.get("topologia", {}).get("placa_gd")
             or (layout.spec.get("somente_estudo") and project.status != "modelo")):
         return 250, 180, "Modelo genérico. Confirmar dimensões e instalação com a distribuidora.", None
     plate = layout.spec["topologia"]["placa_gd"]
@@ -880,7 +916,7 @@ def generate_technical_memorial_pdf(
     rnp = profile.rnp if profile and profile.rnp else ""
 
     logo_uri = _load_upload_as_data_uri(profile.logo_url if profile else None)
-    sig_uri = _load_upload_as_data_uri(profile.signature_url if profile else None)
+    sig_uri = None if dossier.modulo_normativo else _load_upload_as_data_uri(profile.signature_url if profile else None)
     entrance_uri = _load_upload_as_data_uri(dossier.entrance_photo_url)
     breaker_uri = _load_upload_as_data_uri(dossier.breaker_photo_url)
 
@@ -1024,6 +1060,7 @@ def generate_technical_memorial_pdf(
   <div class="hero">
     <div>
       <div style="font-size:7pt;font-weight:bold;color:#FBBF24;letter-spacing:0.8pt;text-transform:uppercase;">SOLICITAÇÃO DE ACESSO · MICROGERAÇÃO DISTRIBUÍDA ON-GRID</div>
+      {documents.banner(dossier, "Anexo II")}
       <h1>MEMORIAL DESCRITIVO TÉCNICO E DE CÁLCULO</h1>
       <p>Sistema Fotovoltaico {_fmt_num(project.system_power_kwp, 2)} kWp (CC) / {_fmt_num(project.inverter_power_kw, 2)} kW (CA) · Concessionária {_esc(rule.display_name)} ({_esc(rule.norm_code)})</p>
     </div>
@@ -1038,7 +1075,7 @@ def generate_technical_memorial_pdf(
       <div class="kv"><span>Nº Unidade Consumidora (UC)</span><strong class="mono">{_esc(dossier.uc_number)}</strong></div>
       <div class="kv"><span>Classe / Subgrupo</span><strong>{_esc(dossier.consumer_class)} · {_esc(dossier.subgroup)}</strong></div>
       <div class="kv"><span>Endereço da Instalação</span><strong>{_esc(project.installation_address)}</strong></div>
-      <div class="kv"><span>Coordenadas (WGS-84)</span><strong class="mono">Lat {_esc(dossier.latitude)} | Long {_esc(dossier.longitude)}</strong></div>
+      <div class="kv"><span>Coordenadas (WGS-84)</span><strong class="mono">Lat {_esc(dossier.latitude or "Pendente")} | Long {_esc(dossier.longitude or "Pendente")}</strong></div>
     </div>
     <div class="col box">
       <div class="kv"><span>Distribuidora</span><strong>{_esc(rule.display_name)}</strong></div>
@@ -1052,7 +1089,7 @@ def generate_technical_memorial_pdf(
 
   <h2>2. Mapa de Localização e Situação da Unidade Consumidora</h2>
   <div class="box">
-    {map_img}
+    {map_img if not dossier.modulo_normativo else "Localização de referência. Planta 013.11 depende do levantamento da instalação."}
   </div>
 
   <h2>3. Fundamentação Normativa e Regulatória Aplicável</h2>
@@ -1168,7 +1205,7 @@ def generate_technical_memorial_pdf(
     </div>
     <div style="text-align:center;min-width:66mm;">
       <div style="height:18mm;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3pt;">
-        {sig_html}
+        {_esc(dossier.status_assinatura) if dossier.status_assinatura else sig_html}
       </div>
       <div style="border-top:0.9pt solid #0F172A;padding-top:3pt;font-size:7.6pt;">
         <strong>{_esc(engineer_name)}</strong><br/>
@@ -1200,7 +1237,7 @@ def generate_access_form_pdf(
     engineer_name = profile.engineer_name if profile and profile.engineer_name else "Responsável Técnico"
     reg_num = profile.registration_number if profile and profile.registration_number else "CREA / CFT"
     phone = profile.phone if profile and profile.phone else ""
-    sig_uri = _load_upload_as_data_uri(profile.signature_url if profile else None)
+    sig_uri = None if dossier.modulo_normativo else _load_upload_as_data_uri(profile.signature_url if profile else None)
 
     rateio_section = ""
     if dossier.remote_self_consumption and dossier.credit_allocations:
@@ -1238,6 +1275,14 @@ def generate_access_form_pdf(
         else ""
     )
 
+    if dossier.modulo_normativo:
+        installed = "Sim" if dossier.generation_installed else "Não"
+        attachments = (f"Geração já instalada? {installed}. Conferir anexos, termo de responsabilidade e assinaturas. "
+                       "Substituir minutas e espelhos antes de protocolar.")
+    else:
+        inmetro = "X" if any(c.code == "INMETRO_DOCS" and c.status == "ok" for c in dossier.checklist) else " "
+        attachments = ("[ X ] Memorial Descritivo Técnico e de Cálculo &nbsp;&nbsp; [ X ] Diagrama Unifilar (CAD/PDF) &nbsp;&nbsp; [ X ] ART/TRT de Projeto e Execução<br/>"
+                       f"[ {inmetro} ] Certificados INMETRO (Portaria 140/2022) e Datasheets &nbsp;&nbsp; [ X ] Procuração do Titular &nbsp;&nbsp; [ {'X' if dossier.remote_self_consumption else ' '} ] Lista de Rateio de Créditos")
     html_doc = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"/>
 <title>Formulário de Solicitação de Acesso — {_esc(project.code)}</title>
@@ -1271,6 +1316,7 @@ def generate_access_form_pdf(
   <div class="hdr">
     <div class="hdr-top">
       <div style="font-size:7pt;color:#FBBF24;font-weight:bold;">ANEXO I — REN ANEEL Nº 1.000/2021 (ATUALIZADA PELA REN Nº 1.059/2023) · LEI 14.300/2022</div>
+      {documents.banner(dossier, "Anexo I")}
       <h1>FORMULÁRIO DE SOLICITAÇÃO DE ACESSO / ORÇAMENTO DE CONEXÃO</h1>
     </div>
     <div class="hdr-sub">
@@ -1298,8 +1344,8 @@ def generate_access_form_pdf(
       <div class="f"><div class="lbl">Potência Instalada (Módulos)</div><div class="val mono">{_fmt_num(project.system_power_kwp, 2)} kWp</div></div>
       <div class="f"><div class="lbl">Potência Nominal (Inversor)</div><div class="val mono">{_fmt_num(project.inverter_power_kw, 2)} kW</div></div>
       <div class="f"><div class="lbl">Potência Disponibilizada Padrão</div><div class="val mono">{_fmt_num(calc.available_power_kw, 2)} kW ({calc.entrance_breaker_a}A)</div></div>
-      <div class="f"><div class="lbl">Latitude (WGS-84)</div><div class="val mono">{_esc(dossier.latitude)}</div></div>
-      <div class="f"><div class="lbl">Longitude (WGS-84)</div><div class="val mono">{_esc(dossier.longitude)}</div></div>
+      <div class="f"><div class="lbl">Latitude (WGS-84)</div><div class="val mono">{_esc(dossier.latitude or "Pendente")}</div></div>
+      <div class="f"><div class="lbl">Longitude (WGS-84)</div><div class="val mono">{_esc(dossier.longitude or "Pendente")}</div></div>
       <div class="f w"><div class="lbl">Módulos / Inversor</div><div class="val">{project.module_count}× {_esc(calc.module_model)} | {_esc(project.inverter_model)}</div></div>
       <div class="f"><div class="lbl">Modalidade SCEE</div><div class="val">{'Autoconsumo Remoto' if dossier.remote_self_consumption else 'Geração na Própria UC'}</div></div>
     </div></div>
@@ -1315,10 +1361,9 @@ def generate_access_form_pdf(
   </div>
 
   <div class="box">
-    <div class="box-h">4. DOCUMENTOS ANEXADOS AO PROTOCOLO ({_esc(rule.utility_key)})</div>
+    <div class="box-h">4. {"CONFERÊNCIA PARA PROTOCOLO" if dossier.modulo_normativo else "DOCUMENTOS ANEXADOS AO PROTOCOLO"} ({_esc(rule.utility_key)})</div>
     <div class="box-b" style="font-size:7.6pt;">
-      [ X ] Memorial Descritivo Técnico e de Cálculo &nbsp;&nbsp; [ X ] Diagrama Unifilar (CAD/PDF) &nbsp;&nbsp; [ X ] ART/TRT de Projeto e Execução<br/>
-      [ {'X' if any(check.code == 'INMETRO_DOCS' and check.status == 'ok' for check in dossier.checklist) else ' '} ] Certificados INMETRO (Portaria 140/2022) e Datasheets &nbsp;&nbsp; [ X ] Procuração do Titular &nbsp;&nbsp; [ {'X' if dossier.remote_self_consumption else ' '} ] Lista de Rateio de Créditos
+      {attachments}
     </div>
   </div>
 
@@ -1326,7 +1371,7 @@ def generate_access_form_pdf(
 
   <div class="sigs">
     <div class="scol">
-      <div style="height:17mm;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3pt;">{sig_html}</div>
+      <div style="height:17mm;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3pt;">{_esc(dossier.status_assinatura) if dossier.status_assinatura else sig_html}</div>
       <div class="sline"><strong>{_esc(engineer_name)}</strong><br/>Responsável Técnico · {_esc(reg_num)}</div>
     </div>
     <div class="scol">
@@ -1369,6 +1414,8 @@ def generate_power_of_attorney_pdf(
   .sig {{ margin-top: 26mm; text-align: center; }}
   .sig-line {{ width: 95mm; margin: 0 auto; border-top: 1pt solid #0F172A; padding-top: 5pt; font-size: 9pt; }}
 </style></head><body>
+  {documents.banner(dossier, "Procuração de terceiro")}
+  {_esc(module_for(project.utility_company).PROXY) if dossier.modulo_normativo else ""}
   <h1>PROCURAÇÃO PARTICULAR</h1>
   <div class="sub">OUTORGA DE PODERES PARA SOLICITAÇÃO DE ACESSO E HOMOLOGAÇÃO FOTOVOLTAICA · {_esc(rule.display_name.upper())}</div>
 
@@ -1454,6 +1501,7 @@ def _build_all_dossier_artifacts(
     stage = "Avaliação do Dossiê"
     try:
         dossier = evaluate_homologation_dossier(db, project, profile, config_override)
+        require_export(dossier)
         proposal = build_commercial_proposal_analysis(project)
         strings = _compute_strings(project)
         mod_doc, inv_doc = match_project_equipment_docs(
@@ -1488,7 +1536,8 @@ def _build_all_dossier_artifacts(
         art_draft = build_art_draft(
             project,
             profile,
-            ArtConfigInput(signature_mode="digitalized") if not project.art_config else None,
+            ArtConfigInput(signature_mode="icp_brasil") if dossier.modulo_normativo else
+            (ArtConfigInput(signature_mode="digitalized") if not project.art_config else None),
         )
         art_pdf = generate_art_mirror_pdf(art_draft, profile, font_config=fc)
 
@@ -1501,29 +1550,34 @@ def _build_all_dossier_artifacts(
         stage = "07 · Placa de Advertência"
         placa_pdf = generate_warning_plaque_pdf(project, profile, font_config=fc)
         gc.collect()
+    except HTTPException:
+        raise
     except Exception as exc:
         raise RuntimeError(f"Falha na etapa '{stage}': {exc}") from exc
 
-    files: dict[str, bytes] = {
+    files = {
         "01_Formulario_Solicitacao_Acesso.pdf": form_pdf,
-        "02_Memorial_Descritivo_Tecnico.pdf": memorial_pdf,
         "03_Diagrama_Unifilar.pdf": unifilar_pdf,
-        "04_ART_Assinada.pdf": art_pdf,
+        documents.ART if dossier.modulo_normativo else "04_ART_Assinada.pdf": art_pdf,
         "05_Datasheets_e_Inmetro.pdf": datasheets_pdf,
         "06_Procuracao_Cliente.pdf": procuracao_pdf,
         "07_Placa_Advertencia_Padrao.pdf": placa_pdf,
     }
     if include_dxf:
-        files = {
-            "01_Formulario_Solicitacao_Acesso.pdf": form_pdf,
-            "02_Memorial_Descritivo_Tecnico.pdf": memorial_pdf,
-            "03_Diagrama_Unifilar.dxf": dxf_bytes,
-            "03_Diagrama_Unifilar.pdf": unifilar_pdf,
-            "04_ART_Assinada.pdf": art_pdf,
-            "05_Datasheets_e_Inmetro.pdf": datasheets_pdf,
-            "06_Procuracao_Cliente.pdf": procuracao_pdf,
-            "07_Placa_Advertencia_Padrao.pdf": placa_pdf,
-        }
+        files["03_Diagrama_Unifilar.dxf"] = dxf_bytes
+    memorial = ("02_Memorial_Descritivo_Tecnico.pdf", memorial_pdf)
+    if dossier.modulo_normativo:
+        files[documents.COMPENSATION] = documents.compensation_pdf(project, dossier, fc)
+        if include_dxf:
+            documents.insert_memorial(files, memorial, (documents.SHEET, documents.memorial_sheet(project, dossier)))
+            files["00_Pendencias.txt"] = "\n".join([
+                dossier.status_desenho, dossier.status_assinatura, *dossier.alertas_normativos,
+                *(f"{key} · {value}" for key, value in dossier.entregaveis.items()),
+            ]).encode()
+        else:
+            files[memorial[0]] = memorial_pdf
+    else:
+        files[memorial[0]] = memorial_pdf
     return dossier, files
 
 
@@ -1581,6 +1635,9 @@ def generate_unified_dossier_pdf(
         ("07", "Placa de advertência", "07_Placa_Advertencia_Padrao.pdf"),
     ]
 
+    if dossier.modulo_normativo:
+        ordered_specs[3] = ("04", "Espelho ART / TRT · assinatura pendente", documents.ART)
+        ordered_specs.append(("08", "Anexo III · Compensação (genérico)", documents.COMPENSATION))
     # Conta páginas reais de cada documento para montar o índice paginado exato (Capa+Índice = página 1)
     toc_entries: list[tuple[str, str, int, int]] = []
     ordered_pdfs: list[bytes] = []
@@ -1651,6 +1708,7 @@ def generate_unified_dossier_pdf(
       </div>
     </div>
     <div class="kicker">DOSSIÊ COMPLETO DE HOMOLOGAÇÃO · LEI 14.300 / REN 1.000 (1.059)</div>
+    {documents.banner(dossier, "Estudo · Anexos I, II e III")}
     <h1>Solicitação de Acesso — Microgeração Fotovoltaica</h1>
     <p class="sub">{_esc(project.client_name)} · UC {_esc(dossier.uc_number)} · {_fmt_num(project.system_power_kwp, 2)} kWp (CC) / {_fmt_num(project.inverter_power_kw, 2)} kW (CA)</p>
   </div>

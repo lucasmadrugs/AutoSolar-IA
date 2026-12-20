@@ -26,6 +26,8 @@ from app.schemas.cad import (
     UnifilarTitleBlockData,
 )
 from app.services.bt_entry import review_entry
+from app.services.utility_modules import BY_SLUG
+from app.services.utility_modules.protocol import cad_errors
 from app.services.concessionarias_rules import (
     ConcessionariaCadRule,
     get_concessionaria_rule,
@@ -1160,7 +1162,7 @@ def _draw_multifilar_diagram(
     d.zone("rede", "Rede de distribuição")
     # Etiqueta Rede BT Concessionária
     d.multiline_text(
-        [f"REDE BT", rule.short_name.upper()[:16], f"{voltage_str} · 60Hz"],
+        ["REDE BT", rule.short_name.upper()[:16], f"{voltage_str} · 60Hz"],
         396,
         173.0,
         height=1.45,
@@ -1226,6 +1228,7 @@ def generate_unifilar_bundle(
     slug = utility_key_to_slug(canonical.utility_key)
     if "sheet_format" not in req.model_fields_set and req.mode == "complete" and canonical.default_sheet == "A1":
         req = req.model_copy(update={"sheet_format": "A1"})
+    module = BY_SLUG.get(slug)
     layout = select_layout(slug, req.mode, req.sheet_format, project.connection_type)
     pending = (layout.spec or {}).get("pendencia_normativa") if layout.evidence == "pendente_documento" else None
     # Recortes históricos ou com divergências só podem orientar os ensaios da Biblioteca.
@@ -1258,9 +1261,10 @@ def generate_unifilar_bundle(
     if v:
         visible_disconnect = v["disconnect"] == "Sim"
         req = req.model_copy(update={"include_string_box": v["topology"] == "String Box CC externa"})
-        config.update(zero_grid=v["zero"], bess=v["battery"] == "Sim",
-                      indirect_metering=v["entrance"] == "Medição indireta TC/TP",
-                      coupling_transformer="Transformador" in v["entrance"])
+        config.update(zero_grid=config.get("zero_grid") or v["zero"],
+                      bess=config.get("bess") or v["battery"] == "Sim",
+                      indirect_metering=config.get("indirect_metering") or v["entrance"] == "Medição indireta TC/TP",
+                      coupling_transformer=config.get("coupling_transformer") or "Transformador" in v["entrance"])
     studied_grid = (layout.spec or {}).get("topologia", {}).get("rede_fn_ff")
     if layout.render and (
         not _supports_bt_sheet(project, req, strings, config)
@@ -1277,8 +1281,10 @@ def generate_unifilar_bundle(
             (project.connection_type == "Monofásico" and max(project.system_power_kwp, project.inverter_power_kw) <= 5)
             or (project.connection_type == "Trifásico" and min(project.system_power_kwp, project.inverter_power_kw) > 10)
         ))
-        or visible_disconnect != bool(layout.spec["topologia"]["seccionadora_visivel"])
-        or utility_key in ("Energisa", "Equatorial")
+        or (not module and visible_disconnect != bool(layout.spec["topologia"]["seccionadora_visivel"]))
+        or (module and module.scope_errors(project, module.BY_SLUG[slug], config)
+            and project.status != "modelo")
+        or utility_key == "Equatorial"
         or (slug in EQUATORIAL_BT and (
             config.get("entrance_environment") == "rural"
             or (config.get("consumer_class") or "").startswith("B2")
@@ -1292,6 +1298,11 @@ def generate_unifilar_bundle(
         ))
     ):
         layout = Layout(slug, "base_universal_pendente", layout.spec)
+    if module and not layout.render:
+        pending = module.ID + " · base universal, sem desenho validado para esta combinação."
+        universal = get_concessionaria_rule("UNIVERSAL_ABNT")
+        rule = replace(universal, mandatory_notes=(pending,))
+        title_block = _build_title_block_data(project=project, profile=profile, rule=rule, req=req, config=config)
     if layout.render:
         title_block.stamp_layout = layout.spec["carimbo"]["id"]
         title_block.stamp_header = layout.spec["nome_oficial"]
@@ -1363,6 +1374,12 @@ def generate_unifilar_bundle(
     metadata["concessionaria_slug"] = slug
     metadata["tipo_evidencia"] = layout.evidence
     metadata["formato_prancha"] = req.sheet_format
+    status_desenho = "validação pendente"
+    if module and layout.render:
+        status_desenho = ("revisão visual registrada" if layout.spec.get("revisao_visual_humana") is True
+                          and not (registry and registry.edits) else "estudo conforme norma")
+        metadata["status_desenho"] = status_desenho
+        metadata["assinatura"] = module.ICP
     entry = None
     if layout.render:
         entry = review_entry(project, slug, config)
@@ -1378,7 +1395,11 @@ def generate_unifilar_bundle(
         metadata["sha256_fonte"] = layout.spec["sha256_fonte"]
         metadata["norma_base"] = layout.spec["norma_base"]
         metadata["revisao"] = layout.spec["revisao"]
-        layout.render(drawer=drawer, spec=layout.spec, project=project, title_block=title_block,
+        render_spec = layout.spec
+        if module:
+            render_spec = dict(render_spec, incluir_dsv=visible_disconnect, status_desenho=status_desenho,
+                               status_assinatura=module.ICP)
+        layout.render(drawer=drawer, spec=render_spec, project=project, title_block=title_block,
                       strings=strings, entry=entry)
     else:
         draw_sheet_frame_and_title_block(drawer, title_block, rule, mode_label)
@@ -1423,6 +1444,9 @@ def generate_unifilar_bundle(
 
     # DXF ASCII em UTF-8 a partir de R2007.
     dxf_stream = io.StringIO()
+    audit = doc.audit()
+    if audit.errors:
+        raise ValueError(f"Falha na auditoria DXF ({len(audit.errors)} erros). Exportação bloqueada.")
     doc.write(dxf_stream)
     dxf_bytes = dxf_stream.getvalue().encode("utf-8")
 
@@ -1463,6 +1487,8 @@ def generate_unifilar_bundle(
         concessionaria_slug=slug,
         tipo_evidencia=layout.evidence,
         usa_base_universal=layout.render is None,
+        status_desenho=status_desenho,
+        bloqueios_exportacao=cad_errors(project, module, slug, config, layout, entry, req.utility_override),
         pendencias_entrada=[*entry.errors, *entry.warnings] if entry else ([pending] if pending else []),
         utility_display_name=rule.display_name,
         utility_group=rule.group_name,

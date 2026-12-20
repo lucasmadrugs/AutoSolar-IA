@@ -16,7 +16,7 @@ const questions = [
   ],
   [
     "O AutoSolar IA já contempla a minha concessionária?",
-    "A busca por nome ou UF inclui 66 concessionárias e permissionárias. Antes de protocolar, confira a versão vigente da norma local. A distribuidora é responsável pela análise e aprovação do projeto.",
+    "A busca por nome ou UF inclui 64 concessionárias e permissionárias. Antes de protocolar, confira a versão vigente da norma local. A distribuidora é responsável pela análise e aprovação do projeto.",
   ],
   [
     "A plataforma substitui a assinatura do responsável técnico (CREA/CFT)?",
