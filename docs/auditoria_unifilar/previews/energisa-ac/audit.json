@@ -1,0 +1,50 @@
+[
+  {
+    "arquivo": "individual-bi.dxf",
+    "tipo_evidencia": "conforme_texto_norma",
+    "concessionaria_slug": "energisa-ac",
+    "erros": 0,
+    "reparos": 0,
+    "placeholders": 0,
+    "estouros_colunas": 0,
+    "entidades": 262,
+    "sobreposicoes_texto_estimadas": [],
+    "entrada_simulada": "B1",
+    "rede": "127/220 V",
+    "fases": "L1-L2",
+    "geral": "Termomagnético 2P / 50 A",
+    "corrente": "I por fase 18.37 A ≤ 50 A do DJ geral",
+    "disjuntor_fv": "Disjuntor DIN 25A — Curva C — Bipolar (2P) (6 kA)",
+    "pendencias": [
+      "Confirmar GD em 220/127 V com a distribuidora (NDU-013, tabelas 3 e 5).",
+      "Confirmar tensão local, carga, proteção do QGBT, DSV e DPS da entrada com o RT."
+    ],
+    "kwp": 4.44,
+    "ligacao": "Bifásico",
+    "dpi": 150
+  },
+  {
+    "arquivo": "individual-tri.dxf",
+    "tipo_evidencia": "conforme_texto_norma",
+    "concessionaria_slug": "energisa-ac",
+    "erros": 0,
+    "reparos": 0,
+    "placeholders": 0,
+    "estouros_colunas": 0,
+    "entidades": 263,
+    "sobreposicoes_texto_estimadas": [],
+    "entrada_simulada": "T1",
+    "rede": "127/220 V",
+    "fases": "L1-L2-L3",
+    "geral": "Termomagnético 3P / 40 A",
+    "corrente": "I por fase 26.51 A ≤ 40 A do DJ geral",
+    "disjuntor_fv": "Disjuntor DIN 40A — Curva C — Tripolar (3P) (6 kA)",
+    "pendencias": [
+      "Confirmar GD em 220/127 V com a distribuidora (NDU-013, tabelas 3 e 5).",
+      "Confirmar tensão local, carga, proteção do QGBT, DSV e DPS da entrada com o RT."
+    ],
+    "kwp": 11.7,
+    "ligacao": "Trifásico",
+    "dpi": 150
+  }
+]

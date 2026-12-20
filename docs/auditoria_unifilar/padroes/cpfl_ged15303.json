@@ -1,4 +1,47 @@
 {
+  "auditoria_bt_atual": {
+    "escopo": "Microgeração fotovoltaica BT com medição direta, sem SCRPI ou armazenamento",
+    "concessionarias": [
+      "cpfl-paulista",
+      "cpfl-piratininga",
+      "cpfl-santa-cruz",
+      "rge-sul"
+    ],
+    "origem_documento": "supabase",
+    "data_verificacao": "2026-12-18",
+    "norma_base": "ENER-15303-2025-RE-NOR",
+    "revisao": "13.0",
+    "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+    "inspecao_visual_png_300_dpi": [
+      47,
+      48,
+      49,
+      50,
+      63
+    ],
+    "paginas_anexo_modelo": [
+      47,
+      49,
+      50
+    ],
+    "resultado": "B.1 funcional BT, notas B.3 e placa C",
+    "tipo_evidencia": "conforme_texto_norma",
+    "placa": {
+      "dimensoes_cm": [
+        13,
+        13
+      ],
+      "referencia": "Anexo C",
+      "linhas": [
+        "CUIDADO",
+        "RISCO DE CHOQUE",
+        "ELÉTRICO",
+        "GERAÇÃO PRÓPRIA"
+      ]
+    },
+    "vigencia_externa_confirmada": false
+  },
+  "aviso": "As demais seções são o levantamento histórico de 17/12/2026. Para as concessionárias e o recorte acima, prevalecem as fichas em specs/unifilar e os relatórios em lotes.",
   "versao_schema": "1.0",
   "pattern_id": "cpfl_ged15303",
   "grupo_economico": "Grupo CPFL Energia",

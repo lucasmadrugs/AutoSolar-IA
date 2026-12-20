@@ -140,10 +140,10 @@ def test_cad_unifilar_modes_layers_utilities_and_dxf_validity(tmp_path: Path):
             assert "STRING BOX CC" in joined_texts
             assert "MALHA DE ATERRAMENTO PE" in joined_texts
 
-            # 2. Modo Simplificado — Enel (verifica seccionadora visível CA)
+            # 2. Modo Simplificado — Enel (opção explícita de seccionadora visível CA)
             dxf_enel = client.post(
                 f"/api/v1/projects/{pid}/cad/unifilar/dxf",
-                json={"mode": "simplified", "sheet_format": "A3", "utility_override": "Enel"},
+                json={"mode": "simplified", "sheet_format": "A3", "utility_override": "Enel", "force_visible_ac_disconnect": True},
             )
             assert dxf_enel.status_code == 200
             doc_enel = ezdxf.read(io.StringIO(dxf_enel.content.decode("utf-8")))

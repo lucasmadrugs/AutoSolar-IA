@@ -1,0 +1,48 @@
+[
+  {
+    "arquivo": "individual-bi.dxf",
+    "tipo_evidencia": "conforme_texto_norma",
+    "concessionaria_slug": "light",
+    "erros": 0,
+    "reparos": 0,
+    "placeholders": 0,
+    "estouros_colunas": 0,
+    "entidades": 179,
+    "sobreposicoes_texto_estimadas": [],
+    "entrada_simulada": "UB1",
+    "rede": "127/220 V",
+    "fases": "L1-L2",
+    "geral": "Termomagnético 2P / 40 A",
+    "corrente": "I por fase 18.37 A ≤ 40 A do DJ geral",
+    "disjuntor_fv": "Disjuntor DIN 25A — Curva C — Bipolar (2P) (6 kA)",
+    "pendencias": [
+      "Verificar padrão de entrada, demanda, potência disponível e ligação da UC com o RT."
+    ],
+    "kwp": 4.44,
+    "ligacao": "Bifásico",
+    "dpi": 150
+  },
+  {
+    "arquivo": "individual-tri.dxf",
+    "tipo_evidencia": "conforme_texto_norma",
+    "concessionaria_slug": "light",
+    "erros": 0,
+    "reparos": 0,
+    "placeholders": 0,
+    "estouros_colunas": 0,
+    "entidades": 179,
+    "sobreposicoes_texto_estimadas": [],
+    "entrada_simulada": "T1",
+    "rede": "127/220 V",
+    "fases": "L1-L2-L3",
+    "geral": "Termomagnético 3P / 40 A",
+    "corrente": "I por fase 26.51 A ≤ 40 A do DJ geral",
+    "disjuntor_fv": "Disjuntor DIN 40A — Curva C — Tripolar (3P) (6 kA)",
+    "pendencias": [
+      "Verificar padrão de entrada, demanda, potência disponível e ligação da UC com o RT."
+    ],
+    "kwp": 11.7,
+    "ligacao": "Trifásico",
+    "dpi": 150
+  }
+]

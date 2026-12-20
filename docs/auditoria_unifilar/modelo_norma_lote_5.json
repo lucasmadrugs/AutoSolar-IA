@@ -1,0 +1,830 @@
+{
+  "cadernos": {
+    "ELFSM": {
+      "arquivo": "modelo_diagrama_norma_elfsm.pdf",
+      "paginas": 15,
+      "concessionaria_slug": "elfsm",
+      "sha256": "a6564e3dd804708545ae30c996a0f054c7c043383e0ad7326a6e8c5a9e62751c",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "NT-ENG-003 rev. 02",
+          "sha256_fonte": "20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e",
+          "pagina_fonte": 21,
+          "recorte_pt": [
+            115.0,
+            201.0,
+            479.0,
+            730.0
+          ],
+          "rotacao_graus": 90
+        },
+        {
+          "pagina": 3,
+          "fonte": "NT-ENG-003 rev. 02",
+          "sha256_fonte": "20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e",
+          "pagina_fonte": 22,
+          "recorte_pt": [
+            108.0,
+            150.0,
+            478.0,
+            677.0
+          ],
+          "rotacao_graus": 90
+        },
+        {
+          "pagina": 4,
+          "fonte": "NT-ENG-003 rev. 02",
+          "sha256_fonte": "20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e",
+          "pagina_fonte": 16,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "NT-ENG-003 rev. 02",
+          "sha256_fonte": "20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e",
+          "pagina_fonte": 1,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "NT-ENG-003 rev. 02",
+          "sha256_fonte": "20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e",
+          "pagina_fonte": 8,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "NT-ENG-003 rev. 02",
+          "sha256_fonte": "20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e",
+          "pagina_fonte": 9,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "NT-ENG-003 rev. 02",
+          "sha256_fonte": "20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e",
+          "pagina_fonte": 10,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "NT-ENG-003 rev. 02",
+          "sha256_fonte": "20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e",
+          "pagina_fonte": 14,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "NT-ENG-003 rev. 02",
+          "sha256_fonte": "20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e",
+          "pagina_fonte": 15,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "NT-ENG-003 rev. 02",
+          "sha256_fonte": "20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e",
+          "pagina_fonte": 18,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "NT-ENG-003 rev. 02",
+          "sha256_fonte": "20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "NT-ENG-003 rev. 02",
+          "sha256_fonte": "20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e",
+          "pagina_fonte": 20,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "NT-ENG-003 rev. 02",
+          "sha256_fonte": "20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e",
+          "pagina_fonte": 21,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "NT-ENG-003 rev. 02",
+          "sha256_fonte": "20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e",
+          "pagina_fonte": 22,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        }
+      ]
+    },
+    "Hidropan": {
+      "arquivo": "modelo_diagrama_norma_hidropan.pdf",
+      "paginas": 18,
+      "concessionaria_slug": "hidropan",
+      "sha256": "bf5116de218d8fc27fd97d0c4c4d63e5f8346865130b7babb02ef1970691d4a9",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "Hidropan rev. 00",
+          "sha256_fonte": "2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7",
+          "pagina_fonte": 24,
+          "recorte_pt": [
+            56.0,
+            89.0,
+            544.0,
+            662.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "Hidropan rev. 00",
+          "sha256_fonte": "2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7",
+          "pagina_fonte": 25,
+          "recorte_pt": [
+            56.0,
+            89.0,
+            544.0,
+            662.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "Hidropan rev. 00",
+          "sha256_fonte": "2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7",
+          "pagina_fonte": 26,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "Hidropan rev. 00",
+          "sha256_fonte": "2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7",
+          "pagina_fonte": 27,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "Hidropan rev. 00",
+          "sha256_fonte": "2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7",
+          "pagina_fonte": 28,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "Hidropan rev. 00",
+          "sha256_fonte": "2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7",
+          "pagina_fonte": 2,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "Hidropan rev. 00",
+          "sha256_fonte": "2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7",
+          "pagina_fonte": 12,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "Hidropan rev. 00",
+          "sha256_fonte": "2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7",
+          "pagina_fonte": 13,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "Hidropan rev. 00",
+          "sha256_fonte": "2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7",
+          "pagina_fonte": 18,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "Hidropan rev. 00",
+          "sha256_fonte": "2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7",
+          "pagina_fonte": 20,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "Hidropan rev. 00",
+          "sha256_fonte": "2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7",
+          "pagina_fonte": 21,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "RIC 5ª edição",
+          "sha256_fonte": "003206db787d431264892767c51859546b91a655b3807fba909f61752577c61a",
+          "pagina_fonte": 2,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            499.0,
+            709.0
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "RIC 5ª edição",
+          "sha256_fonte": "003206db787d431264892767c51859546b91a655b3807fba909f61752577c61a",
+          "pagina_fonte": 80,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            499.0,
+            709.0
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "Hidropan rev. 00",
+          "sha256_fonte": "2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "Hidropan rev. 00",
+          "sha256_fonte": "2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "Hidropan rev. 00",
+          "sha256_fonte": "2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7",
+          "pagina_fonte": 31,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "Hidropan rev. 00",
+          "sha256_fonte": "2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7",
+          "pagina_fonte": 32,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        }
+      ]
+    },
+    "Nova Palma (UHENPAL)": {
+      "arquivo": "modelo_diagrama_norma_nova_palma_uhenpal.pdf",
+      "paginas": 14,
+      "concessionaria_slug": "nova-palma-uhenpal",
+      "sha256": "8292840d5da0f42af8fcafef326a42e3bd5debec7e1fe0d01c6a55d3b942876a",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "Nova Palma v. 03",
+          "sha256_fonte": "b732aec7209a63d2050ce78bf435104a6df921312bd04b304e925dddbf7f95eb",
+          "pagina_fonte": 8,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "Nova Palma v. 03",
+          "sha256_fonte": "b732aec7209a63d2050ce78bf435104a6df921312bd04b304e925dddbf7f95eb",
+          "pagina_fonte": 9,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "Nova Palma v. 03",
+          "sha256_fonte": "b732aec7209a63d2050ce78bf435104a6df921312bd04b304e925dddbf7f95eb",
+          "pagina_fonte": 10,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "Nova Palma v. 03",
+          "sha256_fonte": "b732aec7209a63d2050ce78bf435104a6df921312bd04b304e925dddbf7f95eb",
+          "pagina_fonte": 11,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "Nova Palma v. 03",
+          "sha256_fonte": "b732aec7209a63d2050ce78bf435104a6df921312bd04b304e925dddbf7f95eb",
+          "pagina_fonte": 15,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "Nova Palma v. 03",
+          "sha256_fonte": "b732aec7209a63d2050ce78bf435104a6df921312bd04b304e925dddbf7f95eb",
+          "pagina_fonte": 16,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "Nova Palma v. 03",
+          "sha256_fonte": "b732aec7209a63d2050ce78bf435104a6df921312bd04b304e925dddbf7f95eb",
+          "pagina_fonte": 17,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "Nova Palma v. 03",
+          "sha256_fonte": "b732aec7209a63d2050ce78bf435104a6df921312bd04b304e925dddbf7f95eb",
+          "pagina_fonte": 18,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "Nova Palma v. 03",
+          "sha256_fonte": "b732aec7209a63d2050ce78bf435104a6df921312bd04b304e925dddbf7f95eb",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "Nova Palma v. 03",
+          "sha256_fonte": "b732aec7209a63d2050ce78bf435104a6df921312bd04b304e925dddbf7f95eb",
+          "pagina_fonte": 1,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "Nova Palma v. 03",
+          "sha256_fonte": "b732aec7209a63d2050ce78bf435104a6df921312bd04b304e925dddbf7f95eb",
+          "pagina_fonte": 12,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "Nova Palma v. 03",
+          "sha256_fonte": "b732aec7209a63d2050ce78bf435104a6df921312bd04b304e925dddbf7f95eb",
+          "pagina_fonte": 13,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "Nova Palma v. 03",
+          "sha256_fonte": "b732aec7209a63d2050ce78bf435104a6df921312bd04b304e925dddbf7f95eb",
+          "pagina_fonte": 14,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        }
+      ]
+    },
+    "DCELT": {
+      "arquivo": "modelo_diagrama_norma_dcelt.pdf",
+      "paginas": 23,
+      "concessionaria_slug": "dcelt",
+      "sha256": "94ac2055b4e332019aba32869916a696bf6e3717d019f7675b8c651f9d0ebf20",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            82.0,
+            250.0,
+            566.0,
+            642.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 26,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 27,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 28,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 1,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 12,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 13,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 14,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 15,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 18,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 21,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 22,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 23,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 24,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 25,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 31,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 32,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 33,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        },
+        {
+          "pagina": 23,
+          "fonte": "DCELT v. 2.0",
+          "sha256_fonte": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+          "pagina_fonte": 34,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.0,
+            842.0
+          ]
+        }
+      ]
+    }
+  }
+}

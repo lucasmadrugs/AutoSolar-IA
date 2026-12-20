@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import dataclasses
+import json
+from pathlib import Path
 from dataclasses import dataclass
 from typing import Literal
 
@@ -14,6 +16,7 @@ from app.schemas.concessionarias import (
     DiagramLibraryResponse,
     DiagramModelTemplateInfo,
     OfficialDiagramDocumentInfo,
+    ModeloNorma,
     UtilityDeliveryRequirementInfo,
 )
 
@@ -78,7 +81,7 @@ class ConcessionariaCadRule:
     norm_title: str
     stamp_header: str
     stamp_layout: str
-    default_sheet: Literal["A3", "A4"]
+    default_sheet: Literal["A1", "A3", "A4"]
     meter_label: str
     main_breaker_label: str
     entrance_pattern_label: str
@@ -327,12 +330,12 @@ def _make_cpfl(
         entrance_pattern_label=f"PADRÃO DE ENTRADA {short.upper()} (GED 13)",
         requires_visible_ac_disconnect=False,
         visible_disconnect_label="SECCIONAMENTO CA",
-        warning_plaque_text="PLACA ADVERTÊNCIA GED-15303 (ANEXO C · MÍN. 2 PLACAS INOX/ALUMÍNIO): CUIDADO - RISCO DE CHOQUE ELÉTRICO - GERAÇÃO PRÓPRIA",
+        warning_plaque_text="GED 15303 · Anexo C · 13 × 13 cm · CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA",
         mandatory_notes=(
-            f"1. PARALELISMO PERMANENTE ({short} · GED-15303 v1.7): Sistema em paralelismo permanente conforme Anexos B.1/B.2/B.3, proteção anti-ilhamento certificada (NBR IEC 62116 / Portaria INMETRO 140/2022) e potência instalada = min(Σ módulos, Σ inversores).",
-            "2. PLACAS DE ADVERTÊNCIA (ANEXO C): Instalar no mínimo 2 placas em aço inoxidável ou alumínio anodizado com gravação indelével ('CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA'): tampa da caixa de medição (rebites) e ponto de entrega (parafusos/cintas metálicas).",
-            "3. PADRÃO DE ENTRADA E MEDIÇÃO (GED-13 / GED-15578): Medição bidirecional direta limitada a 120 A (38 kW Tab. 1A / 66 kW Tab. 1B); acima disso exige Multi 200 / 3 TCs + Chave de Aferição. Em medição coletiva/agrupada, representar TODOS os medidores existentes.",
-            "4. NORMAS E ANEXOS: GED-15303 (Anexos E, F [substitui Memorial], G e I Zero Grid), GED-13, GED-15578, Cartilha GD CPFL (Out/2024 pp. 29-31), ABNT NBR 5410, ABNT NBR 16690, REN ANEEL 1.000/2021 e Lei 14.300/2022.",
+            f"1. {short} · GED 15303 v13.0. Identificar fases de conexão dos inversores e verificar limites do Anexo H.",
+            "2. §6.14 e Anexo C. Mínimo de duas placas com gravação indelével. Rebitar na tampa do medidor e fixar outra no ponto de entrega.",
+            "3. GED 13 §§6.12.1–6.12.3. Conferir categoria, disjuntor geral, DPS de entrada e seccionamento aplicável.",
+            "4. GED 15303 §6.8.3. Apresentar dados da geração, carga, proteção, medição, condutores e memorial conforme a modalidade.",
         ),
         hsp=hsp,
         v_mono=220,
@@ -343,7 +346,7 @@ def _make_cpfl(
         portal_url=portal_url,
         budget_deadline_days=15,
         inspection_deadline_days=7,
-        diagram_unifilar_note="Padrão CPFL/GED-15303 (Anexo B.1/B.2 + Cartilha GD Out/2024 pp. 29-31) em .DWG/.PDF: exige todo o padrão GED-13/15578, todos os medidores existentes em medição agrupada, potência = min(módulos, inversores) e 2 placas inox/alumínio anodizado (Anexo C).",
+        diagram_unifilar_note="GED 15303 v13.0, Anexos B.1, B.3, C e H. Indicar medição, proteção geral, geração e fases. Conferir o DPS no padrão GED 13.",
         diagram_multifilar_note="Representação completa dos polos CC (+/-/PE), String Box com DPS Classe II CC, inversor, fases CA (L1/L2/L3), Neutro, PE/BEP, disjuntor multipolar e medidor bidirecional.",
         delivery_requirements=_build_deliveries(
             form_title="Formulário de Solicitação de Acesso CPFL (Anexo E — GED 15303)",
@@ -351,7 +354,7 @@ def _make_cpfl(
             form_desc="Anexo E (E.1/E.2/E.3) + Anexo F (substitui Memorial Descritivo) preenchidos e assinados pelo titular ou procurador.",
             diagram_title="Diagrama Unifilar Padrão CPFL (GED-15303 Anexo B.1 / GED-13)",
             diagram_norm="GED-15303 · GED-15578 · ABNT NBR 16690",
-            diagram_desc="Unifilar (.DWG/.PDF) conforme Anexos B.1/B.3 e Cartilha GD pp. 29-31, com padrão GED-13/15578, todos os medidores agrupados e 2 placas metálicas (Anexo C).",
+            diagram_desc="Representar o padrão de entrada com DPS, os circuitos de carga e geração e as fases dos inversores. Conferir sinalização conforme §6.14 e Anexo C.",
             portal_name="Portal Projetos Particulares CPFL / RGE",
             extra_items=(
                 DeliveryRequirementSpec(
@@ -392,22 +395,22 @@ def _make_enel(
         states=states,
         region=region,
         aneel_type="Concessionária",
-        norm_code="CNC-NDBR-DBR-18-0122-EDBR / GRI-0005",
-        norm_title="Conexão de Micro e Minigeração Distribuída ao Sistema Elétrico da Enel Grids Brasil (v3.0)",
-        stamp_header=f"DIAGRAMA ELÉTRICO — MICROGERAÇÃO ON-GRID ({short.upper()} · CNC-NDBR-18-0122)",
+        norm_code="GRI-EDBR-CNC-GRI-0005 v05",
+        norm_title="Conexão de Micro e Minigeração Distribuída ao Sistema Elétrico da Enel Grids Brasil (v05)",
+        stamp_header=f"DIAGRAMA ELÉTRICO — MICROGERAÇÃO ON-GRID ({short.upper()} · GRI-0005)",
         stamp_layout="ENEL_PADRAO",
         default_sheet="A3",
         meter_label=f"MEDIDOR BIDIRECIONAL\nPADRÃO {short.upper()}",
         main_breaker_label="DISJUNTOR GERAL\nCAIXA ENEL",
         entrance_pattern_label=f"PADRÃO DE ENTRADA {short.upper()} (BT)",
-        requires_visible_ac_disconnect=True,
+        requires_visible_ac_disconnect=False,
         visible_disconnect_label="SECCIONADORA VISÍVEL CA\n(BLOQUEIO LOTO)",
-        warning_plaque_text="PLACA SINALIZAÇÃO ENEL: ATENÇÃO - SISTEMA FOTOVOLTAICO CONECTADO À REDE (DUPLA ALIMENTAÇÃO)",
+        warning_plaque_text="PLACA SINALIZAÇÃO ENEL: CUIDADO - RISCO DE CHOQUE ELÉTRICO - GERAÇÃO PRÓPRIA",
         mandatory_notes=(
             f"1. PROTEÇÃO ANTI-ILHAMENTO ({short}): Inversor interativo com funções ANSI 27/59/81O/81U e anti-ilhamento ativo conforme ABNT NBR IEC 62116, IEEE 1547 e registro ativo INMETRO.",
-            "2. SECCIONAMENTO VISÍVEL (DSV): Dispositivo de seccionamento CA acessível com bloqueio mecânico (cadeado/LOTO) conforme critério técnico vigente da Enel Distribuição.",
-            "3. SINALIZAÇÃO E ATERRAMENTO: Fixar etiqueta/placa indelével de dupla alimentação no QGBT e na caixa de medição; equipotencialização completa das massas metálicas conforme ABNT NBR 5410.",
-            "4. CONFORMIDADE NORMATIVA: CNC-NDBR-DBR-18-0122-EDBR / GRI-EDBR-CNC-GRI-0005 (Desenhos 01 e 02), ABNT NBR 5410, ABNT NBR 16690, PRODIST Módulo 3, REN ANEEL 1.000/2021 e Lei 14.300/2022.",
+            "2. SECCIONAMENTO VISÍVEL (DSV): Desenho 01, forma 2, sem inversor. Conferir a configuração da instalação.",
+            "3. SINALIZAÇÃO E ATERRAMENTO: Instalar etiqueta interna sem perfurar a caixa de medição. Conferir alternativa na figura 3 e aterramento com o RT.",
+            "4. CONFORMIDADE NORMATIVA: GRI-EDBR-CNC-GRI-0005 (Desenhos 01 e 02), ABNT NBR 5410, ABNT NBR 16690, PRODIST Módulo 3, REN ANEEL 1.000/2021 e Lei 14.300/2022.",
         ),
         hsp=hsp,
         v_mono=220,
@@ -418,17 +421,17 @@ def _make_enel(
         portal_url=portal_url,
         budget_deadline_days=15,
         inspection_deadline_days=7,
-        diagram_unifilar_note="Padrão unificado Enel Grids Brasil (CNC-NDBR-DBR-18-0122-EDBR v3.0 — Desenho 01 BT / Desenho 02 MT), destacando anti-ilhamento, DSV/LOTO quando aplicável, disjuntor CA e medição Enel.",
-        diagram_multifilar_note="Esquema multifilar detalhando todos os condutores CC/CA, ligação do DSV multipolar com travamento LOTO, DPS Classe II CC/CA e equipotencialização BEP.",
+        diagram_unifilar_note="Padrão unificado Enel Grids Brasil (GRI-EDBR-CNC-GRI-0005 v05 — Desenho 01 BT / Desenho 02 MT), destacando anti-ilhamento, DSV/LOTO quando aplicável, disjuntor CA e medição Enel.",
+        diagram_multifilar_note="Esquema multifilar detalhando todos os condutores CC/CA, DPS Classe II CC/CA e equipotencialização BEP.",
         delivery_requirements=_build_deliveries(
             form_title=f"Formulário de Solicitação de Acesso {short} (Anexo GRI-0005)",
             form_norm="CNC-NDBR-DBR-18-0122-EDBR · Enel",
             form_desc="Formulário oficial Enel com nº da instalação/cliente, coordenadas e características técnicas da microgeração.",
-            diagram_title=f"Diagrama Unifilar Padrão {short} (Desenho 01 BT / DSV)",
-            diagram_norm="CNC-NDBR-DBR-18-0122-EDBR · ABNT NBR 16690",
-            diagram_desc="Diagrama unifilar completo conforme Desenho 01 da norma Enel Grids Brasil, com selo, cabos, proteções, anti-ilhamento e DSV.",
+            diagram_title=f"Diagrama Unifilar Padrão {short} (Desenho 01 BT / forma 1)",
+            diagram_norm="GRI-EDBR-CNC-GRI-0005 · ABNT NBR 16690",
+            diagram_desc="Diagrama unifilar completo conforme Desenho 01 da norma Enel Grids Brasil, forma 1 com inversor. DSV na forma 2 sem inversor.",
             portal_name=f"Portal GD {short}",
-            requires_visible_dsv=True,
+            requires_visible_dsv=False,
         ),
         keywords=keywords,
         cnpj_prefix=cnpj_prefix,
@@ -470,7 +473,7 @@ def _make_equatorial(
         mandatory_notes=(
             f"1. NORMA EQUATORIAL NT.00020.EQTL REV. 07 ({short}): Conexão de microgeração BT conforme Figura 5 (com inversor), Anexo III (Memorial) e padrão de entrada NT.00001.EQTL.",
             "2. PROTEÇÃO ANTI-ILHAMENTO: Inversor homologado INMETRO (Portaria 140/2022) com desconexão automática em falta de rede (NBR IEC 62116).",
-            "3. SINALIZAÇÃO E COORDENADAS: Instalar placa de advertência (Figura 3) permanente na caixa de medição; informar coordenadas geográficas (WGS-84) no memorial/croqui.",
+            "3. SINALIZAÇÃO E COORDENADAS: Placa junto à medição (figura 3). Informar coordenadas UTM ou graus decimais conforme pp. 30–31.",
             "4. REGULAÇÃO: ABNT NBR 5410, ABNT NBR 16690, PRODIST Módulo 3, REN ANEEL 1.000/2021 e Lei nº 14.300/2022.",
         ),
         hsp=hsp,
@@ -482,7 +485,7 @@ def _make_equatorial(
         portal_url=portal_url,
         budget_deadline_days=15,
         inspection_deadline_days=7,
-        diagram_unifilar_note="Padrão unificado Equatorial NT.00020.EQTL Rev. 07 (Figura 5 — Unifilar BT com inversor; Anexo III — Memorial + Diagrama de Blocos) com módulos, inversor, proteções CC/CA e padrão NT.00001.",
+        diagram_unifilar_note="Padrão unificado Equatorial NT.00020.EQTL Rev. 07 (Figura 5 — Unifilar BT com inversor; Desenho 2 — Blocos / Anexo III — Memorial) com módulos, inversor, proteções CC/CA e padrão NT.00001.",
         diagram_multifilar_note="Detalhamento multifilar completo (+CC/-CC/PE e fases CA/N/PE), barramentos QGBT/BEP e esquema do padrão de medição bidirecional Equatorial.",
         delivery_requirements=_build_deliveries(
             form_title=f"Formulário de Solicitação de Acesso {short} (Anexo I — NT.00020.EQTL)",
@@ -490,7 +493,7 @@ def _make_equatorial(
             form_desc="Formulário padrão Equatorial com conta contrato/UC, dados do acessante, inversor, módulos e coordenadas.",
             diagram_title=f"Diagrama Unifilar + Blocos Padrão {short} (NT.00020.EQTL Fig. 5)",
             diagram_norm="NT.00020.EQTL Rev. 07 · ABNT NBR 16690",
-            diagram_desc="Diagrama unifilar conforme Figura 5 e Anexo III da NT.00020.EQTL com selo técnico Equatorial, potências CC/CA e proteção geral.",
+            diagram_desc="Diagrama unifilar conforme Figura 5 e Anexo III da NT.00020.EQTL com diagrama de blocos, potências CC/CA e proteções da figura 5.",
             portal_name=f"Portal GD {short} (Equatorial)",
             requires_location_croqui=True,
         ),
@@ -546,7 +549,9 @@ def _make_neoenergia(
         portal_url=portal_url,
         budget_deadline_days=15,
         inspection_deadline_days=7,
-        diagram_unifilar_note="Modelo unificado Neoenergia DIS-NOR-031 Rev. 02 (Mai/2025 — Portal GD gera unifilar automático / Projeto MMGD .XLSM / Fig. 6 SCRPI): exige fases dos inversores (desequilíbrio <= 63 A), vedado 1F em 3F, disjuntor compatível com campo e espaço para carimbo da Distribuidora.",
+        diagram_unifilar_note=(
+            "Confirmar posição do DJ geral (DIS-NOR-031 §7.8.3 e DIS-NOR-030 §6.12.1.1). Declarar as fases e conferir proteção, medição e sinalização."
+        ),
         diagram_multifilar_note="Diagrama multifilar com todas as fases, neutro, aterramento PE/BEP, DPS Classe II CC/CA e cabeamento solar NBR 16612.",
         delivery_requirements=_build_deliveries(
             form_title=f"Formulário de Solicitação de Acesso {short} (DIS-NOR-031 / Projeto Modelo)",
@@ -554,12 +559,16 @@ def _make_neoenergia(
             form_desc="Formulário digital no Portal GD ou Projeto Modelo (.XLSM) da DIS-NOR-031 Rev. 02 com conta contrato, potência instalada e modalidade de compensação.",
             diagram_title=f"Diagrama Unifilar Padrão {short} (DIS-NOR-031 Rev. 02 / Portal GD)",
             diagram_norm="DIS-NOR-031 Rev. 02 · ABNT NBR 16690",
-            diagram_desc="Unifilar assinado pelo RT (ou gerado no Portal GD) indicando fases de cada inversor (desequilíbrio <= 63 A), proteções CA/CC, disjuntor compatível com o padrão DIS-NOR-030 e espaço para carimbo Neoenergia.",
+            diagram_desc="Unifilar assinado pelo RT (ou gerado no Portal GD) indicando fases de cada inversor (desequilíbrio <= 63 A), proteções CA/CC, disjuntor compatível com o padrão DIS-NOR-030 e requisitos locais do portal da distribuidora.",
             portal_name=f"Portal do Integrador {short}",
         ),
         keywords=keywords,
         cnpj_prefix=cnpj_prefix,
     )
+
+
+ENERGISA_A1 = {"Energisa Minas Rio", "Energisa Sul-Sudeste", "Energisa MT",
+               "Energisa MS", "Energisa TO", "Energisa PB", "Energisa SE", "Energisa RO", "Energisa AC"}
 
 
 def _make_energisa(
@@ -587,16 +596,16 @@ def _make_energisa(
         norm_title="Critérios para a Conexão em Baixa Tensão de Acessantes de Geração Distribuída (Grupo Energisa)",
         stamp_header=f"DIAGRAMA ELÉTRICO — MICROGERAÇÃO DISTRIBUÍDA ({short.upper()} · NDU 013)",
         stamp_layout="ENERGISA_NDU013",
-        default_sheet="A3",
+        default_sheet="A1" if key in ENERGISA_A1 else "A3",
         meter_label=f"MEDIDOR BIDIRECIONAL\n{short.upper()}",
         main_breaker_label="DISJUNTOR GERAL\nPADRÃO NDU 001",
         entrance_pattern_label=f"PADRÃO DE ENTRADA {short.upper()} (NDU 001)",
-        requires_visible_ac_disconnect=False,
+        requires_visible_ac_disconnect=key in ENERGISA_A1,
         visible_disconnect_label="SECCIONAMENTO CA",
         warning_plaque_text="PLACA ADVERTÊNCIA NDU 013.13 (PVC/ACRÍLICO >= 1 mm): CUIDADO - RISCO DE CHOQUE ELÉTRICO - GERAÇÃO PRÓPRIA",
         mandatory_notes=(
             f"1. NORMA ENERGISA NDU-013 v9.0 ({short} · Abr/2026): Entregar em conjunto Diagrama Unifilar/Trifilar (NDU 013.01 / 013.04-05), Diagrama de Blocos (NDU 013.09), Planta de Situação (NDU 013.11) e Memorial Descritivo.",
-            "2. PROTEÇÃO, AFCI E GERADORES (SEÇÕES 6, 8 e 11.8): Inversor homologado INMETRO (Portaria 140/2022) com proteção contra arco elétrico (AFCI) e curva NDU 013.10; declarar grupos geradores existentes na UC (Seção 6 item 'i'); vedada interligação entre UCs.",
+            "2. PROTEÇÃO, AFCI E GERADORES (SEÇÕES 6, 8 e 11.8): Inversor homologado INMETRO (Portaria 140/2022) com verificação de aplicabilidade de AFCI (p. 66) e curva NDU 013.10; declarar grupos geradores existentes na UC (Seção 6 item 'i'); vedada interligação entre UCs.",
             "3. PLACA DE ADVERTÊNCIA (DESENHO NDU 013.13): Placa em PVC ou acrílico (espessura mín. 1 mm) com tinta anticorrosiva junto ao padrão NDU-001/003 ('CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA').",
             "4. SAE/BATERIAS, GRID ZERO E REGULAÇÃO: Quando aplicável, seguir Desenhos NDU 013.14/013.15/013.23 (Seção 9) e Seção 8.9 (Grid Zero); atender ABNT NBR 5410, NBR 16690, REN ANEEL 1.000/2021 e Lei 14.300/2022.",
         ),
@@ -609,7 +618,7 @@ def _make_energisa(
         portal_url=portal_url,
         budget_deadline_days=15,
         inspection_deadline_days=7,
-        diagram_unifilar_note="Modelo unificado Energisa NDU-013 v9.0 (Abr/2026 — Seção 13 Desenhos NDU 013.01 Unifilar FV, 013.09 Blocos FV, 013.11 Planta, 013.13 Placa PVC/acrílico >= 1 mm e 013.14-23 SAE/Baterias) + AFCI (Seção 11.8).",
+        diagram_unifilar_note="Modelo unificado Energisa NDU-013 v9.0 (Abr/2026 — Seção 13 Desenhos NDU 013.01 Unifilar FV, 013.09 Blocos FV, 013.11 Planta, 013.13 Placa PVC/acrílico >= 1 mm e 013.14-24 SAE, ampliação e baterias). Conferir AFCI na p. 66 e DSV na p. 57.",
         diagram_multifilar_note="Esquema trifilar/multifilar conforme Desenhos NDU 013.04/013.05 (e 013.23 se híbrido com baterias) detalhando ligações CC (+/-/PE) e CA (fases, neutro, PE/BEP) para vistoria Energisa.",
         delivery_requirements=_build_deliveries(
             form_title=f"Formulário de Solicitação de Acesso {short} (Anexo I — NDU 013)",
@@ -619,6 +628,7 @@ def _make_energisa(
             diagram_norm="NDU-013 v9.0 · ABNT NBR 16690",
             diagram_desc="Diagrama unifilar (NDU 013.01) + Diagrama de Blocos (NDU 013.09) + Planta de Situação (NDU 013.11) com proteções/AFCI, cabeamento e medição NDU-001.",
             portal_name=f"Portal GD {short} (Energisa)",
+            requires_visible_dsv=key in ENERGISA_A1,
         ),
         keywords=keywords,
         cnpj_prefix=cnpj_prefix,
@@ -657,12 +667,12 @@ def _make_edp(
         mandatory_notes=(
             f"1. NORMA EDP ({short}): Projeto conforme PT.DT.PDN.00059 Versão 08 (Abr/2026 — Desenho 002: Esquema Unifilar BT com Inversor) para conexão de microgeração distribuída.",
             "2. PROTEÇÃO E ANTI-ILHAMENTO: Inversor com registro INMETRO (Portaria 140/2022) e desconexão automática conforme ABNT NBR IEC 62116.",
-            "3. SINALIZAÇÃO E ATERRAMENTO: Placa de advertência no padrão de entrada EDP e aterramento equipotencializado conforme NBR 5410 e NBR 16690.",
+            "3. SINALIZAÇÃO E ATERRAMENTO: Três placas com rua e número na medição e nos postes de derivação e manobra conforme §5.8. Verificar aterramento.",
             "4. REGULAÇÃO: PRODIST Módulo 3, REN ANEEL 1.000/2021 e Lei nº 14.300/2022.",
         ),
         hsp=hsp,
         v_mono=220,
-        v_tri=220,
+        v_tri=380 if key == "EDP ES" else 220,  # PT.DT.PDN.00059 v08, tabela 001
         default_tariff_brl_kwh=tariff,
         fio_b_share=0.29,
         portal_name=f"EDP Online — Portal GD ({short})",
@@ -1095,7 +1105,7 @@ _ALL_UTILITIES_LIST: list[ConcessionariaCadRule] = [
         states=("RJ",),
         region="SE",
         aneel_type="Concessionária",
-        norm_code="IT DTE/DTP 01/2012 (Set/2024) / RECON-BT 2026",
+        norm_code="NT-GD-BT (Jul/2026) / RECON-BT 2026",
         norm_title="Requisitos Técnicos para Conexão de Micro e Minigeração Distribuída — Light (RJ)",
         stamp_header="DIAGRAMA ELÉTRICO — MICROGERAÇÃO DISTRIBUÍDA (LIGHT · RECON-BT)",
         stamp_layout="LIGHT_RECON",
@@ -1107,7 +1117,7 @@ _ALL_UTILITIES_LIST: list[ConcessionariaCadRule] = [
         visible_disconnect_label="SECCIONAMENTO CA",
         warning_plaque_text="PLACA ADVERTÊNCIA LIGHT: CUIDADO - RISCO DE CHOQUE ELÉTRICO - GERAÇÃO PRÓPRIA",
         mandatory_notes=(
-            "1. NORMA LIGHT (IT DTE/DTP 01/2012 Set/2024 · RECON-BT 2026): Microgeração distribuída em paralelismo permanente na rede BT da Light conforme Modelo de Projeto Individual Light.",
+            "1. NORMA LIGHT (NT-GD-BT Jul/2026 · RECON-BT 2026): Microgeração distribuída em paralelismo permanente na rede BT da Light conforme figura 3, p. 29.",
             "2. PROTEÇÃO ANTI-ILHAMENTO: Inversor homologado INMETRO (Portaria 140/2022) com proteções ANSI 27/59/81O/81U e anti-ilhamento ABNT NBR IEC 62116.",
             "3. SINALIZAÇÃO E PONTO DE DERIVAÇÃO: Indicar claramente ponto de conexão no PC/QGBT, instalar placa de advertência e aterramento conforme NBR 5410 / NBR 16690.",
             "4. REGULAÇÃO: PRODIST Módulo 3, REN ANEEL 1.000/2021 e Lei nº 14.300/2022.",
@@ -1121,15 +1131,15 @@ _ALL_UTILITIES_LIST: list[ConcessionariaCadRule] = [
         portal_url="https://www.light.com.br/",
         budget_deadline_days=15,
         inspection_deadline_days=7,
-        diagram_unifilar_note="Modelo Light (IT DTE/DTP 01/2012 Rev. Set/2024 · RECON-BT 2026 · Modelo de Projeto Individual) indicando PC/Caixa de Medição Light, disjuntor geral, ponto de derivação, proteções CC/CA e inversor INMETRO.",
+        diagram_unifilar_note="Modelo Light (NT-GD-BT Jul/2026 · RECON-BT 2026 · Figura 3) indicando PC/Caixa de Medição Light, disjuntor geral, ponto de derivação, proteções CC/CA e inversor INMETRO.",
         diagram_multifilar_note="Diagrama multifilar detalhado das ligações CC/CA, neutro, terra/BEP e proteções no PC/QGBT padrão RECON-BT.",
         delivery_requirements=_build_deliveries(
             form_title="Formulário de Solicitação de Acesso Light (IT DTE/DTP · RECON-BT)",
             form_norm="IT DTE/DTP 01/2012 · RECON-BT 2026 Light",
             form_desc="Formulário oficial Light com nº da instalação/código do cliente, demanda do PC e especificações da usina.",
-            diagram_title="Diagrama Unifilar Padrão Light (Modelo Projeto Individual / RECON-BT)",
+            diagram_title="Diagrama Unifilar Padrão Light (NT-GD-BT figura 3)",
             diagram_norm="RECON-BT 2026 · ABNT NBR 16690",
-            diagram_desc="Diagrama unifilar completo com carimbo Light, indicação do PC, proteção CA/CC e aterramento.",
+            diagram_desc="Diagrama unifilar completo com indicação do PC, proteção CA/CC e aterramento.",
             portal_name="Light Virtual — Portal GD",
         ),
         keywords=("light", "light servicos de eletricidade", "light rj"),
@@ -1207,7 +1217,7 @@ _ALL_UTILITIES_LIST: list[ConcessionariaCadRule] = [
         states=("ES",),
         region="SE",
         aneel_type="Concessionária",
-        norm_code="NT-ENG-003 (V4) / ABNT NBR 16690",
+        norm_code="NT-ENG-003 rev. 02 (confirmar vigência)",
         norm_title="Requisitos de Conexão de Micro e Minigeração Distribuída — Santa Maria (ELFSM)",
         hsp=5.14, v_mono=220, v_tri=220, tariff=0.92, fio_b=0.29,
         portal_name="Portal Downloads Santa Maria (ELFSM)",
@@ -1393,13 +1403,13 @@ _ALL_UTILITIES_LIST: list[ConcessionariaCadRule] = [
     ),
     _make_regional_utility(
         key="DCELT",
-        short="DCELT (Içara/SC)",
+        short="DCELT (SC)",
         display="DCELT Energia — Distribuidora Catarinense de Energia Elétrica (SC)",
         group_name="Concessionárias Regionais ANEEL",
         states=("SC",),
         region="S",
         aneel_type="Concessionária",
-        norm_code="NT-GD DCELT / Ref. Celesc",
+        norm_code="DCELT · GD v2.0 (2019, confirmar vigência)",
         norm_title="Norma Técnica de Microgeração Distribuída — DCELT Energia",
         hsp=4.58, v_mono=220, v_tri=380, tariff=0.86, fio_b=0.26,
         portal_name="Portal GD DCELT",
@@ -1415,7 +1425,7 @@ _ALL_UTILITIES_LIST: list[ConcessionariaCadRule] = [
         states=("SC",),
         region="S",
         aneel_type="Concessionária",
-        norm_code="FECO-G-03 (V 01/2026) / FECOERUSC",
+        norm_code="FECO-G-03 / confirmar edição local",
         norm_title="Requisitos para Conexão de Micro e Minigeração Distribuída — CooperAliança (FECOERUSC)",
         hsp=4.58, v_mono=220, v_tri=380, tariff=0.85, fio_b=0.26,
         portal_name="Portal GD CooperAliança",
@@ -1539,7 +1549,7 @@ _ALL_UTILITIES_LIST: list[ConcessionariaCadRule] = [
         states=("SC",),
         region="S",
         aneel_type="Permissionária",
-        norm_code="FECO-G-03 (V 01/2026) / FECOERUSC",
+        norm_code="FECO-G-03 / confirmar edição local",
         norm_title="Requisitos para Conexão de Micro e Minigeração — COOPERA (FECOERUSC)",
         hsp=4.56, v_mono=220, v_tri=380, tariff=0.84, fio_b=0.26,
         portal_name="Portal GD COOPERA",
@@ -1569,7 +1579,7 @@ _ALL_UTILITIES_LIST: list[ConcessionariaCadRule] = [
         states=("SC",),
         region="S",
         aneel_type="Permissionária",
-        norm_code="FECO-G-03 (V 01/2026) / FECOERUSC",
+        norm_code="FECO-G-03 / confirmar edição local",
         norm_title="Requisitos para Conexão de Micro e Minigeração — CERMOFUL (FECOERUSC)",
         hsp=4.56, v_mono=220, v_tri=380, tariff=0.84, fio_b=0.26,
         portal_name="Portal GD CERMOFUL",
@@ -1584,7 +1594,7 @@ _ALL_UTILITIES_LIST: list[ConcessionariaCadRule] = [
         states=("SC",),
         region="S",
         aneel_type="Permissionária",
-        norm_code="FECO-G-03 (V 01/2026) / FECOERUSC",
+        norm_code="FECO-G-03 / confirmar edição local",
         norm_title="Requisitos para Conexão de Micro e Minigeração — CERSUL (FECOERUSC)",
         hsp=4.58, v_mono=220, v_tri=380, tariff=0.85, fio_b=0.26,
         portal_name="Portal GD CERSUL",
@@ -1599,7 +1609,7 @@ _ALL_UTILITIES_LIST: list[ConcessionariaCadRule] = [
         states=("SP",),
         region="SE",
         aneel_type="Permissionária",
-        norm_code="NTC-D-09 (Rev. R3 Dez/2024)",
+        norm_code="NTC-D-09 (versão 03/2024)",
         norm_title="Requisitos para Conexão de Mini e Microgeradores + Modelos Oficiais (.DWG/.PDF) — CERIM",
         hsp=4.90, v_mono=220, v_tri=220, tariff=0.91, fio_b=0.28,
         portal_name="Portal GD CERIM (Downloads .DWG/.PDF)",
@@ -1768,6 +1778,8 @@ def get_utility_diagram_models(rule: ConcessionariaCadRule) -> list[DiagramModel
     ]
     dsv_item = [f"Seccionadora Visível CA ({rule.visible_disconnect_label.replace(chr(10), ' ')})"] if rule.requires_visible_ac_disconnect else []
     primary_norm = extract_primary_norm_code(rule.norm_code)
+    eq = rule.stamp_layout == "EQUATORIAL_NT00020"
+    stamp = "Carimbo AutoSolar" if eq else "Carimbo Oficial"
 
     return [
         DiagramModelTemplateInfo(
@@ -1790,7 +1802,7 @@ def get_utility_diagram_models(rule: ConcessionariaCadRule) -> list[DiagramModel
                 *dsv_item,
                 "Quadro Geral (QGBT) + Padrão de Entrada / Disjuntor Geral",
                 f"Medidor Bidirecional ({rule.short_name}) + Rede BT",
-                f"Carimbo Oficial {rule.stamp_layout} + Notas Obrigatórias ({rule.norm_code})",
+                f"{stamp} {rule.stamp_layout} + Notas Obrigatórias ({rule.norm_code})",
             ],
             utility_specific_notes=rule.diagram_unifilar_note,
         ),
@@ -1809,13 +1821,14 @@ def get_utility_diagram_models(rule: ConcessionariaCadRule) -> list[DiagramModel
             requires_visible_ac_disconnect=rule.requires_visible_ac_disconnect,
             required_elements=[
                 "Divisão por Strings CC e alocação por MPPT (Vmpp, Voc, Imp)",
-                "String Box CC (Seccionadora CC sob carga, DPS Classe II 1000V e fusíveis gPV quando aplicável)",
+                ("Figura 5, D1 a D5, DPS do QD, CA e CC e diagrama de blocos do desenho 2"
+                 if eq else "String Box CC (Seccionadora CC sob carga, DPS Classe II 1000V e fusíveis gPV quando aplicável)"),
                 "Inversor Interativo (fases, frequência 60 Hz, ANSI 27/59/81O/81U, anti-ilhamento)",
                 "Quadro de Proteção CA (Disjuntor termomagnético + DPS Classe II CA)",
                 *dsv_item,
                 "Dimensionamento de Condutores CC/CA (mm², isolação, eletroduto e ΔV%)",
                 "Malha de Aterramento e BEP (equipotencialização NBR 5410 / NBR 16690)",
-                "Placa de Advertência de Geração Própria + Carimbo Oficial + Notas da Norma",
+                f"Placa de Advertência de Geração Própria + {stamp} + Notas da Norma",
             ],
             utility_specific_notes=rule.diagram_unifilar_note,
         ),
@@ -1840,7 +1853,7 @@ def get_utility_diagram_models(rule: ConcessionariaCadRule) -> list[DiagramModel
                 "Ligação real Fase/Neutro → DPS Classe II CA → Barramento BEP/PE",
                 *dsv_item,
                 "Barramentos QGBT (Fases, Barr. N, BEP), DPG multipolar e Medidor Bidirecional multi-terminal",
-                "Tabela de Cores e Identificação de Condutores (ABNT NBR 5410) + Carimbo Oficial",
+                f"Tabela de Cores e Identificação de Condutores (ABNT NBR 5410) + {stamp}",
             ],
             utility_specific_notes=rule.diagram_multifilar_note,
         ),
@@ -1856,23 +1869,23 @@ _FECOERGS_DOC = OfficialDiagramDocumentInfo(
     title="Norma Unificada FECOERGS OTD 035.01.08 — Micro e Minigeração",
     doc_type="norm_with_diagrams",
     doc_type_label="Norma Oficial c/ Desenhos",
-    norm_ref="OTD 035.01.08 (FECOERGS)",
+    norm_ref="OTD 035.01.08 · revisão de 10/09/2025",
     file_format="PDF",
     url="https://www.fecoergs.com.br/anexos/035-01-08_Requisitos_Tecnicos_para_conexao_da_micro_e_minigeracao.pdf?v=5",
-    includes_drawings="Esquemas unifilares orientativos BT/MT, requisitos de proteção e placa de advertência (Cooperativas RS).",
+    includes_drawings="Anexos V, XII, XVII e XVIII. Conferir adoção local e restrição do salto de vetor na página 48.",
     verified_year="2025",
 )
 
 _FECOERUSC_2026_DOC = OfficialDiagramDocumentInfo(
     doc_id="fecoerusc_feco_g_03_2026",
-    title="Norma Unificada FECOERUSC FECO-G-03 (V 01/2026) — Cooperativas SC",
+    title="FECO-G-03 · Link da CooperAliança a confirmar",
     doc_type="norm_with_diagrams",
-    doc_type_label="Norma Oficial c/ Desenhos",
-    norm_ref="FECO-G-03 V 01/2026",
+    doc_type_label="Aplicação local pendente",
+    norm_ref="FECO-G-03 · revisão a confirmar",
     file_format="PDF",
     url="https://www.cooperalianca.com.br/downloads/515",
-    includes_drawings="Figura 1 (Unifilar BT até 75 kW), Figuras 2–6 (MT), Figura 8 (Unifilar EMUC) e Figura 9 (Placa de Advertência).",
-    verified_year="2026",
+    includes_drawings="Sem PDF validado neste link. Confirmar a edição e os anexos adotados pela cooperativa.",
+    verified_year="",
 )
 
 OFFICIAL_UTILITY_DOCS_BY_GROUP: dict[str, tuple[OfficialDiagramDocumentInfo, ...]] = {
@@ -1914,10 +1927,10 @@ OFFICIAL_UTILITY_DOCS_BY_GROUP: dict[str, tuple[OfficialDiagramDocumentInfo, ...
     "Grupo Enel Brasil": (
         OfficialDiagramDocumentInfo(
             doc_id="enel_grids_v3_2024",
-            title="Norma Unificada Enel Grids Brasil v3.0 (Desenhos 01 BT e 02 MT)",
+            title="Enel Grids Brasil (link cadastrado como v3.0, conferir edição)",
             doc_type="norm_with_diagrams",
             doc_type_label="Norma Oficial c/ Desenhos",
-            norm_ref="CNC-NDBR-DBR-18-0122-EDBR (v3.0 Jul/2024)",
+            norm_ref="Acervo local GRI-EDBR-CNC-GRI-0005 v05. Link sem revalidação.",
             file_format="PDF",
             url="https://www.eneldistribuicao.com.br/rj/documentos/Conexao%20de%20Micro%20e%20Minigera%C3%A7ao%20Distribu%C3%ADda%20ao%20Sistema%20El%C3%A9trico%20da%20Enel%20Grids%20Brasil_3.0.pdf",
             includes_drawings="Desenho 01 (Modelo de Diagrama Unifilar BT) e Desenho 02 (Modelo de Diagrama Unifilar MT), além de DSV e placa.",
@@ -1930,7 +1943,7 @@ OFFICIAL_UTILITY_DOCS_BY_GROUP: dict[str, tuple[OfficialDiagramDocumentInfo, ...
             title="Norma Oficial NT.00020.EQTL Rev. 07 — Figuras 5 e 7 (Unifilar BT)",
             doc_type="norm_with_diagrams",
             doc_type_label="Norma Oficial c/ Desenhos",
-            norm_ref="NT.00020.EQTL Rev. 07 (Nov/2026)",
+            norm_ref="NT.00020.EQTL Rev. 07 (homologada em 30/10/2026)",
             file_format="PDF",
             url="https://al.equatorialenergia.com.br/wp-content/uploads/2026/11/NT.00020.EQTL-07-Conexao-de-Micro-e-Minigeracao-Distribuida-ao-Sistema-de-Distribuicao.pdf",
             includes_drawings="Figura 5 (Modelo de Diagrama Unifilar BT com inversor), Figura 7 (BT sem inversor) e Figura 3 (Placa de Advertência).",
@@ -2129,7 +2142,7 @@ OFFICIAL_UTILITY_DOCS_BY_KEY: dict[str, tuple[OfficialDiagramDocumentInfo, ...]]
     "Enel CE": (
         OfficialDiagramDocumentInfo(
             doc_id="enel_ce_cnc_v05_2024",
-            title="Norma Enel Grids Brasil v05 — Espelho Oficial Enel Ceará (Abr/2024)",
+            title="Norma Enel Grids Brasil v05 — Versão anterior Enel Ceará (Abr/2024)",
             doc_type="norm_with_diagrams",
             doc_type_label="Norma Oficial c/ Desenhos",
             norm_ref="CNC-NDBR-DBR-18-0122-EDBR (v05)",
@@ -2155,13 +2168,13 @@ OFFICIAL_UTILITY_DOCS_BY_KEY: dict[str, tuple[OfficialDiagramDocumentInfo, ...]]
     "CEEE Equatorial": (
         OfficialDiagramDocumentInfo(
             doc_id="ceee_eqtl_nt00020_rev06",
-            title="Norma NT.00020.EQTL Rev. 06 — Espelho Oficial CEEE Equatorial (RS)",
+            title="Histórico da CEEE Equatorial (RS) — NT.00020.EQTL rev. 06",
             doc_type="norm_with_diagrams",
             doc_type_label="Norma Oficial c/ Desenhos",
-            norm_ref="NT.00020.EQTL Rev. 06 (Jan/2026)",
+            norm_ref="NT.00020.EQTL rev. 06 (homologada em 26/12/2025)",
             file_format="PDF",
             url="https://ceee.equatorialenergia.com.br/wp-content/uploads/2026/01/NT.00020.EQTL-06-Conexao-de-Micro-e-Minigeracao-Distribuida-ao-Sistema-de-Distribuicao.pdf",
-            includes_drawings="Diagramas unifilares BT/MT (Figuras 5 e 7) e placa de advertência publicados no portal CEEE Equatorial RS.",
+            includes_drawings="Referência anterior. Caderno baseado na revisão 07 do grupo. Conferir vigência regional.",
             verified_year="2026",
         ),
     ),
@@ -2203,13 +2216,13 @@ OFFICIAL_UTILITY_DOCS_BY_KEY: dict[str, tuple[OfficialDiagramDocumentInfo, ...]]
         ),
         OfficialDiagramDocumentInfo(
             doc_id="light_it_dte_dtp_2024",
-            title="Informação Técnica Oficial DTE/DTP 01/2012 (Rev. Set/2024)",
+            title="Histórico DTE/DTP 01/2012 (Rev. Set/2024)",
             doc_type="norm_with_diagrams",
             doc_type_label="Norma Oficial c/ Desenhos",
             norm_ref="IT DTE/DTP 01/2012 (Set/2024)",
             file_format="PDF",
             url="https://www.light.com.br/Documentos%20Compartilhados/Micro-e-Minigeracao/LIGHT_Informacao_Tecnica_DTE_DTP_01_2012_%20rev_set_2024%202.pdf",
-            includes_drawings="Requisitos técnicos vigentes de micro e minigeração na área de concessão Light RJ.",
+            includes_drawings="Referência anterior substituída pela NT-GD-BT de julho de 2026 para microgeração em BT.",
             verified_year="2024",
         ),
         OfficialDiagramDocumentInfo(
@@ -2286,14 +2299,14 @@ OFFICIAL_UTILITY_DOCS_BY_KEY: dict[str, tuple[OfficialDiagramDocumentInfo, ...]]
     "ELFSM": (
         OfficialDiagramDocumentInfo(
             doc_id="elfsm_nt_eng_003_v4",
-            title="Norma Oficial NT-ENG-003 V4 (Fev/2024) — Geração Distribuída Santa Maria",
+            title="Norma Oficial NT-ENG-003 rev. 02 (dez/2022) — Geração Distribuída Santa Maria",
             doc_type="norm_with_diagrams",
             doc_type_label="Norma Oficial c/ Desenhos",
-            norm_ref="NT-ENG-003 V4 (Fev/2024)",
+            norm_ref="NT-ENG-003 rev. 02 (dez/2022)",
             file_format="PDF",
             url="https://portal.elfsm.com.br/wp-content/uploads/2024/02/NT-ENG-003-NORMA_GERACAODISTRIBUIDA_VS_2022_V4.pdf",
-            includes_drawings="Tabela 01 (requisitos de proteção e medição BT/MT) e Figura 2 (Placa de Advertência 25×18 cm PVC).",
-            verified_year="2024",
+            includes_drawings="Figuras 03 e 04, placa na figura 2. Conferir posição do disjuntor no item 9.6.",
+            verified_year="2022",
         ),
     ),
     "DMED": (
@@ -2369,41 +2382,41 @@ OFFICIAL_UTILITY_DOCS_BY_KEY: dict[str, tuple[OfficialDiagramDocumentInfo, ...]]
         _FECOERUSC_2026_DOC,
         OfficialDiagramDocumentInfo(
             doc_id="cerbranorte_feco_g_03",
-            title="Edição Oficial CERBRANORTE — FECO-G-03 Micro e Minigeração",
+            title="CERBRANORTE · FECO-G-03, versão 03/20",
             doc_type="norm_with_diagrams",
             doc_type_label="Norma Oficial c/ Desenhos",
-            norm_ref="FECO-G-03 (CERBRANORTE)",
+            norm_ref="FECO-G-03 · 05/05/2020",
             file_format="PDF",
             url="https://cerbranorte.com.br/wp-content/uploads/FECO-G-03-Requisitos-para-Conexao-de-Micro-e-Minigeracao-Distribuida-na-Rede-da-CERBRANORTE_V_03_20.pdf",
-            includes_drawings="Diagramas unifilares orientativos BT/MT, EMUC e placa de advertência publicados pela CERBRANORTE.",
-            verified_year="2025",
+            includes_drawings="Figura 3 em BT, figura 12 para EMUC e figura 13 para a placa. Confirmar vigência.",
+            verified_year="2020",
         ),
     ),
     "CERTEL": (
         OfficialDiagramDocumentInfo(
             doc_id="certel_otd_035_01_08",
-            title="Edição Oficial CERTEL — OTD 035.01.08 Micro e Minigeração (RS)",
+            title="CERTEL · OTD 035.01.08 de 30/11/2023",
             doc_type="norm_with_diagrams",
-            doc_type_label="Norma Oficial c/ Desenhos",
+            doc_type_label="Edição anterior",
             norm_ref="OTD 035.01.08 (CERTEL)",
             file_format="PDF",
             url="https://www.certel.com.br/_uploads/e58d5c9a-bf94-4366-a6a1-ddcba45818b2.pdf",
-            includes_drawings="Requisitos técnicos, esquemas de conexão BT/MT e padrões de proteção revisados pela CERTEL.",
-            verified_year="2024",
+            includes_drawings="A edição federativa de 10/09/2025 é posterior. Confirmar a revisão adotada localmente.",
+            verified_year="2023",
         ),
         _FECOERGS_DOC,
     ),
     "COPREL": (
         OfficialDiagramDocumentInfo(
             doc_id="coprel_otd_035_01_08",
-            title="Edição Oficial COPREL — OTD 035.01.08 Micro e Minigeração (RS)",
+            title="COPREL · OTD 035.01.08 de 16/12/2019",
             doc_type="norm_with_diagrams",
-            doc_type_label="Norma Oficial c/ Desenhos",
+            doc_type_label="Edição anterior",
             norm_ref="OTD 035.01.08 (COPREL)",
             file_format="PDF",
             url="https://www.coprel.com.br/_uploads/fdc9f298-eab4-4a63-9118-16622a6f3b0c.pdf",
-            includes_drawings="Requisitos técnicos, diagramas orientativos e padrões de acesso publicados pela COPREL.",
-            verified_year="2024",
+            includes_drawings="A edição federativa de 10/09/2025 é posterior. Confirmar a revisão adotada localmente.",
+            verified_year="2019",
         ),
         _FECOERGS_DOC,
     ),
@@ -2413,21 +2426,21 @@ OFFICIAL_UTILITY_DOCS_BY_KEY: dict[str, tuple[OfficialDiagramDocumentInfo, ...]]
     "CERIM": (
         OfficialDiagramDocumentInfo(
             doc_id="cerim_modelos_dwg_pdf_portal",
-            title="Modelos Oficiais de Diagrama Unifilar CERIM (.DWG e .PDF — Inversor e Microinversor)",
+            title="CERIM · Portal de informações técnicas",
             doc_type="diagram_template",
-            doc_type_label="Modelo de Diagrama Oficial",
+            doc_type_label="Modelos avulsos a confirmar",
             norm_ref="NTC-D-09 · Templates .DWG/.PDF",
-            file_format="DWG/PDF",
+            file_format="PORTAL",
             url="https://www.cerim.com.br/inf_tecnicas",
-            includes_drawings="Downloads oficiais diretos: Diagrama Unifilar com Inversor (.dwg/.pdf), com Microinversor (.dwg/.pdf), Anexos E/F/G e BESS.",
-            verified_year="2026",
+            includes_drawings="Confirmar os modelos com inversor e microinversor em DWG e PDF. Acesso bloqueado na auditoria.",
+            verified_year="",
         ),
         OfficialDiagramDocumentInfo(
             doc_id="cerim_ntc_d_09_r3",
-            title="Norma Oficial NTC-D-09 Rev. R3 (Dez/2024) — Figuras 1 a 7 (BT/MT/EMUC)",
+            title="CERIM · NTC-D-09, versão 03/2024",
             doc_type="norm_with_diagrams",
             doc_type_label="Norma Oficial c/ Desenhos",
-            norm_ref="NTC-D-09 Rev. R3 (Dez/2024)",
+            norm_ref="NTC-D-09 · vigência indicada em 09/12/2024",
             file_format="PDF",
             url="https://www.cerim.com.br/uploads/NTC_D_09-Requisitos_de_Conexao_para_Conexao_de_Mini_e_Micro_Geradores_no_Sistema_de_Distribuicao_de_Energia_Eletrica-CERIM.pdf",
             includes_drawings="Figura 1 (Microgerador BT até 75 kW), Figura 2 (MT), Figura 5 (DSV), Figura 6 (Unifilar EMUC) e Figura 7 (Placa).",
@@ -2461,6 +2474,20 @@ def get_official_documents_for_rule(rule: ConcessionariaCadRule) -> list[Officia
     return result
 
 
+NORM_BOOKS = Path(__file__).resolve().parents[2] / "assets" / "modelos_norma"
+_NORM_CATALOG = {
+    key: ModeloNorma.model_validate(entry)
+    for catalog in sorted(NORM_BOOKS.glob("catalog*.json"))
+    for key, entry in json.loads(catalog.read_text(encoding="utf-8")).items()
+}
+
+
+def get_norm_book(utility_key: str) -> ModeloNorma | None:
+    # Não aplicar aliases de grupo nem fallback universal a documentos regionais.
+    book = _NORM_CATALOG.get(utility_key)
+    return book if book and (NORM_BOOKS / book.filename).is_file() else None
+
+
 def to_summary_response(rule: ConcessionariaCadRule) -> ConcessionariaSummaryResponse:
     mandatory_count = sum(1 for d in rule.delivery_requirements if d.requirement_level == "obrigatorio")
     return ConcessionariaSummaryResponse(
@@ -2489,6 +2516,7 @@ def to_summary_response(rule: ConcessionariaCadRule) -> ConcessionariaSummaryRes
         mandatory_deliverables_count=mandatory_count,
         total_deliverables_count=len(rule.delivery_requirements),
         official_documents=get_official_documents_for_rule(rule),
+        modelo_norma=get_norm_book(rule.utility_key),
     )
 
 

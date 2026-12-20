@@ -1,0 +1,247 @@
+{
+  "concessionaria_slug": "ceee-equatorial",
+  "nome_oficial": "CEEE Equatorial — Cia. Estadual de Distribuição de Energia Elétrica (RS)",
+  "grupo": "Grupo Equatorial Energia",
+  "norma_base": "NT.00020.EQTL",
+  "revisao": "07",
+  "data_publicacao": null,
+  "url_oficial": "https://al.equatorialenergia.com.br/wp-content/uploads/2026/11/NT.00020.EQTL-07-Conexao-de-Micro-e-Minigeracao-Distribuida-ao-Sistema-de-Distribuicao.pdf",
+  "url_cadastro_revalidada": false,
+  "origem_documento": "supabase",
+  "data_verificacao": "2026-12-19",
+  "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+  "paginas_anexo_modelo": [
+    58,
+    87
+  ],
+  "paginas_requisitos": [
+    5,
+    7,
+    28,
+    29,
+    30,
+    31,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    52,
+    53,
+    56,
+    57,
+    58,
+    81,
+    82,
+    83,
+    84,
+    85,
+    86,
+    87
+  ],
+  "alcance_anexo": "Figura 5 e desenho 2. BT radial com inversor, sem transformador de acoplamento.",
+  "tipo_evidencia": "conforme_texto_norma",
+  "revisao_visual_humana": false,
+  "vigencia_externa_confirmada": false,
+  "referencia_prancha": "NT.00020.EQTL rev. 07   /   Figura 5 e desenho 2",
+  "padrao_entrada": {
+    "norma": "NT.00001.EQTL",
+    "revisao": "09",
+    "data_homologacao": "2025-05-22",
+    "sha256": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+    "url_portal": "https://al.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/",
+    "tabela": 2,
+    "paginas_conferidas": [
+      19,
+      20,
+      24,
+      25,
+      26,
+      27,
+      31,
+      32,
+      39,
+      40,
+      48,
+      59,
+      60,
+      73,
+      74
+    ]
+  },
+  "prancha": {
+    "formato": "A3",
+    "orientacao": "paisagem",
+    "margens_mm": [
+      8,
+      8,
+      8,
+      8
+    ],
+    "escala_automatica": false,
+    "versao_dxf": "AC1021"
+  },
+  "carimbo": {
+    "id": "AUTOSOLAR_BT",
+    "origem": "AutoSolar",
+    "posicao_mm": [
+      8,
+      8,
+      404,
+      38
+    ],
+    "campos_obrigatorios": null,
+    "assinatura_digital": null,
+    "campos": [
+      "cliente",
+      "UC",
+      "local",
+      "documento",
+      "empresa",
+      "RT",
+      "registro",
+      "ART/TRT",
+      "projeto",
+      "data",
+      "prancha",
+      "escala"
+    ]
+  },
+  "topologia": {
+    "fluxo": "rede_para_geracao",
+    "orientacao": "vertical",
+    "variantes": [
+      "Bifásico",
+      "Trifásico"
+    ],
+    "ordem_entrada": [
+      "medidor",
+      "D1",
+      "D2",
+      "barramento do QD",
+      "D3",
+      "D4",
+      "inversor",
+      "D5",
+      "gerador"
+    ],
+    "seccionadora_visivel": false,
+    "rele_protecoes": "Figura 5 e tabela 8. Verificar 25, 27, 59, 81U/O, anti-ilhamento, 46, 47, 50/51, 50N/51N, 62 e aplicabilidade de 32.",
+    "dps": {
+      "fonte": "sizing_details.dps_specification",
+      "pontos": [
+        "QD",
+        "proteção CA",
+        "proteção CC"
+      ],
+      "pendencias": "Confirmar In, Imáx, arranjo CC do detalhe 1 e seleção do DPS do QD."
+    },
+    "medicao": "direta bidirecional",
+    "tc_tp": false,
+    "aterramento_bep": "Neutro contínuo aterrado na medição. Verificar BEP e malha conforme memorial §8.5.",
+    "placa_gd": {
+      "dimensoes_cm": [
+        25,
+        18
+      ],
+      "referencia": "Figura 3",
+      "linhas": [
+        "CUIDADO",
+        "RISCO DE CHOQUE",
+        "ELÉTRICO",
+        "GERAÇÃO PRÓPRIA"
+      ],
+      "instalacao": "Junto à medição. Parafuso com bucha ou rebite. Policarbonato anti-UV 2 mm, Arial Black. Conferir §6.1.9 e anexo III antes de fabricar.",
+      "endereco_obrigatorio": false
+    },
+    "rede_fn_ff": "127/220",
+    "dsv": "Dispensado com inversor e recomendado, nota 16 p. 57."
+  },
+  "quadros": {
+    "ordem": [
+      "circuito FV",
+      "arranjo CC",
+      "verificações",
+      "diagrama de blocos"
+    ],
+    "colunas": [
+      "string",
+      "MPPT",
+      "módulos",
+      "Vmpp",
+      "Voc",
+      "Imp"
+    ],
+    "diagrama_blocos": true,
+    "croqui": false
+  },
+  "notas_literais": [
+    "CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA"
+  ],
+  "notas": [
+    "RS / Rede 127/220 V (FN/FF). NT.00001 tabela 2. Confirmar município na tabela 8, pp. 39–40.",
+    "Planta / UTM 21 ou 22 ou graus decimais. Identificar poste e derivação.",
+    "Caixa polifásica. Neutro contínuo e aterrado. DSV dispensado e recomendado.",
+    "Conferir D2, D3, D5, fusíveis, DPS do QD e detalhe 1 da figura 5 com o RT.",
+    "Conferir fator de potência e potência disponibilizada (p. 45).",
+    "Verificar proteções e relatório do inversor. Placa junto à medição."
+  ],
+  "layers": [
+    "0-BORDA",
+    "1-CARIMBO",
+    "2-CABOS-CC",
+    "3-CABOS-CA",
+    "4-EQUIPAMENTOS",
+    "5-PROTECOES",
+    "6-TEXTOS"
+  ],
+  "cores_aci": [
+    7,
+    7,
+    1,
+    5,
+    4,
+    30,
+    7
+  ],
+  "espessuras_mm": [
+    0.5,
+    0.35,
+    0.35,
+    0.35,
+    0.4,
+    0.35,
+    0.18
+  ],
+  "fontes": [
+    "LiberationSans-Regular.ttf"
+  ],
+  "pendencia_normativa": "Confirmar tensão municipal pela tabela 8, pp. 39–40. Conferir carga, fator de potência, proteção dos circuitos e formulários da revisão 07.",
+  "url_portal": "https://ceee.equatorialenergia.com.br/",
+  "data_homologacao": "2026-10-30",
+  "memorial": {
+    "anexo": "III",
+    "revisao": "07",
+    "data": "2026-10-27",
+    "sha256": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+    "url_oficial": "https://al.equatorialenergia.com.br/wp-content/uploads/2026/11/NT.00020.EQTL-07-Anexo-III-Modelo-de-Memorial-Tecnico-Descritivo.pdf",
+    "paginas": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ]
+  },
+  "localizacao": {
+    "fusos_utm": [
+      21,
+      22
+    ],
+    "graus_decimais": true,
+    "referencia": "pp. 30–31 e desenho 1, p. 86"
+  }
+}

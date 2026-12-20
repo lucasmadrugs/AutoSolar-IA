@@ -90,6 +90,12 @@ const SUBGROUP_OPTIONS = [
   "Grupo B3 — Comercial BT",
 ];
 
+const PHASE_OPTIONS = {
+  "Monofásico": ["L1", "L2", "L3"],
+  "Bifásico": ["L1-L2", "L1-L3", "L2-L3"],
+  "Trifásico": ["L1-L2-L3"],
+};
+
 const QUICK_BREAKERS = [20, 32, 40, 50, 63, 100];
 
 export function HomologationDossierTab({ project, onConfigUpdated }: HomologationDossierTabProps) {
@@ -113,7 +119,12 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
   const [ucNumber, setUcNumber] = useState("");
   const [consumerClass, setConsumerClass] = useState("B1 — Residencial");
   const [subgroup, setSubgroup] = useState("Grupo B — Baixa Tensão");
-  const [entranceBreakerA, setEntranceBreakerA] = useState<string>("50");
+  const [entranceBreakerA, setEntranceBreakerA] = useState<string>("");
+  const [phases, setPhases] = useState<HomologationConfigInput["inverter_phases"]>(null);
+  const [grid, setGrid] = useState<HomologationConfigInput["grid_voltage"]>(null);
+  const [singlePole, setSinglePole] = useState(false);
+  const [environment, setEnvironment] = useState<HomologationConfigInput["entrance_environment"]>(null);
+  const [installed, setInstalled] = useState<boolean | null>(null);
   const [dcDistanceM, setDcDistanceM] = useState<string>("12");
   const [acDistanceM, setAcDistanceM] = useState<string>("15");
   const [minAmbientTempC, setMinAmbientTempC] = useState<string>("5");
@@ -177,7 +188,12 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
         setUcNumber(homData.uc_number);
         setConsumerClass(homData.consumer_class);
         setSubgroup(homData.subgroup);
-        setEntranceBreakerA(String(homData.calculations.entrance_breaker_a));
+        setEntranceBreakerA(String(homData.declared_entrance_breaker_a ?? ""));
+        setPhases(homData.inverter_phases ?? null);
+        setGrid(homData.grid_voltage ?? null);
+        setSinglePole(homData.mono_fv_single_pole ?? false);
+        setEnvironment(homData.entrance_environment ?? null);
+        setInstalled(homData.generation_installed ?? null);
         setDcDistanceM(String(homData.calculations.dc_cable_distance_m));
         setAcDistanceM(String(homData.calculations.ac_cable_distance_m));
         setMinAmbientTempC(String(homData.calculations.min_ambient_temp_c));
@@ -210,7 +226,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
   }, [project.id, project.utility_company]);
 
   const buildPayload = (): HomologationConfigInput => {
-    const parsedBreaker = Number.parseInt(entranceBreakerA, 10);
+    const parsedBreaker = Number(entranceBreakerA);
     const parsedDc = Number.parseFloat(dcDistanceM);
     const parsedAc = Number.parseFloat(acDistanceM);
     const parsedTemp = Number.parseFloat(minAmbientTempC);
@@ -233,8 +249,13 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
       uc_number: ucNumber.trim(),
       consumer_class: consumerClass,
       subgroup,
+      inverter_phases: phases,
+      grid_voltage: grid,
+      mono_fv_single_pole: singlePole,
+      entrance_environment: environment,
+      generation_installed: installed,
       entrance_breaker_a:
-        Number.isFinite(parsedBreaker) && parsedBreaker >= 10 && parsedBreaker <= 400
+        Number.isInteger(parsedBreaker) && parsedBreaker >= 10 && parsedBreaker <= 400
           ? parsedBreaker
           : null,
       dc_cable_distance_m: Number.isFinite(parsedDc) ? Math.min(120, Math.max(2, parsedDc)) : 12,
@@ -277,6 +298,11 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
     consumerClass,
     subgroup,
     entranceBreakerA,
+    phases,
+    grid,
+    singlePole,
+    environment,
+    installed,
     dcDistanceM,
     acDistanceM,
     minAmbientTempC,
@@ -510,6 +536,10 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
   }
 
   const calc = dossier.calculations;
+  const entry = dossier.checklist.find((item) => item.code === "BT_ENTRY");
+  const needsEntry = entry && entry.status !== "ok";
+  const readiness = dossier.has_blocking_errors ? "Pendência crítica"
+    : needsEntry ? "Revisar entrada" : entry ? "Validar com RT" : "Apto para protocolo";
   const moduleDocs = library.filter((d) => d.category === "module");
   const inverterDocs = library.filter((d) => d.category === "inverter");
   const allocationTotal = creditAllocations.reduce(
@@ -558,7 +588,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
       return {
         key: "plaque",
         btnId: "btn-download-plaque-pdf",
-        label: "Placa de Advertência 250×180mm",
+        label: "Placa de advertência",
       };
     }
     return null;
@@ -701,7 +731,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 "rounded-lg border px-3 py-2",
                 dossier.has_blocking_errors
                   ? "border-red-200 bg-red-50/80"
-                  : "border-[#A7F3D0] bg-[#ECFDF5]/60",
+                  : needsEntry ? "border-amber-200 bg-amber-50" : "border-[#A7F3D0] bg-[#ECFDF5]/60",
               )}
             >
               <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
@@ -710,10 +740,10 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
               <p
                 className={cn(
                   "mt-0.5 text-xs font-extrabold",
-                  dossier.has_blocking_errors ? "text-red-700" : "text-[#047857]",
+                  dossier.has_blocking_errors ? "text-red-700" : needsEntry ? "text-amber-800" : "text-[#047857]",
                 )}
               >
-                {dossier.has_blocking_errors ? "Pendência Crítica" : "Apto p/ Protocolo"}
+                {readiness}
               </p>
             </div>
           </div>
@@ -992,7 +1022,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <CardTitle className="flex items-center gap-2 text-base">
-                    {dossier.has_blocking_errors ? (
+                    {dossier.has_blocking_errors || needsEntry ? (
                       <ShieldAlert className="h-4 w-4 text-red-600" />
                     ) : (
                       <ShieldCheck className="h-4 w-4 text-[#10B981]" />
@@ -1004,10 +1034,10 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                   </CardDescription>
                 </div>
                 <Badge
-                  variant={dossier.has_blocking_errors ? "destructive" : "emerald"}
+                  variant={dossier.has_blocking_errors ? "destructive" : needsEntry ? "amber" : "emerald"}
                   className="text-[11px]"
                 >
-                  {dossier.has_blocking_errors ? "Pendência Crítica" : "Apto para Protocolo"}
+                  {readiness}
                 </Badge>
               </div>
             </CardHeader>
@@ -1116,7 +1146,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                   <div className="flex items-center justify-between">
                     <Label htmlFor="input-entrance-breaker">Disjuntor Geral do Padrão (A)</Label>
                     <span className="font-mono text-[11px] font-bold text-[#047857]">
-                      P_disp = {formatNumberBR(calc.available_power_kw, 2)} kW
+                      {dossier.declared_entrance_breaker_a == null ? "Estimativa" : "P_disp"} = {formatNumberBR(calc.available_power_kw, 2)} kW
                     </span>
                   </div>
                   <Input
@@ -1124,6 +1154,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                     type="number"
                     min={10}
                     max={400}
+                    placeholder="Informar valor da UC"
                     value={entranceBreakerA}
                     onChange={(e) => setEntranceBreakerA(e.target.value)}
                     className="font-mono"
@@ -1147,6 +1178,68 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                   </div>
                 </div>
               </div>
+
+              {entry && (
+                <div className="space-y-3 rounded-lg border border-slate-200 p-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="grid-voltage">Tensão da rede (fase-neutro / fase-fase)</Label>
+                      <Select id="grid-voltage" value={grid ?? ""} onChange={(e) => {
+                        setGrid((e.target.value || null) as typeof grid);
+                        setSinglePole(false);
+                      }}>
+                        <option value="">Confirmar com a distribuidora</option>
+                        <option value="127/220">127/220 V</option>
+                        <option value="220/380">220/380 V</option>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="inverter-phases">Fases do inversor</Label>
+                      <Select id="inverter-phases" value={phases ?? ""} onChange={(e) => {
+                        setPhases((e.target.value || null) as typeof phases);
+                        setSinglePole(false);
+                      }}>
+                        <option value="">Conferir na instalação</option>
+                        {PHASE_OPTIONS[project.connection_type].map((value) => (
+                          <option key={value} value={value}>{value}{project.connection_type === "Monofásico" ? "-N" : ""}</option>
+                        ))}
+                      </Select>
+                    </div>
+                  </div>
+                  {project.utility_company.startsWith("Energisa ") && (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <Label htmlFor="energisa-pda">DPS de entrada · NDU-001</Label>
+                        <Select id="energisa-pda" value={environment ?? ""} onChange={(e) =>
+                          setEnvironment((e.target.value || null) as typeof environment)}>
+                          <option value="">Confirmar local e proteção contra descargas</option>
+                          <option value="urbano_sem_pda">Urbano sem proteção contra descargas atmosféricas</option>
+                          <option value="urbano_com_pda">Urbano com proteção contra descargas atmosféricas</option>
+                          <option value="rural">Rural</option>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label htmlFor="energisa-installed">A geração já está instalada?</Label>
+                        <Select id="energisa-installed" value={installed === null ? "" : String(installed)}
+                          onChange={(e) => setInstalled(e.target.value ? e.target.value === "true" : null)}>
+                          <option value="">A confirmar</option>
+                          <option value="true">Sim</option>
+                          <option value="false">Não</option>
+                        </Select>
+                      </div>
+                    </div>
+                  )}
+                  {project.connection_type === "Monofásico" && grid === "220/380" && phases && (
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" checked={singlePole} onChange={(e) => setSinglePole(e.target.checked)} />
+                      O RT definiu disjuntor FV unipolar na fase, com neutro contínuo.
+                    </label>
+                  )}
+                  <p className={cn("text-xs", needsEntry ? "text-amber-800" : "text-slate-600")}>
+                    {entry.detail}
+                  </p>
+                </div>
+              )}
 
               <Separator />
 
@@ -1251,7 +1344,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-[#11182B]">
-                      Foto 02 · Disjuntor Geral ({calc.entrance_breaker_a}A)
+                      Foto 02 · Disjuntor geral {dossier.declared_entrance_breaker_a ? `(${dossier.declared_entrance_breaker_a} A)` : ""}
                     </span>
                     {breakerPhotoUrl && <Badge variant="emerald">Anexada</Badge>}
                   </div>

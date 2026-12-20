@@ -1,0 +1,50 @@
+[
+  {
+    "arquivo": "individual-mono.dxf",
+    "tipo_evidencia": "conforme_texto_norma",
+    "concessionaria_slug": "equatorial-go",
+    "erros": 0,
+    "reparos": 0,
+    "placeholders": 0,
+    "estouros_colunas": 0,
+    "entidades": 303,
+    "sobreposicoes_texto_estimadas": [],
+    "entrada_simulada": "5,1 a 8 kW",
+    "rede": "220/380 V",
+    "fases": "L1-N",
+    "geral": "Termomagnético 1P / 40 A",
+    "corrente": "I por fase 18.37 A ≤ 40 A do DJ geral",
+    "disjuntor_fv": "Disjuntor DIN 25A — Curva C — Unipolar (1P) (6 kA)",
+    "pendencias": [
+      "Conferir carga instalada e fator de potência para definir a potência disponibilizada (p. 45).",
+      "Dimensionar D2, D3, D5, cargas, fusíveis, DPS do quadro e aterramento. Validar funções do inversor."
+    ],
+    "kwp": 4.44,
+    "ligacao": "Monofásico",
+    "dpi": 150
+  },
+  {
+    "arquivo": "individual-tri.dxf",
+    "tipo_evidencia": "conforme_texto_norma",
+    "concessionaria_slug": "equatorial-go",
+    "erros": 0,
+    "reparos": 0,
+    "placeholders": 0,
+    "estouros_colunas": 0,
+    "entidades": 303,
+    "sobreposicoes_texto_estimadas": [],
+    "entrada_simulada": "12,1 a 24 kW",
+    "rede": "220/380 V",
+    "fases": "L1-L2-L3",
+    "geral": "Termomagnético 3P / 40 A",
+    "corrente": "I por fase 23.02 A ≤ 40 A do DJ geral",
+    "disjuntor_fv": "Disjuntor DIN 32A — Curva C — Tripolar (3P) (6 kA)",
+    "pendencias": [
+      "Conferir carga instalada e fator de potência para definir a potência disponibilizada (p. 45).",
+      "Dimensionar D2, D3, D5, cargas, fusíveis, DPS do quadro e aterramento. Validar funções do inversor."
+    ],
+    "kwp": 11.7,
+    "ligacao": "Trifásico",
+    "dpi": 150
+  }
+]

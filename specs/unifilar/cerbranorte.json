@@ -1,0 +1,177 @@
+{
+  "concessionaria_slug": "cerbranorte",
+  "nome_oficial": "CERBRANORTE — Cooperativa de Eletrificação Braço do Norte (SC)",
+  "grupo": "Cooperativas Permissionárias",
+  "norma_base": "FECO-G-03",
+  "revisao": "03/20",
+  "data_publicacao": null,
+  "url_oficial": "https://cerbranorte.com.br/wp-content/uploads/FECO-G-03-Requisitos-para-Conexao-de-Micro-e-Minigeracao-Distribuida-na-Rede-da-CERBRANORTE_V_03_20.pdf",
+  "url_cadastro_revalidada": false,
+  "origem_documento": "supabase",
+  "data_verificacao": "2026-12-19",
+  "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+  "paginas_anexo_modelo": [
+    35
+  ],
+  "paginas_requisitos": [
+    2,
+    18,
+    23,
+    24,
+    31,
+    34,
+    39,
+    40,
+    49,
+    51,
+    53
+  ],
+  "alcance_anexo": "Figura 3, p. 35. Inversor em BT e proteção integrada. Placa da figura 13.",
+  "tipo_evidencia": "conforme_texto_norma",
+  "revisao_visual_humana": false,
+  "vigencia_externa_confirmada": false,
+  "referencia_prancha": "FECO-G-03   /   03/20   /   Figura 3, p. 35",
+  "padrao_entrada": {
+    "confirmado": false,
+    "pendencia": "Obter FECO-D-04 e confirmar a edição local. O cadastro também aponta para a CooperAliança."
+  },
+  "prancha": {
+    "formato": "A3",
+    "orientacao": "paisagem",
+    "margens_mm": [
+      8,
+      8,
+      8,
+      8
+    ],
+    "escala_automatica": false,
+    "versao_dxf": "AC1024"
+  },
+  "carimbo": {
+    "id": "AUTOSOLAR_BT",
+    "origem": "AutoSolar",
+    "posicao_mm": [
+      8,
+      8,
+      404,
+      38
+    ],
+    "campos_obrigatorios": null,
+    "assinatura_digital": null,
+    "campos": [
+      "cliente",
+      "UC",
+      "local",
+      "documento",
+      "empresa",
+      "RT",
+      "registro",
+      "ART/TRT",
+      "projeto",
+      "data",
+      "prancha",
+      "escala"
+    ]
+  },
+  "topologia": {
+    "fluxo": "rede_para_geracao",
+    "orientacao": "vertical",
+    "variantes": [
+      "Monofásico",
+      "Trifásico"
+    ],
+    "ordem_entrada": [
+      "medidor bidirecional",
+      "disjuntor geral",
+      "DPS em derivação",
+      "barramento de cargas e geração"
+    ],
+    "seccionadora_visivel": false,
+    "rele_protecoes": "Item 9.2.1, tabela 4, p. 39. Verificar anti-ilhamento com RT.",
+    "dps": {
+      "fonte": "sizing_details.dps_specification"
+    },
+    "medicao": "direta bidirecional",
+    "tc_tp": false,
+    "aterramento_bep": "PE",
+    "placa_gd": {
+      "dimensoes_cm": [
+        25,
+        18
+      ],
+      "referencia": "Figura 13, p. 53",
+      "instalacao": "PVC mínimo 1 mm próximo à caixa de medição.",
+      "linhas": [
+        "CUIDADO",
+        "RISCO DE CHOQUE",
+        "ELÉTRICO",
+        "GERAÇÃO PRÓPRIA"
+      ]
+    },
+    "rede_fn_ff": "220/380",
+    "chave_manual": false,
+    "identificacao_geral": "E.I"
+  },
+  "quadros": {
+    "ordem": [
+      "circuito FV",
+      "arranjo CC",
+      "verificações"
+    ],
+    "colunas": [
+      "string",
+      "MPPT",
+      "módulos",
+      "Vmpp",
+      "Voc",
+      "Imp"
+    ],
+    "diagrama_blocos": false,
+    "croqui": false
+  },
+  "notas_literais": [
+    "CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA"
+  ],
+  "notas": [
+    "CERBRANORTE / Confirmar edição vigente e padrão de entrada antes do uso.",
+    "Medição bidirecional e proteção geral coordenada com a geração.",
+    "Conferir funções da tabela 4 e temporizações da tabela 5.",
+    "Cessar fornecimento em até 2 s após perda da rede. Validar o inversor.",
+    "Caixa com DSV prevista para gerador sem inversor.",
+    "Conferir ajuste do geral acima de 65 kW ou se existente de 125 A."
+  ],
+  "layers": [
+    "0-BORDA",
+    "1-CARIMBO",
+    "2-CABOS-CC",
+    "3-CABOS-CA",
+    "4-EQUIPAMENTOS",
+    "5-PROTECOES",
+    "6-TEXTOS"
+  ],
+  "cores_aci": [
+    7,
+    7,
+    1,
+    5,
+    4,
+    30,
+    7
+  ],
+  "espessuras_mm": [
+    0.5,
+    0.35,
+    0.35,
+    0.35,
+    0.4,
+    0.35,
+    0.18
+  ],
+  "fontes": [
+    "LiberationSans-Regular.ttf"
+  ],
+  "pendencia_normativa": "Obter FECO-D-04 e confirmar a edição local. O cadastro também aponta para a CooperAliança.",
+  "url_portal": "https://www.cerbranorte.com.br/",
+  "somente_estudo": true,
+  "inicio_vigencia": "05/05/2020"
+}

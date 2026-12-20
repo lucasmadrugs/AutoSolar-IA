@@ -1,0 +1,55 @@
+{
+  "concessionaria_slug": "energisa-borborema",
+  "nome_oficial": "Energisa Borborema — Distribuidora de Energia S.A. (Campina Grande/PB)",
+  "grupo": "Grupo Energisa",
+  "norma_base": null,
+  "revisao": null,
+  "url_oficial": null,
+  "origem_documento": null,
+  "data_verificacao": "2026-12-18",
+  "sha256_fonte": null,
+  "paginas_anexo_modelo": [],
+  "tipo_evidencia": "pendente_documento",
+  "revisao_visual_humana": true,
+  "vigencia_externa_confirmada": false,
+  "pendencia_normativa": "As NDU-013 e 001, p. 21, identificam a EPB. Falta documento da Energisa ou ANEEL que identifique a distribuidora responsável por Borborema e o padrão aplicável.",
+  "prancha": {
+    "formato": null,
+    "orientacao": null,
+    "margens_mm": null,
+    "escala_automatica": null,
+    "versao_dxf": null
+  },
+  "carimbo": {
+    "posicao_mm": null,
+    "campos_obrigatorios": null,
+    "assinatura_digital": null
+  },
+  "topologia": {
+    "fluxo": null,
+    "orientacao": null,
+    "variantes": null,
+    "seccionadora_visivel": null,
+    "rele_protecoes": null,
+    "dps": {
+      "classe": null,
+      "tensao": null,
+      "arranjo": null
+    },
+    "medicao": null,
+    "tc_tp": null,
+    "aterramento_bep": null,
+    "placa_gd": null
+  },
+  "quadros": {
+    "ordem": null,
+    "colunas": null,
+    "diagrama_blocos": null,
+    "croqui": null
+  },
+  "notas_literais": null,
+  "layers": null,
+  "cores_aci": null,
+  "espessuras_mm": null,
+  "fontes": null
+}

@@ -1,0 +1,48 @@
+[
+  {
+    "arquivo": "individual-bi.dxf",
+    "tipo_evidencia": "conforme_texto_norma",
+    "concessionaria_slug": "neoenergia-coelba",
+    "erros": 0,
+    "reparos": 0,
+    "placeholders": 0,
+    "estouros_colunas": 0,
+    "entidades": 194,
+    "sobreposicoes_texto_estimadas": [],
+    "entrada_simulada": "B0",
+    "rede": "127/220 V",
+    "fases": "L1-L2",
+    "geral": "Termomagnético 2P / 50 A",
+    "corrente": "I por fase 18.37 A ≤ 50 A do DJ geral",
+    "disjuntor_fv": "Disjuntor DIN 25A — Curva C — Bipolar (2P) (6 kA)",
+    "pendencias": [
+      "Confirmar ordem do DJ geral com a distribuidora (031 §7.8.3 e 030 §6.12.1.1)."
+    ],
+    "kwp": 4.44,
+    "ligacao": "Bifásico",
+    "dpi": 150
+  },
+  {
+    "arquivo": "individual-tri.dxf",
+    "tipo_evidencia": "conforme_texto_norma",
+    "concessionaria_slug": "neoenergia-coelba",
+    "erros": 0,
+    "reparos": 0,
+    "placeholders": 0,
+    "estouros_colunas": 0,
+    "entidades": 194,
+    "sobreposicoes_texto_estimadas": [],
+    "entrada_simulada": "T0",
+    "rede": "127/220 V",
+    "fases": "L1-L2-L3",
+    "geral": "Termomagnético 3P / 50 A",
+    "corrente": "I por fase 26.51 A ≤ 50 A do DJ geral",
+    "disjuntor_fv": "Disjuntor DIN 40A — Curva C — Tripolar (3P) (6 kA)",
+    "pendencias": [
+      "Confirmar ordem do DJ geral com a distribuidora (031 §7.8.3 e 030 §6.12.1.1)."
+    ],
+    "kwp": 11.7,
+    "ligacao": "Trifásico",
+    "dpi": 150
+  }
+]

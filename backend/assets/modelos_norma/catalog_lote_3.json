@@ -1,0 +1,62 @@
+{
+  "Enel SP": {
+    "filename": "modelo_diagrama_norma_enel_sp.pdf",
+    "pages": 14,
+    "table": 5,
+    "sources": [
+      "GRI-EDBR-CNC-GRI-0005 v05"
+    ],
+    "description": "Anexo B, desenho 01, forma 1 com inversor, BT sem bateria. SP / Tabela 5. Rede 127/220 V. Excluir secundário reticulado e Zero Grid."
+  },
+  "Enel RJ": {
+    "filename": "modelo_diagrama_norma_enel_rj.pdf",
+    "pages": 14,
+    "table": 3,
+    "sources": [
+      "GRI-EDBR-CNC-GRI-0005 v05"
+    ],
+    "description": "Anexo B, desenho 01, forma 1 com inversor, BT sem bateria. RJ / Tabela 3. Cenário urbano em 220 V. Conferir potência disponibilizada."
+  },
+  "Enel CE": {
+    "filename": "modelo_diagrama_norma_enel_ce.pdf",
+    "pages": 14,
+    "table": 4,
+    "sources": [
+      "GRI-EDBR-CNC-GRI-0005 v05"
+    ],
+    "description": "Anexo B, desenho 01, forma 1 com inversor, BT sem bateria. CE / Tabela 4. Rede 220/380 V. Confirmar faixa de potência disponibilizada."
+  },
+  "Light": {
+    "filename": "modelo_diagrama_norma_light.pdf",
+    "pages": 20,
+    "table": 2,
+    "sources": [
+      "NT-GD-BT jul/2026",
+      "RECON-BT jan/2026",
+      "Light individual",
+      "Light coletivo",
+      "NT-GD-MT out/2026"
+    ],
+    "description": "Item 1.2.3, figura 3, conexão por inversor. DSV facultativo omitido. RJ / Rede urbana 127/220 V. Confirmar carga e demanda pela RECON-BT."
+  },
+  "EDP SP": {
+    "filename": "modelo_diagrama_norma_edp_sp.pdf",
+    "pages": 12,
+    "table": 1,
+    "sources": [
+      "PT.DT.PDN.00059 v08",
+      "PT.DT.PDN.00058 v08"
+    ],
+    "description": "Anexo B, desenho 002, conexão com inversor em baixa tensão. SP / Rede 127/220 V. Excluída a configuração em delta 120/240 V."
+  },
+  "EDP ES": {
+    "filename": "modelo_diagrama_norma_edp_es.pdf",
+    "pages": 12,
+    "table": 1,
+    "sources": [
+      "PT.DT.PDN.00059 v08",
+      "PT.DT.PDN.00058 v08"
+    ],
+    "description": "Anexo B, desenho 002, conexão com inversor em baixa tensão. ES / Rede 220/380 V. Excluídas as redes 127/254 V e 220/440 V."
+  }
+}

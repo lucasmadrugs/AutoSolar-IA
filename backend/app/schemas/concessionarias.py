@@ -45,7 +45,7 @@ class DiagramModelTemplateInfo(BaseModel):
     title: str
     norm_reference: str
     abnt_norms: list[str]
-    sheet_format: Literal["A3", "A4"]
+    sheet_format: Literal["A1", "A3", "A4"]
     stamp_layout: str
     recommended_for: str
     requires_visible_ac_disconnect: bool
@@ -64,7 +64,16 @@ class UtilityDeliveryRequirementInfo(BaseModel):
     auto_check_source: str = "manual_only"
 
 
+class ModeloNorma(BaseModel):
+    filename: str = Field(pattern=r"^modelo_diagrama_norma_[a-z0-9_]+\.pdf$")
+    pages: int
+    sources: list[str]
+    table: int | None = None
+    description: str
+
+
 class ConcessionariaSummaryResponse(BaseModel):
+    modelo_norma: ModeloNorma | None = None
     utility_key: str
     short_name: str
     display_name: str
@@ -75,7 +84,7 @@ class ConcessionariaSummaryResponse(BaseModel):
     norm_code: str
     norm_title: str
     stamp_layout: str
-    default_sheet: Literal["A3", "A4"]
+    default_sheet: Literal["A1", "A3", "A4"]
     hsp: float
     v_mono: int
     v_tri: int

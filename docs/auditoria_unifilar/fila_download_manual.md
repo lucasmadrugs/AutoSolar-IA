@@ -1,915 +1,148 @@
-# Fila de Download Manual — Normas & Modelos das 66 Concessionárias
-
-**Atualizado em:** `2026-12-18 01:41 UTC`  
-**Como usar:** Baixe o arquivo oficial no portal da concessionária e solte-o na pasta exata indicada (`storage/normas_brutas/{slug}/`). Depois execute:
-
-```bash
-backend/.venv/bin/python scripts/baixar_normas_publicas.py --apenas-escanear
-```
-
----
-
-## Resumo da Fila Manual
-
-| Indicador | Quantidade |
-| --- | ---: |
-| Concessionárias com pelo menos 1 item pendente na fila manual | **66 / 66** |
-| Total de itens na fila manual | **221** |
-| Concessionárias com >= 1 PDF válido já salvo no disco | **48 / 66** |
-| Arquivos válidos no disco (total / únicos por SHA-256) | **298** / **111** |
-
-### Distribuição por Motivo
-
-| Código do Motivo | Descrição | Itens |
-| --- | --- | ---: |
-| `sem_url_cadastrada` | Sem URL cadastrada (upload manual obrigatório) | **102** |
-| `apenas_link_portal_sem_pdf` | Apenas página/portal oficial (sem link direto do arquivo) | **99** |
-| `bloqueio_403_ou_waf` | Bloqueio HTTP 403 / WAF no servidor da concessionária | **9** |
-| `link_quebrado_404` | Link quebrado (HTTP 404 / 410) | **5** |
-| `erro_http` | Erro HTTP do servidor remoto | **4** |
-| `bloqueio_cloudflare_captcha` | Bloqueio Cloudflare / CAPTCHA / anti-bot | **1** |
-| `pagina_html_nao_binario` | Resposta HTML disfarçada de arquivo (não é binário válido) | **1** |
-
----
-
-## CFLO / Bragança (Ref.) — Concessionárias Municipais / Padrão Nacional ANEEL (Genérico) (`SP, MG, PR, SC, RS, GO, BA, SE, ES, MS, MT, RJ`)
-
-- **Grupo:** Concessionárias Regionais ANEEL · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/cflo-energisa/`
-- **Página oficial / Portal:** https://www.gov.br/aneel/pt-br/assuntos/geracao-distribuida
-- **Canal técnico:** Portal GD da Concessionária Local (https://www.gov.br/aneel/pt-br/assuntos/geracao-distribuida)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD | Referência Padrão Nacional ANEEL (REN 1.000/1.059 · PRODIST Mód. 3) (`PRODIST Mód. 3 / ABNT NBR 16690`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.gov.br/aneel/pt-br/assuntos/geracao-distribuida) |
-| Padrão de Entrada | Norma de Fornecimento / Padrão de Entrada BT — CFLO / Bragança (Ref.) (`Padrão BT CFLO / Bragança (Ref.)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.gov.br/aneel/pt-br/assuntos/geracao-distribuida) |
-| Memorial Descritivo | Modelo de Memorial Descritivo Técnico — CFLO / Bragança (Ref.) (`Memorial CFLO / Bragança (Ref.)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.gov.br/aneel/pt-br/assuntos/geracao-distribuida) |
-| Formulários | Formulário de Solicitação de Orçamento de Conexão — CFLO / Bragança (Ref.) (`Formulário GD CFLO / Bragança (Ref.)`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.gov.br/aneel/pt-br/assuntos/geracao-distribuida) |
-| Procuração | Procuração do Titular da UC — CFLO / Bragança (Ref.) (`REN 1.000/2021 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.gov.br/aneel/pt-br/assuntos/geracao-distribuida) |
-| CAD / Unifilar | Padrão de Diagrama Unifilar / Multifilar ABNT — CFLO / Bragança (Ref.) (`ABNT NBR 16690 · CFLO / Bragança (Ref.)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.gov.br/aneel/pt-br/assuntos/geracao-distribuida) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria — CFLO / Bragança (Ref.) (`REN 1.000 / 1.059 · Vistoria`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.gov.br/aneel/pt-br/assuntos/geracao-distribuida) |
-
-## CHESP (Ceres/GO) — CHESP — Cia. Hidroelétrica São Patrício (GO) (`GO`)
-
-- **Grupo:** Concessionárias Regionais ANEEL · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/chesp/`
-- **Página oficial / Portal:** https://chesp.com.br/
-- **Canal técnico:** Portal CHESP — Ceres/GO (chesp.com.br)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD | Portal Oficial Geração Distribuída — CHESP (Ceres/GO) (`GD CHESP`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://chesp.com.br/) |
-| Padrão de Entrada | Padrão de Entrada BT CHESP (220/380V · GO) (`Padrão BT CHESP`) | `sem_url_cadastrada` | [Abrir página/link](https://chesp.com.br/) |
-| Memorial Descritivo | Modelo de Memorial Descritivo Técnico — CHESP (Ceres/GO) (`Memorial CHESP (Ceres/GO)`) | `sem_url_cadastrada` | [Abrir página/link](https://chesp.com.br/) |
-| Formulários | Formulário de Solicitação de Orçamento de Conexão — CHESP (Ceres/GO) (`Formulário GD CHESP (Ceres/GO)`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://chesp.com.br/) |
-| Procuração | Procuração do Titular da UC — CHESP (Ceres/GO) (`REN 1.000/2021 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://chesp.com.br/) |
-| CAD / Unifilar | Padrão de Diagrama Unifilar / Multifilar ABNT — CHESP (Ceres/GO) (`ABNT NBR 16690 · CHESP (Ceres/GO)`) | `sem_url_cadastrada` | [Abrir página/link](https://chesp.com.br/) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria — CHESP (Ceres/GO) (`REN 1.000 / 1.059 · Vistoria`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://chesp.com.br/) |
-
-## Cocel (Campo Largo) — Cocel — Cia. Campolarguense de Energia (PR) (`PR`)
-
-- **Grupo:** Concessionárias Regionais ANEEL · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/cocel/`
-- **Página oficial / Portal:** https://www.cocel.com.br/
-- **Canal técnico:** Portal Digital Cocel — Campo Largo/PR (cocel.com.br · Informações Técnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD | Norma Técnica de Micro e Minigeração — Cocel (Campo Largo/PR) (`NTC Cocel (Ref. NTC 905200)`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cocel.com.br/) |
-| Padrão de Entrada | Norma de Fornecimento BT Cocel (Campo Largo/PR) (`Padrão BT Cocel`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cocel.com.br/) |
-| Memorial Descritivo | Modelo de Memorial Descritivo Técnico — Cocel (Campo Largo) (`Memorial Cocel (Campo Largo)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cocel.com.br/) |
-| Formulários | Formulário de Solicitação de Orçamento de Conexão — Cocel (Campo Largo) (`Formulário GD Cocel (Campo Largo)`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cocel.com.br/) |
-| Procuração | Procuração do Titular da UC — Cocel (Campo Largo) (`REN 1.000/2021 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cocel.com.br/) |
-| CAD / Unifilar | Padrão de Diagrama Unifilar / Multifilar ABNT — Cocel (Campo Largo) (`ABNT NBR 16690 · Cocel (Campo Largo)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cocel.com.br/) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria — Cocel (Campo Largo) (`REN 1.000 / 1.059 · Vistoria`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cocel.com.br/) |
-
-## CooperAliança — CooperAliança — Cooperativa Aliança (Içara/SC) (`SC`)
-
-- **Grupo:** Concessionárias Regionais ANEEL · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/cooperalianca/`
-- **Página oficial / Portal:** https://www.cooperalianca.com.br/
-- **Canal técnico:** Portal CooperAliança (FECOERUSC)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, Memorial Descritivo, CAD / Unifilar, Termos & Vistoria | Norma Oficial FECOERUSC FECO-G-03 (V 01/2026) — Micro e Minigeração (CooperAliança) (`FECO-G-03`) | `erro_http` (HTTP 415) | [Abrir página/link](https://www.cooperalianca.com.br/downloads/515) |
-| Padrão de Entrada | Norma FECO-D-04 — Fornecimento em Tensão Secundária BT (CooperAliança) (`FECO-D-04`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cooperalianca.com.br/) |
-| Formulários | Formulários de Solicitação de Orçamento de Conexão (CooperAliança) (`FECO-G-03 · Formulários`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cooperalianca.com.br/) |
-| Procuração | Procuração do Titular / Associado (CooperAliança) (`FECO-G-03 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cooperalianca.com.br/) |
-
-## Demei (Ijuí) — DEMEI — Depto. Municipal de Energia de Ijuí (RS) (`RS`)
-
-- **Grupo:** Concessionárias Regionais ANEEL · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/demei/`
-- **Página oficial / Portal:** https://www.demei.com.br/pagina/view/9
-- **Canal técnico:** E-mail técnico oficial: projetos@demei.com.br · Portal demei.com.br/pagina/view/9
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD | Instrução Técnica ITD-07 + Pacote Mini e Microgeração (14 arquivos) — DEMEI Ijuí (`ITD-07 DEMEI`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.demei.com.br/pagina/view/9) |
-| Padrão de Entrada | RIC — Regulamento de Instalações Consumidoras DEMEI (Ijuí/RS) (`RIC DEMEI`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.demei.com.br/pagina/view/9) |
-| Memorial Descritivo | Modelo de Memorial Descritivo Técnico — Demei (Ijuí) (`Memorial Demei (Ijuí)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.demei.com.br/pagina/view/9) |
-| Formulários | Formulário de Solicitação de Orçamento de Conexão — Demei (Ijuí) (`Formulário GD Demei (Ijuí)`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.demei.com.br/pagina/view/9) |
-| Procuração | Procuração do Titular da UC — Demei (Ijuí) (`REN 1.000/2021 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.demei.com.br/pagina/view/9) |
-| CAD / Unifilar | Padrão de Diagrama Unifilar / Multifilar ABNT — Demei (Ijuí) (`ABNT NBR 16690 · Demei (Ijuí)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.demei.com.br/pagina/view/9) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria — Demei (Ijuí) (`REN 1.000 / 1.059 · Vistoria`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.demei.com.br/pagina/view/9) |
-
-## DMED (Poços de Caldas) — DME Distribuição S.A. — Poços de Caldas (MG) (`MG`)
-
-- **Grupo:** Concessionárias Regionais ANEEL · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/dmed/`
-- **Página oficial / Portal:** https://www.dme-pc.com.br/atendimento/micro-mini-geracao-distribuida/
-- **Canal técnico:** Portal DMED Poços de Caldas (dme-pc.com.br/atendimento/micro-mini-geracao-distribuida)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD | Norma Oficial NT 07-05-020 (v05) — Micro e Minigeração DMED Poços de Caldas (`NT 07-05-020`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.dme-pc.com.br/atendimento/micro-mini-geracao-distribuida/) |
-| Padrão de Entrada | Padrão de Entrada BT DMED (Referência ND-5.1 / Normas DMED) (`Padrão BT DMED`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.dme-pc.com.br/atendimento/micro-mini-geracao-distribuida/) |
-| Memorial Descritivo | Modelo de Memorial Descritivo Técnico — DMED (Poços de Caldas) (`Memorial DMED (Poços de Caldas)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.dme-pc.com.br/atendimento/micro-mini-geracao-distribuida/) |
-| Formulários | Formulário de Solicitação de Orçamento de Conexão — DMED (Poços de Caldas) (`Formulário GD DMED (Poços de Caldas)`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.dme-pc.com.br/atendimento/micro-mini-geracao-distribuida/) |
-| Procuração | Procuração do Titular da UC — DMED (Poços de Caldas) (`REN 1.000/2021 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.dme-pc.com.br/atendimento/micro-mini-geracao-distribuida/) |
-| CAD / Unifilar | Padrão de Diagrama Unifilar / Multifilar ABNT — DMED (Poços de Caldas) (`ABNT NBR 16690 · DMED (Poços de Caldas)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.dme-pc.com.br/atendimento/micro-mini-geracao-distribuida/) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria — DMED (Poços de Caldas) (`REN 1.000 / 1.059 · Vistoria`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.dme-pc.com.br/atendimento/micro-mini-geracao-distribuida/) |
-
-## EFLUL (Urussanga) — EFLUL — Empresa Força e Luz de Urussanga Ltda. (SC) (`SC`)
-
-- **Grupo:** Concessionárias Regionais ANEEL · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/eflul/`
-- **Página oficial / Portal:** http://www.eflul.com.br/geracao-distribuida
-- **Canal técnico:** Portal GD EFLUL Urussanga/SC (eflul.com.br/geracao-distribuida)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD | Página Oficial Geração Distribuída — EFLUL (Urussanga/SC) (`GD EFLUL`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](http://www.eflul.com.br/geracao-distribuida) |
-| Padrão de Entrada | Padrão de Entrada BT EFLUL (220/380V · Ref. SC) (`Padrão BT EFLUL`) | `sem_url_cadastrada` | [Abrir página/link](http://www.eflul.com.br/geracao-distribuida) |
-| Memorial Descritivo | Modelo de Memorial Descritivo Técnico — EFLUL (Urussanga) (`Memorial EFLUL (Urussanga)`) | `sem_url_cadastrada` | [Abrir página/link](http://www.eflul.com.br/geracao-distribuida) |
-| Formulários | Formulário de Solicitação de Orçamento de Conexão — EFLUL (Urussanga) (`Formulário GD EFLUL (Urussanga)`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](http://www.eflul.com.br/geracao-distribuida) |
-| Procuração | Procuração do Titular da UC — EFLUL (Urussanga) (`REN 1.000/2021 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](http://www.eflul.com.br/geracao-distribuida) |
-| CAD / Unifilar | Padrão de Diagrama Unifilar / Multifilar ABNT — EFLUL (Urussanga) (`ABNT NBR 16690 · EFLUL (Urussanga)`) | `sem_url_cadastrada` | [Abrir página/link](http://www.eflul.com.br/geracao-distribuida) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria — EFLUL (Urussanga) (`REN 1.000 / 1.059 · Vistoria`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](http://www.eflul.com.br/geracao-distribuida) |
-
-## Forcel (Coronel Vivida) — Forcel — Força e Luz Coronel Vivida Ltda. (PR) (`PR`)
-
-- **Grupo:** Concessionárias Regionais ANEEL · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/forcel/`
-- **Página oficial / Portal:** https://www.forcel.com.br/
-- **Canal técnico:** Portal GD Forcel (https://www.forcel.com.br/)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD | Norma Técnica de Micro e Minigeração Distribuída — Forcel (Coronel Vivida) (`NTC-GD Forcel / Ref. NTC 905200`) | `sem_url_cadastrada` | [Abrir página/link](https://www.forcel.com.br/) |
-| Padrão de Entrada | Norma de Fornecimento / Padrão de Entrada BT — Forcel (Coronel Vivida) (`Padrão BT Forcel (Coronel Vivida)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.forcel.com.br/) |
-| Memorial Descritivo | Modelo de Memorial Descritivo Técnico — Forcel (Coronel Vivida) (`Memorial Forcel (Coronel Vivida)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.forcel.com.br/) |
-| Formulários | Formulário de Solicitação de Orçamento de Conexão — Forcel (Coronel Vivida) (`Formulário GD Forcel (Coronel Vivida)`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.forcel.com.br/) |
-| Procuração | Procuração do Titular da UC — Forcel (Coronel Vivida) (`REN 1.000/2021 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.forcel.com.br/) |
-| CAD / Unifilar | Padrão de Diagrama Unifilar / Multifilar ABNT — Forcel (Coronel Vivida) (`ABNT NBR 16690 · Forcel (Coronel Vivida)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.forcel.com.br/) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria — Forcel (Coronel Vivida) (`REN 1.000 / 1.059 · Vistoria`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.forcel.com.br/) |
-
-## Ienergia — Ienergia — Empresa Força e Luz de Igrejinha / Ienergia (SC) (`SC`)
-
-- **Grupo:** Concessionárias Regionais ANEEL · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/ienergia/`
-- **Página oficial / Portal:** https://www.ienergia.com.br/
-- **Canal técnico:** Portal GD Ienergia (https://www.ienergia.com.br/)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD | Norma Técnica de Micro e Minigeração Distribuída — Ienergia (`NT-GD Ienergia / Ref. Celesc`) | `sem_url_cadastrada` | [Abrir página/link](https://www.ienergia.com.br/) |
-| Padrão de Entrada | Norma de Fornecimento / Padrão de Entrada BT — Ienergia (`Padrão BT Ienergia`) | `sem_url_cadastrada` | [Abrir página/link](https://www.ienergia.com.br/) |
-| Memorial Descritivo | Modelo de Memorial Descritivo Técnico — Ienergia (`Memorial Ienergia`) | `sem_url_cadastrada` | [Abrir página/link](https://www.ienergia.com.br/) |
-| Formulários | Formulário de Solicitação de Orçamento de Conexão — Ienergia (`Formulário GD Ienergia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.ienergia.com.br/) |
-| Procuração | Procuração do Titular da UC — Ienergia (`REN 1.000/2021 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.ienergia.com.br/) |
-| CAD / Unifilar | Padrão de Diagrama Unifilar / Multifilar ABNT — Ienergia (`ABNT NBR 16690 · Ienergia`) | `sem_url_cadastrada` | [Abrir página/link](https://www.ienergia.com.br/) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria — Ienergia (`REN 1.000 / 1.059 · Vistoria`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.ienergia.com.br/) |
-
-## Mux Energia — Muxfeldt Marin & Cia. Ltda. — Mux Energia (RS) (`RS`)
-
-- **Grupo:** Concessionárias Regionais ANEEL · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/mux-energia/`
-- **Página oficial / Portal:** https://www.muxenergia.com.br/pagina.php?p=54
-- **Canal técnico:** Portal Mux Energia (muxenergia.com.br) · Tel: 0800 051 8687
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD | Norma Técnica de Geração Distribuída — Mux Energia (RS) (`Norma GD Mux Energia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.muxenergia.com.br/pagina.php?p=54) |
-| Padrão de Entrada | RIC — Regulamento de Instalações Consumidoras Mux Energia (RS) (`RIC Mux Energia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.muxenergia.com.br/pagina.php?p=54) |
-| Memorial Descritivo | Modelo de Memorial Descritivo Técnico — Mux Energia (`Memorial Mux Energia`) | `sem_url_cadastrada` | [Abrir página/link](https://www.muxenergia.com.br/pagina.php?p=54) |
-| Formulários | Formulário de Solicitação de Orçamento de Conexão — Mux Energia (`Formulário GD Mux Energia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.muxenergia.com.br/pagina.php?p=54) |
-| Procuração | Procuração do Titular da UC — Mux Energia (`REN 1.000/2021 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.muxenergia.com.br/pagina.php?p=54) |
-| CAD / Unifilar | Padrão de Diagrama Unifilar / Multifilar ABNT — Mux Energia (`ABNT NBR 16690 · Mux Energia`) | `sem_url_cadastrada` | [Abrir página/link](https://www.muxenergia.com.br/pagina.php?p=54) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria — Mux Energia (`REN 1.000 / 1.059 · Vistoria`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.muxenergia.com.br/pagina.php?p=54) |
-
-## Sulgipe — Sulgipe — Cia. Sul Sergipana de Eletricidade (`SE, BA`)
-
-- **Grupo:** Concessionárias Regionais ANEEL · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/sulgipe/`
-- **Página oficial / Portal:** https://www.sulgipe.com.br/
-- **Canal técnico:** Portal de Serviços Sulgipe (https://www.sulgipe.com.br/)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD | Norma Técnica de Micro e Minigeração Distribuída — Sulgipe (`NTD-GD Sulgipe / ABNT NBR 16690`) | `sem_url_cadastrada` | [Abrir página/link](https://www.sulgipe.com.br/) |
-| Padrão de Entrada | Norma de Fornecimento / Padrão de Entrada BT — Sulgipe (`Padrão BT Sulgipe`) | `sem_url_cadastrada` | [Abrir página/link](https://www.sulgipe.com.br/) |
-| Memorial Descritivo | Modelo de Memorial Descritivo Técnico — Sulgipe (`Memorial Sulgipe`) | `sem_url_cadastrada` | [Abrir página/link](https://www.sulgipe.com.br/) |
-| Formulários | Formulário de Solicitação de Orçamento de Conexão — Sulgipe (`Formulário GD Sulgipe`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.sulgipe.com.br/) |
-| Procuração | Procuração do Titular da UC — Sulgipe (`REN 1.000/2021 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.sulgipe.com.br/) |
-| CAD / Unifilar | Padrão de Diagrama Unifilar / Multifilar ABNT — Sulgipe (`ABNT NBR 16690 · Sulgipe`) | `sem_url_cadastrada` | [Abrir página/link](https://www.sulgipe.com.br/) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria — Sulgipe (`REN 1.000 / 1.059 · Vistoria`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.sulgipe.com.br/) |
-
-## CERCOS (SE) — CERCOS — Cooperativa de Eletrificação e Desenvolvimento Rural Centro Sul de Sergipe (`SE`)
-
-- **Grupo:** Cooperativas Permissionárias · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/cercos/`
-- **Página oficial / Portal:** https://cercos.coop.br/avisos/geracao-distribuida/5/
-- **Canal técnico:** Portal CERCOS Sergipe (cercos.coop.br)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD | Portal Oficial Geração Distribuída — CERCOS (Sergipe) (`GD CERCOS`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://cercos.coop.br/avisos/geracao-distribuida/5/) |
-| Padrão de Entrada | Padrão de Entrada BT CERCOS (SE) (`Padrão BT CERCOS`) | `sem_url_cadastrada` | [Abrir página/link](https://cercos.coop.br/avisos/geracao-distribuida/5/) |
-| Memorial Descritivo | Modelo de Memorial Descritivo Técnico — CERCOS (SE) (`Memorial CERCOS (SE)`) | `sem_url_cadastrada` | [Abrir página/link](https://cercos.coop.br/avisos/geracao-distribuida/5/) |
-| Formulários | Formulário de Solicitação de Orçamento de Conexão — CERCOS (SE) (`Formulário GD CERCOS (SE)`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://cercos.coop.br/avisos/geracao-distribuida/5/) |
-| Procuração | Procuração do Titular da UC — CERCOS (SE) (`REN 1.000/2021 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://cercos.coop.br/avisos/geracao-distribuida/5/) |
-| CAD / Unifilar | Padrão de Diagrama Unifilar / Multifilar ABNT — CERCOS (SE) (`ABNT NBR 16690 · CERCOS (SE)`) | `sem_url_cadastrada` | [Abrir página/link](https://cercos.coop.br/avisos/geracao-distribuida/5/) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria — CERCOS (SE) (`REN 1.000 / 1.059 · Vistoria`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://cercos.coop.br/avisos/geracao-distribuida/5/) |
-
-## CERMOFUL (SC) — CERMOFUL Energia — Cooperativa Fumacense de Eletricidade (SC) (`SC`)
-
-- **Grupo:** Cooperativas Permissionárias · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/cermoful/`
-- **Página oficial / Portal:** https://www.cermoful.coop.br/normas-tecnicas
-- **Canal técnico:** Portal CERMOFUL (SC) (FECOERUSC) · cermoful@cermoful.coop.br
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, Memorial Descritivo, CAD / Unifilar, Termos & Vistoria | Norma Oficial FECOERUSC FECO-G-03 (V 01/2026) — Micro e Minigeração (CERMOFUL (SC)) (`FECO-G-03`) | `erro_http` (HTTP 415) | [Abrir página/link](https://www.cooperalianca.com.br/downloads/515) |
-| Padrão de Entrada | Norma FECO-D-04 — Fornecimento em Tensão Secundária BT (CERMOFUL (SC)) (`FECO-D-04`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cermoful.coop.br/normas-tecnicas) |
-| Formulários | Formulários de Solicitação de Orçamento de Conexão (CERMOFUL (SC)) (`FECO-G-03 · Formulários`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://cermoful.coop.br/geracao-distribuida) |
-| Procuração | Procuração do Titular / Associado (CERMOFUL (SC)) (`FECO-G-03 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cermoful.coop.br/normas-tecnicas) |
-
-## CERRP (SP) — CERRP — Cooperativa de Eletrificação Rural da Região de Promissão (SP) (`SP`)
-
-- **Grupo:** Cooperativas Permissionárias · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/cerrp/`
-- **Página oficial / Portal:** https://www.cerrp.com.br/micro-e-minigeracao
-- **Canal técnico:** Portal Micro e Minigeração CERRP (cerrp.com.br/micro-e-minigeracao)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD | Norma Técnica de Micro e Minigeração & Inversão de Fluxo — CERRP (Promissão/SP) (`Norma GD CERRP`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cerrp.com.br/micro-e-minigeracao) |
-| Padrão de Entrada | Padrão de Entrada BT CERRP (SP) (`Padrão BT CERRP`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cerrp.com.br/micro-e-minigeracao) |
-| Memorial Descritivo | Modelo de Memorial Descritivo Técnico — CERRP (SP) (`Memorial CERRP (SP)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cerrp.com.br/micro-e-minigeracao) |
-| Formulários | Formulário de Solicitação de Orçamento de Conexão — CERRP (SP) (`Formulário GD CERRP (SP)`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cerrp.com.br/micro-e-minigeracao) |
-| Procuração | Procuração do Titular da UC — CERRP (SP) (`REN 1.000/2021 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cerrp.com.br/micro-e-minigeracao) |
-| CAD / Unifilar | Padrão de Diagrama Unifilar / Multifilar ABNT — CERRP (SP) (`ABNT NBR 16690 · CERRP (SP)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cerrp.com.br/micro-e-minigeracao) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria — CERRP (SP) (`REN 1.000 / 1.059 · Vistoria`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cerrp.com.br/micro-e-minigeracao) |
-
-## CERSUL (SC) — CERSUL — Cooperativa de Distribuição de Energia Elétrica do Sul (SC) (`SC`)
-
-- **Grupo:** Cooperativas Permissionárias · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/cersul/`
-- **Página oficial / Portal:** https://www.cersul.com.br/biblioteca
-- **Canal técnico:** Portal CERSUL (SC) (FECOERUSC)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, Memorial Descritivo, CAD / Unifilar, Termos & Vistoria | Norma Oficial FECOERUSC FECO-G-03 (V 01/2026) — Micro e Minigeração (CERSUL (SC)) (`FECO-G-03`) | `erro_http` (HTTP 415) | [Abrir página/link](https://www.cooperalianca.com.br/downloads/515) |
-| Padrão de Entrada | Norma FECO-D-04 — Fornecimento em Tensão Secundária BT (CERSUL (SC)) (`FECO-D-04`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cersul.com.br/biblioteca) |
-| Formulários | Formulários de Solicitação de Orçamento de Conexão (CERSUL (SC)) (`FECO-G-03 · Formulários`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cersul.com.br/biblioteca) |
-| Procuração | Procuração do Titular / Associado (CERSUL (SC)) (`FECO-G-03 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cersul.com.br/biblioteca) |
-
-## COOPERA (SC) — COOPERA — Cooperativa Pioneira de Eletrificação (Forquilhinha/SC) (`SC`)
-
-- **Grupo:** Cooperativas Permissionárias · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/coopera/`
-- **Página oficial / Portal:** https://www.coopera.com.br/normas-tecnicas
-- **Canal técnico:** Portal COOPERA (SC) (FECOERUSC) · Sistema P3 obrigatório
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, Memorial Descritivo, CAD / Unifilar, Termos & Vistoria | Norma Oficial FECOERUSC FECO-G-03 (V 01/2026) — Micro e Minigeração (COOPERA (SC)) (`FECO-G-03`) | `erro_http` (HTTP 415) | [Abrir página/link](https://www.cooperalianca.com.br/downloads/515) |
-| Padrão de Entrada | Norma FECO-D-04 — Fornecimento em Tensão Secundária BT (COOPERA (SC)) (`FECO-D-04`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.coopera.com.br/normas-tecnicas) |
-| Formulários | Formulários de Solicitação de Orçamento de Conexão (COOPERA (SC)) (`FECO-G-03 · Formulários`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.coopera.com.br/geracao-distribuida) |
-| Procuração | Procuração do Titular / Associado (COOPERA (SC)) (`FECO-G-03 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.coopera.com.br/normas-tecnicas) |
-
-## Amazonas Energia — Amazonas Energia S.A. (Âmbar Energia AM) (`AM`)
-
-- **Grupo:** Independentes Norte · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/amazonas-energia/`
-- **Página oficial / Portal:** https://website.ambarenergia-am.com.br/informacoes/normas-tecnicas/
-- **Canal técnico:** Portal Normas Âmbar Energia AM (website.ambarenergia-am.com.br)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, Termos & Vistoria | Norma Oficial de Conexão de Microgeradores BT (Abr/2026) — Amazonas / Âmbar AM (`Norma Microgeradores AM`) | `link_quebrado_404` (HTTP 404) | [Abrir página/link](https://website.ambarenergia-am.com.br/wp-content/uploads/2026/04/Norma-de-Conexao-Acessante-a-Rede-Distribuicao-Microgeradores.pdf) |
-| Padrão de Entrada | Norma Oficial de Fornecimento BT — Edificações Individuais (Jul/2026) e Coletivas (`NDEE-03 · BT Individuais`) | `link_quebrado_404` (HTTP 404) | [Abrir página/link](https://website.ambarenergia-am.com.br/wp-content/uploads/2026/07/Norma-de-Fornecimento-de-Energia-Eletrica-em-BT-Edificacoes-Individuais-03.pdf) |
-| Memorial Descritivo, Formulários | Requisitos de Memorial Descritivo A4 — Norma Microgeradores & Fornecimento BT AM (`Norma BT / DCA.F.065`) | `link_quebrado_404` (HTTP 404) | [Abrir página/link](https://website.ambarenergia-am.com.br/wp-content/uploads/2026/05/DCA.F.065-Solicitacao-de-Orcamento-de-Conexao-de-Microgeracao-e-Minigeracao-Distribuida.pdf) |
-| Procuração | Procuração do Titular da UC — Amazonas / Âmbar Energia AM (`DCA.F.065 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://website.ambarenergia-am.com.br/informacoes/normas-tecnicas/) |
-| CAD / Unifilar | Anexo III Oficial — Padrões Orientativos de Diagramas Unifilares (Micro e Minigeração) (`Anexo III · Micro & Mini GD`) | `link_quebrado_404` (HTTP 404) | [Abrir página/link](https://website.ambarenergia-am.com.br/wp-content/uploads/2022/07/Anexo-III-Padr%C3%B5es-Orientativos-Diagramas-Unifilares-Microgera%C3%A7%C3%A3o.pdf) |
-| CAD / Unifilar | Anexo III Oficial — Padrões Orientativos de Diagramas Unifilares (Minigeração) (`Anexo III · Minigeração 75–2.500 kW`) | `link_quebrado_404` (HTTP 404) | [Abrir página/link](https://website.ambarenergia-am.com.br/wp-content/uploads/2022/07/Anexo-III-Padr%C3%B5es-Orientativos-Diagramas-Unifilares-Minigera%C3%A7%C3%A3o.pdf) |
-
-## Roraima Energia — Roraima Energia S.A. (Âmbar Energia RR) (`RR`)
-
-- **Grupo:** Independentes Norte · **Status local:** PRIORIDADE ALTA (0 PDFs no disco)
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/roraima-energia/`
-- **Página oficial / Portal:** https://www.ambarenergia-rr.com.br/informacoes/normas-tecnicas/
-- **Canal técnico:** Portal Normas Âmbar Energia RR (ambarenergia-rr.com.br)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD, Memorial Descritivo, CAD / Unifilar, Termos & Vistoria | Norma Oficial DT-DTE-01/NT-001 (Ago/2026) — Micro e Minigeração Roraima / Âmbar RR (`DT-DTE-01/NT-001`) | `pagina_html_nao_binario` (HTTP 200) | [Abrir página/link](https://www.ambarenergia-rr.com.br/uploads/2026/08/d84e0dc9-e268-466d-8102-e6d50ac21f85.pdf) |
-| Padrão de Entrada | Normas de Padrão de Entrada BT/MT — Portal Normas Técnicas Âmbar RR (`Normas BT/MT Âmbar RR`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.ambarenergia-rr.com.br/informacoes/normas-tecnicas/) |
-| Formulários | Anexos de Solicitação e Consulta de Acesso — DT-DTE-01/NT-001 (`DT-DTE-01/NT-001 · Anexos`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.ambarenergia-rr.com.br/informacoes/normas-tecnicas/) |
-| Procuração | Procuração do Titular da UC — Roraima / Âmbar Energia RR (`Procuração GD RR`) | `sem_url_cadastrada` | [Abrir página/link](https://www.ambarenergia-rr.com.br/informacoes/normas-tecnicas/) |
-
-## Celesc-DIS — Celesc Distribuição S.A. (`SC`)
-
-- **Grupo:** Celesc · **Status local:** 4 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/celesc-dis/`
-- **Página oficial / Portal:** https://www.celesc.com.br/geracao-distribuida
-- **Canal técnico:** Portal Autenticado Conecte Celesc / PEPWeb (conecte.celesc.com.br)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Padrão de Entrada | Normas Celesc I-321.0001 / E-321.0001 — Padrão de Entrada em Baixa Tensão (220/380V) (`I-321.0001 / E-321.0001`) | `sem_url_cadastrada` | [Abrir página/link](https://www.celesc.com.br/geracao-distribuida) |
-| Procuração | Procuração do Titular da UC — Protocolo PEPWeb Celesc (`I-432.0004 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.celesc.com.br/geracao-distribuida) |
-
-## Cemig-D — Cemig Distribuição S.A. (`MG`)
-
-- **Grupo:** Cemig · **Status local:** 9 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/cemig-d/`
-- **Página oficial / Portal:** https://www.cemig.com.br/normas-tecnicas/normas-tecnicas-de-conexao/
-- **Canal técnico:** Portal PART/APR Web (partapr.cemig.com.br) · Tel: 116 (MG) / 0800 721 0116
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Procuração Obrigatória para Micro e Mini GD (Comunicado PART/APR Cemig) (`Comunicado PART/APR Cemig`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://partapr.cemig.com.br/PARTAPR/) |
-
-## DCELT (Içara/SC) — DCELT Energia — Distribuidora Catarinense de Energia Elétrica (SC) (`SC`)
-
-- **Grupo:** Concessionárias Regionais ANEEL · **Status local:** 1 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/dcelt/`
-- **Página oficial / Portal:** https://www.dcelt.com.br/
-- **Canal técnico:** Portal DCELT Energia — Içara/SC (dcelt.com.br)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Padrão de Entrada | Padrão de Entrada BT DCELT Energia (SC · 220/380V) (`Padrão BT DCELT`) | `sem_url_cadastrada` | [Abrir página/link](https://www.dcelt.com.br/) |
-| Memorial Descritivo | Modelo de Memorial Descritivo Técnico — DCELT (Içara/SC) (`Memorial DCELT (Içara/SC)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.dcelt.com.br/) |
-| Formulários | Formulário de Solicitação de Orçamento de Conexão — DCELT (Içara/SC) (`Formulário GD DCELT (Içara/SC)`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.dcelt.com.br/) |
-| Procuração | Procuração do Titular da UC — DCELT (Içara/SC) (`REN 1.000/2021 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.dcelt.com.br/) |
-| CAD / Unifilar | Padrão de Diagrama Unifilar / Multifilar ABNT — DCELT (Içara/SC) (`ABNT NBR 16690 · DCELT (Içara/SC)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.dcelt.com.br/) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria — DCELT (Içara/SC) (`REN 1.000 / 1.059 · Vistoria`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.dcelt.com.br/) |
-
-## EFLJC (João Cesa) — EFLJC — Empresa Força e Luz João Cesa Ltda. (SC) (`SC`)
-
-- **Grupo:** Concessionárias Regionais ANEEL · **Status local:** 3 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/efljc/`
-- **Página oficial / Portal:** https://joaocesa.com.br/normas_tecnicas
-- **Canal técnico:** Portal EFLJC (João Cesa) (FECOERUSC)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Procuração do Titular / Associado (EFLJC (João Cesa)) (`FECO-G-03 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://joaocesa.com.br/normas_tecnicas) |
-
-## Eletrocar (Carazinho) — Eletrocar — Centrais Elétricas de Carazinho S.A. (RS) (`RS`)
-
-- **Grupo:** Concessionárias Regionais ANEEL · **Status local:** 1 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/eletrocar/`
-- **Página oficial / Portal:** https://www.eletrocar.com.br/projetos/ver/33/geracao-distribuida
-- **Canal técnico:** Plataforma Digital de Projetos Eletrocar (eletrocar.com.br/projetos/ver/33/geracao-distribuida)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Norma MMGD | Procedimentos para Conexão de Micro e Minigeração — Eletrocar (Vigência Set/2025) (`Norma GD Eletrocar`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.eletrocar.com.br/projetos/ver/33/geracao-distribuida) |
-| Padrão de Entrada | Norma Técnica DEC-NT Nº 001 (Fev/2025 + Errata Abr/2025) — Padrão BT Eletrocar (`DEC-NT Nº 001`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.eletrocar.com.br/noticias/ver/100/comunicado-importante-norma-tecnica-dec-nt-n001) |
-| Memorial Descritivo | Modelo de Memorial Descritivo Técnico — Eletrocar (Carazinho) (`Memorial Eletrocar (Carazinho)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.eletrocar.com.br/projetos/ver/33/geracao-distribuida) |
-| Procuração | Procuração do Titular da UC — Eletrocar (Carazinho) (`REN 1.000/2021 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.eletrocar.com.br/projetos/ver/33/geracao-distribuida) |
-| CAD / Unifilar | Padrão de Diagrama Unifilar / Multifilar ABNT — Eletrocar (Carazinho) (`ABNT NBR 16690 · Eletrocar (Carazinho)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.eletrocar.com.br/projetos/ver/33/geracao-distribuida) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria — Eletrocar (Carazinho) (`REN 1.000 / 1.059 · Vistoria`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.eletrocar.com.br/projetos/ver/33/geracao-distribuida) |
-
-## ELFSM (Santa Maria) — Empresa Luz e Força Santa Maria S.A. (ES) (`ES`)
-
-- **Grupo:** Concessionárias Regionais ANEEL · **Status local:** 1 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/elfsm/`
-- **Página oficial / Portal:** https://portal.elfsm.com.br/downloads/
-- **Canal técnico:** Portal Downloads ELFSM Santa Maria (portal.elfsm.com.br/downloads/)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Padrão de Entrada | Norma de Fornecimento de Energia Elétrica — Central Downloads ELFSM (`Norma Fornecimento ELFSM`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://portal.elfsm.com.br/downloads/) |
-| Memorial Descritivo | Modelo de Memorial Descritivo Técnico — ELFSM (Santa Maria) (`Memorial ELFSM (Santa Maria)`) | `sem_url_cadastrada` | [Abrir página/link](https://portal.elfsm.com.br/downloads/) |
-| Formulários | Formulário de Solicitação de Orçamento de Conexão — ELFSM (Santa Maria) (`Formulário GD ELFSM (Santa Maria)`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://portal.elfsm.com.br/downloads/) |
-| Procuração | Procuração do Titular da UC — ELFSM (Santa Maria) (`REN 1.000/2021 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://portal.elfsm.com.br/downloads/) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria — ELFSM (Santa Maria) (`REN 1.000 / 1.059 · Vistoria`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://portal.elfsm.com.br/downloads/) |
-
-## Hidropan (Panambi) — Hidropan — Hidroelétrica Panambi S.A. (RS) (`RS`)
-
-- **Grupo:** Concessionárias Regionais ANEEL · **Status local:** 2 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/hidropan/`
-- **Página oficial / Portal:** https://www.hidropan.com.br/resolucao-aneel-1000-2021/
-- **Canal técnico:** Portal Hidropan Panambi/RS (hidropan.com.br)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Memorial Descritivo | Modelo de Memorial Descritivo Técnico — Hidropan (Panambi) (`Memorial Hidropan (Panambi)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.hidropan.com.br/resolucao-aneel-1000-2021/) |
-| Formulários | Formulário de Solicitação de Orçamento de Conexão — Hidropan (Panambi) (`Formulário GD Hidropan (Panambi)`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.hidropan.com.br/resolucao-aneel-1000-2021/) |
-| Procuração | Procuração do Titular da UC — Hidropan (Panambi) (`REN 1.000/2021 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.hidropan.com.br/resolucao-aneel-1000-2021/) |
-| CAD / Unifilar | Padrão de Diagrama Unifilar / Multifilar ABNT — Hidropan (Panambi) (`ABNT NBR 16690 · Hidropan (Panambi)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.hidropan.com.br/resolucao-aneel-1000-2021/) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria — Hidropan (Panambi) (`REN 1.000 / 1.059 · Vistoria`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.hidropan.com.br/resolucao-aneel-1000-2021/) |
-
-## Nova Palma (UHENPAL) — Nova Palma Energia — Usina Hidroelétrica Nova Palma Ltda. (RS) (`RS`)
-
-- **Grupo:** Concessionárias Regionais ANEEL · **Status local:** 1 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/nova-palma-uhenpal/`
-- **Página oficial / Portal:** https://www.novapalmaenergia.com.br/
-- **Canal técnico:** Portal Nova Palma Energia / UHENPAL (novapalmaenergia.com.br)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Padrão de Entrada | RIC-BT RS — Padrão de Entrada BT Nova Palma Energia (`RIC-BT RS`) | `sem_url_cadastrada` | [Abrir página/link](https://www.novapalmaenergia.com.br/) |
-| Memorial Descritivo | Modelo de Memorial Descritivo Técnico — Nova Palma (UHENPAL) (`Memorial Nova Palma (UHENPAL)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.novapalmaenergia.com.br/) |
-| Formulários | Formulário de Solicitação de Orçamento de Conexão — Nova Palma (UHENPAL) (`Formulário GD Nova Palma (UHENPAL)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.novapalmaenergia.com.br/) |
-| Procuração | Procuração do Titular da UC — Nova Palma (UHENPAL) (`REN 1.000/2021 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.novapalmaenergia.com.br/) |
-| CAD / Unifilar | Padrão de Diagrama Unifilar / Multifilar ABNT — Nova Palma (UHENPAL) (`ABNT NBR 16690 · Nova Palma (UHENPAL)`) | `sem_url_cadastrada` | [Abrir página/link](https://www.novapalmaenergia.com.br/) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria — Nova Palma (UHENPAL) (`REN 1.000 / 1.059 · Vistoria`) | `sem_url_cadastrada` | [Abrir página/link](https://www.novapalmaenergia.com.br/) |
-
-## CERBRANORTE (SC) — CERBRANORTE — Cooperativa de Eletrificação Braço do Norte (SC) (`SC`)
-
-- **Grupo:** Cooperativas Permissionárias · **Status local:** 1 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/cerbranorte/`
-- **Página oficial / Portal:** https://www.cerbranorte.com.br/
-- **Canal técnico:** Portal CERBRANORTE (SC) (FECOERUSC)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Padrão de Entrada | Norma FECO-D-04 — Fornecimento em Tensão Secundária BT (CERBRANORTE (SC)) (`FECO-D-04`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cerbranorte.com.br/) |
-| Formulários | Formulários de Solicitação de Orçamento de Conexão (CERBRANORTE (SC)) (`FECO-G-03 · Formulários`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cerbranorte.com.br/) |
-| Procuração | Procuração do Titular / Associado (CERBRANORTE (SC)) (`FECO-G-03 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cerbranorte.com.br/) |
-
-## CERFOX (RS) — CERFOX — Cooperativa de Distribuição de Energia Fontoura Xavier (RS) (`RS`)
-
-- **Grupo:** Cooperativas Permissionárias · **Status local:** 1 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/cerfox/`
-- **Página oficial / Portal:** https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao
-- **Canal técnico:** Portal CERFOX (RS) · FECOERGS (Sistema Useall P3)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Padrão de Entrada | RIC-BT FECOERGS — Regulamento de Instalações Consumidoras BT (CERFOX (RS)) (`RIC-BT RS / FECOERGS`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao) |
-| Formulários | Anexo I (XLS) — Dados para Geração Distribuída Fotovoltaica (Portal FECOERGS) (`FECOERGS · Anexo I`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao) |
-| Procuração | Procuração do Associado/Titular da UC (CERFOX (RS)) (`OTD 035.01.08 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria (CERFOX (RS)) (`OTD 035.01.08 · REN 1.000`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cerfox.com.br/geracao-distribuida) |
-
-## CERIM (SP) — CERIM — Cooperativa de Eletrificação e Desenvolvimento da Região de Itu-Mairinque (SP) (`SP`)
-
-- **Grupo:** Cooperativas Permissionárias · **Status local:** 2 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/cerim/`
-- **Página oficial / Portal:** https://www.cerim.com.br/inf_tecnicas
-- **Canal técnico:** Sistema P3Tec (portal.cerim.com.br/p3tec) · Tel: 0800 770 6280
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Memorial Descritivo | Diretrizes de Memorial Técnico e Dicas Anti-Reprova — Portal GD CERIM (`NTC-D-09 · Portal GD`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cerim.com.br/inf_tecnicas) |
-| Formulários | Pacote Oficial de Formulários CERIM — Anexos E, F, G1, G2, REIDI e BESS/Bateria (`CERIM · Anexos E/F/G/BESS`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cerim.com.br/inf_tecnicas) |
-| Procuração | Procuração do Titular da UC — Protocolo P3Tec CERIM (`NTC-D-09 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cerim.com.br/inf_tecnicas) |
-| CAD / Unifilar | Templates Oficiais de Diagrama Unifilar CERIM (.DWG e .PDF — Inversor e Microinversor) (`NTC-D-09 · Modelos .DWG/.PDF`) | `bloqueio_cloudflare_captcha` (HTTP 200) | [Abrir página/link](https://www.cerim.com.br/inf_tecnicas) |
-| Termos & Vistoria | Declarações de Conformidade TRT 1 e 2 + Formulários BESS / Rateio SCEE (Anexo 10) (`CERIM · Declarações / BESS`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cerim.com.br/inf_tecnicas) |
-
-## CERMISSÕES (RS) — CERMISSÕES — Cooperativa de Distribuição de Energia das Missões (RS) (`RS`)
-
-- **Grupo:** Cooperativas Permissionárias · **Status local:** 1 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/cermissoes/`
-- **Página oficial / Portal:** https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao
-- **Canal técnico:** Portal CERMISSÕES (RS) · FECOERGS
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Padrão de Entrada | RIC-BT FECOERGS — Regulamento de Instalações Consumidoras BT (CERMISSÕES (RS)) (`RIC-BT RS / FECOERGS`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao) |
-| Formulários | Anexo I (XLS) — Dados para Geração Distribuída Fotovoltaica (Portal FECOERGS) (`FECOERGS · Anexo I`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao) |
-| Procuração | Procuração do Associado/Titular da UC (CERMISSÕES (RS)) (`OTD 035.01.08 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria (CERMISSÕES (RS)) (`OTD 035.01.08 · REN 1.000`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.cermissoes.com.br/categoria-documentos/normas-tecnicas/) |
-
-## CERTEL (RS) — CERTEL Energia — Cooperativa Regional de Desenvolvimento Teutônia (RS) (`RS`)
-
-- **Grupo:** Cooperativas Permissionárias · **Status local:** 2 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/certel/`
-- **Página oficial / Portal:** https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao
-- **Canal técnico:** Portal CERTEL (RS) · FECOERGS
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Padrão de Entrada | RIC-BT FECOERGS — Regulamento de Instalações Consumidoras BT (CERTEL (RS)) (`RIC-BT RS / FECOERGS`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao) |
-| Formulários | Anexo I (XLS) — Dados para Geração Distribuída Fotovoltaica (Portal FECOERGS) (`FECOERGS · Anexo I`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao) |
-| Procuração | Procuração do Associado/Titular da UC (CERTEL (RS)) (`OTD 035.01.08 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria (CERTEL (RS)) (`OTD 035.01.08 · REN 1.000`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.certel.com.br/) |
-
-## COPREL (RS) — COPREL Cooperativa de Energia (Ibirubá/RS) (`RS`)
-
-- **Grupo:** Cooperativas Permissionárias · **Status local:** 2 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/coprel/`
-- **Página oficial / Portal:** https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao
-- **Canal técnico:** Portal COPREL (RS) · FECOERGS
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Padrão de Entrada | RIC-BT FECOERGS — Regulamento de Instalações Consumidoras BT (COPREL (RS)) (`RIC-BT RS / FECOERGS`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao) |
-| Formulários | Anexo I (XLS) — Dados para Geração Distribuída Fotovoltaica (Portal FECOERGS) (`FECOERGS · Anexo I`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao) |
-| Procuração | Procuração do Associado/Titular da UC (COPREL (RS)) (`OTD 035.01.08 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria (COPREL (RS)) (`OTD 035.01.08 · REN 1.000`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.coprel.com.br/) |
-
-## CRERAL (RS) — CRERAL — Cooperativa Regional de Eletrificação Rural do Alto Uruguai (RS) (`RS`)
-
-- **Grupo:** Cooperativas Permissionárias · **Status local:** 1 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/creral/`
-- **Página oficial / Portal:** https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao
-- **Canal técnico:** Portal CRERAL (RS) · FECOERGS
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Padrão de Entrada | RIC-BT FECOERGS — Regulamento de Instalações Consumidoras BT (CRERAL (RS)) (`RIC-BT RS / FECOERGS`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao) |
-| Formulários | Anexo I (XLS) — Dados para Geração Distribuída Fotovoltaica (Portal FECOERGS) (`FECOERGS · Anexo I`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao) |
-| Procuração | Procuração do Associado/Titular da UC (CRERAL (RS)) (`OTD 035.01.08 · Procuração`) | `sem_url_cadastrada` | [Abrir página/link](https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao) |
-| Termos & Vistoria | Termos de Rateio SCEE, Inversão de Fluxo e Vistoria (CRERAL (RS)) (`OTD 035.01.08 · REN 1.000`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.creral.com.br/Documentos?pagina=7) |
-
-## Copel-DIS — Copel Distribuição S.A. (`PR`)
-
-- **Grupo:** Copel · **Status local:** 5 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/copel-dis/`
-- **Página oficial / Portal:** https://www.copel.com/site/copel-distribuicao/geracao-distribuida/conexao/
-- **Canal técnico:** Copel Portal GD / Sistema SOL (copel.com/site/copel-distribuicao/geracao-distribuida)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Padrão de Entrada | Norma Técnica Copel NTC 901100 — Fornecimento em Tensão Secundária (BT) (`NTC 901100`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.copel.com/site/copel-distribuicao/geracao-distribuida/conexao/) |
-| Formulários | Formulário de Adesão ao SCEE & Modelos por Modalidade (BT / PT ≤ 300 kVA / Cabine) (`NTC 905200 · Central de Modelos`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.copel.com/site/copel-distribuicao/geracao-distribuida/monte-o-projeto/) |
-
-## CPFL Paulista — CPFL Paulista — Cia. Paulista de Força e Luz (`SP`)
-
-- **Grupo:** Grupo CPFL Energia · **Status local:** 8 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/cpfl-paulista/`
-- **Página oficial / Portal:** https://www.cpfl.com.br/normas-tecnicas
-- **Canal técnico:** Portal Projetos Particulares · Rateio/GD: comercialgd@cpfl.com.br
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Procuração do Titular da UC (PF / PJ — Regras Cartilha GD CPFL) (`Cartilha GD CPFL · GED-15303`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cpfl.com.br/normas-tecnicas) |
-
-## CPFL Piratininga — CPFL Piratininga — Cia. Piratininga de Força e Luz (`SP`)
-
-- **Grupo:** Grupo CPFL Energia · **Status local:** 8 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/cpfl-piratininga/`
-- **Página oficial / Portal:** https://www.cpfl.com.br/normas-tecnicas
-- **Canal técnico:** Portal Projetos Particulares · Rateio/GD: anexogpira@cpfl.com.br
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Procuração do Titular da UC (PF / PJ — Regras Cartilha GD CPFL) (`Cartilha GD CPFL · GED-15303`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cpfl.com.br/normas-tecnicas) |
-
-## CPFL Santa Cruz — CPFL Santa Cruz — Cia. Luz e Força Santa Cruz (`SP, PR, MG`)
-
-- **Grupo:** Grupo CPFL Energia · **Status local:** 8 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/cpfl-santa-cruz/`
-- **Página oficial / Portal:** https://www.cpfl.com.br/normas-tecnicas
-- **Canal técnico:** Portal Projetos Particulares · Rateio/GD: anexogsanta@cpfl.com.br
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Procuração do Titular da UC (PF / PJ — Regras Cartilha GD CPFL) (`Cartilha GD CPFL · GED-15303`) | `sem_url_cadastrada` | [Abrir página/link](https://www.cpfl.com.br/normas-tecnicas) |
-
-## RGE Sul — RGE Sul Distribuidora de Energia S.A. (Grupo CPFL) (`RS`)
-
-- **Grupo:** Grupo CPFL Energia · **Status local:** 8 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/rge-sul/`
-- **Página oficial / Portal:** https://rge-rs.com.br/normas-tecnicas
-- **Canal técnico:** Portal Projetos Particulares · Rateio/GD: microgeracaorge@cpfl.com.br
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Procuração do Titular da UC (PF / PJ — Regras Cartilha GD CPFL) (`Cartilha GD CPFL · GED-15303`) | `sem_url_cadastrada` | [Abrir página/link](https://rge-rs.com.br/normas-tecnicas) |
-
-## EDP ES — EDP Espírito Santo Distribuição de Energia S.A. (`ES`)
-
-- **Grupo:** Grupo EDP Brasil · **Status local:** 5 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/edp-es/`
-- **Página oficial / Portal:** https://www.edp.com.br/normas-e-padroes-tecnicos/
-- **Canal técnico:** EDP Online / Portal GINP (EDP ES)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Formulários | Formulários de Solicitação de Acesso & Anexos — Portal EDP Online (`PT.DT.PDN.00059 v8 · EDP Online`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.edp.com.br/normas-e-padroes-tecnicos/) |
-| Procuração | Procuração do Titular (Item 6 — Checklist Cartilha MMGD EDP) (`Cartilha MMGD EDP`) | `sem_url_cadastrada` | [Abrir página/link](https://www.edp.com.br/normas-e-padroes-tecnicos/) |
-
-## EDP SP — EDP São Paulo Distribuição de Energia S.A. (`SP`)
-
-- **Grupo:** Grupo EDP Brasil · **Status local:** 5 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/edp-sp/`
-- **Página oficial / Portal:** https://www.edp.com.br/normas-e-padroes-tecnicos/
-- **Canal técnico:** EDP Online / Portal GINP (EDP SP)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Formulários | Formulários de Solicitação de Acesso & Anexos — Portal EDP Online (`PT.DT.PDN.00059 v8 · EDP Online`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.edp.com.br/normas-e-padroes-tecnicos/) |
-| Procuração | Procuração do Titular (Item 6 — Checklist Cartilha MMGD EDP) (`Cartilha MMGD EDP`) | `sem_url_cadastrada` | [Abrir página/link](https://www.edp.com.br/normas-e-padroes-tecnicos/) |
-
-## Enel CE — Enel Distribuição Ceará (antiga Coelce) (`CE`)
-
-- **Grupo:** Grupo Enel Brasil · **Status local:** 8 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/enel-ce/`
-- **Página oficial / Portal:** https://www.enel.com.br/pt-saopaulo/normas-tecnicas.html
-- **Canal técnico:** Portal GD Enel CE (enel.com.br / PortalGD)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Padrão de Entrada | Normas de Padrão de Entrada BT/MT — Portal Normas Técnicas (Enel CE) (`Padrão BT Enel (LIG-BT / NT)`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.enel.com.br/pt-saopaulo/normas-tecnicas.html) |
-| Memorial Descritivo | Lista Oficial de Documentação & Requisitos de Memorial Descritivo (Enel) (`Documentação GD Enel`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.enel.com.br/pt-saopaulo/Corporativo_e_Governo/geracao-distribuida/canais-de-atendimento/documentacao-necessaria.html) |
-| Procuração | Procuração Oficial para Representante Legal / Integrador (Regras Enel) (`Regras de Atendimento Enel`) | `sem_url_cadastrada` | [Abrir página/link](https://www.enel.com.br/pt-saopaulo/normas-tecnicas.html) |
-
-## Enel RJ — Enel Distribuição Rio (antiga Ampla) (`RJ`)
-
-- **Grupo:** Grupo Enel Brasil · **Status local:** 7 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/enel-rj/`
-- **Página oficial / Portal:** https://www.enel.com.br/pt-saopaulo/normas-tecnicas.html
-- **Canal técnico:** Portal GD Enel RJ (enel.com.br / PortalGD)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Padrão de Entrada | Normas de Padrão de Entrada BT/MT — Portal Normas Técnicas (Enel RJ) (`Padrão BT Enel (LIG-BT / NT)`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.enel.com.br/pt-saopaulo/normas-tecnicas.html) |
-| Memorial Descritivo | Lista Oficial de Documentação & Requisitos de Memorial Descritivo (Enel) (`Documentação GD Enel`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.enel.com.br/pt-saopaulo/Corporativo_e_Governo/geracao-distribuida/canais-de-atendimento/documentacao-necessaria.html) |
-| Procuração | Procuração Oficial para Representante Legal / Integrador (Regras Enel) (`Regras de Atendimento Enel`) | `sem_url_cadastrada` | [Abrir página/link](https://www.enel.com.br/pt-saopaulo/normas-tecnicas.html) |
-
-## Enel SP — Enel Distribuição São Paulo (antiga Eletropaulo) (`SP`)
-
-- **Grupo:** Grupo Enel Brasil · **Status local:** 10 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/enel-sp/`
-- **Página oficial / Portal:** https://www.enel.com.br/pt-saopaulo/normas-tecnicas.html
-- **Canal técnico:** Portal GD Enel SP (enel.com.br / PortalGD)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Padrão de Entrada | Normas de Padrão de Entrada BT/MT — Portal Normas Técnicas (Enel SP) (`Padrão BT Enel (LIG-BT / NT)`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.enel.com.br/pt-saopaulo/normas-tecnicas.html) |
-| Memorial Descritivo | Lista Oficial de Documentação & Requisitos de Memorial Descritivo (Enel) (`Documentação GD Enel`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.enel.com.br/pt-saopaulo/Corporativo_e_Governo/geracao-distribuida/canais-de-atendimento/documentacao-necessaria.html) |
-| Procuração | Procuração Oficial para Representante Legal / Integrador (Regras Enel) (`Regras de Atendimento Enel`) | `sem_url_cadastrada` | [Abrir página/link](https://www.enel.com.br/pt-saopaulo/normas-tecnicas.html) |
-
-## Energisa AC — Energisa Acre — Distribuidora de Energia S.A. (antiga Eletroacre) (`AC`)
-
-- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-ac/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-
-## Energisa Borborema — Energisa Borborema — Distribuidora de Energia S.A. (Campina Grande/PB) (`PB`)
-
-- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-borborema/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-
-## Energisa Minas Rio — Energisa Minas Rio — Distribuidora de Energia S.A. (incl. Nova Friburgo) (`MG, RJ, SP`)
-
-- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-minas-rio/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-
-## Energisa MS — Energisa Mato Grosso do Sul — Distribuidora de Energia S.A. (`MS`)
-
-- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-ms/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-
-## Energisa MT — Energisa Mato Grosso — Distribuidora de Energia S.A. (`MT`)
-
-- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-mt/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-
-## Energisa PB — Energisa Paraíba — Distribuidora de Energia S.A. (`PB`)
-
-- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-pb/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-
-## Energisa RO — Energisa Rondônia — Distribuidora de Energia S.A. (antiga Ceron) (`RO`)
-
-- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-ro/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-
-## Energisa SE — Energisa Sergipe — Distribuidora de Energia S.A. (`SE`)
-
-- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-se/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-
-## Energisa Sul-Sudeste — Energisa Sul-Sudeste — Distribuidora de Energia S.A. (`SP, PR, MG`)
-
-- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-sul-sudeste/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-
-## Energisa TO — Energisa Tocantins — Distribuidora de Energia S.A. (`TO`)
-
-- **Grupo:** Grupo Energisa · **Status local:** 6 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/energisa-to/`
-- **Página oficial / Portal:** https://www.energisa.com.br/normas-tecnicas
-- **Canal técnico:** Portal Energisa GD / Normas Técnicas (energisa.com.br/normas-tecnicas)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Requisitos de Procuração para Micro e Minigeração — Central de Ajuda Energisa (`Orientação Oficial Energisa`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao) |
-
-## CEEE Equatorial — CEEE Equatorial — Cia. Estadual de Distribuição de Energia Elétrica (RS) (`RS`)
-
-- **Grupo:** Grupo Equatorial Energia · **Status local:** 6 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/ceee-equatorial/`
-- **Página oficial / Portal:** https://ceee.equatorialenergia.com.br/
-- **Canal técnico:** Portal GD CEEE Equatorial (ceee.equatorialenergia.com.br)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Procuração Autenticada / Digital do Titular (Critério Anexo I NT.00020.EQTL) (`NT.00020.EQTL · Anexo I`) | `sem_url_cadastrada` | [Abrir página/link](https://ceee.equatorialenergia.com.br/) |
-
-## Equatorial AL — Equatorial Alagoas Distribuidora de Energia S.A. (antiga Ceal) (`AL`)
-
-- **Grupo:** Grupo Equatorial Energia · **Status local:** 5 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/equatorial-al/`
-- **Página oficial / Portal:** https://al.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/
-- **Canal técnico:** Portal GD Equatorial AL (al.equatorialenergia.com.br)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Procuração Autenticada / Digital do Titular (Critério Anexo I NT.00020.EQTL) (`NT.00020.EQTL · Anexo I`) | `sem_url_cadastrada` | [Abrir página/link](https://al.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/) |
-
-## Equatorial AP (CEA) — CEA Equatorial — Cia. de Eletricidade do Amapá (`AP`)
-
-- **Grupo:** Grupo Equatorial Energia · **Status local:** 5 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/equatorial-ap/`
-- **Página oficial / Portal:** https://ap.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/
-- **Canal técnico:** Portal GD Equatorial AP (CEA) (ap.equatorialenergia.com.br)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Procuração Autenticada / Digital do Titular (Critério Anexo I NT.00020.EQTL) (`NT.00020.EQTL · Anexo I`) | `sem_url_cadastrada` | [Abrir página/link](https://ap.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/) |
-
-## Equatorial GO — Equatorial Goiás Distribuidora de Energia S.A. (antiga Enel GO / Celg) (`GO`)
-
-- **Grupo:** Grupo Equatorial Energia · **Status local:** 5 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/equatorial-go/`
-- **Página oficial / Portal:** https://go.equatorialenergia.com.br/institucional/normas-tecnicas/
-- **Canal técnico:** Portal GD Equatorial GO (go.equatorialenergia.com.br)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Procuração Autenticada / Digital do Titular (Critério Anexo I NT.00020.EQTL) (`NT.00020.EQTL · Anexo I`) | `sem_url_cadastrada` | [Abrir página/link](https://go.equatorialenergia.com.br/institucional/normas-tecnicas/) |
-
-## Equatorial MA — Equatorial Maranhão Distribuidora de Energia S.A. (antiga Cemar) (`MA`)
-
-- **Grupo:** Grupo Equatorial Energia · **Status local:** 5 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/equatorial-ma/`
-- **Página oficial / Portal:** https://ma.equatorialenergia.com.br/
-- **Canal técnico:** Portal GD Equatorial MA (ma.equatorialenergia.com.br)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Procuração Autenticada / Digital do Titular (Critério Anexo I NT.00020.EQTL) (`NT.00020.EQTL · Anexo I`) | `sem_url_cadastrada` | [Abrir página/link](https://ma.equatorialenergia.com.br/) |
-
-## Equatorial PA — Equatorial Pará Distribuidora de Energia S.A. (antiga Celpa) (`PA`)
-
-- **Grupo:** Grupo Equatorial Energia · **Status local:** 5 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/equatorial-pa/`
-- **Página oficial / Portal:** https://pa.equatorialenergia.com.br/
-- **Canal técnico:** Portal GD Equatorial PA (pa.equatorialenergia.com.br)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Procuração Autenticada / Digital do Titular (Critério Anexo I NT.00020.EQTL) (`NT.00020.EQTL · Anexo I`) | `sem_url_cadastrada` | [Abrir página/link](https://pa.equatorialenergia.com.br/) |
-
-## Equatorial PI — Equatorial Piauí Distribuidora de Energia S.A. (antiga Cepisa) (`PI`)
-
-- **Grupo:** Grupo Equatorial Energia · **Status local:** 5 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/equatorial-pi/`
-- **Página oficial / Portal:** https://pi.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/
-- **Canal técnico:** Portal GD Equatorial PI (pi.equatorialenergia.com.br)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Procuração Autenticada / Digital do Titular (Critério Anexo I NT.00020.EQTL) (`NT.00020.EQTL · Anexo I`) | `sem_url_cadastrada` | [Abrir página/link](https://pi.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/) |
-
-## Neoenergia Brasília — Neoenergia Distribuição Brasília (antiga CEB-D) (`DF`)
-
-- **Grupo:** Grupo Neoenergia · **Status local:** 4 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/neoenergia-brasilia/`
-- **Página oficial / Portal:** https://www.neoenergia.com/web/brasilia/sua-casa/normas-tecnicas
-- **Canal técnico:** Portal GD Neoenergia (Neoenergia Brasília) · Central 0800 012 2200
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Memorial Descritivo | Projeto Modelo Oficial MMGD (.XLSM) — FSA + Memorial Descritivo + Unifilar (`DIS-NOR-031 · Projeto Modelo`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true) |
-| Formulários | Cartilha Interativa Oficial MMGD — Fluxo de Formulários, Documentação e Rateio (`Cartilha MMGD Neoenergia`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf) |
-| Procuração | Requisitos de Procuração Pública ou Particular (Portal Neoenergia) (`Diretrizes Neoenergia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.neoenergia.com/geracao-distribuida) |
-
-## Neoenergia Celpe — Neoenergia Pernambuco (Celpe) (`PE`)
-
-- **Grupo:** Grupo Neoenergia · **Status local:** 4 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/neoenergia-celpe/`
-- **Página oficial / Portal:** https://www.neoenergia.com/web/pernambuco
-- **Canal técnico:** Portal GD Neoenergia (Neoenergia Celpe) · Central 0800 012 2200
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Memorial Descritivo | Projeto Modelo Oficial MMGD (.XLSM) — FSA + Memorial Descritivo + Unifilar (`DIS-NOR-031 · Projeto Modelo`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true) |
-| Formulários | Cartilha Interativa Oficial MMGD — Fluxo de Formulários, Documentação e Rateio (`Cartilha MMGD Neoenergia`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf) |
-| Procuração | Requisitos de Procuração Pública ou Particular (Portal Neoenergia) (`Diretrizes Neoenergia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.neoenergia.com/geracao-distribuida) |
-
-## Neoenergia Coelba — Neoenergia Coelba — Cia. de Eletricidade do Estado da Bahia (`BA`)
-
-- **Grupo:** Grupo Neoenergia · **Status local:** 4 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/neoenergia-coelba/`
-- **Página oficial / Portal:** https://www.neoenergia.com/web/bahia
-- **Canal técnico:** Portal GD Neoenergia (Neoenergia Coelba) · Central 0800 012 2200
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Memorial Descritivo | Projeto Modelo Oficial MMGD (.XLSM) — FSA + Memorial Descritivo + Unifilar (`DIS-NOR-031 · Projeto Modelo`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true) |
-| Formulários | Cartilha Interativa Oficial MMGD — Fluxo de Formulários, Documentação e Rateio (`Cartilha MMGD Neoenergia`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf) |
-| Procuração | Requisitos de Procuração Pública ou Particular (Portal Neoenergia) (`Diretrizes Neoenergia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.neoenergia.com/geracao-distribuida) |
-
-## Neoenergia Cosern — Neoenergia Cosern — Cia. Energética do Rio Grande do Norte (`RN`)
-
-- **Grupo:** Grupo Neoenergia · **Status local:** 4 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/neoenergia-cosern/`
-- **Página oficial / Portal:** https://www.neoenergia.com/web/rn
-- **Canal técnico:** Portal GD Neoenergia (Neoenergia Cosern) · Central 0800 012 2200
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Memorial Descritivo | Projeto Modelo Oficial MMGD (.XLSM) — FSA + Memorial Descritivo + Unifilar (`DIS-NOR-031 · Projeto Modelo`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true) |
-| Formulários | Cartilha Interativa Oficial MMGD — Fluxo de Formulários, Documentação e Rateio (`Cartilha MMGD Neoenergia`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf) |
-| Procuração | Requisitos de Procuração Pública ou Particular (Portal Neoenergia) (`Diretrizes Neoenergia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.neoenergia.com/geracao-distribuida) |
-
-## Neoenergia Elektro — Neoenergia Elektro — Elektro Redes S.A. (`SP, MS`)
-
-- **Grupo:** Grupo Neoenergia · **Status local:** 6 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/neoenergia-elektro/`
-- **Página oficial / Portal:** https://www.neoenergia.com/web/sp/normas-tecnicas
-- **Canal técnico:** Portal GD Neoenergia (Neoenergia Elektro) · Central 0800 012 2200
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Memorial Descritivo | Projeto Modelo Oficial MMGD (.XLSM) — FSA + Memorial Descritivo + Unifilar (`DIS-NOR-031 · Projeto Modelo`) | `bloqueio_403_ou_waf` (HTTP 403) | [Abrir página/link](https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true) |
-| Procuração | Requisitos de Procuração Pública ou Particular (Portal Neoenergia) (`Diretrizes Neoenergia`) | `apenas_link_portal_sem_pdf` | [Abrir página/link](https://www.neoenergia.com/geracao-distribuida) |
-
-## Light — Light Serviços de Eletricidade S.A. (RJ) (`RJ`)
-
-- **Grupo:** Light · **Status local:** 19 PDF(s) válido(s) já no disco
-- **Pasta para soltar os arquivos:** `storage/normas_brutas/light/`
-- **Página oficial / Portal:** https://www.light.com.br/SitePages/page-downloads.aspx
-- **Canal técnico:** Light Virtual / Central de Downloads (light.com.br/SitePages/page-downloads.aspx)
-
-| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |
-| --- | --- | --- | --- |
-| Procuração | Procuração do Titular / Eleição de Representante (Subestação Compartilhada Light) (`Formulário Orçamento Light`) | `sem_url_cadastrada` | [Abrir página/link](https://www.light.com.br/SitePages/page-downloads.aspx) |
+# Fila manual · Auditoria de unifilares
+
+## Fechamento dos seis lotes
+
+[Lista consolidada por empresa](12_fechamento_66.md). As 24 empresas sem fonte aplicável têm prioridade sobre os complementos dos 42 estudos. Nos três cadastros de 1B, obter a norma vigente de MMGD, o padrão de entrada BT/MT e os anexos de unifilar e carimbo. O proxy recusou CONNECT com 403 na tentativa original.
+
+| Empresa e portal | Pista do cadastro, sem validação | Destino |
+|---|---|---|
+| [Cemig-D](https://www.cemig.com.br/normas-tecnicas/normas-tecnicas-de-conexao/) | ND-5.30 | `storage/normas_brutas/cemig-d/` |
+| [Copel-DIS](https://www.copel.com/site/copel-distribuicao/geracao-distribuida/conexao/) | NTC 905200 | `storage/normas_brutas/copel-dis/` |
+| [Celesc-DIS](https://www.celesc.com.br/geracao-distribuida) | I-432.0004 | `storage/normas_brutas/celesc-dis/` |
+
+## Lote 6 · Cooperativas e permissionárias · 20/12/2026
+
+**Seis cadastros sem norma de GD aplicável.** Priorizar os PDFs integrais e anexos de GD com diagrama, blocos e carimbo, fornecimento BT/MT, memorial, formulários e procuração quando publicados separadamente. Para os outros sete cadastros, confirmar a edição adotada e enviar os complementos indicados abaixo. O proxy recusou 32 URLs distintas em 19/12/2026, inclusive após repetição (403 Forbidden). As recusas não demonstram indisponibilidade na origem. [URLs e motivos](download_lote_6.json) · [Documentos já recebidos](11_lote_6_cooperativas.md)
+
+| Lote | Portal cadastrado | Documento ou confirmação pendente | Pasta de destino |
+|---|---|---|---|
+| 6A | [CooperAliança](https://www.cooperalianca.com.br/) | Obter FECO-G-03 e FECO-D-04 aplicáveis à CooperAliança. A edição da CERBRANORTE não comprova adoção local. | `storage/normas_brutas/cooperalianca/` |
+| 6A | [COOPERA](https://www.coopera.com.br/geracao-distribuida) | Obter FECO-G-03 e FECO-D-04 aplicáveis à COOPERA. A edição da CERBRANORTE não comprova adoção local. | `storage/normas_brutas/coopera/` |
+| 6A | [CERBRANORTE](https://www.cerbranorte.com.br/) | Confirmar FECO-G-03 local de 2020 e obter FECO-D-04. O link da CooperAliança não comprova revisão mais nova. | `storage/normas_brutas/cerbranorte/` |
+| 6A | [CERMOFUL](https://cermoful.coop.br/geracao-distribuida) | Obter FECO-G-03 e FECO-D-04 locais. O [PDF cadastrado](https://cermoful.coop.br/media/normas/norma_113.pdf) também retornou 403. | `storage/normas_brutas/cermoful/` |
+| 6A | [CERSUL](https://www.cersul.com.br/biblioteca) | Obter FECO-G-03 e FECO-D-04 aplicáveis à CERSUL. A edição da CERBRANORTE não comprova adoção local. | `storage/normas_brutas/cersul/` |
+| 6B | [CERTEL](https://www.certel.com.br/) | Cópia local de 30/11/2023. Anexo V na p. 30. Confirmar adoção da OTD de 10/09/2025 e obter REGD 035.01.06 (BT) e 035.01.07 (MT). | `storage/normas_brutas/certel/` |
+| 6B | [COPREL](https://www.coprel.com.br/) | Cópia local de 16/12/2019. Anexo V na p. 28. Confirmar adoção da OTD de 10/09/2025 e obter REGD 035.01.06 (BT) e 035.01.07 (MT). | `storage/normas_brutas/coprel/` |
+| 6B | [CERFOX](https://www.cerfox.com.br/geracao-distribuida) | Sem edição local separada. Confirmar adoção da OTD de 10/09/2025 e obter REGD 035.01.06 (BT) e 035.01.07 (MT). | `storage/normas_brutas/cerfox/` |
+| 6B | [CERMISSÕES](https://www.cermissoes.com.br/categoria-documentos/normas-tecnicas/) | Sem edição local separada. Confirmar adoção da OTD de 10/09/2025 e obter REGD 035.01.06 (BT) e 035.01.07 (MT). | `storage/normas_brutas/cermissoes/` |
+| 6B | [CRERAL](https://www.creral.com.br/Documentos?pagina=7) | Sem edição local separada. Confirmar adoção da OTD de 10/09/2025 e obter REGD 035.01.06 (BT) e 035.01.07 (MT). | `storage/normas_brutas/creral/` |
+| 6C | [CERIM](https://www.cerim.com.br/inf_tecnicas) | Obter padrão de entrada em BT e modelos avulsos de inversor e microinversor (DWG/PDF). A NTC-D-03 é de tensão primária. | `storage/normas_brutas/cerim/` |
+| 6C | [CERRP](https://www.cerrp.com.br/micro-e-minigeracao) | Obter norma de MMGD, padrão de entrada e anexos de conexão da CERRP. | `storage/normas_brutas/cerrp/` |
+| 6C | [CERCOS](https://cercos.coop.br/avisos/geracao-distribuida/5/) | Obter norma de MMGD, padrão de entrada e anexos de conexão da CERCOS. | `storage/normas_brutas/cercos/` |
 
+## Lote 5 · Estaduais e regionais · 19/12/2026
+
+**14 distribuidoras sem norma de GD aplicável e quatro estudos a confirmar.** Priorizar os PDFs integrais vigentes de MMGD e os anexos de diagrama e carimbo. Para as 14 pendentes, enviar também o padrão de entrada BT/MT aplicável. Se houver, incluir arquivos avulsos de blocos, memorial, solicitação e procuração. Não é necessário reenviar os documentos já identificados na [relação de arquivos](10_lote_5_regionais.md).
+
+Foram consultados os links cadastrados. Houve 39 recusas HTTPS pelo proxy (403 Forbidden) e duas respostas HTTP 403, inclusive na repetição. Esses erros não demonstram indisponibilidade na origem. As pistas do cadastro não confirmam revisão ou vigência. [URLs e erros por consulta](download_lote_5.json).
+
+| Lote | Portal ou pista cadastrada | Documento ou confirmação pendente | Pasta de destino |
+|---|---|---|---|
+| 5A | [Amazonas Energia](https://website.ambarenergia-am.com.br/informacoes/normas-tecnicas/) | Obter norma do Amazonas e Anexo III de padrões orientativos. Os dois links de PDF retornaram 403. | `storage/normas_brutas/amazonas-energia/` |
+| 5A | [Roraima Energia](https://www.ambarenergia-rr.com.br/informacoes/normas-tecnicas/) | Obter a norma de Roraima e anexos. O link de PDF retornou 403. Não transferir os desenhos do Amazonas. | `storage/normas_brutas/roraima-energia/` |
+| 5A | [ELFSM](https://portal.elfsm.com.br/downloads/) | Confirmar a posição do disjuntor geral e obter padrão BT/MT vigente. A capa indica revisão 02, apesar do nome V4. | `storage/normas_brutas/elfsm/` |
+| 5A | [DMED](https://www.dme-pc.com.br/atendimento/micro-mini-geracao-distribuida/) | Obter MMGD e anexos. Pista do cadastro — NT 07-05-020. | `storage/normas_brutas/dmed/` |
+| 5A | [Sulgipe](https://www.sulgipe.com.br/) | Obter MMGD e anexos. Pista do cadastro — NTD-GD Sulgipe / ABNT NBR 16690. | `storage/normas_brutas/sulgipe/` |
+| 5A | [CHESP](https://chesp.com.br/) | Obter MMGD e anexos. Pista do cadastro — GD CHESP. | `storage/normas_brutas/chesp/` |
+| 5B | [Cocel](https://www.cocel.com.br/) | Obter norma e anexos aplicáveis à Cocel. Falta comprovação de adoção da NTC da Copel. | `storage/normas_brutas/cocel/` |
+| 5B | [Forcel](https://www.forcel.com.br/) | Obter norma e anexos aplicáveis à Forcel. Falta comprovação de adoção da NTC da Copel. | `storage/normas_brutas/forcel/` |
+| 5B | [Eletrocar](https://www.eletrocar.com.br/projetos/ver/33/geracao-distribuida) | Obter norma de GD, diagrama e padrão de entrada. Verificar DEC-NT Nº 001. A REH 3.354 contém formulário e termo de aceite. | `storage/normas_brutas/eletrocar/` |
+| 5B | [Hidropan](https://www.hidropan.com.br/resolucao-aneel-1000-2021/) | Confirmar edição atual de GD, NIC/RIC e exigência do DSV. O RIC disponível é de 2014. | `storage/normas_brutas/hidropan/` |
+| 5B | [Demei](https://www.demei.com.br/pagina/view/9) | Obter MMGD e anexos. Pista do cadastro — ITD-07 DEMEI. | `storage/normas_brutas/demei/` |
+| 5B | [Mux Energia](https://www.muxenergia.com.br/pagina.php?p=54) | Obter MMGD e anexos. Pista do cadastro — Norma GD Mux Energia. | `storage/normas_brutas/mux-energia/` |
+| 5C | [Nova Palma (UHENPAL)](http://www.novapalmaenergia.com.br/GD3.pdf) | Obter GD e RIC vigentes. Confirmar a caixa de seccionamento com inversor e o modelo da placa. | `storage/normas_brutas/nova-palma-uhenpal/` |
+| 5C | [CFLO (Energisa)](https://www.gov.br/aneel/pt-br/assuntos/geracao-distribuida) | Confirmar a concessionária e a área do cadastro genérico antes de associar qualquer norma. | `storage/normas_brutas/cflo-energisa/` |
+| 5C | [EFLJC](https://joaocesa.com.br/geracao_dist) | Obter norma de GD e anexos da João Cesa. A FECO-G-03 identifica CEPRAG. Há formulário até 10 kW e FECO-D-04 de BT, cuja vigência deve ser confirmada. | `storage/normas_brutas/efljc/` |
+| 5C | [EFLUL](http://www.eflul.com.br/geracao-distribuida) | Obter MMGD e anexos. Pista do cadastro — GD EFLUL. | `storage/normas_brutas/eflul/` |
+| 5C | [DCELT](https://www.dcelt.com.br/) | Confirmar versão, identificação da rede e exigência da caixa. Obter padrão BT/MT vigente. | `storage/normas_brutas/dcelt/` |
+| 5C | [Ienergia](https://www.ienergia.com.br/) | Confirmar razão social e obter norma de GD própria. Nem a referência à Celesc nem a figura da DCELT comprovam aplicação. | `storage/normas_brutas/ienergia/` |
+
+## Lote 4 · Equatorial · 19/12/2026
+
+Os sete unifilares, o diagrama de blocos, as referências de BT e MT e o memorial foram obtidos. **Faltam as planilhas editáveis dos anexos I e II da NT.00020, revisão 07**. O arquivo catalogado como ambos traz o Anexo I do Grupo B, revisão 06 de 04/11/2025. O histórico nas pp. 92–93 registra atualizações. As pp. 69–70 da revisão 07 mostram os modelos. Se um mesmo arquivo atender a várias distribuidoras, basta uma cópia identificada por SHA-256.
+
+O proxy retornou HTTP 403 antes de chegar aos portais nas 12 consultas públicas, inclusive após repetição. [URLs e erros](download_lote_4.json). Confirmar vigência regional e, se houver representação por terceiros, as condições da procuração registrada das pp. 79–80. Não foi identificado modelo autônomo de procuração no acervo. O cadastro aponta para o Anexo I, que é formulário de orçamento.
+
+| Distribuidora e portal cadastrado | Complemento | Pasta de destino |
+|---|---|---|
+| [Equatorial GO](https://go.equatorialenergia.com.br/institucional/normas-tecnicas/) | Anexos I e II rev. 07 em Excel. | `storage/normas_brutas/equatorial-go/` |
+| [Equatorial PA](https://pa.equatorialenergia.com.br/) | Anexos I e II rev. 07 em Excel. | `storage/normas_brutas/equatorial-pa/` |
+| [Equatorial MA](https://ma.equatorialenergia.com.br/) | Anexos I e II rev. 07 em Excel. | `storage/normas_brutas/equatorial-ma/` |
+| [Equatorial PI](https://pi.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/) | Anexos I e II rev. 07 em Excel. | `storage/normas_brutas/equatorial-pi/` |
+| [Equatorial AL](https://al.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/) | Anexos I e II rev. 07 em Excel. | `storage/normas_brutas/equatorial-al/` |
+| [CEEE Equatorial](https://ceee.equatorialenergia.com.br/) | Anexos I e II rev. 07 em Excel. Conferir também a aplicação regional e a tensão municipal da tabela 8. | `storage/normas_brutas/ceee-equatorial/` |
+| [Equatorial AP](https://ap.equatorialenergia.com.br/institucional/leis-e-normas-tecnicas/normas-tecnicas/instalacao-de-padrao/) | Anexos I e II rev. 07 em Excel. | `storage/normas_brutas/equatorial-ap/` |
+
+## LOTE-3 · 18/12/2026
+
+Os seis unifilares com inversor foram encontrados. O proxy recusou as 20 consultas públicas, inclusive após nova tentativa (CONNECT 403 Forbidden). O [manifesto](download_lote_3.json) registra cada URL. O erro ocorreu antes de chegar aos sites. Solicitar as complementações abaixo na revisão conjunta.
+
+| Distribuidora | Pendência documental ou confirmação | Destino |
+|---|---|---|
+| [Enel SP](https://www.enel.com.br/pt-saopaulo/normas-tecnicas.html) | Obter o padrão BT CNC-OMBR-MAT-24-1569-EDBR e confirmar sinalização (§7.7.1). | `storage/normas_brutas/enel-sp/` |
+| [Enel RJ](https://www.enel.com.br/pt-rio.html) | Obter o padrão BT CNC-OMBR-MAT-24-1569-EDBR e confirmar sinalização (§7.7.1). | `storage/normas_brutas/enel-rj/` |
+| [Enel CE](https://www.enel.com.br/pt-ceara.html) | Obter o padrão BT CNC-OMBR-MAT-24-1569-EDBR e confirmar sinalização (§7.7.1). | `storage/normas_brutas/enel-ce/` |
+| [Light](https://www.light.com.br/SitePages/page-downloads.aspx) | Confirmar a edição e a numeração da placa na p. 43 (texto 9, legenda 6). | `storage/normas_brutas/light/` |
+| [EDP SP](https://www.edp.com.br/normas-e-padroes-tecnicos/) | Obter padrão BT individual da EDP SP. A PT.DT.PDN.00028 trata de central geradora. | `storage/normas_brutas/edp-sp/` |
+| [EDP ES](https://www.edp.com.br/normas-e-padroes-tecnicos/) | Obter padrão BT individual da EDP ES. A PT.DT.PDN.00028 trata de central geradora. | `storage/normas_brutas/edp-es/` |
+
+O portal de normas da Enel vinculado aos três cadastros é o de SP. Os links de RJ e CE acima são os portais estaduais do cadastro de regras. Para Enel e EDP, confirmar também os modelos de memorial e procuração aplicáveis, se exigidos à parte. Na Light, confirmar o link da NT-GD-BT de julho e eventual procuração própria. Os formulários da EDP constam no PDF de BT a partir da p. 23. Um registro sem anexo não implica ausência do desenho.
+
+## NEOENERGIA-B · 18/12/2026
+
+Os PDFs principais de BT já estão no acervo. Nos nove endereços do [manifesto](download_neoenergia_b.json), inclusive nas páginas regionais, o proxy retornou `ProxyError 403 Forbidden` em duas tentativas. Não foi possível reconfirmar a vigência. Enviar apenas documentos oficiais e modelos em branco.
+
+| Distribuidora e página cadastrada | O que falta para fechar a conferência | Destino |
+|---|---|---|
+| [Elektro](https://www.neoenergia.com/web/sp/normas-tecnicas) | Ordem medidor e disjuntor, confirmação das categorias rurais entre p. 51 e p. 64 e projeto modelo de SP/MS | `storage/normas_brutas/neoenergia-elektro/` |
+| [Cosern](https://www.neoenergia.com/web/rn) | Ordem medidor e disjuntor e projeto modelo do RN | `storage/normas_brutas/neoenergia-cosern/` |
+| [Brasília](https://www.neoenergia.com/web/brasilia/sua-casa/normas-tecnicas) | Ordem medidor e disjuntor, [projeto MMGD em XLSM](https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true) e parecer NDB-PTC-001, se vigente | `storage/normas_brutas/neoenergia-brasilia/` |
+
+Para as três, solicitar desenho ou esclarecimento escrito sobre a DIS-NOR-031 §7.8.3 e a DIS-NOR-030 §6.12.1.1. Enviar também DIS-ETE-145 para confirmar as caixas. Para ampliar a análise a MT, falta a DIS-NOR-036 integral. O acervo contém o manual de apoio. O link da planilha compartilhado pelos três cadastros aponta para Brasília. A [cartilha de Brasília](https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf) e as [orientações sobre procuração](https://www.neoenergia.com/geracao-distribuida) também ficaram inacessíveis. Um documento comum basta se especificar a abrangência.
+
+## ENERGISA-B · 18/12/2026
+
+Os três PDFs de grupo já estão no acervo. O [portal de normas](https://www.energisa.com.br/normas-tecnicas), a [página de GD](https://www.energisa.com.br/para-sua-casa/servicos/outros-servicos/geracao-distribuida), as [URLs das três normas](06_energisa_b.md) e a consulta ao [catálogo ANEEL](https://dadosabertos.aneel.gov.br/api/3/action/package_search?q=distribuidoras) retornaram `ProxyError 403 Forbidden` em duas tentativas. Não foi possível validar a vigência externa. Enviar nova edição apenas se diferente. Para Sergipe não falta anexo de desenho.
+
+| ID | O que enviar | Motivo | Destino |
+|---|---|---|---|
+| energisa-borborema | Ato da ANEEL ou comunicado da Energisa sobre o atendimento em Campina Grande e a norma de GD aplicável. Se houver padrão próprio, anexar o diagrama. | A legenda da p. 21 da NDU-013 cita EPB e não identifica Borborema. | `storage/normas_brutas/energisa-borborema/` |
+| energisa-ro | Parecer ou tabela vigente da ERO sobre GD em 220/127 V. | NDU-013 p. 44 inclui a rede. A p. 45 só informa limites a 120 e 240 V. | `storage/normas_brutas/energisa-ro/` |
+| energisa-ac | Parecer ou tabela vigente da EAC sobre GD em 220/127 V. | Mesma lacuna entre as tabelas 3 e 5 da NDU-013. | `storage/normas_brutas/energisa-ac/` |
+
+Uma cópia é suficiente se o documento identificar as duas distribuidoras. Omitir dados pessoais.
+
+## ENERGISA-A · 18/12/2026
+
+Os arquivos de BT, MT e entrada foram localizados no acervo privado para os seis IDs. O desenho 013.01 e o Anexo II do memorial estão nas pp. 72–73 e 98 da NDU-013. Não é necessário enviar os mesmos PDFs novamente.
+
+O proxy recusou CONNECT com 403 em duas tentativas no [portal](https://www.energisa.com.br/normas-tecnicas), nas [três URLs de normas](05_energisa_a.md) e na [orientação de representação](https://www.energisa.com.br/ajuda/pergunta/qual-a-documentacao-necessaria-para-solicita-uma-micro-e-minigeracao). Confirmar a edição vigente, sobretudo pelas datas das capas e históricos. As pp. 27 e 101 da NDU-013 tratam de procuração. Se necessário, confirmar a orientação atual sobre assinatura e eventual formulário público em branco. Não enviar dados pessoais.
+
+Se houver revisão posterior, utilizar `storage/normas_brutas/{slug}/` com `energisa-minas-rio`, `energisa-sul-sudeste`, `energisa-mt`, `energisa-ms`, `energisa-to` ou `energisa-pb`, conforme abrangência. Uma cópia é suficiente quando os bytes coincidirem.
+
+## CPFL e Neoenergia
+
+Consulta em 2026-12-18 UTC. Não falta PDF principal ou de entrada neste lote. São cinco assuntos em doze vínculos, incluindo a solicitação de esclarecimento local. Portais de atendimento sem documento não contam como arquivos faltantes. Para procuração, confirmar apenas regras e modelos em branco. Não colocar procurações assinadas nem dados pessoais no acervo de normas.
+
+| ID | Item | Link cadastrado | Portal | Motivo | Destino |
+|---|---|---|---|---|---|
+| cpfl-paulista | Procuração do titular, se houver procurador | Sem URL | [Página](https://www.cpfl.com.br/mini-e-microgeracao) | Cadastro sem anexo ou URL de modelo. Portal HTTP 403 (HTML). Há requisitos nas pp. 20–22 da norma, sem formulário específico confirmado. | `storage/normas_brutas/cpfl-paulista/` |
+| cpfl-piratininga | Procuração do titular, se houver procurador | Sem URL | [Página](https://www.cpfl.com.br/mini-e-microgeracao) | Cadastro sem anexo ou URL de modelo. Portal HTTP 403 (HTML). Há requisitos nas pp. 20–22 da norma, sem formulário específico confirmado. | `storage/normas_brutas/cpfl-piratininga/` |
+| cpfl-santa-cruz | Procuração do titular, se houver procurador | Sem URL | [Página](https://www.cpfl.com.br/mini-e-microgeracao) | Cadastro sem anexo ou URL de modelo. Portal HTTP 403 (HTML). Há requisitos nas pp. 20–22 da norma, sem formulário específico confirmado. | `storage/normas_brutas/cpfl-santa-cruz/` |
+| rge-sul | Procuração do titular, se houver procurador | Sem URL | [Página](https://www.cpfl.com.br/mini-e-microgeracao) | Cadastro sem anexo ou URL de modelo. Portal HTTP 403 (HTML). Há requisitos nas pp. 20–22 da norma, sem formulário específico confirmado. | `storage/normas_brutas/rge-sul/` |
+| neoenergia-coelba | Planilha de projeto MMGD, memorial e eventual unifilar (XLSM) | [Consultar](https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true) | [Página](https://www.neoenergia.com/web/bahia) | ProxyError 403 Forbidden no CONNECT. Link do cadastro é do DF. Confirmar versão regional antes do uso. | `storage/normas_brutas/neoenergia-coelba/` |
+| neoenergia-coelba | Cartilha MMGD (PDF) | [Consultar](https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf) | [Página](https://www.neoenergia.com/web/bahia) | ProxyError 403 Forbidden no CONNECT. Link do cadastro é do DF. Confirmar versão regional antes do uso. | `storage/normas_brutas/neoenergia-coelba/` |
+| neoenergia-coelba | Diretrizes de procuração, se houver representante | [Consultar](https://www.neoenergia.com/geracao-distribuida) | [Página](https://www.neoenergia.com/web/bahia) | ProxyError 403 Forbidden no CONNECT. Registro de portal sem arquivo. | `storage/normas_brutas/neoenergia-coelba/` |
+| neoenergia-celpe | Planilha de projeto MMGD, memorial e eventual unifilar (XLSM) | [Consultar](https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true) | [Página](https://www.neoenergia.com/web/pernambuco) | ProxyError 403 Forbidden no CONNECT. Link do cadastro é do DF. Confirmar versão regional antes do uso. | `storage/normas_brutas/neoenergia-celpe/` |
+| neoenergia-celpe | Cartilha MMGD (PDF) | [Consultar](https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf) | [Página](https://www.neoenergia.com/web/pernambuco) | ProxyError 403 Forbidden no CONNECT. Link do cadastro é do DF. Confirmar versão regional antes do uso. | `storage/normas_brutas/neoenergia-celpe/` |
+| neoenergia-celpe | Diretrizes de procuração, se houver representante | [Consultar](https://www.neoenergia.com/geracao-distribuida) | [Página](https://www.neoenergia.com/web/pernambuco) | ProxyError 403 Forbidden no CONNECT. Registro de portal sem arquivo. | `storage/normas_brutas/neoenergia-celpe/` |
+| neoenergia-coelba | Ordem da proteção geral e da medição em BT com microgeração | Sem URL | [Portal](https://www.neoenergia.com/web/bahia) | Conflito de leitura entre 031 §7.8.3 e 030 §6.12.1.1. ProxyError 403 no CONNECT. Solicitar desenho ou parecer regional. | `storage/normas_brutas/neoenergia-coelba/` |
+| neoenergia-celpe | Ordem da proteção geral e da medição em BT com microgeração | Sem URL | [Portal](https://www.neoenergia.com/web/pernambuco) | Conflito de leitura entre 031 §7.8.3 e 030 §6.12.1.1. ProxyError 403 no CONNECT. Solicitar desenho ou parecer regional. | `storage/normas_brutas/neoenergia-celpe/` |
+
+## Vigência externa a reconfirmar
+
+Os PDFs no Supabase foram abertos e datados. As páginas de [normas da RGE](https://rge-rs.com.br/normas-tecnicas) e [microgeração da RGE](https://rge-rs.com.br/microgeradores-e-minigeradores) responderam HTTP 200. A [cartilha](https://rge-rs.com.br/sites/cpfl/files/2021-12/Cartilha_Geracao_Distr.pdf) coincidiu por SHA-256 com a do acervo. Os acessos aos PDFs GED 15303 e GED 13 em CPFL e aos endereços técnicos redirecionados para HTTPS retornaram HTTP 403 com HTML. O proxy recusou CONNECT com 403 nos portais de BA e PE e nos links cadastrados das DIS-NOR-031 e 030. A revisão consultada é a do arquivo. Não houve confirmação de que seja a última publicada.
+
+## Conferência dos cinco uploads de BA e PE
+
+Permanece a solicitação de desenho de entrada ou esclarecimento formal para microgeração em BT. Uma resposta comum serve se mencionar as duas áreas de concessão. Ver [comparação dos textos originais](04_conferencia_neoenergia.pdf), p. 1. As novas referências de MT, AT, armazenamento e minigeração não autorizam encerrar esse item.

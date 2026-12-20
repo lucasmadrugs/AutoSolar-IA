@@ -1,0 +1,184 @@
+{
+  "concessionaria_slug": "rge-sul",
+  "nome_oficial": "RGE Sul Distribuidora de Energia S.A. (Grupo CPFL)",
+  "grupo": "Grupo CPFL Energia",
+  "norma_base": "ENER-15303-2025-RE-NOR",
+  "revisao": "13.0",
+  "data_publicacao": "2025-12-22",
+  "data_aprovacao": null,
+  "url_oficial": "https://www.cpfl.com.br/sites/cpfl/files/2021-12/GED-15303.pdf",
+  "url_cadastro_revalidada": false,
+  "origem_documento": "supabase",
+  "data_verificacao": "2026-12-18",
+  "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+  "paginas_anexo_modelo": [
+    47,
+    49,
+    50
+  ],
+  "paginas_requisitos": [
+    10,
+    11,
+    30,
+    47,
+    49,
+    50,
+    56,
+    57
+  ],
+  "alcance_anexo": "B.1 funcional BT, notas B.3 e placa C",
+  "tipo_evidencia": "conforme_texto_norma",
+  "revisao_visual_humana": false,
+  "vigencia_externa_confirmada": false,
+  "referencia_prancha": "ENER-15303-2025-RE-NOR v13.0   /   GED 13 v44.0",
+  "padrao_entrada": {
+    "norma": "DIST-13-2025-RE-NOR",
+    "revisao": "44.0",
+    "pagina": 12,
+    "sha256": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+    "url_cadastro": "https://www.cpfl.com.br/sites/cpfl/files/ligacao-nova/GED-13.pdf",
+    "paginas_conferidas": [
+      12,
+      13,
+      31,
+      32,
+      33,
+      70,
+      83,
+      84
+    ],
+    "dps": "Tipo II / 275 V",
+    "ordem_pendente_confirmacao": false
+  },
+  "prancha": {
+    "formato": "A3",
+    "orientacao": "paisagem",
+    "margens_mm": [
+      8,
+      8,
+      8,
+      8
+    ],
+    "escala_automatica": false,
+    "versao_dxf": "AC1024"
+  },
+  "carimbo": {
+    "id": "AUTOSOLAR_BT",
+    "origem": "AutoSolar",
+    "posicao_mm": [
+      8,
+      8,
+      404,
+      38
+    ],
+    "campos_obrigatorios": null,
+    "assinatura_digital": null,
+    "campos": [
+      "cliente",
+      "UC",
+      "local",
+      "documento",
+      "empresa",
+      "RT",
+      "registro",
+      "ART/TRT",
+      "projeto",
+      "data",
+      "prancha",
+      "escala"
+    ]
+  },
+  "topologia": {
+    "fluxo": "rede_para_geracao",
+    "orientacao": "vertical",
+    "variantes": [
+      "Bifásico",
+      "Trifásico"
+    ],
+    "ordem_entrada": [
+      "medidor",
+      "disjuntor geral"
+    ],
+    "seccionadora_visivel": null,
+    "rele_protecoes": "anti-ilhamento",
+    "dps": {
+      "fonte": "sizing_details.dps_specification"
+    },
+    "medicao": "direta bidirecional",
+    "tc_tp": false,
+    "aterramento_bep": "PE",
+    "placa_gd": {
+      "dimensoes_cm": [
+        13,
+        13
+      ],
+      "referencia": "Anexo C",
+      "linhas": [
+        "CUIDADO",
+        "RISCO DE CHOQUE",
+        "ELÉTRICO",
+        "GERAÇÃO PRÓPRIA"
+      ],
+      "instalacao": "Mínimo de duas placas com gravação indelével. Rebitar na tampa do medidor e instalar outra no ponto de entrega. Ver §6.14 e Anexo C."
+    }
+  },
+  "quadros": {
+    "ordem": [
+      "circuito FV",
+      "arranjo CC",
+      "verificações"
+    ],
+    "colunas": [
+      "string",
+      "MPPT",
+      "módulos",
+      "Vmpp",
+      "Voc",
+      "Imp"
+    ],
+    "diagrama_blocos": false,
+    "croqui": false
+  },
+  "notas_literais": [
+    "CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA"
+  ],
+  "notas": [
+    "Mín. 2 placas / Rebites na tampa do medidor e outra no ponto de entrega (§6.14 e C).",
+    "DPS de entrada no compartimento do DJ. Coordenar com o DPS FV.",
+    "GED 13 §6.12.2 / In ≥ 5 kA, Imáx ≥ 12 kA, Up ≤ 1,5 kV. Ver desenho 14.",
+    "Validar proteção interna, indicador e conexão ao BEP conforme pp. 32–33.",
+    "RGE / 127/220 V só em áreas de exceção. Confirmar com a RGE (§6.3).",
+    "Verificar categoria e potência pelo Anexo H e documentação do item 6.8.3."
+  ],
+  "layers": [
+    "0-BORDA",
+    "1-CARIMBO",
+    "2-CABOS-CC",
+    "3-CABOS-CA",
+    "4-EQUIPAMENTOS",
+    "5-PROTECOES",
+    "6-TEXTOS"
+  ],
+  "cores_aci": [
+    7,
+    7,
+    1,
+    5,
+    4,
+    30,
+    7
+  ],
+  "espessuras_mm": [
+    0.5,
+    0.35,
+    0.35,
+    0.35,
+    0.4,
+    0.35,
+    0.18
+  ],
+  "fontes": [
+    "LiberationSans-Regular.ttf"
+  ],
+  "pendencia_normativa": "Confirmar tensão municipal. A prova bifásica pressupõe localidade excepcional com rede 127/220 V."
+}

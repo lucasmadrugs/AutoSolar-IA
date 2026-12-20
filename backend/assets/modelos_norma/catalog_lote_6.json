@@ -1,0 +1,66 @@
+{
+  "CERBRANORTE": {
+    "filename": "modelo_diagrama_norma_cerbranorte.pdf",
+    "pages": 30,
+    "table": 4,
+    "sources": [
+      "FECO-G-03 v. 03/20"
+    ],
+    "description": "Figura 3, p. 35. Inversor em BT e proteção integrada. Placa da figura 13. CERBRANORTE / Confirmar edição vigente e padrão de entrada antes do uso."
+  },
+  "CERTEL": {
+    "filename": "modelo_diagrama_norma_certel.pdf",
+    "pages": 30,
+    "table": 3,
+    "sources": [
+      "OTD 035.01.08 de 10/09/2025"
+    ],
+    "description": "FECOERGS, anexos V e XVII. Caixa individual em BT. Anexo XVIII apenas para consulta. CERTEL / Cópia local de 30/11/2023. Confirmar adoção da edição de 2025."
+  },
+  "COPREL": {
+    "filename": "modelo_diagrama_norma_coprel.pdf",
+    "pages": 30,
+    "table": 3,
+    "sources": [
+      "OTD 035.01.08 de 10/09/2025"
+    ],
+    "description": "FECOERGS, anexos V e XVII. Caixa individual em BT. Anexo XVIII apenas para consulta. COPREL / Cópia local de 16/12/2019. Confirmar adoção da edição de 2025."
+  },
+  "CERFOX": {
+    "filename": "modelo_diagrama_norma_cerfox.pdf",
+    "pages": 30,
+    "table": 3,
+    "sources": [
+      "OTD 035.01.08 de 10/09/2025"
+    ],
+    "description": "FECOERGS, anexos V e XVII. Caixa individual em BT. Anexo XVIII apenas para consulta. Confirmar adoção da OTD de 2025 com a CERFOX."
+  },
+  "CERMISSÕES": {
+    "filename": "modelo_diagrama_norma_cermissoes.pdf",
+    "pages": 30,
+    "table": 3,
+    "sources": [
+      "OTD 035.01.08 de 10/09/2025"
+    ],
+    "description": "FECOERGS, anexos V e XVII. Caixa individual em BT. Anexo XVIII apenas para consulta. Confirmar adoção da OTD de 2025 com a CERMISSÕES."
+  },
+  "CRERAL": {
+    "filename": "modelo_diagrama_norma_creral.pdf",
+    "pages": 30,
+    "table": 3,
+    "sources": [
+      "OTD 035.01.08 de 10/09/2025"
+    ],
+    "description": "FECOERGS, anexos V e XVII. Caixa individual em BT. Anexo XVIII apenas para consulta. Confirmar adoção da OTD de 2025 com a CRERAL."
+  },
+  "CERIM": {
+    "filename": "modelo_diagrama_norma_cerim.pdf",
+    "pages": 35,
+    "table": 5,
+    "sources": [
+      "NTC-D-09 v. 03/2024",
+      "NTC-D-03 v. 02/2023"
+    ],
+    "description": "Figura 1, p. 50. Inversor em BT e proteção integrada. Placa da figura 7. CERIM / Confirmar edição vigente e padrão de entrada antes do uso."
+  }
+}

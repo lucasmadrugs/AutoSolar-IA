@@ -1,0 +1,195 @@
+{
+  "concessionaria_slug": "neoenergia-elektro",
+  "nome_oficial": "Neoenergia Elektro — Elektro Redes S.A.",
+  "grupo": "Grupo Neoenergia",
+  "norma_base": "DIS-NOR-031",
+  "revisao": "02",
+  "data_publicacao": null,
+  "data_aprovacao": "2025-05-16",
+  "url_oficial": "https://www.neoenergia.com/documents/d/sp/dis-nor-031-pdf?download=true",
+  "url_cadastro_revalidada": false,
+  "origem_documento": "supabase",
+  "data_verificacao": "2026-12-18",
+  "sha256_fonte": "2c6a55ee6737ec1ef2b43d45a28beafa75719e7614402584e430a55b35ab218c",
+  "paginas_anexo_modelo": [
+    27
+  ],
+  "paginas_requisitos": [
+    3,
+    5,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    25,
+    27
+  ],
+  "alcance_anexo": "Apenas placa da figura 1. Figuras 3 a 6 excluídas por tratarem de controle de exportação.",
+  "tipo_evidencia": "conforme_texto_norma",
+  "revisao_visual_humana": false,
+  "vigencia_externa_confirmada": false,
+  "referencia_prancha": "SP e MS   /   DIS-NOR-031 rev. 02   /   DIS-NOR-030 rev. 07",
+  "padrao_entrada": {
+    "norma": "DIS-NOR-030",
+    "revisao": "07",
+    "pagina": 63,
+    "sha256": "45eaeea05addc18024c53088fc41c7a6b1f3580f96af9ae7f671d753c5e0cc3e",
+    "url_cadastro": "https://www.neoenergia.com/documents/d/sp/dis-nor-030-rev07?download=true",
+    "paginas_conferidas": [
+      5,
+      12,
+      13,
+      14,
+      33,
+      34,
+      35,
+      59,
+      60,
+      63,
+      51,
+      64
+    ],
+    "ordem_pendente_confirmacao": true,
+    "dps": "Caixa própria a jusante da medição e da proteção do alimentador, §6.12.16",
+    "tabela": 3,
+    "rede_ff_fn_v": "220/127",
+    "categorias_simuladas": [
+      "B1",
+      "T0"
+    ],
+    "observacao": "Notas 14 e 18, p. 60. Não extrapolar o estudo a redes especiais. A nota da p. 51 sobre B0 e B2 diverge das categorias da tabela rural, p. 64."
+  },
+  "prancha": {
+    "formato": "A3",
+    "orientacao": "paisagem",
+    "margens_mm": [
+      8,
+      8,
+      8,
+      8
+    ],
+    "escala_automatica": false,
+    "versao_dxf": "AC1024"
+  },
+  "carimbo": {
+    "id": "AUTOSOLAR_BT",
+    "origem": "AutoSolar",
+    "posicao_mm": [
+      8,
+      8,
+      404,
+      38
+    ],
+    "campos_obrigatorios": null,
+    "assinatura_digital": null,
+    "campos": [
+      "cliente",
+      "UC",
+      "local",
+      "documento",
+      "empresa",
+      "RT",
+      "registro",
+      "ART/TRT",
+      "projeto",
+      "data",
+      "prancha",
+      "escala"
+    ]
+  },
+  "topologia": {
+    "fluxo": "rede_para_geracao",
+    "orientacao": "vertical",
+    "variantes": [
+      "Bifásico",
+      "Trifásico"
+    ],
+    "ordem_entrada": [
+      "disjuntor geral",
+      "medidor"
+    ],
+    "seccionadora_visivel": null,
+    "rele_protecoes": "Interrupção automática por relé ou contator, tabela 1",
+    "dps": {
+      "fonte": "sizing_details.dps_specification"
+    },
+    "medicao": "direta bidirecional",
+    "tc_tp": false,
+    "aterramento_bep": "PE",
+    "placa_gd": {
+      "dimensoes_cm": [
+        25,
+        18
+      ],
+      "referencia": "Figura 1",
+      "linhas": [
+        "CUIDADO",
+        "RISCO DE CHOQUE",
+        "ELÉTRICO",
+        "GERAÇÃO PRÓPRIA"
+      ],
+      "instalacao": "PVC, aço inoxidável ou alumínio. Instalar no ponto de conexão junto ao padrão de entrada."
+    }
+  },
+  "quadros": {
+    "ordem": [
+      "circuito FV",
+      "arranjo CC",
+      "verificações"
+    ],
+    "colunas": [
+      "string",
+      "MPPT",
+      "módulos",
+      "Vmpp",
+      "Voc",
+      "Imp"
+    ],
+    "diagrama_blocos": false,
+    "croqui": false
+  },
+  "notas_literais": [
+    "CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA"
+  ],
+  "notas": [
+    "ORDEM PENDENTE / DJ antes do medidor conforme DIS-NOR-031 §7.8.3.",
+    "DIS-NOR-030 §6.12.1.1 indica depois. Confirmar por escrito antes de executar.",
+    "Elektro / Tabela 3, p. 63. Fora do escopo rural e da rede 380/220 V.",
+    "Verificar ensaios, atuação física de INT e aplicabilidade do item 7.9.3.",
+    "Placa no ponto de conexão junto à entrada. Usar PVC, inox ou alumínio.",
+    "Neutro contínuo. Conferir tensão local e categoria pela carga da UC."
+  ],
+  "layers": [
+    "0-BORDA",
+    "1-CARIMBO",
+    "2-CABOS-CC",
+    "3-CABOS-CA",
+    "4-EQUIPAMENTOS",
+    "5-PROTECOES",
+    "6-TEXTOS"
+  ],
+  "cores_aci": [
+    7,
+    7,
+    1,
+    5,
+    4,
+    30,
+    7
+  ],
+  "espessuras_mm": [
+    0.5,
+    0.35,
+    0.35,
+    0.35,
+    0.4,
+    0.35,
+    0.18
+  ],
+  "fontes": [
+    "LiberationSans-Regular.ttf"
+  ],
+  "pendencia_normativa": "Obter orientação regional sobre DIS-NOR-031 §7.8.3 e DIS-NOR-030 §6.12.1.1."
+}

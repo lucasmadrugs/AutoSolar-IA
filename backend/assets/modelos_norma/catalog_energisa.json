@@ -1,0 +1,68 @@
+{
+  "Energisa Minas Rio": {
+    "filename": "modelo_diagrama_norma_energisa_minas_rio.pdf",
+    "pages": 56,
+    "sources": [
+      "NDU-013",
+      "NDU-001",
+      "NDU-015"
+    ],
+    "table": 16,
+    "description": "Desenhos de BT e MT da Energisa. Rede de referência 220/127 V, Tabela 16 da NDU-001. Confirmar a tensão na localidade da EMR, inclusive nas áreas de Nova Friburgo. A nota II da Tabela 1 prevê redes distintas."
+  },
+  "Energisa Sul-Sudeste": {
+    "filename": "modelo_diagrama_norma_energisa_sul_sudeste.pdf",
+    "pages": 56,
+    "sources": [
+      "NDU-013",
+      "NDU-001",
+      "NDU-015"
+    ],
+    "table": 16,
+    "description": "Desenhos de BT e MT da Energisa. Rede de referência 220/127 V, Tabela 16 da NDU-001. A rede monofásica 254/127 V consta separadamente na Tabela 1. Não aplicar o cenário de 220/127 V a esse atendimento."
+  },
+  "Energisa MT": {
+    "filename": "modelo_diagrama_norma_energisa_mt.pdf",
+    "pages": 56,
+    "sources": [
+      "NDU-013",
+      "NDU-001",
+      "NDU-015"
+    ],
+    "table": 16,
+    "description": "Desenhos de BT e MT da Energisa. Rede de referência 220/127 V, Tabela 16 da NDU-001. A Tabela 5 da NDU-013 inclui a EMT. Confirmar a rede local. Para 380/220 V no interior, obter aprovação prévia conforme nota I da Tabela 1."
+  },
+  "Energisa MS": {
+    "filename": "modelo_diagrama_norma_energisa_ms.pdf",
+    "pages": 56,
+    "sources": [
+      "NDU-013",
+      "NDU-001",
+      "NDU-015"
+    ],
+    "table": 16,
+    "description": "Desenhos de BT e MT da Energisa. Rede de referência 220/127 V, Tabela 16 da NDU-001. Para a EMS, distinguir a rede trifásica 220/127 V da rede monofásica 254/127 V da Tabela 1."
+  },
+  "Energisa TO": {
+    "filename": "modelo_diagrama_norma_energisa_to.pdf",
+    "pages": 56,
+    "sources": [
+      "NDU-013",
+      "NDU-001",
+      "NDU-015"
+    ],
+    "table": 18,
+    "description": "Desenhos de BT e MT da Energisa. Rede de referência 380/220 V, Tabela 18 da NDU-001. A Tabela 1 também lista 440/220 V para a ETO. Esse atendimento exige análise própria conforme a Tabela 8 da NDU-013."
+  },
+  "Energisa PB": {
+    "filename": "modelo_diagrama_norma_energisa_pb.pdf",
+    "pages": 56,
+    "sources": [
+      "NDU-013",
+      "NDU-001",
+      "NDU-015"
+    ],
+    "table": 18,
+    "description": "Desenhos de BT e MT da Energisa. Rede de referência 380/220 V, Tabela 18 da NDU-001. A Tabela 1 também lista 230 V fase-neutro para a EPB. Confirmar o padrão local antes de utilizar equipamento de 220 V."
+  }
+}

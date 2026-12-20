@@ -1,0 +1,5724 @@
+{
+  "cadernos": {
+    "Equatorial GO": {
+      "arquivo": "modelo_diagrama_norma_equatorial_go.pdf",
+      "paginas": 68,
+      "concessionaria_slug": "equatorial-go",
+      "sha256": "11644eecb6fa817f0218ac94a745e8fb905763c2a29f6d6e5d265fffa9f292da",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            64.0,
+            156.0,
+            535.0,
+            765.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 87,
+          "recorte_pt": [
+            66.0,
+            155.0,
+            536.0,
+            305.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 86,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 87,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 88,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 52,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 53,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 57,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 28,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 31,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 44,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 45,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 46,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 23,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 81,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 24,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 82,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 25,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 83,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 26,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 84,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 27,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 85,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 28,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 29,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 20,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 30,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 31,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 32,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 24,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 33,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 25,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 34,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 26,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 35,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 27,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 36,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 37,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 38,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 39,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 73,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 40,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 74,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 41,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 5,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 42,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 6,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 43,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 7,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 44,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 8,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 45,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 9,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 46,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 10,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 47,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 11,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 48,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 69,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 49,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 70,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 50,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 71,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 51,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 72,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 52,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 73,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 53,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 74,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 54,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 75,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 55,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 76,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 56,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 79,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 57,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 80,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 58,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 62,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 59,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 60,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 64,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 61,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 66,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 62,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 67,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 63,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 68,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 64,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 212,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 65,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 213,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 66,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 214,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 67,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 215,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 68,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 221,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        }
+      ]
+    },
+    "Equatorial PA": {
+      "arquivo": "modelo_diagrama_norma_equatorial_pa.pdf",
+      "paginas": 68,
+      "concessionaria_slug": "equatorial-pa",
+      "sha256": "a6154953c40b761485c1f79d3a80c32571e5a198da47918c872815d4ad4a723b",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            64.0,
+            156.0,
+            535.0,
+            765.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 87,
+          "recorte_pt": [
+            66.0,
+            155.0,
+            536.0,
+            305.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 86,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 87,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 88,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 52,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 53,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 57,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 28,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 31,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 44,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 45,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 46,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 23,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 81,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 24,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 82,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 25,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 83,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 26,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 84,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 27,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 85,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 28,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 29,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 20,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 30,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 31,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 31,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 32,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 32,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 24,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 33,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 25,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 34,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 26,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 35,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 27,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 36,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 37,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 38,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 39,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 73,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 40,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 74,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 41,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 5,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 42,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 6,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 43,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 7,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 44,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 8,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 45,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 9,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 46,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 10,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 47,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 11,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 48,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 69,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 49,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 70,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 50,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 71,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 51,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 72,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 52,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 73,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 53,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 74,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 54,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 75,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 55,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 76,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 56,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 79,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 57,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 80,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 58,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 62,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 59,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 60,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 64,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 61,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 66,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 62,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 67,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 63,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 68,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 64,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 212,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 65,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 213,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 66,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 214,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 67,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 215,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 68,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 221,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        }
+      ]
+    },
+    "Equatorial MA": {
+      "arquivo": "modelo_diagrama_norma_equatorial_ma.pdf",
+      "paginas": 68,
+      "concessionaria_slug": "equatorial-ma",
+      "sha256": "55b11d4c55a1c35aa74d2c499b83ad52a76b8c36431a4d24c4fb3d297aef3cb1",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            64.0,
+            156.0,
+            535.0,
+            765.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 87,
+          "recorte_pt": [
+            66.0,
+            155.0,
+            536.0,
+            305.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 86,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 87,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 88,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 52,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 53,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 57,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 28,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 31,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 44,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 45,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 46,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 23,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 81,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 24,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 82,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 25,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 83,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 26,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 84,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 27,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 85,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 28,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 29,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 20,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 30,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 31,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 32,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 24,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 33,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 25,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 34,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 26,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 35,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 27,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 36,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 37,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 38,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 39,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 73,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 40,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 74,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 41,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 5,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 42,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 6,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 43,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 7,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 44,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 8,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 45,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 9,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 46,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 10,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 47,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 11,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 48,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 69,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 49,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 70,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 50,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 71,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 51,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 72,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 52,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 73,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 53,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 74,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 54,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 75,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 55,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 76,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 56,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 79,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 57,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 80,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 58,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 62,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 59,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 60,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 64,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 61,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 66,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 62,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 67,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 63,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 68,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 64,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 212,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 65,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 213,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 66,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 214,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 67,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 215,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 68,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 221,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        }
+      ]
+    },
+    "Equatorial PI": {
+      "arquivo": "modelo_diagrama_norma_equatorial_pi.pdf",
+      "paginas": 68,
+      "concessionaria_slug": "equatorial-pi",
+      "sha256": "6667b900c994795cbc67b17ef710eb214c69124862582be451723cd6b51db059",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            64.0,
+            156.0,
+            535.0,
+            765.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 87,
+          "recorte_pt": [
+            66.0,
+            155.0,
+            536.0,
+            305.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 86,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 87,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 88,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 52,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 53,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 57,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 28,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 31,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 44,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 45,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 46,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 23,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 81,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 24,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 82,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 25,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 83,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 26,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 84,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 27,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 85,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 28,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 29,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 20,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 30,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 31,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 32,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 24,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 33,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 25,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 34,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 26,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 35,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 27,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 36,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 37,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 38,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 39,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 73,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 40,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 74,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 41,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 5,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 42,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 6,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 43,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 7,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 44,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 8,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 45,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 9,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 46,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 10,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 47,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 11,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 48,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 69,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 49,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 70,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 50,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 71,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 51,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 72,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 52,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 73,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 53,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 74,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 54,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 75,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 55,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 76,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 56,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 79,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 57,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 80,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 58,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 62,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 59,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 60,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 64,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 61,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 66,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 62,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 67,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 63,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 68,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 64,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 212,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 65,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 213,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 66,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 214,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 67,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 215,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 68,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 221,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        }
+      ]
+    },
+    "Equatorial AL": {
+      "arquivo": "modelo_diagrama_norma_equatorial_al.pdf",
+      "paginas": 68,
+      "concessionaria_slug": "equatorial-al",
+      "sha256": "1dbbc1eb0df48e08d5059982ba4762c30e64bd781d25b9ef86516a7ff239c624",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            64.0,
+            156.0,
+            535.0,
+            765.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 87,
+          "recorte_pt": [
+            66.0,
+            155.0,
+            536.0,
+            305.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 86,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 87,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 88,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 52,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 53,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 57,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 28,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 31,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 44,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 45,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 46,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 23,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 81,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 24,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 82,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 25,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 83,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 26,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 84,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 27,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 85,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 28,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 29,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 20,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 30,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 31,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 32,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 24,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 33,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 25,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 34,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 26,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 35,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 27,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 36,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 37,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 38,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 39,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 73,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 40,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 74,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 41,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 5,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 42,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 6,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 43,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 7,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 44,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 8,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 45,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 9,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 46,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 10,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 47,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 11,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 48,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 69,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 49,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 70,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 50,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 71,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 51,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 72,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 52,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 73,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 53,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 74,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 54,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 75,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 55,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 76,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 56,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 79,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 57,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 80,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 58,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 62,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 59,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 60,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 64,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 61,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 66,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 62,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 67,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 63,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 68,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 64,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 212,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 65,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 213,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 66,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 214,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 67,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 215,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 68,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 221,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        }
+      ]
+    },
+    "CEEE Equatorial": {
+      "arquivo": "modelo_diagrama_norma_ceee_equatorial.pdf",
+      "paginas": 71,
+      "concessionaria_slug": "ceee-equatorial",
+      "sha256": "04508ec06cc521d2e3ad042f48b574941ff7f37bb8aa579e1944890a25a580a1",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            64.0,
+            156.0,
+            535.0,
+            765.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 87,
+          "recorte_pt": [
+            66.0,
+            155.0,
+            536.0,
+            305.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 86,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 87,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 88,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 52,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 53,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 57,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 28,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 31,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 44,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 45,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 46,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 23,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 81,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 24,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 82,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 25,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 83,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 26,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 84,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 27,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 85,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 28,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 29,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 20,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 30,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 31,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 31,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 32,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 32,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 39,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 33,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 40,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 34,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 54,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 35,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 24,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 36,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 25,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 37,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 26,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 38,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 27,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 39,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 40,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 41,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 42,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 73,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 43,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 74,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 44,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 5,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 45,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 6,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 46,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 7,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 47,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 8,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 48,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 9,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 49,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 10,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 50,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 11,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 51,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 69,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 52,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 70,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 53,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 71,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 54,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 72,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 55,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 73,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 56,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 74,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 57,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 75,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 58,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 76,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 59,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 79,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 60,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 80,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 61,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 62,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 62,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 63,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 64,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 64,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 66,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 65,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 67,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 66,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 68,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 67,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 212,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 68,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 213,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 69,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 214,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 70,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 215,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 71,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 221,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        }
+      ]
+    },
+    "Equatorial AP": {
+      "arquivo": "modelo_diagrama_norma_equatorial_ap.pdf",
+      "paginas": 68,
+      "concessionaria_slug": "equatorial-ap",
+      "sha256": "634fc523d4c3388095dfb5b5aed7d2b4b50a166d59477658f038acbd9bdc0b2f",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            64.0,
+            156.0,
+            535.0,
+            765.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 87,
+          "recorte_pt": [
+            66.0,
+            155.0,
+            536.0,
+            305.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 86,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 87,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 88,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 52,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 53,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 57,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 28,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 31,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 44,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 45,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 46,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 23,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 81,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 24,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 82,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 25,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 83,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 26,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 84,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 27,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 85,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 28,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 29,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 20,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 30,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 31,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 31,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 32,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 32,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 24,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 33,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 25,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 34,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 26,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 35,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 27,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 36,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 37,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 38,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 39,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 73,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 40,
+          "fonte": "NT.00001.EQTL rev. 09",
+          "sha256_fonte": "30106bcc10b5317d56f89a92c1ba8c36e9a67e5040ae1b33d09a8e8e7ac7a0b8",
+          "pagina_fonte": 74,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 41,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 5,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 42,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 6,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 43,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 7,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 44,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 8,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 45,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 9,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 46,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 10,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 47,
+          "fonte": "Anexo III rev. 07",
+          "sha256_fonte": "7ddc73bc871889700300ae95ddeb6d63e1148d75fc0927623bdb16b0567cf68d",
+          "pagina_fonte": 11,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 48,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 69,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 49,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 70,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 50,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 71,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 51,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 72,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 52,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 73,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 53,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 74,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 54,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 75,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 55,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 76,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 56,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 79,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 57,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 80,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 58,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 62,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 59,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 60,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 64,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 61,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 66,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 62,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 67,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 63,
+          "fonte": "NT.00020.EQTL rev. 07",
+          "sha256_fonte": "0603693227007d4677dc810d3cdd4a6500acddc278ecbcb27dfb2fc3d3f8c26b",
+          "pagina_fonte": 68,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 64,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 212,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 65,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 213,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 66,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 214,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 67,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 215,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 68,
+          "fonte": "NT.00002.EQTL rev. 10",
+          "sha256_fonte": "6b00802f85fe12943d6d194ae517c656f72d85431406776843c25bafa2d87f32",
+          "pagina_fonte": 221,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        }
+      ]
+    }
+  }
+}

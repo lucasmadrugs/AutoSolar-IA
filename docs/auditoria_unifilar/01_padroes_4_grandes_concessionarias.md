@@ -1,3 +1,5 @@
+> **Levantamento histórico de 17/12/2026.** Para as quatro distribuidoras CPFL/RGE e para Neoenergia Coelba e Pernambuco em BT, consulte a [auditoria com PDFs do acervo](00_matriz_66_concessionarias.md). A cartilha CPFL disponível tem 26 páginas e a norma 15303 está na versão 13.0. A figura 6 da DIS-NOR-031 trata de SCRPI com armazenamento.
+
 # Padrões Oficiais de Diagrama Unifilar — 4 Grandes Concessionárias (Cemig, CPFL, Energisa e Neoenergia)
 
 > **Data da auditoria:** 17/12/2026  

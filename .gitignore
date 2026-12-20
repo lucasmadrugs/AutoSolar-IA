@@ -23,3 +23,6 @@ storage/normas_brutas/
 # OS / Editor
 .DS_Store
 *.log
+
+# Renderizações de fontes do acervo privado
+docs/auditoria_unifilar/candidatas/**/*.png

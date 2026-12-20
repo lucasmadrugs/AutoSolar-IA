@@ -13,7 +13,15 @@ class CreditAllocationItem(BaseModel):
     percentage: float = Field(..., gt=0.0, le=100.0)
 
 
-class HomologationConfigInput(BaseModel):
+class EntryData(BaseModel):
+    inverter_phases: Literal["L1", "L2", "L3", "L1-L2", "L1-L3", "L2-L3", "L1-L2-L3"] | None = None
+    grid_voltage: Literal["127/220", "220/380"] | None = None
+    mono_fv_single_pole: bool = False
+    entrance_environment: Literal["urbano_sem_pda", "urbano_com_pda", "rural"] | None = None
+    generation_installed: bool | None = None
+
+
+class HomologationConfigInput(EntryData):
     uc_number: str = Field(default="", max_length=40)
     consumer_class: str = Field(default="B1 — Residencial", max_length=60)
     subgroup: str = Field(default="Grupo B — Baixa Tensão", max_length=60)
@@ -145,7 +153,8 @@ class DossierPackageFileItem(BaseModel):
     note: str
 
 
-class HomologationDossierResponse(BaseModel):
+class HomologationDossierResponse(EntryData):
+    declared_entrance_breaker_a: int | None = None
     project_id: str
     project_code: str
     utility_company: str

@@ -1,0 +1,39 @@
+{
+  "ELFSM": {
+    "filename": "modelo_diagrama_norma_elfsm.pdf",
+    "pages": 15,
+    "table": null,
+    "sources": [
+      "NT-ENG-003 rev. 02"
+    ],
+    "description": "Figuras 03 e 04. O CAD usa um inversor e representa o QDC em unifilar. Vigência a confirmar. A figura 03 diverge do item 9.6."
+  },
+  "Hidropan": {
+    "filename": "modelo_diagrama_norma_hidropan.pdf",
+    "pages": 18,
+    "table": 11,
+    "sources": [
+      "Hidropan rev. 00",
+      "RIC 5ª edição"
+    ],
+    "description": "Anexos IV e V em BT. Estudo do ramo fotovoltaico do IV, até 15 kW e 40 A por fase. Edição de 2013. Confirmar vigência e padrão da entrada."
+  },
+  "Nova Palma (UHENPAL)": {
+    "filename": "modelo_diagrama_norma_nova_palma_uhenpal.pdf",
+    "pages": 14,
+    "table": null,
+    "sources": [
+      "Nova Palma v. 03"
+    ],
+    "description": "Requisitos escritos e formulários. Não há desenho padrão no PDF. O traçado é do AutoSolar. Versão de 2019. Confirmar proteção e seccionamento atuais."
+  },
+  "DCELT": {
+    "filename": "modelo_diagrama_norma_dcelt.pdf",
+    "pages": 23,
+    "table": null,
+    "sources": [
+      "DCELT v. 2.0"
+    ],
+    "description": "Anexos 06 e 07. O diagrama 1 cita Iguaçu Energia na rede. Aplicação a confirmar com a DCELT. Vigência a confirmar. A figura cita Iguaçu Energia na rede."
+  }
+}

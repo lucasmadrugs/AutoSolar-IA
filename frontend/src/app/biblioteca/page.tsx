@@ -138,7 +138,7 @@ export default function BibliotecaPage() {
   const [diagGroup, setDiagGroup] = useState<string>("ALL");
   const [diagTypeFilter, setDiagTypeFilter] = useState<"ALL" | UnifilarMode>("ALL");
   const [diagOfficialFilter, setDiagOfficialFilter] = useState<
-    "ALL" | "with_official" | "direct_template"
+    "ALL" | "with_official" | "direct_template" | "modelo_norma"
   >("ALL");
   const [expandedOfficialDocs, setExpandedOfficialDocs] = useState<Record<string, boolean>>({});
   const [showAllUtilities, setShowAllUtilities] = useState(false);
@@ -244,7 +244,7 @@ export default function BibliotecaPage() {
     }
   };
 
-  const handleDownloadDxfQuick = async (utilityKey: string, mode: UnifilarMode, sheetFormat: "A3" | "A4" = "A3") => {
+  const handleDownloadDxfQuick = async (utilityKey: string, mode: UnifilarMode, sheetFormat: "A1" | "A3" | "A4" = "A3") => {
     const key = `${utilityKey}:${mode}`;
     setDownloadingDxfKey(key);
     try {
@@ -431,6 +431,7 @@ export default function BibliotecaPage() {
       if (diagUf !== "ALL" && !c.states.includes(diagUf)) return false;
       if (diagGroup !== "ALL" && c.group_name !== diagGroup) return false;
       const docs = c.official_documents || [];
+      if (diagOfficialFilter === "modelo_norma" && !c.modelo_norma) return false;
       if (diagOfficialFilter === "with_official" && docs.length === 0) return false;
       if (
         diagOfficialFilter === "direct_template" &&
@@ -443,9 +444,10 @@ export default function BibliotecaPage() {
         return false;
       }
       if (term) {
+        const normBook = c.modelo_norma ? `Modelo Norma ${c.modelo_norma.description} ${c.modelo_norma.sources.join(" ")}` : "";
         const docsHay = docs.map((d) => `${d.title} ${d.norm_ref} ${d.includes_drawings}`).join(" ");
         const hay = normalizeText(
-          `${c.utility_key} ${c.short_name} ${c.display_name} ${c.group_name} ${c.norm_code} ${c.norm_title} ${c.states.join(" ")} ${docsHay}`,
+          `${c.utility_key} ${c.short_name} ${c.display_name} ${c.group_name} ${c.norm_code} ${c.norm_title} ${c.states.join(" ")} ${docsHay} ${normBook}`,
         );
         if (!hay.includes(term)) return false;
       }
@@ -1337,6 +1339,23 @@ export default function BibliotecaPage() {
                         Todas ({concessionarias.length})
                       </button>
                       <button
+                        id="btn-lib-filter-modelo-norma"
+                        type="button"
+                        aria-pressed={diagOfficialFilter === "modelo_norma"}
+                        onClick={() => setDiagOfficialFilter((prev) =>
+                          prev === "modelo_norma" ? "ALL" : "modelo_norma",
+                        )}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold cursor-pointer",
+                          diagOfficialFilter === "modelo_norma"
+                            ? "bg-[#0F172A] text-white"
+                            : "border border-slate-200 bg-white text-slate-800 hover:bg-slate-50",
+                        )}
+                      >
+                        <BookOpen className="h-3.5 w-3.5" />
+                        Modelo Norma ({concessionarias.filter((c) => c.modelo_norma).length})
+                      </button>
+                      <button
                         id="btn-lib-filter-official-docs"
                         type="button"
                         onClick={() =>
@@ -1386,6 +1405,10 @@ export default function BibliotecaPage() {
                       {visibleConcessionarias.map((util) => {
                         const utilModels = modelsByUtility.get(util.utility_key) || [];
                         const officialDocs = util.official_documents || [];
+                        const book = util.modelo_norma;
+                        const bookUrl = book && resolveAssetUrl(
+                          `/api/v1/concessionarias/diagram-library/modelo-norma?utility=${encodeURIComponent(util.utility_key)}`,
+                        );
                         const hasDirectTemplate = officialDocs.some(
                           (d) =>
                             d.doc_type === "diagram_template" ||
@@ -1471,6 +1494,38 @@ export default function BibliotecaPage() {
                                   Folha padrão: <strong className="font-mono text-[#334155]">{util.default_sheet}</strong>
                                 </span>
                               </div>
+
+                              {util.utility_key === "Energisa Borborema" && !book && (
+                                <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+                                  Modelo Universal. Falta confirmar com a distribuidora qual norma se aplica a Borborema.
+                                </p>
+                              )}
+                              {book && bookUrl && (
+                                <section
+                                  aria-label={`Modelo Norma de ${util.display_name}`}
+                                  className="rounded-xl border border-slate-200 border-l-4 border-l-[#F59E0B] bg-slate-50 p-3 text-xs text-slate-700"
+                                >
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <h4 className="flex items-center gap-1.5 font-bold text-[#0F172A]">
+                                      <BookOpen className="h-4 w-4" /> Modelo Norma
+                                    </h4>
+                                    <span>PDF · {book.pages} páginas</span>
+                                  </div>
+                                  <p className="mt-1.5 leading-relaxed">
+                                    {book.description}
+                                  </p>
+                                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                                    <a href={bookUrl} target="_blank" rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 rounded-lg bg-[#0F172A] px-3 py-2 font-semibold text-white hover:bg-slate-700">
+                                      <Eye className="h-3.5 w-3.5" /> Ver recortes
+                                    </a>
+                                    <a href={`${bookUrl}&download=true`} download={book.filename}
+                                      className="inline-flex items-center gap-1 py-2 font-semibold text-[#0F172A] hover:underline">
+                                      <Download className="h-3.5 w-3.5" /> Baixar PDF
+                                    </a>
+                                  </div>
+                                </section>
+                              )}
 
                               {/* Documentos e modelos oficiais publicados pela concessionária */}
                               {officialDocs.length > 0 && (

@@ -30,6 +30,9 @@ from app.schemas.homologation import (
     HomologationDossierResponse,
 )
 from app.services.art_service import build_art_draft, generate_art_mirror_pdf
+from app.services.bt_entry import review_entry
+from app.services.normas_seed import utility_key_to_slug
+from engine.unifilar import EQUATORIAL_BT, select_layout
 from app.services.cad_service import _compute_strings, generate_unifilar_bundle
 from app.services.concessionarias_rules import ConcessionariaCadRule, get_concessionaria_rule
 from app.services.equipment_library import (
@@ -125,6 +128,18 @@ def evaluate_homologation_dossier(
     is_three_phase_inverter = "Trifásico" in str(sizing.get("inverter_phase") or project.connection_type)
     entrance_voltage_v = int(rule.v_tri if project.connection_type == "Trifásico" else rule.v_mono)
 
+    slug = utility_key_to_slug(get_concessionaria_rule(project.utility_company, preserve_legacy_key=False).utility_key)
+    layout = select_layout(slug, "complete", rule.default_sheet, project.connection_type)
+    entry = None
+    if (layout.render and (not layout.spec.get("somente_estudo") or project.status == "modelo")
+            and cfg.subgroup.startswith("Grupo B") and sizing.get("inverter_type") == "string"
+            and sizing.get("inverter_quantity") == 1 and sizing.get("breaker_specification")
+            and sizing.get("nominal_voltage_v") and project.inverter_power_kw <= 75):
+        entry = review_entry(project, slug, cfg.model_dump())
+        voltage_label = entry.grid
+        if cfg.grid_voltage:
+            fn, ff = map(int, cfg.grid_voltage.split("/"))
+            entrance_voltage_v = fn if project.connection_type == "Monofásico" else ff
     entrance_breaker_a = cfg.entrance_breaker_a or _default_entrance_breaker(project, entrance_voltage_v)
     available_power_kw = _compute_available_power_kw(project.connection_type, entrance_voltage_v, entrance_breaker_a)
     power_within_limit = project.inverter_power_kw <= available_power_kw + 1e-6
@@ -183,6 +198,8 @@ def evaluate_homologation_dossier(
 
     module_model = str(sizing.get("module_model") or f"Módulo Monocristalino {project.module_power_wp} Wp")
     breaker_spec = str(sizing.get("breaker_specification") or f"Disjuntor DIN {project.breaker_rating_a}A Curva C")
+    if entry:
+        breaker_spec = entry.breaker_spec
     dps_spec = str(sizing.get("dps_specification") or "DPS Classe II CA/CC")
 
     calculations = EngineeringCalculationSummary(
@@ -227,7 +244,12 @@ def evaluate_homologation_dossier(
         ac_voltage_drop_pct=ac_dv_pct,
         ac_formula_text=ac_formula,
         dps_specification=dps_spec,
-        grounding_specification="Malha de Aterramento Equipotencializada (BEP) — Cabo Cobre 10 mm² + Haste 5/8\" × 2,4 m (R <= 10 Ω)",
+        grounding_specification=(
+            "Conferir neutro na caixa de medição e haste da entrada (NT.00001, pp. 24–25). "
+            "Dimensionar separadamente a malha de geração e o BEP (Anexo III, §8.5)."
+            if slug in EQUATORIAL_BT else
+            "Malha de Aterramento Equipotencializada (BEP) — Cabo Cobre 10 mm² + Haste 5/8\" × 2,4 m (R <= 10 Ω)"
+        ),
         hsp_annual_avg=proposal.hsp_annual_avg,
         detected_location=proposal.detected_location,
         annual_generation_kwh=proposal.annual_generation_year1_kwh,
@@ -402,11 +424,32 @@ def evaluate_homologation_dossier(
         )
     )
 
+    if entry:
+        checklist.append(ComplianceCheckItem(
+            code="BT_ENTRY", title="Fases, tensão e proteção de entrada",
+            status="error" if entry.errors else ("warning" if entry.warnings else "ok"),
+            detail=" ".join((entry.phases, entry.grid, entry.comparison, entry.entrance_spd, *entry.errors, *entry.warnings)),
+            recommendation="Validar a categoria e a proteção com o responsável técnico.",
+        ))
+        if not cfg.entrance_breaker_a:
+            power = next(item for item in checklist if item.code == "POWER_LIMIT")
+            power.title = "Potência disponível estimada"
+            power.status = "warning"
+            power.detail = "Sem corrente informada. Conferir o disjuntor geral da UC."
+            power.recommendation = None
+        elif slug in EQUATORIAL_BT:
+            power = next(item for item in checklist if item.code == "POWER_LIMIT")
+            if power.status == "ok":
+                power.status = "warning"
+                power.title = "Confirmar o fator de potência da UC"
+                power.detail = ("Estimativa para FP unitário. Aplicar o fator de potência da instalação "
+                                "antes de confirmar o limite em kW (NT.00020, p. 45).")
     passed_count = sum(1 for item in checklist if item.status == "ok")
     has_blocking = any(item.status == "error" for item in checklist)
 
-    uc_display = cfg.uc_number.strip() or "4008912745"
+    uc_display = cfg.uc_number.strip()
 
+    plate_w, plate_h, instructions, _ = _plaque_data(project)
     package_files = [
         DossierPackageFileItem(
             filename="01_Formulario_Solicitacao_Acesso.pdf",
@@ -431,10 +474,10 @@ def evaluate_homologation_dossier(
         ),
         DossierPackageFileItem(
             filename="03_Diagrama_Unifilar.pdf",
-            title="Diagrama Unifilar Prancha A3 (PDF Vetorial)",
+            title=f"Diagrama Unifilar Prancha {rule.default_sheet} (PDF Vetorial)",
             file_type="PDF",
             status="ready",
-            note="Renderização vetorial oficial da prancha DXF completa",
+            note="Renderização vetorial da prancha DXF completa",
         ),
         DossierPackageFileItem(
             filename="04_ART_Assinada.pdf",
@@ -459,10 +502,10 @@ def evaluate_homologation_dossier(
         ),
         DossierPackageFileItem(
             filename="07_Placa_Advertencia_Padrao.pdf",
-            title="Arte Oficial da Placa de Advertência (250×180 mm)",
+            title=f"Placa de advertência ({plate_w} × {plate_h} mm)",
             file_type="PDF",
             status="ready",
-            note=f"Padrão {rule.utility_key} ({rule.norm_code}) pronta para impressão",
+            note=instructions,
         ),
     ]
 
@@ -478,7 +521,30 @@ def evaluate_homologation_dossier(
         f"Norma Técnica da Distribuidora: {rule.display_name} — {rule.norm_code}",
     ]
 
+    if slug in EQUATORIAL_BT:
+        # O documento gerado pelo AutoSolar não substitui os formulários da rev. 07.
+        notes = {
+            "01": "Conferir anexo I ou II da revisão 07. A planilha do acervo corresponde à revisão 06.",
+            "02": "Completar o Anexo III, incluindo carga, fator de potência e proteções da instalação.",
+            "06": "Em caso de representação por terceiros, conferir a procuração registrada (pp. 79–80).",
+            "07": instructions + " Prova de estudo. Conferir fonte e fabricação.",
+        }
+        for item in package_files:
+            if item.filename[:2] in notes:
+                item.status = "warning"
+                item.note = notes[item.filename[:2]]
+
+    if entry and (entry.errors or entry.warnings):
+        for item in package_files:
+            if item.filename.startswith("03_Diagrama"):
+                item.status = "warning"
+                item.note = "Estudo com pendências de entrada. Conferir checklist antes de protocolar."
+
     return HomologationDossierResponse(
+        declared_entrance_breaker_a=cfg.entrance_breaker_a,
+        inverter_phases=cfg.inverter_phases, grid_voltage=cfg.grid_voltage,
+        mono_fv_single_pole=cfg.mono_fv_single_pole,
+        entrance_environment=cfg.entrance_environment, generation_installed=cfg.generation_installed,
         project_id=project.id,
         project_code=project.code,
         utility_company=rule.utility_key,
@@ -659,6 +725,35 @@ def _build_generation_bar_svg(project: Project, proposal_monthly: list[Any], avg
     return f'<img src="data:image/svg+xml;base64,{b64}" alt="Estimativa de Geração Mensal" style="width:100%;height:auto;display:block;" />'
 
 
+def _plaque_data(project: Project) -> tuple[int, int, str, str | None]:
+    canonical = get_concessionaria_rule(project.utility_company, preserve_legacy_key=False)
+    layout = select_layout(utility_key_to_slug(canonical.utility_key), "complete", canonical.default_sheet, project.connection_type)
+    if (not layout.render or not layout.spec["topologia"].get("placa_gd")
+            or (layout.spec.get("somente_estudo") and project.status != "modelo")):
+        return 250, 180, "Modelo genérico. Confirmar dimensões e instalação com a distribuidora.", None
+    plate = layout.spec["topologia"]["placa_gd"]
+    w, h = (n * 10 for n in plate["dimensoes_cm"])
+    instruction = f"{layout.spec['norma_base']} · {plate['referencia']} · {plate['instalacao']}"
+    yellow = "#FFCC24" if w == h else "#FFEF00"
+    texts = []
+    positions = (.245, .51, .635, .84)
+    if plate.get("endereco_obrigatorio"):
+        positions = (.245, .47, .60, .77)
+        address = " ".join((project.installation_address or "").split()) or "ENDEREÇO PENDENTE"
+        size = min(12, w * .85 / len(address))
+        texts.append(f'<text x="{w/2}" y="{h*.91}" font-size="{size}">{_esc(address)}</text>')
+    for line, fraction, scale in zip(plate["linhas"], positions, (.118 if plate.get("endereco_obrigatorio") else .143, .078, .078, .09)):
+        color = yellow if fraction < .3 else "#000000"
+        texts.append(f'<text x="{w/2}" y="{h*fraction}" fill="{color}" '
+                     f'font-size="{w*scale}">{_esc(line)}</text>')
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">
+      <rect x="1" y="1" width="{w-2}" height="{h-2}" rx="{h*.09}" fill="{yellow}" stroke="black" stroke-width="2"/>
+      <rect x="{w*.09}" y="{h*.055}" width="{w*.82}" height="{h*.255}" fill="black"/>
+      <g text-anchor="middle" font-family="Liberation Sans, sans-serif" font-weight="bold">{''.join(texts)}</g>
+    </svg>"""
+    return w, h, instruction, svg
+
+
 def _warning_plaque_svg_markup(rule: ConcessionariaCadRule, company_name: str, company_phone: str) -> str:
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 360" width="500" height="360">
       <rect x="6" y="6" width="488" height="348" rx="14" fill="#FACC15" stroke="#0F172A" stroke-width="10"/>
@@ -689,30 +784,27 @@ def generate_warning_plaque_pdf(
     rule = get_concessionaria_rule(project.utility_company)
     company_name = profile.company_name if profile and profile.company_name else "AutoSolar IA Engenharia"
     company_phone = profile.phone if profile and profile.phone else ""
-    plaque_svg = _warning_plaque_svg_markup(rule, company_name, company_phone)
+    plate_w, plate_h, instructions, svg = _plaque_data(project)
+    plaque_svg = svg or _warning_plaque_svg_markup(rule, company_name, company_phone)
+    guidance = ("Estudo para conferência. Validar antes de fabricar."
+                if project.status == "modelo" or "ENDEREÇO PENDENTE" in plaque_svg
+                else "Imprimir em A4 a 100%, sem ajuste.")
     plaque_b64 = base64.b64encode(plaque_svg.encode("utf-8")).decode("ascii")
 
     html_doc = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"/>
 <style>
-  @page {{ size: A4 landscape; margin: 8mm 12mm; }}
-  * {{ box-sizing: border-box; }}
-  body {{ font-family: "Liberation Sans", "DejaVu Sans", sans-serif; color: #0F172A; margin: 0; text-align: center; }}
-  .hdr {{ text-align: left; border-bottom: 1.2pt solid #0F172A; padding-bottom: 4pt; margin-bottom: 5mm; display: flex; justify-content: space-between; font-size: 8.2pt; }}
-  .plaque-box {{ width: 225mm; height: 162mm; margin: 0 auto; display: flex; align-items: center; justify-content: center; border: 0.8pt dashed #94A3B8; padding: 2.5mm; }}
-  .plaque-box img {{ width: 100%; height: 100%; object-fit: contain; display: block; }}
-  .spec {{ margin-top: 4mm; font-size: 7.8pt; color: #475569; line-height: 1.35; }}
+  @page {{ size: A4 landscape; margin: 0; }}
+  body {{ font: 8pt "Liberation Sans", sans-serif; color: #0F172A; text-align: center; margin: 0; }}
+  .hdr, .spec {{ position: absolute; left: 10mm; right: 10mm; }}
+  .hdr {{ top: {0 if plate_h == 200 else 6}mm; }}
+  .spec {{ bottom: {0 if plate_h == 200 else 6}mm; }}
+  img {{ position: absolute; width: {plate_w}mm; height: {plate_h}mm;
+         top: {(210-plate_h)/2}mm; left: {(297-plate_w)/2}mm; }}
 </style></head><body>
-  <div class="hdr">
-    <div><strong>ARTE OFICIAL — PLACA DE ADVERTÊNCIA (250 × 180 mm)</strong> · {_esc(rule.display_name)} ({_esc(rule.norm_code)})</div>
-    <div>Projeto: <strong>{_esc(project.code)}</strong> · Cliente: {_esc((project.client_name or "")[:36])}</div>
-  </div>
-  <div class="plaque-box">
-    <img src="data:image/svg+xml;base64,{plaque_b64}" alt="Placa de Advertência" />
-  </div>
-  <div class="spec">
-    <strong>Especificação de confecção (Proporção real 250 × 180 mm):</strong> Placa rígida em alumínio anodizado, PVC expandido ou acrílico 2 mm, resistente a intempéries (UV), espessura mínima 1,5 mm, fixada em local visível junto ao padrão de medição / caixa do medidor bidirecional.
-  </div>
+  <div class="hdr">Placa de advertência · {plate_w} × {plate_h} mm · {_esc(rule.utility_key)} · {guidance}</div>
+  <img src="data:image/svg+xml;base64,{plaque_b64}" alt="Placa de advertência" />
+  <div class="spec">{_esc(instructions)}</div>
 </body></html>"""
     pdf_bytes = HTML(string=html_doc).write_pdf(font_config=font_config)
     assert pdf_bytes is not None
@@ -756,8 +848,9 @@ def generate_technical_memorial_pdf(
         utility=rule.utility_key,
     )
     gen_chart = _build_generation_bar_svg(project, proposal.monthly_comparison, calc.avg_monthly_generation_kwh)
+    plate_w, plate_h, instructions, svg = _plaque_data(project)
     plaque_b64 = base64.b64encode(
-        _warning_plaque_svg_markup(rule, company_name, company_phone).encode("utf-8")
+        (svg or _warning_plaque_svg_markup(rule, company_name, company_phone)).encode("utf-8")
     ).decode("ascii")
 
     now_br = datetime.now(timezone.utc).strftime("%d/%m/%Y")
@@ -894,7 +987,7 @@ def generate_technical_memorial_pdf(
     <div class="col box">
       <div class="kv"><span>Distribuidora</span><strong>{_esc(rule.display_name)}</strong></div>
       <div class="kv"><span>Tipo de Ligação / Tensão</span><strong class="mono">{_esc(project.connection_type)} · {_esc(calc.voltage_label)}</strong></div>
-      <div class="kv"><span>Disjuntor Geral do Padrão</span><strong class="mono">{calc.entrance_breaker_a} A</strong></div>
+      <div class="kv"><span>Disjuntor Geral do Padrão</span><strong class="mono">{calc.entrance_breaker_a} A{" (estimativa)" if dossier.declared_entrance_breaker_a is None else ""}</strong></div>
       <div class="kv"><span>Potência Disponibilizada (P_disp)</span><strong class="mono">{_fmt_num(calc.available_power_kw, 2)} kW</strong></div>
       <div class="kv"><span>Potência de Geração (Inversor)</span><strong class="mono">{_fmt_num(calc.inverter_power_kw, 2)} kW <span class="{'badge-ok' if calc.power_within_limit else 'badge-err'}">{'CONFORME' if calc.power_within_limit else 'AUMENTO CARGA'}</span></strong></div>
       <div class="kv"><span>Modalidade Compensação</span><strong>{'Autoconsumo Remoto' if dossier.remote_self_consumption else 'Autoconsumo Local (GD II)'}</strong></div>
@@ -944,6 +1037,7 @@ def generate_technical_memorial_pdf(
     <p style="margin:0 0 4pt 0;"><strong>5.1 Circuito de Corrente Contínua (CC — ABNT NBR 16612 / NBR 16690):</strong> Cabo solar flexível isolação XLPE 1,8 kV CC, seção <strong>{_fmt_num(calc.dc_cable_section_mm2, 0)} mm²</strong>, comprimento médio {calc.dc_cable_distance_m:g} m. Capacidade corrigida Iz' = <strong>{_fmt_num(calc.dc_ampacity_corrected_a, 1)} A</strong> ≥ I_proj,CC ({_fmt_num(calc.dc_design_current_a, 2)} A).</p>
     <div class="formula">{_esc(calc.dc_formula_text)} &nbsp;&nbsp;<span class="{'badge-ok' if calc.dc_voltage_drop_pct <= 2.0 else 'badge-err'}">{'APROVADO ≤ 2,0%' if calc.dc_voltage_drop_pct <= 2.0 else 'REVISAR'}</span></div>
 
+    <p>{_esc(next((item.detail for item in dossier.checklist if item.code == "BT_ENTRY"), ""))}</p>
     <p style="margin:6pt 0 4pt 0;"><strong>5.2 Circuito de Corrente Alternada (CA — ABNT NBR 5410, Método B1):</strong> Condutor de cobre PVC 70°C, seção <strong>{_fmt_num(calc.ac_cable_section_mm2, 0)} mm²</strong>, comprimento médio {calc.ac_cable_distance_m:g} m. Corrente nominal Inom = {_fmt_num(calc.ac_nominal_current_a, 1)} A · I_proj = 1,25 × Inom = {_fmt_num(calc.ac_design_current_a, 1)} A · Ampacidade base Iz = {_fmt_num(calc.ac_ampacity_base_a, 0)} A · Fator correção (temp./agrup.) = {_fmt_num(calc.ac_correction_factor, 2)} → <strong>Iz' = {_fmt_num(calc.ac_ampacity_corrected_a, 1)} A</strong>.</p>
     <div class="formula">{_esc(calc.ac_formula_text)} &nbsp;&nbsp;<span class="{'badge-ok' if calc.ac_voltage_drop_pct <= 2.0 else 'badge-err'}">{'APROVADO ≤ 2,0%' if calc.ac_voltage_drop_pct <= 2.0 else 'REVISAR'}</span></div>
   </div>
@@ -996,7 +1090,7 @@ def generate_technical_memorial_pdf(
       {entrance_box}
     </div>
     <div class="photo-card">
-      <h4>Foto 02 — Disjuntor Geral do Padrão ({calc.entrance_breaker_a}A)</h4>
+      <h4>Foto 02 — Disjuntor geral do padrão</h4>
       {breaker_box}
     </div>
   </div>
@@ -1005,7 +1099,7 @@ def generate_technical_memorial_pdf(
   <div class="box" style="text-align:center;">
     <img src="data:image/svg+xml;base64,{plaque_b64}" alt="Placa de Advertência" style="width:92mm;height:auto;display:inline-block;" />
     <p style="margin:4pt 0 0 0;font-size:7.3pt;color:#475569;">
-      Placa rígida 250 × 180 mm a ser fixada junto ao ponto de medição bidirecional conforme exigência normativa da {_esc(rule.display_name)}.
+      Placa {plate_w} × {plate_h} mm. {_esc(instructions)}
     </p>
   </div>
 
@@ -1263,19 +1357,22 @@ def generate_unifilar_pdf(
     project: Project,
     profile: TechnicalProfile | None,
     *,
+    config_override: HomologationConfigInput | None = None,
     font_config: Any = None,
 ) -> tuple[bytes, bytes]:
-    """Gera simultaneamente (03_Diagrama_Unifilar.dxf, 03_Diagrama_Unifilar.pdf A3 paisagem)."""
+    """Gera simultaneamente (03_Diagrama_Unifilar.dxf, 03_Diagrama_Unifilar.pdf em paisagem)."""
+    sheet = get_concessionaria_rule(project.utility_company).default_sheet
     dxf_bytes, cad_preview = generate_unifilar_bundle(
         project=project,
         profile=profile,
-        req=UnifilarRequest(mode="complete", sheet_format="A3"),
+        req=UnifilarRequest(mode="complete", sheet_format=sheet),
+        config_override=config_override.model_dump(exclude_unset=True) if config_override else None,
     )
     svg_b64 = base64.b64encode(cad_preview.svg_preview.encode("utf-8")).decode("ascii")
     del cad_preview
     html_doc = (
         '<!DOCTYPE html><html><head><meta charset="utf-8"/>'
-        '<style>@page{size:A3 landscape;margin:3mm;}body{margin:0;padding:0;}'
+        f'<style>@page{{size:{sheet} landscape;margin:3mm;}}' 'body{margin:0;padding:0;}'
         'img{width:100%;height:auto;display:block;}</style></head>'
         f'<body><img src="data:image/svg+xml;base64,{svg_b64}" alt="Diagrama Unifilar"/></body></html>'
     )
@@ -1324,7 +1421,7 @@ def _build_all_dossier_artifacts(
         )
 
         stage = "03 · Diagrama Unifilar (CAD/PDF)"
-        dxf_bytes, unifilar_pdf = generate_unifilar_pdf(project, profile, font_config=fc)
+        dxf_bytes, unifilar_pdf = generate_unifilar_pdf(project, profile, config_override=config_override, font_config=fc)
         if not include_dxf:
             del dxf_bytes
             dxf_bytes = b""
@@ -1419,11 +1516,11 @@ def generate_unified_dossier_pdf(
     ordered_specs: list[tuple[str, str, str]] = [
         ("01", "Formulário de Solicitação de Acesso (REN 1.000/1.059)", "01_Formulario_Solicitacao_Acesso.pdf"),
         ("02", "Memorial Descritivo Técnico e de Cálculo (NBR 16690 / NBR 5410)", "02_Memorial_Descritivo_Tecnico.pdf"),
-        ("03", f"Diagrama Unifilar Completo — Prancha A3 ({rule.norm_code})", "03_Diagrama_Unifilar.pdf"),
+        ("03", f"Diagrama Unifilar Completo — Prancha {rule.default_sheet} ({rule.norm_code})", "03_Diagrama_Unifilar.pdf"),
         ("04", "Anotação de Responsabilidade Técnica (ART / TRT)", "04_ART_Assinada.pdf"),
         ("05", "Datasheets Técnicos e Certificados INMETRO (Portaria 140/2022)", "05_Datasheets_e_Inmetro.pdf"),
         ("06", "Procuração do Titular da Unidade Consumidora", "06_Procuracao_Cliente.pdf"),
-        ("07", "Arte Padrão da Placa de Advertência (250 × 180 mm)", "07_Placa_Advertencia_Padrao.pdf"),
+        ("07", "Placa de advertência", "07_Placa_Advertencia_Padrao.pdf"),
     ]
 
     # Conta páginas reais de cada documento para montar o índice paginado exato (Capa+Índice = página 1)

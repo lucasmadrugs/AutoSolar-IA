@@ -1,0 +1,2556 @@
+{
+  "cadernos": {
+    "CERBRANORTE": {
+      "arquivo": "modelo_diagrama_norma_cerbranorte.pdf",
+      "paginas": 30,
+      "concessionaria_slug": "cerbranorte",
+      "sha256": "b79c84b91a9dc76e65a2c30eca4961db55cc4185580b7773488069baa784b06e",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 35,
+          "recorte_pt": [
+            98.0,
+            101.0,
+            545.0,
+            635.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 53,
+          "recorte_pt": [
+            100.0,
+            425.0,
+            548.0,
+            784.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 2,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 18,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 23,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 24,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 25,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 31,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 34,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 35,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 36,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 37,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 38,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 39,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 40,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 50,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 51,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 53,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 41,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 46,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 23,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 54,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 24,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 55,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 25,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 56,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 26,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 57,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 27,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 65,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 28,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 66,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 29,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 67,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 30,
+          "fonte": "FECO-G-03 v. 03/20",
+          "sha256_fonte": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+          "pagina_fonte": 68,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        }
+      ]
+    },
+    "CERTEL": {
+      "arquivo": "modelo_diagrama_norma_certel.pdf",
+      "paginas": 30,
+      "concessionaria_slug": "certel",
+      "sha256": "0ad6b9a79eabc7bf1c4b30c01151e45cab8aa1995fe992a4df480b071c8a065a",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            134.0,
+            137.0,
+            666.0,
+            516.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            173.0,
+            197.0,
+            438.0,
+            424.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            455.0,
+            162.0,
+            655.0,
+            503.0
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 34,
+          "recorte_pt": [
+            74.0,
+            112.0,
+            533.0,
+            765.0
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 1,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 5,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 18,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 20,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 21,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 27,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 28,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            841.9200439453125,
+            595.3200073242188
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 64,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            841.9200439453125,
+            595.3200073242188
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 56,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 57,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 23,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 24,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 25,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 26,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 35,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 27,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 36,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 28,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 37,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 29,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 38,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 30,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 39,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        }
+      ]
+    },
+    "COPREL": {
+      "arquivo": "modelo_diagrama_norma_coprel.pdf",
+      "paginas": 30,
+      "concessionaria_slug": "coprel",
+      "sha256": "b9c7dbed40b0a6cff265c3f1269baf6adf872b3373c128169c807688e5452a95",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            134.0,
+            137.0,
+            666.0,
+            516.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            173.0,
+            197.0,
+            438.0,
+            424.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            455.0,
+            162.0,
+            655.0,
+            503.0
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 34,
+          "recorte_pt": [
+            74.0,
+            112.0,
+            533.0,
+            765.0
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 1,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 5,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 18,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 20,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 21,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 27,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 28,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            841.9200439453125,
+            595.3200073242188
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 64,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            841.9200439453125,
+            595.3200073242188
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 56,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 57,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 23,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 24,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 25,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 26,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 35,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 27,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 36,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 28,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 37,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 29,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 38,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 30,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 39,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        }
+      ]
+    },
+    "CERFOX": {
+      "arquivo": "modelo_diagrama_norma_cerfox.pdf",
+      "paginas": 30,
+      "concessionaria_slug": "cerfox",
+      "sha256": "3510ad8cd46c97e2daf29fc91e2e171688d951268bce63b5277e810d001e13d8",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            134.0,
+            137.0,
+            666.0,
+            516.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            173.0,
+            197.0,
+            438.0,
+            424.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            455.0,
+            162.0,
+            655.0,
+            503.0
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 34,
+          "recorte_pt": [
+            74.0,
+            112.0,
+            533.0,
+            765.0
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 1,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 5,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 18,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 20,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 21,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 27,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 28,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            841.9200439453125,
+            595.3200073242188
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 64,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            841.9200439453125,
+            595.3200073242188
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 56,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 57,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 23,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 24,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 25,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 26,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 35,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 27,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 36,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 28,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 37,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 29,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 38,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 30,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 39,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        }
+      ]
+    },
+    "CERMISSÕES": {
+      "arquivo": "modelo_diagrama_norma_cermissoes.pdf",
+      "paginas": 30,
+      "concessionaria_slug": "cermissoes",
+      "sha256": "b151683b30909dc2fdb6cbf22109f98a6fe6f65fb4124f3d89a4a8484de938c2",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            134.0,
+            137.0,
+            666.0,
+            516.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            173.0,
+            197.0,
+            438.0,
+            424.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            455.0,
+            162.0,
+            655.0,
+            503.0
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 34,
+          "recorte_pt": [
+            74.0,
+            112.0,
+            533.0,
+            765.0
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 1,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 5,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 18,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 20,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 21,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 27,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 28,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            841.9200439453125,
+            595.3200073242188
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 64,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            841.9200439453125,
+            595.3200073242188
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 56,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 57,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 23,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 24,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 25,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 26,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 35,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 27,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 36,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 28,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 37,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 29,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 38,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 30,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 39,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        }
+      ]
+    },
+    "CRERAL": {
+      "arquivo": "modelo_diagrama_norma_creral.pdf",
+      "paginas": 30,
+      "concessionaria_slug": "creral",
+      "sha256": "8cb0fa4ad74c5a73bd1f989ed61e88906f8a6dd7f76e68bcb7da5bc68345a36b",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            134.0,
+            137.0,
+            666.0,
+            516.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            173.0,
+            197.0,
+            438.0,
+            424.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            455.0,
+            162.0,
+            655.0,
+            503.0
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 34,
+          "recorte_pt": [
+            74.0,
+            112.0,
+            533.0,
+            765.0
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 1,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 5,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 18,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 20,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 21,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 27,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 28,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 63,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            841.9200439453125,
+            595.3200073242188
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 64,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            841.9200439453125,
+            595.3200073242188
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 56,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 57,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 23,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 58,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 24,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 59,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 25,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 26,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 35,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 27,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 36,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 28,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 37,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 29,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 38,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        },
+        {
+          "pagina": 30,
+          "fonte": "OTD 035.01.08 de 10/09/2025",
+          "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+          "pagina_fonte": 39,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9200439453125
+          ]
+        }
+      ]
+    },
+    "CERIM": {
+      "arquivo": "modelo_diagrama_norma_cerim.pdf",
+      "paginas": 35,
+      "concessionaria_slug": "cerim",
+      "sha256": "7f17b8ae5d988e44f106bf58c852fa50031d6064b5d1578f9ce25bae6e0b7029",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 50,
+          "recorte_pt": [
+            96.0,
+            103.0,
+            538.0,
+            637.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 64,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 65,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 2,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 39,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 40,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 41,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 46,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 50,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 51,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 52,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 53,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 54,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 57,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 60,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 61,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 62,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 66,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 67,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 23,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 68,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 24,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 69,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 25,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 70,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 26,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 71,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 27,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 78,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 28,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 79,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 29,
+          "fonte": "NTC-D-09 v. 03/2024",
+          "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+          "pagina_fonte": 80,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 30,
+          "fonte": "NTC-D-03 v. 02/2023",
+          "sha256_fonte": "0862763be46274dc82fe69547941b3dde5e8252f04f8ce2832593182ac934e33",
+          "pagina_fonte": 2,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 31,
+          "fonte": "NTC-D-03 v. 02/2023",
+          "sha256_fonte": "0862763be46274dc82fe69547941b3dde5e8252f04f8ce2832593182ac934e33",
+          "pagina_fonte": 91,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 32,
+          "fonte": "NTC-D-03 v. 02/2023",
+          "sha256_fonte": "0862763be46274dc82fe69547941b3dde5e8252f04f8ce2832593182ac934e33",
+          "pagina_fonte": 92,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 33,
+          "fonte": "NTC-D-03 v. 02/2023",
+          "sha256_fonte": "0862763be46274dc82fe69547941b3dde5e8252f04f8ce2832593182ac934e33",
+          "pagina_fonte": 93,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 34,
+          "fonte": "NTC-D-03 v. 02/2023",
+          "sha256_fonte": "0862763be46274dc82fe69547941b3dde5e8252f04f8ce2832593182ac934e33",
+          "pagina_fonte": 94,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 35,
+          "fonte": "NTC-D-03 v. 02/2023",
+          "sha256_fonte": "0862763be46274dc82fe69547941b3dde5e8252f04f8ce2832593182ac934e33",
+          "pagina_fonte": 95,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        }
+      ]
+    }
+  }
+}

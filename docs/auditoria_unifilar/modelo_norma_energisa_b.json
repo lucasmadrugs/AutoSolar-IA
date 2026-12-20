@@ -1,0 +1,2021 @@
+{
+  "fontes": {
+    "013": [
+      "9.0",
+      "ed15ddaa396f4e469f37974ca8d689cee192d858ca9da927f1015daeb5363b38"
+    ],
+    "001": [
+      "7.0",
+      "940b4aab66afc741e2f1f20d88ef2630672dcac2499928af31d807ac8d7442e2"
+    ],
+    "015": [
+      "8.0",
+      "830d53af2e113587acd76d91724f7d095ca1517fae46310ea613d8e14c00007e"
+    ]
+  },
+  "cadernos": {
+    "energisa-se": {
+      "sha256": "e425e0ec1f8d9004e584b8a17aabf52c5329fd8b78de6bda528989573d92dc03",
+      "arquivo": "modelo_diagrama_norma_energisa_se.pdf",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "NDU-013",
+          "original": 72,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "NDU-013",
+          "original": 73,
+          "recorte_pt": [
+            63.0,
+            84.0,
+            567.0,
+            130.0
+          ],
+          "detalhe": {
+            "original": 72,
+            "recorte_pt": [
+              76.0,
+              118.0,
+              547.0,
+              344.0
+            ]
+          }
+        },
+        {
+          "pagina": 4,
+          "fonte": "NDU-013",
+          "original": 75,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "NDU-013",
+          "original": 76,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "NDU-013",
+          "original": 80,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "NDU-013",
+          "original": 81,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "NDU-013",
+          "original": 82,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "NDU-013",
+          "original": 83,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "NDU-013",
+          "original": 98,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "NDU-013",
+          "original": 84,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "NDU-013",
+          "original": 85,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "NDU-013",
+          "original": 86,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "NDU-013",
+          "original": 87,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "NDU-013",
+          "original": 88,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "NDU-013",
+          "original": 89,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "NDU-013",
+          "original": 90,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "NDU-013",
+          "original": 91,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "NDU-013",
+          "original": 92,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "NDU-013",
+          "original": 93,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "NDU-013",
+          "original": 94,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "NDU-013",
+          "original": 21,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 23,
+          "fonte": "NDU-013",
+          "original": 44,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 24,
+          "fonte": "NDU-013",
+          "original": 39,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 25,
+          "fonte": "NDU-013",
+          "original": 40,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 26,
+          "fonte": "NDU-013",
+          "original": 45,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 27,
+          "fonte": "NDU-013",
+          "original": 46,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 28,
+          "fonte": "NDU-013",
+          "original": 57,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 29,
+          "fonte": "NDU-013",
+          "original": 58,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 30,
+          "fonte": "NDU-013",
+          "original": 66,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 31,
+          "fonte": "NDU-001",
+          "original": 21,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 32,
+          "fonte": "NDU-001",
+          "original": 50,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 33,
+          "fonte": "NDU-001",
+          "original": 51,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 34,
+          "fonte": "NDU-001",
+          "original": 52,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 35,
+          "fonte": "NDU-001",
+          "original": 73,
+          "recorte_pt": [
+            15.0,
+            82.0,
+            827.0,
+            528.0
+          ]
+        },
+        {
+          "pagina": 36,
+          "fonte": "NDU-001",
+          "original": 74,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 37,
+          "fonte": "NDU-001",
+          "original": 75,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 38,
+          "fonte": "NDU-001",
+          "original": 78,
+          "recorte_pt": [
+            15.0,
+            82.0,
+            827.0,
+            528.0
+          ]
+        },
+        {
+          "pagina": 39,
+          "fonte": "NDU-001",
+          "original": 79,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 40,
+          "fonte": "NDU-001",
+          "original": 80,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 41,
+          "fonte": "NDU-001",
+          "original": 102,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 42,
+          "fonte": "NDU-015",
+          "original": 102,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 43,
+          "fonte": "NDU-015",
+          "original": 107,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 44,
+          "fonte": "NDU-015",
+          "original": 108,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 45,
+          "fonte": "NDU-015",
+          "original": 111,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 46,
+          "fonte": "NDU-015",
+          "original": 112,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 47,
+          "fonte": "NDU-015",
+          "original": 113,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 48,
+          "fonte": "NDU-015",
+          "original": 114,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 49,
+          "fonte": "NDU-015",
+          "original": 115,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 50,
+          "fonte": "NDU-015",
+          "original": 116,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 51,
+          "fonte": "NDU-015",
+          "original": 117,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 52,
+          "fonte": "NDU-015",
+          "original": 118,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 53,
+          "fonte": "NDU-015",
+          "original": 119,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 54,
+          "fonte": "NDU-015",
+          "original": 120,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 55,
+          "fonte": "NDU-015",
+          "original": 130,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 56,
+          "fonte": "NDU-015",
+          "original": 121,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 57,
+          "fonte": "NDU-015",
+          "original": 122,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 58,
+          "fonte": "NDU-015",
+          "original": 123,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 59,
+          "fonte": "NDU-015",
+          "original": 124,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 60,
+          "fonte": "NDU-015",
+          "original": 125,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 61,
+          "fonte": "NDU-015",
+          "original": 126,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        }
+      ]
+    },
+    "energisa-ro": {
+      "sha256": "368e064ffb4217f2f6d46d80d99f575efeb4394f5c6152479d17fd364b3d32c6",
+      "arquivo": "modelo_diagrama_norma_energisa_ro.pdf",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "NDU-013",
+          "original": 72,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "NDU-013",
+          "original": 73,
+          "recorte_pt": [
+            63.0,
+            84.0,
+            567.0,
+            130.0
+          ],
+          "detalhe": {
+            "original": 72,
+            "recorte_pt": [
+              76.0,
+              118.0,
+              547.0,
+              344.0
+            ]
+          }
+        },
+        {
+          "pagina": 4,
+          "fonte": "NDU-013",
+          "original": 75,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "NDU-013",
+          "original": 76,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "NDU-013",
+          "original": 80,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "NDU-013",
+          "original": 81,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "NDU-013",
+          "original": 82,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "NDU-013",
+          "original": 83,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "NDU-013",
+          "original": 98,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "NDU-013",
+          "original": 84,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "NDU-013",
+          "original": 85,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "NDU-013",
+          "original": 86,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "NDU-013",
+          "original": 87,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "NDU-013",
+          "original": 88,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "NDU-013",
+          "original": 89,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "NDU-013",
+          "original": 90,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "NDU-013",
+          "original": 91,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "NDU-013",
+          "original": 92,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "NDU-013",
+          "original": 93,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "NDU-013",
+          "original": 94,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "NDU-013",
+          "original": 21,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 23,
+          "fonte": "NDU-013",
+          "original": 44,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 24,
+          "fonte": "NDU-013",
+          "original": 39,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 25,
+          "fonte": "NDU-013",
+          "original": 40,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 26,
+          "fonte": "NDU-013",
+          "original": 45,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 27,
+          "fonte": "NDU-013",
+          "original": 46,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 28,
+          "fonte": "NDU-013",
+          "original": 57,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 29,
+          "fonte": "NDU-013",
+          "original": 58,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 30,
+          "fonte": "NDU-013",
+          "original": 66,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 31,
+          "fonte": "NDU-001",
+          "original": 21,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 32,
+          "fonte": "NDU-001",
+          "original": 50,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 33,
+          "fonte": "NDU-001",
+          "original": 51,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 34,
+          "fonte": "NDU-001",
+          "original": 52,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 35,
+          "fonte": "NDU-001",
+          "original": 73,
+          "recorte_pt": [
+            15.0,
+            82.0,
+            827.0,
+            528.0
+          ]
+        },
+        {
+          "pagina": 36,
+          "fonte": "NDU-001",
+          "original": 74,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 37,
+          "fonte": "NDU-001",
+          "original": 75,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 38,
+          "fonte": "NDU-001",
+          "original": 89,
+          "recorte_pt": [
+            15.0,
+            82.0,
+            827.0,
+            528.0
+          ]
+        },
+        {
+          "pagina": 39,
+          "fonte": "NDU-001",
+          "original": 90,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 40,
+          "fonte": "NDU-001",
+          "original": 102,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 41,
+          "fonte": "NDU-015",
+          "original": 102,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 42,
+          "fonte": "NDU-015",
+          "original": 107,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 43,
+          "fonte": "NDU-015",
+          "original": 108,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 44,
+          "fonte": "NDU-015",
+          "original": 111,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 45,
+          "fonte": "NDU-015",
+          "original": 112,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 46,
+          "fonte": "NDU-015",
+          "original": 113,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 47,
+          "fonte": "NDU-015",
+          "original": 114,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 48,
+          "fonte": "NDU-015",
+          "original": 115,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 49,
+          "fonte": "NDU-015",
+          "original": 116,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 50,
+          "fonte": "NDU-015",
+          "original": 117,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 51,
+          "fonte": "NDU-015",
+          "original": 118,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 52,
+          "fonte": "NDU-015",
+          "original": 119,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 53,
+          "fonte": "NDU-015",
+          "original": 120,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 54,
+          "fonte": "NDU-015",
+          "original": 130,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 55,
+          "fonte": "NDU-015",
+          "original": 121,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 56,
+          "fonte": "NDU-015",
+          "original": 122,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 57,
+          "fonte": "NDU-015",
+          "original": 123,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 58,
+          "fonte": "NDU-015",
+          "original": 124,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 59,
+          "fonte": "NDU-015",
+          "original": 125,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 60,
+          "fonte": "NDU-015",
+          "original": 126,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        }
+      ]
+    },
+    "energisa-ac": {
+      "sha256": "93f0f6e2d91e8a8c6411224fda57423b5c793c040f8fcf2a9197f42fd57d97c2",
+      "arquivo": "modelo_diagrama_norma_energisa_ac.pdf",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "NDU-013",
+          "original": 72,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "NDU-013",
+          "original": 73,
+          "recorte_pt": [
+            63.0,
+            84.0,
+            567.0,
+            130.0
+          ],
+          "detalhe": {
+            "original": 72,
+            "recorte_pt": [
+              76.0,
+              118.0,
+              547.0,
+              344.0
+            ]
+          }
+        },
+        {
+          "pagina": 4,
+          "fonte": "NDU-013",
+          "original": 75,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "NDU-013",
+          "original": 76,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "NDU-013",
+          "original": 80,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "NDU-013",
+          "original": 81,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "NDU-013",
+          "original": 82,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "NDU-013",
+          "original": 83,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "NDU-013",
+          "original": 98,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "NDU-013",
+          "original": 84,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "NDU-013",
+          "original": 85,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "NDU-013",
+          "original": 86,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "NDU-013",
+          "original": 87,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "NDU-013",
+          "original": 88,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "NDU-013",
+          "original": 89,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "NDU-013",
+          "original": 90,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "NDU-013",
+          "original": 91,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "NDU-013",
+          "original": 92,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "NDU-013",
+          "original": 93,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "NDU-013",
+          "original": 94,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "NDU-013",
+          "original": 21,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 23,
+          "fonte": "NDU-013",
+          "original": 44,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 24,
+          "fonte": "NDU-013",
+          "original": 39,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 25,
+          "fonte": "NDU-013",
+          "original": 40,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 26,
+          "fonte": "NDU-013",
+          "original": 45,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 27,
+          "fonte": "NDU-013",
+          "original": 46,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 28,
+          "fonte": "NDU-013",
+          "original": 57,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 29,
+          "fonte": "NDU-013",
+          "original": 58,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 30,
+          "fonte": "NDU-013",
+          "original": 66,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 31,
+          "fonte": "NDU-001",
+          "original": 21,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 32,
+          "fonte": "NDU-001",
+          "original": 50,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 33,
+          "fonte": "NDU-001",
+          "original": 51,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 34,
+          "fonte": "NDU-001",
+          "original": 52,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 35,
+          "fonte": "NDU-001",
+          "original": 73,
+          "recorte_pt": [
+            15.0,
+            82.0,
+            827.0,
+            528.0
+          ]
+        },
+        {
+          "pagina": 36,
+          "fonte": "NDU-001",
+          "original": 74,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 37,
+          "fonte": "NDU-001",
+          "original": 75,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 38,
+          "fonte": "NDU-001",
+          "original": 89,
+          "recorte_pt": [
+            15.0,
+            82.0,
+            827.0,
+            528.0
+          ]
+        },
+        {
+          "pagina": 39,
+          "fonte": "NDU-001",
+          "original": 90,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 40,
+          "fonte": "NDU-001",
+          "original": 102,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 41,
+          "fonte": "NDU-015",
+          "original": 102,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 42,
+          "fonte": "NDU-015",
+          "original": 107,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 43,
+          "fonte": "NDU-015",
+          "original": 108,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 44,
+          "fonte": "NDU-015",
+          "original": 111,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 45,
+          "fonte": "NDU-015",
+          "original": 112,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 46,
+          "fonte": "NDU-015",
+          "original": 113,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 47,
+          "fonte": "NDU-015",
+          "original": 114,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 48,
+          "fonte": "NDU-015",
+          "original": 115,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 49,
+          "fonte": "NDU-015",
+          "original": 116,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 50,
+          "fonte": "NDU-015",
+          "original": 117,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 51,
+          "fonte": "NDU-015",
+          "original": 118,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 52,
+          "fonte": "NDU-015",
+          "original": 119,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 53,
+          "fonte": "NDU-015",
+          "original": 120,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 54,
+          "fonte": "NDU-015",
+          "original": 130,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 55,
+          "fonte": "NDU-015",
+          "original": 121,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 56,
+          "fonte": "NDU-015",
+          "original": 122,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 57,
+          "fonte": "NDU-015",
+          "original": 123,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 58,
+          "fonte": "NDU-015",
+          "original": 124,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 59,
+          "fonte": "NDU-015",
+          "original": 125,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        },
+        {
+          "pagina": 60,
+          "fonte": "NDU-015",
+          "original": 126,
+          "recorte_pt": [
+            18.0,
+            83.0,
+            577.0,
+            767.0
+          ]
+        }
+      ]
+    }
+  }
+}

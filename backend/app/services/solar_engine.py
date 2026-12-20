@@ -452,6 +452,13 @@ def _estimate_capex_brl_per_wp(system_power_kwp: float, inverter_type: str = "st
     return base
 
 
+def inverter_phase_current(power_kw: float, voltage_v: int, three_phase: bool) -> float:
+    """Corrente por fase sem arredondamento para a comparação com a proteção geral."""
+    power_factor = 0.99
+    divisor = math.sqrt(3) * voltage_v if three_phase else voltage_v
+    return (power_kw * 1000.0) / (divisor * power_factor)
+
+
 def calculate_quick_sizing(
     payload: QuickSizingRequest,
     *,
@@ -618,15 +625,12 @@ def calculate_quick_sizing(
         )
 
     # 4. Corrente CA nominal e disjuntor de proteção (NBR 5410 / NBR 16690)
-    power_factor = 0.99
+    nominal_ac_current = inverter_phase_current(total_inverter_kw, nominal_voltage_v, is_three_phase)
     if is_three_phase:
-        nominal_ac_current = (total_inverter_kw * 1000.0) / (math.sqrt(3) * nominal_voltage_v * power_factor)
         breaker_poles = "Tripolar (3P)"
     elif payload.connection_type == "Bifásico":
-        nominal_ac_current = (total_inverter_kw * 1000.0) / (nominal_voltage_v * power_factor)
         breaker_poles = "Bipolar (2P)"
     else:
-        nominal_ac_current = (total_inverter_kw * 1000.0) / (nominal_voltage_v * power_factor)
         breaker_poles = "Monopolar/Bipolar (1P/2P)"
 
     design_ac_current = nominal_ac_current * 1.25
@@ -646,6 +650,7 @@ def calculate_quick_sizing(
 
     dc_cable_mm2 = 6.0 if mod_imp >= 12.5 else 4.0
     if unit_inv.inverter_type == "micro":
+        dps_cc_v = ""
         dc_eff_dist = 1.5
         dc_cable_spec = f"Chicote Solar MC4 {dc_cable_mm2:g} mm² integrado (topologia Microinversor MLPE)"
         dps_voltage_ac = "275V" if nominal_voltage_v <= 220 else "440V"
@@ -745,6 +750,8 @@ def calculate_quick_sizing(
         dc_cable_section_mm2=dc_cable_mm2,
         dc_cable_specification=dc_cable_spec,
         dps_specification=dps_spec,
+        dps_ac_voltage=dps_voltage_ac,
+        dps_dc_voltage=dps_cc_v,
         tariff_brl_kwh=round(payload.tariff_brl_kwh, 3),
         estimated_monthly_savings_brl=est_monthly_savings,
         estimated_annual_savings_brl=est_annual_savings,
@@ -754,3 +761,12 @@ def calculate_quick_sizing(
         co2_avoided_kg_year=co2_avoided,
         engineering_notes=notes,
     )
+
+
+def energisa_entrance_spd(scenario: str | None) -> str:
+    """NDU-001 v7, p. 51, tabelas 2 e 3. Independente dos DPS do inversor."""
+    if scenario == "urbano_sem_pda":
+        return "DPS entrada II / 275 V / 6 mm² · urbano sem PDA"
+    if scenario in {"urbano_com_pda", "rural"}:
+        return "DPS entrada I / 275 V / 16 mm²"
+    return "DPS entrada / confirmar local e PDA · NDU-001, p. 51"

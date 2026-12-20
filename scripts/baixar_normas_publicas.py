@@ -3,7 +3,7 @@
 Download e validação local de normas públicas e modelos oficiais das 66 concessionárias do AutoSolar IA.
 
 Características:
-- Lê EXCLUSIVAMENTE URLs reais já cadastradas no banco/seed/regras do projeto (proibido inventar URLs).
+- Lê EXCLUSIVAMENTE URLs reais já cadastradas no seed/regras do projeto (proibido inventar URLs).
 - Salva binários fora do Git em `storage/normas_brutas/{slug_concessionaria}/`.
 - Valida assinatura binária real (%PDF-, PK zip/docx/xlsx/xlsm/odt, PNG, DWG, DXF), rejeita HTML/403/404/Cloudflare/CAPTCHA/login
   e valida cada PDF abrindo com PyMuPDF (`pymupdf`) para contar páginas e detectar camada de texto.
@@ -46,7 +46,7 @@ from app.services.concessionarias_rules import (
     CONCESSIONARIAS_CAD_RULES,
     get_official_documents_for_rule,
 )
-from app.services.normas_seed import ensure_normas_concessionarias_seeded
+from app.services.normas_seed import _build_profile_for_rule, ensure_normas_concessionarias_seeded
 
 STORAGE_ROOT = REPO_ROOT / "storage" / "normas_brutas"
 AUDIT_DIR = REPO_ROOT / "docs" / "auditoria_unifilar"
@@ -99,7 +99,11 @@ CATEGORY_LABELS = {
     "portal_canal": "Portal & Canal",
 }
 
+LOTE_1 = ("cpfl-paulista", "cpfl-piratininga", "cpfl-santa-cruz", "rge-sul",
+          "cemig-d", "copel-dis", "celesc-dis")
+
 REASON_LABELS = {
+    "proxy_403": "Proxy do ambiente recusou CONNECT (403 Forbidden). Portal não alcançado.",
     "sem_url_cadastrada": "Sem URL cadastrada (upload manual obrigatório)",
     "apenas_link_portal_sem_pdf": "Apenas página/portal oficial (sem link direto do arquivo)",
     "bloqueio_403_ou_waf": "Bloqueio HTTP 403 / WAF no servidor da concessionária",
@@ -215,7 +219,7 @@ def validate_binary_payload(
 
     # 2. PDF (%PDF-) — pode haver pequenos bytes de BOM/espaço antes de %PDF- em alguns servidores
     pdf_offset = raw_bytes[:1024].find(b"%PDF-")
-    if pdf_offset != -1 and pdf_offset <= 16:
+    if pdf_offset != -1 and not raw_bytes[:pdf_offset].strip(b" \t\r\n"):
         pdf_bytes = raw_bytes[pdf_offset:] if pdf_offset > 0 else raw_bytes
         try:
             with pymupdf.open(stream=pdf_bytes, filetype="pdf") as doc:
@@ -283,7 +287,9 @@ def validate_binary_payload(
                         detected_ext = ".xlsm"
                     else:
                         detected_ext = ".xlsx"
-                elif "content.xml" in names and "mimetype" in names:
+                elif ("content.xml" in names and "mimetype" in names
+                      and zf.getinfo("mimetype").file_size < 128
+                      and zf.read("mimetype") == b"application/vnd.oasis.opendocument.text"):
                     detected_ext = ".odt"
                 else:
                     detected_ext = ".zip"
@@ -316,7 +322,7 @@ def validate_binary_payload(
         }
 
     # 5. AutoCAD DWG (AC10xx)
-    if raw_bytes.startswith(b"AC10"):
+    if re.match(rb"AC10[0-9]{2}", raw_bytes):
         return {
             "valid": True,
             "ext": ".dwg",
@@ -327,7 +333,7 @@ def validate_binary_payload(
 
     # 6. AutoCAD DXF ASCII
     dxf_head = raw_bytes[:512].decode("latin-1", errors="ignore").upper()
-    if "SECTION" in dxf_head and ("HEADER" in dxf_head or "ENTITIES" in dxf_head or "TABLES" in dxf_head):
+    if raw_bytes.startswith(b"AutoCAD Binary DXF\r\n\x1a\x00") or re.match(r"\s*0\s+SECTION\s+2\s+(HEADER|ENTITIES|TABLES|CLASSES)", dxf_head):
         return {
             "valid": True,
             "ext": ".dxf",
@@ -343,6 +349,23 @@ def validate_binary_payload(
     }
 
 
+def consultar_portal(client: httpx.Client, url: str) -> dict:
+    """Registra acesso à página pública sem confundir uma resposta HTML com um PDF."""
+    info = {"slugs": [], "data_verificacao": datetime.now(timezone.utc).date().isoformat()}
+    try:
+        resp = client.get(url)
+        info.update(http_status=resp.status_code, detalhe=f"HTTP {resp.status_code}")
+        if resp.status_code != 200:
+            info["motivo"] = "erro_http"
+    except httpx.ProxyError as exc:
+        blocked = "403" in str(exc)
+        info.update(http_status=403 if blocked else None, detalhe=f"ProxyError: {str(exc)[:150]} (CONNECT)",
+                    motivo="proxy_403" if blocked else "erro_proxy")
+    except httpx.HTTPError as exc:
+        info.update(http_status=None, detalhe=type(exc).__name__, motivo="erro_rede_timeout")
+    return info
+
+
 def download_url_with_retry(
     client: httpx.Client,
     url: str,
@@ -350,18 +373,28 @@ def download_url_with_retry(
     filename_hint: str,
     max_attempts: int = 3,
 ) -> dict[str, Any]:
-    """Baixa uma URL pública com timeout, follow_redirects e retry com backoff exponencial."""
+    """Baixa uma URL pública sem seguir redirecionamentos não verificados."""
     last_error: dict[str, Any] = {}
     for attempt in range(1, max_attempts + 1):
         try:
-            resp = client.get(url)
+            with client.stream("GET", url) as resp:
+                payload = bytearray()
+                for chunk in resp.iter_bytes():
+                    payload.extend(chunk)
+                    if len(payload) > 100 * 1024 * 1024:
+                        return {"ok": False, "http_status": resp.status_code,
+                                "motivo": "arquivo_grande", "detalhe": "Resposta acima de 100 MiB."}
+            content = bytes(payload)
             status_code = resp.status_code
             final_url = str(resp.url)
             ct = resp.headers.get("content-type", "")
 
+            if status_code == 200 and urlparse(url).scheme != "https":
+                return {"ok": False, "http_status": status_code, "motivo": "http_sem_tls",
+                        "detalhe": "URL HTTP sem TLS. Não utilizada como fonte oficial."}
             if status_code == 200:
                 val = validate_binary_payload(
-                    resp.content,
+                    content,
                     filename_hint=filename_hint,
                     content_type=ct,
                     final_url=final_url,
@@ -369,7 +402,7 @@ def download_url_with_retry(
                 if val["valid"]:
                     return {
                         "ok": True,
-                        "bytes": resp.content,
+                        "bytes": content,
                         "http_status": status_code,
                         "final_url": final_url,
                         "content_type": ct,
@@ -385,7 +418,7 @@ def download_url_with_retry(
 
             if status_code in {401, 403}:
                 # Verifica se o corpo denuncia Cloudflare/CAPTCHA ou bloqueio WAF simples
-                html_reason = _classify_html_rejection(resp.content, final_url)
+                html_reason = _classify_html_rejection(content, final_url)
                 motivo = (
                     "bloqueio_cloudflare_captcha"
                     if html_reason == "bloqueio_cloudflare_captcha"
@@ -420,6 +453,13 @@ def download_url_with_retry(
                 continue
             return last_error
 
+        except httpx.ProxyError as exc:
+            blocked = "403" in str(exc)
+            return {
+                "ok": False, "http_status": 403 if blocked else None, "final_url": url,
+                "motivo": "proxy_403" if blocked else "erro_proxy",
+                "detalhe": f"ProxyError: {str(exc)[:150]} (CONNECT)",
+            }
         except httpx.TimeoutException as exc:
             last_error = {
                 "ok": False,
@@ -465,29 +505,24 @@ def download_url_with_retry(
 
 
 def load_registered_catalog() -> tuple[list[Concessionaria], dict[str, list[dict[str, Any]]]]:
-    """
-    Lê todas as 66 concessionárias e TODAS as URLs reais já cadastradas no banco
-    (`normas_concessionaria_documentos`) e em `concessionarias_rules.py`.
-    Nunca inventa URLs.
-    """
-    init_db()
-    db = SessionLocal()
-    try:
-        ensure_normas_concessionarias_seeded(db)
-        concs = db.execute(select(Concessionaria).order_by(Concessionaria.sigla.asc())).scalars().all()
-        docs = db.execute(
-            select(NormaConcessionariaDocumento).where(
-                NormaConcessionariaDocumento.tenant_id.is_(None),
-                NormaConcessionariaDocumento.concessionaria_id.is_not(None),
-            )
-        ).scalars().all()
-    finally:
-        db.close()
+    """Monta o catálogo público do seed sem abrir sessão, inicializar ou alterar o banco."""
+    from app.services.normas_seed import utility_key_to_slug
 
-    docs_by_conc: dict[str, list[NormaConcessionariaDocumento]] = defaultdict(list)
-    for d in docs:
-        if d.concessionaria_id:
-            docs_by_conc[d.concessionaria_id].append(d)
+    concs = []
+    docs_by_conc = {}
+    for rule in CONCESSIONARIAS_CAD_RULES.values():
+        profile = _build_profile_for_rule(rule)
+        slug = utility_key_to_slug(rule.utility_key)
+        concs.append(Concessionaria(
+            id=slug, utility_key=rule.utility_key, nome_oficial=rule.display_name,
+            sigla=rule.short_name, grupo_economico=rule.group_name, ufs=list(rule.states),
+            url_pagina_normas=profile["url_pagina_normas"], url_portal_gd=profile["url_portal_gd"],
+            canal_tecnico=profile["canal_tecnico"],
+        ))
+        docs_by_conc[slug] = [
+            NormaConcessionariaDocumento(**{k: v for k, v in doc.items() if k != "key_suffix"})
+            for doc in profile["documentos"]
+        ]
 
     catalog_by_slug: dict[str, list[dict[str, Any]]] = {}
     for conc in concs:
@@ -602,6 +637,7 @@ def write_manual_queue_markdown(
     manual_items_by_slug: dict[str, list[dict[str, Any]]],
     valid_files_by_slug: dict[str, list[dict[str, Any]]],
     resumo: dict[str, Any],
+    lote_1: bool = False,
 ) -> None:
     """Gera docs/auditoria_unifilar/fila_download_manual.md agrupada por concessionária."""
     now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -615,13 +651,16 @@ def write_manual_queue_markdown(
     )
 
     lines: list[str] = [
-        "# Fila de Download Manual — Normas & Modelos das 66 Concessionárias",
+        "# Fila de download manual — " + ("Lote 1" if lote_1 else "Catálogo"),
         "",
-        f"**Atualizado em:** `{now_str}`  ",
+        "Os títulos e códigos abaixo são pistas do cadastro. A revisão, a vigência e a existência de anexos separados ainda precisam de confirmação.",
+        "Obter a norma de MMGD, padrão de entrada BT/MT, anexos de unifilar, blocos e carimbo, memorial, formulários e procuração quando aplicáveis.",
+        "",
+        f"**Atualizado em:** `{now_str}`",
         "**Como usar:** Baixe o arquivo oficial no portal da concessionária e solte-o na pasta exata indicada (`storage/normas_brutas/{slug}/`). Depois execute:",
         "",
         "```bash",
-        "backend/.venv/bin/python scripts/baixar_normas_publicas.py --apenas-escanear",
+        "backend/.venv/bin/python scripts/baixar_normas_publicas.py --apenas-escanear" + (" --lote-1" if lote_1 else ""),
         "```",
         "",
         "---",
@@ -671,8 +710,7 @@ def write_manual_queue_markdown(
         lines.append(f"- **Pasta para soltar os arquivos:** `{folder_rel}`")
         if portal_url:
             lines.append(f"- **Página oficial / Portal:** {portal_url}")
-        if conc.canal_tecnico:
-            lines.append(f"- **Canal técnico:** {conc.canal_tecnico}")
+
         lines.append("")
         lines.append("| Categoria(s) | Documento / Código | Motivo | Link Oficial / URL Testada |")
         lines.append("| --- | --- | --- | --- |")
@@ -698,6 +736,7 @@ def run(
     apenas_escanear: bool = False,
     forcar: bool = False,
     publicar_biblioteca: bool = False,
+    lote_1: bool = False,
 ) -> dict[str, Any]:
     concs, catalog_by_slug = load_registered_catalog()
     prev_by_rel, prev_fail_by_key = load_previous_manifest()
@@ -707,7 +746,10 @@ def run(
 
     # Garante a pasta de cada uma das 66 concessionárias fora do Git
     for conc in concs:
-        (STORAGE_ROOT / conc.id).mkdir(parents=True, exist_ok=True)
+        folder = STORAGE_ROOT / conc.id
+        if folder.resolve() != folder:
+            raise ValueError("Diretório de normas não pode ser link simbólico")
+        folder.mkdir(parents=True, exist_ok=True)
 
     now_iso = datetime.now(timezone.utc).isoformat()
     valid_records: list[dict[str, Any]] = []
@@ -729,10 +771,13 @@ def run(
         "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.5",
     }
 
+    portals = {}
+    if apenas_escanear and MANIFEST_PATH.is_file():
+        portals = json.loads(MANIFEST_PATH.read_text(encoding="utf-8")).get("portais_lote_1", {})
     if not apenas_escanear:
         with httpx.Client(
             headers=http_headers,
-            follow_redirects=True,
+            follow_redirects=False,
             timeout=httpx.Timeout(30.0, connect=15.0),
         ) as client:
             for conc in concs:
@@ -771,14 +816,15 @@ def run(
                     rel_path = f"storage/normas_brutas/{slug}/{target_name}"
 
                     # Idempotência: se o arquivo já existe localmente e é válido, reaproveita sem re-baixar
-                    if not forcar and target_path.is_file():
+                    if not forcar and target_path.is_file() and not target_path.is_symlink():
                         existing_bytes = target_path.read_bytes()
                         val_existing = validate_binary_payload(
                             existing_bytes,
                             filename_hint=target_name,
                             final_url=url,
                         )
-                        if val_existing["valid"]:
+                        if (val_existing["valid"] and prev_by_rel.get(rel_path, {}).get("url_origem") == url
+                                and prev_by_rel[rel_path].get("sha256") == hashlib.sha256(existing_bytes).hexdigest()):
                             urls_tested.add(url)
                             urls_succeeded.add(url)
                             prev_meta = prev_by_rel.get(rel_path, {})
@@ -810,9 +856,6 @@ def run(
                                 }
                             )
                             continue
-                        else:
-                            # Remove arquivo local corrompido/HTML antes de tentar baixar novamente
-                            target_path.unlink(missing_ok=True)
 
                     # Consulta cache de rede para URLs compartilhadas pelo grupo econômico
                     urls_tested.add(url)
@@ -835,7 +878,15 @@ def run(
                             target_path = conc_dir / target_name
                             rel_path = f"storage/normas_brutas/{slug}/{target_name}"
 
-                        target_path.write_bytes(raw_bytes)
+                        if target_path.exists() or target_path.is_symlink():
+                            target_name = f"{Path(target_name).stem}_{hashlib.sha256(raw_bytes).hexdigest()}{detected_ext}"
+                            target_path = conc_dir / target_name
+                            rel_path = str(target_path.relative_to(REPO_ROOT))
+                        if not target_path.exists():
+                            with target_path.open("xb") as out:
+                                out.write(raw_bytes)
+                        elif target_path.is_symlink() or target_path.read_bytes() != raw_bytes:
+                            raise ValueError(f"Conflito no destino {rel_path}")
                         valid_records.append(
                             {
                                 "concessionaria_slug": slug,
@@ -862,8 +913,6 @@ def run(
                         )
                     else:
                         urls_failed.add(url)
-                        # Garante que nenhum arquivo inválido permaneça no disco
-                        target_path.unlink(missing_ok=True)
                         fail_entry = {
                             "concessionaria_slug": slug,
                             "utility_key": conc.utility_key,
@@ -880,6 +929,23 @@ def run(
                         download_failures.append(fail_entry)
                         manual_items_by_slug[slug].append(fail_entry)
 
+            if lote_1:
+                for conc in concs:
+                    if conc.id not in LOTE_1:
+                        continue
+                    rule = CONCESSIONARIAS_CAD_RULES[conc.utility_key]
+                    pages = [conc.url_pagina_normas, conc.url_portal_gd, rule.portal_url]
+                    pages.extend(d["url_oficial"] for d in _build_profile_for_rule(rule)["documentos"]
+                                 if d["categoria"] == "portal_canal")
+                    pages.extend(i["pagina_oficial"] for i in catalog_by_slug[conc.id]
+                                 if i["kind"] != "direct_url")
+                    for url in dict.fromkeys(pages):
+                        if not url or not url.startswith("https://"):
+                            continue
+                        if url not in portals:
+                            portals[url] = consultar_portal(client, url)
+                        portals[url]["slugs"].append(conc.id)
+
     # Varredura complementar do disco (sempre executada: captura arquivos manuais em ambos os modos;
     # em `--apenas-escanear` é a única fonte de arquivos válidos!)
     recorded_rels = {r["arquivo_relativo"] for r in valid_records}
@@ -894,7 +960,7 @@ def run(
             existing_valid_cats_for_slug: set[str] = set()
 
             for path in sorted(conc_dir.glob("*")):
-                if not path.is_file() or path.name.startswith("."):
+                if path.is_symlink() or not path.is_file() or path.name.startswith("."):
                     continue
                 rel_path = f"storage/normas_brutas/{slug}/{path.name}"
                 raw_bytes = path.read_bytes()
@@ -920,6 +986,11 @@ def run(
 
                 prev_meta = prev_by_rel.get(rel_path)
                 cmeta = curated_meta.get(rel_path)
+                digest = hashlib.sha256(raw_bytes).hexdigest()
+                if prev_meta and prev_meta.get("sha256") != digest:
+                    prev_meta = None
+                if cmeta and cmeta.get("sha256") != digest:
+                    cmeta = None
                 url_orig = (cmeta.get("url_oficial") if cmeta else None) or (
                     prev_meta.get("url_origem") if prev_meta else None
                 )
@@ -983,7 +1054,7 @@ def run(
             for item in catalog_by_slug.get(slug, []):
                 if item["kind"] == "direct_url" and item["url_origem"] in existing_valid_urls_for_slug:
                     continue
-                if any(c in existing_valid_cats_for_slug for c in item["categorias"]):
+                if item["kind"] != "direct_url" and all(c in existing_valid_cats_for_slug for c in item["categorias"]):
                     continue
                 prev_fail = (
                     prev_fail_by_key.get((slug, item["url_origem"]))
@@ -1008,7 +1079,7 @@ def run(
                     "pasta_destino": f"storage/normas_brutas/{slug}/",
                 }
                 if prev_fail:
-                    download_failures.append(entry_manual)
+                    download_failures.append(dict(prev_fail))
                 manual_items_by_slug[slug].append(entry_manual)
     else:
         # Mesmo em modo download, inclui eventuais arquivos que o usuário já tenha soltado manualmente na pasta
@@ -1016,7 +1087,7 @@ def run(
             slug = conc.id
             conc_dir = STORAGE_ROOT / slug
             for path in sorted(conc_dir.glob("*")):
-                if not path.is_file() or path.name.startswith("."):
+                if path.is_symlink() or not path.is_file() or path.name.startswith("."):
                     continue
                 rel_path = f"storage/normas_brutas/{slug}/{path.name}"
                 if rel_path in recorded_rels:
@@ -1053,6 +1124,35 @@ def run(
                 )
                 recorded_rels.add(rel_path)
 
+    for item in valid_records + download_failures:
+        prev = prev_by_rel.get(item.get("arquivo_relativo"), {})
+        if not item.get("sha256") or prev.get("sha256") != item["sha256"]:
+            prev = {}
+        if prev.get("origem_documento") == "supabase":
+            # Conserva a procedência do anexo somente se o conteúdo é idêntico.
+            for field in ("origem", "url_origem", "codigo_norma", "categorias", "titulo",
+                          "data_documento", "tipo_data", "uso", "vigencia_confirmada", "url_confirmada_por_sha256"):
+                if field in prev:
+                    item[field] = prev[field]
+        origem = "url_projeto" if item.get("origem") == "download_publico" else "disco_local"
+        if not item.get("sha256") and item.get("url_origem"):
+            origem = "url_projeto"
+        item.update(
+            origem_documento=prev.get("origem_documento", origem),
+            url_oficial=item.get("url_origem"), data_verificacao=item.get("data_verificacao", now_iso[:10]),
+            revisao_identificada=prev.get("revisao_identificada"),
+        )
+        if not item.get("sha256"):
+            item.update(status="pendente_documento", tamanho_bytes=None, qtd_paginas=None, sha256=None)
+
+    if lote_1:
+        manual_items_by_slug = {k: v for k, v in manual_items_by_slug.items() if k in LOTE_1}
+        for slug, entries in manual_items_by_slug.items():
+            for entry in entries:
+                portal = portals.get(entry["pagina_oficial"], {})
+                if not entry.get("url_origem") and portal.get("motivo"):
+                    for key in ("motivo", "http_status", "detalhe"):
+                        entry[key] = portal[key]
     # Ordenação determinística e marcação de duplicatas exatas por SHA-256
     valid_records.sort(key=lambda r: (r["concessionaria_slug"], r["nome_arquivo"]))
     canonical_by_sha: dict[str, str] = {}
@@ -1127,11 +1227,13 @@ def run(
         )
 
     manifest = {
-        "versao_schema": "1.0",
+        "versao_schema": "1.1",
         "gerado_em": now_iso,
         "modo": "apenas_escanear" if apenas_escanear else "download_e_validacao",
         "pasta_armazenamento": "storage/normas_brutas/",
         "resumo": resumo,
+        "portais_lote_1": portals,
+        "escopo_fila": list(LOTE_1) if lote_1 else "catalogo",
         "por_concessionaria": por_concessionaria,
         "arquivos_validos": valid_records,
         "falhas_download": download_failures,
@@ -1143,7 +1245,7 @@ def run(
     }
 
     MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    write_manual_queue_markdown(concs, manual_items_by_slug, valid_files_by_slug, resumo)
+    write_manual_queue_markdown(concs, manual_items_by_slug, valid_files_by_slug, resumo, lote_1)
     if publicar_biblioteca:
         resumo["publicacao_biblioteca"] = publish_valid_files_to_biblioteca(manifest)
     return resumo
@@ -1432,10 +1534,13 @@ def main() -> None:
         action="store_true",
         help="Publica os arquivos válidos no cofre privado (`global/normas/`) e vincula na Biblioteca Técnica.",
     )
+    parser.add_argument("--lote-1", action="store_true",
+                        help="Consulta também os portais do lote 1 e limita a fila manual ao lote.")
     args = parser.parse_args()
     resumo = run(
         apenas_escanear=args.apenas_escanear,
         forcar=args.forcar,
+        lote_1=args.lote_1,
         publicar_biblioteca=args.publicar_biblioteca,
     )
     print(json.dumps(resumo, ensure_ascii=False, indent=2))

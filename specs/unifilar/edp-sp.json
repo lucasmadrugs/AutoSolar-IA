@@ -1,0 +1,171 @@
+{
+  "concessionaria_slug": "edp-sp",
+  "nome_oficial": "EDP São Paulo Distribuição de Energia S.A.",
+  "grupo": "Grupo EDP Brasil",
+  "norma_base": "PT.DT.PDN.00059",
+  "revisao": "08",
+  "data_publicacao": null,
+  "url_oficial": "https://www.edp.com.br/Ginp/Download/PT.DT.PDN.00059_V8.pdf",
+  "url_cadastro_revalidada": false,
+  "origem_documento": "supabase",
+  "data_verificacao": "2026-12-18",
+  "sha256_fonte": "9bd378103cb021763857e11e1ba58add15417c5fc4332732bbbfa0e1fc2c816e",
+  "paginas_anexo_modelo": [
+    20
+  ],
+  "paginas_requisitos": [
+    2,
+    9,
+    12,
+    13,
+    15,
+    19,
+    20,
+    22
+  ],
+  "alcance_anexo": "Anexo B, desenho 002, conexão com inversor em baixa tensão.",
+  "tipo_evidencia": "conforme_texto_norma",
+  "revisao_visual_humana": false,
+  "vigencia_externa_confirmada": false,
+  "referencia_prancha": "PT.DT.PDN.00059   /   08   /   p. 20",
+  "padrao_entrada": {
+    "confirmado": false,
+    "pendencia": "Obter padrão BT individual da EDP SP. A PT.DT.PDN.00028 trata de central geradora."
+  },
+  "prancha": {
+    "formato": "A3",
+    "orientacao": "paisagem",
+    "margens_mm": [
+      8,
+      8,
+      8,
+      8
+    ],
+    "escala_automatica": false,
+    "versao_dxf": "AC1024"
+  },
+  "carimbo": {
+    "id": "AUTOSOLAR_BT",
+    "origem": "AutoSolar",
+    "posicao_mm": [
+      8,
+      8,
+      404,
+      38
+    ],
+    "campos_obrigatorios": null,
+    "assinatura_digital": null,
+    "campos": [
+      "cliente",
+      "UC",
+      "local",
+      "documento",
+      "empresa",
+      "RT",
+      "registro",
+      "ART/TRT",
+      "projeto",
+      "data",
+      "prancha",
+      "escala"
+    ]
+  },
+  "topologia": {
+    "fluxo": "rede_para_geracao",
+    "orientacao": "vertical",
+    "variantes": [
+      "Bifásico",
+      "Trifásico"
+    ],
+    "ordem_entrada": [
+      "medidor",
+      "disjuntor geral"
+    ],
+    "seccionadora_visivel": false,
+    "rele_protecoes": "Interrupção automática e anti-ilhamento, pp. 12 e 15",
+    "dps": {
+      "fonte": "sizing_details.dps_specification"
+    },
+    "medicao": "direta bidirecional",
+    "tc_tp": false,
+    "aterramento_bep": "PE",
+    "placa_gd": {
+      "dimensoes_cm": [
+        25,
+        15
+      ],
+      "referencia": "Desenho 004",
+      "linhas": [
+        "CUIDADO",
+        "RISCO DE CHOQUE",
+        "ELÉTRICO",
+        "GERAÇÃO PRÓPRIA"
+      ],
+      "instalacao": "PVC sem adesivo. Informar rua e número. Instalar na medição e nos postes de derivação e de manobra mais próximo.",
+      "endereco_obrigatorio": true
+    },
+    "rede_fn_ff": "127/220"
+  },
+  "quadros": {
+    "ordem": [
+      "circuito FV",
+      "arranjo CC",
+      "verificações"
+    ],
+    "colunas": [
+      "string",
+      "MPPT",
+      "módulos",
+      "Vmpp",
+      "Voc",
+      "Imp"
+    ],
+    "diagrama_blocos": false,
+    "croqui": false
+  },
+  "notas_literais": [
+    "CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA"
+  ],
+  "notas": [
+    "SP / Rede 127/220 V. Excluída a configuração em delta 120/240 V.",
+    "Conferir padrão individual e maior corrente entre carga e geração (§5.5.3).",
+    "Proteção termomagnética próxima à central. Conferir tabela 002.",
+    "Verificar interrupção automática e anti-ilhamento em até 2 s (p. 12).",
+    "Placas com rua e número na medição e nos postes de derivação e manobra.",
+    "Confirmar material, posição e endereço antes da fabricação (§5.8)."
+  ],
+  "layers": [
+    "0-BORDA",
+    "1-CARIMBO",
+    "2-CABOS-CC",
+    "3-CABOS-CA",
+    "4-EQUIPAMENTOS",
+    "5-PROTECOES",
+    "6-TEXTOS"
+  ],
+  "cores_aci": [
+    7,
+    7,
+    1,
+    5,
+    4,
+    30,
+    7
+  ],
+  "espessuras_mm": [
+    0.5,
+    0.35,
+    0.35,
+    0.35,
+    0.4,
+    0.35,
+    0.18
+  ],
+  "fontes": [
+    "LiberationSans-Regular.ttf"
+  ],
+  "pendencia_normativa": "Obter padrão BT individual da EDP SP. A PT.DT.PDN.00028 trata de central geradora.",
+  "url_portal": "https://www.edp.com.br/normas-e-padroes-tecnicos/",
+  "inicio_vigencia": "2026-04-14",
+  "fim_vigencia": "Condicionado"
+}

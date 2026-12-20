@@ -1,0 +1,1012 @@
+{
+  "cadernos": {
+    "Enel SP": {
+      "arquivo": "modelo_diagrama_norma_enel_sp.pdf",
+      "paginas": 14,
+      "concessionaria_slug": "enel-sp",
+      "sha256": "c245a95d631a79c11d5ac29b63fc0534ae815ab8c41995d213c7d511668fdfc2",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 44,
+          "recorte_pt": [
+            54.0,
+            163.0,
+            545.0,
+            380.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 44,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 18,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 33,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 39,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 40,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 45,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 46,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        }
+      ]
+    },
+    "Enel RJ": {
+      "arquivo": "modelo_diagrama_norma_enel_rj.pdf",
+      "paginas": 14,
+      "concessionaria_slug": "enel-rj",
+      "sha256": "ff6616e06ffe5db2b7a8b8a1144ce5ee1bf9951430a3fd384578bb702fab94e1",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 44,
+          "recorte_pt": [
+            54.0,
+            163.0,
+            545.0,
+            380.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 44,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 18,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 33,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 39,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 40,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 45,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 46,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        }
+      ]
+    },
+    "Enel CE": {
+      "arquivo": "modelo_diagrama_norma_enel_ce.pdf",
+      "paginas": 14,
+      "concessionaria_slug": "enel-ce",
+      "sha256": "0351fb4d34a59480d8ead49b767188ae7d0aa82ca8f67a7dff0f479b7c9d9770",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 44,
+          "recorte_pt": [
+            54.0,
+            163.0,
+            545.0,
+            380.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 44,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 18,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 33,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 39,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 40,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 45,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 46,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "GRI-EDBR-CNC-GRI-0005 v05",
+          "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        }
+      ]
+    },
+    "Light": {
+      "arquivo": "modelo_diagrama_norma_light.pdf",
+      "paginas": 20,
+      "concessionaria_slug": "light",
+      "sha256": "1e4059851c74fff61e00c574d6de76c3977ade1a38d3ab6af89da8ffd3aadff3",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "NT-GD-BT jul/2026",
+          "sha256_fonte": "00af6a187e5f164ad760c38127268e8ee8fd43864b9b9fed5cff1a8f5618bede",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            35.0,
+            78.0,
+            562.0,
+            782.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "NT-GD-BT jul/2026",
+          "sha256_fonte": "00af6a187e5f164ad760c38127268e8ee8fd43864b9b9fed5cff1a8f5618bede",
+          "pagina_fonte": 4,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "NT-GD-BT jul/2026",
+          "sha256_fonte": "00af6a187e5f164ad760c38127268e8ee8fd43864b9b9fed5cff1a8f5618bede",
+          "pagina_fonte": 28,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "NT-GD-BT jul/2026",
+          "sha256_fonte": "00af6a187e5f164ad760c38127268e8ee8fd43864b9b9fed5cff1a8f5618bede",
+          "pagina_fonte": 29,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "NT-GD-BT jul/2026",
+          "sha256_fonte": "00af6a187e5f164ad760c38127268e8ee8fd43864b9b9fed5cff1a8f5618bede",
+          "pagina_fonte": 43,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "RECON-BT jan/2026",
+          "sha256_fonte": "2cd9ac9ad30b3d7da0b5b074203812764032b3e3afaf492431f3e1a507e6aec4",
+          "pagina_fonte": 158,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "RECON-BT jan/2026",
+          "sha256_fonte": "2cd9ac9ad30b3d7da0b5b074203812764032b3e3afaf492431f3e1a507e6aec4",
+          "pagina_fonte": 159,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "RECON-BT jan/2026",
+          "sha256_fonte": "2cd9ac9ad30b3d7da0b5b074203812764032b3e3afaf492431f3e1a507e6aec4",
+          "pagina_fonte": 162,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "RECON-BT jan/2026",
+          "sha256_fonte": "2cd9ac9ad30b3d7da0b5b074203812764032b3e3afaf492431f3e1a507e6aec4",
+          "pagina_fonte": 163,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "RECON-BT jan/2026",
+          "sha256_fonte": "2cd9ac9ad30b3d7da0b5b074203812764032b3e3afaf492431f3e1a507e6aec4",
+          "pagina_fonte": 164,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "RECON-BT jan/2026",
+          "sha256_fonte": "2cd9ac9ad30b3d7da0b5b074203812764032b3e3afaf492431f3e1a507e6aec4",
+          "pagina_fonte": 165,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "RECON-BT jan/2026",
+          "sha256_fonte": "2cd9ac9ad30b3d7da0b5b074203812764032b3e3afaf492431f3e1a507e6aec4",
+          "pagina_fonte": 166,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "Light individual",
+          "sha256_fonte": "d62edc42d65b7e2d5d1c8b58d119c13d07cc992e8b3721a69f79fd357e158c5c",
+          "pagina_fonte": 1,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            1684.0,
+            1191.0
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "Light coletivo",
+          "sha256_fonte": "fbe9ee68d40ac696d886d10a681b28fe5a2fe768bab49f81e9a8e46ed4c5cb6d",
+          "pagina_fonte": 1,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            2384.0,
+            1684.0
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "NT-GD-BT jul/2026",
+          "sha256_fonte": "00af6a187e5f164ad760c38127268e8ee8fd43864b9b9fed5cff1a8f5618bede",
+          "pagina_fonte": 22,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "NT-GD-BT jul/2026",
+          "sha256_fonte": "00af6a187e5f164ad760c38127268e8ee8fd43864b9b9fed5cff1a8f5618bede",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "NT-GD-MT out/2026",
+          "sha256_fonte": "92e23c00821ed6bd6b967812597aed2988e70fa7a1bb1b037a698f28ba313fcd",
+          "pagina_fonte": 33,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "NT-GD-MT out/2026",
+          "sha256_fonte": "92e23c00821ed6bd6b967812597aed2988e70fa7a1bb1b037a698f28ba313fcd",
+          "pagina_fonte": 34,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "NT-GD-MT out/2026",
+          "sha256_fonte": "92e23c00821ed6bd6b967812597aed2988e70fa7a1bb1b037a698f28ba313fcd",
+          "pagina_fonte": 35,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        }
+      ]
+    },
+    "EDP SP": {
+      "arquivo": "modelo_diagrama_norma_edp_sp.pdf",
+      "paginas": 12,
+      "concessionaria_slug": "edp-sp",
+      "sha256": "d9e70929998a25eb309211e4f15ca17f4b2d7dfa2648dd893fe291ea3babd110",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "PT.DT.PDN.00059 v08",
+          "sha256_fonte": "9bd378103cb021763857e11e1ba58add15417c5fc4332732bbbfa0e1fc2c816e",
+          "pagina_fonte": 20,
+          "recorte_pt": [
+            85.0,
+            170.0,
+            510.0,
+            680.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "PT.DT.PDN.00059 v08",
+          "sha256_fonte": "9bd378103cb021763857e11e1ba58add15417c5fc4332732bbbfa0e1fc2c816e",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "PT.DT.PDN.00059 v08",
+          "sha256_fonte": "9bd378103cb021763857e11e1ba58add15417c5fc4332732bbbfa0e1fc2c816e",
+          "pagina_fonte": 20,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "PT.DT.PDN.00059 v08",
+          "sha256_fonte": "9bd378103cb021763857e11e1ba58add15417c5fc4332732bbbfa0e1fc2c816e",
+          "pagina_fonte": 15,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "PT.DT.PDN.00059 v08",
+          "sha256_fonte": "9bd378103cb021763857e11e1ba58add15417c5fc4332732bbbfa0e1fc2c816e",
+          "pagina_fonte": 9,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "PT.DT.PDN.00059 v08",
+          "sha256_fonte": "9bd378103cb021763857e11e1ba58add15417c5fc4332732bbbfa0e1fc2c816e",
+          "pagina_fonte": 12,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "PT.DT.PDN.00059 v08",
+          "sha256_fonte": "9bd378103cb021763857e11e1ba58add15417c5fc4332732bbbfa0e1fc2c816e",
+          "pagina_fonte": 13,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "PT.DT.PDN.00059 v08",
+          "sha256_fonte": "9bd378103cb021763857e11e1ba58add15417c5fc4332732bbbfa0e1fc2c816e",
+          "pagina_fonte": 22,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "PT.DT.PDN.00058 v08",
+          "sha256_fonte": "342e1547beac781c770d8e42031a2908d05d403b88d961829a531551fe6e9f07",
+          "pagina_fonte": 22,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "PT.DT.PDN.00058 v08",
+          "sha256_fonte": "342e1547beac781c770d8e42031a2908d05d403b88d961829a531551fe6e9f07",
+          "pagina_fonte": 23,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "PT.DT.PDN.00058 v08",
+          "sha256_fonte": "342e1547beac781c770d8e42031a2908d05d403b88d961829a531551fe6e9f07",
+          "pagina_fonte": 26,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        }
+      ]
+    },
+    "EDP ES": {
+      "arquivo": "modelo_diagrama_norma_edp_es.pdf",
+      "paginas": 12,
+      "concessionaria_slug": "edp-es",
+      "sha256": "22dba3c948ba409caf4fab8e77945a6fc64de82ad86e0aa719edee7beb644ada",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "PT.DT.PDN.00059 v08",
+          "sha256_fonte": "9bd378103cb021763857e11e1ba58add15417c5fc4332732bbbfa0e1fc2c816e",
+          "pagina_fonte": 20,
+          "recorte_pt": [
+            85.0,
+            170.0,
+            510.0,
+            680.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "PT.DT.PDN.00059 v08",
+          "sha256_fonte": "9bd378103cb021763857e11e1ba58add15417c5fc4332732bbbfa0e1fc2c816e",
+          "pagina_fonte": 19,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "PT.DT.PDN.00059 v08",
+          "sha256_fonte": "9bd378103cb021763857e11e1ba58add15417c5fc4332732bbbfa0e1fc2c816e",
+          "pagina_fonte": 20,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "PT.DT.PDN.00059 v08",
+          "sha256_fonte": "9bd378103cb021763857e11e1ba58add15417c5fc4332732bbbfa0e1fc2c816e",
+          "pagina_fonte": 15,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "PT.DT.PDN.00059 v08",
+          "sha256_fonte": "9bd378103cb021763857e11e1ba58add15417c5fc4332732bbbfa0e1fc2c816e",
+          "pagina_fonte": 9,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "PT.DT.PDN.00059 v08",
+          "sha256_fonte": "9bd378103cb021763857e11e1ba58add15417c5fc4332732bbbfa0e1fc2c816e",
+          "pagina_fonte": 12,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "PT.DT.PDN.00059 v08",
+          "sha256_fonte": "9bd378103cb021763857e11e1ba58add15417c5fc4332732bbbfa0e1fc2c816e",
+          "pagina_fonte": 13,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "PT.DT.PDN.00059 v08",
+          "sha256_fonte": "9bd378103cb021763857e11e1ba58add15417c5fc4332732bbbfa0e1fc2c816e",
+          "pagina_fonte": 22,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "PT.DT.PDN.00058 v08",
+          "sha256_fonte": "342e1547beac781c770d8e42031a2908d05d403b88d961829a531551fe6e9f07",
+          "pagina_fonte": 24,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "PT.DT.PDN.00058 v08",
+          "sha256_fonte": "342e1547beac781c770d8e42031a2908d05d403b88d961829a531551fe6e9f07",
+          "pagina_fonte": 25,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "PT.DT.PDN.00058 v08",
+          "sha256_fonte": "342e1547beac781c770d8e42031a2908d05d403b88d961829a531551fe6e9f07",
+          "pagina_fonte": 26,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3499755859375,
+            842.0
+          ]
+        }
+      ]
+    }
+  }
+}

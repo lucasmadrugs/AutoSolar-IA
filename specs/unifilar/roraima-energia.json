@@ -1,0 +1,60 @@
+{
+  "concessionaria_slug": "roraima-energia",
+  "nome_oficial": "Roraima Energia S.A. (Âmbar Energia RR)",
+  "grupo": "Independentes Norte",
+  "norma_base": null,
+  "revisao": null,
+  "url_oficial": null,
+  "origem_documento": null,
+  "data_verificacao": "2026-12-19",
+  "sha256_fonte": null,
+  "paginas_anexo_modelo": [],
+  "tipo_evidencia": "pendente_documento",
+  "revisao_visual_humana": true,
+  "pistas_nao_verificadas": {
+    "codigo": "DT-DTE-01/NT-001",
+    "pagina": "https://www.ambarenergia-rr.com.br/informacoes/normas-tecnicas/",
+    "url_cadastro": "https://www.ambarenergia-rr.com.br/uploads/2026/08/d84e0dc9-e268-466d-8102-e6d50ac21f85.pdf"
+  },
+  "prancha": {
+    "formato": null,
+    "orientacao": null,
+    "margens_mm": null,
+    "escala_automatica": null,
+    "versao_dxf": null
+  },
+  "carimbo": {
+    "posicao_mm": null,
+    "campos_obrigatorios": null,
+    "assinatura_digital": null
+  },
+  "topologia": {
+    "fluxo": null,
+    "orientacao": null,
+    "variantes": null,
+    "seccionadora_visivel": null,
+    "rele_protecoes": null,
+    "dps": {
+      "classe": null,
+      "tensao": null,
+      "arranjo": null
+    },
+    "medicao": null,
+    "tc_tp": null,
+    "aterramento_bep": null,
+    "placa_gd": null
+  },
+  "quadros": {
+    "ordem": null,
+    "colunas": null,
+    "diagrama_blocos": null,
+    "croqui": null
+  },
+  "notas_literais": null,
+  "layers": null,
+  "cores_aci": null,
+  "espessuras_mm": null,
+  "fontes": null,
+  "vigencia_externa_confirmada": false,
+  "pendencia_normativa": "Sem norma de GD ou desenho local aplicável."
+}

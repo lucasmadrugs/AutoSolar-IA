@@ -1,0 +1,172 @@
+{
+  "concessionaria_slug": "enel-ce",
+  "nome_oficial": "Enel Distribuição Ceará (antiga Coelce)",
+  "grupo": "Grupo Enel Brasil",
+  "norma_base": "GRI-EDBR-CNC-GRI-0005",
+  "revisao": "05",
+  "data_publicacao": "2024-07-30",
+  "url_oficial": "https://www.eneldistribuicao.com.br/rj/documentos/Conexao%20de%20Micro%20e%20Minigera%C3%A7ao%20Distribu%C3%ADda%20ao%20Sistema%20El%C3%A9trico%20da%20Enel%20Grids%20Brasil_3.0.pdf",
+  "url_cadastro_revalidada": false,
+  "origem_documento": "supabase",
+  "data_verificacao": "2026-12-18",
+  "sha256_fonte": "aa2bbd9dba348e852d5bcfc403115358e38586bad0f5134099fc92e49cc742b9",
+  "paginas_anexo_modelo": [
+    44
+  ],
+  "paginas_requisitos": [
+    2,
+    3,
+    18,
+    19,
+    29,
+    33,
+    39,
+    40,
+    44,
+    48,
+    49
+  ],
+  "alcance_anexo": "Anexo B, desenho 01, forma 1 com inversor, BT sem bateria.",
+  "tipo_evidencia": "conforme_texto_norma",
+  "revisao_visual_humana": false,
+  "vigencia_externa_confirmada": false,
+  "referencia_prancha": "GRI-EDBR-CNC-GRI-0005   /   05   /   p. 44",
+  "padrao_entrada": {
+    "confirmado": false,
+    "pendencia": "Obter o padrão BT CNC-OMBR-MAT-24-1569-EDBR e confirmar sinalização (§7.7.1)."
+  },
+  "prancha": {
+    "formato": "A3",
+    "orientacao": "paisagem",
+    "margens_mm": [
+      8,
+      8,
+      8,
+      8
+    ],
+    "escala_automatica": false,
+    "versao_dxf": "AC1024"
+  },
+  "carimbo": {
+    "id": "AUTOSOLAR_BT",
+    "origem": "AutoSolar",
+    "posicao_mm": [
+      8,
+      8,
+      404,
+      38
+    ],
+    "campos_obrigatorios": null,
+    "assinatura_digital": null,
+    "campos": [
+      "cliente",
+      "UC",
+      "local",
+      "documento",
+      "empresa",
+      "RT",
+      "registro",
+      "ART/TRT",
+      "projeto",
+      "data",
+      "prancha",
+      "escala"
+    ]
+  },
+  "topologia": {
+    "fluxo": "rede_para_geracao",
+    "orientacao": "horizontal",
+    "variantes": [
+      "Monofásico",
+      "Trifásico"
+    ],
+    "ordem_entrada": [
+      "medidor",
+      "disjuntor geral"
+    ],
+    "seccionadora_visivel": false,
+    "rele_protecoes": "Proteções podem integrar o inversor, p. 33",
+    "dps": {
+      "fonte": "sizing_details.dps_specification"
+    },
+    "medicao": "direta bidirecional",
+    "tc_tp": false,
+    "aterramento_bep": "PE",
+    "placa_gd": {
+      "dimensoes_cm": [
+        25,
+        18
+      ],
+      "referencia": "Figura 3",
+      "linhas": [
+        "CUIDADO",
+        "RISCO DE CHOQUE",
+        "ELÉTRICO",
+        "GERAÇÃO PRÓPRIA"
+      ],
+      "instalacao": "Preferir etiqueta interna sem perfurar. Conferir alternativas e dimensões nas pp. 39-40 antes de fabricar.",
+      "endereco_obrigatorio": false
+    },
+    "rede_fn_ff": "220/380"
+  },
+  "quadros": {
+    "ordem": [
+      "circuito FV",
+      "arranjo CC",
+      "verificações"
+    ],
+    "colunas": [
+      "string",
+      "MPPT",
+      "módulos",
+      "Vmpp",
+      "Voc",
+      "Imp"
+    ],
+    "diagrama_blocos": false,
+    "croqui": false
+  },
+  "notas_literais": [
+    "CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA"
+  ],
+  "notas": [
+    "CE / Tabela 4. Rede 220/380 V. Confirmar faixa de potência disponibilizada.",
+    "A Enel define tensão e número de fases (p. 19, nota 4).",
+    "Desenho 01, forma 1. Seccionamento visível indicado na forma sem inversor.",
+    "DPS na instalação interna. Verificar proteção e certificado do inversor (p. 33).",
+    "Etiqueta na caixa sem perfuração. Confirmar alternativa da figura 3.",
+    "Conferir padrão BT local e material da placa antes de executar."
+  ],
+  "layers": [
+    "0-BORDA",
+    "1-CARIMBO",
+    "2-CABOS-CC",
+    "3-CABOS-CA",
+    "4-EQUIPAMENTOS",
+    "5-PROTECOES",
+    "6-TEXTOS"
+  ],
+  "cores_aci": [
+    7,
+    7,
+    1,
+    5,
+    4,
+    30,
+    7
+  ],
+  "espessuras_mm": [
+    0.5,
+    0.35,
+    0.35,
+    0.35,
+    0.4,
+    0.35,
+    0.18
+  ],
+  "fontes": [
+    "LiberationSans-Regular.ttf"
+  ],
+  "pendencia_normativa": "Obter o padrão BT CNC-OMBR-MAT-24-1569-EDBR e confirmar sinalização (§7.7.1).",
+  "url_portal": "https://www.enel.com.br/pt-saopaulo/normas-tecnicas.html"
+}
