@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api.v1 import crm, normas_biblioteca, security_lgpd
+from app.api.v1 import crm, diagram_editor, normas_biblioteca, security_lgpd
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import SessionLocal, init_db
@@ -56,6 +56,7 @@ app.mount(
 app.include_router(api_router, prefix=settings.api_v1_prefix)
 # Rotas expostas diretamente sob /api
 app.include_router(crm.router, prefix="/api")
+app.include_router(diagram_editor.router, prefix="/api")
 app.include_router(security_lgpd.router, prefix="/api")
 app.include_router(normas_biblioteca.router, prefix="/api")
 

@@ -540,3 +540,21 @@ def test_preferences_omit_site_generation_and_quantities(users):
     assert not prefs["values"].keys() & {"modules", "units", "latitude", "confirmed", "dc_distance", "ac_distance"}
     assert prefs["lines"] == {"cable_dc:id": {"preco_unitario": 2}}
     assert not prefs.keys() & {"kit_id", "module_doc_id", "inverter_doc_id"}
+
+
+def test_diagram_preserves_applied_bom(users):
+    client, _, _, create = users
+    pid = create()
+    path = "/api/v1/projects/" + pid
+    saved = client.patch(path, json={"bom": preview(client, pid)["config"]}).json()["sizing_details"]["bom"]
+    editor = f"/api/projetos/{pid}/diagrama/editor"
+    manifest = client.get(editor).json()
+    for key in ("string_box_cc", "chave_seccionadora_ca"):
+        assert not any(s["zone_type"] == key for s in manifest["insert_slots"])
+        assert not any(z["zone_id"] == key and z["removable"] for z in manifest["zones"])
+    response = client.put(editor, json={
+        "variante": manifest["variante"], "revisao": 0,
+        "overrides_ativos": {"carimbo": {"values": {"texto_1": "Revisão de teste"}}},
+    })
+    assert response.status_code == 200
+    assert client.get(path).json()["sizing_details"]["bom"] == saved

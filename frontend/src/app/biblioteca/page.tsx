@@ -63,6 +63,7 @@ import type {
   EquipmentDocument,
   NormasConcessionariasListResponse,
   SupplierInfo,
+  SheetFormat,
   UnifilarMode,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -247,7 +248,7 @@ export default function BibliotecaPage() {
     }
   };
 
-  const handleDownloadDxfQuick = async (utilityKey: string, mode: UnifilarMode, sheetFormat: "A1" | "A3" | "A4" = "A3") => {
+  const handleDownloadDxfQuick = async (utilityKey: string, mode: UnifilarMode, sheetFormat: SheetFormat = "A3") => {
     const key = `${utilityKey}:${mode}`;
     setDownloadingDxfKey(key);
     try {

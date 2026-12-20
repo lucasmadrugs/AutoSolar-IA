@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   BookOpen,
@@ -12,6 +12,7 @@ import {
   Layers,
   Loader2,
   Maximize2,
+  PencilRuler,
   Search,
   ShieldAlert,
   Sparkles,
@@ -19,6 +20,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 
+import { DiagramBoard } from "./DiagramBoard";
 import { UtilitySearchCombobox } from "@/components/utilities/UtilitySearchCombobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,23 +49,30 @@ interface UnifilarCadTabProps {
   project: Project;
 }
 
-function defaultCadSheet(utility: string): SheetFormat {
-  return ["Energisa Minas Rio", "Energisa Sul-Sudeste", "Energisa MT", "Energisa MS",
-    "Energisa TO", "Energisa PB", "Energisa SE", "Energisa RO", "Energisa AC"].includes(utility) ? "A1" : "A3";
-}
-
 export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
   const [mode, setMode] = useState<UnifilarMode>("complete");
-  const [sheetFormat, setSheetFormat] = useState<SheetFormat>(() => defaultCadSheet(project.utility_company));
+  const [sheetFormat, setSheetFormat] = useState<SheetFormat>();
+  const [orientation, setOrientation] = useState<"paisagem" | "retrato">("paisagem");
+  const [editing, setEditing] = useState(false);
+  const [refresh, setRefresh] = useState(0);
   const [utilityOverride, setUtilityOverride] = useState<UtilityCompany | null>(null);
   const utilityRule: UtilityCompany = utilityOverride ?? project.utility_company;
   const [manualBox, setIncludeStringBox] = useState(true);
   const bom = project.sizing_details.bom;
   const includeStringBox = bom ? bom.values.topology === "String Box CC externa" : manualBox;
+  const options = useMemo(() => ({
+    mode,
+    sheet_format: sheetFormat,
+    utility_override: utilityRule,
+    include_string_box: includeStringBox,
+    orientacao: orientation,
+  }), [mode, sheetFormat, utilityRule, includeStringBox, orientation]);
   const [zoomPct, setZoomPct] = useState<number>(100);
 
   const [preview, setPreview] = useState<UnifilarPreview | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [displayedOptions, setDisplayedOptions] = useState<typeof options>();
+  const [fetching, setLoading] = useState<boolean>(true);
+  const loading = fetching || options !== displayedOptions;
   const [downloadingDxf, setDownloadingDxf] = useState<boolean>(false);
   const [downloadingSvg, setDownloadingSvg] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
@@ -85,14 +94,10 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const data = await previewUnifilarCad(project.id, {
-          mode,
-          sheet_format: sheetFormat,
-          utility_override: utilityRule,
-          include_string_box: includeStringBox,
-        });
+        const data = await previewUnifilarCad(project.id, options);
         if (!cancelled) {
           setPreview(data);
+          setDisplayedOptions(options);
         }
       } catch (err) {
         if (!cancelled) {
@@ -110,7 +115,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [project.id, mode, sheetFormat, utilityRule, includeStringBox]);
+  }, [project.id, options, refresh]);
 
   // Carrega a Biblioteca de Modelos Unifilares/Multifilares quando o usuário acessa a sub-aba Biblioteca
   useEffect(() => {
@@ -154,12 +159,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
     setDownloadingDxf(true);
     setFeedback(null);
     try {
-      const res = await downloadUnifilarDxf(project.id, project.code, {
-        mode,
-        sheet_format: sheetFormat,
-        utility_override: utilityRule,
-        include_string_box: includeStringBox,
-      });
+      const res = await downloadUnifilarDxf(project.id, project.code, options);
       setFeedback({
         type: "success",
         text: `Arquivo CAD nativo gerado e baixado (${res.filename} · ${(res.size / 1024).toFixed(1)} KB) — compatível com AutoCAD, ZWCAD e LibreCAD.`,
@@ -178,12 +178,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
     setDownloadingSvg(true);
     setFeedback(null);
     try {
-      const res = await downloadUnifilarSvg(project.id, project.code, {
-        mode,
-        sheet_format: sheetFormat,
-        utility_override: utilityRule,
-        include_string_box: includeStringBox,
-      });
+      const res = await downloadUnifilarSvg(project.id, project.code, options);
       setFeedback({
         type: "success",
         text: `Renderização vetorial baixada (${res.filename} · ${(res.size / 1024).toFixed(1)} KB).`,
@@ -372,7 +367,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
           </div>
 
           {/* Parâmetros da Prancha */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 pt-1">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 pt-1">
             <div className="space-y-1">
               <Label htmlFor="cad-utility-search" className="text-xs">
                 Concessionária &amp; Carimbo
@@ -382,7 +377,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
                 value={utilityRule}
                 highlightUtilityKey={project.utility_company}
                 compact
-                onChange={(nextKey) => { setUtilityOverride(nextKey); setSheetFormat(defaultCadSheet(nextKey)); }}
+                onChange={(nextKey, detail) => { setUtilityOverride(nextKey); setSheetFormat(detail?.default_sheet); }}
               />
             </div>
 
@@ -392,18 +387,29 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
               </Label>
               <Select
                 id="cad-sheet-format"
-                value={sheetFormat}
+                value={sheetFormat ?? preview?.sheet_format ?? ""}
                 onChange={(e) => setSheetFormat(e.target.value as SheetFormat)}
                 className="h-9 text-xs"
               >
-                <option value="A1">Folha A1 Paisagem (841 × 594 mm)</option>
-                <option value="A3">Folha A3 Paisagem (420 × 297 mm)</option>
-                <option value="A4">Folha A4 Paisagem (297 × 210 mm)</option>
+                <option disabled value="">Automático</option>
+                <option value="A1">Folha A1 (841 × 594 mm)</option>
+                <option value="A2">Folha A2 (594 × 420 mm)</option>
+                <option value="A3">Folha A3 (420 × 297 mm)</option>
+                <option value="A4">Folha A4 (297 × 210 mm)</option>
               </Select>
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs">Proteção CC Externa</Label>
+              <Label htmlFor="cad-orientation" className="text-xs">Orientação da folha</Label>
+              <Select id="cad-orientation" value={orientation} className="h-9 text-xs"
+                onChange={(e) => setOrientation(e.target.value as typeof orientation)}>
+                <option value="paisagem">Paisagem</option>
+                <option value="retrato">Retrato</option>
+              </Select>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs">Proteção CC externa do modelo base</Label>
               <button
                 id="btn-cad-toggle-stringbox"
                 type="button"
@@ -444,7 +450,13 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
             )}
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex flex-wrap items-center gap-1">
+            {preview?.personalizado && <span className="mr-2 text-xs text-emerald-300">Personalizado · R{preview.revisao}</span>}
+            <Button type="button" size="sm" id="btn-edit-diagram" className="mr-2"
+              disabled={!preview || loading || project.anonimizado_lgpd}
+              onClick={() => setEditing(true)}>
+              <PencilRuler /> Editar Diagrama
+            </Button>
             <button
               type="button"
               onClick={() => setZoomPct((z) => Math.max(70, z - 20))}
@@ -494,6 +506,21 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
         </CardContent>
       </Card>
 
+      {editing && preview && (
+        <DiagramBoard
+          projectId={project.id}
+          filename={preview.dxf_filename}
+          options={options}
+          onClose={() => setEditing(false)}
+          onSaved={(revision) => {
+            setEditing(false);
+            setLoading(true);
+            setRefresh((value) => value + 1);
+            setFeedback({ type: "success", text: `Revisão ${revision} salva. A prévia e os downloads usam esta versão.` });
+          }}
+        />
+      )}
+
       {/* 3. Inspetor Técnico em 3 Sub-Abas Limpas */}
       <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F1F5F9] p-1">
         <button
@@ -536,7 +563,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
           )}
         >
           <BookOpen className={cn("h-3.5 w-3.5", activeInspector === "library" && "text-[#F5A114]")} />
-          3. Biblioteca de Modelos (66)
+          3. Biblioteca de Modelos
         </button>
       </div>
 
@@ -569,46 +596,23 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
             <CardHeader className="pb-3 border-b border-[#F1F5F9]">
               <CardTitle className="text-base">Dados Preenchidos no Carimbo (.DXF)</CardTitle>
               <CardDescription className="text-xs">
-                Selo técnico inserido automaticamente na prancha.
+                {preview.campos_carimbo.length ? "Campos personalizados nesta revisão." : "Selo técnico inserido automaticamente na prancha."}
               </CardDescription>
             </CardHeader>
             <CardContent className="p-4 sm:p-5 divide-y divide-[#F1F5F9] text-xs">
-              <div className="flex justify-between gap-2 py-2">
-                <span className="text-[#64748B]">Cliente</span>
-                <span className="font-semibold text-[#11182B] text-right">
-                  {preview.title_block.client_name}
-                </span>
-              </div>
-              <div className="flex justify-between gap-2 py-2">
-                <span className="text-[#64748B]">Potência</span>
-                <span className="font-mono font-bold text-[#11182B] text-right">
-                  {preview.title_block.system_power_label}
-                </span>
-              </div>
-              <div className="flex justify-between gap-2 py-2">
-                <span className="text-[#64748B]">Concessionária</span>
-                <span className="font-mono font-semibold text-[#11182B] text-right">
-                  {preview.title_block.utility_label}
-                </span>
-              </div>
-              <div className="flex justify-between gap-2 py-2">
-                <span className="text-[#64748B]">Empresa</span>
-                <span className="font-semibold text-[#11182B] text-right">
-                  {preview.title_block.company_name}
-                </span>
-              </div>
-              <div className="flex justify-between gap-2 py-2">
-                <span className="text-[#64748B]">Responsável Técnico</span>
-                <span className="font-semibold text-[#11182B] text-right">
-                  {preview.title_block.engineer_name} ({preview.title_block.registration_number})
-                </span>
-              </div>
-              <div className="flex justify-between gap-2 pt-2">
-                <span className="text-[#64748B]">Escala / Data</span>
-                <span className="font-mono text-[#11182B]">
-                  {preview.title_block.scale_label} · {preview.title_block.issue_date_br}
-                </span>
-              </div>
+              {(preview.campos_carimbo.length ? preview.campos_carimbo : [
+                ["Cliente", preview.title_block.client_name],
+                ["Potência", preview.title_block.system_power_label],
+                ["Concessionária", preview.title_block.utility_label],
+                ["Empresa", preview.title_block.company_name],
+                ["Responsável técnico", `${preview.title_block.engineer_name} (${preview.title_block.registration_number})`],
+                ["Escala / Data", `${preview.title_block.scale_label} · ${preview.title_block.issue_date_br}`],
+              ]).map(([label, value], index) => (
+                <div key={index} className="flex justify-between gap-2 py-2">
+                  <span className="text-slate-500">{label}</span>
+                  <span className="min-w-0 text-right font-semibold break-words">{value}</span>
+                </div>
+              ))}
             </CardContent>
           </Card>
         </div>
@@ -785,7 +789,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 max-h-[400px] overflow-y-auto pr-1">
-                {(libraryData?.models || []).slice(0, 24).map((mdl) => {
+                {[...(libraryData?.universal_models ?? []), ...(libraryData?.models ?? []).slice(0, 24)].map((mdl) => {
                   const isActive =
                     preview?.diagram_model_id === mdl.model_id ||
                     (mdl.utility_key === utilityRule && mdl.diagram_type === mode);

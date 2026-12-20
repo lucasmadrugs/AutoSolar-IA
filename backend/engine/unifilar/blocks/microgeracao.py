@@ -14,6 +14,8 @@ def label(d: CadDrawer, x, y, width, value, height=2.6, color=NAVY):
     d.text(" ".join(str(value).split()), x, y, height, align=TextEntityAlignment.MIDDLE_LEFT,
            color_rgb=color)
     text = d.msp[-1]
+    if d.registry:
+        d.registry.widths[text] = width * d.s
     extent = bbox.extents([text])
     if extent.has_data and extent.size.x > width * d.s:
         text.dxf.width = width * d.s / extent.size.x
@@ -30,6 +32,7 @@ def breaker(d, x, y):
 
 
 def supply(d, x, y, sizing):
+    d.zone("rede", "Rede de distribuição")
     d.line(x-16, y, x+16, y, EQUIP)
     d.circle(x, y, 0.9, CA)
     d.text(f"REDE BT   /   {sizing['nominal_voltage_v']} V no inversor", x, y+6, 2.6)
@@ -47,11 +50,13 @@ def panel(d, spec, project, title, strings, entry, *, stamp=None):
     d.line(8, 266, 412, 266, FRAME)
     d.line(8, 46, 412, 46, FRAME)
     d.line(238, 46, 238, 289, FRAME)
+    d.zone("cabecalho", "Cabeçalho", group="prancha")
     d.line(13, 270, 13, 285, FRAME, color_rgb=SOLAR)
     label(d, 18, 281, 210, "DIAGRAMA UNIFILAR   /   MICROGERAÇÃO FOTOVOLTAICA", 4.1)
     label(d, 18, 272, 210, spec["nome_oficial"], 3)
     label(d, 244, 281, 162, title.system_power_label, 4.1)
     label(d, 244, 272, 162, title.norm_code, 2.7)
+    d.zone("quadro_dimensionamento", group="quadros")
     label(d, 244, 258, 160, "01    DIMENSIONAMENTO DO CIRCUITO FV", 3.1)
     rows = [
         ("Módulos", f"{project.module_count} × {project.module_power_wp} Wp   /   {s['module_model']}"),
@@ -74,8 +79,11 @@ def panel(d, spec, project, title, strings, entry, *, stamp=None):
         y = 248 - i * spacing
         d.line(243, y+spacing/2, 407, y+spacing/2, FRAME, color_rgb=(183, 193, 209))
         label(d, 244, y, 33, key, 2.4, MUTED)
+        d.field(False)
         label(d, 279, y, 127, value, 2.45)
+        d.field(key)
     d.line(238, 169, 412, 169, FRAME)
+    d.zone("quadro_strings", group="quadros")
     label(d, 244, 161, 161, "02    ARRANJO CC   /   VALORES STC", 3.1)
     for i, string in enumerate(strings):
         label(d, 244, 151-7*i, 161,
@@ -83,10 +91,12 @@ def panel(d, spec, project, title, strings, entry, *, stamp=None):
               f"    /    Vmpp {string.estimated_vmpp_v:g} V    /    Voc {string.estimated_voc_v:g} V"
               f"    /    Imp {string.estimated_imp_a:g} A", 2.55)
     d.line(238, 124, 412, 124, FRAME)
+    d.zone("quadro_notas", group="quadros", locked=True)
     label(d, 244, 116, 161, "03    VERIFICAÇÕES ANTES DO PROTOCOLO", 3.1)
     label(d, 244, 109, 161, f"Proteção geral   /   {entry.general}", 2.6)
     for i, note in enumerate(spec["notas"]):
         label(d, 244, 102-6.7*i, 161, note, 2.45)
+    d.zone()  # O diagnóstico da engine permanece inalterável.
     d.line(243, 60, 407, 60, FRAME, color_rgb=SOLAR)
     category = (project.homologation_config or {}).get("reference_category")
     if entry.errors:
@@ -99,8 +109,10 @@ def panel(d, spec, project, title, strings, entry, *, stamp=None):
         notice = "ESTUDO / Validar categoria, proteção, dados da UC e vigência com o RT."
     label(d, 244, 53, 161, notice, 2.35, (153, 55, 10))
 
+    d.zone("carimbo", f"Carimbo · {title.stamp_layout}", group="prancha")
     if stamp is not None:
         stamp(d, project, title)
+        d.workspace(12, 49, 222, 214)
         return
 
     # Selo próprio, sem atribuir exigência de campos ou posição à distribuidora.
@@ -118,11 +130,15 @@ def panel(d, spec, project, title, strings, entry, *, stamp=None):
     ]:
         for i, (key, value) in enumerate(lines):
             label(d, x, 39-8*i, 25, key, 2.05, MUTED)
+            d.field(False)
             label(d, x+27, 39-8*i, width-27, value, 2.45)
+            d.field(key)
+    d.workspace(12, 49, 222, 214)
 
 
 def plaque(d, spec, x, y, width, *, address=None):
     """Detalhe indicativo da placa, com proporção e dimensões da figura consultada."""
+    d.zone("placa", "Placa de advertência", locked=True)
     plate = spec["topologia"]["placa_gd"]
     w, h = plate["dimensoes_cm"]
     height = width*h/w
@@ -140,3 +156,4 @@ def plaque(d, spec, x, y, width, *, address=None):
     for line, dy, size in zip(plate["linhas"], positions, (3.4, 2.35, 2.35, 2.6)):
         d.text(line, x, y+dy*height, size, color_rgb=yellow if dy > .3 else black)
     d.text(f"{w} × {h} cm   /   {plate['referencia']}", x, y-height/2-5, 2.15)
+    d.zone()

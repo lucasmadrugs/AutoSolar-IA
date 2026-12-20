@@ -1,6 +1,7 @@
 from app.models.attachment import ProjectAttachment
 from app.models.audit_log import AuditLog
 from app.models.cliente import Cliente
+from app.models.diagram_revision import DiagramRevision
 from app.models.equipment_document import EquipmentDocument
 from app.models.integrador import Integrador, Usuario
 from app.models.normas import (
@@ -17,6 +18,7 @@ __all__ = [
     "AuditLog",
     "Cliente",
     "Concessionaria",
+    "DiagramRevision",
     "EquipmentDocument",
     "Integrador",
     "NormaConcessionariaDocumento",

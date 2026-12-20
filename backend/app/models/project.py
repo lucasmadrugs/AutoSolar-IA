@@ -86,6 +86,7 @@ class Project(Base):
         uselist=False,
         cascade="all, delete-orphan",
     )
+    diagram_revisions = relationship("DiagramRevision", cascade="all, delete-orphan")
     attachments = relationship(
         "ProjectAttachment",
         back_populates="project",
