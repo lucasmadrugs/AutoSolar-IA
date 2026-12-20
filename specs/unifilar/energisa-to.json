@@ -1,0 +1,188 @@
+{
+  "carimbo": {
+    "id": "AUTOSOLAR_NDU013_BT",
+    "origem": "AutoSolar",
+    "posicao_mm": [
+      16,
+      16,
+      808,
+      76
+    ],
+    "campos_obrigatorios": null,
+    "assinatura_digital": null,
+    "campos": [
+      "cliente",
+      "UC",
+      "local",
+      "documento",
+      "empresa",
+      "RT",
+      "registro",
+      "ART/TRT",
+      "projeto",
+      "data",
+      "prancha",
+      "escala"
+    ]
+  },
+  "quadros": {
+    "ordem": [
+      "circuito FV",
+      "arranjo CC",
+      "verificações"
+    ],
+    "colunas": [
+      "string",
+      "MPPT",
+      "módulos",
+      "Vmpp",
+      "Voc",
+      "Imp"
+    ],
+    "diagrama_blocos": true,
+    "croqui": false
+  },
+  "layers": [
+    "0-BORDA",
+    "1-CARIMBO",
+    "2-CABOS-CC",
+    "3-CABOS-CA",
+    "4-EQUIPAMENTOS",
+    "5-PROTECOES",
+    "6-TEXTOS"
+  ],
+  "cores_aci": [
+    7,
+    7,
+    1,
+    5,
+    4,
+    30,
+    7
+  ],
+  "espessuras_mm": [
+    0.5,
+    0.35,
+    0.35,
+    0.35,
+    0.4,
+    0.35,
+    0.18
+  ],
+  "fontes": [
+    "LiberationSans-Regular.ttf"
+  ],
+  "concessionaria_slug": "energisa-to",
+  "nome_oficial": "Energisa Tocantins — Distribuidora de Energia S.A.",
+  "sigla_ndu": "ETO",
+  "grupo": "Grupo Energisa",
+  "norma_base": "NDU-013",
+  "revisao": "9.0",
+  "data_capa": "Abril/2026",
+  "inicio_informado_p2": "2026-04-01",
+  "historico_p69": "2026-10-26",
+  "url_oficial": "https://www.energisa.com.br/sites/energisa/files/media/documents/2026-12/NDU%20013%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20Baixa%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o.pdf",
+  "url_cadastro_revalidada": false,
+  "origem_documento": "supabase",
+  "data_verificacao": "2026-12-18",
+  "sha256_fonte": "ed15ddaa396f4e469f37974ca8d689cee192d858ca9da927f1015daeb5363b38",
+  "paginas_anexo_modelo": [
+    72,
+    73,
+    80,
+    83
+  ],
+  "paginas_requisitos": [
+    31,
+    39,
+    40,
+    45,
+    46,
+    57,
+    59,
+    66
+  ],
+  "tipo_evidencia": "conforme_texto_norma",
+  "revisao_visual_humana": false,
+  "vigencia_externa_confirmada": false,
+  "referencia_prancha": "ETO   /   NDU-013 v9.0   /   NDU-001 v7.0   /   ESTUDO",
+  "padrao_entrada": {
+    "norma": "NDU-001",
+    "revisao": "7.0",
+    "pagina": 78,
+    "tabela": 18,
+    "sha256": "940b4aab66afc741e2f1f20d88ef2630672dcac2499928af31d807ac8d7442e2",
+    "url_cadastro": "https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20001%20-%20Fornecimento%20de%20Energia%20El%C3%A9trica%20em%20Tens%C3%A3o%20Secund%C3%A1ria%20a%20Edifica%C3%A7%C3%B5es%20Individuais_0.pdf",
+    "paginas_conferidas": [
+      21,
+      50,
+      51,
+      78,
+      79,
+      80
+    ],
+    "condicao": "A Tabela 1 também lista 440/220 V para a ETO. Esse atendimento exige análise própria conforme a Tabela 8 da NDU-013."
+  },
+  "prancha": {
+    "formato": "A1",
+    "orientacao": "paisagem",
+    "margens_mm": [
+      16,
+      16,
+      17,
+      16
+    ],
+    "escala_automatica": true,
+    "versao_dxf": "AC1024"
+  },
+  "topologia": {
+    "fluxo": "rede_para_geracao",
+    "orientacao": "horizontal",
+    "variantes": [
+      "Monofásico",
+      "Trifásico"
+    ],
+    "ordem_entrada": [
+      "medidor",
+      "disjuntor geral",
+      "DPS entrada",
+      "QGBT"
+    ],
+    "seccionadora_visivel": true,
+    "rele_protecoes": "Tabela 11, p. 57. Confirmar atuação e coordenação pelo RT.",
+    "dps": {
+      "entrada": "NDU-001 tabelas 2 e 3, p. 51",
+      "fv": "sizing_details.dps_specification"
+    },
+    "medicao": "direta bidirecional",
+    "tc_tp": false,
+    "aterramento_bep": "PE",
+    "placa_gd": {
+      "dimensoes_cm": [
+        25,
+        18
+      ],
+      "referencia": "NDU 013.13",
+      "linhas": [
+        "CUIDADO",
+        "RISCO DE CHOQUE",
+        "ELÉTRICO",
+        "GERAÇÃO PRÓPRIA"
+      ],
+      "instalacao": "Junto à medição. PVC ou acrílico de 1 mm ou mais, tinta anticorrosiva, sem adesivo."
+    }
+  },
+  "notas_literais": [
+    "CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA"
+  ],
+  "notas": [
+    "ETO / Tabela 18, p. 78. Conferir tensão local, categoria e carga da UC.",
+    "Confirmar proteção do QGBT, interrupção, DSV e AFCI com o RT.",
+    "DPS de entrada conforme local e PDA. Neutro contínuo. Validar PE.",
+    "Placa na entrada, PVC ou acrílico de 1 mm ou mais, sem adesivo.",
+    "Declarar se já instalado. Anexar planta UTM e vista frontal aplicáveis.",
+    "Sem SAE ou transformador. Conferir vigência, assinatura e projeto."
+  ],
+  "pendencia_normativa": "A Tabela 1 também lista 440/220 V para a ETO. Esse atendimento exige análise própria conforme a Tabela 8 da NDU-013. Verificar datas divergentes de capa e histórico.",
+  "alcance_anexo": "Adaptação funcional de 013.01 sem transformador e 013.09. Carimbo próprio. Planta, carga e vista da entrada dependem de levantamento local."
+}

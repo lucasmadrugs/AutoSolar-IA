@@ -1,0 +1,35 @@
+{
+  "Energisa SE": {
+    "filename": "modelo_diagrama_norma_energisa_se.pdf",
+    "pages": 61,
+    "sources": [
+      "NDU-013",
+      "NDU-001",
+      "NDU-015"
+    ],
+    "table": 16,
+    "description": "Desenhos de BT e MT da Energisa. Rede de referência 220/127 V, Tabela 16 da NDU-001. Em Sergipe, o estudo considera 220/127 V. A rede de 380/220 V em áreas do interior depende de aprovação prévia da distribuidora (NDU-013, p. 21)."
+  },
+  "Energisa RO": {
+    "filename": "modelo_diagrama_norma_energisa_ro.pdf",
+    "pages": 60,
+    "sources": [
+      "NDU-013",
+      "NDU-001",
+      "NDU-015"
+    ],
+    "table": 16,
+    "description": "Desenhos de BT e MT da Energisa. Rede de referência 220/127 V, Tabela 16 da NDU-001. Rondônia tem rede trifásica de 220/127 V na Tabela 3. A Tabela 5 indica somente 120 e 240 V para a ERO. Confirmar a potência e a ligação de GD com a distribuidora."
+  },
+  "Energisa AC": {
+    "filename": "modelo_diagrama_norma_energisa_ac.pdf",
+    "pages": 60,
+    "sources": [
+      "NDU-013",
+      "NDU-001",
+      "NDU-015"
+    ],
+    "table": 16,
+    "description": "Desenhos de BT e MT da Energisa. Rede de referência 220/127 V, Tabela 16 da NDU-001. No Acre, a Tabela 5 indica 120 e 240 V para a EAC. A rede trifásica de 220/127 V aparece na Tabela 3. Consultar a distribuidora sobre potência e ligação de GD nessa rede."
+  }
+}

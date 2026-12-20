@@ -1,0 +1,86 @@
+{
+  "Equatorial GO": {
+    "filename": "modelo_diagrama_norma_equatorial_go.pdf",
+    "pages": 68,
+    "table": 1,
+    "sources": [
+      "NT.00020.EQTL rev. 07",
+      "NT.00001.EQTL rev. 09",
+      "Anexo III rev. 07",
+      "NT.00002.EQTL rev. 10"
+    ],
+    "description": "Figura 5 e desenho 2. BT radial com inversor, sem transformador de acoplamento. GO / Rede 220/380 V (FN/FF). NT.00001 tabela 1. Confirmar carga instalada."
+  },
+  "Equatorial PA": {
+    "filename": "modelo_diagrama_norma_equatorial_pa.pdf",
+    "pages": 68,
+    "table": 2,
+    "sources": [
+      "NT.00020.EQTL rev. 07",
+      "NT.00001.EQTL rev. 09",
+      "Anexo III rev. 07",
+      "NT.00002.EQTL rev. 10"
+    ],
+    "description": "Figura 5 e desenho 2. BT radial com inversor, sem transformador de acoplamento. PA / Rede 127/220 V (FN/FF). NT.00001 tabela 2. Confirmar carga instalada."
+  },
+  "Equatorial MA": {
+    "filename": "modelo_diagrama_norma_equatorial_ma.pdf",
+    "pages": 68,
+    "table": 1,
+    "sources": [
+      "NT.00020.EQTL rev. 07",
+      "NT.00001.EQTL rev. 09",
+      "Anexo III rev. 07",
+      "NT.00002.EQTL rev. 10"
+    ],
+    "description": "Figura 5 e desenho 2. BT radial com inversor, sem transformador de acoplamento. MA / Rede 220/380 V (FN/FF). NT.00001 tabela 1. Confirmar carga instalada."
+  },
+  "Equatorial PI": {
+    "filename": "modelo_diagrama_norma_equatorial_pi.pdf",
+    "pages": 68,
+    "table": 1,
+    "sources": [
+      "NT.00020.EQTL rev. 07",
+      "NT.00001.EQTL rev. 09",
+      "Anexo III rev. 07",
+      "NT.00002.EQTL rev. 10"
+    ],
+    "description": "Figura 5 e desenho 2. BT radial com inversor, sem transformador de acoplamento. PI / Rede 220/380 V (FN/FF). NT.00001 tabela 1. Confirmar carga instalada."
+  },
+  "Equatorial AL": {
+    "filename": "modelo_diagrama_norma_equatorial_al.pdf",
+    "pages": 68,
+    "table": 1,
+    "sources": [
+      "NT.00020.EQTL rev. 07",
+      "NT.00001.EQTL rev. 09",
+      "Anexo III rev. 07",
+      "NT.00002.EQTL rev. 10"
+    ],
+    "description": "Figura 5 e desenho 2. BT radial com inversor, sem transformador de acoplamento. AL / Rede 220/380 V (FN/FF). NT.00001 tabela 1. Confirmar carga instalada."
+  },
+  "CEEE Equatorial": {
+    "filename": "modelo_diagrama_norma_ceee_equatorial.pdf",
+    "pages": 71,
+    "table": 2,
+    "sources": [
+      "NT.00020.EQTL rev. 07",
+      "NT.00001.EQTL rev. 09",
+      "Anexo III rev. 07",
+      "NT.00002.EQTL rev. 10"
+    ],
+    "description": "Figura 5 e desenho 2. BT radial com inversor, sem transformador de acoplamento. RS / Rede 127/220 V (FN/FF). NT.00001 tabela 2. Confirmar município na tabela 8, pp. 39–40."
+  },
+  "Equatorial AP": {
+    "filename": "modelo_diagrama_norma_equatorial_ap.pdf",
+    "pages": 68,
+    "table": 2,
+    "sources": [
+      "NT.00020.EQTL rev. 07",
+      "NT.00001.EQTL rev. 09",
+      "Anexo III rev. 07",
+      "NT.00002.EQTL rev. 10"
+    ],
+    "description": "Figura 5 e desenho 2. BT radial com inversor, sem transformador de acoplamento. AP / Rede 127/220 V (FN/FF). NT.00001 tabela 2. Confirmar carga instalada."
+  }
+}

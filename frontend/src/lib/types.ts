@@ -593,7 +593,7 @@ export interface ArtDraft {
 }
 
 export type UnifilarMode = "simplified" | "complete" | "multifilar";
-export type SheetFormat = "A3" | "A4";
+export type SheetFormat = "A1" | "A3" | "A4";
 
 export interface UnifilarRequest {
   mode?: UnifilarMode;
@@ -685,7 +685,15 @@ export interface CreditAllocationItem {
   percentage: number;
 }
 
-export interface HomologationConfigInput {
+interface EntryData {
+  inverter_phases?: "L1" | "L2" | "L3" | "L1-L2" | "L1-L3" | "L2-L3" | "L1-L2-L3" | null;
+  grid_voltage?: "127/220" | "220/380" | null;
+  mono_fv_single_pole?: boolean;
+  entrance_environment?: "urbano_sem_pda" | "urbano_com_pda" | "rural" | null;
+  generation_installed?: boolean | null;
+}
+
+export interface HomologationConfigInput extends EntryData {
   uc_number: string;
   consumer_class: string;
   subgroup: string;
@@ -855,7 +863,8 @@ export interface DossierPackageFileItem {
   note: string;
 }
 
-export interface HomologationDossier {
+export interface HomologationDossier extends EntryData {
+  declared_entrance_breaker_a?: number | null;
   project_id: string;
   project_code: string;
   utility_company: string;
@@ -1008,6 +1017,13 @@ export interface UtilityDeliveryRequirement {
 }
 
 export interface ConcessionariaSummary {
+  modelo_norma?: {
+    filename: string;
+    pages: number;
+    sources: string[];
+    table?: number | null;
+    description: string;
+  } | null;
   utility_key: string;
   short_name: string;
   display_name: string;

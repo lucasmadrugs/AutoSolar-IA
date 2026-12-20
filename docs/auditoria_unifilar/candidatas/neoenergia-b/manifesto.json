@@ -1,0 +1,145 @@
+{
+  "pdfs_unicos": 2,
+  "documentos": [
+    {
+      "sha256": "67407a1c153e0c5d64ad18b3bb9edb252575ecc5a25bdd64561e79059ce64be4",
+      "concessionarias": [
+        "neoenergia-elektro"
+      ],
+      "revisao_visual_humana": false,
+      "paginas": [
+        {
+          "pagina": 1,
+          "score": 31,
+          "palavras": [
+            "anexo",
+            "aterramento",
+            "diagrama",
+            "unifilar"
+          ],
+          "unidades": [
+            "a"
+          ],
+          "vetores": 120,
+          "imagens": 0,
+          "paisagem": false,
+          "digitalizada": false,
+          "dimensoes_pt": [
+            595.0,
+            842.0
+          ],
+          "unifilar_grafico": true,
+          "png": "neoenergia-elektro/67407a1c153e0c5d64ad18b3bb9edb252575ecc5a25bdd64561e79059ce64be4-p0001-300.png",
+          "dpi": 300
+        }
+      ],
+      "escopo_visual": "Documento de apoio. Nenhum modelo de unifilar BT identificado."
+    },
+    {
+      "sha256": "eb9d64500f4d825671c7d44691d6568417e9859e84e4193bd0246c4dd06f05d0",
+      "concessionarias": [
+        "neoenergia-elektro"
+      ],
+      "revisao_visual_humana": false,
+      "paginas": [
+        {
+          "pagina": 1,
+          "score": 6,
+          "palavras": [],
+          "unidades": [
+            "a",
+            "kw"
+          ],
+          "vetores": 14,
+          "imagens": 15,
+          "paisagem": false,
+          "digitalizada": false,
+          "dimensoes_pt": [
+            595.3200073242188,
+            841.9199829101562
+          ],
+          "unifilar_grafico": false,
+          "png": "neoenergia-elektro/eb9d64500f4d825671c7d44691d6568417e9859e84e4193bd0246c4dd06f05d0-p0001-150.png",
+          "dpi": 150
+        },
+        {
+          "pagina": 2,
+          "score": 2,
+          "palavras": [],
+          "unidades": [
+            "a",
+            "kw"
+          ],
+          "vetores": 0,
+          "imagens": 0,
+          "paisagem": false,
+          "digitalizada": false,
+          "dimensoes_pt": [
+            595.3200073242188,
+            841.9199829101562
+          ],
+          "unifilar_grafico": false,
+          "png": "neoenergia-elektro/eb9d64500f4d825671c7d44691d6568417e9859e84e4193bd0246c4dd06f05d0-p0002-150.png",
+          "dpi": 150
+        },
+        {
+          "pagina": 3,
+          "score": 5,
+          "palavras": [],
+          "unidades": [
+            "a",
+            "kw"
+          ],
+          "vetores": 0,
+          "imagens": 3,
+          "paisagem": false,
+          "digitalizada": false,
+          "dimensoes_pt": [
+            595.3200073242188,
+            841.9199829101562
+          ],
+          "unifilar_grafico": false,
+          "png": "neoenergia-elektro/eb9d64500f4d825671c7d44691d6568417e9859e84e4193bd0246c4dd06f05d0-p0003-300.png",
+          "dpi": 300
+        },
+        {
+          "pagina": 4,
+          "score": 10,
+          "palavras": [],
+          "unidades": [
+            "a"
+          ],
+          "vetores": 108,
+          "imagens": 0,
+          "paisagem": false,
+          "digitalizada": false,
+          "dimensoes_pt": [
+            595.3200073242188,
+            841.9199829101562
+          ],
+          "unifilar_grafico": false,
+          "png": "neoenergia-elektro/eb9d64500f4d825671c7d44691d6568417e9859e84e4193bd0246c4dd06f05d0-p0004-300.png",
+          "dpi": 300
+        },
+        {
+          "pagina": 5,
+          "score": 1,
+          "palavras": [],
+          "unidades": [],
+          "vetores": 0,
+          "imagens": 1,
+          "paisagem": false,
+          "digitalizada": false,
+          "dimensoes_pt": [
+            595.3200073242188,
+            841.9199829101562
+          ],
+          "unifilar_grafico": false,
+          "png": "neoenergia-elektro/eb9d64500f4d825671c7d44691d6568417e9859e84e4193bd0246c4dd06f05d0-p0005-300.png",
+          "dpi": 300
+        }
+      ],
+      "escopo_visual": "Documento de apoio. Nenhum modelo de unifilar BT identificado."
+    }
+  ]
+}

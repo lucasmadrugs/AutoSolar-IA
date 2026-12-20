@@ -1,0 +1,1437 @@
+{
+  "gerado_em": "2026-12-19",
+  "lotes": {
+    "6A": [
+      "cooperalianca",
+      "coopera",
+      "cerbranorte",
+      "cermoful",
+      "cersul"
+    ],
+    "6B": [
+      "certel",
+      "coprel",
+      "cerfox",
+      "cermissoes",
+      "creral"
+    ],
+    "6C": [
+      "cerim",
+      "cerrp",
+      "cercos"
+    ]
+  },
+  "registros_consultados": 107,
+  "vinculos": 20,
+  "arquivos_unicos": 6,
+  "paginas": 462,
+  "arquivos_validos": [
+    {
+      "concessionaria_slug": "cerbranorte",
+      "lote": "6A",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "FECO-G-03 (CERBRANORTE)",
+      "url_oficial": "https://cerbranorte.com.br/wp-content/uploads/FECO-G-03-Requisitos-para-Conexao-de-Micro-e-Minigeracao-Distribuida-na-Rede-da-CERBRANORTE_V_03_20.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2025",
+      "origem_documento": "supabase",
+      "sha256": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a",
+      "tamanho_bytes": 904521,
+      "qtd_paginas": 73,
+      "extensao": ".pdf",
+      "nome_arquivo": "4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a.pdf",
+      "arquivo_relativo": "storage/normas_brutas/cerbranorte/4fe01fa29b3e20f02c37a049281e52f0d79e79dc358c4aaa8f28ebd8f227064a.pdf",
+      "duplicado_de": null,
+      "status": "valido",
+      "norma_identificada": "FECO-G-03",
+      "revisao_identificada": "03/20",
+      "data_no_pdf": "05/05/2020",
+      "alcance": "Vigência indicada na p. 2. Específica da CERBRANORTE.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "cerfox",
+      "lote": "6B",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "OTD 035.01.08 · Unifilar",
+      "url_oficial": "https://www.fecoergs.com.br/anexos/035-01-08_Requisitos_Tecnicos_para_conexao_da_micro_e_minigeracao.pdf?v=5",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "OTD 035.01.08 (v5)",
+      "origem_documento": "supabase",
+      "sha256": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+      "tamanho_bytes": 3756117,
+      "qtd_paginas": 69,
+      "extensao": ".pdf",
+      "nome_arquivo": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "arquivo_relativo": "storage/normas_brutas/cerfox/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "duplicado_de": null,
+      "status": "valido",
+      "norma_identificada": "OTD 035.01.08",
+      "revisao_identificada": "10/09/2025",
+      "data_no_pdf": "10/04/2013",
+      "alcance": "Emissão e revisão na p. 1. Edição federativa mais recente do acervo, comum a cinco cooperativas do RS.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "cerfox",
+      "lote": "6B",
+      "categoria": "memorial",
+      "codigo_norma": "OTD 035.01.08",
+      "url_oficial": "https://www.fecoergs.com.br/anexos/035-01-08_Requisitos_Tecnicos_para_conexao_da_micro_e_minigeracao.pdf?v=5",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "OTD 035.01.08 (v5)",
+      "origem_documento": "supabase",
+      "sha256": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+      "tamanho_bytes": 3756117,
+      "qtd_paginas": 69,
+      "extensao": ".pdf",
+      "nome_arquivo": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "arquivo_relativo": "storage/normas_brutas/cerfox/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "duplicado_de": "storage/normas_brutas/cerfox/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "status": "valido",
+      "norma_identificada": "OTD 035.01.08",
+      "revisao_identificada": "10/09/2025",
+      "data_no_pdf": "10/04/2013",
+      "alcance": "Emissão e revisão na p. 1. Edição federativa mais recente do acervo, comum a cinco cooperativas do RS.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "cerfox",
+      "lote": "6B",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "OTD 035.01.08",
+      "url_oficial": "https://www.fecoergs.com.br/anexos/035-01-08_Requisitos_Tecnicos_para_conexao_da_micro_e_minigeracao.pdf?v=5",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "OTD 035.01.08 (v5)",
+      "origem_documento": "supabase",
+      "sha256": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+      "tamanho_bytes": 3756117,
+      "qtd_paginas": 69,
+      "extensao": ".pdf",
+      "nome_arquivo": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "arquivo_relativo": "storage/normas_brutas/cerfox/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "duplicado_de": "storage/normas_brutas/cerfox/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "status": "valido",
+      "norma_identificada": "OTD 035.01.08",
+      "revisao_identificada": "10/09/2025",
+      "data_no_pdf": "10/04/2013",
+      "alcance": "Emissão e revisão na p. 1. Edição federativa mais recente do acervo, comum a cinco cooperativas do RS.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "cermissoes",
+      "lote": "6B",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "OTD 035.01.08 · Unifilar",
+      "url_oficial": "https://www.fecoergs.com.br/anexos/035-01-08_Requisitos_Tecnicos_para_conexao_da_micro_e_minigeracao.pdf?v=5",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "OTD 035.01.08 (v5)",
+      "origem_documento": "supabase",
+      "sha256": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+      "tamanho_bytes": 3756117,
+      "qtd_paginas": 69,
+      "extensao": ".pdf",
+      "nome_arquivo": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "arquivo_relativo": "storage/normas_brutas/cermissoes/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "duplicado_de": "storage/normas_brutas/cerfox/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "status": "valido",
+      "norma_identificada": "OTD 035.01.08",
+      "revisao_identificada": "10/09/2025",
+      "data_no_pdf": "10/04/2013",
+      "alcance": "Emissão e revisão na p. 1. Edição federativa mais recente do acervo, comum a cinco cooperativas do RS.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "cermissoes",
+      "lote": "6B",
+      "categoria": "memorial",
+      "codigo_norma": "OTD 035.01.08",
+      "url_oficial": "https://www.fecoergs.com.br/anexos/035-01-08_Requisitos_Tecnicos_para_conexao_da_micro_e_minigeracao.pdf?v=5",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "OTD 035.01.08 (v5)",
+      "origem_documento": "supabase",
+      "sha256": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+      "tamanho_bytes": 3756117,
+      "qtd_paginas": 69,
+      "extensao": ".pdf",
+      "nome_arquivo": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "arquivo_relativo": "storage/normas_brutas/cermissoes/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "duplicado_de": "storage/normas_brutas/cerfox/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "status": "valido",
+      "norma_identificada": "OTD 035.01.08",
+      "revisao_identificada": "10/09/2025",
+      "data_no_pdf": "10/04/2013",
+      "alcance": "Emissão e revisão na p. 1. Edição federativa mais recente do acervo, comum a cinco cooperativas do RS.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "cermissoes",
+      "lote": "6B",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "OTD 035.01.08",
+      "url_oficial": "https://www.fecoergs.com.br/anexos/035-01-08_Requisitos_Tecnicos_para_conexao_da_micro_e_minigeracao.pdf?v=5",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "OTD 035.01.08 (v5)",
+      "origem_documento": "supabase",
+      "sha256": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+      "tamanho_bytes": 3756117,
+      "qtd_paginas": 69,
+      "extensao": ".pdf",
+      "nome_arquivo": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "arquivo_relativo": "storage/normas_brutas/cermissoes/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "duplicado_de": "storage/normas_brutas/cerfox/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "status": "valido",
+      "norma_identificada": "OTD 035.01.08",
+      "revisao_identificada": "10/09/2025",
+      "data_no_pdf": "10/04/2013",
+      "alcance": "Emissão e revisão na p. 1. Edição federativa mais recente do acervo, comum a cinco cooperativas do RS.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "certel",
+      "lote": "6B",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "OTD 035.01.08 · Unifilar",
+      "url_oficial": "https://www.certel.com.br/_uploads/e58d5c9a-bf94-4366-a6a1-ddcba45818b2.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Edição CERTEL",
+      "origem_documento": "supabase",
+      "sha256": "6bf0b9ac0e2f02e246c30b0c75aaa6f670cb6aab698bb9dc197cf6d09b9ab74f",
+      "tamanho_bytes": 3000978,
+      "qtd_paginas": 59,
+      "extensao": ".pdf",
+      "nome_arquivo": "6bf0b9ac0e2f02e246c30b0c75aaa6f670cb6aab698bb9dc197cf6d09b9ab74f.pdf",
+      "arquivo_relativo": "storage/normas_brutas/certel/6bf0b9ac0e2f02e246c30b0c75aaa6f670cb6aab698bb9dc197cf6d09b9ab74f.pdf",
+      "duplicado_de": null,
+      "status": "valido",
+      "norma_identificada": "OTD 035.01.08",
+      "revisao_identificada": "30/11/2023",
+      "data_no_pdf": "10/04/2013",
+      "alcance": "CERTEL. Cópia anterior à edição federativa de 2025.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "certel",
+      "lote": "6B",
+      "categoria": "memorial",
+      "codigo_norma": "OTD 035.01.08",
+      "url_oficial": "https://www.certel.com.br/_uploads/e58d5c9a-bf94-4366-a6a1-ddcba45818b2.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Edição CERTEL",
+      "origem_documento": "supabase",
+      "sha256": "6bf0b9ac0e2f02e246c30b0c75aaa6f670cb6aab698bb9dc197cf6d09b9ab74f",
+      "tamanho_bytes": 3000978,
+      "qtd_paginas": 59,
+      "extensao": ".pdf",
+      "nome_arquivo": "6bf0b9ac0e2f02e246c30b0c75aaa6f670cb6aab698bb9dc197cf6d09b9ab74f.pdf",
+      "arquivo_relativo": "storage/normas_brutas/certel/6bf0b9ac0e2f02e246c30b0c75aaa6f670cb6aab698bb9dc197cf6d09b9ab74f.pdf",
+      "duplicado_de": "storage/normas_brutas/certel/6bf0b9ac0e2f02e246c30b0c75aaa6f670cb6aab698bb9dc197cf6d09b9ab74f.pdf",
+      "status": "valido",
+      "norma_identificada": "OTD 035.01.08",
+      "revisao_identificada": "30/11/2023",
+      "data_no_pdf": "10/04/2013",
+      "alcance": "CERTEL. Cópia anterior à edição federativa de 2025.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "certel",
+      "lote": "6B",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "OTD 035.01.08 (FECOERGS)",
+      "url_oficial": "https://www.fecoergs.com.br/anexos/035-01-08_Requisitos_Tecnicos_para_conexao_da_micro_e_minigeracao.pdf?v=5",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2025",
+      "origem_documento": "supabase",
+      "sha256": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+      "tamanho_bytes": 3756117,
+      "qtd_paginas": 69,
+      "extensao": ".pdf",
+      "nome_arquivo": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "arquivo_relativo": "storage/normas_brutas/certel/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "duplicado_de": "storage/normas_brutas/cerfox/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "status": "valido",
+      "norma_identificada": "OTD 035.01.08",
+      "revisao_identificada": "10/09/2025",
+      "data_no_pdf": "10/04/2013",
+      "alcance": "Emissão e revisão na p. 1. Edição federativa mais recente do acervo, comum a cinco cooperativas do RS.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "certel",
+      "lote": "6B",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "OTD 035.01.08",
+      "url_oficial": "https://www.certel.com.br/_uploads/e58d5c9a-bf94-4366-a6a1-ddcba45818b2.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Edição CERTEL",
+      "origem_documento": "supabase",
+      "sha256": "6bf0b9ac0e2f02e246c30b0c75aaa6f670cb6aab698bb9dc197cf6d09b9ab74f",
+      "tamanho_bytes": 3000978,
+      "qtd_paginas": 59,
+      "extensao": ".pdf",
+      "nome_arquivo": "6bf0b9ac0e2f02e246c30b0c75aaa6f670cb6aab698bb9dc197cf6d09b9ab74f.pdf",
+      "arquivo_relativo": "storage/normas_brutas/certel/6bf0b9ac0e2f02e246c30b0c75aaa6f670cb6aab698bb9dc197cf6d09b9ab74f.pdf",
+      "duplicado_de": "storage/normas_brutas/certel/6bf0b9ac0e2f02e246c30b0c75aaa6f670cb6aab698bb9dc197cf6d09b9ab74f.pdf",
+      "status": "valido",
+      "norma_identificada": "OTD 035.01.08",
+      "revisao_identificada": "30/11/2023",
+      "data_no_pdf": "10/04/2013",
+      "alcance": "CERTEL. Cópia anterior à edição federativa de 2025.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "coprel",
+      "lote": "6B",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "OTD 035.01.08 · Unifilar",
+      "url_oficial": "https://www.coprel.com.br/_uploads/fdc9f298-eab4-4a63-9118-16622a6f3b0c.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Edição COPREL",
+      "origem_documento": "supabase",
+      "sha256": "6fa36324d4832340c3351e5f393be70b5c00fcbf2121d5eb3aa4feceb4d4a345",
+      "tamanho_bytes": 3140031,
+      "qtd_paginas": 47,
+      "extensao": ".pdf",
+      "nome_arquivo": "6fa36324d4832340c3351e5f393be70b5c00fcbf2121d5eb3aa4feceb4d4a345.pdf",
+      "arquivo_relativo": "storage/normas_brutas/coprel/6fa36324d4832340c3351e5f393be70b5c00fcbf2121d5eb3aa4feceb4d4a345.pdf",
+      "duplicado_de": null,
+      "status": "valido",
+      "norma_identificada": "OTD 035.01.08",
+      "revisao_identificada": "16/12/2019",
+      "data_no_pdf": "10/04/2013",
+      "alcance": "COPREL. Cópia anterior à edição federativa de 2025.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "coprel",
+      "lote": "6B",
+      "categoria": "memorial",
+      "codigo_norma": "OTD 035.01.08",
+      "url_oficial": "https://www.coprel.com.br/_uploads/fdc9f298-eab4-4a63-9118-16622a6f3b0c.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Edição COPREL",
+      "origem_documento": "supabase",
+      "sha256": "6fa36324d4832340c3351e5f393be70b5c00fcbf2121d5eb3aa4feceb4d4a345",
+      "tamanho_bytes": 3140031,
+      "qtd_paginas": 47,
+      "extensao": ".pdf",
+      "nome_arquivo": "6fa36324d4832340c3351e5f393be70b5c00fcbf2121d5eb3aa4feceb4d4a345.pdf",
+      "arquivo_relativo": "storage/normas_brutas/coprel/6fa36324d4832340c3351e5f393be70b5c00fcbf2121d5eb3aa4feceb4d4a345.pdf",
+      "duplicado_de": "storage/normas_brutas/coprel/6fa36324d4832340c3351e5f393be70b5c00fcbf2121d5eb3aa4feceb4d4a345.pdf",
+      "status": "valido",
+      "norma_identificada": "OTD 035.01.08",
+      "revisao_identificada": "16/12/2019",
+      "data_no_pdf": "10/04/2013",
+      "alcance": "COPREL. Cópia anterior à edição federativa de 2025.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "coprel",
+      "lote": "6B",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "OTD 035.01.08",
+      "url_oficial": "https://www.coprel.com.br/_uploads/fdc9f298-eab4-4a63-9118-16622a6f3b0c.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Edição COPREL",
+      "origem_documento": "supabase",
+      "sha256": "6fa36324d4832340c3351e5f393be70b5c00fcbf2121d5eb3aa4feceb4d4a345",
+      "tamanho_bytes": 3140031,
+      "qtd_paginas": 47,
+      "extensao": ".pdf",
+      "nome_arquivo": "6fa36324d4832340c3351e5f393be70b5c00fcbf2121d5eb3aa4feceb4d4a345.pdf",
+      "arquivo_relativo": "storage/normas_brutas/coprel/6fa36324d4832340c3351e5f393be70b5c00fcbf2121d5eb3aa4feceb4d4a345.pdf",
+      "duplicado_de": "storage/normas_brutas/coprel/6fa36324d4832340c3351e5f393be70b5c00fcbf2121d5eb3aa4feceb4d4a345.pdf",
+      "status": "valido",
+      "norma_identificada": "OTD 035.01.08",
+      "revisao_identificada": "16/12/2019",
+      "data_no_pdf": "10/04/2013",
+      "alcance": "COPREL. Cópia anterior à edição federativa de 2025.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "coprel",
+      "lote": "6B",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "OTD 035.01.08 (FECOERGS)",
+      "url_oficial": "https://www.fecoergs.com.br/anexos/035-01-08_Requisitos_Tecnicos_para_conexao_da_micro_e_minigeracao.pdf?v=5",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2025",
+      "origem_documento": "supabase",
+      "sha256": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+      "tamanho_bytes": 3756117,
+      "qtd_paginas": 69,
+      "extensao": ".pdf",
+      "nome_arquivo": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "arquivo_relativo": "storage/normas_brutas/coprel/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "duplicado_de": "storage/normas_brutas/cerfox/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "status": "valido",
+      "norma_identificada": "OTD 035.01.08",
+      "revisao_identificada": "10/09/2025",
+      "data_no_pdf": "10/04/2013",
+      "alcance": "Emissão e revisão na p. 1. Edição federativa mais recente do acervo, comum a cinco cooperativas do RS.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "creral",
+      "lote": "6B",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "OTD 035.01.08 · Unifilar",
+      "url_oficial": "https://www.fecoergs.com.br/anexos/035-01-08_Requisitos_Tecnicos_para_conexao_da_micro_e_minigeracao.pdf?v=5",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "OTD 035.01.08 (v5)",
+      "origem_documento": "supabase",
+      "sha256": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+      "tamanho_bytes": 3756117,
+      "qtd_paginas": 69,
+      "extensao": ".pdf",
+      "nome_arquivo": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "arquivo_relativo": "storage/normas_brutas/creral/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "duplicado_de": "storage/normas_brutas/cerfox/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "status": "valido",
+      "norma_identificada": "OTD 035.01.08",
+      "revisao_identificada": "10/09/2025",
+      "data_no_pdf": "10/04/2013",
+      "alcance": "Emissão e revisão na p. 1. Edição federativa mais recente do acervo, comum a cinco cooperativas do RS.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "creral",
+      "lote": "6B",
+      "categoria": "memorial",
+      "codigo_norma": "OTD 035.01.08",
+      "url_oficial": "https://www.fecoergs.com.br/anexos/035-01-08_Requisitos_Tecnicos_para_conexao_da_micro_e_minigeracao.pdf?v=5",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "OTD 035.01.08 (v5)",
+      "origem_documento": "supabase",
+      "sha256": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+      "tamanho_bytes": 3756117,
+      "qtd_paginas": 69,
+      "extensao": ".pdf",
+      "nome_arquivo": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "arquivo_relativo": "storage/normas_brutas/creral/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "duplicado_de": "storage/normas_brutas/cerfox/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "status": "valido",
+      "norma_identificada": "OTD 035.01.08",
+      "revisao_identificada": "10/09/2025",
+      "data_no_pdf": "10/04/2013",
+      "alcance": "Emissão e revisão na p. 1. Edição federativa mais recente do acervo, comum a cinco cooperativas do RS.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "creral",
+      "lote": "6B",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "OTD 035.01.08",
+      "url_oficial": "https://www.fecoergs.com.br/anexos/035-01-08_Requisitos_Tecnicos_para_conexao_da_micro_e_minigeracao.pdf?v=5",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "OTD 035.01.08 (v5)",
+      "origem_documento": "supabase",
+      "sha256": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+      "tamanho_bytes": 3756117,
+      "qtd_paginas": 69,
+      "extensao": ".pdf",
+      "nome_arquivo": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "arquivo_relativo": "storage/normas_brutas/creral/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "duplicado_de": "storage/normas_brutas/cerfox/2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16.pdf",
+      "status": "valido",
+      "norma_identificada": "OTD 035.01.08",
+      "revisao_identificada": "10/09/2025",
+      "data_no_pdf": "10/04/2013",
+      "alcance": "Emissão e revisão na p. 1. Edição federativa mais recente do acervo, comum a cinco cooperativas do RS.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "cerim",
+      "lote": "6C",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "NTC-D-09",
+      "url_oficial": "https://www.cerim.com.br/uploads/NTC_D_09-Requisitos_de_Conexao_para_Conexao_de_Mini_e_Micro_Geradores_no_Sistema_de_Distribuicao_de_Energia_Eletrica-CERIM.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Revisão R3 (Dez/2024)",
+      "origem_documento": "supabase",
+      "sha256": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+      "tamanho_bytes": 1129162,
+      "qtd_paginas": 83,
+      "extensao": ".pdf",
+      "nome_arquivo": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075.pdf",
+      "arquivo_relativo": "storage/normas_brutas/cerim/48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075.pdf",
+      "duplicado_de": null,
+      "status": "valido",
+      "norma_identificada": "NTC-D-09",
+      "revisao_identificada": "03/2024",
+      "data_no_pdf": "09/12/2024",
+      "alcance": "CERIM. Início de vigência inscrito na p. 2.",
+      "vigencia_externa_confirmada": false
+    },
+    {
+      "concessionaria_slug": "cerim",
+      "lote": "6C",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "NTC-D-03 · Padrão CERIM",
+      "url_oficial": "https://www.cerim.com.br/uploads/NTC_D_03-Fornecimento_de_Energia_Eletrica_em_Tensao_Primaria-CERIM.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Mar/2023",
+      "origem_documento": "supabase",
+      "sha256": "0862763be46274dc82fe69547941b3dde5e8252f04f8ce2832593182ac934e33",
+      "tamanho_bytes": 5197929,
+      "qtd_paginas": 131,
+      "extensao": ".pdf",
+      "nome_arquivo": "0862763be46274dc82fe69547941b3dde5e8252f04f8ce2832593182ac934e33.pdf",
+      "arquivo_relativo": "storage/normas_brutas/cerim/0862763be46274dc82fe69547941b3dde5e8252f04f8ce2832593182ac934e33.pdf",
+      "duplicado_de": null,
+      "status": "valido",
+      "norma_identificada": "NTC-D-03",
+      "revisao_identificada": "02/2023",
+      "data_no_pdf": "01/03/2023",
+      "alcance": "CERIM. Vigência na p. 2. Fornecimento primário, não valida o padrão de BT.",
+      "vigencia_externa_confirmada": false
+    }
+  ],
+  "sem_anexo": [
+    {
+      "concessionaria_slug": "cerbranorte",
+      "lote": "6A",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "FECO-G-03 · Figuras 1–9",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "cerbranorte",
+      "lote": "6A",
+      "categoria": "formularios",
+      "codigo_norma": "FECO-G-03 · Formulários",
+      "url_oficial": "https://www.cerbranorte.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Vigente"
+    },
+    {
+      "concessionaria_slug": "cerbranorte",
+      "lote": "6A",
+      "categoria": "memorial",
+      "codigo_norma": "FECO-G-03 · Seção 8",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "cerbranorte",
+      "lote": "6A",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "FECO-G-03",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "cerbranorte",
+      "lote": "6A",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "FECO-D-04",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "FECOERUSC"
+    },
+    {
+      "concessionaria_slug": "cerbranorte",
+      "lote": "6A",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal CERBRANORTE (SC)",
+      "url_oficial": "https://www.cerbranorte.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2026"
+    },
+    {
+      "concessionaria_slug": "cerbranorte",
+      "lote": "6A",
+      "categoria": "procuracao",
+      "codigo_norma": "FECO-G-03 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cerbranorte",
+      "lote": "6A",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "FECO-G-03 · Tabelas 3–13",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "cermoful",
+      "lote": "6A",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "FECO-G-03 · Figuras 1–9",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "cermoful",
+      "lote": "6A",
+      "categoria": "formularios",
+      "codigo_norma": "FECO-G-03 · Formulários",
+      "url_oficial": "https://cermoful.coop.br/geracao-distribuida",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Vigente"
+    },
+    {
+      "concessionaria_slug": "cermoful",
+      "lote": "6A",
+      "categoria": "memorial",
+      "codigo_norma": "FECO-G-03 · Seção 8",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "cermoful",
+      "lote": "6A",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "FECO-G-03",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "cermoful",
+      "lote": "6A",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "FECO-D-04",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "FECOERUSC"
+    },
+    {
+      "concessionaria_slug": "cermoful",
+      "lote": "6A",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal CERMOFUL (SC)",
+      "url_oficial": "https://www.cermoful.coop.br/normas-tecnicas",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2026"
+    },
+    {
+      "concessionaria_slug": "cermoful",
+      "lote": "6A",
+      "categoria": "procuracao",
+      "codigo_norma": "FECO-G-03 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cermoful",
+      "lote": "6A",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "FECO-G-03 · Tabelas 3–13",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "cersul",
+      "lote": "6A",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "FECO-G-03 · Figuras 1–9",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "cersul",
+      "lote": "6A",
+      "categoria": "formularios",
+      "codigo_norma": "FECO-G-03 · Formulários",
+      "url_oficial": "https://www.cersul.com.br/biblioteca",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Vigente"
+    },
+    {
+      "concessionaria_slug": "cersul",
+      "lote": "6A",
+      "categoria": "memorial",
+      "codigo_norma": "FECO-G-03 · Seção 8",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "cersul",
+      "lote": "6A",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "FECO-G-03",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "cersul",
+      "lote": "6A",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "FECO-D-04",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "FECOERUSC"
+    },
+    {
+      "concessionaria_slug": "cersul",
+      "lote": "6A",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal CERSUL (SC)",
+      "url_oficial": "https://www.cersul.com.br/biblioteca",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2026"
+    },
+    {
+      "concessionaria_slug": "cersul",
+      "lote": "6A",
+      "categoria": "procuracao",
+      "codigo_norma": "FECO-G-03 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cersul",
+      "lote": "6A",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "FECO-G-03 · Tabelas 3–13",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "coopera",
+      "lote": "6A",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "FECO-G-03 · Figuras 1–9",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "coopera",
+      "lote": "6A",
+      "categoria": "formularios",
+      "codigo_norma": "FECO-G-03 · Formulários",
+      "url_oficial": "https://www.coopera.com.br/geracao-distribuida",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Vigente"
+    },
+    {
+      "concessionaria_slug": "coopera",
+      "lote": "6A",
+      "categoria": "memorial",
+      "codigo_norma": "FECO-G-03 · Seção 8",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "coopera",
+      "lote": "6A",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "FECO-G-03",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "coopera",
+      "lote": "6A",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "FECO-D-04",
+      "url_oficial": "https://www.coopera.com.br/normas-tecnicas",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "FECOERUSC"
+    },
+    {
+      "concessionaria_slug": "coopera",
+      "lote": "6A",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal COOPERA (SC)",
+      "url_oficial": "https://www.coopera.com.br/normas-tecnicas",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2026"
+    },
+    {
+      "concessionaria_slug": "coopera",
+      "lote": "6A",
+      "categoria": "procuracao",
+      "codigo_norma": "FECO-G-03 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "coopera",
+      "lote": "6A",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "FECO-G-03 · Tabelas 3–13",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "cooperalianca",
+      "lote": "6A",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "FECO-G-03 · Figuras 1–9",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "cooperalianca",
+      "lote": "6A",
+      "categoria": "formularios",
+      "codigo_norma": "FECO-G-03 · Formulários",
+      "url_oficial": "https://www.cooperalianca.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Vigente"
+    },
+    {
+      "concessionaria_slug": "cooperalianca",
+      "lote": "6A",
+      "categoria": "memorial",
+      "codigo_norma": "FECO-G-03 · Seção 8",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "cooperalianca",
+      "lote": "6A",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "FECO-G-03",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "cooperalianca",
+      "lote": "6A",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "FECO-D-04",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "FECOERUSC"
+    },
+    {
+      "concessionaria_slug": "cooperalianca",
+      "lote": "6A",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal CooperAliança",
+      "url_oficial": "https://www.cooperalianca.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2026"
+    },
+    {
+      "concessionaria_slug": "cooperalianca",
+      "lote": "6A",
+      "categoria": "procuracao",
+      "codigo_norma": "FECO-G-03 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cooperalianca",
+      "lote": "6A",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "FECO-G-03 · Tabelas 3–13",
+      "url_oficial": "https://www.cooperalianca.com.br/downloads/515",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026"
+    },
+    {
+      "concessionaria_slug": "cerfox",
+      "lote": "6B",
+      "categoria": "formularios",
+      "codigo_norma": "FECOERGS · Anexo I",
+      "url_oficial": "https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Vigente"
+    },
+    {
+      "concessionaria_slug": "cerfox",
+      "lote": "6B",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "RIC-BT RS / FECOERGS",
+      "url_oficial": "https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cerfox",
+      "lote": "6B",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal CERFOX (RS) (Useall P3)",
+      "url_oficial": "https://www.cerfox.com.br/geracao-distribuida",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2025/2026"
+    },
+    {
+      "concessionaria_slug": "cerfox",
+      "lote": "6B",
+      "categoria": "procuracao",
+      "codigo_norma": "OTD 035.01.08 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cerfox",
+      "lote": "6B",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "OTD 035.01.08 · REN 1.000",
+      "url_oficial": "https://www.cerfox.com.br/geracao-distribuida",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "OTD 035.01.08 (v5)"
+    },
+    {
+      "concessionaria_slug": "cermissoes",
+      "lote": "6B",
+      "categoria": "formularios",
+      "codigo_norma": "FECOERGS · Anexo I",
+      "url_oficial": "https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Vigente"
+    },
+    {
+      "concessionaria_slug": "cermissoes",
+      "lote": "6B",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "RIC-BT RS / FECOERGS",
+      "url_oficial": "https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cermissoes",
+      "lote": "6B",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal CERMISSÕES (RS)",
+      "url_oficial": "https://www.cermissoes.com.br/categoria-documentos/normas-tecnicas/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2025/2026"
+    },
+    {
+      "concessionaria_slug": "cermissoes",
+      "lote": "6B",
+      "categoria": "procuracao",
+      "codigo_norma": "OTD 035.01.08 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cermissoes",
+      "lote": "6B",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "OTD 035.01.08 · REN 1.000",
+      "url_oficial": "https://www.cermissoes.com.br/categoria-documentos/normas-tecnicas/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "OTD 035.01.08 (v5)"
+    },
+    {
+      "concessionaria_slug": "certel",
+      "lote": "6B",
+      "categoria": "formularios",
+      "codigo_norma": "FECOERGS · Anexo I",
+      "url_oficial": "https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Vigente"
+    },
+    {
+      "concessionaria_slug": "certel",
+      "lote": "6B",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "RIC-BT RS / FECOERGS",
+      "url_oficial": "https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "certel",
+      "lote": "6B",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal CERTEL (RS)",
+      "url_oficial": "https://www.certel.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2025/2026"
+    },
+    {
+      "concessionaria_slug": "certel",
+      "lote": "6B",
+      "categoria": "procuracao",
+      "codigo_norma": "OTD 035.01.08 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "certel",
+      "lote": "6B",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "OTD 035.01.08 · REN 1.000",
+      "url_oficial": "https://www.certel.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Edição CERTEL"
+    },
+    {
+      "concessionaria_slug": "coprel",
+      "lote": "6B",
+      "categoria": "formularios",
+      "codigo_norma": "FECOERGS · Anexo I",
+      "url_oficial": "https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Vigente"
+    },
+    {
+      "concessionaria_slug": "coprel",
+      "lote": "6B",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "RIC-BT RS / FECOERGS",
+      "url_oficial": "https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "coprel",
+      "lote": "6B",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal COPREL (RS)",
+      "url_oficial": "https://www.coprel.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2025/2026"
+    },
+    {
+      "concessionaria_slug": "coprel",
+      "lote": "6B",
+      "categoria": "procuracao",
+      "codigo_norma": "OTD 035.01.08 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "coprel",
+      "lote": "6B",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "OTD 035.01.08 · REN 1.000",
+      "url_oficial": "https://www.coprel.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Edição COPREL"
+    },
+    {
+      "concessionaria_slug": "creral",
+      "lote": "6B",
+      "categoria": "formularios",
+      "codigo_norma": "FECOERGS · Anexo I",
+      "url_oficial": "https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Vigente"
+    },
+    {
+      "concessionaria_slug": "creral",
+      "lote": "6B",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "RIC-BT RS / FECOERGS",
+      "url_oficial": "https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "creral",
+      "lote": "6B",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal CRERAL (RS)",
+      "url_oficial": "https://www.creral.com.br/Documentos?pagina=7",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2025/2026"
+    },
+    {
+      "concessionaria_slug": "creral",
+      "lote": "6B",
+      "categoria": "procuracao",
+      "codigo_norma": "OTD 035.01.08 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "creral",
+      "lote": "6B",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "OTD 035.01.08 · REN 1.000",
+      "url_oficial": "https://www.creral.com.br/Documentos?pagina=7",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "OTD 035.01.08 (v5)"
+    },
+    {
+      "concessionaria_slug": "cercos",
+      "lote": "6C",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "ABNT NBR 16690 · CERCOS (SE)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cercos",
+      "lote": "6C",
+      "categoria": "formularios",
+      "codigo_norma": "Formulário GD CERCOS (SE)",
+      "url_oficial": "https://cercos.coop.br/avisos/geracao-distribuida/5/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cercos",
+      "lote": "6C",
+      "categoria": "memorial",
+      "codigo_norma": "Memorial CERCOS (SE)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cercos",
+      "lote": "6C",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "GD CERCOS",
+      "url_oficial": "https://cercos.coop.br/avisos/geracao-distribuida/5/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Dez/2025"
+    },
+    {
+      "concessionaria_slug": "cercos",
+      "lote": "6C",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "Padrão BT CERCOS",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cercos",
+      "lote": "6C",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal GD CERCOS",
+      "url_oficial": "https://cercos.coop.br/avisos/geracao-distribuida/5/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cercos",
+      "lote": "6C",
+      "categoria": "procuracao",
+      "codigo_norma": "REN 1.000/2021 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cercos",
+      "lote": "6C",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "REN 1.000 / 1.059 · Vistoria",
+      "url_oficial": "https://cercos.coop.br/avisos/geracao-distribuida/5/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cerim",
+      "lote": "6C",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "NTC-D-09 · Modelos .DWG/.PDF",
+      "url_oficial": "https://www.cerim.com.br/inf_tecnicas",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2026"
+    },
+    {
+      "concessionaria_slug": "cerim",
+      "lote": "6C",
+      "categoria": "formularios",
+      "codigo_norma": "CERIM · Anexos E/F/G/BESS",
+      "url_oficial": "https://www.cerim.com.br/inf_tecnicas",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2026"
+    },
+    {
+      "concessionaria_slug": "cerim",
+      "lote": "6C",
+      "categoria": "memorial",
+      "codigo_norma": "NTC-D-09 · Portal GD",
+      "url_oficial": "https://www.cerim.com.br/inf_tecnicas",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Rev. R3"
+    },
+    {
+      "concessionaria_slug": "cerim",
+      "lote": "6C",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal P3Tec CERIM",
+      "url_oficial": "https://www.cerim.com.br/inf_tecnicas",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2026"
+    },
+    {
+      "concessionaria_slug": "cerim",
+      "lote": "6C",
+      "categoria": "procuracao",
+      "codigo_norma": "NTC-D-09 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cerim",
+      "lote": "6C",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "CERIM · Declarações / BESS",
+      "url_oficial": "https://www.cerim.com.br/inf_tecnicas",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2026"
+    },
+    {
+      "concessionaria_slug": "cerrp",
+      "lote": "6C",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "ABNT NBR 16690 · CERRP (SP)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cerrp",
+      "lote": "6C",
+      "categoria": "formularios",
+      "codigo_norma": "Formulário GD CERRP (SP)",
+      "url_oficial": "https://www.cerrp.com.br/micro-e-minigeracao",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cerrp",
+      "lote": "6C",
+      "categoria": "memorial",
+      "codigo_norma": "Memorial CERRP (SP)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cerrp",
+      "lote": "6C",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "Norma GD CERRP",
+      "url_oficial": "https://www.cerrp.com.br/micro-e-minigeracao",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Nov/2024"
+    },
+    {
+      "concessionaria_slug": "cerrp",
+      "lote": "6C",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "Padrão BT CERRP",
+      "url_oficial": "https://www.cerrp.com.br/micro-e-minigeracao",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cerrp",
+      "lote": "6C",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal GD CERRP",
+      "url_oficial": "https://www.cerrp.com.br/micro-e-minigeracao",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cerrp",
+      "lote": "6C",
+      "categoria": "procuracao",
+      "codigo_norma": "REN 1.000/2021 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cerrp",
+      "lote": "6C",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "REN 1.000 / 1.059 · Vistoria",
+      "url_oficial": "https://www.cerrp.com.br/micro-e-minigeracao",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    }
+  ],
+  "consultas_publicas": [
+    {
+      "url": "https://cerbranorte.com.br/wp-content/uploads/FECO-G-03-Requisitos-para-Conexao-de-Micro-e-Minigeracao-Distribuida-na-Rede-da-CERBRANORTE_V_03_20.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://cercos.coop.br/avisos/geracao-distribuida/5/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://cermoful.coop.br/geracao-distribuida",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.cerbranorte.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.cerfox.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.cerfox.com.br/geracao-distribuida",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.cerim.com.br/inf_tecnicas",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.cerim.com.br/uploads/NTC_D_03-Fornecimento_de_Energia_Eletrica_em_Tensao_Primaria-CERIM.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.cerim.com.br/uploads/NTC_D_09-Requisitos_de_Conexao_para_Conexao_de_Mini_e_Micro_Geradores_no_Sistema_de_Distribuicao_de_Energia_Eletrica-CERIM.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.cermissoes.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.cermissoes.com.br/categoria-documentos/normas-tecnicas/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.cermoful.coop.br/normas-tecnicas",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.cerrp.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.cerrp.com.br/micro-e-minigeracao",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.cersul.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.cersul.com.br/biblioteca",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.certel.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.certel.com.br/_uploads/e58d5c9a-bf94-4366-a6a1-ddcba45818b2.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.coopera.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.coopera.com.br/geracao-distribuida",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.coopera.com.br/normas-tecnicas",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.cooperalianca.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.cooperalianca.com.br/downloads/515",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.coprel.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.coprel.com.br/_uploads/fdc9f298-eab4-4a63-9118-16622a6f3b0c.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.creral.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.creral.com.br/Documentos?pagina=7",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.fecoergs.com.br/anexos/035-01-08_Requisitos_Tecnicos_para_conexao_da_micro_e_minigeracao.pdf?v=5",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.fecoergs.com.br/pagina.php?cont=padroesMicroGeracao",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://cermoful.coop.br/media/normas/norma_113.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.cercos.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.cermoful.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    }
+  ]
+}

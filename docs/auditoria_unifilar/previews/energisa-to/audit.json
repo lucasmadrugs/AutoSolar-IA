@@ -1,0 +1,48 @@
+[
+  {
+    "arquivo": "individual-mono.dxf",
+    "tipo_evidencia": "conforme_texto_norma",
+    "concessionaria_slug": "energisa-to",
+    "erros": 0,
+    "reparos": 0,
+    "placeholders": 0,
+    "estouros_colunas": 0,
+    "entidades": 261,
+    "sobreposicoes_texto_estimadas": [],
+    "entrada_simulada": "M1",
+    "rede": "220/380 V",
+    "fases": "L1-N",
+    "geral": "Termomagnético 1P / 32 A",
+    "corrente": "I por fase 18.37 A ≤ 32 A do DJ geral",
+    "disjuntor_fv": "Disjuntor DIN 25A — Curva C — Unipolar (1P) (6 kA)",
+    "pendencias": [
+      "Confirmar tensão local, carga, proteção do QGBT, DSV e DPS da entrada com o RT."
+    ],
+    "kwp": 4.44,
+    "ligacao": "Monofásico",
+    "dpi": 150
+  },
+  {
+    "arquivo": "individual-tri.dxf",
+    "tipo_evidencia": "conforme_texto_norma",
+    "concessionaria_slug": "energisa-to",
+    "erros": 0,
+    "reparos": 0,
+    "placeholders": 0,
+    "estouros_colunas": 0,
+    "entidades": 263,
+    "sobreposicoes_texto_estimadas": [],
+    "entrada_simulada": "T1",
+    "rede": "220/380 V",
+    "fases": "L1-L2-L3",
+    "geral": "Termomagnético 3P / 40 A",
+    "corrente": "I por fase 23.02 A ≤ 40 A do DJ geral",
+    "disjuntor_fv": "Disjuntor DIN 32A — Curva C — Tripolar (3P) (6 kA)",
+    "pendencias": [
+      "Confirmar tensão local, carga, proteção do QGBT, DSV e DPS da entrada com o RT."
+    ],
+    "kwp": 11.7,
+    "ligacao": "Trifásico",
+    "dpi": 150
+  }
+]

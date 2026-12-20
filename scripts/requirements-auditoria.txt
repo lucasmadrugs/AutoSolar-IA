@@ -1,0 +1,2 @@
+# Complemento de backend/requirements.txt para triagem e renderização local.
+PyMuPDF>=1.26.5

@@ -1,0 +1,30 @@
+{
+  "Neoenergia Coelba": {
+    "filename": "modelo_diagrama_norma_neoenergia_coelba.pdf",
+    "pages": 28,
+    "sources": [
+      "DIS-NOR-033",
+      "DIS-NOR-067",
+      "DIS-PTC-077",
+      "DIS-NOR-082",
+      "DIS-NOR-031",
+      "DIS-NOR-030"
+    ],
+    "table": 1,
+    "description": "Recortes da Neoenergia com a tabela regional 1 da DIS-NOR-030. A posição da proteção geral em BT ainda requer confirmação."
+  },
+  "Neoenergia Celpe": {
+    "filename": "modelo_diagrama_norma_neoenergia_pernambuco.pdf",
+    "pages": 28,
+    "sources": [
+      "DIS-NOR-033",
+      "DIS-NOR-067",
+      "DIS-PTC-077",
+      "DIS-NOR-082",
+      "DIS-NOR-031",
+      "DIS-NOR-030"
+    ],
+    "table": 2,
+    "description": "Recortes da Neoenergia com a tabela regional 2 da DIS-NOR-030. A posição da proteção geral em BT ainda requer confirmação."
+  }
+}

@@ -1,0 +1,1207 @@
+{
+  "fontes": {
+    "DIS-NOR-033": {
+      "revisao_capa": "05",
+      "aprovacao": "16/05/2025",
+      "sha256": "b69b16f6517875c2d105de04d984297c6b2cdae5847a2d3009c7457ba2036ab6",
+      "paginas": 57,
+      "origem": "upload"
+    },
+    "DIS-NOR-067": {
+      "revisao_capa": "03",
+      "aprovacao": "23/12/2025",
+      "sha256": "db73f9d907623e41966e368fe1203fcf9211d9995b2e368f521a4004b3597def",
+      "paginas": 69,
+      "origem": "upload"
+    },
+    "DIS-PTC-077": {
+      "revisao_capa": "05",
+      "aprovacao": "13/07/2026",
+      "sha256": "a56b1f14dee1d547e507927ecbb7a27afdf093d7123c861d43aa64c653a729ae",
+      "paginas": 6,
+      "origem": "upload"
+    },
+    "DIS-NOR-082": {
+      "revisao_capa": "00",
+      "aprovacao": "30/10/2026",
+      "sha256": "08842727d559f735623abecbb67250a8aa44bb9cc642c93bc84d1c2be0e0d42e",
+      "paginas": 15,
+      "origem": "upload"
+    },
+    "DIS-NOR-031": {
+      "revisao_capa": "02",
+      "aprovacao": "16/05/2025",
+      "sha256": "2c6a55ee6737ec1ef2b43d45a28beafa75719e7614402584e430a55b35ab218c",
+      "paginas": 41,
+      "origem": "supabase"
+    },
+    "DIS-NOR-030": {
+      "revisao_capa": "07",
+      "aprovacao": "17/04/2026",
+      "sha256": "45eaeea05addc18024c53088fc41c7a6b1f3580f96af9ae7f671d753c5e0cc3e",
+      "paginas": 142,
+      "origem": "supabase"
+    },
+    "Manual técnico MT": {
+      "revisao_capa": null,
+      "aprovacao": null,
+      "sha256": "72770cbea53ecc787c270741adeb9a53c096909b64a58749a8f927f0463cdcd7",
+      "paginas": 28,
+      "origem": "supabase"
+    }
+  },
+  "cadernos": {
+    "Neoenergia Elektro": {
+      "slug": "neoenergia-elektro",
+      "arquivo": "modelo_diagrama_norma_neoenergia_elektro.pdf",
+      "paginas": 36,
+      "sha256": "e6cd0187bf1836a4de0484ea0330f25cc32951ed6cb32b02d4b97243550ee3fa",
+      "recortes": [
+        {
+          "pagina": 3,
+          "fonte": "DIS-NOR-033",
+          "original": 49,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            735.0
+          ],
+          "titulo": "Anexo IV   /   Unifilar tipo I"
+        },
+        {
+          "pagina": 4,
+          "fonte": "DIS-NOR-033",
+          "original": 50,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            753.0
+          ],
+          "titulo": "Anexo IV   /   Unifilar tipo II"
+        },
+        {
+          "pagina": 5,
+          "fonte": "DIS-NOR-033",
+          "original": 51,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            743.0
+          ],
+          "titulo": "Anexo IV   /   Tipo III com anti-ilhamento"
+        },
+        {
+          "pagina": 6,
+          "fonte": "DIS-NOR-033",
+          "original": 52,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            732.0
+          ],
+          "titulo": "Anexo V   /   Exemplo trifilar de proteção"
+        },
+        {
+          "pagina": 7,
+          "fonte": "DIS-NOR-033",
+          "original": 31,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            780.0
+          ],
+          "titulo": "Exportação   /   Medição em MT"
+        },
+        {
+          "pagina": 8,
+          "fonte": "DIS-NOR-033",
+          "original": 32,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            769.0
+          ],
+          "titulo": "Exportação   /   Medição em BT e um transformador"
+        },
+        {
+          "pagina": 9,
+          "fonte": "DIS-NOR-033",
+          "original": 33,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            760.0
+          ],
+          "titulo": "Exportação   /   Controles independentes em BT"
+        },
+        {
+          "pagina": 10,
+          "fonte": "DIS-NOR-033",
+          "original": 34,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            775.0
+          ],
+          "titulo": "SCRPI com BESS   /   Esquema e resposta dinâmica"
+        },
+        {
+          "pagina": 11,
+          "fonte": "DIS-NOR-031",
+          "original": 32,
+          "recorte_pt": [
+            10.0,
+            97.0,
+            585.0,
+            730.0
+          ],
+          "titulo": "Figura 3   /   Controle de exportação com medição em MT"
+        },
+        {
+          "pagina": 12,
+          "fonte": "DIS-NOR-031",
+          "original": 33,
+          "recorte_pt": [
+            10.0,
+            97.0,
+            585.0,
+            730.0
+          ],
+          "titulo": "Figura 4   /   Medição em BT e um transformador"
+        },
+        {
+          "pagina": 13,
+          "fonte": "DIS-NOR-031",
+          "original": 34,
+          "recorte_pt": [
+            10.0,
+            97.0,
+            585.0,
+            730.0
+          ],
+          "titulo": "Figura 5   /   Controles independentes em BT"
+        },
+        {
+          "pagina": 14,
+          "fonte": "DIS-NOR-031",
+          "original": 35,
+          "recorte_pt": [
+            10.0,
+            97.0,
+            585.0,
+            740.0
+          ],
+          "titulo": "Figuras 6 e 7   /   SCRPI com BESS e resposta dinâmica"
+        },
+        {
+          "pagina": 15,
+          "fonte": "DIS-NOR-031",
+          "original": 27,
+          "recorte_pt": [
+            10.0,
+            255.0,
+            585.0,
+            764.0
+          ],
+          "titulo": "Figuras 1 e 2   /   Placas de advertência"
+        },
+        {
+          "pagina": 16,
+          "fonte": "DIS-NOR-031",
+          "original": 19,
+          "recorte_pt": [
+            10.0,
+            100.0,
+            585.0,
+            249.0
+          ],
+          "titulo": "Proteção geral   /   Item 7.8.3"
+        },
+        {
+          "pagina": 17,
+          "fonte": "DIS-NOR-030",
+          "original": 59,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            782.0
+          ],
+          "titulo": "Anexo I   /   Critérios de dimensionamento  ·  1 de 2"
+        },
+        {
+          "pagina": 18,
+          "fonte": "DIS-NOR-030",
+          "original": 60,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            528.0
+          ],
+          "titulo": "Anexo I   /   Critérios de dimensionamento  ·  2 de 2"
+        },
+        {
+          "pagina": 19,
+          "fonte": "DIS-NOR-030",
+          "original": 63,
+          "recorte_pt": [
+            2.0,
+            125.0,
+            839.9199829101562,
+            558.0
+          ],
+          "titulo": "Tabela 3   /   Ramais e categorias da Elektro"
+        },
+        {
+          "pagina": 20,
+          "fonte": "DIS-NOR-030",
+          "original": 64,
+          "recorte_pt": [
+            2.0,
+            125.0,
+            839.9199829101562,
+            376.0
+          ],
+          "titulo": "Tabela 4   /   Clientes rurais da Elektro"
+        },
+        {
+          "pagina": 21,
+          "fonte": "DIS-NOR-030",
+          "original": 51,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            674.0
+          ],
+          "titulo": "Exemplo 2   /   Conferir as notas sobre categorias rurais"
+        },
+        {
+          "pagina": 22,
+          "fonte": "DIS-NOR-030",
+          "original": 99,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            796.0
+          ],
+          "titulo": "Figura 14   /   Ligação do medidor monofásico"
+        },
+        {
+          "pagina": 23,
+          "fonte": "DIS-NOR-030",
+          "original": 100,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            796.0
+          ],
+          "titulo": "Figura 15   /   Ligação do medidor bifásico"
+        },
+        {
+          "pagina": 24,
+          "fonte": "DIS-NOR-030",
+          "original": 101,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            796.0
+          ],
+          "titulo": "Figura 16a   /   Medidor polifásico  ·  1 de 3"
+        },
+        {
+          "pagina": 25,
+          "fonte": "DIS-NOR-030",
+          "original": 102,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            770.0
+          ],
+          "titulo": "Figura 16b   /   Medidor polifásico  ·  2 de 3"
+        },
+        {
+          "pagina": 26,
+          "fonte": "DIS-NOR-030",
+          "original": 103,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            770.0
+          ],
+          "titulo": "Figura 16c   /   Medidor polifásico  ·  3 de 3"
+        },
+        {
+          "pagina": 27,
+          "fonte": "DIS-NOR-030",
+          "original": 33,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            740.0
+          ],
+          "titulo": "Caixa de medição   /   Item 6.11"
+        },
+        {
+          "pagina": 28,
+          "fonte": "DIS-NOR-030",
+          "original": 34,
+          "recorte_pt": [
+            10.0,
+            521.0,
+            585.0,
+            792.0
+          ],
+          "titulo": "Posição da proteção geral   /   Item 6.12"
+        },
+        {
+          "pagina": 29,
+          "fonte": "DIS-NOR-030",
+          "original": 35,
+          "recorte_pt": [
+            10.0,
+            705.0,
+            585.0,
+            763.0
+          ],
+          "titulo": "Instalação do DPS   /   Item 6.12.16"
+        },
+        {
+          "pagina": 30,
+          "fonte": "DIS-NOR-082",
+          "original": 15,
+          "recorte_pt": [
+            10.0,
+            90.0,
+            585.0,
+            755.0
+          ],
+          "titulo": "Anexos I e II   /   Solicitação e vistoria do SAE"
+        },
+        {
+          "pagina": 31,
+          "fonte": "DIS-NOR-067",
+          "original": 39,
+          "recorte_pt": [
+            60.0,
+            181.0,
+            528.0,
+            558.0
+          ],
+          "titulo": "Figura 01   /   Subestação existente"
+        },
+        {
+          "pagina": 32,
+          "fonte": "DIS-NOR-067",
+          "original": 40,
+          "recorte_pt": [
+            60.0,
+            181.0,
+            530.0,
+            611.0
+          ],
+          "titulo": "Figura 02   /   Subestação seccionadora de integração"
+        },
+        {
+          "pagina": 33,
+          "fonte": "DIS-NOR-067",
+          "original": 44,
+          "recorte_pt": [
+            97.0,
+            181.0,
+            500.0,
+            541.0
+          ],
+          "titulo": "Figura 03   /   Proteções e equipamentos da central"
+        },
+        {
+          "pagina": 34,
+          "fonte": "DIS-NOR-067",
+          "original": 64,
+          "recorte_pt": [
+            125.0,
+            212.0,
+            496.0,
+            744.0
+          ],
+          "titulo": "Anexo II   /   Subestação em seccionamento"
+        },
+        {
+          "pagina": 35,
+          "fonte": "Manual técnico MT",
+          "original": 16,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            1919.8800048828125,
+            1080.0
+          ],
+          "titulo": "Subestação plena   /   Medição e proteção"
+        },
+        {
+          "pagina": 36,
+          "fonte": "Manual técnico MT",
+          "original": 18,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            1919.8800048828125,
+            1080.0
+          ],
+          "titulo": "Conjunto blindado   /   Diagrama unifilar e vista superior"
+        }
+      ]
+    },
+    "Neoenergia Cosern": {
+      "slug": "neoenergia-cosern",
+      "arquivo": "modelo_diagrama_norma_neoenergia_cosern.pdf",
+      "paginas": 32,
+      "sha256": "dc509074ae581cc6b8bb1638a339806628e143111e62b9683749e6e540bb474e",
+      "recortes": [
+        {
+          "pagina": 3,
+          "fonte": "DIS-NOR-033",
+          "original": 49,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            735.0
+          ],
+          "titulo": "Anexo IV   /   Unifilar tipo I"
+        },
+        {
+          "pagina": 4,
+          "fonte": "DIS-NOR-033",
+          "original": 50,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            753.0
+          ],
+          "titulo": "Anexo IV   /   Unifilar tipo II"
+        },
+        {
+          "pagina": 5,
+          "fonte": "DIS-NOR-033",
+          "original": 51,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            743.0
+          ],
+          "titulo": "Anexo IV   /   Tipo III com anti-ilhamento"
+        },
+        {
+          "pagina": 6,
+          "fonte": "DIS-NOR-033",
+          "original": 52,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            732.0
+          ],
+          "titulo": "Anexo V   /   Exemplo trifilar de proteção"
+        },
+        {
+          "pagina": 7,
+          "fonte": "DIS-NOR-033",
+          "original": 31,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            780.0
+          ],
+          "titulo": "Exportação   /   Medição em MT"
+        },
+        {
+          "pagina": 8,
+          "fonte": "DIS-NOR-033",
+          "original": 32,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            769.0
+          ],
+          "titulo": "Exportação   /   Medição em BT e um transformador"
+        },
+        {
+          "pagina": 9,
+          "fonte": "DIS-NOR-033",
+          "original": 33,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            760.0
+          ],
+          "titulo": "Exportação   /   Controles independentes em BT"
+        },
+        {
+          "pagina": 10,
+          "fonte": "DIS-NOR-033",
+          "original": 34,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            775.0
+          ],
+          "titulo": "SCRPI com BESS   /   Esquema e resposta dinâmica"
+        },
+        {
+          "pagina": 11,
+          "fonte": "DIS-NOR-031",
+          "original": 32,
+          "recorte_pt": [
+            10.0,
+            97.0,
+            585.0,
+            730.0
+          ],
+          "titulo": "Figura 3   /   Controle de exportação com medição em MT"
+        },
+        {
+          "pagina": 12,
+          "fonte": "DIS-NOR-031",
+          "original": 33,
+          "recorte_pt": [
+            10.0,
+            97.0,
+            585.0,
+            730.0
+          ],
+          "titulo": "Figura 4   /   Medição em BT e um transformador"
+        },
+        {
+          "pagina": 13,
+          "fonte": "DIS-NOR-031",
+          "original": 34,
+          "recorte_pt": [
+            10.0,
+            97.0,
+            585.0,
+            730.0
+          ],
+          "titulo": "Figura 5   /   Controles independentes em BT"
+        },
+        {
+          "pagina": 14,
+          "fonte": "DIS-NOR-031",
+          "original": 35,
+          "recorte_pt": [
+            10.0,
+            97.0,
+            585.0,
+            740.0
+          ],
+          "titulo": "Figuras 6 e 7   /   SCRPI com BESS e resposta dinâmica"
+        },
+        {
+          "pagina": 15,
+          "fonte": "DIS-NOR-031",
+          "original": 27,
+          "recorte_pt": [
+            10.0,
+            255.0,
+            585.0,
+            764.0
+          ],
+          "titulo": "Figuras 1 e 2   /   Placas de advertência"
+        },
+        {
+          "pagina": 16,
+          "fonte": "DIS-NOR-031",
+          "original": 19,
+          "recorte_pt": [
+            10.0,
+            100.0,
+            585.0,
+            249.0
+          ],
+          "titulo": "Proteção geral   /   Item 7.8.3"
+        },
+        {
+          "pagina": 17,
+          "fonte": "DIS-NOR-030",
+          "original": 59,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            782.0
+          ],
+          "titulo": "Anexo I   /   Critérios de dimensionamento  ·  1 de 2"
+        },
+        {
+          "pagina": 18,
+          "fonte": "DIS-NOR-030",
+          "original": 60,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            528.0
+          ],
+          "titulo": "Anexo I   /   Critérios de dimensionamento  ·  2 de 2"
+        },
+        {
+          "pagina": 19,
+          "fonte": "DIS-NOR-030",
+          "original": 62,
+          "recorte_pt": [
+            2.0,
+            125.0,
+            839.9199829101562,
+            466.0
+          ],
+          "titulo": "Tabela 2   /   Ramais e categorias de atendimento"
+        },
+        {
+          "pagina": 20,
+          "fonte": "DIS-NOR-030",
+          "original": 99,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            796.0
+          ],
+          "titulo": "Figura 14   /   Ligação do medidor monofásico"
+        },
+        {
+          "pagina": 21,
+          "fonte": "DIS-NOR-030",
+          "original": 101,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            796.0
+          ],
+          "titulo": "Figura 16a   /   Medidor polifásico  ·  1 de 3"
+        },
+        {
+          "pagina": 22,
+          "fonte": "DIS-NOR-030",
+          "original": 102,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            770.0
+          ],
+          "titulo": "Figura 16b   /   Medidor polifásico  ·  2 de 3"
+        },
+        {
+          "pagina": 23,
+          "fonte": "DIS-NOR-030",
+          "original": 103,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            770.0
+          ],
+          "titulo": "Figura 16c   /   Medidor polifásico  ·  3 de 3"
+        },
+        {
+          "pagina": 24,
+          "fonte": "DIS-NOR-030",
+          "original": 33,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            740.0
+          ],
+          "titulo": "Caixa de medição   /   Item 6.11"
+        },
+        {
+          "pagina": 25,
+          "fonte": "DIS-NOR-030",
+          "original": 34,
+          "recorte_pt": [
+            10.0,
+            521.0,
+            585.0,
+            792.0
+          ],
+          "titulo": "Posição da proteção geral   /   Item 6.12"
+        },
+        {
+          "pagina": 26,
+          "fonte": "DIS-NOR-030",
+          "original": 35,
+          "recorte_pt": [
+            10.0,
+            705.0,
+            585.0,
+            763.0
+          ],
+          "titulo": "Instalação do DPS   /   Item 6.12.16"
+        },
+        {
+          "pagina": 27,
+          "fonte": "DIS-NOR-082",
+          "original": 15,
+          "recorte_pt": [
+            10.0,
+            90.0,
+            585.0,
+            755.0
+          ],
+          "titulo": "Anexos I e II   /   Solicitação e vistoria do SAE"
+        },
+        {
+          "pagina": 28,
+          "fonte": "DIS-NOR-067",
+          "original": 39,
+          "recorte_pt": [
+            60.0,
+            181.0,
+            528.0,
+            558.0
+          ],
+          "titulo": "Figura 01   /   Subestação existente"
+        },
+        {
+          "pagina": 29,
+          "fonte": "DIS-NOR-067",
+          "original": 40,
+          "recorte_pt": [
+            60.0,
+            181.0,
+            530.0,
+            611.0
+          ],
+          "titulo": "Figura 02   /   Subestação seccionadora de integração"
+        },
+        {
+          "pagina": 30,
+          "fonte": "DIS-NOR-067",
+          "original": 44,
+          "recorte_pt": [
+            97.0,
+            181.0,
+            500.0,
+            541.0
+          ],
+          "titulo": "Figura 03   /   Proteções e equipamentos da central"
+        },
+        {
+          "pagina": 31,
+          "fonte": "Manual técnico MT",
+          "original": 16,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            1919.8800048828125,
+            1080.0
+          ],
+          "titulo": "Subestação plena   /   Medição e proteção"
+        },
+        {
+          "pagina": 32,
+          "fonte": "DIS-PTC-077",
+          "original": 5,
+          "recorte_pt": [
+            34.0,
+            129.0,
+            565.0,
+            616.0
+          ],
+          "titulo": "Figura 1   /   Fotovoltaica acima de 75 e até 300 kW"
+        }
+      ]
+    },
+    "Neoenergia Brasília": {
+      "slug": "neoenergia-brasilia",
+      "arquivo": "modelo_diagrama_norma_neoenergia_brasilia.pdf",
+      "paginas": 32,
+      "sha256": "1c13a3f3525432716e8f27df0ef66e36782945291423ac5f5313e86f6a2ff223",
+      "recortes": [
+        {
+          "pagina": 3,
+          "fonte": "DIS-NOR-033",
+          "original": 49,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            735.0
+          ],
+          "titulo": "Anexo IV   /   Unifilar tipo I"
+        },
+        {
+          "pagina": 4,
+          "fonte": "DIS-NOR-033",
+          "original": 50,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            753.0
+          ],
+          "titulo": "Anexo IV   /   Unifilar tipo II"
+        },
+        {
+          "pagina": 5,
+          "fonte": "DIS-NOR-033",
+          "original": 51,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            743.0
+          ],
+          "titulo": "Anexo IV   /   Tipo III com anti-ilhamento"
+        },
+        {
+          "pagina": 6,
+          "fonte": "DIS-NOR-033",
+          "original": 52,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            732.0
+          ],
+          "titulo": "Anexo V   /   Exemplo trifilar de proteção"
+        },
+        {
+          "pagina": 7,
+          "fonte": "DIS-NOR-033",
+          "original": 31,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            780.0
+          ],
+          "titulo": "Exportação   /   Medição em MT"
+        },
+        {
+          "pagina": 8,
+          "fonte": "DIS-NOR-033",
+          "original": 32,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            769.0
+          ],
+          "titulo": "Exportação   /   Medição em BT e um transformador"
+        },
+        {
+          "pagina": 9,
+          "fonte": "DIS-NOR-033",
+          "original": 33,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            760.0
+          ],
+          "titulo": "Exportação   /   Controles independentes em BT"
+        },
+        {
+          "pagina": 10,
+          "fonte": "DIS-NOR-033",
+          "original": 34,
+          "recorte_pt": [
+            10.0,
+            98.0,
+            585.0,
+            775.0
+          ],
+          "titulo": "SCRPI com BESS   /   Esquema e resposta dinâmica"
+        },
+        {
+          "pagina": 11,
+          "fonte": "DIS-NOR-031",
+          "original": 32,
+          "recorte_pt": [
+            10.0,
+            97.0,
+            585.0,
+            730.0
+          ],
+          "titulo": "Figura 3   /   Controle de exportação com medição em MT"
+        },
+        {
+          "pagina": 12,
+          "fonte": "DIS-NOR-031",
+          "original": 33,
+          "recorte_pt": [
+            10.0,
+            97.0,
+            585.0,
+            730.0
+          ],
+          "titulo": "Figura 4   /   Medição em BT e um transformador"
+        },
+        {
+          "pagina": 13,
+          "fonte": "DIS-NOR-031",
+          "original": 34,
+          "recorte_pt": [
+            10.0,
+            97.0,
+            585.0,
+            730.0
+          ],
+          "titulo": "Figura 5   /   Controles independentes em BT"
+        },
+        {
+          "pagina": 14,
+          "fonte": "DIS-NOR-031",
+          "original": 35,
+          "recorte_pt": [
+            10.0,
+            97.0,
+            585.0,
+            740.0
+          ],
+          "titulo": "Figuras 6 e 7   /   SCRPI com BESS e resposta dinâmica"
+        },
+        {
+          "pagina": 15,
+          "fonte": "DIS-NOR-031",
+          "original": 27,
+          "recorte_pt": [
+            10.0,
+            255.0,
+            585.0,
+            764.0
+          ],
+          "titulo": "Figuras 1 e 2   /   Placas de advertência"
+        },
+        {
+          "pagina": 16,
+          "fonte": "DIS-NOR-031",
+          "original": 19,
+          "recorte_pt": [
+            10.0,
+            100.0,
+            585.0,
+            249.0
+          ],
+          "titulo": "Proteção geral   /   Item 7.8.3"
+        },
+        {
+          "pagina": 17,
+          "fonte": "DIS-NOR-030",
+          "original": 59,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            782.0
+          ],
+          "titulo": "Anexo I   /   Critérios de dimensionamento  ·  1 de 2"
+        },
+        {
+          "pagina": 18,
+          "fonte": "DIS-NOR-030",
+          "original": 60,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            528.0
+          ],
+          "titulo": "Anexo I   /   Critérios de dimensionamento  ·  2 de 2"
+        },
+        {
+          "pagina": 19,
+          "fonte": "DIS-NOR-030",
+          "original": 62,
+          "recorte_pt": [
+            2.0,
+            125.0,
+            839.9199829101562,
+            466.0
+          ],
+          "titulo": "Tabela 2   /   Ramais e categorias de atendimento"
+        },
+        {
+          "pagina": 20,
+          "fonte": "DIS-NOR-030",
+          "original": 99,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            796.0
+          ],
+          "titulo": "Figura 14   /   Ligação do medidor monofásico"
+        },
+        {
+          "pagina": 21,
+          "fonte": "DIS-NOR-030",
+          "original": 101,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            796.0
+          ],
+          "titulo": "Figura 16a   /   Medidor polifásico  ·  1 de 3"
+        },
+        {
+          "pagina": 22,
+          "fonte": "DIS-NOR-030",
+          "original": 102,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            770.0
+          ],
+          "titulo": "Figura 16b   /   Medidor polifásico  ·  2 de 3"
+        },
+        {
+          "pagina": 23,
+          "fonte": "DIS-NOR-030",
+          "original": 103,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            770.0
+          ],
+          "titulo": "Figura 16c   /   Medidor polifásico  ·  3 de 3"
+        },
+        {
+          "pagina": 24,
+          "fonte": "DIS-NOR-030",
+          "original": 33,
+          "recorte_pt": [
+            10.0,
+            125.0,
+            585.0,
+            740.0
+          ],
+          "titulo": "Caixa de medição   /   Item 6.11"
+        },
+        {
+          "pagina": 25,
+          "fonte": "DIS-NOR-030",
+          "original": 34,
+          "recorte_pt": [
+            10.0,
+            521.0,
+            585.0,
+            792.0
+          ],
+          "titulo": "Posição da proteção geral   /   Item 6.12"
+        },
+        {
+          "pagina": 26,
+          "fonte": "DIS-NOR-030",
+          "original": 35,
+          "recorte_pt": [
+            10.0,
+            705.0,
+            585.0,
+            763.0
+          ],
+          "titulo": "Instalação do DPS   /   Item 6.12.16"
+        },
+        {
+          "pagina": 27,
+          "fonte": "DIS-NOR-082",
+          "original": 15,
+          "recorte_pt": [
+            10.0,
+            90.0,
+            585.0,
+            755.0
+          ],
+          "titulo": "Anexos I e II   /   Solicitação e vistoria do SAE"
+        },
+        {
+          "pagina": 28,
+          "fonte": "DIS-NOR-067",
+          "original": 39,
+          "recorte_pt": [
+            60.0,
+            181.0,
+            528.0,
+            558.0
+          ],
+          "titulo": "Figura 01   /   Subestação existente"
+        },
+        {
+          "pagina": 29,
+          "fonte": "DIS-NOR-067",
+          "original": 40,
+          "recorte_pt": [
+            60.0,
+            181.0,
+            530.0,
+            611.0
+          ],
+          "titulo": "Figura 02   /   Subestação seccionadora de integração"
+        },
+        {
+          "pagina": 30,
+          "fonte": "DIS-NOR-067",
+          "original": 44,
+          "recorte_pt": [
+            97.0,
+            181.0,
+            500.0,
+            541.0
+          ],
+          "titulo": "Figura 03   /   Proteções e equipamentos da central"
+        },
+        {
+          "pagina": 31,
+          "fonte": "Manual técnico MT",
+          "original": 15,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            1919.8800048828125,
+            1080.0
+          ],
+          "titulo": "Plano Piloto   /   Subestações consumidoras"
+        },
+        {
+          "pagina": 32,
+          "fonte": "Manual técnico MT",
+          "original": 16,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            1919.8800048828125,
+            1080.0
+          ],
+          "titulo": "Subestação plena   /   Medição e proteção"
+        }
+      ]
+    }
+  }
+}

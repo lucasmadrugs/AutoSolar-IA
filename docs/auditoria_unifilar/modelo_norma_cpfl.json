@@ -1,0 +1,1044 @@
+{
+  "cadernos": {
+    "CPFL Paulista": {
+      "arquivo": "modelo_diagrama_norma_cpfl_paulista.pdf",
+      "paginas": 22,
+      "concessionaria_slug": "cpfl-paulista",
+      "sha256": "2d354fbe20fa75d50c9b42e115f5451a09fbd52b0b760b8af51de999d77478d2",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            62.0,
+            140.0,
+            542.0,
+            738.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 50,
+          "recorte_pt": [
+            62.0,
+            140.0,
+            542.0,
+            738.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 2,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 10,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 11,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 33,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 34,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 56,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 57,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 12,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 13,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 31,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 32,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 33,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 70,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 83,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 84,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        }
+      ]
+    },
+    "CPFL Piratininga": {
+      "arquivo": "modelo_diagrama_norma_cpfl_piratininga.pdf",
+      "paginas": 22,
+      "concessionaria_slug": "cpfl-piratininga",
+      "sha256": "a2c171e7b14981f6c732aa1c3cce735ec973b068e1a90d527c72721d96a9a986",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            62.0,
+            140.0,
+            542.0,
+            738.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 50,
+          "recorte_pt": [
+            62.0,
+            140.0,
+            542.0,
+            738.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 2,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 10,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 11,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 33,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 34,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 56,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 57,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 12,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 13,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 31,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 32,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 33,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 70,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 83,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 84,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        }
+      ]
+    },
+    "CPFL Santa Cruz": {
+      "arquivo": "modelo_diagrama_norma_cpfl_santa_cruz.pdf",
+      "paginas": 22,
+      "concessionaria_slug": "cpfl-santa-cruz",
+      "sha256": "dc45d51466dcd55020b4bb7d95dc6cebc8ea4284c02bf1f67cf8522cabb9e14c",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            62.0,
+            140.0,
+            542.0,
+            738.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 50,
+          "recorte_pt": [
+            62.0,
+            140.0,
+            542.0,
+            738.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 2,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 10,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 11,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 33,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 34,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 56,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 57,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 12,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 13,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 31,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 32,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 33,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 70,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 83,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 84,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        }
+      ]
+    },
+    "RGE Sul": {
+      "arquivo": "modelo_diagrama_norma_rge_sul.pdf",
+      "paginas": 22,
+      "concessionaria_slug": "rge-sul",
+      "sha256": "493d80c26ec64518581d0f0c0e9c50c8956e6d5d261f651b1b5c0aaa074041b2",
+      "recortes": [
+        {
+          "pagina": 2,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            62.0,
+            140.0,
+            542.0,
+            738.0
+          ]
+        },
+        {
+          "pagina": 3,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 50,
+          "recorte_pt": [
+            62.0,
+            140.0,
+            542.0,
+            738.0
+          ]
+        },
+        {
+          "pagina": 4,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 47,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 5,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 48,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 6,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 49,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 7,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 2,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 8,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 10,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 9,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 11,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 10,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 30,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 11,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 33,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 12,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 34,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 13,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 56,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 14,
+          "fonte": "GED 15303 v. 13.0",
+          "sha256_fonte": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+          "pagina_fonte": 57,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            842.0399780273438
+          ]
+        },
+        {
+          "pagina": 15,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 12,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 16,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 13,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 17,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 31,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 18,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 32,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 19,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 33,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 20,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 70,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 21,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 83,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        },
+        {
+          "pagina": 22,
+          "fonte": "GED 13 v. 44.0",
+          "sha256_fonte": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+          "pagina_fonte": 84,
+          "recorte_pt": [
+            0.0,
+            0.0,
+            595.3200073242188,
+            841.9199829101562
+          ]
+        }
+      ]
+    }
+  }
+}

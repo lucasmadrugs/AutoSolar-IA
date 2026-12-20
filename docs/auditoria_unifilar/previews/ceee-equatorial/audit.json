@@ -1,0 +1,52 @@
+[
+  {
+    "arquivo": "individual-bi.dxf",
+    "tipo_evidencia": "conforme_texto_norma",
+    "concessionaria_slug": "ceee-equatorial",
+    "erros": 0,
+    "reparos": 0,
+    "placeholders": 0,
+    "estouros_colunas": 0,
+    "entidades": 303,
+    "sobreposicoes_texto_estimadas": [],
+    "entrada_simulada": "10,1 a 12 kW",
+    "rede": "127/220 V",
+    "fases": "L1-L2",
+    "geral": "Termomagnético 2P / 63 A",
+    "corrente": "I por fase 18.37 A ≤ 63 A do DJ geral",
+    "disjuntor_fv": "Disjuntor DIN 25A — Curva C — Bipolar (2P) (6 kA)",
+    "pendencias": [
+      "Confirmar município e tensão na tabela 8, pp. 39–40 da NT.00001 antes de aplicar 127/220 V.",
+      "Conferir carga instalada e fator de potência para definir a potência disponibilizada (p. 45).",
+      "Dimensionar D2, D3, D5, cargas, fusíveis, DPS do quadro e aterramento. Validar funções do inversor."
+    ],
+    "kwp": 4.44,
+    "ligacao": "Bifásico",
+    "dpi": 150
+  },
+  {
+    "arquivo": "individual-tri.dxf",
+    "tipo_evidencia": "conforme_texto_norma",
+    "concessionaria_slug": "ceee-equatorial",
+    "erros": 0,
+    "reparos": 0,
+    "placeholders": 0,
+    "estouros_colunas": 0,
+    "entidades": 303,
+    "sobreposicoes_texto_estimadas": [],
+    "entrada_simulada": "15,1 a 17 kW",
+    "rede": "127/220 V",
+    "fases": "L1-L2-L3",
+    "geral": "Termomagnético 3P / 50 A",
+    "corrente": "I por fase 26.51 A ≤ 50 A do DJ geral",
+    "disjuntor_fv": "Disjuntor DIN 40A — Curva C — Tripolar (3P) (6 kA)",
+    "pendencias": [
+      "Confirmar município e tensão na tabela 8, pp. 39–40 da NT.00001 antes de aplicar 127/220 V.",
+      "Conferir carga instalada e fator de potência para definir a potência disponibilizada (p. 45).",
+      "Dimensionar D2, D3, D5, cargas, fusíveis, DPS do quadro e aterramento. Validar funções do inversor."
+    ],
+    "kwp": 11.7,
+    "ligacao": "Trifásico",
+    "dpi": 150
+  }
+]

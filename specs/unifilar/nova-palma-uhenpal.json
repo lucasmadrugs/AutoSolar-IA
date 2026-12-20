@@ -1,0 +1,154 @@
+{
+  "concessionaria_slug": "nova-palma-uhenpal",
+  "nome_oficial": "Nova Palma Energia — Usina Hidroelétrica Nova Palma Ltda. (RS)",
+  "grupo": "Concessionárias Regionais ANEEL",
+  "norma_base": "Nova Palma · Microgeração e minigeração",
+  "revisao": "03",
+  "data_publicacao": "01/08/2019",
+  "url_oficial": "http://www.novapalmaenergia.com.br/GD3.pdf",
+  "url_cadastro_revalidada": false,
+  "origem_documento": "supabase",
+  "data_verificacao": "2026-12-19",
+  "sha256_fonte": "b732aec7209a63d2050ce78bf435104a6df921312bd04b304e925dddbf7f95eb",
+  "paginas_anexo_modelo": [],
+  "paginas_requisitos": [
+    8,
+    9,
+    10,
+    11,
+    17,
+    18
+  ],
+  "alcance_anexo": "Requisitos escritos e formulários. Não há desenho padrão no PDF. O traçado é do AutoSolar.",
+  "tipo_evidencia": "conforme_texto_norma",
+  "revisao_visual_humana": false,
+  "vigencia_externa_confirmada": false,
+  "referencia_prancha": "Nova Palma · Microgeração e minigeração   /   03   /   PDF p. 11",
+  "padrao_entrada": {
+    "confirmado": false,
+    "pendencia": "Obter GD e RIC vigentes. Confirmar a caixa de seccionamento com inversor e o modelo da placa."
+  },
+  "prancha": {
+    "formato": "A3",
+    "orientacao": "paisagem",
+    "margens_mm": [
+      8,
+      8,
+      8,
+      8
+    ],
+    "escala_automatica": false,
+    "versao_dxf": "AC1024"
+  },
+  "carimbo": {
+    "id": "AUTOSOLAR_BT",
+    "origem": "AutoSolar",
+    "posicao_mm": [
+      8,
+      8,
+      404,
+      38
+    ],
+    "campos_obrigatorios": null,
+    "assinatura_digital": null,
+    "campos": [
+      "cliente",
+      "UC",
+      "local",
+      "documento",
+      "empresa",
+      "RT",
+      "registro",
+      "ART/TRT",
+      "projeto",
+      "data",
+      "prancha",
+      "escala"
+    ]
+  },
+  "topologia": {
+    "fluxo": "rede_para_geracao",
+    "orientacao": "vertical",
+    "variantes": [
+      "Monofásico",
+      "Trifásico"
+    ],
+    "ordem_entrada": [
+      "ramal",
+      "medidor",
+      "disjuntor geral",
+      "chave manual",
+      "cargas"
+    ],
+    "seccionadora_visivel": false,
+    "rele_protecoes": "Verificar 27, 59, 81 O/U, 25 e anti-ilhamento com o RT.",
+    "dps": {
+      "fonte": "sizing_details.dps_specification"
+    },
+    "medicao": "direta bidirecional",
+    "tc_tp": false,
+    "aterramento_bep": "PE",
+    "placa_gd": null,
+    "rede_fn_ff": "220/380",
+    "chave_manual": true
+  },
+  "quadros": {
+    "ordem": [
+      "circuito FV",
+      "arranjo CC",
+      "verificações"
+    ],
+    "colunas": [
+      "string",
+      "MPPT",
+      "módulos",
+      "Vmpp",
+      "Voc",
+      "Imp"
+    ],
+    "diagrama_blocos": true,
+    "croqui": false
+  },
+  "notas_literais": [],
+  "notas": [
+    "Versão de 2019. Confirmar proteção e seccionamento atuais.",
+    "Item 12 prevê chave manual após o DJ geral com ou sem inversor.",
+    "Item 10 menciona caixa anexa na ausência de inversor.",
+    "Verificar 27, 59, 81 O/U, 25 e anti-ilhamento com o RT.",
+    "Anexar memorial, planta UTM e esquema funcional de proteção.",
+    "Alertar para choque e geração própria. Confirmar padrão da placa."
+  ],
+  "layers": [
+    "0-BORDA",
+    "1-CARIMBO",
+    "2-CABOS-CC",
+    "3-CABOS-CA",
+    "4-EQUIPAMENTOS",
+    "5-PROTECOES",
+    "6-TEXTOS"
+  ],
+  "cores_aci": [
+    7,
+    7,
+    1,
+    5,
+    4,
+    30,
+    7
+  ],
+  "espessuras_mm": [
+    0.5,
+    0.35,
+    0.35,
+    0.35,
+    0.4,
+    0.35,
+    0.18
+  ],
+  "fontes": [
+    "LiberationSans-Regular.ttf"
+  ],
+  "pendencia_normativa": "Obter GD e RIC vigentes. Confirmar a caixa de seccionamento com inversor e o modelo da placa.",
+  "url_portal": "http://www.novapalmaenergia.com.br/GD3.pdf",
+  "somente_estudo": true
+}

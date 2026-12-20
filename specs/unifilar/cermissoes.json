@@ -1,0 +1,195 @@
+{
+  "concessionaria_slug": "cermissoes",
+  "nome_oficial": "CERMISSÕES — Cooperativa de Distribuição de Energia das Missões (RS)",
+  "grupo": "Cooperativas Permissionárias",
+  "norma_base": "OTD 035.01.08",
+  "revisao": "10/09/2025",
+  "data_publicacao": null,
+  "url_oficial": "https://www.fecoergs.com.br/anexos/035-01-08_Requisitos_Tecnicos_para_conexao_da_micro_e_minigeracao.pdf?v=5",
+  "url_cadastro_revalidada": false,
+  "origem_documento": "supabase",
+  "data_verificacao": "2026-12-19",
+  "sha256_fonte": "2f584028fa5d121e98432cf8996070977ac7781ab1439b126803de210d8def16",
+  "paginas_anexo_modelo": [
+    34,
+    63,
+    64
+  ],
+  "paginas_requisitos": [
+    5,
+    18,
+    19,
+    20,
+    21,
+    27,
+    28,
+    29,
+    39,
+    47,
+    48,
+    49,
+    56,
+    57,
+    58,
+    59,
+    60
+  ],
+  "alcance_anexo": "FECOERGS, anexos V e XVII. Caixa individual em BT. Anexo XVIII apenas para consulta.",
+  "tipo_evidencia": "conforme_texto_norma",
+  "revisao_visual_humana": false,
+  "vigencia_externa_confirmada": false,
+  "referencia_prancha": "OTD 035.01.08   /   10/09/2025   /   Anexos V e XVII",
+  "padrao_entrada": {
+    "confirmado": false,
+    "pendencia": "Obter REGD 035.01.06 e confirmar a edição aplicável e os dados de campo."
+  },
+  "prancha": {
+    "formato": "A3",
+    "orientacao": "paisagem",
+    "margens_mm": [
+      8,
+      8,
+      8,
+      8
+    ],
+    "escala_automatica": false,
+    "versao_dxf": "AC1024"
+  },
+  "carimbo": {
+    "id": "AUTOSOLAR_OTD_XVII",
+    "origem": "Adaptação do Anexo XVII, PDF p. 63",
+    "posicao_mm": [
+      191,
+      8,
+      221,
+      38
+    ],
+    "campos_obrigatorios": null,
+    "assinatura_digital": null,
+    "campos": [
+      "potência",
+      "proprietário",
+      "CPF",
+      "RT",
+      "CREA ou CFT",
+      "endereço",
+      "descrição",
+      "escala",
+      "prancha"
+    ],
+    "campos_adicionais": [
+      "UC",
+      "empresa",
+      "projeto",
+      "data",
+      "ART/TRT"
+    ]
+  },
+  "topologia": {
+    "fluxo": "rede_para_geracao",
+    "orientacao": "horizontal com derivação vertical",
+    "variantes": [
+      "Monofásico",
+      "Trifásico"
+    ],
+    "ordem_entrada": [
+      "medidor bidirecional",
+      "disjuntor geral",
+      "DPS em derivação",
+      "barramento de cargas e geração"
+    ],
+    "seccionadora_visivel": false,
+    "rele_protecoes": "Tabela 4 e notas, pp. 19–20. Anexo XI, pp. 47–48. Sem salto de vetor para conversores.",
+    "dps": {
+      "fonte": "sizing_details.dps_specification"
+    },
+    "medicao": "direta bidirecional",
+    "tc_tp": false,
+    "aterramento_bep": "PE",
+    "placa_gd": {
+      "dimensoes_cm": [
+        13,
+        13
+      ],
+      "referencia": "Anexo XII, p. 49",
+      "instalacao": "Na tampa visível para a via pública. Se não visível, no poste ou parede para a via pública. Ver demais casos do anexo.",
+      "linhas": [
+        "CUIDADO",
+        "RISCO DE CHOQUE",
+        "ELÉTRICO",
+        "GERAÇÃO PRÓPRIA"
+      ]
+    },
+    "rede_fn_ff": "220/380",
+    "chave_manual": false,
+    "limite_mono_kw": 8
+  },
+  "quadros": {
+    "ordem": [
+      "circuito FV",
+      "arranjo CC",
+      "verificações"
+    ],
+    "colunas": [
+      "string",
+      "MPPT",
+      "módulos",
+      "Vmpp",
+      "Voc",
+      "Imp"
+    ],
+    "diagrama_blocos": false,
+    "croqui": false,
+    "levantamento_pendente": [
+      "planta de situação",
+      "imagem da entrada",
+      "imagem do disjuntor geral",
+      "local da placa"
+    ]
+  },
+  "notas_literais": [
+    "CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA"
+  ],
+  "notas": [
+    "Confirmar adoção da OTD de 2025 com a CERMISSÕES.",
+    "Tabela 3, p. 18. Confirmar rede, carga, entrada e REGD 035.01.06.",
+    "Com inversor, não usar salto de vetor para anti-ilhamento (p. 48, vi).",
+    "Validar funções e ajustes, inclusive reconexão, com a cooperativa.",
+    "Completar planta, fotos, ramais e proteção CC com dados do projeto.",
+    "Anexo XII. Confirmar visibilidade da placa e ponto de fixação."
+  ],
+  "layers": [
+    "0-BORDA",
+    "1-CARIMBO",
+    "2-CABOS-CC",
+    "3-CABOS-CA",
+    "4-EQUIPAMENTOS",
+    "5-PROTECOES",
+    "6-TEXTOS"
+  ],
+  "cores_aci": [
+    7,
+    7,
+    1,
+    5,
+    4,
+    30,
+    7
+  ],
+  "espessuras_mm": [
+    0.5,
+    0.35,
+    0.35,
+    0.35,
+    0.4,
+    0.35,
+    0.18
+  ],
+  "fontes": [
+    "LiberationSans-Regular.ttf"
+  ],
+  "pendencia_normativa": "Obter REGD 035.01.06 e confirmar a edição aplicável e os dados de campo.",
+  "url_portal": "https://www.cermissoes.com.br/categoria-documentos/normas-tecnicas/",
+  "somente_estudo": true,
+  "data_emissao": "10/04/2013"
+}

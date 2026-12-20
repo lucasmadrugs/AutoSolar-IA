@@ -47,9 +47,14 @@ interface UnifilarCadTabProps {
   project: Project;
 }
 
+function defaultCadSheet(utility: string): SheetFormat {
+  return ["Energisa Minas Rio", "Energisa Sul-Sudeste", "Energisa MT", "Energisa MS",
+    "Energisa TO", "Energisa PB", "Energisa SE", "Energisa RO", "Energisa AC"].includes(utility) ? "A1" : "A3";
+}
+
 export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
   const [mode, setMode] = useState<UnifilarMode>("complete");
-  const [sheetFormat, setSheetFormat] = useState<SheetFormat>("A3");
+  const [sheetFormat, setSheetFormat] = useState<SheetFormat>(() => defaultCadSheet(project.utility_company));
   const [utilityOverride, setUtilityOverride] = useState<UtilityCompany | null>(null);
   const utilityRule: UtilityCompany = utilityOverride ?? project.utility_company;
   const [includeStringBox, setIncludeStringBox] = useState<boolean>(true);
@@ -375,7 +380,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
                 value={utilityRule}
                 highlightUtilityKey={project.utility_company}
                 compact
-                onChange={(nextKey) => setUtilityOverride(nextKey)}
+                onChange={(nextKey) => { setUtilityOverride(nextKey); setSheetFormat(defaultCadSheet(nextKey)); }}
               />
             </div>
 
@@ -389,6 +394,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
                 onChange={(e) => setSheetFormat(e.target.value as SheetFormat)}
                 className="h-9 text-xs"
               >
+                <option value="A1">Folha A1 Paisagem (841 × 594 mm)</option>
                 <option value="A3">Folha A3 Paisagem (420 × 297 mm)</option>
                 <option value="A4">Folha A4 Paisagem (297 × 210 mm)</option>
               </Select>

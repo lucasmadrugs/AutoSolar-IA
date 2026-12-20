@@ -1,0 +1,45 @@
+{
+  "Neoenergia Elektro": {
+    "filename": "modelo_diagrama_norma_neoenergia_elektro.pdf",
+    "pages": 36,
+    "sources": [
+      "DIS-NOR-033",
+      "DIS-NOR-031",
+      "DIS-NOR-030",
+      "DIS-NOR-082",
+      "DIS-NOR-067",
+      "Manual técnico MT"
+    ],
+    "table": 3,
+    "description": "Recortes da Neoenergia com a tabela regional 3 da DIS-NOR-030. A posição da proteção geral em BT ainda requer confirmação."
+  },
+  "Neoenergia Cosern": {
+    "filename": "modelo_diagrama_norma_neoenergia_cosern.pdf",
+    "pages": 32,
+    "sources": [
+      "DIS-NOR-033",
+      "DIS-NOR-031",
+      "DIS-NOR-030",
+      "DIS-NOR-082",
+      "DIS-NOR-067",
+      "Manual técnico MT",
+      "DIS-PTC-077"
+    ],
+    "table": 2,
+    "description": "Recortes da Neoenergia com a tabela regional 2 da DIS-NOR-030. A posição da proteção geral em BT ainda requer confirmação."
+  },
+  "Neoenergia Brasília": {
+    "filename": "modelo_diagrama_norma_neoenergia_brasilia.pdf",
+    "pages": 32,
+    "sources": [
+      "DIS-NOR-033",
+      "DIS-NOR-031",
+      "DIS-NOR-030",
+      "DIS-NOR-082",
+      "DIS-NOR-067",
+      "Manual técnico MT"
+    ],
+    "table": 2,
+    "description": "Recortes da Neoenergia com a tabela regional 2 da DIS-NOR-030. A posição da proteção geral em BT ainda requer confirmação."
+  }
+}

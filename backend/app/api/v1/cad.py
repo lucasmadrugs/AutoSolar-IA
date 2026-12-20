@@ -77,6 +77,8 @@ def download_unifilar_dxf(
         headers={
             "Content-Disposition": f'attachment; filename="{preview.dxf_filename}"',
             "X-Cad-Filename": preview.dxf_filename,
+            "X-Cad-Evidence": preview.tipo_evidencia,
+            "X-Cad-Utility-Slug": preview.concessionaria_slug,
         },
     )
 
@@ -99,5 +101,7 @@ def download_unifilar_svg(
         headers={
             "Content-Disposition": f'attachment; filename="{svg_filename}"',
             "X-Cad-Filename": svg_filename,
+            "X-Cad-Evidence": preview.tipo_evidencia,
+            "X-Cad-Utility-Slug": preview.concessionaria_slug,
         },
     )

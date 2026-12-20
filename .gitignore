@@ -22,6 +22,9 @@ storage/normas_brutas/
 .DS_Store
 *.log
 
+# Renderizações de fontes do acervo privado
+docs/auditoria_unifilar/candidatas/**/*.png
+
 # Credenciais locais e de produção
 .env
 .env.*

@@ -1,0 +1,26 @@
+[
+  {
+    "arquivo": "universal-bi.dxf",
+    "tipo_evidencia": "pendente_documento",
+    "concessionaria_slug": "copel-dis",
+    "erros": 0,
+    "reparos": 0,
+    "entidades": 196,
+    "sobreposicoes_texto_estimadas": [],
+    "kwp": 4.44,
+    "ligacao": "Bifásico",
+    "dpi": 150
+  },
+  {
+    "arquivo": "universal-tri.dxf",
+    "tipo_evidencia": "pendente_documento",
+    "concessionaria_slug": "copel-dis",
+    "erros": 0,
+    "reparos": 0,
+    "entidades": 198,
+    "sobreposicoes_texto_estimadas": [],
+    "kwp": 11.7,
+    "ligacao": "Trifásico",
+    "dpi": 150
+  }
+]

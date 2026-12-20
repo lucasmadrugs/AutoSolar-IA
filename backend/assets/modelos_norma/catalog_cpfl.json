@@ -1,0 +1,42 @@
+{
+  "CPFL Paulista": {
+    "filename": "modelo_diagrama_norma_cpfl_paulista.pdf",
+    "pages": 22,
+    "table": null,
+    "sources": [
+      "GED 15303 v. 13.0",
+      "GED 13 v. 44.0"
+    ],
+    "description": "B.1 funcional BT, notas B.3 e placa C Mín. 2 placas / Rebites na tampa do medidor e outra no ponto de entrega (§6.14 e C)."
+  },
+  "CPFL Piratininga": {
+    "filename": "modelo_diagrama_norma_cpfl_piratininga.pdf",
+    "pages": 22,
+    "table": null,
+    "sources": [
+      "GED 15303 v. 13.0",
+      "GED 13 v. 44.0"
+    ],
+    "description": "B.1 funcional BT, notas B.3 e placa C Mín. 2 placas / Rebites na tampa do medidor e outra no ponto de entrega (§6.14 e C)."
+  },
+  "CPFL Santa Cruz": {
+    "filename": "modelo_diagrama_norma_cpfl_santa_cruz.pdf",
+    "pages": 22,
+    "table": null,
+    "sources": [
+      "GED 15303 v. 13.0",
+      "GED 13 v. 44.0"
+    ],
+    "description": "B.1 funcional BT, notas B.3 e placa C Mín. 2 placas / Rebites na tampa do medidor e outra no ponto de entrega (§6.14 e C)."
+  },
+  "RGE Sul": {
+    "filename": "modelo_diagrama_norma_rge_sul.pdf",
+    "pages": 22,
+    "table": null,
+    "sources": [
+      "GED 15303 v. 13.0",
+      "GED 13 v. 44.0"
+    ],
+    "description": "B.1 funcional BT, notas B.3 e placa C Mín. 2 placas / Rebites na tampa do medidor e outra no ponto de entrega (§6.14 e C)."
+  }
+}

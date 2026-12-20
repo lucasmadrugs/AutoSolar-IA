@@ -5,9 +5,10 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.schemas.sizing import UtilityCompany
+from engine.unifilar import Evidence
 
 UnifilarMode = Literal["simplified", "complete", "multifilar"]
-SheetFormat = Literal["A3", "A4"]
+SheetFormat = Literal["A1", "A2", "A3", "A4"]
 
 
 class UnifilarRequest(BaseModel):
@@ -47,6 +48,7 @@ class UnifilarTitleBlockData(BaseModel):
     rnp: str
     client_name: str
     client_document: str
+    uc_number: str = ""
     installation_address: str
     system_power_label: str
     utility_label: str
@@ -65,6 +67,10 @@ class UnifilarPreviewResponse(BaseModel):
     mode_label: str
     sheet_format: SheetFormat
     dxf_version: str
+    concessionaria_slug: str
+    tipo_evidencia: Evidence
+    usa_base_universal: bool
+    pendencias_entrada: list[str] = Field(default_factory=list)
     utility_company: str
     utility_display_name: str
     utility_group: str = ""

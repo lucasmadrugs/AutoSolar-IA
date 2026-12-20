@@ -1,0 +1,1709 @@
+{
+  "gerado_em": "2026-12-19",
+  "lotes": {
+    "5A": [
+      "amazonas-energia",
+      "roraima-energia",
+      "elfsm",
+      "dmed",
+      "sulgipe",
+      "chesp"
+    ],
+    "5B": [
+      "cocel",
+      "forcel",
+      "eletrocar",
+      "hidropan",
+      "demei",
+      "mux-energia"
+    ],
+    "5C": [
+      "nova-palma-uhenpal",
+      "cflo-energisa",
+      "efljc",
+      "eflul",
+      "dcelt",
+      "ienergia"
+    ]
+  },
+  "registros_consultados": 144,
+  "vinculos": 13,
+  "arquivos_unicos": 9,
+  "paginas": 445,
+  "arquivos_validos": [
+    {
+      "concessionaria_slug": "elfsm",
+      "lote": "5A",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "ABNT NBR 16690 · ELFSM (Santa Maria)",
+      "url_oficial": "https://portal.elfsm.com.br/wp-content/uploads/2024/02/NT-ENG-003-NORMA_GERACAODISTRIBUIDA_VS_2022_V4.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "",
+      "origem_documento": "supabase",
+      "sha256": "20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e",
+      "tamanho_bytes": 1159176,
+      "qtd_paginas": 22,
+      "extensao": ".pdf",
+      "nome_arquivo": "20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e.pdf",
+      "arquivo_relativo": "storage/normas_brutas/elfsm/20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e.pdf",
+      "duplicado_de": null,
+      "status": "pdf_validado",
+      "vigencia_externa_confirmada": false,
+      "revisao_identificada": "02",
+      "data_no_pdf": "dezembro/2022",
+      "alcance": "ELFSM. Figuras 03 e 04, um e dois inversores em BT."
+    },
+    {
+      "concessionaria_slug": "elfsm",
+      "lote": "5A",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "NT-ENG-003",
+      "url_oficial": "https://portal.elfsm.com.br/wp-content/uploads/2024/02/NT-ENG-003-NORMA_GERACAODISTRIBUIDA_VS_2022_V4.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V4 (Fev/2024)",
+      "origem_documento": "supabase",
+      "sha256": "20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e",
+      "tamanho_bytes": 1159176,
+      "qtd_paginas": 22,
+      "extensao": ".pdf",
+      "nome_arquivo": "20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e.pdf",
+      "arquivo_relativo": "storage/normas_brutas/elfsm/20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e.pdf",
+      "duplicado_de": "storage/normas_brutas/elfsm/20bd017e5098327ce1dd3281991f127ead28e0a76dff4c9c4daa23f501e2451e.pdf",
+      "status": "pdf_validado",
+      "vigencia_externa_confirmada": false,
+      "revisao_identificada": "02",
+      "data_no_pdf": "dezembro/2022",
+      "alcance": "ELFSM. Figuras 03 e 04, um e dois inversores em BT."
+    },
+    {
+      "concessionaria_slug": "eletrocar",
+      "lote": "5B",
+      "categoria": "formularios",
+      "codigo_norma": "REH ANEEL 3.354/2024 · Anexo I",
+      "url_oficial": "https://www.eletrocar.com.br/upload/biblioteca/biblioteca_242_20240809152742_1723228062.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Jul/2024",
+      "origem_documento": "supabase",
+      "sha256": "538fa74eff2947952b557e73c343a1ba1bc319e49bf68faa5cf7973e82514ffe",
+      "tamanho_bytes": 176967,
+      "qtd_paginas": 4,
+      "extensao": ".pdf",
+      "nome_arquivo": "538fa74eff2947952b557e73c343a1ba1bc319e49bf68faa5cf7973e82514ffe.pdf",
+      "arquivo_relativo": "storage/normas_brutas/eletrocar/538fa74eff2947952b557e73c343a1ba1bc319e49bf68faa5cf7973e82514ffe.pdf",
+      "duplicado_de": null,
+      "status": "pdf_validado",
+      "vigencia_externa_confirmada": false,
+      "revisao_identificada": null,
+      "data_no_pdf": "23/07/2024",
+      "alcance": "REH ANEEL 3.354. Formulário de orçamento e termo de aceite, sem unifilar."
+    },
+    {
+      "concessionaria_slug": "hidropan",
+      "lote": "5B",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "Norma GD Hidropan",
+      "url_oficial": "https://www.hidropan.com.br/wp-content/uploads/2020/03/NormaMicroMiniGeracaoHid2013.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "1ª Edição",
+      "origem_documento": "supabase",
+      "sha256": "2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7",
+      "tamanho_bytes": 4346999,
+      "qtd_paginas": 32,
+      "extensao": ".pdf",
+      "nome_arquivo": "2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7.pdf",
+      "arquivo_relativo": "storage/normas_brutas/hidropan/2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7.pdf",
+      "duplicado_de": null,
+      "status": "pdf_validado",
+      "vigencia_externa_confirmada": false,
+      "revisao_identificada": "00",
+      "data_no_pdf": "janeiro/2013",
+      "alcance": "Hidropan, 1ª edição. Conexão BT e MT."
+    },
+    {
+      "concessionaria_slug": "hidropan",
+      "lote": "5B",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "RIC-2014 Hidropan",
+      "url_oficial": "https://www.hidropan.com.br/wp-content/uploads/2016/06/RIC-2014.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Edição 2014",
+      "origem_documento": "supabase",
+      "sha256": "003206db787d431264892767c51859546b91a655b3807fba909f61752577c61a",
+      "tamanho_bytes": 2959132,
+      "qtd_paginas": 145,
+      "extensao": ".pdf",
+      "nome_arquivo": "003206db787d431264892767c51859546b91a655b3807fba909f61752577c61a.pdf",
+      "arquivo_relativo": "storage/normas_brutas/hidropan/003206db787d431264892767c51859546b91a655b3807fba909f61752577c61a.pdf",
+      "duplicado_de": null,
+      "status": "pdf_validado",
+      "vigencia_externa_confirmada": false,
+      "revisao_identificada": "5ª edição",
+      "data_no_pdf": "agosto/2014",
+      "alcance": "RIC de BT da Hidropan, tabela 11, p. 80."
+    },
+    {
+      "concessionaria_slug": "nova-palma-uhenpal",
+      "lote": "5C",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "Norma GD UHENPAL",
+      "url_oficial": "http://www.novapalmaenergia.com.br/GD3.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "GD04 / GD3",
+      "origem_documento": "supabase",
+      "sha256": "b732aec7209a63d2050ce78bf435104a6df921312bd04b304e925dddbf7f95eb",
+      "tamanho_bytes": 329110,
+      "qtd_paginas": 20,
+      "extensao": ".pdf",
+      "nome_arquivo": "b732aec7209a63d2050ce78bf435104a6df921312bd04b304e925dddbf7f95eb.pdf",
+      "arquivo_relativo": "storage/normas_brutas/nova-palma-uhenpal/b732aec7209a63d2050ce78bf435104a6df921312bd04b304e925dddbf7f95eb.pdf",
+      "duplicado_de": null,
+      "status": "pdf_validado",
+      "vigencia_externa_confirmada": false,
+      "revisao_identificada": "03",
+      "data_no_pdf": "01/08/2019",
+      "alcance": "Nova Palma. Requisitos em texto e formulários, sem unifilar gráfico."
+    },
+    {
+      "concessionaria_slug": "efljc",
+      "lote": "5C",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "FECO-G-03 · Tabelas 3–13",
+      "url_oficial": "https://ceprag.com.br/files/geracao/feco-g-03.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026",
+      "origem_documento": "supabase",
+      "sha256": "40264b3879f5a6bcc608577406051cb5b8120211e78b7b5029a1a86640d679b4",
+      "tamanho_bytes": 2064965,
+      "qtd_paginas": 80,
+      "extensao": ".pdf",
+      "nome_arquivo": "40264b3879f5a6bcc608577406051cb5b8120211e78b7b5029a1a86640d679b4.pdf",
+      "arquivo_relativo": "storage/normas_brutas/efljc/40264b3879f5a6bcc608577406051cb5b8120211e78b7b5029a1a86640d679b4.pdf",
+      "duplicado_de": null,
+      "status": "pdf_validado",
+      "vigencia_externa_confirmada": false,
+      "revisao_identificada": "01/26",
+      "data_no_pdf": "início de vigência em 12/02/2026",
+      "alcance": "CEPRAG, conforme capa e p. 2. Não comprova aplicação à EFLJC."
+    },
+    {
+      "concessionaria_slug": "efljc",
+      "lote": "5C",
+      "categoria": "formularios",
+      "codigo_norma": "FECO-G-03 · Formulários",
+      "url_oficial": "https://joaocesa.com.br/uploads/Formul%C3%A1rio_Microgera%C3%A7%C3%A3o_Distribu%C3%ADda_com_Pot%C3%AAncia_Igual_ou_Inferior_a_10_kW.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Vigente",
+      "origem_documento": "supabase",
+      "sha256": "0f217f022153c1da627aefd317a9e939c19c907babde02a81cd24476fd559649",
+      "tamanho_bytes": 65475,
+      "qtd_paginas": 1,
+      "extensao": ".pdf",
+      "nome_arquivo": "0f217f022153c1da627aefd317a9e939c19c907babde02a81cd24476fd559649.pdf",
+      "arquivo_relativo": "storage/normas_brutas/efljc/0f217f022153c1da627aefd317a9e939c19c907babde02a81cd24476fd559649.pdf",
+      "duplicado_de": null,
+      "status": "pdf_validado",
+      "vigencia_externa_confirmada": false,
+      "revisao_identificada": null,
+      "data_no_pdf": null,
+      "alcance": "Formulário da João Cesa para microgeração até 10 kW, sem unifilar."
+    },
+    {
+      "concessionaria_slug": "efljc",
+      "lote": "5C",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "FECO-G-03 · Figuras 1–9",
+      "url_oficial": "https://ceprag.com.br/files/geracao/feco-g-03.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026",
+      "origem_documento": "supabase",
+      "sha256": "40264b3879f5a6bcc608577406051cb5b8120211e78b7b5029a1a86640d679b4",
+      "tamanho_bytes": 2064965,
+      "qtd_paginas": 80,
+      "extensao": ".pdf",
+      "nome_arquivo": "40264b3879f5a6bcc608577406051cb5b8120211e78b7b5029a1a86640d679b4.pdf",
+      "arquivo_relativo": "storage/normas_brutas/efljc/40264b3879f5a6bcc608577406051cb5b8120211e78b7b5029a1a86640d679b4.pdf",
+      "duplicado_de": "storage/normas_brutas/efljc/40264b3879f5a6bcc608577406051cb5b8120211e78b7b5029a1a86640d679b4.pdf",
+      "status": "pdf_validado",
+      "vigencia_externa_confirmada": false,
+      "revisao_identificada": "01/26",
+      "data_no_pdf": "início de vigência em 12/02/2026",
+      "alcance": "CEPRAG, conforme capa e p. 2. Não comprova aplicação à EFLJC."
+    },
+    {
+      "concessionaria_slug": "efljc",
+      "lote": "5C",
+      "categoria": "memorial",
+      "codigo_norma": "FECO-G-03 · Seção 8",
+      "url_oficial": "https://ceprag.com.br/files/geracao/feco-g-03.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026",
+      "origem_documento": "supabase",
+      "sha256": "40264b3879f5a6bcc608577406051cb5b8120211e78b7b5029a1a86640d679b4",
+      "tamanho_bytes": 2064965,
+      "qtd_paginas": 80,
+      "extensao": ".pdf",
+      "nome_arquivo": "40264b3879f5a6bcc608577406051cb5b8120211e78b7b5029a1a86640d679b4.pdf",
+      "arquivo_relativo": "storage/normas_brutas/efljc/40264b3879f5a6bcc608577406051cb5b8120211e78b7b5029a1a86640d679b4.pdf",
+      "duplicado_de": "storage/normas_brutas/efljc/40264b3879f5a6bcc608577406051cb5b8120211e78b7b5029a1a86640d679b4.pdf",
+      "status": "pdf_validado",
+      "vigencia_externa_confirmada": false,
+      "revisao_identificada": "01/26",
+      "data_no_pdf": "início de vigência em 12/02/2026",
+      "alcance": "CEPRAG, conforme capa e p. 2. Não comprova aplicação à EFLJC."
+    },
+    {
+      "concessionaria_slug": "efljc",
+      "lote": "5C",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "FECO-G-03",
+      "url_oficial": "https://ceprag.com.br/files/geracao/feco-g-03.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "V 01/2026",
+      "origem_documento": "supabase",
+      "sha256": "40264b3879f5a6bcc608577406051cb5b8120211e78b7b5029a1a86640d679b4",
+      "tamanho_bytes": 2064965,
+      "qtd_paginas": 80,
+      "extensao": ".pdf",
+      "nome_arquivo": "40264b3879f5a6bcc608577406051cb5b8120211e78b7b5029a1a86640d679b4.pdf",
+      "arquivo_relativo": "storage/normas_brutas/efljc/40264b3879f5a6bcc608577406051cb5b8120211e78b7b5029a1a86640d679b4.pdf",
+      "duplicado_de": "storage/normas_brutas/efljc/40264b3879f5a6bcc608577406051cb5b8120211e78b7b5029a1a86640d679b4.pdf",
+      "status": "pdf_validado",
+      "vigencia_externa_confirmada": false,
+      "revisao_identificada": "01/26",
+      "data_no_pdf": "início de vigência em 12/02/2026",
+      "alcance": "CEPRAG, conforme capa e p. 2. Não comprova aplicação à EFLJC."
+    },
+    {
+      "concessionaria_slug": "efljc",
+      "lote": "5C",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "FECO-D-04",
+      "url_oficial": "https://joaocesa.com.br/uploads/FECO_D_04_-_Entrada_Consumidora_de_Baixa_Tens%C3%A3o_-_JO%C3%83O_CESA.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "FECOERUSC",
+      "origem_documento": "supabase",
+      "sha256": "2da4cc9a4f6a3d243547b8f09e4ba35e5d8abe5836282a92d3ba3c05f5c4d993",
+      "tamanho_bytes": 3906426,
+      "qtd_paginas": 107,
+      "extensao": ".pdf",
+      "nome_arquivo": "2da4cc9a4f6a3d243547b8f09e4ba35e5d8abe5836282a92d3ba3c05f5c4d993.pdf",
+      "arquivo_relativo": "storage/normas_brutas/efljc/2da4cc9a4f6a3d243547b8f09e4ba35e5d8abe5836282a92d3ba3c05f5c4d993.pdf",
+      "duplicado_de": null,
+      "status": "pdf_validado",
+      "vigencia_externa_confirmada": false,
+      "revisao_identificada": "02/09",
+      "data_no_pdf": "início de vigência em 01/10/2010",
+      "alcance": "FECO-D-04. Entrada BT, não estabelece o modelo de GD da EFLJC."
+    },
+    {
+      "concessionaria_slug": "dcelt",
+      "lote": "5C",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "Norma GD DCELT v2",
+      "url_oficial": "https://www.dcelt.com.br/assets/files/Normas-Tecnicas-de-Mini-e-Microgeracao-Distribuida-Versao-2.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Versão 2",
+      "origem_documento": "supabase",
+      "sha256": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877",
+      "tamanho_bytes": 4287275,
+      "qtd_paginas": 34,
+      "extensao": ".pdf",
+      "nome_arquivo": "83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877.pdf",
+      "arquivo_relativo": "storage/normas_brutas/dcelt/83f4264920f3a6707a418b9cdf4b22be4684a6cac949f5850759d38cd1034877.pdf",
+      "duplicado_de": null,
+      "status": "pdf_validado",
+      "vigencia_externa_confirmada": false,
+      "revisao_identificada": "2.0",
+      "data_no_pdf": "outubro/2019",
+      "alcance": "DCELT, anexos 06 e 07. O desenho 1 identifica Iguaçu Energia."
+    }
+  ],
+  "sem_anexo": [
+    {
+      "concessionaria_slug": "amazonas-energia",
+      "lote": "5A",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "Norma Microgeradores AM",
+      "url_oficial": "https://website.ambarenergia-am.com.br/wp-content/uploads/2026/04/Norma-de-Conexao-Acessante-a-Rede-Distribuicao-Microgeradores.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Abr/2026"
+    },
+    {
+      "concessionaria_slug": "amazonas-energia",
+      "lote": "5A",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "NDEE-03 · BT Individuais",
+      "url_oficial": "https://website.ambarenergia-am.com.br/wp-content/uploads/2026/07/Norma-de-Fornecimento-de-Energia-Eletrica-em-BT-Edificacoes-Individuais-03.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Rev. 03 (Jul/2026)"
+    },
+    {
+      "concessionaria_slug": "amazonas-energia",
+      "lote": "5A",
+      "categoria": "memorial",
+      "codigo_norma": "Norma BT / DCA.F.065",
+      "url_oficial": "https://website.ambarenergia-am.com.br/wp-content/uploads/2026/05/DCA.F.065-Solicitacao-de-Orcamento-de-Conexao-de-Microgeracao-e-Minigeracao-Distribuida.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Abr/2026"
+    },
+    {
+      "concessionaria_slug": "amazonas-energia",
+      "lote": "5A",
+      "categoria": "formularios",
+      "codigo_norma": "DCA.F.065 (Anexo I)",
+      "url_oficial": "https://website.ambarenergia-am.com.br/wp-content/uploads/2026/05/DCA.F.065-Solicitacao-de-Orcamento-de-Conexao-de-Microgeracao-e-Minigeracao-Distribuida.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Abr/2026"
+    },
+    {
+      "concessionaria_slug": "amazonas-energia",
+      "lote": "5A",
+      "categoria": "procuracao",
+      "codigo_norma": "DCA.F.065 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "amazonas-energia",
+      "lote": "5A",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "Anexo III · Micro & Mini GD",
+      "url_oficial": "https://website.ambarenergia-am.com.br/wp-content/uploads/2022/07/Anexo-III-Padr%C3%B5es-Orientativos-Diagramas-Unifilares-Microgera%C3%A7%C3%A3o.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Vigente"
+    },
+    {
+      "concessionaria_slug": "amazonas-energia",
+      "lote": "5A",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "Norma Microgeradores · Item 7.3",
+      "url_oficial": "https://website.ambarenergia-am.com.br/wp-content/uploads/2026/04/Norma-de-Conexao-Acessante-a-Rede-Distribuicao-Microgeradores.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Abr/2026"
+    },
+    {
+      "concessionaria_slug": "amazonas-energia",
+      "lote": "5A",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal Normas Âmbar AM",
+      "url_oficial": "https://website.ambarenergia-am.com.br/informacoes/normas-tecnicas/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2026"
+    },
+    {
+      "concessionaria_slug": "roraima-energia",
+      "lote": "5A",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "DT-DTE-01/NT-001",
+      "url_oficial": "https://www.ambarenergia-rr.com.br/uploads/2026/08/d84e0dc9-e268-466d-8102-e6d50ac21f85.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Ago/2026"
+    },
+    {
+      "concessionaria_slug": "roraima-energia",
+      "lote": "5A",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "Normas BT/MT Âmbar RR",
+      "url_oficial": "https://www.ambarenergia-rr.com.br/informacoes/normas-tecnicas/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2026"
+    },
+    {
+      "concessionaria_slug": "roraima-energia",
+      "lote": "5A",
+      "categoria": "memorial",
+      "codigo_norma": "DT-DTE-01/NT-001",
+      "url_oficial": "https://www.ambarenergia-rr.com.br/uploads/2026/08/d84e0dc9-e268-466d-8102-e6d50ac21f85.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Ago/2026"
+    },
+    {
+      "concessionaria_slug": "roraima-energia",
+      "lote": "5A",
+      "categoria": "formularios",
+      "codigo_norma": "DT-DTE-01/NT-001 · Anexos",
+      "url_oficial": "https://www.ambarenergia-rr.com.br/informacoes/normas-tecnicas/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Ago/2026"
+    },
+    {
+      "concessionaria_slug": "roraima-energia",
+      "lote": "5A",
+      "categoria": "procuracao",
+      "codigo_norma": "Procuração GD RR",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "roraima-energia",
+      "lote": "5A",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "DT-DTE-01/NT-001",
+      "url_oficial": "https://www.ambarenergia-rr.com.br/uploads/2026/08/d84e0dc9-e268-466d-8102-e6d50ac21f85.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Ago/2026"
+    },
+    {
+      "concessionaria_slug": "roraima-energia",
+      "lote": "5A",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "DT-DTE-01/NT-001",
+      "url_oficial": "https://www.ambarenergia-rr.com.br/uploads/2026/08/d84e0dc9-e268-466d-8102-e6d50ac21f85.pdf",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Ago/2026"
+    },
+    {
+      "concessionaria_slug": "roraima-energia",
+      "lote": "5A",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal Normas Âmbar RR",
+      "url_oficial": "https://www.ambarenergia-rr.com.br/informacoes/normas-tecnicas/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2026"
+    },
+    {
+      "concessionaria_slug": "elfsm",
+      "lote": "5A",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "Norma Fornecimento ELFSM",
+      "url_oficial": "https://portal.elfsm.com.br/downloads/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Vigente"
+    },
+    {
+      "concessionaria_slug": "elfsm",
+      "lote": "5A",
+      "categoria": "memorial",
+      "codigo_norma": "Memorial ELFSM (Santa Maria)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "elfsm",
+      "lote": "5A",
+      "categoria": "formularios",
+      "codigo_norma": "Formulário GD ELFSM (Santa Maria)",
+      "url_oficial": "https://portal.elfsm.com.br/downloads/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "elfsm",
+      "lote": "5A",
+      "categoria": "procuracao",
+      "codigo_norma": "REN 1.000/2021 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "elfsm",
+      "lote": "5A",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "REN 1.000 / 1.059 · Vistoria",
+      "url_oficial": "https://portal.elfsm.com.br/downloads/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "elfsm",
+      "lote": "5A",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal Downloads Santa Maria (ELFSM)",
+      "url_oficial": "https://portal.elfsm.com.br/downloads/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "dmed",
+      "lote": "5A",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "NT 07-05-020",
+      "url_oficial": "https://www.dme-pc.com.br/atendimento/micro-mini-geracao-distribuida/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "v05"
+    },
+    {
+      "concessionaria_slug": "dmed",
+      "lote": "5A",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "Padrão BT DMED",
+      "url_oficial": "https://www.dme-pc.com.br/atendimento/micro-mini-geracao-distribuida/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "dmed",
+      "lote": "5A",
+      "categoria": "memorial",
+      "codigo_norma": "Memorial DMED (Poços de Caldas)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "dmed",
+      "lote": "5A",
+      "categoria": "formularios",
+      "codigo_norma": "Formulário GD DMED (Poços de Caldas)",
+      "url_oficial": "https://www.dme-pc.com.br/atendimento/micro-mini-geracao-distribuida/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "dmed",
+      "lote": "5A",
+      "categoria": "procuracao",
+      "codigo_norma": "REN 1.000/2021 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "dmed",
+      "lote": "5A",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "ABNT NBR 16690 · DMED (Poços de Caldas)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "dmed",
+      "lote": "5A",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "REN 1.000 / 1.059 · Vistoria",
+      "url_oficial": "https://www.dme-pc.com.br/atendimento/micro-mini-geracao-distribuida/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "dmed",
+      "lote": "5A",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal DMED — Micro e Minigeração GD",
+      "url_oficial": "https://www.dme-pc.com.br/atendimento/micro-mini-geracao-distribuida/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "sulgipe",
+      "lote": "5A",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "ABNT NBR 16690 · Sulgipe",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "sulgipe",
+      "lote": "5A",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "NTD-GD Sulgipe / ABNT NBR 16690",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "sulgipe",
+      "lote": "5A",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "Padrão BT Sulgipe",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "sulgipe",
+      "lote": "5A",
+      "categoria": "memorial",
+      "codigo_norma": "Memorial Sulgipe",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "sulgipe",
+      "lote": "5A",
+      "categoria": "formularios",
+      "codigo_norma": "Formulário GD Sulgipe",
+      "url_oficial": "https://www.sulgipe.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "sulgipe",
+      "lote": "5A",
+      "categoria": "procuracao",
+      "codigo_norma": "REN 1.000/2021 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "sulgipe",
+      "lote": "5A",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "REN 1.000 / 1.059 · Vistoria",
+      "url_oficial": "https://www.sulgipe.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "sulgipe",
+      "lote": "5A",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal de Serviços Sulgipe",
+      "url_oficial": "https://www.sulgipe.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "chesp",
+      "lote": "5A",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "GD CHESP",
+      "url_oficial": "https://chesp.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Portal Oficial"
+    },
+    {
+      "concessionaria_slug": "chesp",
+      "lote": "5A",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "Padrão BT CHESP",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "chesp",
+      "lote": "5A",
+      "categoria": "memorial",
+      "codigo_norma": "Memorial CHESP (Ceres/GO)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "chesp",
+      "lote": "5A",
+      "categoria": "formularios",
+      "codigo_norma": "Formulário GD CHESP (Ceres/GO)",
+      "url_oficial": "https://chesp.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "chesp",
+      "lote": "5A",
+      "categoria": "procuracao",
+      "codigo_norma": "REN 1.000/2021 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "chesp",
+      "lote": "5A",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "ABNT NBR 16690 · CHESP (Ceres/GO)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "chesp",
+      "lote": "5A",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "REN 1.000 / 1.059 · Vistoria",
+      "url_oficial": "https://chesp.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "chesp",
+      "lote": "5A",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal GD CHESP",
+      "url_oficial": "https://chesp.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cocel",
+      "lote": "5B",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "NTC Cocel (Ref. NTC 905200)",
+      "url_oficial": "https://www.cocel.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cocel",
+      "lote": "5B",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "Padrão BT Cocel",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cocel",
+      "lote": "5B",
+      "categoria": "memorial",
+      "codigo_norma": "Memorial Cocel (Campo Largo)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cocel",
+      "lote": "5B",
+      "categoria": "formularios",
+      "codigo_norma": "Formulário GD Cocel (Campo Largo)",
+      "url_oficial": "https://www.cocel.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cocel",
+      "lote": "5B",
+      "categoria": "procuracao",
+      "codigo_norma": "REN 1.000/2021 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cocel",
+      "lote": "5B",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "ABNT NBR 16690 · Cocel (Campo Largo)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cocel",
+      "lote": "5B",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "REN 1.000 / 1.059 · Vistoria",
+      "url_oficial": "https://www.cocel.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cocel",
+      "lote": "5B",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal GD Cocel",
+      "url_oficial": "https://www.cocel.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "forcel",
+      "lote": "5B",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "NTC-GD Forcel / Ref. NTC 905200",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "forcel",
+      "lote": "5B",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "Padrão BT Forcel (Coronel Vivida)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "forcel",
+      "lote": "5B",
+      "categoria": "memorial",
+      "codigo_norma": "Memorial Forcel (Coronel Vivida)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "forcel",
+      "lote": "5B",
+      "categoria": "formularios",
+      "codigo_norma": "Formulário GD Forcel (Coronel Vivida)",
+      "url_oficial": "https://www.forcel.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "forcel",
+      "lote": "5B",
+      "categoria": "procuracao",
+      "codigo_norma": "REN 1.000/2021 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "forcel",
+      "lote": "5B",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "ABNT NBR 16690 · Forcel (Coronel Vivida)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "forcel",
+      "lote": "5B",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "REN 1.000 / 1.059 · Vistoria",
+      "url_oficial": "https://www.forcel.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "forcel",
+      "lote": "5B",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal GD Forcel",
+      "url_oficial": "https://www.forcel.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "eletrocar",
+      "lote": "5B",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "Norma GD Eletrocar",
+      "url_oficial": "https://www.eletrocar.com.br/projetos/ver/33/geracao-distribuida",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Vigência 12/09/2025"
+    },
+    {
+      "concessionaria_slug": "eletrocar",
+      "lote": "5B",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "DEC-NT Nº 001",
+      "url_oficial": "https://www.eletrocar.com.br/noticias/ver/100/comunicado-importante-norma-tecnica-dec-nt-n001",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Fev/2025 (Errata Abr/2025)"
+    },
+    {
+      "concessionaria_slug": "eletrocar",
+      "lote": "5B",
+      "categoria": "memorial",
+      "codigo_norma": "Memorial Eletrocar (Carazinho)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "eletrocar",
+      "lote": "5B",
+      "categoria": "procuracao",
+      "codigo_norma": "REN 1.000/2021 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "eletrocar",
+      "lote": "5B",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "ABNT NBR 16690 · Eletrocar (Carazinho)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "eletrocar",
+      "lote": "5B",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "REN 1.000 / 1.059 · Vistoria",
+      "url_oficial": "https://www.eletrocar.com.br/projetos/ver/33/geracao-distribuida",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "eletrocar",
+      "lote": "5B",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal GD Eletrocar",
+      "url_oficial": "https://www.eletrocar.com.br/projetos/ver/33/geracao-distribuida",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "hidropan",
+      "lote": "5B",
+      "categoria": "memorial",
+      "codigo_norma": "Memorial Hidropan (Panambi)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "hidropan",
+      "lote": "5B",
+      "categoria": "formularios",
+      "codigo_norma": "Formulário GD Hidropan (Panambi)",
+      "url_oficial": "https://www.hidropan.com.br/resolucao-aneel-1000-2021/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "hidropan",
+      "lote": "5B",
+      "categoria": "procuracao",
+      "codigo_norma": "REN 1.000/2021 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "hidropan",
+      "lote": "5B",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "ABNT NBR 16690 · Hidropan (Panambi)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "hidropan",
+      "lote": "5B",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "REN 1.000 / 1.059 · Vistoria",
+      "url_oficial": "https://www.hidropan.com.br/resolucao-aneel-1000-2021/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "hidropan",
+      "lote": "5B",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal GD Hidropan",
+      "url_oficial": "https://www.hidropan.com.br/resolucao-aneel-1000-2021/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "demei",
+      "lote": "5B",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "ITD-07 DEMEI",
+      "url_oficial": "https://www.demei.com.br/pagina/view/9",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Portal Normas"
+    },
+    {
+      "concessionaria_slug": "demei",
+      "lote": "5B",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "RIC DEMEI",
+      "url_oficial": "https://www.demei.com.br/pagina/view/9",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Portal Normas"
+    },
+    {
+      "concessionaria_slug": "demei",
+      "lote": "5B",
+      "categoria": "memorial",
+      "codigo_norma": "Memorial Demei (Ijuí)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "demei",
+      "lote": "5B",
+      "categoria": "formularios",
+      "codigo_norma": "Formulário GD Demei (Ijuí)",
+      "url_oficial": "https://www.demei.com.br/pagina/view/9",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "demei",
+      "lote": "5B",
+      "categoria": "procuracao",
+      "codigo_norma": "REN 1.000/2021 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "demei",
+      "lote": "5B",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "ABNT NBR 16690 · Demei (Ijuí)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "demei",
+      "lote": "5B",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "REN 1.000 / 1.059 · Vistoria",
+      "url_oficial": "https://www.demei.com.br/pagina/view/9",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "demei",
+      "lote": "5B",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal GD DEMEI",
+      "url_oficial": "https://www.demei.com.br/pagina/view/9",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "mux-energia",
+      "lote": "5B",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "Norma GD Mux Energia",
+      "url_oficial": "https://www.muxenergia.com.br/pagina.php?p=54",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Portal Oficial"
+    },
+    {
+      "concessionaria_slug": "mux-energia",
+      "lote": "5B",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "RIC Mux Energia",
+      "url_oficial": "https://www.muxenergia.com.br/pagina.php?p=54",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Portal Oficial"
+    },
+    {
+      "concessionaria_slug": "mux-energia",
+      "lote": "5B",
+      "categoria": "memorial",
+      "codigo_norma": "Memorial Mux Energia",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "mux-energia",
+      "lote": "5B",
+      "categoria": "formularios",
+      "codigo_norma": "Formulário GD Mux Energia",
+      "url_oficial": "https://www.muxenergia.com.br/pagina.php?p=54",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "mux-energia",
+      "lote": "5B",
+      "categoria": "procuracao",
+      "codigo_norma": "REN 1.000/2021 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "mux-energia",
+      "lote": "5B",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "ABNT NBR 16690 · Mux Energia",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "mux-energia",
+      "lote": "5B",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "REN 1.000 / 1.059 · Vistoria",
+      "url_oficial": "https://www.muxenergia.com.br/pagina.php?p=54",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "mux-energia",
+      "lote": "5B",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal GD Mux Energia",
+      "url_oficial": "https://www.muxenergia.com.br/pagina.php?p=54",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "nova-palma-uhenpal",
+      "lote": "5C",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "RIC-BT RS",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "nova-palma-uhenpal",
+      "lote": "5C",
+      "categoria": "memorial",
+      "codigo_norma": "Memorial Nova Palma (UHENPAL)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "nova-palma-uhenpal",
+      "lote": "5C",
+      "categoria": "formularios",
+      "codigo_norma": "Formulário GD Nova Palma (UHENPAL)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "nova-palma-uhenpal",
+      "lote": "5C",
+      "categoria": "procuracao",
+      "codigo_norma": "REN 1.000/2021 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "nova-palma-uhenpal",
+      "lote": "5C",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "ABNT NBR 16690 · Nova Palma (UHENPAL)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "nova-palma-uhenpal",
+      "lote": "5C",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "REN 1.000 / 1.059 · Vistoria",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "nova-palma-uhenpal",
+      "lote": "5C",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal GD Nova Palma",
+      "url_oficial": "https://www.novapalmaenergia.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cflo-energisa",
+      "lote": "5C",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "PRODIST Mód. 3 / ABNT NBR 16690",
+      "url_oficial": "https://www.gov.br/aneel/pt-br/assuntos/geracao-distribuida",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Padrão ANEEL"
+    },
+    {
+      "concessionaria_slug": "cflo-energisa",
+      "lote": "5C",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "Padrão BT CFLO / Bragança (Ref.)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cflo-energisa",
+      "lote": "5C",
+      "categoria": "memorial",
+      "codigo_norma": "Memorial CFLO / Bragança (Ref.)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cflo-energisa",
+      "lote": "5C",
+      "categoria": "formularios",
+      "codigo_norma": "Formulário GD CFLO / Bragança (Ref.)",
+      "url_oficial": "https://www.gov.br/aneel/pt-br/assuntos/geracao-distribuida",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cflo-energisa",
+      "lote": "5C",
+      "categoria": "procuracao",
+      "codigo_norma": "REN 1.000/2021 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cflo-energisa",
+      "lote": "5C",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "ABNT NBR 16690 · CFLO / Bragança (Ref.)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cflo-energisa",
+      "lote": "5C",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "REN 1.000 / 1.059 · Vistoria",
+      "url_oficial": "https://www.gov.br/aneel/pt-br/assuntos/geracao-distribuida",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "cflo-energisa",
+      "lote": "5C",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal GD da Concessionária Local",
+      "url_oficial": "https://www.gov.br/aneel/pt-br/assuntos/geracao-distribuida",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "efljc",
+      "lote": "5C",
+      "categoria": "procuracao",
+      "codigo_norma": "FECO-G-03 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "efljc",
+      "lote": "5C",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal EFLJC (João Cesa)",
+      "url_oficial": "https://joaocesa.com.br/normas_tecnicas",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "2026"
+    },
+    {
+      "concessionaria_slug": "eflul",
+      "lote": "5C",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "GD EFLUL",
+      "url_oficial": "http://www.eflul.com.br/geracao-distribuida",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": "Portal Oficial"
+    },
+    {
+      "concessionaria_slug": "eflul",
+      "lote": "5C",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "Padrão BT EFLUL",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "eflul",
+      "lote": "5C",
+      "categoria": "memorial",
+      "codigo_norma": "Memorial EFLUL (Urussanga)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "eflul",
+      "lote": "5C",
+      "categoria": "formularios",
+      "codigo_norma": "Formulário GD EFLUL (Urussanga)",
+      "url_oficial": "http://www.eflul.com.br/geracao-distribuida",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "eflul",
+      "lote": "5C",
+      "categoria": "procuracao",
+      "codigo_norma": "REN 1.000/2021 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "eflul",
+      "lote": "5C",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "ABNT NBR 16690 · EFLUL (Urussanga)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "eflul",
+      "lote": "5C",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "REN 1.000 / 1.059 · Vistoria",
+      "url_oficial": "http://www.eflul.com.br/geracao-distribuida",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "eflul",
+      "lote": "5C",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal GD EFLUL",
+      "url_oficial": "http://www.eflul.com.br/geracao-distribuida",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "dcelt",
+      "lote": "5C",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "Padrão BT DCELT",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "dcelt",
+      "lote": "5C",
+      "categoria": "memorial",
+      "codigo_norma": "Memorial DCELT (Içara/SC)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "dcelt",
+      "lote": "5C",
+      "categoria": "formularios",
+      "codigo_norma": "Formulário GD DCELT (Içara/SC)",
+      "url_oficial": "https://www.dcelt.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "dcelt",
+      "lote": "5C",
+      "categoria": "procuracao",
+      "codigo_norma": "REN 1.000/2021 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "dcelt",
+      "lote": "5C",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "ABNT NBR 16690 · DCELT (Içara/SC)",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "dcelt",
+      "lote": "5C",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "REN 1.000 / 1.059 · Vistoria",
+      "url_oficial": "https://www.dcelt.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "dcelt",
+      "lote": "5C",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal GD DCELT",
+      "url_oficial": "https://www.dcelt.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "ienergia",
+      "lote": "5C",
+      "categoria": "norma_mmgd",
+      "codigo_norma": "NT-GD Ienergia / Ref. Celesc",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "ienergia",
+      "lote": "5C",
+      "categoria": "padrao_entrada",
+      "codigo_norma": "Padrão BT Ienergia",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "ienergia",
+      "lote": "5C",
+      "categoria": "memorial",
+      "codigo_norma": "Memorial Ienergia",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "ienergia",
+      "lote": "5C",
+      "categoria": "formularios",
+      "codigo_norma": "Formulário GD Ienergia",
+      "url_oficial": "https://www.ienergia.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "ienergia",
+      "lote": "5C",
+      "categoria": "procuracao",
+      "codigo_norma": "REN 1.000/2021 · Procuração",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "ienergia",
+      "lote": "5C",
+      "categoria": "cad_unifilar",
+      "codigo_norma": "ABNT NBR 16690 · Ienergia",
+      "url_oficial": null,
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "ienergia",
+      "lote": "5C",
+      "categoria": "termos_vistoria",
+      "codigo_norma": "REN 1.000 / 1.059 · Vistoria",
+      "url_oficial": "https://www.ienergia.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    },
+    {
+      "concessionaria_slug": "ienergia",
+      "lote": "5C",
+      "categoria": "portal_canal",
+      "codigo_norma": "Portal GD Ienergia",
+      "url_oficial": "https://www.ienergia.com.br/",
+      "data_verificacao": "2026-12-19",
+      "revisao_cadastro": ""
+    }
+  ],
+  "consultas_publicas": [
+    {
+      "url": "http://www.eflul.com.br/geracao-distribuida",
+      "resultado": "HTTP 403",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "http://www.novapalmaenergia.com.br/GD3.pdf",
+      "resultado": "HTTP 403",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://ceprag.com.br/files/geracao/feco-g-03.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://chesp.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://joaocesa.com.br/geracao_dist",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://joaocesa.com.br/normas_tecnicas",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://joaocesa.com.br/uploads/FECO_D_04_-_Entrada_Consumidora_de_Baixa_Tens%C3%A3o_-_JO%C3%83O_CESA.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://joaocesa.com.br/uploads/Formul%C3%A1rio_Microgera%C3%A7%C3%A3o_Distribu%C3%ADda_com_Pot%C3%AAncia_Igual_ou_Inferior_a_10_kW.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://portal.elfsm.com.br/downloads/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://portal.elfsm.com.br/wp-content/uploads/2024/02/NT-ENG-003-NORMA_GERACAODISTRIBUIDA_VS_2022_V4.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://website.ambarenergia-am.com.br/informacoes/normas-tecnicas/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://website.ambarenergia-am.com.br/wp-content/uploads/2022/07/Anexo-III-Padr%C3%B5es-Orientativos-Diagramas-Unifilares-Microgera%C3%A7%C3%A3o.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://website.ambarenergia-am.com.br/wp-content/uploads/2026/04/Norma-de-Conexao-Acessante-a-Rede-Distribuicao-Microgeradores.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://website.ambarenergia-am.com.br/wp-content/uploads/2026/05/DCA.F.065-Solicitacao-de-Orcamento-de-Conexao-de-Microgeracao-e-Minigeracao-Distribuida.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://website.ambarenergia-am.com.br/wp-content/uploads/2026/07/Norma-de-Fornecimento-de-Energia-Eletrica-em-BT-Edificacoes-Individuais-03.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.ambarenergia-rr.com.br/informacoes/normas-tecnicas/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.ambarenergia-rr.com.br/uploads/2026/08/d84e0dc9-e268-466d-8102-e6d50ac21f85.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.cocel.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.dcelt.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.dcelt.com.br/assets/files/Normas-Tecnicas-de-Mini-e-Microgeracao-Distribuida-Versao-2.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.demei.com.br/pagina/view/9",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.dme-pc.com.br/atendimento/micro-mini-geracao-distribuida/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.eletrocar.com.br/noticias/ver/100/comunicado-importante-norma-tecnica-dec-nt-n001",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.eletrocar.com.br/projetos/ver/33/geracao-distribuida",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.eletrocar.com.br/upload/biblioteca/biblioteca_242_20240809152742_1723228062.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.forcel.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.gov.br/aneel/pt-br/assuntos/geracao-distribuida",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.hidropan.com.br/resolucao-aneel-1000-2021/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.hidropan.com.br/wp-content/uploads/2016/06/RIC-2014.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.hidropan.com.br/wp-content/uploads/2020/03/NormaMicroMiniGeracaoHid2013.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.ienergia.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.muxenergia.com.br/pagina.php?p=54",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.novapalmaenergia.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.sulgipe.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://website.ambarenergia-am.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://website.ambarenergia-am.com.br/wp-content/uploads/2022/07/Anexo-III-Padr%C3%B5es-Orientativos-Diagramas-Unifilares-Minigera%C3%A7%C3%A3o.pdf",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.demei.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.eflul.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.eletrocar.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.hidropan.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    },
+    {
+      "url": "https://www.muxenergia.com.br/",
+      "resultado": "ProxyError · 403 Forbidden",
+      "data_verificacao": "2026-12-19"
+    }
+  ]
+}

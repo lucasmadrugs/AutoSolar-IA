@@ -79,6 +79,7 @@ def test_zero_degree_string_plan_matches_cad():
             min_ambient_temp_c=temperature,
         ))
         strings = _compute_strings(Project(module_count=108, sizing_details=sizing.model_dump()))
+        assert all(f"{sizing.dc_cable_section_mm2:g}mm²" in s.dc_cable_spec for s in strings)
         assert len(strings) == expected_strings
         assert max(s.modules_in_series for s in strings) == largest
         assert sum(s.modules_in_series for s in strings) == 108

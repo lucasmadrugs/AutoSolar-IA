@@ -112,6 +112,8 @@ class QuickSizingResponse(BaseModel):
     dc_cable_section_mm2: float
     dc_cable_specification: str
     dps_specification: str
+    dps_ac_voltage: str = ""
+    dps_dc_voltage: str = ""
 
     # Indicadores Financeiros (Lei 14.300)
     tariff_brl_kwh: float

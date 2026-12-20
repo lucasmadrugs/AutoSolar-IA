@@ -1,4 +1,49 @@
 {
+  "auditoria_bt_atual": {
+    "escopo": "Microgeração fotovoltaica BT com medição direta, sem SCRPI ou armazenamento",
+    "concessionarias": [
+      "neoenergia-celpe",
+      "neoenergia-coelba"
+    ],
+    "origem_documento": "supabase",
+    "data_verificacao": "2026-12-18",
+    "norma_base": "DIS-NOR-031",
+    "revisao": "02",
+    "sha256_fonte": "2c6a55ee6737ec1ef2b43d45a28beafa75719e7614402584e430a55b35ab218c",
+    "inspecao_visual_png_300_dpi": [
+      20,
+      27,
+      32,
+      33,
+      34,
+      35,
+      37,
+      38,
+      39,
+      40,
+      41
+    ],
+    "paginas_anexo_modelo": [
+      27
+    ],
+    "resultado": "Apenas placa da figura 1. Figuras 3 a 6 excluídas por tratarem de controle de exportação.",
+    "tipo_evidencia": "conforme_texto_norma",
+    "placa": {
+      "dimensoes_cm": [
+        25,
+        18
+      ],
+      "referencia": "Figura 1",
+      "linhas": [
+        "CUIDADO",
+        "RISCO DE CHOQUE",
+        "ELÉTRICO",
+        "GERAÇÃO PRÓPRIA"
+      ]
+    },
+    "vigencia_externa_confirmada": false
+  },
+  "aviso": "As demais seções são o levantamento histórico de 17/12/2026. Para as concessionárias e o recorte acima, prevalecem as fichas em specs/unifilar e os relatórios em lotes.",
   "versao_schema": "1.0",
   "pattern_id": "neoenergia_disnor031",
   "grupo_economico": "Grupo Neoenergia",

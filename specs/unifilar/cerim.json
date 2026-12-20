@@ -1,0 +1,183 @@
+{
+  "concessionaria_slug": "cerim",
+  "nome_oficial": "CERIM — Cooperativa de Eletrificação e Desenvolvimento da Região de Itu-Mairinque (SP)",
+  "grupo": "Cooperativas Permissionárias",
+  "norma_base": "NTC-D-09",
+  "revisao": "03/2024",
+  "data_publicacao": null,
+  "url_oficial": "https://www.cerim.com.br/uploads/NTC_D_09-Requisitos_de_Conexao_para_Conexao_de_Mini_e_Micro_Geradores_no_Sistema_de_Distribuicao_de_Energia_Eletrica-CERIM.pdf",
+  "url_cadastro_revalidada": false,
+  "origem_documento": "supabase",
+  "data_verificacao": "2026-12-19",
+  "sha256_fonte": "48c82766215cab6c3f57b02f53e65e61a72ac2e10f19203e8a626af7fc44a075",
+  "paginas_anexo_modelo": [
+    50
+  ],
+  "paginas_requisitos": [
+    2,
+    29,
+    39,
+    40,
+    46,
+    49,
+    52,
+    53,
+    60,
+    62,
+    64,
+    65
+  ],
+  "alcance_anexo": "Figura 1, p. 50. Inversor em BT e proteção integrada. Placa da figura 7.",
+  "tipo_evidencia": "conforme_texto_norma",
+  "revisao_visual_humana": false,
+  "vigencia_externa_confirmada": false,
+  "referencia_prancha": "NTC-D-09   /   03/2024   /   Figura 1, p. 50",
+  "padrao_entrada": {
+    "confirmado": false,
+    "pendencia": "Obter padrão BT da CERIM. A NTC-D-03 é de tensão primária."
+  },
+  "prancha": {
+    "formato": "A3",
+    "orientacao": "paisagem",
+    "margens_mm": [
+      8,
+      8,
+      8,
+      8
+    ],
+    "escala_automatica": false,
+    "versao_dxf": "AC1024"
+  },
+  "carimbo": {
+    "id": "AUTOSOLAR_BT",
+    "origem": "AutoSolar",
+    "posicao_mm": [
+      8,
+      8,
+      404,
+      38
+    ],
+    "campos_obrigatorios": null,
+    "assinatura_digital": null,
+    "campos": [
+      "cliente",
+      "UC",
+      "local",
+      "documento",
+      "empresa",
+      "RT",
+      "registro",
+      "ART/TRT",
+      "projeto",
+      "data",
+      "prancha",
+      "escala"
+    ]
+  },
+  "topologia": {
+    "fluxo": "rede_para_geracao",
+    "orientacao": "vertical",
+    "variantes": [
+      "Bifásico",
+      "Trifásico"
+    ],
+    "ordem_entrada": [
+      "medidor bidirecional",
+      "disjuntor geral",
+      "DPS em derivação",
+      "barramento de cargas e geração"
+    ],
+    "seccionadora_visivel": false,
+    "rele_protecoes": "Item 9.2.1, tabela 5, p. 52. Verificar anti-ilhamento com RT.",
+    "dps": {
+      "fonte": "sizing_details.dps_specification"
+    },
+    "medicao": "direta bidirecional",
+    "tc_tp": false,
+    "aterramento_bep": "PE",
+    "placa_gd": {
+      "dimensoes_cm": [
+        25,
+        18
+      ],
+      "referencia": "Figura 7, p. 64",
+      "instalacao": "PVC mínimo 1 mm. Rebitar na tampa e observar locais adicionais da p. 65.",
+      "linhas": [
+        "CUIDADO",
+        "RISCO DE CHOQUE",
+        "ELÉTRICO",
+        "GERAÇÃO PRÓPRIA"
+      ]
+    },
+    "rede_fn_ff": "127/220",
+    "chave_manual": false,
+    "identificacao_geral": "DG"
+  },
+  "quadros": {
+    "ordem": [
+      "circuito FV",
+      "arranjo CC",
+      "verificações"
+    ],
+    "colunas": [
+      "string",
+      "MPPT",
+      "módulos",
+      "Vmpp",
+      "Voc",
+      "Imp"
+    ],
+    "diagrama_blocos": false,
+    "croqui": false
+  },
+  "notas_literais": [
+    "CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA"
+  ],
+  "notas": [
+    "CERIM / Confirmar edição vigente e padrão de entrada antes do uso.",
+    "Medição bidirecional e proteção geral coordenada com a geração.",
+    "Conferir funções da tabela 5 e temporizações da tabela 6.",
+    "Cessar fornecimento em até 2 s após perda da rede. Validar o inversor.",
+    "Caixa com DSV prevista para gerador sem inversor.",
+    "Placa na tampa com rebites e nos locais adicionais da p. 65."
+  ],
+  "layers": [
+    "0-BORDA",
+    "1-CARIMBO",
+    "2-CABOS-CC",
+    "3-CABOS-CA",
+    "4-EQUIPAMENTOS",
+    "5-PROTECOES",
+    "6-TEXTOS"
+  ],
+  "cores_aci": [
+    7,
+    7,
+    1,
+    5,
+    4,
+    30,
+    7
+  ],
+  "espessuras_mm": [
+    0.5,
+    0.35,
+    0.35,
+    0.35,
+    0.4,
+    0.35,
+    0.18
+  ],
+  "fontes": [
+    "LiberationSans-Regular.ttf"
+  ],
+  "pendencia_normativa": "Obter padrão BT da CERIM. A NTC-D-03 é de tensão primária.",
+  "url_portal": "https://www.cerim.com.br/inf_tecnicas",
+  "somente_estudo": true,
+  "inicio_vigencia": "09/12/2024",
+  "referencia_mt": {
+    "sha256": "0862763be46274dc82fe69547941b3dde5e8252f04f8ce2832593182ac934e33",
+    "revisao": "02/2023",
+    "norma": "NTC-D-03"
+  }
+}

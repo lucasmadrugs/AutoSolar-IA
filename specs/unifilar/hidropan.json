@@ -1,0 +1,174 @@
+{
+  "concessionaria_slug": "hidropan",
+  "nome_oficial": "Hidropan — Hidroelétrica Panambi S.A. (RS)",
+  "grupo": "Concessionárias Regionais ANEEL",
+  "norma_base": "Hidropan · Conexão de micro e minigeração",
+  "revisao": "00",
+  "data_publicacao": "janeiro/2013",
+  "url_oficial": "https://www.hidropan.com.br/wp-content/uploads/2020/03/NormaMicroMiniGeracaoHid2013.pdf",
+  "url_cadastro_revalidada": false,
+  "origem_documento": "supabase",
+  "data_verificacao": "2026-12-19",
+  "sha256_fonte": "2b200ac0680177581e543984ef85d84b9679db63bc3967eb94edf0f8795e17c7",
+  "paginas_anexo_modelo": [
+    24,
+    25
+  ],
+  "paginas_requisitos": [
+    12,
+    13,
+    26,
+    27,
+    28
+  ],
+  "alcance_anexo": "Anexos IV e V em BT. Estudo do ramo fotovoltaico do IV, até 15 kW e 40 A por fase.",
+  "tipo_evidencia": "conforme_texto_norma",
+  "revisao_visual_humana": false,
+  "vigencia_externa_confirmada": false,
+  "referencia_prancha": "Hidropan · Conexão de micro e minigeração   /   00   /   PDF p. 24",
+  "padrao_entrada": {
+    "confirmado": false,
+    "pendencia": "Confirmar edição atual de GD, NIC/RIC e exigência do DSV. O RIC disponível é de 2014.",
+    "sha256": "003206db787d431264892767c51859546b91a655b3807fba909f61752577c61a",
+    "pagina": 80,
+    "tabela": 11
+  },
+  "prancha": {
+    "formato": "A3",
+    "orientacao": "paisagem",
+    "margens_mm": [
+      8,
+      8,
+      8,
+      8
+    ],
+    "escala_automatica": false,
+    "versao_dxf": "AC1024"
+  },
+  "carimbo": {
+    "id": "AUTOSOLAR_BT",
+    "origem": "AutoSolar",
+    "posicao_mm": [
+      8,
+      8,
+      404,
+      38
+    ],
+    "campos_obrigatorios": null,
+    "assinatura_digital": null,
+    "campos": [
+      "cliente",
+      "UC",
+      "local",
+      "documento",
+      "empresa",
+      "RT",
+      "registro",
+      "ART/TRT",
+      "projeto",
+      "data",
+      "prancha",
+      "escala"
+    ]
+  },
+  "topologia": {
+    "fluxo": "rede_para_geracao",
+    "orientacao": "horizontal",
+    "variantes": [
+      "Monofásico",
+      "Trifásico"
+    ],
+    "ordem_entrada": [
+      "medidor",
+      "disjuntor geral",
+      "DSV",
+      "QDP",
+      "QDG"
+    ],
+    "seccionadora_visivel": true,
+    "rele_protecoes": null,
+    "dps": {
+      "fonte": "sizing_details.dps_specification"
+    },
+    "medicao": "direta bidirecional",
+    "tc_tp": false,
+    "aterramento_bep": "PE",
+    "placa_gd": {
+      "dimensoes_cm": [
+        25,
+        18
+      ],
+      "referencia": "Anexo VIII, p. 28",
+      "instalacao": "Junto à caixa de entrada e distribuição (§4.1.9.11).",
+      "linhas": [
+        "CUIDADO",
+        "RISCO DE CHOQUE",
+        "ELÉTRICO",
+        "GERAÇÃO PRÓPRIA"
+      ]
+    },
+    "rede_fn_ff": "220/380",
+    "chave_manual": false
+  },
+  "quadros": {
+    "ordem": [
+      "circuito FV",
+      "arranjo CC",
+      "verificações"
+    ],
+    "colunas": [
+      "string",
+      "MPPT",
+      "módulos",
+      "Vmpp",
+      "Voc",
+      "Imp"
+    ],
+    "diagrama_blocos": false,
+    "croqui": false
+  },
+  "notas_literais": [
+    "CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA"
+  ],
+  "notas": [
+    "Edição de 2013. Confirmar vigência e padrão da entrada.",
+    "Anexo IV, somente a alternativa FV com inversor e proteções integradas.",
+    "DSV na caixa após o DJ geral, com bloqueio por cadeado CR30.",
+    "Conferir capacidade de interrupção do DSV com o DJ geral.",
+    "Validar carga instalada e demanda da UC. RIC, tabela 11.",
+    "Anexo VIII junto à caixa de entrada e distribuição."
+  ],
+  "layers": [
+    "0-BORDA",
+    "1-CARIMBO",
+    "2-CABOS-CC",
+    "3-CABOS-CA",
+    "4-EQUIPAMENTOS",
+    "5-PROTECOES",
+    "6-TEXTOS"
+  ],
+  "cores_aci": [
+    7,
+    7,
+    1,
+    5,
+    4,
+    30,
+    7
+  ],
+  "espessuras_mm": [
+    0.5,
+    0.35,
+    0.35,
+    0.35,
+    0.4,
+    0.35,
+    0.18
+  ],
+  "fontes": [
+    "LiberationSans-Regular.ttf"
+  ],
+  "pendencia_normativa": "Confirmar edição atual de GD, NIC/RIC e exigência do DSV. O RIC disponível é de 2014.",
+  "url_portal": "https://www.hidropan.com.br/resolucao-aneel-1000-2021/",
+  "somente_estudo": true
+}

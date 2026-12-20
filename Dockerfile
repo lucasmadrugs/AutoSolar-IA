@@ -54,6 +54,7 @@ RUN pip install --no-cache-dir --upgrade pip \
 
 # Copia código e biblioteca INMETRO do Backend
 COPY backend/ /app/backend/
+COPY specs/unifilar/ /app/specs/unifilar/
 
 # Copia build pronto do Frontend Next.js
 COPY --from=frontend-builder /app/frontend/package.json /app/frontend/package.json

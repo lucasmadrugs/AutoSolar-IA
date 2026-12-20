@@ -65,10 +65,10 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
             detail_enel = client.get("/api/v1/concessionarias/Enel SP")
             assert detail_enel.status_code == 200
             enel_body = detail_enel.json()
-            assert enel_body["requires_visible_ac_disconnect"] is True
+            assert enel_body["requires_visible_ac_disconnect"] is False
             assert len(enel_body["diagram_models"]) == 3
             assert {m["diagram_type"] for m in enel_body["diagram_models"]} == {"simplified", "complete", "multifilar"}
-            assert any(r["code"] == "seccionamento_visivel_dsv" for r in enel_body["delivery_requirements"])
+            assert not any(r["code"] == "seccionamento_visivel_dsv" for r in enel_body["delivery_requirements"])
 
             # 2. Biblioteca de Modelos de Diagramas (Unifilar & Multifilar + Normas ABNT)
             lib_res = client.get("/api/v1/concessionarias/diagram-library/all")
@@ -173,15 +173,15 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
             assert proto_item["manual_checked"] is True
             assert proto_item["completed"] is True
 
-            # 6. Troca concessionária do projeto para Enel SP e confirma checklist atualizado (inclui DSV/LOTO)
+            # 6. Troca concessionária do projeto para Enel SP e confirma checklist atualizado (forma 1, com inversor, sem DSV obrigatório)
             patch_res = client.patch(f"/api/v1/projects/{pid}", json={"utility_company": "Enel SP"})
             assert patch_res.status_code == 200
             assert patch_res.json()["utility_company"] == "Enel SP"
 
             chk_enel = client.get(f"/api/v1/projects/{pid}/delivery-checklist").json()
             assert chk_enel["utility_key"] == "Enel SP"
-            assert chk_enel["requires_visible_ac_disconnect"] is True
-            assert any(i["code"] == "seccionamento_visivel_dsv" for i in chk_enel["items"])
+            assert chk_enel["requires_visible_ac_disconnect"] is False
+            assert not any(i["code"] == "seccionamento_visivel_dsv" for i in chk_enel["items"])
 
             # 7. Regressão: salvar Homologação NÃO pode apagar marcações manuais nem protocolo do Checklist Lateral
             save_hom = client.put(

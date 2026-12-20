@@ -143,10 +143,10 @@ def test_cad_unifilar_modes_layers_utilities_and_dxf_validity(tmp_path: Path):
             assert "STRING BOX CC" in joined_texts
             assert "MALHA DE ATERRAMENTO PE" in joined_texts
 
-            # 2. Modo Simplificado — Enel (verifica seccionadora visível CA)
+            # 2. Modo Simplificado — Enel (opção explícita de seccionadora visível CA)
             dxf_enel = client.post(
                 f"/api/v1/projects/{pid}/cad/unifilar/dxf",
-                json={"mode": "simplified", "sheet_format": "A3", "utility_override": "Enel"},
+                json={"mode": "simplified", "sheet_format": "A3", "utility_override": "Enel", "force_visible_ac_disconnect": True},
             )
             assert dxf_enel.status_code == 200
             doc_enel = ezdxf.read(io.StringIO(dxf_enel.content.decode("utf-8")))
@@ -154,7 +154,7 @@ def test_cad_unifilar_modes_layers_utilities_and_dxf_validity(tmp_path: Path):
             assert "ENEL" in enel_texts.upper()
             assert "SECC. VISÍVEL CA" in enel_texts
 
-            # 3. Modo Completo — Cemig (verifica ND-5.30 + DPG)
+            # 3. Cemig — a referência cadastrada não valida o modelo universal.
             dxf_cemig = client.post(
                 f"/api/v1/projects/{pid}/cad/unifilar/dxf",
                 json={"mode": "complete", "sheet_format": "A4", "utility_override": "Cemig"},
@@ -162,7 +162,11 @@ def test_cad_unifilar_modes_layers_utilities_and_dxf_validity(tmp_path: Path):
             assert dxf_cemig.status_code == 200
             doc_cemig = ezdxf.read(io.StringIO(dxf_cemig.content.decode("utf-8")))
             cemig_texts = "\n".join(e.dxf.text for e in doc_cemig.modelspace().query("TEXT"))
-            assert "NORMA: ND-5.30  |  PROJETO:" in cemig_texts
+            assert dxf_cemig.headers["X-Cad-Utility-Slug"] == "cemig-d"
+            assert dxf_cemig.headers["X-Cad-Evidence"] == "pendente_documento"
+            assert doc_cemig.ezdxf_metadata()["tipo_evidencia"] == "pendente_documento"
+            assert "REFERÊNCIA CADASTRADA: ND-5.30  |  PROJETO:" in cemig_texts
+            assert "NOTAS NÃO VALIDADAS" in cemig_texts
             assert "DPG" in cemig_texts
     finally:
         app.dependency_overrides.clear()

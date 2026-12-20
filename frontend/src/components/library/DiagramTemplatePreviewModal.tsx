@@ -228,7 +228,7 @@ export function DiagramTemplatePreviewModal({
           <div className="flex flex-wrap items-center gap-2">
             {/* Seletor A3 / A4 */}
             <div className="inline-flex rounded-lg border border-[#CBD5E1] bg-white p-0.5 text-xs font-semibold">
-              {(["A3", "A4"] as SheetFormat[]).map((fmt) => (
+              {(["A1", "A3", "A4"] as SheetFormat[]).map((fmt) => (
                 <button
                   key={fmt}
                   type="button"
