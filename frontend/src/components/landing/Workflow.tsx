@@ -2,6 +2,7 @@ import { Check, FolderOpen, X } from "lucide-react";
 
 import { DataRows, Dossier, Invoice, Projection } from "./Examples";
 import { Diagram } from "./Diagram";
+import { StartButton } from "./Hero";
 import s from "./landing.module.css";
 
 const comparison = [
@@ -12,7 +13,7 @@ const comparison = [
   ["Buscar em conversas quem já assinou ou pagou.", "Ver o andamento de cada cliente no CRM, do contato à instalação."],
 ];
 
-export function Comparison() {
+export function Comparison({ hasSession }: { hasSession: boolean }) {
   return (
     <section id="solucao" className={`${s.container} ${s.section}`}>
       <h2>O projetista externo sai da conta da prancha.</h2>
@@ -20,17 +21,20 @@ export function Comparison() {
         O unifilar nasce dos dados do projeto, já com o carimbo da distribuidora. A revisão e a assinatura continuam com o responsável técnico.
       </p>
       <div className={s.comparison}>
-        {["Hoje, na planilha e no CAD", "No AutoSolar IA"].map((heading, col) => {
-          const Icon = col === 0 ? X : Check;
-          return (
-            <div key={heading}>
-              <h3>{heading}</h3>
-              <ul>
-                {comparison.map(row => <li key={row[col]}><Icon aria-hidden />{row[col]}</li>)}
-              </ul>
-            </div>
-          );
-        })}
+        <h3>Hoje, na planilha e no CAD</h3>
+        <h3>No AutoSolar IA</h3>
+        <ol>
+          {comparison.map(([today, here]) => (
+            <li key={today}>
+              <span><X aria-hidden />{today}</span>
+              <span><Check aria-hidden />{here}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className={s.sectionCta}>
+        <StartButton hasSession={hasSession} />
+        <p>Primeiro projeto grátis, com revisão em cada etapa.</p>
       </div>
     </section>
   );
@@ -82,7 +86,7 @@ const products = [
   },
 ];
 
-export function Deliverables() {
+export function Deliverables({ hasSession }: { hasSession: boolean }) {
   return (
     <section id="entregaveis" className={`${s.subtle} ${s.section}`}>
       <div className={s.container}>
@@ -96,6 +100,10 @@ export function Deliverables() {
               <div className={s.visual}>{visual}</div>
             </article>
           ))}
+        </div>
+        <div className={s.sectionCta}>
+          <StartButton hasSession={hasSession} />
+          <p>Da fatura ao dossiê no mesmo projeto.</p>
         </div>
       </div>
     </section>

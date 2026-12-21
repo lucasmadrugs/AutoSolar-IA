@@ -53,13 +53,14 @@ export function UtilitySearch() {
 
   return (
     <search aria-label="Cobertura por concessionária">
+      <span className={s.searchLabel} id="busca-concessionaria-rotulo">Buscar concessionária</span>
       <div className={s.filters}>
         <label>
           <Search aria-hidden />
           <input
             ref={input}
             type="search"
-            aria-label="Buscar concessionária"
+            aria-labelledby="busca-concessionaria-rotulo"
             placeholder="Buscar concessionária"
             value={query}
             onChange={e => setQuery(e.target.value)}

@@ -24,15 +24,15 @@ export function Hero({ hasSession, totalConcessionarias }: { hasSession: boolean
             <p className={s.lead}>
               A IA lê a fatura. O cálculo elétrico é determinístico, em Python. Você revisa a proposta, a ART, o memorial e o unifilar .DXF antes de protocolar.
             </p>
-            {!hasSession && landingConfig.ofertaInicial && (
-              <strong className={s.offer}>{landingConfig.ofertaInicial}</strong>
-            )}
             <div className={s.actions}>
               <StartButton hasSession={hasSession} />
               <DemoButton className={`${s.action} ${s.secondary}`}>
                 Ver projeto de exemplo
               </DemoButton>
             </div>
+            {!hasSession && landingConfig.ofertaInicial && (
+              <p className={s.offerNote}>{landingConfig.ofertaInicial} Confira cada cálculo antes de assinar.</p>
+            )}
             <ul className={s.proof}>
               <li>Unifilar .DXF editável</li>
               <li>Lei 14.300<span> e REN 1.000</span></li>

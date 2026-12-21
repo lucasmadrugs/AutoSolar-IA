@@ -7,15 +7,19 @@ import { UtilitySearch } from "./UtilitySearch";
 import { StartButton } from "./Hero";
 import s from "./landing.module.css";
 
-export function Coverage() {
+export function Coverage({ hasSession }: { hasSession: boolean }) {
   return (
     <section id="concessionarias" className={`${s.dark} ${s.section}`}>
       <div className={s.container}>
         <div className={s.coverage}>
           <div>
             <h2><span>{distribuidoras.length}</span> concessionárias, com a norma e a revisão.</h2>
-            <p>Busque a sua por nome ou UF e veja a referência técnica antes de protocolar. A análise e a aprovação continuam sendo da distribuidora.</p>
+            <p>Busque a sua por nome ou UF e veja a referência técnica antes de protocolar. O catálogo mapeia as normas; a validação do dossiê avança distribuidora a distribuidora, começando por São Paulo. A análise e a aprovação continuam sendo da distribuidora.</p>
             <UtilitySearch />
+            <div className={s.searchNext}>
+              <StartButton hasSession={hasSession} />
+              <p>Achou a sua? Comece o primeiro projeto grátis já com a norma dela.</p>
+            </div>
           </div>
           <div className={s.governance}>
             <h3>Seus arquivos, só da sua integradora</h3>
