@@ -4,9 +4,55 @@ from ..blocks.microgeracao import (
 )
 
 
+def _string_row(d, project, string, y):
+    """Detalhe por MPPT no quadro de strings. Um INSERT por módulo ligado em série."""
+    n = string.modules_in_series
+    name = "ENERGISA_MODULO_FV"
+    if name not in d.doc.blocks:
+        block = d.doc.blocks.new(name)
+        block.add_lwpolyline([(-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)],close=True)
+        block.add_line((-.5,-.5),(.5,.5))
+    label(d,244,y,88,
+          f"S{string.string_index}  MPPT {string.mppt_index}  /  {n} em série  /  {n*project.module_power_wp} Wp"
+          f"  /  Vmpp {string.estimated_vmpp_v:g} V  /  Voc {string.estimated_voc_v:g} V  /  Imp {string.estimated_imp_a:g} A",2.3)
+    pitch = min(7,62/n)
+    width = .74*pitch
+    d.text("+",336,y,2.5,layer=CC)
+    for index in range(n):
+        x = 339+index*pitch
+        d.line(x,y,x+(pitch-width)/2,y,CC)
+        d.msp.add_blockref(name,d.pt(x+pitch/2,y),dxfattribs={"layer":EQUIP,"xscale":width*d.s,"yscale":4*d.s})
+        d.line(x+(pitch+width)/2,y,x+pitch,y,CC)
+    d.text("−",342+n*pitch,y,2.5,layer=CC)
+
+
+def _details(d, project, spec):
+    bom = ((project.sizing_details or {}).get("bom") or {}).get("values",{})
+    if bom:
+        d.zone("protecao_detalhes","Especificação de DPS",group="quadros")
+        for side,y,voltage in (("ac",106,"uc"),("dc",101,"ucpv")):
+            text = "DPS "+("CA" if side=="ac" else "CC")+"  /  "+str(bom[side+"_class"])
+            text += f"  /  {bom[voltage]:g} V"
+            for key,title in (("_in_ka","In"),("_max","Imax")):
+                if bom.get(side+key):
+                    text+=f"  /  {title} {bom[side+key]:g} kA"
+            label(d,153,y,80,text,2.1)
+    forms=spec.get("official_forms") or {}
+    rows=forms.get("loads")
+    if rows and all(all(isinstance(row.get(key),(int,float)) for key in ("quantity","watts","factor")) for row in rows):
+        d.zone("cargas","Cargas da UC")
+        installed=sum(r["quantity"]*r["watts"] for r in rows)/1000
+        demand=sum(r["quantity"]*r["watts"]*r["factor"] for r in rows)/1000
+        label(d,114,204,52,f"Carga {installed:g} kW / Demanda {demand:g} kW",2.05)
+        if forms.get("service") in ("AÉREO","SUBTERRÂNEO"):
+            label(d,114,197,52,"Ramal "+forms["service"],2)
+    d.zone()
+
+
 def render(*, drawer, spec, project, title_block, strings, entry):
     d, s = drawer, project.sizing_details
-    panel(d, spec, project, title_block, strings, entry)
+    protection = (s.get("bom") or {}).get("values", {})
+    panel(d, spec, project, title_block, strings, entry, string_row=_string_row)
     d.zone("titulo_modelo", group="prancha")
     label(d, 15, 258, 210, "01    NDU 013.01   /   BT SEM TRANSFORMADOR DE ACOPLAMENTO", 3)
     # Entrada, ramal de saída e quadro de cargas conforme a ordem do desenho da p. 72.
@@ -47,16 +93,28 @@ def render(*, drawer, spec, project, title_block, strings, entry):
     d.zone("saida_fv", "Saída FV")
     d.line(121, 242, 127, 242, CA)
     d.draw_breaker_symbol(135, 242, "SAÍDA FV")
-    d.line(143, 242, 191, 242, CA)
+    after = spec.get("ac_spd_side") == "inversor"
+    dj, spd = (181, 194) if after else (199, 178)
+    d.line(143, 242, dj-8, 242, CA)
     d.zone("protecao_ca", "Proteção CA")
     d.rect(170, 200, 48, 53, FRAME, "DASHED")
     d.text("PROTEÇÃO CA", 194, 257, 2.35)
-    earthing(d, 178, 242, CA, s["dps_ac_voltage"])
+    earthing(d, spd, 242, CA, s["dps_ac_voltage"])
+    label(d, 173, 203, 41, "DPS CA • lado " + ("inversor" if after else "rede"), 1.95)
     d.zone("disjuntor_fv", "Disjuntor FV")
-    d.draw_breaker_symbol(199, 242, f"DJ FV {project.breaker_rating_a} A")
+    breaker_name = "DDR" if protection.get("dr") == "DDR" else "DJ FV"
+    d.draw_breaker_symbol(dj, 242, f"{breaker_name} {project.breaker_rating_a} A")
     d.zone()
-    d.line(207, 242, 225, 242, CA)
-    d.wire(225, 242, 225, 181, CA, "dr_idr_ddr", "ramal_fv")
+    d.line(dj+8, 242, 225, 242, CA)
+    if protection.get("dr") == "IDR":
+        d.zone("dr_idr_ddr", "IDR", locked=True)
+        d.line(225, 242, 225, 223, CA)
+        d.rect(220, 209, 10, 14, PROTECTION)
+        d.text("IDR", 225, 216, 2.05)
+        d.line(225, 209, 225, 181, CA)
+        d.zone()
+    else:
+        d.wire(225, 242, 225, 181, CA, "dr_idr_ddr", "ramal_fv")
     d.wire(225, 181, 24, 181, CA, "rele_protecao", "antes_da_seccionadora", at=0.7)
     d.zone("cabo_ca", "Cabeamento CA")
     d.draw_conductor_ticks(120, 181, {"Monofásico": 1, "Bifásico": 2, "Trifásico": 3}[project.connection_type])
@@ -85,24 +143,29 @@ def render(*, drawer, spec, project, title_block, strings, entry):
     d.text("INTERRUPÇÃO   /   ANTI-ILHAMENTO", 50.5, 117.5, 2.1)
     d.text("Sub e sobretensão / frequência / sincronismo", 50.5, 111, 1.95)
     d.zone("string_box_cc", "String Box CC")
-    d.line(70, 141, 94.5, 141, CC)
+    d.line(70, 141, 91, 141, CC)
     d.rect(89, 102, 61, 59, FRAME, "DASHED")
     d.text("PROTEÇÃO CC", 117, 167, 2.6)
-    d.draw_disconnect_switch(102, 141, "SECC. CC")
-    d.line(109.5, 141, 183, 141, CC)
-    earthing(d, 111, 141, CC, s["dps_dc_voltage"])
+    if protection.get("dc_breaker"):
+        d.draw_breaker_symbol(99, 141, f"DJ CC {protection['dc_breaker']:g} A")
+    else:
+        d.line(91, 141, 107, 141, CC)
+    d.line(107, 141, 111.5, 141, CC)
+    d.draw_disconnect_switch(119, 141, "SECC. CC")
+    d.line(126.5, 141, 183, 141, CC)
+    earthing(d, 129, 141, CC, s["dps_dc_voltage"], left_width=31)
     d.draw_conductor_ticks(159, 141, 2, CC)
     label(d, 152, 148, 29, f"CC {project.dc_cable_section_mm2:g} mm²", 2.3)
     d.zone("gerador_fv", "Gerador FV")
     d.draw_pv_symbol(194, 141)
     label(d, 171, 170, 59, "GERADOR FOTOVOLTAICO", 2.5)
     label(d, 171, 163, 58, f"{project.module_count} × {project.module_power_wp} Wp", 2.4)
-    label(d, 171, 157, 58, s["module_model"], 2.25)
+    label(d, 171, 159, 58, s["module_model"], 2.25)
     d.line(194, 132, 194, 118, CA, "DASHED")
     d.draw_earth_symbol(194, 113)
     d.text("PE", 204, 114, 2.3)
     d.zone()
-    d.zone()
+    _details(d, project, spec)
     d.line(8, 98, 238, 98, FRAME)
     d.zone("quadro_blocos", group="quadros")
     label(d, 15, 91, 142, "02    BLOCOS   /   NDU 013.09", 2.75)

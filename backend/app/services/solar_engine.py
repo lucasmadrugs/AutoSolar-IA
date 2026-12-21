@@ -578,7 +578,9 @@ def calculate_quick_sizing(
             inv_qty = max(1, math.ceil(module_count / mods_per_micro))
         else:
             inv_qty = 1
-        nominal_voltage_v = 380 if "380V" in unit_inv.phase else 220
+        # Preservar a tensão de placa selecionada antes de calcular corrente, cabos e proteção.
+        phase_label = "".join(unit_inv.phase.upper().split())
+        nominal_voltage_v = 127 if phase_label == "MONOFÁSICO127V" else (380 if "380V" in phase_label else 220)
     else:
         unit_inv, nominal_voltage_v, auto_qty = _select_inverter(
             system_power_kwp=system_power_kwp,
@@ -604,7 +606,10 @@ def calculate_quick_sizing(
 
     # Verificação de compatibilidade de fase/tensão
     phase_compatible = True
-    if is_three_phase and payload.connection_type != "Trifásico":
+    if nominal_voltage_v == 127 and payload.connection_type != "Monofásico":
+        phase_compatible = False
+        notes.append("Inversor 127 V fase-neutro. Confira a ligação da UC e redimensione o circuito.")
+    elif is_three_phase and payload.connection_type != "Trifásico":
         phase_compatible = False
         notes.append(
             f"Atenção: o inversor selecionado ({unit_inv.phase}) é trifásico, mas a unidade está cadastrada como {payload.connection_type}. "

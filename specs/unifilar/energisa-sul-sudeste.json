@@ -89,7 +89,9 @@
   "paginas_anexo_modelo": [
     72,
     73,
+    75,
     80,
+    81,
     83
   ],
   "paginas_requisitos": [
@@ -115,11 +117,16 @@
     "url_cadastro": "https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20001%20-%20Fornecimento%20de%20Energia%20El%C3%A9trica%20em%20Tens%C3%A3o%20Secund%C3%A1ria%20a%20Edifica%C3%A7%C3%B5es%20Individuais_0.pdf",
     "paginas_conferidas": [
       21,
+      43,
       50,
       51,
+      53,
+      54,
       73,
       74,
-      75
+      75,
+      130,
+      131
     ],
     "condicao": "A rede monofásica 254/127 V consta separadamente na Tabela 1. Não aplicar o cenário de 220/127 V a esse atendimento."
   },
@@ -138,7 +145,9 @@
   "topologia": {
     "fluxo": "rede_para_geracao",
     "orientacao": "horizontal",
+    "monofasico": "Tabela 5, p. 45. Apenas 127 V FN em 220/127 V até 8,8 kW. Conferir M1–M3 pela carga e proteção geral na NDU 001, pp. 73–74.",
     "variantes": [
+      "Monofásico",
       "Bifásico",
       "Trifásico"
     ],
@@ -185,5 +194,12 @@
     "Estudo conforme norma. Aguardando assinatura ICP-Brasil pelo RT."
   ],
   "pendencia_normativa": "A rede monofásica 254/127 V consta separadamente na Tabela 1. Não aplicar o cenário de 220/127 V a esse atendimento. Verificar datas divergentes de capa e histórico.",
-  "alcance_anexo": "Adaptação funcional de 013.01 sem transformador e 013.09. Carimbo próprio. Planta, carga e vista da entrada dependem de levantamento local."
+  "alcance_anexo": "Adaptação funcional de 013.01 sem transformador e 013.09. Carimbo próprio. Planta, carga e vista da entrada dependem de levantamento local.",
+  "complementos_estudo": {
+    "conferencia_local": "2026-12-21",
+    "trifilar": "013.04, p. 75. Opcional, 3F+N+PE, uma string por MPPT, sem transformação.",
+    "planta": "013.11, p. 81. Centroide medido e divisas do levantamento em SIRGAS 2000 / UTM Sul.",
+    "frontal": "013.13, p. 83 e NDU 001 des. 18. Poste auxiliar com entrada e saída aéreas.",
+    "condicao": "Somente para combinações de rede e entrada habilitadas. Revisão e assinatura pelo RT pendentes."
+  }
 }

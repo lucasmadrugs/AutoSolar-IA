@@ -38,13 +38,17 @@ def supply(d, x, y, sizing):
     d.text(f"REDE BT   /   {sizing['nominal_voltage_v']} V no inversor", x, y+6, 2.6)
 
 
-def earthing(d, x, y, layer, voltage):
-    d.draw_spd_symbol(x, y, y-28, f"DPS {'CA' if layer == CA else 'CC'}  {voltage}", layer)
+def earthing(d, x, y, layer, voltage, *, left_width=None):
+    caption = f"DPS {'CA' if layer == CA else 'CC'}  {voltage}"
+    d.draw_spd_symbol(x, y, y-28, caption if left_width is None else "", layer)
+    if left_width is not None:
+        label(d, x-6-left_width, y-10, left_width, caption, 1.75)
     d.draw_earth_symbol(x, y-33)
     d.text("PE", x+9, y-34, 2.1)
 
 
-def panel(d, spec, project, title, strings, entry, *, stamp=None):
+def panel(d, spec, project, title, strings, entry, *, stamp=None, string_row=None,
+          heading="DIAGRAMA UNIFILAR   /   MICROGERAÇÃO FOTOVOLTAICA"):
     s = project.sizing_details
     d.rect(8, 8, 404, 281, "0-BORDA")
     d.line(8, 266, 412, 266, FRAME)
@@ -52,7 +56,7 @@ def panel(d, spec, project, title, strings, entry, *, stamp=None):
     d.line(238, 46, 238, 289, FRAME)
     d.zone("cabecalho", "Cabeçalho", group="prancha")
     d.line(13, 270, 13, 285, FRAME, color_rgb=SOLAR)
-    label(d, 18, 281, 210, "DIAGRAMA UNIFILAR   /   MICROGERAÇÃO FOTOVOLTAICA", 4.1)
+    label(d, 18, 281, 210, heading, 4.1)
     label(d, 18, 272, 210, spec["nome_oficial"], 3)
     label(d, 244, 281, 162, title.system_power_label, 4.1)
     label(d, 244, 272, 162, title.norm_code, 2.7)
@@ -73,7 +77,7 @@ def panel(d, spec, project, title, strings, entry, *, stamp=None):
         from app.services.bom_documents import protection
 
         dc, ac, earth = protection(s["bom"]["values"])
-        rows.extend([("Proteção CC", dc), ("Proteção CA", ac), ("Aterramento", earth)])
+        rows.extend([("Proteção CC", dc), ("Proteção CA", ac), ("PE do circuito FV" if spec.get("sigla_ndu") else "Aterramento", earth)])
     spacing = 72 / (len(rows) - 1)
     for i, (key, value) in enumerate(rows):
         y = 248 - i * spacing
@@ -86,6 +90,9 @@ def panel(d, spec, project, title, strings, entry, *, stamp=None):
     d.zone("quadro_strings", group="quadros")
     label(d, 244, 161, 161, "02    ARRANJO CC   /   VALORES STC", 3.1)
     for i, string in enumerate(strings):
+        if string_row:
+            string_row(d, project, string, 151-7*i)
+            continue
         label(d, 244, 151-7*i, 161,
               f"S{string.string_index}    MPPT {string.mppt_index}    /    {string.modules_in_series} em série"
               f"    /    Vmpp {string.estimated_vmpp_v:g} V    /    Voc {string.estimated_voc_v:g} V"

@@ -89,7 +89,9 @@
   "paginas_anexo_modelo": [
     72,
     73,
+    75,
     80,
+    81,
     83
   ],
   "paginas_requisitos": [
@@ -117,13 +119,18 @@
     "url_cadastro": "https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20001%20-%20Fornecimento%20de%20Energia%20El%C3%A9trica%20em%20Tens%C3%A3o%20Secund%C3%A1ria%20a%20Edifica%C3%A7%C3%B5es%20Individuais_0.pdf",
     "paginas_conferidas": [
       21,
+      43,
       50,
       51,
+      53,
+      54,
       73,
       74,
       75,
       89,
-      90
+      90,
+      130,
+      131
     ],
     "condicao": "Rondônia tem rede trifásica de 220/127 V na Tabela 3. A Tabela 5 indica somente 120 e 240 V para a ERO. Confirmar a potência e a ligação de GD com a distribuidora.",
     "confirmacao_distribuidora_pendente": true,
@@ -193,5 +200,12 @@
     "Estudo conforme norma. Aguardando assinatura ICP-Brasil pelo RT."
   ],
   "pendencia_normativa": "Rondônia tem rede trifásica de 220/127 V na Tabela 3. A Tabela 5 indica somente 120 e 240 V para a ERO. Confirmar a potência e a ligação de GD com a distribuidora. Verificar datas divergentes de capa e histórico.",
-  "alcance_anexo": "Adaptação funcional de 013.01 sem transformador e 013.09. Carimbo próprio. Planta, carga e vista da entrada dependem de levantamento local."
+  "alcance_anexo": "Adaptação funcional de 013.01 sem transformador e 013.09. Carimbo próprio. Planta, carga e vista da entrada dependem de levantamento local.",
+  "complementos_estudo": {
+    "conferencia_local": "2026-12-21",
+    "trifilar": "013.04, p. 75. Opcional, 3F+N+PE, uma string por MPPT, sem transformação.",
+    "planta": "013.11, p. 81. Centroide medido e divisas do levantamento em SIRGAS 2000 / UTM Sul.",
+    "frontal": "013.13, p. 83 e NDU 001 des. 18. Poste auxiliar com entrada e saída aéreas.",
+    "condicao": "Somente para combinações de rede e entrada habilitadas. Revisão e assinatura pelo RT pendentes."
+  }
 }

@@ -1226,7 +1226,8 @@ def generate_unifilar_bundle(
     rule = get_concessionaria_rule(utility_key)
     canonical = get_concessionaria_rule(utility_key, preserve_legacy_key=False)
     slug = utility_key_to_slug(canonical.utility_key)
-    if "sheet_format" not in req.model_fields_set and req.mode == "complete" and canonical.default_sheet == "A1":
+    if ("sheet_format" not in req.model_fields_set and canonical.default_sheet == "A1"
+            and (req.mode == "complete" or (slug in BY_SLUG and req.mode == "multifilar"))):
         req = req.model_copy(update={"sheet_format": "A1"})
     module = BY_SLUG.get(slug)
     layout = select_layout(slug, req.mode, req.sheet_format, project.connection_type)
@@ -1265,9 +1266,11 @@ def generate_unifilar_bundle(
                       bess=config.get("bess") or v["battery"] == "Sim",
                       indirect_metering=config.get("indirect_metering") or v["entrance"] == "Medição indireta TC/TP",
                       coupling_transformer=config.get("coupling_transformer") or "Transformador" in v["entrance"])
+    tri_errors = (module.trifilar_errors(project, strings, visible_disconnect, config.get("ac_spd_side"))
+                  if module and req.mode == "multifilar" else [])
     studied_grid = (layout.spec or {}).get("topologia", {}).get("rede_fn_ff")
     if layout.render and (
-        not _supports_bt_sheet(project, req, strings, config)
+        tri_errors or not _supports_bt_sheet(project, req, strings, config)
         or (slug in FECOERGS_BT and (
             (project.connection_type == "Monofásico" and project.inverter_power_kw > 8)
             or any(config.get(k) for k in ("off_grid", "coupling_transformer", "multiple_units", "emuc"))
@@ -1283,7 +1286,7 @@ def generate_unifilar_bundle(
         ))
         or (not module and visible_disconnect != bool(layout.spec["topologia"]["seccionadora_visivel"]))
         or (module and module.scope_errors(project, module.BY_SLUG[slug], config)
-            and project.status != "modelo")
+            and (project.status != "modelo" or (slug == "energisa-sul-sudeste" and project.connection_type == "Monofásico")))
         or utility_key == "Equatorial"
         or (slug in EQUATORIAL_BT and (
             config.get("entrance_environment") == "rural"
@@ -1311,7 +1314,7 @@ def generate_unifilar_bundle(
     if req.mode == "simplified":
         mode_label = "Unifilar Simplificado"
     elif req.mode == "multifilar":
-        mode_label = "Multifilar Completo (NBR 5410 / NBR 16690)"
+        mode_label = ("Trifilar de estudo · NDU 013.04" if module and layout.render else "Multifilar Completo (NBR 5410 / NBR 16690)")
     else:
         mode_label = "Unifilar Completo (NBR 16690)"
 
@@ -1380,6 +1383,8 @@ def generate_unifilar_bundle(
                           and not (registry and registry.edits) else "estudo conforme norma")
         metadata["status_desenho"] = status_desenho
         metadata["assinatura"] = module.ICP
+        if req.mode == "multifilar":
+            metadata["referencia_trifilar"] = "NDU 013.04 v9.0 p. 75"
     entry = None
     if layout.render:
         entry = review_entry(project, slug, config)
@@ -1397,8 +1402,12 @@ def generate_unifilar_bundle(
         metadata["revisao"] = layout.spec["revisao"]
         render_spec = layout.spec
         if module:
-            render_spec = dict(render_spec, incluir_dsv=visible_disconnect, status_desenho=status_desenho,
-                               status_assinatura=module.ICP)
+            # Mesma posição no unifilar e no trifilar. Estudo só com unifilar segue 013.01.
+            side = config.get("ac_spd_side") if project.connection_type == "Trifásico" else None
+            metadata["lado_dps_ca"] = side or "rede"
+            render_spec = dict(render_spec, ac_spd_side=side or "rede",
+                               incluir_dsv=visible_disconnect, status_desenho=status_desenho,
+                               status_assinatura=module.ICP, official_forms=config.get("official_forms"))
         layout.render(drawer=drawer, spec=render_spec, project=project, title_block=title_block,
                       strings=strings, entry=entry)
     else:
@@ -1493,7 +1502,7 @@ def generate_unifilar_bundle(
         tipo_evidencia=layout.evidence,
         usa_base_universal=layout.render is None,
         status_desenho=status_desenho,
-        bloqueios_exportacao=cad_errors(project, module, slug, config, layout, entry, req.utility_override),
+        bloqueios_exportacao=tri_errors + cad_errors(project, module, slug, config, layout, entry, req.utility_override),
         pendencias_entrada=[*entry.errors, *entry.warnings] if entry else ([pending] if pending else []),
         utility_display_name=rule.display_name,
         utility_group=rule.group_name,

@@ -89,7 +89,9 @@
   "paginas_anexo_modelo": [
     72,
     73,
+    75,
     80,
+    81,
     83
   ],
   "paginas_requisitos": [
@@ -115,11 +117,16 @@
     "url_cadastro": "https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20001%20-%20Fornecimento%20de%20Energia%20El%C3%A9trica%20em%20Tens%C3%A3o%20Secund%C3%A1ria%20a%20Edifica%C3%A7%C3%B5es%20Individuais_0.pdf",
     "paginas_conferidas": [
       21,
+      43,
       50,
       51,
+      53,
+      54,
       78,
       79,
-      80
+      80,
+      130,
+      131
     ],
     "condicao": "A Tabela 1 também lista 230 V fase-neutro para a EPB. Confirmar o padrão local antes de utilizar equipamento de 220 V."
   },
@@ -185,5 +192,12 @@
     "Estudo conforme norma. Aguardando assinatura ICP-Brasil pelo RT."
   ],
   "pendencia_normativa": "A Tabela 1 também lista 230 V fase-neutro para a EPB. Confirmar o padrão local antes de utilizar equipamento de 220 V. Verificar datas divergentes de capa e histórico.",
-  "alcance_anexo": "Adaptação funcional de 013.01 sem transformador e 013.09. Carimbo próprio. Planta, carga e vista da entrada dependem de levantamento local."
+  "alcance_anexo": "Adaptação funcional de 013.01 sem transformador e 013.09. Carimbo próprio. Planta, carga e vista da entrada dependem de levantamento local.",
+  "complementos_estudo": {
+    "conferencia_local": "2026-12-21",
+    "trifilar": "013.04, p. 75. Opcional, 3F+N+PE, uma string por MPPT, sem transformação.",
+    "planta": "013.11, p. 81. Centroide medido e divisas do levantamento em SIRGAS 2000 / UTM Sul.",
+    "frontal": "013.13, p. 83 e NDU 001 des. 18. Poste auxiliar com entrada e saída aéreas.",
+    "condicao": "Somente para combinações de rede e entrada habilitadas. Revisão e assinatura pelo RT pendentes."
+  }
 }

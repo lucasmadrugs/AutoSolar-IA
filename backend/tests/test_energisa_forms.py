@@ -1,0 +1,272 @@
+import shutil
+from hashlib import sha256
+from io import BytesIO
+from types import SimpleNamespace
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+import pytest
+from app.schemas.homologation import HomologationConfigInput
+from app.services.utility_modules.energisa_anexos import (
+    MANIFEST,
+    compensation,
+    printing,
+    template,
+    workbook,
+)
+from app.services.utility_modules.energisa_anexos.mapping import map_inputs
+from fastapi import HTTPException
+from pypdf import PdfReader
+
+
+def fixture(large=False, n=1):
+    project = SimpleNamespace(
+        client_name="Solar Teste",
+        client_document="52998224725",
+        connection_type="Trifásico" if large else "Bifásico",
+        module_count=24 if large else 8,
+        module_power_wp=555,
+        system_power_kwp=13.32 if large else 4.44,
+        inverter_model="SG12KTL-M" if large else "SG4K-D",
+        inverter_power_kw=12 if large else 4,
+        breaker_rating_a=40 if large else 25,
+        sizing_details={
+            "module_model": "CS6W-555MS",
+            "inverter_quantity": 1,
+            "nominal_voltage_v": 220,
+            "inverter_type": "string",
+            "bom": {"values": {"rods": 2, "ac_in_ka": 20, "dc_in_ka": 20, "dc_breaker": 20}},
+        },
+    )
+    cfg = HomologationConfigInput(
+        uc_number="124539",
+        grid_voltage="127/220",
+        entrance_breaker_a=63,
+        entrance_environment="urbano_sem_pda",
+        generation_installed=False,
+        remote_self_consumption=bool(n),
+        credit_allocations=[
+            {
+                "holder_name": "Solar Teste",
+                "document": project.client_document,
+                "address": f"Rua das Flores, {i + 5}",
+                "percentage": 7.25,
+                "uc_number": str(12371 + i),
+            }
+            for i in range(n)
+        ],
+        official_forms={
+            "street": "Rua dos Testes",
+            "number": "46",
+            "district": "Centro",
+            "state": "SP",
+            "postal_code": "19000000",
+            "city": "Presidente Prudente",
+            "email": "teste@example.org",
+            "phone": "1899999999",
+            "mobile": "18999999999",
+            "service": "AÉREO",
+            "applicant": "Solar Teste",
+            "applicant_email": "rt@example.org",
+            "applicant_phone": "1899999999",
+            "loads": [
+                {"name": "Iluminação", "quantity": 10, "watts": 40, "factor": 0.8},
+                {"name": "Chuveiro", "quantity": 1, "watts": 5000, "factor": 1},
+            ],
+            "power_factor": 0.95,
+            "conductors": 1,
+            "phase_mm2": 16,
+            "neutral_mm2": 16,
+            "earth_mm2": 16,
+            "entry_latitude": -22.12,
+            "entry_longitude": -51.39,
+            "planned_month": 5,
+            "planned_year": 2027,
+            "array_area": 62.4 if large else 20.8,
+            "spd_rating": "In",
+            "existing_gd": False,
+            "exclusive_transformer": False,
+            "inspection": False,
+            "declarations": [6, 8, 9, 10, 17, 19, 20, 21, 32] + ([22] if n else []),
+            "modality": "remoto" if n else "local",
+            "request": "Cadastro",
+            "same_area": True,
+            "signing_city": "Presidente Prudente",
+            "signing_date": "2026-05-08",
+        },
+    )
+    return project, cfg
+
+
+def _read(data):
+    return ZipFile(BytesIO(data))
+
+
+def _values(z, n):
+    root = ET.fromstring(z.read(f"xl/worksheets/sheet{n}.xml"))
+    return {c.get("r"): (c.findtext("{*}v") or c.findtext("{*}is/{*}t")) for c in root.findall(".//{*}c")}
+
+
+@pytest.mark.parametrize("large", [True, False])
+def test_preservation(large):
+    project, cfg = fixture(large)
+    cells, errors = map_inputs(project, cfg, "ESS")
+    assert not errors
+    data = workbook.fill(cells)
+    with _read(template("xlsm")) as original, _read(data) as z:
+        assert original.namelist() == z.namelist()
+        assert sha256(z.read("xl/vbaProject.bin")).hexdigest() == MANIFEST["xlsm"]["vba"]
+        book = ET.fromstring(z.read("xl/workbook.xml"))
+        old = ET.fromstring(original.read("xl/workbook.xml"))
+        assert book.find("{*}calcPr").get("fullCalcOnLoad") == "1"
+        assert [t.get("name") for t in book.find("{*}sheets")] == [
+            t.get("name") for t in old.find("{*}sheets")
+        ]
+        assert ET.tostring(book.find("{*}definedNames")) == ET.tostring(old.find("{*}definedNames"))
+        for name in z.namelist():
+            if name == "xl/workbook.xml":
+                continue
+            if name in ("xl/connections.xml", "xl/queryTables/queryTable1.xml"):
+                assert b'refreshOnLoad="0"' in z.read(name)
+                ET.fromstring(z.read(name))
+                continue
+            if name.startswith("xl/worksheets/sheet"):
+                n = int(name.split("sheet")[-1].split(".")[0])
+                if n in cells:
+                    style = ET.fromstring(original.read("xl/styles.xml")).find("{*}cellXfs")
+
+                    def strip(xml, n=n, style=style):
+                        root = ET.fromstring(xml)
+                        for c in root.findall(".//{*}c"):
+                            if c.get("r") in cells[n]:
+                                assert style[int(c.get("s"))].find('{*}protection[@locked="0"]') is not None
+                                assert c.find("{*}f") is None
+                                c.attrib.pop("t", None)
+                                for child in list(c):
+                                    c.remove(child)
+                        return ET.tostring(root)
+
+                    assert strip(original.read(name)) == strip(z.read(name))
+                    for key, value in cells[n].items():
+                        assert _values(z, n)[key] == str(value)
+                    continue
+            assert original.read(name) == z.read(name)
+        assert _values(z, 6)["D16"] == project.connection_type.upper()
+        assert _values(z, 10)["G46"].endswith(project.inverter_model)
+        assert _values(z, 10)["B17"] == " Autoconsumo remoto"
+        assert _values(z, 8)["K29"] == " NÃO"
+    with _read(printing._print_copy(data, workbook.pages_for(cells))) as copy:
+        for name in copy.namelist():
+            assert not name.startswith(printing.DISCARD) and not name.endswith(".bin")
+            if name.endswith((".xml", ".rels")):
+                payload = copy.read(name)
+                ET.fromstring(payload)
+                assert not any(
+                    token in payload
+                    for token in (b'TargetMode="External"', b'macro="', b"vbaProject", b'refreshOnLoad="1"')
+                )
+
+
+def test_no_arbitrary_patch_or_formulas():
+    with pytest.raises(ValueError):
+        workbook.fill({12: {"A1": "x"}})
+    with pytest.raises(ValueError):
+        workbook.fill({6: {"E19": 3}})
+    with pytest.raises(ValueError):
+        workbook._patch(b'<c r="C7" s="1"><f>1+1</f></c>', 6, {"C7": 2})
+    with _read(workbook.fill({6: {"C8": "=2+2 & < >"}})) as z:
+        assert _values(z, 6)["C8"] == "=2+2 & < >"
+
+
+@pytest.mark.parametrize("n,pages", [(0, 0), (1, 2), (6, 2), (7, 3), (8, 3), (10, 3), (13, 4)])
+def test_compensation_pagination(n, pages):
+    project, cfg = fixture(n=n)
+    result = compensation.generate(project, cfg)
+    if not n:
+        assert result is None
+        return
+    pdf = PdfReader(BytesIO(result))
+    assert len(pdf.pages) == pages
+    text = " ".join(page.extract_text() for page in pdf.pages)
+    assert all(str(12371 + i) in text for i in range(n))
+    assert text.count("7,25%") == n and text.count(cfg.uc_number) == pages - 1
+    assert "Presidente Prudente" in text and "maio" in text
+    for page in pdf.pages[:-2]:
+        assert "Declaro" not in page.extract_text()
+    if n > 10:
+        assert "dez vagas" in str(map_inputs(project, cfg, "ESS")[1])
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("percentage", 94),
+        ("percentage", 1.234),
+        ("document", "123"),
+        ("document", "11144477735"),
+        ("address", " "),
+        ("uc_number", "124539"),
+        ("uc_number", "12372"),
+        ("address", "Z" * 180),
+    ],
+)
+def test_compensation_refuses_invalid(field, value):
+    project, cfg = fixture(n=2)
+    setattr(cfg.credit_allocations[0], field, value)
+    with pytest.raises(HTTPException) as ex:
+        compensation.generate(project, cfg)
+    assert ex.value.status_code == 422
+
+
+def test_obligations_and_catalog():
+    project, cfg = fixture()
+    f = cfg.official_forms
+    optional = {"business_phone", "solidarity", "contracted_load_kw", "contracted_generation_kw"}
+    for name in set(type(f).model_fields) - optional:
+        original = getattr(f, name)
+        setattr(f, name, type(f)().model_dump()[name])
+        assert map_inputs(project, cfg, "ESS")[1], name
+        setattr(f, name, original)
+    project.inverter_model = "SG4K-D-OUTRO"
+    assert "G46" in str(map_inputs(project, cfg, "ESS")[1])
+    assert "I11" in str(map_inputs(project, cfg, "EPB")[1])
+    project.inverter_power_kw = 76
+    assert "microgeração BT" in str(map_inputs(project, cfg, "ESS")[1])
+
+
+@pytest.mark.skipif(not shutil.which("soffice"), reason="Requer Calc instalado como no Dockerfile")
+@pytest.mark.parametrize("large,n", [(False, 0), (True, 8)])
+def test_print_copy(large, n):
+    project, cfg = fixture(large, n)
+    cells, errors = map_inputs(project, cfg, "ESS")
+    assert not errors
+    result = printing.render(workbook.fill(cells), workbook.pages_for(cells), cells)
+    pdf = PdfReader(BytesIO(result))
+    assert len(pdf.pages) == (7 if n else 6)
+    assert project.client_name.upper() in pdf.pages[3].extract_text().upper()
+    assert project.inverter_model in pdf.pages[-1].extract_text()
+    assert "GENÉRICO" not in "".join(p.extract_text() for p in pdf.pages)
+
+
+@pytest.mark.parametrize("field,cell", [("contracted_load_kw", "G15"), ("contracted_generation_kw", "G17")])
+def test_demand_optional_bt(field, cell):
+    project, cfg = fixture()
+    cells, errors = map_inputs(project, cfg, "ESS")
+    assert not errors and cell not in cells[10]
+    setattr(cfg.official_forms, field, 5.7)
+    cells, errors = map_inputs(project, cfg, "ESS")
+    assert not errors and _values(_read(workbook.fill(cells)), 10)[cell] == "5.7"
+    setattr(cfg.official_forms, field, -2)
+    assert cell in str(map_inputs(project, cfg, "ESS")[1])
+
+
+def test_titularidade_compartilhada():
+    project, cfg = fixture()
+    cfg.credit_allocations[0].document = "11144477735"
+    cfg.official_forms.modality = "compartilhada"
+    cfg.official_forms.declarations.append(23)
+    assert "solidariedade" in str(map_inputs(project, cfg, "ESS")[1])
+    cfg.official_forms.solidarity = True
+    assert not map_inputs(project, cfg, "ESS")[1]
+    cfg.official_forms.same_area = False
+    assert "área de concessão" in str(map_inputs(project, cfg, "ESS")[1])

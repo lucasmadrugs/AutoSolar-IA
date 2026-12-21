@@ -465,6 +465,20 @@ def update_project(
     previous_address = project.installation_address
 
     recalculate = False
+    changed_connection = payload.connection_type is not None and payload.connection_type != project.connection_type
+    if ((payload.installation_address is not None and payload.installation_address.strip() != project.installation_address)
+            or changed_connection
+            or (payload.utility_company is not None and validated_utility(payload.utility_company) != project.utility_company)):
+        cfg = dict(project.homologation_config or {})
+        # Preserva o rascunho. Outra entrada exige nova conferência e vínculo do RT.
+        if cfg.get("site_survey"):
+            cfg["site_survey"] = dict(cfg["site_survey"], uc="", latitude="", longitude="", overhead=False)
+        cfg.pop("ac_spd_side", None)
+        if changed_connection:
+            cfg.pop("include_trifilar", None)
+            cfg.pop("mono_fv_single_pole", None)
+            cfg.pop("inverter_phases", None)
+        project.homologation_config = cfg
     if payload.client_name is not None:
         project.client_name = payload.client_name.strip()
     if payload.client_document is not None:
@@ -500,7 +514,15 @@ def update_project(
         )
 
     if payload.utility_company is not None:
-        project.utility_company = validated_utility(payload.utility_company)
+        utility = validated_utility(payload.utility_company)
+        if utility != project.utility_company and (project.homologation_config or {}).get("official_forms"):
+            # Uma troca de área exige nova conferência de declarações e beneficiárias.
+            cfg = dict(project.homologation_config)
+            cfg.pop("official_forms")
+            cfg["credit_allocations"] = [{k: v for k, v in row.items() if k != "document"}
+                                         for row in cfg.get("credit_allocations", [])]
+            project.homologation_config = cfg
+        project.utility_company = utility
         recalculate = True
     if payload.connection_type is not None:
         project.connection_type = payload.connection_type

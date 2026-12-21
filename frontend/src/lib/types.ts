@@ -798,7 +798,21 @@ export interface UnifilarPreview {
 
 export type EquipmentCategory = "module" | "inverter";
 export type ComplianceStatus = "ok" | "warning" | "error";
+export type OfficialForms = Partial<{
+  street: string; number: string; district: string; state: string; city: string; postal_code: string;
+  email: string; phone: string; mobile: string; business_phone: string; service: string; applicant: string;
+  applicant_phone: string; applicant_email: string;
+  loads: Partial<{name: string; quantity: number; watts: number; factor: number}>[];
+  contracted_load_kw: number; contracted_generation_kw: number;
+  power_factor: number; conductors: number; phase_mm2: number; neutral_mm2: number; earth_mm2: number;
+  entry_latitude: number; entry_longitude: number; planned_month: number; planned_year: number;
+  array_area: number; spd_rating: string; existing_gd: boolean; exclusive_transformer: boolean;
+  inspection: boolean; declarations: number[]; modality: string; request: string;
+  same_area: boolean; solidarity: boolean; signing_city: string; signing_date: string;
+}>;
+
 export type HomologationDocumentKey =
+  | "official_print" | "official_sheet" | "official_compensation" | "cad_pdf" | "cad_dxf" | "site_pdf" | "site_dxf" | "tri_pdf" | "tri_dxf"
   | "memorial"
   | "access_form"
   | "procuracao"
@@ -806,13 +820,31 @@ export type HomologationDocumentKey =
   | "datasheets";
 
 export interface CreditAllocationItem {
+  document?: string;
   uc_number: string;
   holder_name: string;
   address: string;
   percentage: number;
 }
 
+export type SiteSurvey = Partial<{
+  uc:string; latitude:string; longitude:string; boundaries:string; derivation:string;
+  delivery:string; pole:string; overhead:boolean; conduit:string;
+  height:number|null; attachment:number|null; diameter:number|null; meter_top:number|null;
+  meter_width:number|null; meter_height:number|null; sign_base:number|null;
+  rods:number|null; earth_mm2:number|null; resistance:number|null;
+}>;
+
 interface EntryData {
+  ac_spd_side?: "rede" | "inversor" | null;
+  include_trifilar?: boolean;
+  site_survey?: SiteSurvey | null;
+  existing_generation?: boolean;
+  multiple_units?: boolean;
+  off_grid?: boolean;
+  indirect_metering?: boolean;
+  coupling_transformer?: boolean;
+  scrpi?: boolean;
   inverter_phases?: "L1" | "L2" | "L3" | "L1-L2" | "L1-L3" | "L2-L3" | "L1-L2-L3" | null;
   grid_voltage?: "127/220" | "220/380" | "120/240" | "127/254" | "115/230" | "220/440" | null;
   zero_grid?: boolean;
@@ -825,6 +857,7 @@ interface EntryData {
 }
 
 export interface HomologationConfigInput extends EntryData {
+  official_forms?: OfficialForms | null;
   uc_number: string;
   consumer_class: string;
   subgroup: string;
@@ -991,12 +1024,14 @@ export interface EngineeringCalculationSummary {
 export interface DossierPackageFileItem {
   filename: string;
   title: string;
-  file_type: "PDF" | "DXF" | "XLSX";
+  file_type: "PDF" | "DXF" | "XLSX" | "XLSM";
   status: "ready" | "warning";
   note: string;
 }
 
 export interface HomologationDossier extends EntryData {
+  official_forms?: OfficialForms | null;
+  form_options?: { declarations: Record<string,string>; filenames: Record<string,string> } | null;
   revisao_distribuidora_pendente: boolean;
   apto_para_protocolo: boolean;
   status_desenho: string;
@@ -1007,6 +1042,7 @@ export interface HomologationDossier extends EntryData {
   alertas_normativos: string[];
   entregaveis: Record<string, string>;
   redes_disponiveis: string[];
+  generation_centroid?: { latitude: string; longitude: string } | null;
   utm: { datum: string; fuso: number; hemisferio: string; easting: number; northing: number } | null;
   declared_entrance_breaker_a?: number | null;
   project_id: string;

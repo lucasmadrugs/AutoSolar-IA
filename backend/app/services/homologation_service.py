@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from pypdf import PdfReader, PdfWriter
 from app.schemas.homologation import EntryData
 from app.services.utility_modules import BY_SLUG, documents, module_for
+from app.services.utility_modules.energisa_anexos import board
 from app.services.location import confirmed, location_dxf, location_svg, read_site
 from app.services.utility_modules.protocol import protocol_status, require_export
 from sqlalchemy.orm import Session
@@ -143,6 +144,13 @@ def evaluate_homologation_dossier(
     slug = utility_key_to_slug(get_concessionaria_rule(project.utility_company, preserve_legacy_key=False).utility_key)
     layout = select_layout(slug, "complete", rule.default_sheet, project.connection_type)
     module = BY_SLUG.get(slug)
+    if not module:
+        cfg.official_forms = None
+        cfg.site_survey = None
+        cfg.include_trifilar = False
+        cfg.ac_spd_side = None
+        for alloc in cfg.credit_allocations:
+            alloc.document = ""
     entry = None
     if module:
         entrance_voltage_v = module.entry_voltage(module.BY_SLUG[slug], cfg.grid_voltage, POLES[project.connection_type])
@@ -458,7 +466,8 @@ def evaluate_homologation_dossier(
 
     # 6. Rateio de Créditos (quando Autoconsumo Remoto ativo)
     alloc_sum = round(sum(item.percentage for item in cfg.credit_allocations), 2)
-    if cfg.remote_self_consumption:
+    # Formulários oficiais validam percentuais e titularidade no módulo específico.
+    if cfg.remote_self_consumption and not cfg.official_forms:
         if abs(alloc_sum - 100.0) < 0.05 and len(cfg.credit_allocations) > 0:
             checklist.append(
                 ComplianceCheckItem(
@@ -524,6 +533,12 @@ def evaluate_homologation_dossier(
         checklist.append(ComplianceCheckItem(code="LOCATION", title="Localização da UC", status="warning",
             detail="Estudo · confirme ou revise a localização em Cliente e UC antes do protocolo."))
     protocol = protocol_status(project, module, slug, cfg, layout, entry, supported, art_draft.client_site, checklist)
+    if module:
+        if cfg.include_trifilar:
+            protocol["bloqueios_exportacao"].extend(module.trifilar_errors(
+                project, strings, bool(bom and v.get("disconnect") == "Sim"), cfg.ac_spd_side
+            ))
+        module.forms.evaluate(project, cfg, protocol, calculations, strings, mod_doc, inv_doc)
     if protocol["bloqueios_exportacao"]:
         checklist.append(ComplianceCheckItem(code="PROTOCOL", title="Exportação bloqueada",
             status="error", detail=" ".join(protocol["bloqueios_exportacao"])))
@@ -634,10 +649,23 @@ def evaluate_homologation_dossier(
                      "06": module.PROXY, "07": module.PLATE + " " + module.ALERTS["placa"]}
             if key in notes:
                 item.status, item.note = "warning", notes[key]
-        for filename, title, kind in ((documents.SHEET, "Anexo II · Memorial Excel", "XLSX"),
-                                      (documents.COMPENSATION, "Anexo III · Compensação e rateio", "PDF")):
-            package_files.append(DossierPackageFileItem(filename=filename, title=title, file_type=kind,
-                                 status="warning", note=documents.GENERIC))
+        if cfg.official_forms:
+            package_files = module.forms.package(package_files, cfg)
+        else:
+            for filename, title, kind in ((documents.SHEET, "Anexo II · Memorial Excel", "XLSX"),
+                                          (documents.COMPENSATION, "Anexo III · Compensação e rateio", "PDF")):
+                package_files.append(DossierPackageFileItem(filename=filename, title=title, file_type=kind,
+                                     status="warning", note=documents.GENERIC))
+        if cfg.include_trifilar:
+            for kind in ("PDF", "DXF"):
+                package_files.append(DossierPackageFileItem(
+                    filename=f"03C_Trifilar.{kind.lower()}", title="Trifilar FV em BT · NDU 013.04", file_type=kind,
+                    status="warning", note="Estudo trifásico A1 sem transformador. Conferir circuitos e proteção com o RT."))
+        if cfg.site_survey:
+            for kind in ("PDF", "DXF"):
+                package_files.append(DossierPackageFileItem(
+                    filename=f"{board.STEM}.{kind.lower()}", title=board.TITLE, file_type=kind,
+                    status="warning", note="A1 de estudo. Conferir limites, cotas e assinatura do RT."))
     if not point or point["warnings"]:
         for item in package_files:
             if item.filename.startswith(("01_", "02_", "04_")):
@@ -1441,15 +1469,18 @@ def generate_unifilar_pdf(
     *,
     config_override: HomologationConfigInput | None = None,
     font_config: Any = None,
+    trifilar: bool = False,
 ) -> tuple[bytes, bytes]:
-    """Gera simultaneamente (03_Diagrama_Unifilar.dxf, 03_Diagrama_Unifilar.pdf em paisagem)."""
+    """DXF e PDF do mesmo desenho em paisagem."""
     sheet = get_concessionaria_rule(project.utility_company).default_sheet
     dxf_bytes, cad_preview = generate_unifilar_bundle(
         project=project,
         profile=profile,
-        req=UnifilarRequest(mode="complete", sheet_format=sheet),
+        req=UnifilarRequest(mode="multifilar" if trifilar else "complete", sheet_format=sheet),
         config_override=config_override.model_dump(exclude_unset=True) if config_override else None,
     )
+    if cad_preview.bloqueios_exportacao:
+        raise HTTPException(422, " ".join(cad_preview.bloqueios_exportacao))
     svg_b64 = base64.b64encode(cad_preview.svg_preview.encode("utf-8")).decode("ascii")
     del cad_preview
     html_doc = (
@@ -1489,19 +1520,24 @@ def _build_all_dossier_artifacts(
             inverter_doc_id=(config_override.inverter_doc_id if config_override else None) or (project.homologation_config or {}).get("inverter_doc_id"),
         )
 
-        stage = "01 · Formulário de Solicitação de Acesso"
-        form_pdf = generate_access_form_pdf(project, profile, dossier, font_config=fc)
+        if dossier.official_forms:
+            stage = "Anexos oficiais"
+            module = module_for(project.utility_company)
+            official_files = module.forms.generate(project, _merge_config(project, config_override), dossier.sigla_distribuidora)
+        else:
+            stage = "01 · Formulário de Solicitação de Acesso"
+            form_pdf = generate_access_form_pdf(project, profile, dossier, font_config=fc)
 
-        stage = "02 · Memorial Descritivo Técnico"
-        memorial_pdf = generate_technical_memorial_pdf(
-            db,
-            project,
-            profile,
-            dossier,
-            proposal=proposal,
-            strings=strings,
-            font_config=fc,
-        )
+            stage = "02 · Memorial Descritivo Técnico"
+            memorial_pdf = generate_technical_memorial_pdf(
+                db,
+                project,
+                profile,
+                dossier,
+                proposal=proposal,
+                strings=strings,
+                font_config=fc,
+            )
 
         stage = "03 · Diagrama Unifilar (CAD/PDF)"
         dxf_bytes, unifilar_pdf = generate_unifilar_pdf(project, profile, config_override=config_override, font_config=fc)
@@ -1534,15 +1570,31 @@ def _build_all_dossier_artifacts(
         raise RuntimeError(f"Falha na etapa '{stage}': {exc}") from exc
 
     files = {
-        "01_Formulario_Solicitacao_Acesso.pdf": form_pdf,
+        **(official_files if dossier.official_forms else {"01_Formulario_Solicitacao_Acesso.pdf": form_pdf}),
         "03_Diagrama_Unifilar.pdf": unifilar_pdf,
         documents.ART if dossier.modulo_normativo else "04_ART_Assinada.pdf": art_pdf,
         "05_Datasheets_e_Inmetro.pdf": datasheets_pdf,
         "06_Procuracao_Cliente.pdf": procuracao_pdf,
         "07_Placa_Advertencia_Padrao.pdf": placa_pdf,
     }
+    if dossier.modulo_normativo and dossier.include_trifilar:
+        tri_dxf, files["03C_Trifilar.pdf"] = generate_unifilar_pdf(project, profile, config_override=config_override, font_config=fc, trifilar=True)
+        if include_dxf:
+            files["03C_Trifilar.dxf"] = tri_dxf
+    if dossier.modulo_normativo and dossier.site_survey:
+        site_dxf, files[board.STEM + ".pdf"] = board.generate(project, profile, dossier, fc)
+        if include_dxf:
+            files[board.STEM + ".dxf"] = site_dxf
     if include_dxf:
         files["03_Diagrama_Unifilar.dxf"] = dxf_bytes
+    if dossier.official_forms:
+        if include_dxf:
+            files["00_Pendencias.txt"] = "\n".join([
+                "Arquivos para revisão e assinatura pelo responsável técnico", *official_files,
+                dossier.status_desenho, dossier.status_assinatura, *dossier.alertas_normativos,
+                *(f"{key} · {value}" for key, value in dossier.entregaveis.items()),
+            ]).encode()
+        return dossier, files
     memorial = ("02_Memorial_Descritivo_Tecnico.pdf", memorial_pdf)
     if dossier.modulo_normativo:
         files[documents.COMPENSATION] = documents.compensation_pdf(project, dossier, fc)
@@ -1617,7 +1669,16 @@ def generate_unified_dossier_pdf(
 
     if dossier.modulo_normativo:
         ordered_specs[3] = ("04", "Espelho ART / TRT · assinatura pendente", documents.ART)
-        ordered_specs.append(("08", "Anexo III · Compensação (genérico)", documents.COMPENSATION))
+        if dossier.official_forms:
+            ordered_specs = module_for(project.utility_company).forms.ordered(ordered_specs, dossier)
+        else:
+            ordered_specs.append(("08", "Anexo III · Compensação (genérico)", documents.COMPENSATION))
+        if dossier.include_trifilar:
+            index = next(i for i, row in enumerate(ordered_specs) if row[0] == "03")
+            ordered_specs.insert(index + 1, ("03C", "Trifilar FV de estudo", "03C_Trifilar.pdf"))
+        if dossier.site_survey:
+            index = next(i for i, row in enumerate(ordered_specs) if row[0] == "03")
+            ordered_specs.insert(index + 1, ("03B", board.TITLE, board.STEM + ".pdf"))
     # Conta páginas reais de cada documento para montar o índice paginado exato (Capa+Índice = página 1)
     toc_entries: list[tuple[str, str, int, int]] = []
     ordered_pdfs: list[bytes] = []
@@ -1687,8 +1748,8 @@ def generate_unified_dossier_pdf(
         Emissão: {now_br} · Total: {total_pages} páginas
       </div>
     </div>
-    <div class="kicker">DOSSIÊ COMPLETO DE HOMOLOGAÇÃO · LEI 14.300 / REN 1.000 (1.059)</div>
-    {documents.banner(dossier, "Estudo · Anexos I, II e III")}
+    <div class="kicker">{"DOSSIÊ PARA REVISÃO" if dossier.modulo_normativo else "DOSSIÊ COMPLETO DE HOMOLOGAÇÃO"} · LEI 14.300 / REN 1.000 (1.059)</div>
+    {"Modelos oficiais para revisão · assinatura e validação da prancha pendentes" if dossier.official_forms else documents.banner(dossier, "Estudo · Anexos I, II e III")}
     <h1>Solicitação de Acesso — Microgeração Fotovoltaica</h1>
     <p class="sub">{_esc(project.client_name)} · UC {_esc(dossier.uc_number)} · {_fmt_num(project.system_power_kwp, 2)} kWp (CC) / {_fmt_num(project.inverter_power_kw, 2)} kW (CA)</p>
   </div>

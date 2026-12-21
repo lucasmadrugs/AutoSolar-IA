@@ -105,9 +105,9 @@ def review_entry(project, slug: str, config: dict) -> EntryReview:
         spd, installed = module.review_entry(project, code, config, poles, warnings, errors)
     if slug in REGIONAIS_BT:
         warnings.append("Estudo em edição arquivada. Confirmar vigência, medição e seccionamento com a distribuidora.")
-    if slug in (*REGIONAIS_FN, *EQ_TABELA_1, *NEO_TABELA_2, "energisa-to", "energisa-pb", "enel-ce", "edp-es") and poles == 1:
+    if slug in (*REGIONAIS_FN, *EQ_TABELA_1, *NEO_TABELA_2, "energisa-to", "energisa-pb", "energisa-sul-sudeste", "enel-ce", "edp-es") and poles == 1:
         # A DIS-NOR-030 §6.12.5 define o DJ geral. A escolha do FV depende do RT.
-        confirmed = config.get("mono_fv_single_pole") and phases.endswith("-N") and grid == "220/380 V"
+        confirmed = config.get("mono_fv_single_pole") and phases.endswith("-N") and grid == ("127/220 V" if code == "ESS" else "220/380 V")
         if not confirmed:
             warnings.append("Definir os polos do disjuntor FV com o RT.")
         spec = spec.replace("Monopolar/Bipolar (1P/2P)", "Unipolar (1P)" if confirmed else "polos pendentes do RT")

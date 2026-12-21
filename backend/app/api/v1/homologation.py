@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from urllib.parse import quote
 import logging
 from typing import Literal
 
@@ -37,6 +38,8 @@ from app.services.equipment_library import (
 )
 from app.services.location import invalidate
 from app.services.utility_modules.protocol import require_export
+from app.services.utility_modules import module_for
+from app.services.homologation_service import _merge_config
 from app.services.homologation_service import (
     evaluate_homologation_dossier,
     generate_access_form_pdf,
@@ -329,6 +332,10 @@ def save_project_homologation_config(
             "inverter_doc_id": dossier.linked_inverter_doc.id if dossier.linked_inverter_doc else None,
         }
     )
+    if dossier.official_forms:
+        existing_cfg["official_forms"] = dossier.official_forms.model_dump(mode="json")
+    else:
+        existing_cfg.pop("official_forms", None)
     project.homologation_config = existing_cfg
     db.commit()
     db.refresh(project)
@@ -382,7 +389,7 @@ async def upload_homologation_photo(
 @router.post("/projects/{project_id}/homologation/document/{doc_key}")
 def download_individual_homologation_pdf(
     project_id: str,
-    doc_key: Literal["memorial", "access_form", "procuracao", "plaque", "datasheets"],
+    doc_key: Literal["memorial", "access_form", "procuracao", "plaque", "datasheets", "official_sheet", "official_print", "official_compensation", "cad_pdf", "cad_dxf", "site_pdf", "site_dxf", "tri_pdf", "tri_dxf"],
     payload: HomologationConfigInput | None = None,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
@@ -395,7 +402,38 @@ def download_individual_homologation_pdf(
         require_export(dossier)
         safe_code = project.code.replace("/", "-")
 
-        if doc_key == "memorial":
+        media_type = "application/pdf"
+        if doc_key in ("site_pdf", "site_dxf"):
+            from app.services.utility_modules.energisa_anexos import board
+            if not dossier.modulo_normativo or not dossier.site_survey:
+                raise HTTPException(422, "Informe o levantamento da entrada para gerar a prancha 03B.")
+            dxf, drawing = board.generate(project, profile, dossier)
+            if doc_key == "site_dxf":
+                filename, pdf_bytes, media_type = board.STEM + ".dxf", dxf, "image/vnd.dxf"
+            else:
+                filename, pdf_bytes = board.STEM + ".pdf", drawing
+        elif doc_key in ("cad_pdf", "cad_dxf", "tri_pdf", "tri_dxf"):
+            if not dossier.modulo_normativo:
+                raise HTTPException(422, "Use o fluxo de diagramas da concessionária selecionada.")
+            from app.services.homologation_service import generate_unifilar_pdf
+            trifilar = doc_key.startswith("tri_")
+            if trifilar and not dossier.include_trifilar:
+                raise HTTPException(422, "Selecione o trifilar de estudo na homologação.")
+            stem = "03C_Trifilar" if trifilar else "03_Diagrama_Unifilar"
+            dxf, drawing = generate_unifilar_pdf(project, profile, config_override=payload, trifilar=trifilar)
+            if doc_key.endswith("_dxf"):
+                filename, pdf_bytes, media_type = stem + ".dxf", dxf, "image/vnd.dxf"
+            else:
+                filename, pdf_bytes = stem + ".pdf", drawing
+        elif doc_key.startswith("official_") or (dossier.official_forms and doc_key in ("access_form","memorial")):
+            module = module_for(project.utility_company)
+            if not module or not dossier.official_forms:
+                raise HTTPException(422, "Modelo oficial não aplicável ao projeto.")
+            key = "official_print" if doc_key in ("access_form","memorial") else doc_key
+            filename, pdf_bytes = module.forms.generate(project, _merge_config(project, payload), dossier.sigla_distribuidora, key)
+            if key == "official_sheet":
+                media_type = "application/vnd.ms-excel.sheet.macroEnabled.12"
+        elif doc_key == "memorial":
             pdf_bytes = generate_technical_memorial_pdf(db, project, profile, dossier)
             filename = f"02_Memorial_Descritivo_{safe_code}.pdf"
         elif doc_key == "access_form":
@@ -419,10 +457,10 @@ def download_individual_homologation_pdf(
     except HTTPException:
         raise
     except Exception as exc:
-        logger.exception("Erro ao gerar documento '%s' do projeto %s", doc_key, project_id)
+        logger.error("Erro ao gerar documento '%s' do projeto %s", doc_key, project_id)
         raise HTTPException(
             status_code=500,
-            detail=f"Erro ao gerar documento '{doc_key}': {exc}",
+            detail=f"Erro ao gerar documento '{doc_key}'.",
         ) from exc
 
     record_audit_log(
@@ -438,10 +476,11 @@ def download_individual_homologation_pdf(
 
     return Response(
         content=pdf_bytes,
-        media_type="application/pdf",
+        media_type=media_type,
         headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
-            "X-Homologation-Filename": filename,
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}",
+            "X-Homologation-Filename": quote(filename),
+            "Cache-Control": "private, no-store",
         },
     )
 
@@ -462,10 +501,10 @@ def download_homologation_zip(
     except HTTPException:
         raise
     except Exception as exc:
-        logger.exception("Erro ao empacotar Dossiê .ZIP do projeto %s", project_id)
+        logger.error("Erro ao empacotar Dossiê .ZIP do projeto %s", project_id)
         raise HTTPException(
             status_code=500,
-            detail=f"Erro ao empacotar Dossiê .ZIP: {exc}",
+            detail="Erro ao empacotar Dossiê .ZIP.",
         ) from exc
 
     record_audit_log(
@@ -505,10 +544,10 @@ def download_homologation_unified_pdf(
     except HTTPException:
         raise
     except Exception as exc:
-        logger.exception("Erro ao gerar Dossiê Unificado PDF do projeto %s", project_id)
+        logger.error("Erro ao gerar Dossiê Unificado PDF do projeto %s", project_id)
         raise HTTPException(
             status_code=500,
-            detail=f"Erro ao gerar Dossiê Unificado PDF: {exc}",
+            detail="Erro ao gerar Dossiê Unificado PDF.",
         ) from exc
 
     record_audit_log(
