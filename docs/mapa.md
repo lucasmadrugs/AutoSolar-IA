@@ -1,0 +1,67 @@
+# Mapa residencial e SIRGAS 2000
+
+## Piloto sem cobrança por consulta
+
+O piloto funciona sem cartão, chave de mapa, conta de geocodificação ou assinatura. A leitura da fatura usa o servidor do AutoSolar. A busca de CEP, a verificação municipal e os cálculos usam arquivos locais. Não há troca automática para uma API paga quando um serviço falha.
+
+Para testar em máquina própria, mantenha a configuração local do aplicativo com SQLite ou PostgreSQL local e `STORAGE_BACKEND=local_private`. Os dois índices ocupam cerca de 21 MiB juntos e já acompanham o código. Não é necessário importar dados no Supabase nem rodar uma migration. Em uma instalação hospedada, CPU, armazenamento privado das faturas, tráfego e banco continuam sujeitos às condições da infraestrutura contratada. O mapa offline ainda requer acesso à aplicação e ao seu backend.
+
+## Como conferir uma instalação
+
+1. Em **Novo Projeto**, autorize a leitura e carregue a fatura. Um PDF com texto é lido com pypdf. Fotos usam Tesseract quando disponível. Se o arquivo for ilegível ou um PDF digitalizado sem texto, preencha manualmente. A rota de leitura força processamento local mesmo que exista uma chave de IA configurada.
+2. A instalação e a correspondência ficam ligadas por padrão. Se os dois endereços estiverem identificados e forem diferentes, confira os campos separados. Para mudar só a instalação, desmarque **Mesmo endereço de correspondência** antes de editar. O campo de correspondência preserva o endereço anterior.
+3. A busca tenta o CEP e, quando possível, o logradouro com município e UF. Um CEP identifica uma área. O número do imóvel não é interpolado. Uma rua pode ter vários resultados. Em áreas rurais, condomínios, bairros novos ou sem numeração, use o GPS no local, posicione o pino ou informe coordenadas levantadas em SIRGAS 2000.
+4. Confira o **Padrão de entrada** e confirme. O orçamento pode ser criado sem esta etapa. No projeto salvo, abra **Cliente e UC** ou clique no endereço do cabeçalho. Ali é possível ler outra fatura, anexá-la ao salvar, revisar a UC, retirar a confirmação e marcar o **Centroide da geração** separadamente.
+5. Ao mudar endereço da instalação ou número da UC, confirme novamente os pontos. Mudar somente a correspondência preserva a localização. A referência municipal sozinha é insuficiente. A precisão numérica do GPS só aparece quando o aparelho a fornece.
+
+## Serviços e licenças
+
+| Função | Fonte e termos | Uso e limites |
+| --- | --- | --- |
+| Mapa interativo | [Leaflet](https://github.com/Leaflet/Leaflet/blob/main/LICENSE) · BSD-2-Clause | Biblioteca instalada no frontend, sem cobrança ou cota por abertura. |
+| Endereços | [IBGE/CNEFE](https://www.ibge.gov.br/estatisticas/sociais/populacao/38734-cadastro-nacional-de-enderecos-para-fins-estatisticos.html) e [CEP Aberto](https://www.cepaberto.com/) · base derivada [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1.0/) | Busca local sem API externa. Os 931.499 registros são agregados por CEP. Os centros calculados não representam a posição oficial do medidor. |
+| Mapa offline e croqui | [geodata-br](https://github.com/tbrugz/geodata-br) · CC0 e [municipios-brasileiros](https://github.com/kelvins/municipios-brasileiros) · MIT | 5.571 referências municipais, 5.564 com contorno simplificado. Atualizações e divisas requerem verificação. Os pontos rotulados no mapa são centros de CEP, sem traçado viário. |
+| Ruas | [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · [política de mosaicos](https://operations.osmfoundation.org/policies/tiles/) | Navegação interativa de baixo volume. Atribuição visível, origem HTTP e cache normal do navegador. Sem coleta em massa, pré-carregamento de regiões ou inclusão de imagens em PDF. A disponibilidade é comunitária. Reavaliar a hospedagem dos mosaicos antes de ampliar o volume. |
+| Satélite e aéreas | [OpenAerialMap / Open Imagery Network](https://github.com/hotosm/openaerialmap.org/blob/master/app/about/index.html#L123-L124) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Consulta opcional ao acervo público, sem chave. Sem garantia de cobertura, atualidade, resolução, cota ou disponibilidade. A interface mostra metadados disponíveis e prioriza o menor tamanho de pixel entre as cenas compatíveis retornadas. |
+| Imagem própria | [GeoTIFF.js](https://github.com/geotiffjs/geotiff.js) · MIT | Processamento no navegador. O integrador precisa ter direito de usar a imagem. O arquivo não é enviado, persistido ou incorporado ao dossiê. |
+
+Os avisos das bibliotecas e bases estão em [mapa-licencas.txt](../frontend/public/mapa-licencas.txt). Os mapas online podem revelar o IP do navegador e a região exibida. As ruas carregam na abertura do mapa. O acervo aéreo recebe uma caixa de busca com centro arredondado a 0,01° quando o usuário escolhe a camada. Os mosaicos subsequentes identificam a área visível. Nenhuma dessas requisições inclui a fatura, o nome, o CPF, a UC ou o texto do endereço. O [Nominatim público](https://operations.osmfoundation.org/policies/nominatim/) não recebe consultas residenciais. O piloto dispensa Geoapify, Google Maps e Mapbox.
+
+Quando faltam imagens, o integrador pode abrir um recorte GeoTIFF RGB de 8 bits, orientado ao norte, EPSG 4326 ou 4674, de até 64 MiB, 25 megapixels e 0,2° por eixo. A resolução de exibição é limitada a 2.048 pixels no lado maior. Uma fonte de contexto é o [CBERS-4A WPM do INPE](https://github.com/brazil-data-cube/metadata/blob/master/cbers/cb4a/cb4a-wpm-pca-fused.json#L2-L33) com 2 m por pixel, sob CC BY 4.0. Essa resolução é insuficiente para inferir a posição do medidor. Para uso técnico, confira o levantamento de campo e o alinhamento.
+
+## Coordenadas e documentos
+
+- `app/services/location.py` recebe WGS 84 do mapa/GPS ou SIRGAS 2000 digitado. O backend usa pyproj com longitude primeiro e sem transformação genérica aproximada, de EPSG 4326 para 4674. A projeção Web Mercator é usada para exibição. As casas decimais impressas não medem a precisão em campo.
+- O fuso é `floor((longitude + 180) / 6) + 1`. A tabela EPSG usa 31978–31985 no Sul e 31972–31976 no Norte, considerando a linha do Equador como Norte. A saída inclui graus decimais, graus/minutos/segundos e UTM com seis casas em metros. A conversão cobre território brasileiro ao norte do Equador. A exigência de revisão da Energisa nesses casos fica ativa.
+- As distâncias usam a geodésica GRS80. Uma diferença superior a 1 km do centro do CEP gera um aviso de triagem. Divergências de município, UF ou malha exigem justificativa e mantêm a revisão pendente. O limite de 100 m da Cemig depende de referência cadastral válida, ainda indisponível. O sistema deixa a checagem pendente. A máscara específica do portal Elektro/Neoenergia também requer validação.
+- O registro `localizacao_v1` fica no JSON criptografado de homologação do próprio projeto, sujeito às regras de integrador e RLS existentes. Inclui versão, endereço, UC, origem, precisão disponível, confirmação, usuário e data UTC por finalidade. A API rejeita versões antigas e a anonimização elimina as posições. As buscas usam POST autenticado sem cache e sem coordenadas na URL.
+- ART, memorial e formulários usam o padrão confirmado. A estimativa antiga de cidade permanece restrita à prévia. O unifilar DXF recebe metadados por ponto. O ZIP pode incluir `Localizacao_SIRGAS2000_Estudo.dxf`, auditado com ezdxf. O croqui municipal do memorial usa o contorno local com norte e escala. Não há ruas, lotes ou ramais fictícios nem cópia dos mosaicos online.
+- Na Energisa acima de 10 kW, o centroide precisa de confirmação própria. A planta UTM 013.11, o levantamento dos limites e do ramal, a vista 013.13, a revisão da prancha A1 e a assinatura do RT continuam pendentes quando aplicáveis. O croqui municipal serve para estudo.
+
+## Atualização e distribuição das bases
+
+O download público em `/api/v1/extraction/reference/ceps.zip` oferece exclusivamente o índice derivado sob ODbL 1.0 com o aviso de origem. Mantenha essa oferta, o crédito e o compartilhamento sob a mesma licença ao publicar uma versão derivada. Não acrescente dados de projetos ao índice.
+
+- IBGE. Censo Demográfico 2022: Cadastro Nacional de Endereços para Fins Estatísticos (CNEFE). Rio de Janeiro: IBGE, 2024.
+- Mucelli Rezende Oliveira, Eduardo. CEP Aberto. 2014. https://www.cepaberto.com/. Dump de 17/11/2026, segundo o aviso da fonte.
+- IBGE / geodata-br, limites simplificados. Kelvin S. do Prado, municípios e coordenadas de referência.
+
+Para reconstruir os arquivos, faça checkout das versões de [geodata-br](https://github.com/tbrugz/geodata-br/tree/56dca53e56a8082a2d388c9b7f0464c708f6e5d9), [municipios-brasileiros](https://github.com/kelvins/municipios-brasileiros/tree/503e2f70bbf1b4b7ec0b1f68b09086ccc38fe861) e [cep-geodata-br](https://github.com/edumartinsrib/cep-geodata-br/tree/0eb492b5c1211d1f5a0595d3e32ae95115a73387). Passe os diretórios nessa ordem ao gerador na raiz do projeto.
+
+```sh
+python backend/scripts/build_geo.py ../geodata-br ../municipios-brasileiros ../cep-geodata-br
+sha256sum backend/assets/geo/*.zip
+```
+
+O script filtra os CEPs com precisão `cnefe_cep` e código municipal, agrupa por prefixo e arredonda os vértices da malha a cinco casas. Reinicie a API para recarregar índices após uma troca. Em atualizações, confira o aviso de licença, totais, integridade dos ZIPs e casos de regressão.
+
+| Arquivo distribuído | SHA-256 |
+| --- | --- |
+| ceps.zip | `d98a73601208f31c32630e402db47ee5f2697061c20732ae5c0d4724fb3132ed` |
+| municipios.zip | `dc9c4a66a7400973b15c27563ccd374c54bf9166f82110ed5ccf7af756dc7203` |
+
+## Verificação local
+
+Em `backend`, execute `python -m pytest tests/test_location.py -q` e a suíte completa com PostgreSQL descartável para os testes de RLS. Em `frontend`, rode `npm ci`, `npm run build`, `npx tsc --noEmit` e `npm run lint`.
+
+No navegador, confira o PDF residencial de demonstração, endereço ambíguo sem CEP, correção do pino, persistência após recarregar e invalidação por endereço ou UC. Bloqueie as imagens externas para verificar a camada offline. Use uma imagem de teste georreferenciada e resposta simulada do acervo aéreo para uma verificação reproduzível sem depender dos provedores.

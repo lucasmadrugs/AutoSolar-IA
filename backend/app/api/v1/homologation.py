@@ -35,6 +35,7 @@ from app.services.equipment_library import (
     save_equipment_pdf,
     sync_suppliers_equipment_library,
 )
+from app.services.location import invalidate
 from app.services.utility_modules.protocol import require_export
 from app.services.homologation_service import (
     evaluate_homologation_dossier,
@@ -298,8 +299,10 @@ def save_project_homologation_config(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> HomologationDossierResponse:
     """Persiste a configuração de homologação (UC, padrão de entrada, rateio, fotos e vínculos INMETRO)."""
-    project = get_owned_project_or_403(db, project_id, ctx)
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    if payload.uc_number.strip() != (project.homologation_config or {}).get("uc_number", "") and "uc_number" in payload.model_fields_set:
+        invalidate(project)
     dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
 
     existing_cfg = dict(project.homologation_config or {})
@@ -339,7 +342,7 @@ async def upload_homologation_photo(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> dict[str, str]:
     """Faz upload privado da foto do Padrão de Entrada ou Disjuntor Geral sob tenants/{tid}/projetos/{pid}/."""
-    project = get_owned_project_or_403(db, project_id, ctx)
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     saved = await save_uploaded_file(
         file,
         category=photo_type,
@@ -383,7 +386,7 @@ def download_individual_homologation_pdf(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> Response:
     """Baixa individualmente qualquer documento PDF do dossiê de homologação."""
-    project = get_owned_project_or_403(db, project_id, ctx)
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     try:
         dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
@@ -450,7 +453,7 @@ def download_homologation_zip(
     x_declaracao: Literal["revisao-tecnica-v1"] = Header(...),
 ) -> Response:
     """Gera e devolve o Dossiê Completo (.ZIP) padronizado para upload nos portais das concessionárias."""
-    project = get_owned_project_or_403(db, project_id, ctx)
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     try:
         zip_bytes, zip_name = generate_homologation_zip(db, project, profile, config_override=payload)
@@ -493,7 +496,7 @@ def download_homologation_unified_pdf(
     x_declaracao: Literal["revisao-tecnica-v1"] = Header(...),
 ) -> Response:
     """Gera e devolve o Dossiê Unificado em PDF Único com capa e índice paginado."""
-    project = get_owned_project_or_403(db, project_id, ctx)
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     try:
         pdf_bytes, pdf_name = generate_unified_dossier_pdf(db, project, profile, config_override=payload)

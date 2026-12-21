@@ -43,6 +43,8 @@ import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { ConsumptionHistoryGrid } from "@/components/wizard/ConsumptionHistoryGrid";
+import { LocationPicker, MailingAddress } from "@/components/location/LocationPicker";
+import type { VerifiedPoint } from "@/lib/types";
 import { NewProjectKits, useNewProjectKits } from "@/components/wizard/NewProjectKits";
 import { InvoiceDropzone } from "@/components/wizard/InvoiceDropzone";
 import {
@@ -139,6 +141,10 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
   const [clientDocument, setClientDocument] = useState("");
   const [clientPhone, setClientPhone] = useState("");
   const [clientEmail, setClientEmail] = useState("");
+  const [mailing,setMailing] = useState<string|null>(null);
+  const [verified,setVerified] = useState<VerifiedPoint|null>(null);
+  const [mapOpen,setMapOpen] = useState(false);
+  const [manualAddress,setManualAddress] = useState(false);
   const [installationAddress, setInstallationAddress] = useState("");
   const [utilityCompany, setUtilityCompany] = useState<UtilityCompany>("");
   const [selectedUtilityMeta, setSelectedUtilityMeta] = useState<ConcessionariaSummary | null>(null);
@@ -327,6 +333,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
       const result = await extractInvoice(declared, file, modulePowerWp);
       setExtractionResult(result);
       setInvoiceAttachment(result.attachment);
+      setMapOpen(true);
 
       const ext = result.extracted;
       if (ext.client_name) setClientName(ext.client_name);
@@ -334,7 +341,11 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
         setClientDocument(ext.client_document);
         setShowOptionalClient(true);
       }
-      if (ext.installation_address) setInstallationAddress(ext.installation_address);
+      setVerified(null);
+      if(!manualAddress) {
+        setInstallationAddress(ext.installation_address || "");
+        setMailing(ext.mailing_address && ext.mailing_address !== ext.installation_address ? ext.mailing_address : null);
+      }
       setUtilityCompany(ext.utility_company);
       setConnectionType(ext.connection_type);
       setTariffBrlKwh(String(ext.tariff_brl_kwh));
@@ -428,6 +439,10 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
       return;
     }
 
+    if (mailing !== null && mailing.trim().length<5) {
+      setFormError("Informe o endereço de correspondência ou vincule à instalação.");
+      setStep(1); return;
+    }
     if (!ready || saving) return;
     setSaving(true);
     try {
@@ -442,6 +457,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
         client_phone: clientPhone.trim(),
         client_email: clientEmail.trim(),
         ...site,
+        location:{version:"",mailing,uc:"",points:verified?{entrada:verified}:{}},
         ...(usingKit ? { kit: kits.selection } : {
           ...sizingInput,
           module_power_wp: sizing?.module_power_wp || modulePowerWp,
@@ -601,8 +617,17 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                     required
                     placeholder="Rua Barão de Jaguara, 845 - Campinas - SP"
                     value={installationAddress}
-                    onChange={(e) => setInstallationAddress(e.target.value)}
+                    maxLength={500}
+                    onChange={e=>{setInstallationAddress(e.target.value);setManualAddress(!!e.target.value);setVerified(null);}}
                   />
+                  <MailingAddress address={installationAddress} value={mailing} onChange={m=>{setMailing(m);setManualAddress(true);}}/>
+                  {manualAddress && extractionResult?.extracted.installation_address && installationAddress!==extractionResult.extracted.installation_address &&
+                    <p className="text-xs text-amber-800">Instalação manual preservada. Endereço lido · {extractionResult.extracted.installation_address}</p>}
+                  {installationAddress.trim().length>=5 && <details open={mapOpen} onToggle={event=>setMapOpen(event.currentTarget.open)} className="rounded-xl border border-slate-200 bg-white p-3">
+                    <summary className="cursor-pointer text-xs font-semibold text-slate-700">Mapa da instalação · {verified?"ponto conferido":"conferir localização"}</summary>
+                    {mapOpen && <div className="mt-3"><LocationPicker key={installationAddress} wizard address={installationAddress} role="entrada" invoice={!!invoiceAttachment && !manualAddress}
+                      saved={verified} onConfirm={setVerified} onDirty={()=>setVerified(null)}/></div>}
+                  </details>}
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-2">

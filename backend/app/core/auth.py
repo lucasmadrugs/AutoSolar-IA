@@ -272,19 +272,18 @@ def get_owned_project_or_403(
     db: Session,
     project_id: str,
     ctx: CurrentIntegradorContext,
+    *, lock: bool = False,
 ) -> Project:
     """
     Busca um projeto por ID e garante posse do integrador_id autenticado.
     Retorna HTTP 404 se inexistente e HTTP 403 se pertencer a outro integrador.
     """
-    project = (
-        db.execute(
-            select(Project)
-            .options(selectinload(Project.attachments), selectinload(Project.cliente))
-            .where(Project.id == project_id)
-        )
-        .scalar_one_or_none()
+    statement = select(Project).where(Project.id == project_id).options(
+        selectinload(Project.attachments), selectinload(Project.cliente)
     )
+    if lock:
+        statement = statement.with_for_update()
+    project = db.execute(statement).scalar_one_or_none()
     if project is None:
         raise HTTPException(status_code=404, detail="Projeto não encontrado.")
     if project.integrador_id != ctx.integrador_id:

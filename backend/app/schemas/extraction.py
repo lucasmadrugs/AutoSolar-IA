@@ -22,6 +22,7 @@ class ExtractedInvoiceData(BaseModel):
     client_name: str = ""
     client_document: str = ""
     installation_address: str = ""
+    mailing_address: str = ""
     utility_company: str = ""
     connection_type: ConnectionType = "Bifásico"
     tariff_brl_kwh: float = 0.92

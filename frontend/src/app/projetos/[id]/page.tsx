@@ -33,6 +33,7 @@ import {
   Zap,
 } from "lucide-react";
 
+import { ClientSiteTab } from "@/components/location/ClientSiteTab";
 import { ArtGeneratorTab } from "@/components/art/ArtGeneratorTab";
 import { UnifilarCadTab } from "@/components/cad/UnifilarCadTab";
 import { HomologationDossierTab } from "@/components/homologation/HomologationDossierTab";
@@ -74,7 +75,7 @@ function ProjectDetailContent() {
   const searchParams = useSearchParams();
   const justCreated = searchParams.get("created") === "1";
   const tabParam = searchParams.get("tab");
-  const initialTab =
+  const initialTab = tabParam === "cliente" ? "cliente" :
     tabParam === "dimensionamento"
       ? "dimensionamento"
       : tabParam === "proposta"
@@ -88,6 +89,7 @@ function ProjectDetailContent() {
               : "tecnico";
 
   const [project, setProject] = useState<Project | null>(null);
+  const [siteNotice,setSiteNotice] = useState("");
   const [activeTab, setActiveTab] = useState<string>(initialTab);
   const [datasheetPreview, setDatasheetPreview] = useState<DatasheetPreviewTarget | null>(null);
   const [showDeliverySidebar, setShowDeliverySidebar] = useState<boolean>(true);
@@ -311,13 +313,13 @@ function ProjectDetailContent() {
             <h1 className="font-display text-2xl sm:text-[26px] font-extrabold tracking-tight text-[#11182B]">
               {project.client_name}
             </h1>
-            <p className="flex items-center gap-1.5 text-xs sm:text-sm text-[#64748B]">
+            <button type="button" onClick={()=>setActiveTab("cliente")} className="flex max-w-full items-center gap-1.5 text-left text-xs text-[#64748B] hover:underline sm:text-sm">
               <MapPin className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" />
               <span className="truncate">
                 {project.installation_address}
                 {project.client_document ? ` · ${project.client_document}` : ""}
               </span>
-            </p>
+            </button>
           </div>
 
           <div className="w-full sm:w-64 shrink-0 space-y-1">
@@ -355,6 +357,7 @@ function ProjectDetailContent() {
         <Tabs
           value={activeTab}
           onValueChange={(next) => {
+            setSiteNotice("");
             setActiveTab(next);
             setChecklistRefreshSignal((n) => n + 1);
           }}
@@ -368,6 +371,9 @@ function ProjectDetailContent() {
             >
               <Zap className="h-3.5 w-3.5 shrink-0" />
               Resumo
+            </TabsTrigger>
+            <TabsTrigger id="tab-cliente" value="cliente" className="gap-1.5 px-2.5 py-1.5 text-xs [&[data-state=active]_svg]:text-[#F5A114]">
+              <MapPin className="size-3.5"/>Cliente e UC
             </TabsTrigger>
             <TabsTrigger
               id="tab-dimensionamento-completo"
@@ -987,6 +993,13 @@ function ProjectDetailContent() {
             </Card>
           </TabsContent>
 
+        <TabsContent value="cliente" className="space-y-3">
+          {siteNotice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{siteNotice}</p>}
+          <ClientSiteTab key={project.updated_at} project={project} onSaved={p=>{
+            setProject(p);setSiteNotice("Dados da instalação salvos. ART e dossiê atualizados.");
+            setChecklistRefreshSignal(n=>n+1);
+          }}/>
+        </TabsContent>
         <TabsContent value="dimensionamento">
           <CompleteSizingTab
             initialKit={searchParams.get("kit")}
@@ -1025,7 +1038,14 @@ function ProjectDetailContent() {
             <HomologationDossierTab
               key={`${project.id}-${project.utility_company}-${project.updated_at}`}
               project={project}
-              onConfigUpdated={() => setChecklistRefreshSignal((n) => n + 1)}
+              onConfigUpdated={() => {
+                setChecklistRefreshSignal((n) => n + 1);
+                void getProject(project.id)
+                  .then(p => setProject(prev => prev?.id === p.id && prev.location.version === project.location.version
+                    ? { ...prev, location: p.location, homologation_config: p.homologation_config }
+                    : prev))
+                  .catch(() => setLgpdFeedback({ type: "error", text: "Reabra o projeto para conferir a UC atualizada." }));
+              }}
             />
           </TabsContent>
         </Tabs>

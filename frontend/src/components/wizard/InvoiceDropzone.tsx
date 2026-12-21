@@ -62,8 +62,8 @@ export function InvoiceDropzone({
   return (
     <div className="space-y-4">
       <p className="text-sm leading-6 text-slate-600">
-        Ao enviar a fatura, você inicia a leitura automática. Se a IA estiver ativa, até 5.000 caracteres, incluindo possíveis
-        dados pessoais, poderão ser enviados à OpenAI. Para preencher sem IA, pule o envio e informe o consumo abaixo.{" "}
+        A leitura da fatura e a busca por CEP são feitas no servidor do AutoSolar. Você também pode
+        preencher os dados manualmente. As camadas online do mapa consultam a região exibida.{" "}
         <a className="font-semibold underline" href="/politica-de-dados" target="_blank" rel="noopener noreferrer">
           Consulte a política de privacidade
         </a>.
@@ -113,7 +113,7 @@ export function InvoiceDropzone({
             </div>
             <div>
               <p className="text-sm font-bold text-[#0F172A]">
-                Analisando fatura de energia (OCR / IA)...
+                Lendo fatura de energia…
               </p>
               <p className="mt-1 text-xs text-[#64748B]">
                 Identificando titular, concessionária, ligação, tarifa e histórico de 12 meses

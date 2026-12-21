@@ -5,6 +5,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.services.location import SiteUpdate
 from app.schemas.bom import Configuration, Key, Strict
 from app.schemas.extraction import UploadedFileRef
 from app.schemas.sizing import ConnectionType, MonthlyConsumptionItem, UtilityCompany
@@ -50,6 +51,7 @@ class ReviewedKit(KitSelection):
 
 
 class ProjectCreate(ProjectSite):
+    location: SiteUpdate | None = None
     kit: ReviewedKit | None = None
     client_name: str = Field(..., min_length=2, max_length=200)
     client_document: str = Field(default="", max_length=24)
@@ -69,6 +71,8 @@ class ProjectCreate(ProjectSite):
 
 
 class ProjectUpdate(BaseModel):
+    location: SiteUpdate | None = None
+    invoice: UploadedFileRef | None = None
     bom: Configuration | None = None
     client_name: str | None = Field(default=None, min_length=2, max_length=200)
     client_document: str | None = Field(default=None, max_length=24)
@@ -131,6 +135,7 @@ class CrmResponse(CrmUpdate):
 
 
 class ProjectResponse(BaseModel):
+    location: dict[str, Any] = Field(default_factory=dict)
     model_config = ConfigDict(from_attributes=True)
 
     id: str

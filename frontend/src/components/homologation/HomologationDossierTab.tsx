@@ -711,7 +711,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 <strong>{dossier.sigla_distribuidora} · {dossier.status_desenho}</strong>
                 <span>{dossier.status_assinatura}</span>
               </div>
-              {dossier.utm && <p className="font-mono">SIRGAS 2000 · UTM {dossier.utm.fuso}S · E {dossier.utm.easting.toFixed(6)} m · N {dossier.utm.northing.toFixed(6)} m</p>}
+              {dossier.utm && <p className="font-mono">SIRGAS 2000 · UTM {dossier.utm.fuso}{dossier.utm.hemisferio[0]} · E {dossier.utm.easting.toFixed(6)} m · N {dossier.utm.northing.toFixed(6)} m</p>}
               <p>Anexos I, II e III genéricos. Substitua pelos modelos oficiais antes do protocolo.</p>
               <p>{dossier.alertas_normativos[0]}</p>
               <details>
