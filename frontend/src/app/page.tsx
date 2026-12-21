@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { hasSessionCookie } from "@/lib/sessionCookies";
-import { Hero, Pillars } from "@/components/landing/Hero";
+import { Hero, Pillars, StartButton } from "@/components/landing/Hero";
 import { Comparison, Deliverables, Steps } from "@/components/landing/Workflow";
 import { LandingHeader } from "@/components/landing/LandingHeader";
 import { Closing, Coverage, Footer } from "@/components/landing/Institutional";
@@ -46,14 +46,20 @@ export default async function LandingPage() {
       <main id="conteudo">
         <Hero hasSession={hasSession} totalConcessionarias={totalConcessionarias} />
         <Pillars totalConcessionarias={totalConcessionarias} />
-        <Comparison />
-        <Deliverables />
+        <Comparison hasSession={hasSession} />
+        <Deliverables hasSession={hasSession} />
         <Steps />
-        <Coverage />
+        <Coverage hasSession={hasSession} />
         <Faq totalConcessionarias={totalConcessionarias} />
         <Closing hasSession={hasSession} />
       </main>
       <Footer hasSession={hasSession} />
+      {!hasSession && (
+        <div className={s.mobileCta}>
+          <p>Primeiro projeto grátis</p>
+          <StartButton hasSession={hasSession} />
+        </div>
+      )}
     </div>
   );
 }
