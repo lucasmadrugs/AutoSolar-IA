@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.schemas.sizing import ConnectionType, MonthlyConsumptionItem, QuickSizingResponse, UtilityCompany
+from app.schemas.sizing import ConnectionType, MonthlyConsumptionItem, QuickSizingResponse
 
 
 class UploadedFileRef(BaseModel):
@@ -22,7 +22,7 @@ class ExtractedInvoiceData(BaseModel):
     client_name: str = ""
     client_document: str = ""
     installation_address: str = ""
-    utility_company: UtilityCompany = "CPFL"
+    utility_company: str = ""
     connection_type: ConnectionType = "Bifásico"
     tariff_brl_kwh: float = 0.92
     consumption_history: list[MonthlyConsumptionItem] = Field(default_factory=list)

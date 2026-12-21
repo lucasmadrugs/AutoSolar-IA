@@ -28,6 +28,7 @@ from app.schemas.normas import (
     RegrasProjetoUpdateRequest,
 )
 from app.services.audit_service import record_audit_log
+from app.services.concessionarias_rules import CONCESSIONARIAS_CAD_RULES
 from app.services.normas_seed import VERIFIED_DATE_STR, ensure_normas_concessionarias_seeded
 from app.services.storage_service import (
     delete_private_file,
@@ -102,7 +103,7 @@ def _matches_grupo(grupo_economico: str, filtro: str | None) -> bool:
     if not filtro:
         return True
     key = _norm_text(filtro)
-    if key in {"todas", "todas 66", "all", "todos"}:
+    if key in {"todas", "todas 64", "all", "todos"}:
         return True
     actual = _norm_text(grupo_economico)
     if key == actual or key in actual:
@@ -111,6 +112,11 @@ def _matches_grupo(grupo_economico: str, filtro: str | None) -> bool:
     if aliases and actual in aliases:
         return True
     return False
+
+
+def _active_utilities():
+    """Excluir fichas desativadas sem remover seus registros e vínculos históricos."""
+    return select(Concessionaria).where(Concessionaria.utility_key.in_(list(CONCESSIONARIAS_CAD_RULES)))
 
 
 def _ensure_seeded_if_empty(db: Session) -> None:
@@ -127,7 +133,7 @@ def resolve_concessionaria(db: Session, ref: str) -> Concessionaria | None:
         return None
 
     direct = db.execute(
-        select(Concessionaria).where(
+        _active_utilities().where(
             or_(
                 Concessionaria.id == raw,
                 Concessionaria.utility_key == raw,
@@ -139,7 +145,7 @@ def resolve_concessionaria(db: Session, ref: str) -> Concessionaria | None:
         return direct
 
     target = _norm_text(raw)
-    all_rows = db.execute(select(Concessionaria)).scalars().all()
+    all_rows = db.execute(_active_utilities()).scalars().all()
     for row in all_rows:
         if target in {
             _norm_text(row.id),
@@ -148,8 +154,12 @@ def resolve_concessionaria(db: Session, ref: str) -> Concessionaria | None:
             _norm_text(row.nome_oficial),
         }:
             return row
+    if "energisa" in target or target in {"enf", "emg", "cflo", "borborema"}:
+        return None
     # Fallback parcial útil para strings compostas (ex.: "Cemig Distribuição - MG")
     for row in all_rows:
+        if row.grupo_economico == "Grupo Energisa":
+            continue
         if _norm_text(row.utility_key) in target or target in _norm_text(row.nome_oficial):
             return row
     return None
@@ -291,7 +301,7 @@ def list_concessionarias_with_normas(
     _ensure_seeded_if_empty(db)
 
     all_concs = db.execute(
-        select(Concessionaria).order_by(Concessionaria.sigla.asc())
+        _active_utilities().order_by(Concessionaria.sigla.asc())
     ).scalars().all()
     conc_map = {c.id: c for c in all_concs}
 
@@ -304,6 +314,7 @@ def list_concessionarias_with_normas(
         )
     ).scalars().all()
 
+    all_docs = [d for d in all_docs if d.concessionaria_id is None or d.concessionaria_id in conc_map]
     all_rules = db.execute(
         select(NormaConcessionariaRegra).where(
             or_(
@@ -527,7 +538,7 @@ def list_normas_documentos(
 ) -> NormasDocumentosListResponse:
     _ensure_seeded_if_empty(db)
 
-    all_concs = db.execute(select(Concessionaria)).scalars().all()
+    all_concs = db.execute(_active_utilities()).scalars().all()
     conc_map = {c.id: c for c in all_concs}
 
     target_conc_id: str | None = None
@@ -562,6 +573,8 @@ def list_normas_documentos(
     items: list[NormaDocumentoResponse] = []
     for doc in docs:
         is_national = doc.concessionaria_id is None
+        if not is_national and doc.concessionaria_id not in conc_map:
+            continue
         if only_nacional and not is_national:
             continue
         if is_national and not incluir_nacionais and not only_nacional:
@@ -886,7 +899,7 @@ async def update_norma_documento(
     conc_map: dict[str, Concessionaria] = {}
     if doc.concessionaria_id:
         conc = db.execute(
-            select(Concessionaria).where(Concessionaria.id == doc.concessionaria_id)
+            _active_utilities().where(Concessionaria.id == doc.concessionaria_id)
         ).scalar_one_or_none()
         if conc:
             conc_map[conc.id] = conc
@@ -1051,12 +1064,14 @@ def generate_auditoria_markdown(db: Session) -> str:
     _ensure_seeded_if_empty(db)
 
     concs = db.execute(
-        select(Concessionaria).order_by(Concessionaria.grupo_economico.asc(), Concessionaria.sigla.asc())
+        _active_utilities().order_by(Concessionaria.grupo_economico.asc(), Concessionaria.sigla.asc())
     ).scalars().all()
     global_docs = db.execute(
         select(NormaConcessionariaDocumento).where(NormaConcessionariaDocumento.tenant_id.is_(None))
     ).scalars().all()
 
+    active_ids = {c.id for c in concs}
+    global_docs = [d for d in global_docs if d.concessionaria_id is None or d.concessionaria_id in active_ids]
     national_docs = [d for d in global_docs if d.concessionaria_id is None]
     docs_by_conc: dict[str, list[NormaConcessionariaDocumento]] = defaultdict(list)
     for d in global_docs:
@@ -1094,7 +1109,7 @@ def generate_auditoria_markdown(db: Session) -> str:
         "| Indicador | Quantidade | Observação |",
         "| --- | ---: | --- |",
         f"| Concessionárias e permissionárias mapeadas | **{len(concs)}** | 100% reutilizando `utility_key` existente em `CONCESSIONARIAS_CAD_RULES` |",
-        f"| Total de registros normativos cadastrados | **{len(global_docs)}** | {len(national_docs)} Base Regulatória Nacional + {len(global_docs) - len(national_docs)} (66 × 8 categorias) |",
+        f"| Total de registros normativos cadastrados | **{len(global_docs)}** | {len(national_docs)} Base Regulatória Nacional + {len(global_docs) - len(national_docs)} (64 × 8 categorias) |",
         f"| `oficial_verificado` (PDF/DOCX/XLSX/URL direta confirmada) | **{status_counts['oficial_verificado']}** | Link oficial direto ou documento público verificado |",
         f"| `link_portal_sem_pdf` (página oficial/portal autenticado) | **{status_counts['link_portal_sem_pdf']}** | Portal confirmado; arquivo exige download autenticado ou seleção de anexo na página |",
         f"| `pendente_upload_manual` (sem link público aberto) | **{status_counts['pendente_upload_manual']}** | Necessário baixar no portal da distribuidora e anexar no cofre do AutoSolar IA |",
@@ -1105,7 +1120,7 @@ def generate_auditoria_markdown(db: Session) -> str:
         "",
         "---",
         "",
-        "## 2. Base Regulatória Nacional (Obrigatória para todas as 66 concessionárias)",
+        "## 2. Base Regulatória Nacional (Obrigatória para todas as distribuidoras)",
         "",
         "| Código | Título | Status | Fonte Oficial |",
         "| --- | --- | --- | --- |",
@@ -1119,7 +1134,7 @@ def generate_auditoria_markdown(db: Session) -> str:
             "",
             "---",
             "",
-            "## 3. Classificação das 66 Concessionárias por Cobertura Verificada",
+            "## 3. Classificação das Concessionárias por Cobertura Verificada",
             "",
             f"### 3.1. Alta Cobertura Oficial Direta ({len(high_verified)} concessionárias — 0 pendências manuais)",
             "",
@@ -1230,7 +1245,7 @@ def generate_auditoria_markdown(db: Session) -> str:
             "",
             "- **Legislação Federal / ANEEL / INMETRO:** Planalto (`planalto.gov.br`), Ministério de Minas e Energia (`gov.br/mme`), ANEEL (`gov.br/aneel`), INMETRO (`inmetro.gov.br`) e Catálogo ABNT (`abntcatalogo.com.br`).",
             "- **Grupo CPFL Energia (Paulista, Piratininga, Santa Cruz, RGE):** `cpfl.com.br` (GED 15303, GED 13, Formulário GED 15303, Portal Projetos Particulares).",
-            "- **Grupo Energisa (10 distribuidoras):** `energisa.com.br` (NDU-013, NDU-001, Portal de Projetos / ACESSANTE).",
+            "- **Grupo Energisa (9 distribuidoras):** `energisa.com.br` (NDU-013, NDU-001, Portal de Projetos / ACESSANTE).",
             "- **Grupo Neoenergia (Coelba, Celpe, Cosern, Elektro, Brasília):** `neoenergia.com` (NOR.DISTRIBU-ENGE-0021 / DIS-NOR-012 / DIS-NOR-030, Portais GD regionais).",
             "- **Grupo Equatorial Energia (AL, AP, GO, MA, PA, PI, CEEE-D):** `equatorialenergia.com.br` (NT.00020.EQTL, NT.00001.EQTL, anexos oficiais de procuração e formulários).",
             "- **Grupo Enel Brasil (SP, RJ, CE):** `enel.com.br` (Portal de Projetos Enel, normas LIG BT / NDGD).",
@@ -1239,14 +1254,14 @@ def generate_auditoria_markdown(db: Session) -> str:
             "- **Celesc Distribuição (SC):** `celesc.com.br` / `conecte.celesc.com.br` (I-432.0004, E-321.0001 — downloads internos via sistema PEPWeb/Conecte).",
             "- **Light (RJ):** `light.com.br` (RECON-BT, Portais GD Light).",
             "- **Grupo EDP Brasil (SP, ES):** `edp.com.br` (PT.DT.PDN.03.10.023, EDP Online Projetos).",
-            "- **Distribuidoras Regionais & Cooperativas Permissionárias:** Portais oficiais de Amazonas Energia (Âmbar AM), Roraima Energia (Âmbar RR), ELFSM, DMED, Eletrocar, Hidropan, Demei, Mux Energia, Nova Palma, DCELT, EFLUL, EFLJC, CooperAliança, CHESP, Cocel, Sulgipe, Forcel, Ienergia, CFLO, FECOERGS (Certel, Certaja, Coprel, Creral, Creluz, Ceriluz, Cerfox, Cermissões) e FECOERUSC/SP/SE (Cermoful, Cergal, Ceral, CERIM, CERRP, CERCOS).",
+            "- **Distribuidoras Regionais & Cooperativas Permissionárias:** Portais oficiais de Amazonas Energia (Âmbar AM), Roraima Energia (Âmbar RR), ELFSM, DMED, Eletrocar, Hidropan, Demei, Mux Energia, Nova Palma, DCELT, EFLUL, EFLJC, CooperAliança, CHESP, Cocel, Sulgipe, Forcel, Ienergia, FECOERGS (Certel, Certaja, Coprel, Creral, Creluz, Ceriluz, Cerfox, Cermissões) e FECOERUSC/SP/SE (Cermoful, Cergal, Ceral, CERIM, CERRP, CERCOS).",
             "",
             "---",
             "",
             "## 7. Auditoria Complementar — Dados Legados da Biblioteca Técnica (Revisão Pré-Produção)",
             "",
             "1. **Divergência visual `201` vs `67` em Modelos de Diagramas (Esclarecida na UI):**",
-            "   - O KPI de `201` contabiliza **3 tipos de prancha** (`Unifilar`, `Multifilar` e `Blocos`) × **67 padrões** (`66 concessionárias + 1 Modelo Universal ABNT`), enquanto o contador da aba (`67`) contabiliza os **67 padrões/agentes**. O subtítulo do KPI foi ajustado para `3 tipos × 67 padrões · 53 c/ oficial` para eliminar qualquer ambiguidade.",
+            f"   - A biblioteca tem {3 * (len(concs) + 1)} modelos em {len(concs) + 1} padrões, incluindo o Universal ABNT.",
             "2. **Datasheets compartilhados/divergentes em `backend/app/services/equipment_catalog.py` (requer substituição pelos PDFs específicos antes de produção):**",
             "   - **Trina Vertex N 610W (`TSM-610NEG19RC.20`), Vertex N 585W e Vertex N 700W (`TSM-700NEG21C.20`):** atualmente apontam para `official_trina_vertex_s_plus.pdf` (`Vertex S+ 515W NEG18R.28`, família diferente).",
             "   - **Growatt MOD 8KTL3-X LV (8,0 kW trifásico):** aponta para `official_growatt_min_2500_6000tl_x.pdf` (família MIN monofásica 2,5–6 kW).",

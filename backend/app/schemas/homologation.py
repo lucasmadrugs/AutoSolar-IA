@@ -15,7 +15,16 @@ class CreditAllocationItem(BaseModel):
 
 class EntryData(BaseModel):
     inverter_phases: Literal["L1", "L2", "L3", "L1-L2", "L1-L3", "L2-L3", "L1-L2-L3"] | None = None
-    grid_voltage: Literal["127/220", "220/380"] | None = None
+    zero_grid: bool = False
+    bess: bool = False
+    power_reduction: bool = False
+    emuc: bool = False
+    multiple_units: bool = False
+    coupling_transformer: bool = False
+    indirect_metering: bool = False
+    scrpi: bool = False
+    off_grid: bool = False
+    grid_voltage: Literal["127/220", "220/380", "127/254", "120/240", "115/230", "220/440"] | None = None
     mono_fv_single_pole: bool = False
     entrance_environment: Literal["urbano_sem_pda", "urbano_com_pda", "rural"] | None = None
     generation_installed: bool | None = None
@@ -26,8 +35,8 @@ class HomologationConfigInput(EntryData):
     consumer_class: str = Field(default="B1 — Residencial", max_length=60)
     subgroup: str = Field(default="Grupo B — Baixa Tensão", max_length=60)
     entrance_breaker_a: int | None = Field(default=None, ge=10, le=400)
-    dc_cable_distance_m: float = Field(default=12.0, ge=2.0, le=120.0)
-    ac_cable_distance_m: float = Field(default=15.0, ge=2.0, le=150.0)
+    dc_cable_distance_m: float = Field(default=12.0, ge=0.05, le=10000.0)
+    ac_cable_distance_m: float = Field(default=15.0, ge=0.1, le=20000.0)
     min_ambient_temp_c: float = Field(default=5.0, ge=-10.0, le=25.0)
     remote_self_consumption: bool = False
     credit_allocations: list[CreditAllocationItem] = Field(default_factory=list)
@@ -149,12 +158,23 @@ class EngineeringCalculationSummary(BaseModel):
 class DossierPackageFileItem(BaseModel):
     filename: str
     title: str
-    file_type: Literal["PDF", "DXF"]
+    file_type: Literal["PDF", "DXF", "XLSX"]
     status: Literal["ready", "warning"]
     note: str
 
 
 class HomologationDossierResponse(EntryData):
+    revisao_distribuidora_pendente: bool = False
+    apto_para_protocolo: bool = False
+    status_desenho: str
+    status_assinatura: str | None = None
+    modulo_normativo: str | None = None
+    sigla_distribuidora: str | None = None
+    redes_disponiveis: list[str] = Field(default_factory=list)
+    bloqueios_exportacao: list[str] = Field(default_factory=list)
+    alertas_normativos: list[str] = Field(default_factory=list)
+    entregaveis: dict[str, str] = Field(default_factory=dict)
+    utm: dict[str, float | str | int] | None = None
     declared_entrance_breaker_a: int | None = None
     project_id: str
     project_code: str

@@ -15,6 +15,7 @@ from app.models.technical_profile import TechnicalProfile
 from app.schemas.cad import UnifilarPreviewResponse, UnifilarRequest
 from app.services.audit_service import record_audit_log
 from app.services.cad_service import generate_unifilar_bundle
+from app.services.utility_modules.protocol import require_export
 
 router = APIRouter(prefix="/projects", tags=["Diagrama Unifilar AutoCAD (DXF)"])
 
@@ -60,6 +61,7 @@ def download_unifilar_dxf(
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     dxf_bytes, preview = generate_unifilar_bundle(project=project, profile=profile, req=payload or UnifilarRequest())
 
+    require_export(preview)
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,
@@ -94,6 +96,7 @@ def download_unifilar_svg(
     project = get_owned_project_or_403(db, project_id, ctx)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     _, preview = generate_unifilar_bundle(project=project, profile=profile, req=payload or UnifilarRequest())
+    require_export(preview)
     svg_filename = preview.dxf_filename.replace(".dxf", ".svg")
     return Response(
         content=preview.svg_preview.encode("utf-8"),

@@ -1,0 +1,97 @@
+"""Entregáveis de estudo, separados dos arquivos produzidos por modelos oficiais."""
+
+import io
+from html import escape
+from pathlib import PureWindowsPath
+
+from openpyxl import Workbook
+from openpyxl.styles import Font
+from weasyprint import HTML
+
+GENERIC = "MODELO GENÉRICO · substituir pelo formulário oficial antes do protocolo"
+SHEET = "02_Memorial_Generico.xlsx"
+COMPENSATION = "08_Anexo_III_Compensacao_Generico.pdf"
+ART = "04_Espelho_ART_TRT.pdf"
+
+
+def banner(dossier, name):
+    if not dossier.modulo_normativo:
+        return ""
+    return (
+        f'<div style="padding:4pt;background:#fff3cd;color:#713f12;font: bold 8pt sans-serif">'
+        f"{escape(name)} · {GENERIC}<br>{escape(dossier.status_assinatura)}</div>"
+    )
+
+
+def memorial_sheet(project, dossier):
+    book = Workbook()
+    ws = book.active
+    ws.title = "Memorial genérico"
+    ws.column_dimensions["A"].width = 36
+    ws.column_dimensions["B"].width = 90
+    calc = dossier.calculations
+    rows = [
+        ("Anexo II", GENERIC),
+        ("Projeto", project.code),
+        ("Distribuidora", project.utility_company),
+        ("Titular", project.client_name),
+        ("UC", dossier.uc_number),
+        ("Endereço", project.installation_address),
+        ("Ligação", project.connection_type),
+        ("Rede", calc.voltage_label),
+        ("Disjuntor geral (A)", dossier.declared_entrance_breaker_a),
+        ("Módulo", (project.sizing_details or {}).get("module_model")),
+        ("Módulos", project.module_count),
+        ("Potência unitária (Wp)", project.module_power_wp),
+        ("Arranjo (kWp)", project.system_power_kwp),
+        ("Inversor", project.inverter_model),
+        ("Potência CA (kW)", project.inverter_power_kw),
+        ("Proteção CA", calc.ac_breaker_specification),
+        ("DPS", calc.dps_specification),
+        ("Aterramento", calc.grounding_specification),
+        ("Voc máxima (V)", calc.voc_max_corrected_v),
+        ("Queda CC (%)", calc.dc_voltage_drop_pct),
+        ("Queda CA (%)", calc.ac_voltage_drop_pct),
+        ("Assinatura", dossier.status_assinatura),
+    ]
+    for i, row in enumerate(rows, 1):
+        for j, value in enumerate(row, 1):
+            cell = ws.cell(i, j, value)
+            if isinstance(value, str):
+                cell.data_type = "s"  # Dados da UC nunca são fórmulas.
+            if i == 1 or j == 1:
+                cell.font = Font(bold=True, color="0F172A")
+    buf = io.BytesIO()
+    book.save(buf)
+    return buf.getvalue()
+
+
+def compensation_pdf(project, dossier, font_config):
+    rows = "".join(
+        f"<tr><td>{escape(r.uc_number)}</td><td>{escape(r.holder_name)}</td><td>{escape(r.address)}</td><td>{r.percentage:g}%</td></tr>"
+        for r in dossier.credit_allocations
+    )
+    mode = "Autoconsumo remoto" if dossier.remote_self_consumption else "Autoconsumo local"
+    return HTML(
+        string=f"""<html lang="pt-BR"><style>body{{font:11pt sans-serif;color:#0F172A}}table{{width:100%}}td,th{{text-align:left;border-bottom:1px solid #ccc;padding:5pt;overflow-wrap:anywhere}}</style>
+        {banner(dossier, "Anexo III")}<h1>Sistema de Compensação</h1>
+        <p>{escape(project.client_name)} · UC geradora {escape(dossier.uc_number)}</p>
+        <p>{escape(project.installation_address)} · {escape(project.utility_company)}</p><h2>{mode}</h2>
+        <table><tr><th>UC</th><th>Titular</th><th>Endereço</th><th>Créditos</th></tr>{rows}</table>
+        <p>Rateio informado {dossier.credit_allocation_sum_pct:g}%</p>
+        <br><br><hr>Titular ou procurador<br><br><br><hr>{escape(dossier.status_assinatura)}</html>"""
+    ).write_pdf(font_config=font_config)
+
+
+def insert_memorial(files, pdf, excel):
+    """O gerador do modelo é o dono dos dois nomes. Rejeitar caminhos, nunca reescrever."""
+    for (name, content), extensions in ((pdf, (".pdf",)), (excel, (".xlsx", ".xls", ".xlsm"))):
+        if (
+            not name
+            or PureWindowsPath(name).name != name
+            or "\x00" in name
+            or not name.lower().endswith(extensions)
+            or name in files
+        ):
+            raise ValueError("Nome inválido ou duplicado para o Anexo II.")
+        files[name] = content

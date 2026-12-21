@@ -12,6 +12,7 @@ SheetFormat = Literal["A1", "A2", "A3", "A4"]
 
 
 class UnifilarRequest(BaseModel):
+    orientacao: Literal["paisagem", "retrato"] = "paisagem"
     mode: UnifilarMode = "complete"
     sheet_format: SheetFormat = "A3"
     utility_override: UtilityCompany | None = None
@@ -61,6 +62,9 @@ class UnifilarTitleBlockData(BaseModel):
 
 
 class UnifilarPreviewResponse(BaseModel):
+    personalizado: bool = False
+    campos_carimbo: list[tuple[str, str]] = Field(default_factory=list)
+    revisao: int = 0
     project_id: str
     project_code: str
     mode: UnifilarMode
@@ -70,6 +74,8 @@ class UnifilarPreviewResponse(BaseModel):
     concessionaria_slug: str
     tipo_evidencia: Evidence
     usa_base_universal: bool
+    status_desenho: str = "validação pendente"
+    bloqueios_exportacao: list[str] = Field(default_factory=list)
     pendencias_entrada: list[str] = Field(default_factory=list)
     utility_company: str
     utility_display_name: str

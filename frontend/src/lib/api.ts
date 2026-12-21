@@ -11,6 +11,8 @@ import type {
   CrmUpdate,
   DashboardSummary,
   DiagramLibraryResponse,
+  DiagramEdits,
+  EditorManifest,
   DocumentDownloadUrlResponse,
   EquipmentCategory,
   EquipmentDocument,
@@ -29,6 +31,7 @@ import type {
   NormaStatusVerificacao,
   Project,
   ProjectCreateInput,
+  KitSite,
   ProjectCrm,
   ProjectDeliveryChecklist,
   ProjectDeliveryChecklistUpdate,
@@ -493,6 +496,39 @@ export async function downloadProjectArtPdf(
 }
 
 // ==================== DIAGRAMA UNIFILAR CAD ====================
+
+export async function getDiagramEditor(projectId: string, options: UnifilarRequest, signal: AbortSignal) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(options)) {
+    if (value != null) query.set(key, String(value));
+  }
+  const res = await apiFetch(`/api/projetos/${projectId}/diagrama/editor?${query}`, { signal, cache: "no-store" });
+  return handleResponse<EditorManifest>(res);
+}
+
+export async function getDiagramRevision(model: EditorManifest, revision: number) {
+  const query = new URLSearchParams({ variante: model.variante });
+  const res = await apiFetch(`/api/projetos/${model.projeto_id}/diagrama/editor/revisoes/${revision}?${query}`, {
+    cache: "no-store",
+  });
+  return handleResponse<DiagramEdits>(res);
+}
+
+export async function renderDiagramEdit(
+  model: EditorManifest, options: UnifilarRequest, edits: DiagramEdits, save: boolean, signal?: AbortSignal,
+) {
+  const path = `/api/projetos/${model.projeto_id}/diagrama/editor`;
+  const res = await apiFetch(save ? path : path + "/preview", {
+    method: save ? "PUT" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...options, schema_version: model.schema_version, revisao: model.revisao,
+      variante: model.variante, overrides_ativos: edits,
+    }),
+    signal,
+  });
+  return handleResponse<EditorManifest>(res);
+}
 
 export async function previewUnifilarCad(
   projectId: string,
@@ -1098,3 +1134,63 @@ export async function recoverPassword(data: { email: string } | { token: string;
   if (res.status >= 500) throw new Error("Recuperação indisponível no momento. Tente novamente mais tarde.");
   return handleResponse<{ message: string }>(res);
 }
+
+import type { Library, Configuration, Material } from "./bom";
+
+export async function bomLibrary() {
+  return handleResponse<Library>(await apiFetch("/api/v1/bom", {cache:"no-store"}));
+}
+
+export async function previewBom(id:string, config?: Configuration, signal?:AbortSignal) {
+  return handleResponse<QuickSizingResponse>(await apiFetch(`/api/v1/bom/${id}/preview`, {
+    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(config), signal
+  }))
+}
+
+export async function saveBomPreset(nome:string,config:Configuration) {
+  return handleResponse(await apiFetch("/api/v1/bom/presets",{ method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({nome,config}) }))
+}
+
+export async function saveMaterials(items:Material[],pdf?:File) {
+  await handleResponse(await apiFetch("/api/v1/bom/catalogo",{
+    method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(items)
+  }))
+  if(pdf) {
+    const body = new FormData()
+    body.set("file",pdf)
+    await handleResponse(await apiFetch(`/api/v1/bom/catalogo/${items[0].chave}/pdf`,{method:"POST",body}))
+  }
+}
+
+import type { KitSelection, SolarKit } from "./bom";
+
+type KitSource = { project_id: string; config?: Configuration };
+type KitName = Pick<SolarKit, "nome" | "descricao" | "favorito">;
+const kitsPath = "/api/v1/bom/kits";
+
+async function kitRequest<T>(path: string, method: string, data?: unknown) {
+  const response = await apiFetch(kitsPath + path, {
+    method,
+    cache: "no-store",
+    ...(data ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) } : {}),
+  });
+  return handleResponse<T>(response);
+}
+
+export const kitApi = {
+  list: (target?: number, connection?: string) => {
+    const query = new URLSearchParams();
+    if (target) query.set("alvo_kwp", String(target));
+    if (connection) query.set("ligacao", connection);
+    return kitRequest<SolarKit[]>(query.size ? `?${query}` : "", "GET");
+  },
+  preview: (site: KitSite, kit: KitSelection) =>
+    kitRequest<QuickSizingResponse & { revisao: string }>("/prever", "POST", { ...site, kit }),
+  projects: () => kitRequest<Pick<Project, "id" | "code" | "client_name">[]>("/projetos", "GET"),
+  create: (data: KitName & KitSource) => kitRequest<SolarKit>("", "POST", data),
+  edit: (kit: SolarKit, data: Partial<KitName> & { origem?: KitSource }) =>
+    kitRequest<SolarKit>(`/${kit.id}`, "PATCH", { ...data, versao: kit.versao }),
+  remove: (kit: SolarKit) => kitRequest<void>(`/${kit.id}?versao=${kit.versao}`, "DELETE"),
+  simulate: (kit: SolarKit, project_id: string, precos: "kit" | "catalogo") =>
+    kitRequest<QuickSizingResponse>(`/${kit.id}/simular`, "POST", { project_id, precos, versao: kit.versao }),
+};

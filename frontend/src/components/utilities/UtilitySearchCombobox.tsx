@@ -106,10 +106,9 @@ export function UtilitySearchCombobox({
     if (!value || value === "ALL") return null;
     const normVal = normalizeText(value);
     return (
-      items.find((i) => i.utility_key === value) ||
+      items.find((i) => i.utility_key === value || i.sigla === value) ||
       items.find((i) => normalizeText(i.utility_key) === normVal) ||
       items.find((i) => normalizeText(i.short_name) === normVal) ||
-      items.find((i) => normalizeText(i.utility_key).startsWith(normVal)) ||
       null
     );
   }, [items, value]);
@@ -125,7 +124,7 @@ export function UtilitySearchCombobox({
         .filter(Boolean);
       list = list.filter((i) => {
         const hay = normalizeText(
-          `${i.utility_key} ${i.short_name} ${i.display_name} ${i.group_name} ${i.norm_code} ${i.states.join(" ")}`,
+          `${i.utility_key} ${i.sigla ?? ""} ${i.short_name} ${i.display_name} ${i.group_name} ${i.norm_code} ${i.states.join(" ")}`,
         );
         return tokens.every((tok) => hay.includes(tok));
       });
@@ -327,7 +326,7 @@ export function UtilitySearchCombobox({
                         >
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-xs font-bold">{item.short_name}</span>
+                              <span className="text-xs font-bold">{item.short_name}{item.sigla && " · " + item.sigla}</span>
                               {isProjectMain && (
                                 <span
                                   className={cn(

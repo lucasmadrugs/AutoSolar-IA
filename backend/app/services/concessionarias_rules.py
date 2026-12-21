@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import dataclasses
+from app.services.utility_modules import BY_CODE, energisa
 import json
 from pathlib import Path
 from dataclasses import dataclass
@@ -567,10 +568,6 @@ def _make_neoenergia(
     )
 
 
-ENERGISA_A1 = {"Energisa Minas Rio", "Energisa Sul-Sudeste", "Energisa MT",
-               "Energisa MS", "Energisa TO", "Energisa PB", "Energisa SE", "Energisa RO", "Energisa AC"}
-
-
 def _make_energisa(
     key: str,
     short: str,
@@ -592,20 +589,20 @@ def _make_energisa(
         states=states,
         region=region,
         aneel_type="Concessionária",
-        norm_code="NDU 013 (v9.0) / NDU 015",
+        norm_code="NDU 013 (v9.0) / NDU 015 (v8.0)",
         norm_title="Critérios para a Conexão em Baixa Tensão de Acessantes de Geração Distribuída (Grupo Energisa)",
         stamp_header=f"DIAGRAMA ELÉTRICO — MICROGERAÇÃO DISTRIBUÍDA ({short.upper()} · NDU 013)",
         stamp_layout="ENERGISA_NDU013",
-        default_sheet="A1" if key in ENERGISA_A1 else "A3",
+        default_sheet="A1",
         meter_label=f"MEDIDOR BIDIRECIONAL\n{short.upper()}",
         main_breaker_label="DISJUNTOR GERAL\nPADRÃO NDU 001",
         entrance_pattern_label=f"PADRÃO DE ENTRADA {short.upper()} (NDU 001)",
-        requires_visible_ac_disconnect=key in ENERGISA_A1,
-        visible_disconnect_label="SECCIONAMENTO CA",
+        requires_visible_ac_disconnect=False,
+        visible_disconnect_label=energisa.DSV,
         warning_plaque_text="PLACA ADVERTÊNCIA NDU 013.13 (PVC/ACRÍLICO >= 1 mm): CUIDADO - RISCO DE CHOQUE ELÉTRICO - GERAÇÃO PRÓPRIA",
         mandatory_notes=(
             f"1. NORMA ENERGISA NDU-013 v9.0 ({short} · Abr/2026): Entregar em conjunto Diagrama Unifilar/Trifilar (NDU 013.01 / 013.04-05), Diagrama de Blocos (NDU 013.09), Planta de Situação (NDU 013.11) e Memorial Descritivo.",
-            "2. PROTEÇÃO, AFCI E GERADORES (SEÇÕES 6, 8 e 11.8): Inversor homologado INMETRO (Portaria 140/2022) com verificação de aplicabilidade de AFCI (p. 66) e curva NDU 013.10; declarar grupos geradores existentes na UC (Seção 6 item 'i'); vedada interligação entre UCs.",
+            "2. PROTEÇÃO, AFCI E GERADORES (SEÇÕES 6, 8 e 11.8): Inversor com registro a confirmar (Portarias 140/2022 e 515/2023) com verificação de aplicabilidade de AFCI (p. 66) e curva NDU 013.10; declarar grupos geradores existentes na UC (Seção 6 item 'i'); vedada interligação entre UCs.",
             "3. PLACA DE ADVERTÊNCIA (DESENHO NDU 013.13): Placa em PVC ou acrílico (espessura mín. 1 mm) com tinta anticorrosiva junto ao padrão NDU-001/003 ('CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA').",
             "4. SAE/BATERIAS, GRID ZERO E REGULAÇÃO: Quando aplicável, seguir Desenhos NDU 013.14/013.15/013.23 (Seção 9) e Seção 8.9 (Grid Zero); atender ABNT NBR 5410, NBR 16690, REN ANEEL 1.000/2021 e Lei 14.300/2022.",
         ),
@@ -618,9 +615,9 @@ def _make_energisa(
         portal_url=portal_url,
         budget_deadline_days=15,
         inspection_deadline_days=7,
-        diagram_unifilar_note="Modelo unificado Energisa NDU-013 v9.0 (Abr/2026 — Seção 13 Desenhos NDU 013.01 Unifilar FV, 013.09 Blocos FV, 013.11 Planta, 013.13 Placa PVC/acrílico >= 1 mm e 013.14-24 SAE, ampliação e baterias). Conferir AFCI na p. 66 e DSV na p. 57.",
+        diagram_unifilar_note="Modelo unificado Energisa NDU-013 v9.0 (Abr/2026 — Seção 13 Desenhos NDU 013.01 Unifilar FV, 013.09 Blocos FV, 013.11 Planta, 013.13 Placa PVC/acrílico >= 1 mm e 013.14-24 SAE, ampliação e baterias). Conferir AFCI na p. 66. " + energisa.DSV,
         diagram_multifilar_note="Esquema trifilar/multifilar conforme Desenhos NDU 013.04/013.05 (e 013.23 se híbrido com baterias) detalhando ligações CC (+/-/PE) e CA (fases, neutro, PE/BEP) para vistoria Energisa.",
-        delivery_requirements=_build_deliveries(
+        delivery_requirements=energisa.deliveries(_build_deliveries(
             form_title=f"Formulário de Solicitação de Acesso {short} (Anexo I — NDU 013)",
             form_norm="NDU-013 v9.0 · Grupo Energisa",
             form_desc="Formulário NDU-013 v9.0 com nº da UC, coordenadas geográficas, declaração de grupos geradores existentes e assinatura do titular/procurador.",
@@ -628,8 +625,8 @@ def _make_energisa(
             diagram_norm="NDU-013 v9.0 · ABNT NBR 16690",
             diagram_desc="Diagrama unifilar (NDU 013.01) + Diagrama de Blocos (NDU 013.09) + Planta de Situação (NDU 013.11) com proteções/AFCI, cabeamento e medição NDU-001.",
             portal_name=f"Portal GD {short} (Energisa)",
-            requires_visible_dsv=key in ENERGISA_A1,
-        ),
+            requires_visible_dsv=False,
+        )),
         keywords=keywords,
         cnpj_prefix=cnpj_prefix,
     )
@@ -944,11 +941,11 @@ _ALL_UTILITIES_LIST: list[ConcessionariaCadRule] = [
         portal_url="https://www.neoenergia.com/web/brasilia",
     ),
 
-    # 6. GRUPO ENERGISA (10 concessionárias — inclui Nova Friburgo incorporada à Minas Rio)
+    # 6. GRUPO ENERGISA (9 distribuidoras)
     _make_energisa(
         "Energisa Minas Rio", "Energisa Minas Rio", "Energisa Minas Rio — Distribuidora de Energia S.A. (incl. Nova Friburgo)",
         ("MG", "RJ", "SP"), "SE", 5.08, 220, 0.97, "19527639",
-        ("energisa minas rio", "energisa minas gerais", "energisa nova friburgo", "cataguazes leopoldina"),
+        ("energisa minas rio",),
     ),
     _make_energisa(
         "Energisa MT", "Energisa MT", "Energisa Mato Grosso — Distribuidora de Energia S.A.",
@@ -966,11 +963,6 @@ _ALL_UTILITIES_LIST: list[ConcessionariaCadRule] = [
         ("energisa pb", "energisa paraiba", "saelpa"),
     ),
     _make_energisa(
-        "Energisa Borborema", "Energisa Borborema", "Energisa Borborema — Distribuidora de Energia S.A. (Campina Grande/PB)",
-        ("PB",), "NE", 5.76, 380, 0.94, "08826596",
-        ("energisa borborema", "celb", "borborema"),
-    ),
-    _make_energisa(
         "Energisa SE", "Energisa SE", "Energisa Sergipe — Distribuidora de Energia S.A.",
         ("SE",), "NE", 5.58, 220, 0.96, "13017462",
         ("energisa se", "energisa sergipe", "energipe"),
@@ -983,7 +975,7 @@ _ALL_UTILITIES_LIST: list[ConcessionariaCadRule] = [
     _make_energisa(
         "Energisa Sul-Sudeste", "Energisa Sul-Sudeste", "Energisa Sul-Sudeste — Distribuidora de Energia S.A.",
         ("SP", "PR", "MG"), "SE", 5.06, 220, 0.94, "07282377",
-        ("energisa sul sudeste", "energisa sp", "caiua", "ede vp", "bragantina"),
+        ("energisa sul sudeste", "energisa sul-sudeste"),
     ),
     _make_energisa(
         "Energisa RO", "Energisa RO", "Energisa Rondônia — Distribuidora de Energia S.A. (antiga Ceron)",
@@ -1449,22 +1441,6 @@ _ALL_UTILITIES_LIST: list[ConcessionariaCadRule] = [
         keywords=("ienergia",),
         cnpj_prefix="83647933",
     ),
-    _make_regional_utility(
-        key="CFLO (Energisa)",
-        short="CFLO / Bragança (Ref.)",
-        display="Concessionárias Municipais / Padrão Nacional ANEEL (Genérico)",
-        group_name="Concessionárias Regionais ANEEL",
-        states=("SP", "MG", "PR", "SC", "RS", "GO", "BA", "SE", "ES", "MS", "MT", "RJ"),
-        region="SE",
-        aneel_type="Concessionária",
-        norm_code="PRODIST Mód. 3 / ABNT NBR 16690",
-        norm_title="Padrão Nacional ANEEL REN 1.000/2021 para Distribuidoras Locais",
-        hsp=5.10, v_mono=220, v_tri=220, tariff=0.92, fio_b=0.29,
-        portal_name="Portal GD da Concessionária Local",
-        portal_url="https://www.gov.br/aneel/pt-br/assuntos/geracao-distribuida",
-        keywords=("generico aneel", "padrao nacional aneel"),
-    ),
-
     # 13. PRINCIPAIS COOPERATIVAS PERMISSIONÁRIAS ANEEL (12 permissionárias de destaque)
     _make_regional_utility(
         key="CERTEL",
@@ -1657,7 +1633,6 @@ LEGACY_UTILITY_ALIASES: dict[str, str] = {
     "CPFL": "CPFL Paulista",
     "Enel": "Enel SP",
     "Cemig": "Cemig-D",
-    "Energisa": "Energisa MT",
     "Neoenergia": "Neoenergia Coelba",
     "Copel": "Copel-DIS",
     "Celesc": "Celesc-DIS",
@@ -1677,7 +1652,6 @@ LEGACY_UTILITY_ALIASES: dict[str, str] = {
     "Celg": "Equatorial GO",
     "EDP": "EDP SP",
     "Santa Maria": "ELFSM",
-    "Energisa Nova Friburgo": "Energisa Minas Rio",
 }
 
 _NORMALIZED_KEY_INDEX: dict[str, str] = {}
@@ -1692,8 +1666,10 @@ for _alias, _target in LEGACY_UTILITY_ALIASES.items():
 def resolve_utility_key(raw_utility: str | None) -> str:
     """Resolve qualquer sigla, nome completo ou alias legado para a chave canônica da concessionária."""
     if not raw_utility or not raw_utility.strip():
-        return "CPFL Paulista"
+        return ""
     cleaned = raw_utility.strip()
+    if cleaned.upper() in BY_CODE:
+        return BY_CODE[cleaned.upper()]
     if cleaned in CONCESSIONARIAS_CAD_RULES:
         return cleaned
     if cleaned in LEGACY_UTILITY_ALIASES:
@@ -1701,11 +1677,11 @@ def resolve_utility_key(raw_utility: str | None) -> str:
     norm = _normalize_search(cleaned)
     if norm in _NORMALIZED_KEY_INDEX:
         return _NORMALIZED_KEY_INDEX[norm]
-    # Busca parcial por keyword
-    for key, rule in CONCESSIONARIAS_CAD_RULES.items():
-        if norm in _normalize_search(rule.display_name) or any(norm == _normalize_search(kw) for kw in rule.keywords):
-            return key
-    return "CPFL Paulista"
+    return ""
+
+
+def requires_utility_review(value: str | None) -> bool:
+    return not resolve_utility_key(value)
 
 
 UNIVERSAL_ABNT_CAD_RULE = ConcessionariaCadRule(
@@ -1756,8 +1732,12 @@ def get_concessionaria_rule(utility_company: str | None, *, preserve_legacy_key:
     if _normalize_search(raw) in ("universal", "universal_abnt", "universal abnt", "modelo universal", "modelo universal abnt"):
         return UNIVERSAL_ABNT_CAD_RULE
     canonical_key = resolve_utility_key(raw)
+    if not canonical_key:
+        # Apenas para abrir projetos históricos. A chave original permanece intacta.
+        return dataclasses.replace(UNIVERSAL_ABNT_CAD_RULE, utility_key=raw or "Pendente",
+                                   display_name="Distribuidora pendente de revisão", states=())
     rule = CONCESSIONARIAS_CAD_RULES[canonical_key]
-    if preserve_legacy_key and raw in ("CPFL", "Enel", "Cemig", "Energisa", "Neoenergia", "Copel", "Celesc", "Equatorial"):
+    if preserve_legacy_key and raw in ("CPFL", "Enel", "Cemig", "Neoenergia", "Copel", "Celesc", "Equatorial"):
         return dataclasses.replace(rule, utility_key=raw)
     return rule
 
@@ -1779,7 +1759,7 @@ def get_utility_diagram_models(rule: ConcessionariaCadRule) -> list[DiagramModel
     dsv_item = [f"Seccionadora Visível CA ({rule.visible_disconnect_label.replace(chr(10), ' ')})"] if rule.requires_visible_ac_disconnect else []
     primary_norm = extract_primary_norm_code(rule.norm_code)
     eq = rule.stamp_layout == "EQUATORIAL_NT00020"
-    stamp = "Carimbo AutoSolar" if eq else "Carimbo Oficial"
+    stamp = "Carimbo AutoSolar" if eq or rule.utility_key in energisa.CODES else "Carimbo Oficial"
 
     return [
         DiagramModelTemplateInfo(
@@ -2013,7 +1993,7 @@ OFFICIAL_UTILITY_DOCS_BY_GROUP: dict[str, tuple[OfficialDiagramDocumentInfo, ...
             title="Norma Oficial NDU-013 v9.0 — Desenhos NDU 013.01 (Unifilar) e 013.09 (Blocos)",
             doc_type="norm_with_diagrams",
             doc_type_label="Norma Oficial c/ Desenhos",
-            norm_ref="NDU-013 v9.0 (2025/2026)",
+            norm_ref="NDU-013 v9.0 (01/04/2026)",
             file_format="PDF",
             url="https://www.energisa.com.br/sites/energisa/files/media/documents/2026-12/NDU%20013%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20Baixa%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o.pdf",
             includes_drawings="Desenho NDU 013.01 (Diagrama Unifilar FV), Desenho NDU 013.09 (Diagrama de Blocos FV) e Desenho NDU 013.13 (Placa).",
@@ -2024,7 +2004,7 @@ OFFICIAL_UTILITY_DOCS_BY_GROUP: dict[str, tuple[OfficialDiagramDocumentInfo, ...
             title="Norma Oficial NDU-015 — Conexão de GD em Média Tensão",
             doc_type="norm_with_diagrams",
             doc_type_label="Norma Oficial c/ Desenhos",
-            norm_ref="NDU-015 (Jul/2026)",
+            norm_ref="NDU-015 v8.0 (25/04/2026)",
             file_format="PDF",
             url="https://www.energisa.com.br/sites/energisa/files/media/documents/2026-07/NDU%20015%20-%20Crit%C3%A9rios%20para%20a%20Conex%C3%A3o%20em%20M%C3%A9dia%20Tens%C3%A3o%20de%20Acessantes%20de%20Gera%C3%A7%C3%A3o%20Distribu%C3%ADda%20ao%20Sistema%20de%20Distribui%C3%A7%C3%A3o_0.pdf",
             includes_drawings="Diagramas unifilares orientativos de subestação, proteção 27/59/81/32 e conexão em MT.",
@@ -2493,6 +2473,7 @@ def to_summary_response(rule: ConcessionariaCadRule) -> ConcessionariaSummaryRes
     return ConcessionariaSummaryResponse(
         utility_key=rule.utility_key,
         short_name=rule.short_name,
+        sigla=energisa.CODES.get(rule.utility_key),
         display_name=rule.display_name,
         group_name=rule.group_name,
         states=list(rule.states),
@@ -2577,6 +2558,7 @@ def list_concessionarias(
                 " ".join(
                     [
                         rule.utility_key,
+                        energisa.CODES.get(rule.utility_key, ""),
                         rule.short_name,
                         rule.display_name,
                         rule.group_name,
@@ -2621,7 +2603,7 @@ def list_diagram_library(
             rules = []
         else:
             canonical = resolve_utility_key(utility)
-            rules = [CONCESSIONARIAS_CAD_RULES[canonical]]
+            rules = [CONCESSIONARIAS_CAD_RULES[canonical]] if canonical else []
 
     models: list[DiagramModelTemplateInfo] = []
     for r in rules:

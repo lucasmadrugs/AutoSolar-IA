@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   BookOpen,
+  Boxes,
   Building2,
   CheckCircle2,
   ChevronDown,
@@ -32,6 +33,7 @@ import {
   DiagramTemplatePreviewModal,
   type DiagramPreviewTarget,
 } from "@/components/library/DiagramTemplatePreviewModal";
+import { KitCatalog } from "@/components/library/KitCatalog";
 import { NormasConcessionariasTab } from "@/components/library/NormasConcessionariasTab";
 import { RegisterEquipmentForm } from "@/components/library/RegisterEquipmentForm";
 import {
@@ -61,11 +63,12 @@ import type {
   EquipmentDocument,
   NormasConcessionariasListResponse,
   SupplierInfo,
+  SheetFormat,
   UnifilarMode,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type LibrarySectionTab = "datasheets" | "normas" | "diagrams" | "inmetro";
+type LibrarySectionTab = "kits" | "datasheets" | "normas" | "diagrams" | "inmetro";
 
 const CUSTOM_SUPPLIER_KEY = "__MEUS_CADASTROS__";
 
@@ -181,6 +184,7 @@ export default function BibliotecaPage() {
         setDiagramLibrary(diagRes);
         setNormasData(normasRes);
         if (
+          requestedTab === "kits" ||
           requestedTab === "normas" ||
           requestedTab === "diagrams" ||
           requestedTab === "inmetro" ||
@@ -244,7 +248,7 @@ export default function BibliotecaPage() {
     }
   };
 
-  const handleDownloadDxfQuick = async (utilityKey: string, mode: UnifilarMode, sheetFormat: "A1" | "A3" | "A4" = "A3") => {
+  const handleDownloadDxfQuick = async (utilityKey: string, mode: UnifilarMode, sheetFormat: SheetFormat = "A3") => {
     const key = `${utilityKey}:${mode}`;
     setDownloadingDxfKey(key);
     try {
@@ -520,7 +524,7 @@ export default function BibliotecaPage() {
             Biblioteca Técnica
           </h1>
           <p className="max-w-2xl text-sm text-[#475569]">
-            Datasheets separados por fornecedor, normas e modelos das 66 concessionárias, diagramas ABNT e documentação INMETRO.
+            Datasheets separados por fornecedor, normas e modelos das 64 concessionárias, diagramas ABNT e documentação INMETRO.
           </p>
         </div>
 
@@ -625,7 +629,7 @@ export default function BibliotecaPage() {
               {loading ? "—" : (normasData?.kpis.total_documentos ?? 0)}
             </p>
             <span className="font-mono text-[11px] font-bold text-[#64748B]">
-              · {normasData?.kpis.total_concessionarias ?? 66} conc.
+              · {normasData?.kpis.total_concessionarias ?? 64} conc.
             </span>
           </div>
           <p className="mt-0.5 text-[11px] text-[#64748B]">
@@ -665,7 +669,7 @@ export default function BibliotecaPage() {
             {loading ? "—" : (diagramLibrary?.total_models ?? 0) + (diagramLibrary?.universal_models?.length ?? 3)}
           </p>
           <p className="mt-0.5 text-xs text-[#64748B]">
-            3 tipos × {(diagramLibrary?.total_utilities ?? 66) + 1} padrões · {utilitiesWithOfficialCount} c/ oficial
+            3 tipos × {(diagramLibrary?.total_utilities ?? 64) + 1} padrões · {utilitiesWithOfficialCount} c/ oficial
           </p>
         </div>
 
@@ -682,7 +686,7 @@ export default function BibliotecaPage() {
         </div>
       </div>
 
-      {/* Navegação segmentada em 4 seções claras (sem botão duplicado de Cadastrar Equipamento) */}
+      {/* Seções da biblioteca */}
       <div
         role="tablist"
         aria-label="Seções da Biblioteca Técnica"
@@ -697,18 +701,25 @@ export default function BibliotecaPage() {
             count: equipmentDocs.length,
           },
           {
+            id: "kits" as const,
+            domId: "tab-lib-kits",
+            label: "Catálogo de kits",
+            icon: Boxes,
+            count: undefined,
+          },
+          {
             id: "normas" as const,
             domId: "tab-lib-normas",
             label: "Normas & Concessionárias",
             icon: Scale,
-            count: normasData?.kpis.total_concessionarias ?? 66,
+            count: normasData?.kpis.total_concessionarias ?? 64,
           },
           {
             id: "diagrams" as const,
             domId: "tab-lib-diagrams",
             label: "Modelos de Diagramas",
             icon: Compass,
-            count: (diagramLibrary?.total_utilities ?? 66) + 1,
+            count: (diagramLibrary?.total_utilities ?? 64) + 1,
           },
           {
             id: "inmetro" as const,
@@ -758,10 +769,10 @@ export default function BibliotecaPage() {
       </div>
 
       {/* Conteúdo principal */}
-      {loading ? (
+      {activeTab === "kits" ? <KitCatalog /> : loading ? (
         <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white text-sm text-[#475569]">
           <Loader2 className="h-6 w-6 animate-spin text-[#F5A114]" />
-          <span>Carregando datasheets, normas das 66 concessionárias, diagramas e registros INMETRO...</span>
+          <span>Carregando datasheets, normas das 64 concessionárias, diagramas e registros INMETRO...</span>
         </div>
       ) : (
         <>
@@ -1237,7 +1248,7 @@ export default function BibliotecaPage() {
                 </div>
               </section>
 
-              {/* Modelos por Concessionária (66 Concessionárias Brasileiras) */}
+              {/* Modelos por Concessionária (64 Concessionárias Brasileiras) */}
               <section className="space-y-4">
                 <Card className="border-[#E2E8F0] shadow-xs">
                   <CardContent className="space-y-3.5 p-4 sm:p-5">
@@ -1495,11 +1506,6 @@ export default function BibliotecaPage() {
                                 </span>
                               </div>
 
-                              {util.utility_key === "Energisa Borborema" && !book && (
-                                <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
-                                  Modelo Universal. Falta confirmar com a distribuidora qual norma se aplica a Borborema.
-                                </p>
-                              )}
                               {book && bookUrl && (
                                 <section
                                   aria-label={`Modelo Norma de ${util.display_name}`}

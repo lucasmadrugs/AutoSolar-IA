@@ -453,7 +453,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-display text-sm sm:text-base font-extrabold text-white">
-                  Base Regulatória Nacional (Obrigatória para todas as 66 concessionárias)
+                  Base Regulatória Nacional (Obrigatória para todas as 64 concessionárias)
                 </h2>
                 <span className="rounded-md bg-white/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[#F5A114]">
                   {filteredNational.length} normas federais &amp; ABNT

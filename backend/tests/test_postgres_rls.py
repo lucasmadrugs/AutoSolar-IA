@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session
 from app.core import database
 from app.main import app
 
-
 pytestmark = pytest.mark.skipif(not os.getenv("AUTOSOLAR_TEST_POSTGRES_URL"), reason="PostgreSQL de teste não configurado")
 
 
@@ -74,6 +73,16 @@ def test_rls_postgres(engine, monkeypatch):
         })
         assert response.status_code == 201, response.text
         ids.append((tenant, response.json()["id"]))
+        editor_path = f"/api/projetos/{ids[-1][1]}/diagrama/editor"
+        manifest = client.get(editor_path).json()
+        result = client.put(editor_path, json={
+            "revisao": 0, "variante": manifest["variante"],
+            "overrides_ativos": {"bloco_nota_extra": {"ativo": True, "values": {"descricao": "Estudo"}}},
+        })
+        assert result.status_code == 200 and result.json()["revisao"] == 1
+        # A agregação de usos consulta o JSON de projetos sob o mesmo contexto RLS.
+        kits = client.get("/api/v1/bom/kits", params={"alvo_kwp": 5, "ligacao": "Bifásico"})
+        assert kits.status_code == 200 and kits.json() == []
 
     (a, pa), (b, pb) = ids
     with Session(engine) as db:
@@ -99,4 +108,32 @@ def test_rls_postgres(engine, monkeypatch):
     with Session(engine) as db:
         database.apply_postgres_rls_context(db, b, "admin")
         assert db.scalars(text("SELECT id FROM projects")).all() == [pb]
+        assert db.scalars(text("SELECT projeto_id FROM projeto_diagrama_overrides")).all() == [pb]
+        assert db.execute(text("DELETE FROM projeto_diagrama_overrides WHERE projeto_id=:pa"), {"pa": pa}).rowcount == 0
+        with pytest.raises(DBAPIError) as error:
+            db.execute(text("""INSERT INTO projeto_diagrama_overrides
+                (id, tenant_id, projeto_id, variante, revisao, schema_version, overrides, criado_em)
+                VALUES (:id, :b, :pa, 'teste', 1, 1, '{}', now())"""), {"id": str(uuid4()), "b": b, "pa": pa})
+        assert error.value.orig.sqlstate == "42501"
+
+    with Session(engine) as db:
+        database.apply_postgres_rls_context(db, a, "admin")
+        db.execute(text("""INSERT INTO bom_kits(id,tenant_id,nome,nome_normalizado,descricao,favorito,config,resumo,atualizado_em,versao)
+                        VALUES (:id,:a,'Kit','kit','',false,'{}','{}',now(),1)"""), {"id":str(uuid4()),"a":a})
+        db.execute(text("INSERT INTO bom_presets(id,tenant_id,nome,config) VALUES (:id,:a,'P','{}')"),
+                   {"id":str(uuid4()),"a":a})
+        db.execute(text("""INSERT INTO bom_catalogo_itens(id,tenant_id,chave,categoria,subcategoria,fabricante,
+                        modelo,unidade,especificacoes_json,preco_unitario)
+                        VALUES (:id,:a,'cabo','Cabos','CC','','solar','m','{}',32)"""),
+                   {"id":str(uuid4()),"a":a})
+        db.commit()
+    with Session(engine) as db:
+        database.apply_postgres_rls_context(db, b, "admin")
+        for table in ("bom_presets","bom_catalogo_itens","bom_kits"):
+            assert db.scalar(text(f"SELECT count(*) FROM {table} WHERE tenant_id=:a"),{"a":a}) == 0
+            assert db.execute(text(f"UPDATE {table} SET tenant_id=:b WHERE tenant_id=:a"),{"a":a,"b":b}).rowcount == 0
+            assert db.execute(text(f"DELETE FROM {table} WHERE tenant_id=:a"),{"a":a}).rowcount == 0
+        with pytest.raises(DBAPIError):
+            db.execute(text("INSERT INTO bom_presets(id,tenant_id,nome,config) VALUES (:id,:a,'X','{}')"),
+                       {"id":str(uuid4()),"a":a})
     client.close()

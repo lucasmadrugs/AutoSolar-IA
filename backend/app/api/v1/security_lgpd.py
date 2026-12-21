@@ -260,6 +260,7 @@ def anonymize_cliente_lgpd(
         proj.notes = ANONYMIZED_PLACEHOLDER if proj.notes else None
         if proj.acompanhamento:
             proj.acompanhamento.observacoes = None
+        proj.diagram_revisions.clear()
         proj.anonimizado_lgpd = True
 
     cliente.anonymize_lgpd()

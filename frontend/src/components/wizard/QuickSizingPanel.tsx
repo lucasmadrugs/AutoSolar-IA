@@ -21,7 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { formatCurrencyBRL, formatNumberBR } from "@/lib/formatters";
+import { formatCurrencyBRL, formatKwpBR, formatNumberBR } from "@/lib/formatters";
 import type { QuickSizingResponse } from "@/lib/types";
 
 export interface CompleteSizingOverrides {
@@ -39,6 +39,9 @@ interface QuickSizingPanelProps {
   onGoToClientStep: () => void;
   onSaveProject: () => void;
   canSave: boolean;
+  kitMode?: boolean;
+  sizingError?: string;
+  reference?: QuickSizingResponse | null;
 }
 
 export function QuickSizingPanel({
@@ -48,9 +51,16 @@ export function QuickSizingPanel({
   onGoToClientStep,
   onSaveProject,
   canSave,
+  kitMode,
+  sizingError,
+  reference,
 }: QuickSizingPanelProps) {
   const [showElectrical, setShowElectrical] = useState(false);
   const [previewTarget, setPreviewTarget] = useState<DatasheetPreviewTarget | null>(null);
+
+  const bom = sizing?.bom;
+  const critical = bom?.alerts.filter((item) => item.level === "error") ?? [];
+  const warnings = bom?.alerts.filter((item) => item.level === "warning") ?? [];
 
   function openPreview(kind: "module" | "inverter") {
     if (!sizing) return;
@@ -93,7 +103,7 @@ export function QuickSizingPanel({
 
   return (
     <>
-      <Card id="card-system-summary" className="sticky top-6 overflow-hidden border-[#CBD5E1] shadow-sm">
+      <Card id="card-system-summary" className="scroll-mt-20 overflow-hidden border-[#CBD5E1] shadow-sm [overflow-wrap:anywhere]">
         {/* Cabeçalho enxuto */}
         <CardHeader className="bg-[#0F172A] text-white py-4 px-5">
           <div className="flex items-center justify-between gap-2">
@@ -112,8 +122,26 @@ export function QuickSizingPanel({
 
         <CardContent className="p-5 space-y-4">
           {!sizing ? (
-            <div className="py-8 text-center text-xs text-[#64748B]">
-              Calculando dimensionamento...
+            <div className="space-y-3 text-xs text-slate-600" role="status">
+              {kitMode && reference && !loading && !sizingError && (
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <p className="font-semibold text-slate-900">Referência para comparar os kits</p>
+                  <p className="flex flex-wrap justify-between gap-1">
+                    Consumo médio <strong>{formatNumberBR(reference.average_consumption_kwh, 0)} kWh/mês</strong>
+                  </p>
+                  <p className="flex flex-wrap justify-between gap-1">
+                    Potência estimada <strong>{formatKwpBR(reference.system_power_kwp)} kWp</strong>
+                  </p>
+                  <p className="flex flex-wrap justify-between gap-1">
+                    Ligação <strong>{reference.connection_type} · {reference.utility_company}</strong>
+                  </p>
+                </div>
+              )}
+              <p className="leading-relaxed">
+                {loading ? "Calculando dimensionamento…" : sizingError || (kitMode
+                  ? "Selecione um kit para ver a geração, os preços e os alertas. Confira a tensão disponível no local."
+                  : "Confira os dados de consumo para calcular o sistema.")}
+              </p>
             </div>
           ) : (
             <>
@@ -127,7 +155,7 @@ export function QuickSizingPanel({
                     id="sizing-system-kwp"
                     className="mt-1 font-mono text-2xl font-extrabold text-[#0F172A] tabular-nums"
                   >
-                    {formatNumberBR(sizing.system_power_kwp, 2)}{" "}
+                    {formatKwpBR(sizing.system_power_kwp)}{" "}
                     <span className="text-xs font-bold text-[#64748B]">kWp</span>
                   </p>
                   <p id="sizing-module-count" className="mt-0.5 text-[11px] text-[#64748B]">
@@ -156,9 +184,11 @@ export function QuickSizingPanel({
                     <TrendingUp className="h-3.5 w-3.5 text-[#10B981]" />
                     Economia Estimada
                   </span>
-                  <Badge variant="emerald" className="text-[10px]">
-                    Payback ~{formatNumberBR(sizing.estimated_payback_years, 1)} anos
-                  </Badge>
+                  {!bom?.totals.unpriced && sizing.estimated_payback_years > 0 && (
+                    <Badge variant="emerald" className="text-[10px]">
+                      Payback ~{formatNumberBR(sizing.estimated_payback_years, 1)} anos
+                    </Badge>
+                  )}
                 </div>
                 <p
                   id="sizing-monthly-savings"
@@ -171,6 +201,31 @@ export function QuickSizingPanel({
                   {formatCurrencyBRL(sizing.estimated_annual_savings_brl)}/ano
                 </p>
               </div>
+
+              {bom && (
+                <div className="space-y-2 text-xs">
+                  <div className="rounded-xl border border-slate-200 p-3">
+                    <p className="flex flex-wrap items-center justify-between gap-1">
+                      <span>{bom.totals.unpriced ? "Valor parcial" : "Valor final"}</span>
+                      <strong className="font-mono text-sm">
+                        {bom.totals.unpriced === bom.items.length ? "Não precificado" : formatCurrencyBRL(bom.totals.final)}
+                      </strong>
+                    </p>
+                    {bom.totals.unpriced > 0 && (
+                      <p className="mt-1 text-amber-800">{bom.totals.unpriced} de {bom.items.length} itens sem preço. Complete os valores antes da proposta.</p>
+                    )}
+                  </div>
+                  {critical.map(a => <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800" key={a.code}>{a.message}</p>)}
+                  {warnings.length > 0 && (
+                    <details className="rounded-lg bg-amber-50 px-3 py-2.5 text-amber-900">
+                      <summary className="cursor-pointer font-semibold">{warnings.length} avisos técnicos para revisar</summary>
+                      <ul className="mt-2 list-disc space-y-1.5 pl-4 leading-relaxed">
+                        {warnings.map(a => <li key={a.code}>{a.message}</li>)}
+                      </ul>
+                    </details>
+                  )}
+                </div>
+              )}
 
               {/* Equipamentos (compacto) */}
               <div className="space-y-2">
@@ -185,7 +240,7 @@ export function QuickSizingPanel({
                       <Grid2x2 className="h-4 w-4 shrink-0 text-[#64748B]" />
                       <div className="min-w-0">
                         <p className="text-[10px] font-semibold text-[#64748B]">Módulo</p>
-                        <p className="truncate text-xs font-bold text-[#0F172A]" title={sizing.module_model}>
+                        <p className="text-xs font-bold text-[#0F172A]" title={sizing.module_model}>
                           {sizing.module_model}
                         </p>
                       </div>
@@ -215,7 +270,7 @@ export function QuickSizingPanel({
                         </div>
                         <p
                           id="sizing-inverter-model"
-                          className="truncate text-xs font-bold text-[#0F172A]"
+                          className="text-xs font-bold text-[#0F172A]"
                           title={sizing.inverter_model}
                         >
                           {sizing.inverter_model}
@@ -289,7 +344,7 @@ export function QuickSizingPanel({
                 type="button"
                 size="lg"
                 className="w-full"
-                disabled={!canSave || saving}
+                disabled={!canSave || saving || loading || critical.length > 0 || (kitMode && !bom)}
                 onClick={onSaveProject}
               >
                 {saving ? (
@@ -300,7 +355,7 @@ export function QuickSizingPanel({
                 ) : (
                   <>
                     <Save className="h-4 w-4" />
-                    Salvar Projeto Fotovoltaico
+                    {kitMode ? "Criar projeto com kit" : "Salvar Projeto Fotovoltaico"}
                   </>
                 )}
               </Button>

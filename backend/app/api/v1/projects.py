@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-from typing import Literal
-
 import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
+from typing import Annotated, Literal
 from urllib.parse import quote
 
-from fastapi import Header
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session, contains_eager, joinedload, selectinload
 
@@ -24,6 +22,7 @@ from app.models.cliente import Cliente
 from app.models.project import Project
 from app.models.projeto_acompanhamento import ProjetoAcompanhamento
 from app.models.technical_profile import TechnicalProfile
+from app.schemas.bom import Configuration
 from app.schemas.project import (
     DashboardSummaryResponse,
     ProjectAttachmentResponse,
@@ -33,8 +32,14 @@ from app.schemas.project import (
 )
 from app.schemas.sizing import MonthlyConsumptionItem, QuickSizingRequest
 from app.services.audit_service import record_audit_log
-from app.services.concessionarias_rules import LEGACY_UTILITY_ALIASES, resolve_utility_key
+from app.services.bom_service import apply_configuration
+from app.services.concessionarias_rules import (
+    LEGACY_UTILITY_ALIASES,
+    resolve_utility_key,
+    requires_utility_review,
+)
 from app.services.financial_engine import monthly_financials, project_price_brl
+from app.services.kit_service import get_owned_kit, kit_configuration, preview_revision
 from app.services.solar_engine import calculate_quick_sizing
 from app.services.storage_service import (
     delete_private_file,
@@ -43,10 +48,12 @@ from app.services.storage_service import (
 )
 
 router = APIRouter(prefix="/projects", tags=["Projetos Fotovoltaicos"])
+DB = Annotated[Session, Depends(get_db)]
+Tenant = Annotated[CurrentIntegradorContext, Depends(get_current_integrador)]
 
 
 def _generate_project_code(db: Session) -> str:
-    year = datetime.now(timezone.utc).year
+    year = datetime.now(UTC).year
     if db.get_bind().dialect.name == "postgresql":
         seq = db.scalar(select(func.nextval("public.autosolar_project_code_seq")))
         return f"AS-{year}-{seq:04d}"
@@ -78,7 +85,8 @@ def _serialize_project(project: Project) -> ProjectResponse:
         client_phone=cliente.decrypted_telefone if cliente else "",
         client_email=cliente.decrypted_email if cliente else "",
         installation_address=project.installation_address,
-        utility_company=project.utility_company,
+        utility_company=project.utility_company or "",
+        revisao_distribuidora_pendente=requires_utility_review(project.utility_company),
         connection_type=project.connection_type,
         tariff_brl_kwh=project.tariff_brl_kwh,
         consumption_history=project.consumption_history,
@@ -94,7 +102,7 @@ def _serialize_project(project: Project) -> ProjectResponse:
         estimated_monthly_generation_kwh=project.estimated_monthly_generation_kwh,
         estimated_monthly_savings_brl=project.estimated_monthly_savings_brl,
         project_price_brl=project_price_brl(project),
-        project_price_is_estimate=not (project.proposal_config or {}).get("final_price_brl"),
+        project_price_is_estimate=bool((project.sizing_details or {}).get("bom", {}).get("totals", {}).get("unpriced")) or not (project.proposal_config or {}).get("final_price_brl"),
         estimated_annual_savings_brl=project.estimated_annual_savings_brl,
         sizing_details=project.sizing_details,
         proposal_config=project.proposal_config or {},
@@ -158,8 +166,8 @@ def _upsert_encrypted_cliente(
 
 @router.get("/dashboard/summary", response_model=DashboardSummaryResponse)
 def get_dashboard_summary(
-    db: Session = Depends(get_db),
-    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    db: DB,
+    ctx: Tenant,
 ) -> DashboardSummaryResponse:
     """Retorna métricas consolidadas estritamente isoladas ao integrador autenticado."""
     projects = (
@@ -209,11 +217,11 @@ def get_dashboard_summary(
 
 @router.get("", response_model=list[ProjectResponse])
 def list_projects(
+    db: DB,
+    ctx: Tenant,
     search: str | None = Query(default=None, description="Filtrar por cliente, CPF/CNPJ, código ou endereço"),
     utility: str | None = Query(default=None, description="Filtrar por concessionária"),
     etapa: str | None = Query(default=None, description="Filtrar pela etapa atual do CRM"),
-    db: Session = Depends(get_db),
-    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> list[ProjectResponse]:
     """Lista apenas os projetos pertencentes ao integrador_id autenticado."""
     stmt = (
@@ -258,8 +266,8 @@ def list_projects(
 @router.get("/{project_id}", response_model=ProjectResponse)
 def get_project(
     project_id: str,
-    db: Session = Depends(get_db),
-    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    db: DB,
+    ctx: Tenant,
 ) -> ProjectResponse:
     project = get_owned_project_or_403(db, project_id, ctx)
     response = _serialize_project(project)
@@ -276,14 +284,23 @@ def get_project(
     return response
 
 
+def validated_utility(value: str) -> str:
+    from app.services.utility_modules import BY_CODE, REVIEW_REQUIRED
+    if requires_utility_review(value):
+        raise HTTPException(422, REVIEW_REQUIRED)
+    return BY_CODE.get(value.strip().upper(), value.strip())
+
+
 @router.post("", response_model=ProjectResponse, status_code=status.HTTP_201_CREATED)
 def create_project(
     payload: ProjectCreate,
-    db: Session = Depends(get_db),
-    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    db: DB,
+    ctx: Tenant,
     x_declaracao: Literal["dados-cliente-v1"] = Header(...),
 ) -> ProjectResponse:
     """Cria um novo projeto isolado ao integrador, criptografando dados LGPD do cliente e promovendo arquivos para o caminho definitivo."""
+    payload.utility_company = validated_utility(payload.utility_company)
+    kit = get_owned_kit(db, ctx.integrador_id, payload.kit.id, payload.kit.versao) if payload.kit else None
     sizing = calculate_quick_sizing(
         QuickSizingRequest(
             utility_company=payload.utility_company,
@@ -361,6 +378,11 @@ def create_project(
         notes=payload.notes.strip() if payload.notes else None,
     )
 
+    if kit and payload.kit:
+        apply_configuration(db, project, kit_configuration(kit, project, payload.kit.precos))
+        if preview_revision(project.sizing_details) != payload.kit.revisao:
+            raise HTTPException(409, "O dimensionamento ou os preços mudaram. Confira a prévia atualizada.")
+
     for att in payload.attachments:
         draft_key = att.storage_key or extract_storage_key_from_ref(att.file_url) or ""
         final_key = promote_draft_storage_key(
@@ -415,8 +437,8 @@ def create_project(
 def update_project(
     project_id: str,
     payload: ProjectUpdate,
-    db: Session = Depends(get_db),
-    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    db: DB,
+    ctx: Tenant,
 ) -> ProjectResponse:
     project = get_owned_project_or_403(db, project_id, ctx)
 
@@ -443,7 +465,7 @@ def update_project(
         )
 
     if payload.utility_company is not None:
-        project.utility_company = payload.utility_company
+        project.utility_company = validated_utility(payload.utility_company)
         recalculate = True
     if payload.connection_type is not None:
         project.connection_type = payload.connection_type
@@ -472,7 +494,33 @@ def update_project(
     if any(f in payload.model_fields_set for f in sizing_override_fields):
         recalculate = True
 
-    if recalculate:
+    prior = (project.sizing_details or {}).get("bom")
+    if payload.bom is not None:
+        prior_id = (prior or {}).get("config", {}).get("kit_id")
+        if payload.bom.kit_id and payload.bom.kit_id != prior_id:
+            get_owned_kit(db, ctx.integrador_id, payload.bom.kit_id)
+        apply_configuration(db, project, payload.bom)
+    elif recalculate and prior:
+        config = Configuration.model_validate(prior["config"])
+        for field in ("module_doc_id", "inverter_doc_id"):
+            if field in payload.model_fields_set:
+                if getattr(config, field) != getattr(payload, field):
+                    config.kit_id = None
+                setattr(config, field, getattr(payload,field))
+        for field, name, multiplier in [
+            ("module_count_override","modules",1), ("inverter_quantity","units",1),
+            ("performance_ratio","pr",100), ("cable_distance_m","ac_distance",1),
+            ("dc_cable_distance_m","dc_distance",2), ("min_ambient_temp_c","min_temp",1),
+            ("structure_type","roof",1),
+        ]:
+            if field in payload.model_fields_set:
+                value = getattr(payload,field)
+                if value is None:
+                    config.values.pop(name,None)
+                else:
+                    config.values[name] = value * multiplier
+        apply_configuration(db,project,Configuration.model_validate(config.model_dump(exclude_unset=True)))
+    elif recalculate:
         prev_sizing = project.sizing_details or {}
         history_items = [MonthlyConsumptionItem(**item) for item in project.consumption_history]
 
@@ -586,8 +634,8 @@ def update_project(
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_project(
     project_id: str,
-    db: Session = Depends(get_db),
-    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    db: DB,
+    ctx: Tenant,
 ) -> None:
     project = get_owned_project_or_403(db, project_id, ctx)
     code = project.code

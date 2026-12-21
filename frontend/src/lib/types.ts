@@ -1,3 +1,4 @@
+import type { Bom, Configuration, KitSelection } from "./bom";
 export const UTILITY_COMPANIES = [
   "CPFL Paulista",
   "Enel SP",
@@ -35,7 +36,7 @@ export const ROOF_STRUCTURE_TYPES = [
 
 export type RoofStructureType = (typeof ROOF_STRUCTURE_TYPES)[number] | string;
 
-export type InverterTopologyType = "string" | "micro" | "hybrid";
+export type InverterTopologyType = "string" | "micro" | "hybrid" | "mlpe";
 
 export type ProposalDesignTemplate =
   | "solar_tech"
@@ -131,6 +132,7 @@ export interface QuickSizingRequest {
 }
 
 export interface QuickSizingResponse {
+  bom?: Bom;
   utility_company: string;
   connection_type: string;
   nominal_voltage_v: number;
@@ -271,6 +273,7 @@ export interface ProjectCrm extends CrmUpdate {
 }
 
 export interface Project {
+  revisao_distribuidora_pendente: boolean;
   id: string;
   integrador_id: string;
   cliente_id: string | null;
@@ -311,7 +314,13 @@ export interface Project {
   updated_at: string;
 }
 
+export type KitSite = Pick<ProjectCreateInput,
+  "installation_address" | "utility_company" | "connection_type" | "tariff_brl_kwh" |
+  "consumption_history" | "module_power_wp"
+>;
+
 export interface ProjectCreateInput {
+  kit?: KitSelection & { revisao: string };
   client_name: string;
   client_document: string;
   client_phone?: string;
@@ -336,6 +345,7 @@ export interface ProjectCreateInput {
 }
 
 export interface ProjectUpdateInput {
+  bom?: Configuration;
   client_name?: string;
   client_document?: string;
   client_phone?: string;
@@ -572,6 +582,7 @@ export interface ArtTechnicalQuantification {
 }
 
 export interface ArtDraft {
+  status_assinatura?: string | null;
   project_id: string;
   project_code: string;
   document_type: ArtDocumentType;
@@ -593,14 +604,77 @@ export interface ArtDraft {
 }
 
 export type UnifilarMode = "simplified" | "complete" | "multifilar";
-export type SheetFormat = "A1" | "A3" | "A4";
+export type SheetFormat = "A1" | "A2" | "A3" | "A4";
 
 export interface UnifilarRequest {
+  orientacao?: "paisagem" | "retrato";
   mode?: UnifilarMode;
   sheet_format?: SheetFormat;
   utility_override?: UtilityCompany | null;
   include_string_box?: boolean;
   force_visible_ac_disconnect?: boolean | null;
+}
+
+export interface ZoneEdit {
+  ativo?: boolean | null;
+  desbloqueado?: boolean;
+  values?: Record<string, string>;
+}
+
+export type DiagramEdits = Record<string, ZoneEdit>;
+
+export interface DiagramZone {
+  zone_id: string;
+  zone_type: string;
+  label: string;
+  group: string;
+  bbox: { x: number; y: number; w: number; h: number };
+  z_index: number;
+  state: "ativo" | "opcional_oculto" | "slot_insercao";
+  removable: boolean;
+  locked_by_norm: boolean;
+  required_fields: string[];
+  values: Record<string, string>;
+  fields_schema: {
+    key: string;
+    label: string;
+    type: "text" | "select";
+    options: string[];
+    max_length: number;
+  }[];
+}
+
+export interface EditorManifest {
+  schema_version: 1;
+  revisao: number;
+  variante: string;
+  projeto_id: string;
+  concessionaria_slug: string;
+  modelo_id: string;
+  origem_layout: "modelo_oficial_reproduzido" | "conforme_texto_norma" | "universal_fallback";
+  personalizado: boolean;
+  canvas: {
+    formato: SheetFormat;
+    orientacao: "paisagem" | "retrato";
+    width_mm: number;
+    height_mm: number;
+    aspect_ratio: number;
+    dxf_version: string;
+    entity_count: number;
+  };
+  capabilities: Record<string, boolean>;
+  zones: DiagramZone[];
+  insert_slots: {
+    slot_id: string;
+    zone_type: string;
+    label: string;
+    anchor: { x: number; y: number };
+    default_position_option: string;
+    allowed_positions: string[];
+  }[];
+  preview: { format: "svg"; data: string };
+  alertas_normativos: string[];
+  overrides_ativos: DiagramEdits;
 }
 
 export interface UnifilarStringDetail {
@@ -644,6 +718,12 @@ export interface UnifilarTitleBlockData {
 }
 
 export interface UnifilarPreview {
+  status_desenho: string;
+  bloqueios_exportacao: string[];
+  pendencias_entrada: string[];
+  campos_carimbo: [string, string][];
+  personalizado: boolean;
+  revisao: number;
   project_id: string;
   project_code: string;
   mode: UnifilarMode;
@@ -687,7 +767,11 @@ export interface CreditAllocationItem {
 
 interface EntryData {
   inverter_phases?: "L1" | "L2" | "L3" | "L1-L2" | "L1-L3" | "L2-L3" | "L1-L2-L3" | null;
-  grid_voltage?: "127/220" | "220/380" | null;
+  grid_voltage?: "127/220" | "220/380" | "120/240" | "127/254" | "115/230" | "220/440" | null;
+  zero_grid?: boolean;
+  bess?: boolean;
+  power_reduction?: boolean;
+  emuc?: boolean;
   mono_fv_single_pole?: boolean;
   entrance_environment?: "urbano_sem_pda" | "urbano_com_pda" | "rural" | null;
   generation_installed?: boolean | null;
@@ -858,12 +942,23 @@ export interface EngineeringCalculationSummary {
 export interface DossierPackageFileItem {
   filename: string;
   title: string;
-  file_type: "PDF" | "DXF";
+  file_type: "PDF" | "DXF" | "XLSX";
   status: "ready" | "warning";
   note: string;
 }
 
 export interface HomologationDossier extends EntryData {
+  revisao_distribuidora_pendente: boolean;
+  apto_para_protocolo: boolean;
+  status_desenho: string;
+  status_assinatura: string | null;
+  modulo_normativo: string | null;
+  sigla_distribuidora: string | null;
+  bloqueios_exportacao: string[];
+  alertas_normativos: string[];
+  entregaveis: Record<string, string>;
+  redes_disponiveis: string[];
+  utm: { datum: string; fuso: number; hemisferio: string; easting: number; northing: number } | null;
   declared_entrance_breaker_a?: number | null;
   project_id: string;
   project_code: string;
@@ -1026,6 +1121,7 @@ export interface ConcessionariaSummary {
   } | null;
   utility_key: string;
   short_name: string;
+  sigla?: string | null;
   display_name: string;
   group_name: string;
   states: string[];

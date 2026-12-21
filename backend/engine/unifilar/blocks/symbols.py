@@ -7,10 +7,34 @@ from ezdxf.enums import TextEntityAlignment
 class CadDrawer:
     """Auxiliar paramétrico de desenho vetorial em coordenadas A3 (420x297 mm) escaláveis para A4."""
 
-    def __init__(self, doc: ezdxf.document.Drawing, scale: float = 1.0):
+    def __init__(self, doc: ezdxf.document.Drawing, scale: float = 1.0, registry=None):
         self.doc = doc
         self.msp = doc.modelspace()
         self.s = scale
+        self.registry = registry
+
+    def zone(self, key=None, label="", *, group="eletrico", locked=False, kind=""):
+        """Inicia um trecho do desenho. Reabrir uma zona agrega as entidades do trecho."""
+        if self.registry:
+            self.registry.mark(self, key, label, group, locked, kind)
+
+    def field(self, label):
+        if self.registry:
+            self.registry.names[self.msp[-1]] = label
+
+    def workspace(self, x, y, width, height, *, croqui=False):
+        if self.registry:
+            self.registry.slots.workspace(self, x, y, width, height, croqui)
+
+    def slot(self, key, x, y, position):
+        if self.registry and key in self.registry.slots.native:
+            self.registry.slots.anchor(key, self.pt(x, y), position)
+
+    def wire(self, x1, y1, x2, y2, layer, key, position, *, at=0.5):
+        """O próprio condutor determina o eixo, o sentido e a âncora do bloco."""
+        self.line(x1, y1, x2, y2, layer)
+        if self.registry:
+            self.registry.slots.wire(key, position, self.msp[-1], at)
 
     def pt(self, x: float, y: float) -> tuple[float, float]:
         return (round(x * self.s, 3), round(y * self.s, 3))
@@ -192,6 +216,7 @@ class CadDrawer:
     def draw_bidirectional_meter(self, cx: float, cy: float, r: float = 11.5) -> None:
         self.circle(cx, cy, r, layer="4-EQUIPAMENTOS")
         self.text("kWh", cx, cy + 2.2, height=3.0, layer="4-EQUIPAMENTOS")
+        self.field("Identificação do medidor")
         # Setas bidirecionais (<- ->)
         self.line(cx - 6.0, cy - 3.2, cx + 6.0, cy - 3.2, layer="5-PROTECOES")
         self.line(cx - 6.0, cy - 3.2, cx - 3.8, cy - 1.8, layer="5-PROTECOES")

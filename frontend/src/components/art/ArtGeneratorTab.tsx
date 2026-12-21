@@ -134,8 +134,8 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
       contract_value_brl: Number.isFinite(parsedVal) && parsedVal >= 0 ? parsedVal : undefined,
       start_date: startDate || undefined,
       expected_end_date: expectedEndDate || undefined,
-      latitude: latitude.trim() || undefined,
-      longitude: longitude.trim() || undefined,
+      latitude: latitude.trim() || (draft?.status_assinatura ? "" : undefined),
+      longitude: longitude.trim() || (draft?.status_assinatura ? "" : undefined),
       signature_mode: signatureMode,
       technical_observations: includeCustomObs && obsEditedManually ? observations : undefined,
     };
@@ -669,7 +669,7 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
                     <p className="text-[10px] text-[#64748B]">
                       {draft.client_site.coordinates_source === "manual"
                         ? "Coordenadas personalizadas"
-                        : `Ref. automática: ${draft.client_site.detected_location}`}
+                        : draft.status_assinatura ? "Informe as coordenadas WGS 84 levantadas na instalação." : `Ref. automática: ${draft.client_site.detected_location}`}
                     </p>
                   </div>
 
@@ -751,12 +751,12 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
                 Modo de Assinatura no Espelho PDF
               </CardTitle>
               <CardDescription className="text-xs">
-                Embuta a assinatura PNG salva no Perfil Técnico ou reserve área qualificada Gov.br / ICP-Brasil.
+                {draft.status_assinatura ?? "Use a assinatura PNG do perfil ou reserve espaço para assinatura eletrônica."}
               </CardDescription>
             </CardHeader>
             <CardContent className="p-5 space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <button
+                {!draft.status_assinatura && <button
                   id="btn-sig-mode-digitalized"
                   type="button"
                   onClick={() => setSignatureMode("digitalized")}
@@ -793,7 +793,7 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
                       </span>
                     )}
                   </div>
-                </button>
+                </button>}
 
                 <button
                   id="btn-sig-mode-icp"
@@ -809,19 +809,19 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-extrabold uppercase tracking-wide text-[#11182B]">
-                        B · Gov.br / ICP-Brasil
+                        {draft.status_assinatura ? "ICP-Brasil" : "B · Gov.br / ICP-Brasil"}
                       </span>
                       {signatureMode === "icp_brasil" && <Badge variant="navy">Ativo</Badge>}
                     </div>
                     <p className="text-xs text-[#475569]">
-                      Gera quadros reservados com hash de integridade para assinatura eletrônica qualificada.
+                      Reserva espaço no PDF para o responsável técnico assinar com seu certificado.
                     </p>
                   </div>
 
                   <div className="rounded-lg border border-dashed border-blue-400 bg-blue-50/50 p-2.5 h-16 flex flex-col items-center justify-center text-center">
                     <ShieldCheck className="h-4 w-4 text-blue-700" />
                     <span className="mt-1 text-[10px] font-bold text-blue-800">
-                      Área Reservada ICP-Brasil / Gov.br
+                      {draft.status_assinatura ? "Área reservada ICP-Brasil" : "Área reservada ICP-Brasil / Gov.br"}
                     </span>
                   </div>
                 </button>
@@ -941,7 +941,7 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
                     {draft.client_site.installation_address}
                   </p>
                   <p className="font-mono text-[11px] text-[#64748B]">
-                    WGS-84: {latitude}, {longitude}
+                    {latitude && longitude ? `WGS-84 · ${latitude}, ${longitude}` : "Coordenadas pendentes"}
                   </p>
                 </div>
               </div>

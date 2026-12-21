@@ -9,6 +9,7 @@ from typing import Any
 from weasyprint import HTML
 
 from app.api.v1.profile import _is_profile_complete
+from app.services.utility_modules import module_for
 from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.art import (
@@ -22,6 +23,7 @@ from app.schemas.art import (
     ArtTechnicalQuantification,
     ArtVoltageOption,
 )
+from app.services.bom_documents import scope
 from app.services.financial_engine import detect_solar_location
 from app.services.pdf_service import _fmt_brl, _fmt_num, _load_upload_as_data_uri
 
@@ -164,6 +166,8 @@ def _detect_default_voltage(project: Project) -> ArtVoltageOption:
 
 
 def _detect_default_contract_value(project: Project) -> float:
+    if bom := (project.sizing_details or {}).get("bom"):
+        return bom["totals"]["final"]
     proposal_cfg = project.proposal_config or {}
     if isinstance(proposal_cfg.get("final_price_brl"), (int, float)) and proposal_cfg["final_price_brl"] > 0:
         return round(float(proposal_cfg["final_price_brl"]), 2)
@@ -185,16 +189,34 @@ def _build_default_observations(
     dc_cable = str(sizing.get("dc_cable_specification") or f"Cabo Solar {project.dc_cable_section_mm2:g} mm²")
     dps_spec = str(sizing.get("dps_specification") or "DPS Classe II CA/CC")
 
+    connection = f"baixa tensão ({voltage_level} — padrão {project.connection_type})"
+    if sizing.get("bom", {}).get("values", {}).get("entrance") == "Cabine MT · Grupo A":
+        connection = "média tensão (cabine MT, Grupo A)"
     return (
-        f"{preset.full_title}, conectado em baixa tensão ({voltage_level} — padrão {project.connection_type}) "
+        f"{preset.full_title}, conectado em {connection} "
         f"junto à concessionária {project.utility_company}. "
         f"Arranjo composto por {project.module_count} módulos fotovoltaicos ({module_model}), "
         f"totalizando potência instalada de {_fmt_num(project.system_power_kwp, 2)} kWp (CC), "
-        f"acoplado a 01 inversor {project.inverter_model} de potência nominal {_fmt_num(project.inverter_power_kw, 2)} kW (CA). "
+        f"acoplado a {sizing.get('inverter_quantity',1)} inversor(es) {sizing.get('inverter_model') or project.inverter_model} de potência nominal {_fmt_num(project.inverter_power_kw, 2)} kW (CA). "
         f"Proteções e cabeamento dimensionados conforme ABNT NBR 5410, ABNT NBR 16690, ABNT NBR 16612, "
         f"PRODIST Módulo 3, REN ANEEL nº 1000/2021 e Lei nº 14.300/2022: "
         f"{breaker_spec}; {dps_spec}; {ac_cable}; {dc_cable}."
     )
+
+
+def refresh_art_defaults(project: Project) -> None:
+    """Só atualiza os campos que conferem com a versão automática antes da troca de kit."""
+    if not project.art_config:
+        return
+    config = dict(project.art_config)
+    preset = ART_SERVICE_PRESETS.get(config.get("service_preset") or "projeto_execucao")
+    voltage = config.get("voltage_level") or _detect_default_voltage(project)
+    obs = (config.get("technical_observations") or "").split("\n[BOM]")[0].strip()
+    if preset and obs == _build_default_observations(project, preset, voltage):
+        config.pop("technical_observations", None)
+    if config.get("contract_value_brl") == _detect_default_contract_value(project):
+        config.pop("contract_value_brl", None)
+    project.art_config = config
 
 
 def _format_iso_to_br(iso_date: str) -> str:
@@ -216,6 +238,9 @@ def build_art_draft(
     if config_override is not None:
         merged.update(config_override.model_dump(exclude_unset=True))
 
+    module = module_for(project.utility_company)
+    if module:
+        merged["signature_mode"] = "icp_brasil"
     cfg = ArtConfigInput(**merged)
 
     detected_location, detected_state, _, _ = detect_solar_location(
@@ -255,6 +280,13 @@ def build_art_draft(
         )
         coord_source = "estimada_cidade"
 
+    # Versões anteriores salvaram o centro da cidade como se fosse um levantamento.
+    # Não promover essa estimativa a coordenadas de projeto ao reabrir o formulário.
+    if module and (coord_source != "manual" or (lat, lng) in CITY_COORDINATES.values()
+                   or (lat, lng) in STATE_COORDINATES.values()):
+        lat = lng = ""
+        coord_source = "estimada_cidade"
+
     # Observações técnicas normativas (regenera se não houver override customizado ou se mudou preset sem texto custom)
     default_obs = _build_default_observations(project, preset, voltage_level)
     technical_observations = (
@@ -264,6 +296,9 @@ def build_art_draft(
     )
 
     sizing = project.sizing_details or {}
+    if bom := sizing.get("bom"):
+        base_obs = technical_observations.split("\n[BOM]")[0]
+        technical_observations = f"{base_obs}\n[BOM] {project.system_power_kwp:g} kWp · {project.inverter_power_kw:g} kW CA · {scope(bom['values'])}"
     module_model = str(sizing.get("module_model") or f"Módulo Monocristalino {project.module_power_wp} Wp")
     breaker_spec = str(sizing.get("breaker_specification") or f"Disjuntor DIN {project.breaker_rating_a}A Curva C")
     ac_cable = str(sizing.get("ac_cable_specification") or f"Cabo Cobre {project.ac_cable_section_mm2:g} mm²")
@@ -292,7 +327,7 @@ def build_art_draft(
         installation_address=project.installation_address or "",
         detected_location=detected_location,
         detected_state=detected_state,
-        utility_company=project.utility_company or "CPFL",
+        utility_company=project.utility_company or "Distribuidora pendente",
         latitude=lat,
         longitude=lng,
         coordinates_source=coord_source,  # type: ignore[arg-type]
@@ -410,6 +445,7 @@ def build_art_draft(
         start_date=start_date,
         expected_end_date=expected_end_date,
         signature_mode=cfg.signature_mode,
+        status_assinatura=module.ICP if module else None,
         generated_at_br=now.strftime("%d/%m/%Y"),
         responsible=responsible,
         client_site=client_site,
@@ -426,7 +462,7 @@ def _render_art_mirror_html(
     profile: TechnicalProfile | None,
 ) -> str:
     logo_uri = _load_upload_as_data_uri(profile.logo_url if profile else None)
-    sig_uri = _load_upload_as_data_uri(profile.signature_url if profile else None)
+    sig_uri = None if draft.status_assinatura else _load_upload_as_data_uri(profile.signature_url if profile else None)
 
     doc_hash = hashlib.sha256(
         f"{draft.project_code}|{draft.protocol_number}|{draft.client_site.client_document}|{draft.quantification.system_power_kwp}".encode(
@@ -486,14 +522,14 @@ def _render_art_mirror_html(
     else:
         signature_section_html = f"""
         <div class="sig-mode-badge icp">
-          Modo de Assinatura: Preparado para Assinatura Eletrônica Qualificada (Gov.br / Certificado Digital ICP-Brasil)
+          {_esc(draft.status_assinatura) if draft.status_assinatura else "Modo de Assinatura: Preparado para Assinatura Eletrônica Qualificada (Gov.br / Certificado Digital ICP-Brasil)"}
         </div>
         <div class="signatures-grid">
           <div class="icp-box">
             <div class="icp-header">ÁREA RESERVADA — ASSINATURA DIGITAL (CONTRATADO / RT)</div>
             <div class="icp-drop-zone">
               Posicione aqui o carimbo de assinatura digital<br />
-              <strong>Gov.br (Ouro/Prata) ou Certificado Digital e-CPF / ICP-Brasil</strong>
+              <strong>{"Certificado digital ICP-Brasil" if draft.status_assinatura else "Gov.br (Ouro/Prata) ou Certificado Digital e-CPF / ICP-Brasil"}</strong>
             </div>
             <div class="icp-meta">
               <strong>{_esc(draft.responsible.engineer_name or "Responsável Técnico")}</strong><br />
@@ -1047,11 +1083,11 @@ def _render_art_mirror_html(
         </div>
         <div class="field">
           <div class="f-label">Latitude (WGS-84)</div>
-          <div class="f-value mono">{_esc(draft.client_site.latitude)}</div>
+          <div class="f-value mono">{_esc(draft.client_site.latitude or "Pendente")}</div>
         </div>
         <div class="field">
           <div class="f-label">Longitude (WGS-84)</div>
-          <div class="f-value mono">{_esc(draft.client_site.longitude)}</div>
+          <div class="f-value mono">{_esc(draft.client_site.longitude or "Pendente")}</div>
         </div>
       </div>
     </div>
@@ -1143,7 +1179,7 @@ def _render_art_mirror_html(
       <div class="art-box-body">
         <ul class="decl-list">
           <li><strong>Normas Técnicas:</strong> Declaro que o projeto e/ou a execução do sistema de microgeração fotovoltaica atendem integralmente às normas ABNT NBR 5410 (Instalações Elétricas de Baixa Tensão), ABNT NBR 16690 (Instalações Elétricas de Arranjos Fotovoltaicos), ABNT NBR 16612 (Cabos de Potência para Sistemas Fotovoltaicos), PRODIST Módulo 3, REN ANEEL nº 1000/2021 e Lei Federal nº 14.300/2022.</li>
-          <li><strong>Equipamentos Certificados:</strong> Os módulos fotovoltaicos e o inversor interativo possuem registro ativo de conformidade no INMETRO e atendem aos requisitos anti-ilhamento e de qualidade de energia da concessionária {_esc(draft.client_site.utility_company)}.</li>
+          <li><strong>Conformidade dos equipamentos</strong> · Verificar o registro INMETRO aplicável aos módulos e ao inversor, o anti-ilhamento e os requisitos de qualidade de energia da concessionária {_esc(draft.client_site.utility_company)}.</li>
           <li><strong>Acessibilidade e Arbitragem:</strong> Declaro ciência quanto às regras de acessibilidade aplicáveis (Decreto nº 5.296/2004) quando cabíveis e às normas de ética profissional vigentes no âmbito do {_esc(draft.council_name)}.</li>
         </ul>
       </div>

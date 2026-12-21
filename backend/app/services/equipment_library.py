@@ -167,8 +167,7 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
                         "## Principais Distribuidores no Brasil",
                         ", ".join(suppliers) if suppliers else "Rede Nacional de Distribuidores Solares",
                         "## Conformidade Normativa (Brasil)",
-                        f"Registro INMETRO: {inmetro_registry}",
-                        "Ensaios e certificação conforme ABNT NBR 16149, NBR 16150, NBR IEC 62116 e NBR 16690.",
+                        "Ficha de referência. Verificar dados e certificações aplicáveis com o fabricante.",
                         *(
                             [f"Referência oficial do fabricante: {official_source_url}"]
                             if official_source_url
@@ -180,26 +179,15 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
 
         inm_file = f"inmetro_{slug}.pdf"
         inm_path = base_dir / inm_file
-        if not inm_path.exists():
-            inm_bytes = _generate_reference_pdf(
-                title=f"REGISTRO DE CONFORMIDADE INMETRO — {brand.upper()}",
-                subtitle=f"Portaria INMETRO nº 140/2022 · {inmetro_registry}",
-                lines=[
-                    "## Identificação do Equipamento Homologado",
-                    f"Categoria: {'Módulo Fotovoltaico' if category == 'module' else 'Inversor / Microinversor Fotovoltaico'}",
-                    f"Fabricante / Marca: {brand}",
-                    f"Modelo Registrado: {model_name}",
-                    f"Potência Nominal: {power_label}",
-                    f"Nº Registro INMETRO: {inmetro_registry}",
-                    "## Resumo Técnico Vinculado",
-                    *_format_specs_summary(item),
-                    "## Declaração de Regularidade",
-                    "Equipamento constante na tabela ativa do Programa Brasileiro de Etiquetagem (PBE Fotovoltaico / INMETRO).",
-                    "Atende aos critérios de segurança elétrica e proteção anti-ilhamento exigidos pelas distribuidoras brasileiras (ANEEL REN 1.000/2021).",
-                ],
-            )
-            inm_path.write_bytes(inm_bytes)
-
+        # Mantenha o link legado mesmo em instalações sem os anexos da biblioteca.
+        if not inm_path.is_file():
+            inm_path.write_bytes(_generate_reference_pdf(
+                title="VERIFICAÇÃO DOCUMENTAL INMETRO",
+                subtitle="Guia de conferência. Não constitui certificado nem comprova registro.",
+                lines=[f"Fabricante: {brand}", f"Modelo: {model_name}",
+                       "Verifique o enquadramento nas Portarias 140/2022 e 515/2023.",
+                       "Consulte o cadastro oficial, confira o modelo e a validade e anexe o PDF oficial."],
+            ))
         key = (category, model_name.strip().lower())
         doc = existing_by_key.get(key)
         if doc is None:
@@ -383,6 +371,9 @@ def match_project_equipment_docs(
 
     sizing = project.sizing_details or {}
     hom_cfg = project.homologation_config or {}
+    if sizing.get("bom"):
+        return (next((d for d in modules if d.id == sizing.get("selected_module_doc_id")),None),
+                next((d for d in inverters if d.id == sizing.get("selected_inverter_doc_id")),None))
     effective_mod_id = module_doc_id or hom_cfg.get("module_doc_id") or sizing.get("selected_module_doc_id")
     effective_inv_id = inverter_doc_id or hom_cfg.get("inverter_doc_id") or sizing.get("selected_inverter_doc_id")
 
@@ -421,6 +412,22 @@ def match_project_equipment_docs(
     return matched_mod, matched_inv
 
 
+def equipment_documents_linked(
+    project: Project, module: EquipmentDocument | None, inverter: EquipmentDocument | None
+) -> tuple[bool, bool]:
+    """Referências da biblioteca e guias de consulta não são certificados enviados pelo integrador."""
+    sizing = project.sizing_details or {}
+    bom = sizing.get("bom", {})
+    exempt = bom.get("values", {}).get("exempt", False) or (sizing.get("inverter_unit_power_kw") or 0) > 75
+    module_ready = bool(module and module.datasheet_url and module.integrador_id and module.inmetro_url)
+    inverter_ready = bool(
+        inverter and inverter.datasheet_url
+        and (exempt or (inverter.integrador_id and inverter.inmetro_url))
+        and not bom.get("config", {}).get("inverters")
+    )
+    return module_ready, inverter_ready
+
+
 def build_datasheets_and_inmetro_bundle_pdf(
     project: Project,
     module_doc: EquipmentDocument | None,
@@ -457,9 +464,15 @@ def build_datasheets_and_inmetro_bundle_pdf(
             else ["Cadastre o PDF na Biblioteca de Equipamentos."]
         ),
     ]
+    bom = (project.sizing_details or {}).get("bom")
+    if bom:
+        cover_lines = [line for line in cover_lines if not line.startswith(("Registro INMETRO:", "Arquivo INMETRO:"))]
+        cover_lines.extend(["## Enquadramento INMETRO · Portarias 140/2022 e 515/2023",
+                            "Inversor · " + bom["values"]["inmetro"],
+                            "Referências do catálogo requerem verificação. Anexar certificados oficiais aplicáveis."])
     cover_bytes = _generate_reference_pdf(
         title="ANEXO TÉCNICO — DATASHEETS E REGISTROS INMETRO",
-        subtitle="Portaria INMETRO nº 140/2022 · Documentação Oficial dos Equipamentos Selecionados",
+        subtitle="Portaria INMETRO nº 140/2022 · Documentação dos Equipamentos Selecionados",
         lines=cover_lines,
     )
     for page in PdfReader(io.BytesIO(cover_bytes)).pages:
@@ -469,6 +482,8 @@ def build_datasheets_and_inmetro_bundle_pdf(
         if doc is None:
             continue
         for asset_url in (doc.datasheet_url, doc.inmetro_url):
+            if bom and asset_url == doc.inmetro_url and doc.integrador_id is None:
+                continue
             raw_pdf = _read_equipment_asset_bytes(asset_url)
             if raw_pdf:
                 try:

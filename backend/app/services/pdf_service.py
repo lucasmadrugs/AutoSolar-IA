@@ -1208,7 +1208,7 @@ def _render_legal_basis_box(analysis: ProposalAnalysisResponse, *, compact: bool
         compact_items = [
             f"<strong>CDC (Lei nº 8.078/1990 — Arts. 6º III, 30, 31, 40, 50 e 52):</strong> orçamento vinculativo válido por {analysis.validity_days} dias, preço transparente à vista/financiado e garantias legais (90 dias) + contratuais de fábrica.",
             "<strong>Marco Legal GD &amp; ANEEL (Lei nº 14.300/2022 · REN nº 1.000/2021 e 1.059/2023 · PRODIST Mód. 3):</strong> simulação conforme SCEE (GD II), escalonamento TUSD Fio B, custo de disponibilidade, CIP e conexão condicionada ao Orçamento de Conexão.",
-            "<strong>Segurança, INMETRO &amp; RT (Portaria INMETRO 140/2022 · ABNT NBR 16690 / NBR 5410 / NBR IEC 62116 · Leis 5.194/66 e 13.639/18):</strong> equipamentos homologados, proteções CC/CA (DPS Classe II) e execução sob ART/TRT.",
+            "<strong>Segurança, INMETRO &amp; RT (Portaria INMETRO 140/2022 · ABNT NBR 16690 / NBR 5410 / NBR IEC 62116 · Leis 5.194/66 e 13.639/18):</strong> verificar registros aplicáveis, proteções CC/CA e responsabilidade técnica.",
             "<strong>LGPD (Lei nº 13.709/2018 — Art. 7º, V):</strong> dados pessoais tratados exclusivamente para esta proposta, execução contratual e homologação junto à distribuidora.",
         ]
         items_html = "\n".join(f"<li>{item}</li>" for item in compact_items)
@@ -1223,6 +1223,13 @@ def _render_legal_basis_box(analysis: ProposalAnalysisResponse, *, compact: bool
       </ul>
     </div>
     """
+
+
+def _proposal_amount(project: Project, amount: float) -> str:
+    totals = (project.sizing_details or {}).get("bom", {}).get("totals", {})
+    if totals.get("unpriced"):
+        return f"{_fmt_brl(amount)} (parcial)" if amount else "Não precificado"
+    return _fmt_brl(amount)
 
 
 def _render_simple_proposal_html(
@@ -1330,8 +1337,8 @@ def _render_simple_proposal_html(
     <div class="kpi-grid">
       <div class="kpi-card navy">
         <div class="kpi-label">Investimento Total</div>
-        <div class="kpi-value">{_fmt_brl(analysis.final_price_brl)}</div>
-        <div class="kpi-sub">À vista: {_fmt_brl(analysis.cash_price_brl)} (-{_fmt_num(analysis.cash_discount_percent, 1)}%)</div>
+        <div class="kpi-value">{_proposal_amount(project, analysis.final_price_brl)}</div>
+        <div class="kpi-sub">À vista: {_proposal_amount(project, analysis.cash_price_brl)} (-{_fmt_num(analysis.cash_discount_percent, 1)}%)</div>
       </div>
       <div class="kpi-card amber">
         <div class="kpi-label">Payback Simples</div>
@@ -1387,7 +1394,7 @@ def _render_simple_proposal_html(
     </div>
 
     <div class="panel">
-      <h3 class="panel-title">Equipamentos Homologados (INMETRO), Serviços e Garantias</h3>
+      <h3 class="panel-title">Equipamentos, Serviços e Garantias</h3>
       <table class="data-table">
         <thead>
           <tr>
@@ -1407,19 +1414,19 @@ def _render_simple_proposal_html(
     <div class="payment-grid">
       <div class="payment-card cash">
         <div class="kpi-label" style="color: {palette['highlight_on_white']};">Opção 1 · Pagamento à Vista (PIX / Transferência)</div>
-        <div class="cash-price">{_fmt_brl(analysis.cash_price_brl)}</div>
+        <div class="cash-price">{_proposal_amount(project, analysis.cash_price_brl)}</div>
         <p style="margin: 0 0 4pt 0; font-size: 7.4pt; color: {palette['highlight_dark']};">
-          Desconto de <strong>{_fmt_num(analysis.cash_discount_percent, 1)}%</strong> sobre tabela ({_fmt_brl(analysis.final_price_brl)}).
+          Desconto de <strong>{_fmt_num(analysis.cash_discount_percent, 1)}%</strong> sobre tabela ({_proposal_amount(project, analysis.final_price_brl)}).
         </p>
-        <div class="kv-row"><span>Aprovação (60%)</span><span class="td-strong">{_fmt_brl(analysis.cash_price_brl * 0.6)}</span></div>
-        <div class="kv-row"><span>Entrega equip. (30%)</span><span class="td-strong">{_fmt_brl(analysis.cash_price_brl * 0.3)}</span></div>
-        <div class="kv-row"><span>Vistoria / Homologação (10%)</span><span class="td-strong">{_fmt_brl(analysis.cash_price_brl * 0.1)}</span></div>
+        <div class="kv-row"><span>Aprovação (60%)</span><span class="td-strong">{_proposal_amount(project, analysis.cash_price_brl * 0.6)}</span></div>
+        <div class="kv-row"><span>Entrega equip. (30%)</span><span class="td-strong">{_proposal_amount(project, analysis.cash_price_brl * 0.3)}</span></div>
+        <div class="kv-row"><span>Vistoria / Homologação (10%)</span><span class="td-strong">{_proposal_amount(project, analysis.cash_price_brl * 0.1)}</span></div>
       </div>
 
       <div class="payment-card">
         <div class="kpi-label">Opção 2 · Financiamento Solar (Tabela Price · CDC Art. 52)</div>
         <p style="margin: 2pt 0 4pt 0; font-size: 7.2pt; color: #475569;">
-          Simulação sobre {_fmt_brl(analysis.final_price_brl)} vs. economia de <strong>{_fmt_brl(analysis.avg_monthly_savings_brl)}/mês</strong> (sujeito à análise de crédito):
+          Simulação sobre {_proposal_amount(project, analysis.final_price_brl)} vs. economia de <strong>{_fmt_brl(analysis.avg_monthly_savings_brl)}/mês</strong> (sujeito à análise de crédito):
         </p>
         <table class="data-table">
           <thead>
@@ -1643,7 +1650,7 @@ def _render_detailed_proposal_html(
           <p><strong>Proteção CA:</strong> Disjuntor {project.breaker_rating_a}A · Cabo {_fmt_num(project.ac_cable_section_mm2, 0)} mm²</p>
         </div>
         <div class="cover-highlights-col">
-          <p><strong>Investimento Total:</strong> {_fmt_brl(analysis.final_price_brl)}</p>
+          <p><strong>Investimento Total:</strong> {_proposal_amount(project, analysis.final_price_brl)}</p>
           <p><strong>Payback Simples:</strong> {_esc(analysis.simple_payback_label)}</p>
           <p><strong>Retorno em 25 anos:</strong> {_fmt_brl(analysis.total_25y_savings_brl)}</p>
         </div>
@@ -1678,8 +1685,8 @@ def _render_detailed_proposal_html(
     <div class="kpi-grid">
       <div class="kpi-card navy">
         <div class="kpi-label">Investimento Total</div>
-        <div class="kpi-value">{_fmt_brl(analysis.final_price_brl)}</div>
-        <div class="kpi-sub">{_fmt_brl(analysis.price_per_wp_brl)}/Wp · À vista {_fmt_brl(analysis.cash_price_brl)}</div>
+        <div class="kpi-value">{_proposal_amount(project, analysis.final_price_brl)}</div>
+        <div class="kpi-sub">{_fmt_brl(analysis.price_per_wp_brl)}/Wp · À vista {_proposal_amount(project, analysis.cash_price_brl)}</div>
       </div>
       <div class="kpi-card amber">
         <div class="kpi-label">Payback Estimado</div>
@@ -1739,7 +1746,7 @@ def _render_detailed_proposal_html(
     <div class="panel">
       <h3 class="panel-title">Lista de Equipamentos, Materiais e Serviços Inclusos</h3>
       <p class="panel-subtitle">
-        Equipamentos homologados pelo INMETRO (Portaria 140/2022) com assistência técnica nacional e garantia formal de fábrica (CDC Art. 50).
+        Conferir fichas, garantias e o enquadramento INMETRO (Portarias 140/2022 e 515/2023).
       </p>
       <table class="data-table">
         <thead>
@@ -1885,19 +1892,19 @@ def _render_detailed_proposal_html(
     <div class="payment-grid">
       <div class="payment-card cash">
         <div class="kpi-label" style="color: {palette['highlight_on_white']};">Opção 1 · Pagamento à Vista (PIX / Transferência)</div>
-        <div class="cash-price">{_fmt_brl(analysis.cash_price_brl)}</div>
+        <div class="cash-price">{_proposal_amount(project, analysis.cash_price_brl)}</div>
         <p style="margin: 0 0 5pt 0; font-size: 7.6pt; color: {palette['highlight_dark']};">
-          Desconto comercial de <strong>{_fmt_num(analysis.cash_discount_percent, 1)}%</strong> sobre o valor de tabela ({_fmt_brl(analysis.final_price_brl)}).
+          Desconto comercial de <strong>{_fmt_num(analysis.cash_discount_percent, 1)}%</strong> sobre o valor de tabela ({_proposal_amount(project, analysis.final_price_brl)}).
         </p>
-        <div class="kv-row"><span>Na aprovação da proposta</span><span class="td-strong">60% ({_fmt_brl(analysis.cash_price_brl * 0.6)})</span></div>
-        <div class="kv-row"><span>Na entrega dos equipamentos</span><span class="td-strong">30% ({_fmt_brl(analysis.cash_price_brl * 0.3)})</span></div>
-        <div class="kv-row"><span>Na vistoria / homologação</span><span class="td-strong">10% ({_fmt_brl(analysis.cash_price_brl * 0.1)})</span></div>
+        <div class="kv-row"><span>Na aprovação da proposta</span><span class="td-strong">60% ({_proposal_amount(project, analysis.cash_price_brl * 0.6)})</span></div>
+        <div class="kv-row"><span>Na entrega dos equipamentos</span><span class="td-strong">30% ({_proposal_amount(project, analysis.cash_price_brl * 0.3)})</span></div>
+        <div class="kv-row"><span>Na vistoria / homologação</span><span class="td-strong">10% ({_proposal_amount(project, analysis.cash_price_brl * 0.1)})</span></div>
       </div>
 
       <div class="payment-card">
         <div class="kpi-label">Opção 2 · Financiamento Solar (Parcelas Estimadas · CDC Art. 52)</div>
         <p style="margin: 2.5pt 0 5pt 0; font-size: 7.4pt; color: #475569;">
-          Simulação Tabela Price sobre {_fmt_brl(analysis.final_price_brl)} comparada à economia média de <strong>{_fmt_brl(analysis.avg_monthly_savings_brl)}/mês</strong> (sujeito à aprovação de crédito):
+          Simulação Tabela Price sobre {_proposal_amount(project, analysis.final_price_brl)} comparada à economia média de <strong>{_fmt_brl(analysis.avg_monthly_savings_brl)}/mês</strong> (sujeito à aprovação de crédito):
         </p>
         <table class="data-table">
           <thead>
@@ -1964,19 +1971,14 @@ def _render_proposal_html(
 ) -> str:
     branding = analysis.branding or ProposalBrandingConfig()
     palette = _build_palette(branding)
-    if branding.proposal_type == "simple":
-        return _render_simple_proposal_html(
-            project=project,
-            profile=profile,
-            analysis=analysis,
-            palette=palette,
-        )
-    return _render_detailed_proposal_html(
-        project=project,
-        profile=profile,
-        analysis=analysis,
-        palette=palette,
-    )
+    render = _render_simple_proposal_html if branding.proposal_type == "simple" else _render_detailed_proposal_html
+    result = render(project=project,profile=profile,analysis=analysis,palette=palette)
+    if bom := (project.sizing_details or {}).get("bom"):
+        from app.services.bom_documents import appendix
+        result = result.replace("</body>", appendix(project) + "</body>")
+        if bom["totals"]["unpriced"]:
+            result = result.replace("</head>", """<style>@page { @top-center { content: "ORÇAMENTO PARCIAL · PREÇOS PENDENTES"; color: #b45309; font: bold 9pt sans-serif } }</style></head>""")
+    return result
 
 
 def generate_commercial_proposal_pdf(

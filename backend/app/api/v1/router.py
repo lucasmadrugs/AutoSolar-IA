@@ -5,10 +5,12 @@ from fastapi import APIRouter
 from app.api.v1 import (
     art,
     auth,
+    bom,
     cad,
     concessionarias,
     extraction,
     homologation,
+    kits,
     profile,
     projects,
     proposals,
@@ -28,3 +30,5 @@ api_router.include_router(proposals.router)
 api_router.include_router(art.router)
 api_router.include_router(cad.router)
 api_router.include_router(homologation.router)
+api_router.include_router(kits.router)
+api_router.include_router(bom.router)

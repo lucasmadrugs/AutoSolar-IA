@@ -54,7 +54,7 @@ async def extract_invoice_endpoint(
 
     sizing = calculate_quick_sizing(
         QuickSizingRequest(
-            utility_company=extracted.utility_company,
+            utility_company=extracted.utility_company or "UNIVERSAL_ABNT",
             connection_type=extracted.connection_type,
             tariff_brl_kwh=extracted.tariff_brl_kwh,
             consumption_history=extracted.consumption_history,
