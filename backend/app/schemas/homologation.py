@@ -4,9 +4,12 @@ from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+from app.services.utility_modules.energisa_anexos.inputs import OfficialForms
+from app.services.utility_modules.energisa_anexos.survey import Survey
 
 
 class CreditAllocationItem(BaseModel):
+    document: str = Field(default="", max_length=20)
     uc_number: str = Field(..., min_length=2, max_length=40)
     holder_name: str = Field(..., min_length=2, max_length=160)
     address: str = Field(default="", max_length=260)
@@ -15,6 +18,10 @@ class CreditAllocationItem(BaseModel):
 
 class EntryData(BaseModel):
     inverter_phases: Literal["L1", "L2", "L3", "L1-L2", "L1-L3", "L2-L3", "L1-L2-L3"] | None = None
+    ac_spd_side: Literal["rede", "inversor"] | None = None
+    include_trifilar: bool = False
+    site_survey: Survey | None = None
+    existing_generation: bool = False
     zero_grid: bool = False
     bess: bool = False
     power_reduction: bool = False
@@ -31,6 +38,7 @@ class EntryData(BaseModel):
 
 
 class HomologationConfigInput(EntryData):
+    official_forms: OfficialForms | None = None
     uc_number: str = Field(default="", max_length=40)
     consumer_class: str = Field(default="B1 — Residencial", max_length=60)
     subgroup: str = Field(default="Grupo B — Baixa Tensão", max_length=60)
@@ -158,12 +166,14 @@ class EngineeringCalculationSummary(BaseModel):
 class DossierPackageFileItem(BaseModel):
     filename: str
     title: str
-    file_type: Literal["PDF", "DXF", "XLSX"]
+    file_type: Literal["PDF", "DXF", "XLSX", "XLSM"]
     status: Literal["ready", "warning"]
     note: str
 
 
 class HomologationDossierResponse(EntryData):
+    official_forms: OfficialForms | None = None
+    form_options: dict | None = None
     revisao_distribuidora_pendente: bool = False
     apto_para_protocolo: bool = False
     status_desenho: str

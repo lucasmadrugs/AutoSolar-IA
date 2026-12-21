@@ -68,6 +68,8 @@ def reference_entry(slug: str, connection: ConnectionType) -> dict:
                   "energisa-se", "energisa-ro", "energisa-ac"):
         # NDU-001 tabela 16. EMR e EMT requerem confirmação da localidade.
         category, amps, grid = ("T1" if tri else "B1"), (40 if tri else 50), "127/220"
+        if slug == "energisa-sul-sudeste" and connection == "Monofásico":
+            category = "M2"
     elif slug == "rge-sul" and tri:
         category, amps, grid = "C7", 40, "220/380"
     elif slug in ("rge-sul", "cpfl-paulista", "cpfl-piratininga", "cpfl-santa-cruz"):
@@ -75,5 +77,8 @@ def reference_entry(slug: str, connection: ConnectionType) -> dict:
     else:
         return {}
     phases = {"Monofásico": "L1", "Bifásico": "L1-L2", "Trifásico": "L1-L2-L3"}
-    return dict(entrance_breaker_a=amps, inverter_phases=phases[connection], grid_voltage=grid,
+    data = dict(entrance_breaker_a=amps, inverter_phases=phases[connection], grid_voltage=grid,
                 mono_fv_single_pole=connection == "Monofásico", reference_category=category)
+    if slug.startswith("energisa-"):
+        data["generation_installed"] = False  # hipótese de obra nova somente na demonstração
+    return data

@@ -146,3 +146,11 @@ Os PDFs no Supabase foram abertos e datados. As páginas de [normas da RGE](http
 ## Conferência dos cinco uploads de BA e PE
 
 Permanece a solicitação de desenho de entrada ou esclarecimento formal para microgeração em BT. Uma resposta comum serve se mencionar as duas áreas de concessão. Ver [comparação dos textos originais](04_conferencia_neoenergia.pdf), p. 1. As novas referências de MT, AT, armazenamento e minigeração não autorizam encerrar esse item.
+
+## Energisa · revisão de 21/12/2026
+
+| Abrangência | Documento | Motivo | Destino |
+| --- | --- | --- | --- |
+| Grupo Energisa, para agrupamentos e EMUC | NDU 003 vigente com desenhos de medição e padrão agrupado | Sem exemplar integral confirmado no acervo. Duas tentativas no [portal de normas](https://www.energisa.com.br/normas-tecnicas) retornaram `curl: (56) CONNECT tunnel failed, response 403` pelo proxy. Conferir capa e histórico no PDF. | `storage/normas_brutas/energisa-sul-sudeste/` se aplicável à ESS. Para outra área, usar o slug correspondente e deduplicar pelo hash. |
+
+As NDU 001, 013 e 015 já estão no acervo. Confirmar vigência no portal antes de assinar. Não é necessário reenviar exemplares idênticos.

@@ -2,7 +2,7 @@
 from typing import Callable
 
 from .. import EQ_TABELA_1, EQUATORIAL_BT, FECOERGS_BT, NEO_TABELA_2
-from . import cooperativas, cpfl, enel, energisa, equatorial, light_edp, neoenergia, regionais
+from . import cooperativas, cpfl, enel, energisa, energisa_trifilar, equatorial, light_edp, neoenergia, regionais
 
 CPFL = "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f"
 NEO = "2c6a55ee6737ec1ef2b43d45a28beafa75719e7614402584e430a55b35ab218c"
@@ -16,8 +16,10 @@ for slug in ("neoenergia-coelba", "neoenergia-elektro", *NEO_TABELA_2):
         LAYOUTS[slug, NEO, "complete", "A3", connection] = neoenergia.render
 
 ENERGISA = "ed15ddaa396f4e469f37974ca8d689cee192d858ca9da927f1015daeb5363b38"
+LAYOUTS["energisa-sul-sudeste", ENERGISA, "complete", "A1", "Monofásico"] = energisa.render
 for slug in ("energisa-minas-rio", "energisa-sul-sudeste", "energisa-ms", "energisa-mt",
              "energisa-se", "energisa-ro", "energisa-ac", "energisa-to", "energisa-pb"):
+    LAYOUTS[slug, ENERGISA, "multifilar", "A1", "Trifásico"] = energisa_trifilar.render
     smaller = "Monofásico" if slug in ("energisa-to", "energisa-pb") else "Bifásico"
     for connection in (smaller, "Trifásico"):
         LAYOUTS[slug, ENERGISA, "complete", "A1", connection] = energisa.render

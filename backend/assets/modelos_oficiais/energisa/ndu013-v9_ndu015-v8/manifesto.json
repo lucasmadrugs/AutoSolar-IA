@@ -1,0 +1,27 @@
+{
+  "origem": "Arquivos anexados pelo integrador. Listagem informada no roteiro, sem revalidação online.",
+  "xlsm": {
+    "nome": "Formulário de Orçamento de conexão de Geração Distribuída.xlsm",
+    "sha256": "2b9a0a47944387ae617afdd89816d76ddfdc021163330ffd98f6591edd1d0f88",
+    "normas": [
+      "NDU 013 v9.0",
+      "NDU 015 v8.0"
+    ],
+    "data_listagem_informada": "2026-04-25",
+    "referencia_interna": "MEMORIAL_GD_v4-22022022",
+    "versao_informada": "4 de 22/02/2022",
+    "modificado": "2023-10-24T17:12:19Z",
+    "vba": "6b577542563f270b4502c632b3f8122d7c72ac62ee008b4e884bbb2285923f84",
+    "saida_ds2": "6"
+  },
+  "pdf": {
+    "nome": "Formulario de Sistema de Compensação de Unidades Consumidoras.pdf",
+    "sha256": "298d51b62e07d7fd7255784177194c39b7d602683475a9cb6979c1968e3c6f95",
+    "paginas": 2,
+    "acroform": false,
+    "linhas_uteis": 6,
+    "rodape": "Página 1 de 2 nas duas folhas",
+    "revisao": null
+  },
+  "listas_sha256": "f1ccf3fedd47fbf954a3e963142cd4d9283c1b897bee1ef3fbf7cdac7cc1b4e4"
+}

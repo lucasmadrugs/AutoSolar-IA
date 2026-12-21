@@ -62,6 +62,7 @@ import { formatFileSize, formatNumberBR } from "@/lib/formatters";
 import type {
   ConcessionariaNormasSummary,
   CreditAllocationItem,
+  OfficialForms,
   EquipmentCategory,
   EquipmentDocument,
   HomologationConfigInput,
@@ -70,6 +71,10 @@ import type {
   Project,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+import { EnergisaSurvey } from "./EnergisaSurvey";
+import type { SiteSurvey } from "@/lib/types";
+import { EnergisaForms } from "./EnergisaForms";
 
 interface HomologationDossierTabProps {
   project: Project;
@@ -125,14 +130,19 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
   const [entranceBreakerA, setEntranceBreakerA] = useState<string>("");
   const [phases, setPhases] = useState<HomologationConfigInput["inverter_phases"]>(null);
   const [grid, setGrid] = useState<HomologationConfigInput["grid_voltage"]>(null);
+  const [spdSide,setSpdSide] = useState<HomologationConfigInput["ac_spd_side"]>(null);
+  const [trifilar, setTrifilar] = useState(false);
+  const [survey,setSurvey] = useState<SiteSurvey|null>(null);
   const [singlePole, setSinglePole] = useState(false);
   const [environment, setEnvironment] = useState<HomologationConfigInput["entrance_environment"]>(null);
-  const [modalities, setModalities] = useState({ zero_grid: false, bess: false, power_reduction: false, emuc: false });
+  const [modalities, setModalities] = useState({ zero_grid: false, bess: false, power_reduction: false, emuc: false, existing_generation:false, coupling_transformer:false, indirect_metering:false, off_grid:false, multiple_units:false, scrpi:false });
   const [installed, setInstalled] = useState<boolean | null>(null);
   const [dcDistanceM, setDcDistanceM] = useState<string>("12");
   const [acDistanceM, setAcDistanceM] = useState<string>("15");
   const [minAmbientTempC, setMinAmbientTempC] = useState<string>("5");
   const [remoteSelfConsumption, setRemoteSelfConsumption] = useState(false);
+  const draftForms = useRef<OfficialForms>({});
+  const [forms, setForms] = useState<OfficialForms | null>(null);
   const [creditAllocations, setCreditAllocations] = useState<CreditAllocationItem[]>([]);
   const [entrancePhotoUrl, setEntrancePhotoUrl] = useState<string | null>(null);
   const [breakerPhotoUrl, setBreakerPhotoUrl] = useState<string | null>(null);
@@ -195,16 +205,24 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
         setEntranceBreakerA(String(homData.declared_entrance_breaker_a ?? ""));
         setPhases(homData.inverter_phases ?? null);
         setGrid(homData.grid_voltage ?? null);
+        setSpdSide(homData.ac_spd_side ?? null);
+        setTrifilar(!!homData.include_trifilar);
+        setSurvey(homData.site_survey ?? null);
         setSinglePole(homData.mono_fv_single_pole ?? false);
         setEnvironment(homData.entrance_environment ?? null);
         setInstalled(homData.generation_installed ?? null);
         setModalities({ zero_grid: !!homData.zero_grid, bess: !!homData.bess,
-          power_reduction: !!homData.power_reduction, emuc: !!homData.emuc });
+          power_reduction: !!homData.power_reduction, emuc: !!homData.emuc,
+          existing_generation:!!homData.existing_generation, coupling_transformer:!!homData.coupling_transformer,
+          indirect_metering:!!homData.indirect_metering, off_grid:!!homData.off_grid,
+          multiple_units:!!homData.multiple_units, scrpi:!!homData.scrpi });
         setDcDistanceM(String(homData.calculations.dc_cable_distance_m));
         setAcDistanceM(String(homData.calculations.ac_cable_distance_m));
         setMinAmbientTempC(String(homData.calculations.min_ambient_temp_c));
         setRemoteSelfConsumption(homData.remote_self_consumption);
         setCreditAllocations(homData.credit_allocations);
+        draftForms.current = homData.official_forms ?? {};
+        setForms(homData.official_forms ?? (homData.form_options && !homData.uc_number ? {} : null));
         setEntrancePhotoUrl(homData.entrance_photo_url);
         setBreakerPhotoUrl(homData.breaker_photo_url);
         setModuleDocId(homData.linked_module_doc?.id || "");
@@ -271,7 +289,8 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
         ? Math.min(25, Math.max(-10, parsedTemp))
         : 5,
       remote_self_consumption: remoteSelfConsumption,
-      credit_allocations: validAllocations,
+      ...(dossier?.form_options ? { official_forms: forms, site_survey: survey, include_trifilar: trifilar, ac_spd_side: spdSide } : {}),
+      credit_allocations: forms ? (remoteSelfConsumption ? creditAllocations : []) : validAllocations,
       entrance_photo_url: entrancePhotoUrl,
       breaker_photo_url: breakerPhotoUrl,
       module_doc_id: moduleDocId || null,
@@ -317,6 +336,10 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
     acDistanceM,
     minAmbientTempC,
     remoteSelfConsumption,
+    forms,
+    survey,
+    trifilar,
+    spdSide,
     creditAllocations,
     entrancePhotoUrl,
     breakerPhotoUrl,
@@ -458,7 +481,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
 
   const handleAddAllocationRow = () => {
     const currentSum = creditAllocations.reduce((acc, item) => acc + (Number(item.percentage) || 0), 0);
-    const remaining = Math.max(0, Number((100 - currentSum).toFixed(1)));
+    const remaining = Math.max(0, Number((100 - currentSum).toFixed(forms ? 2 : 1)));
     setCreditAllocations((prev) => [
       ...prev,
       {
@@ -547,7 +570,9 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
 
   const calc = dossier.calculations;
   const entry = dossier.checklist.find((item) => item.code === "BT_ENTRY");
-  const blocked = dossier.bloqueios_exportacao.length > 0;
+  const invalidRow = !!forms && remoteSelfConsumption && creditAllocations.some(item =>
+    item.uc_number.trim().length < 2 || item.holder_name.trim().length < 2 || !(item.percentage > 0 && item.percentage <= 100));
+  const blocked = invalidRow || dossier.bloqueios_exportacao.length > 0;
   const needsEntry = !dossier.apto_para_protocolo || entry?.status !== "ok";
   const readiness = dossier.has_blocking_errors ? "Pendência crítica"
     : needsEntry ? (entry ? "Revisar com RT" : "Entrada pendente") : "Apto para protocolo";
@@ -557,7 +582,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
     (sum, item) => sum + (Number(item.percentage) || 0),
     0,
   );
-  const allocationIs100 = Math.abs(allocationTotal - 100) <= 0.1;
+  const allocationIs100 = forms ? allocationTotal > 0 && allocationTotal <= 100 + 1e-9 : Math.abs(allocationTotal - 100) <= 0.1;
 
   const sortedChecklist = dossier.checklist.filter(item => item.code !== "PROTOCOL").sort((a, b) => {
     const order = { error: 0, warning: 1, ok: 2 } as const;
@@ -567,6 +592,13 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
   const getDirectDownloadMeta = (
     filename: string,
   ): { key: HomologationDocumentKey; btnId: string; label: string } | null => {
+    if (dossier.form_options) {
+      const found = Object.entries(dossier.form_options.filenames).find(([,name]) => name === filename);
+      if (found) return {key: found[0] as HomologationDocumentKey, btnId: "btn-" + found[0], label: filename};
+      if (filename.startsWith("03C_")) return {key:filename.endsWith(".pdf") ? "tri_pdf":"tri_dxf",btnId:"btn-"+filename,label:filename};
+      if (filename.startsWith("03B_")) return {key:filename.endsWith(".pdf") ? "site_pdf":"site_dxf",btnId:"btn-"+filename,label:filename};
+      if (filename.startsWith("03_")) return {key:filename.endsWith(".pdf") ? "cad_pdf":"cad_dxf",btnId:"btn-"+filename,label:filename};
+    }
     if (!filename.endsWith(".pdf")) return null;
     if (filename.startsWith("01_")) {
       return {
@@ -653,7 +685,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 variant="outline"
                 size="sm"
                 onClick={handleSaveConfig}
-                disabled={saving}
+                disabled={saving || invalidRow}
               >
                 {saving ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -697,6 +729,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
 
           <Separator />
 
+          {invalidRow && <p role="alert" className="text-sm text-red-700">Anexo III · complete UC, titular e percentual de cada linha antes de salvar.</p>}
           {blocked && (
             <section role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs leading-5 text-red-900">
               <h3 className="font-bold">Exportação bloqueada</h3>
@@ -712,7 +745,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 <span>{dossier.status_assinatura}</span>
               </div>
               {dossier.utm && <p className="font-mono">SIRGAS 2000 · UTM {dossier.utm.fuso}S · E {dossier.utm.easting.toFixed(6)} m · N {dossier.utm.northing.toFixed(6)} m</p>}
-              <p>Anexos I, II e III genéricos. Substitua pelos modelos oficiais antes do protocolo.</p>
+              {!forms && <p>Estudo com anexos genéricos. Para preencher os modelos oficiais, selecione a opção em Anexos da Energisa.</p>}
               <p>{dossier.alertas_normativos[0]}</p>
               <details>
                 <summary className="cursor-pointer font-semibold">Conferir entregáveis e ressalvas da norma</summary>
@@ -1169,7 +1202,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                     value={consumerClass}
                     onChange={(e) => setConsumerClass(e.target.value)}
                   >
-                    {CONSUMER_CLASS_OPTIONS.map((opt) => (
+                    {(forms ? [...CONSUMER_CLASS_OPTIONS,"Serviço Público"] : CONSUMER_CLASS_OPTIONS).map((opt) => (
                       <option key={opt} value={opt}>
                         {opt}
                       </option>
@@ -1265,7 +1298,10 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                     <fieldset className="grid gap-2 text-xs sm:grid-cols-2">
                       <legend className="mb-2 font-semibold">Modalidades adicionais da instalação</legend>
                       {([["zero_grid", "Grid Zero"], ["bess", "Armazenamento / híbrido"],
-                        ["power_reduction", "Redução de potência"], ["emuc", "Agrupamento / EMUC"]] as const).map(([key, name]) => (
+                        ["power_reduction", "Redução de potência"], ["emuc", "Agrupamento / EMUC"],
+                        ["existing_generation","Ampliação de GD existente"], ["coupling_transformer","Transformador de acoplamento"],
+                        ["indirect_metering","Medição indireta"], ["off_grid","Operação isolada"],
+                        ["multiple_units","Múltiplas unidades"], ["scrpi","Controle de redução de potência"]] as const).map(([key, name]) => (
                         <label key={key} className="flex items-center gap-2">
                           <input type="checkbox" checked={modalities[key]} onChange={event =>
                             setModalities({ ...modalities, [key]: event.target.checked })} />{name}
@@ -1296,7 +1332,14 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                       </div>
                     </div>
                   )}
-                  {project.connection_type === "Monofásico" && grid === "220/380" && phases && (
+                  {project.connection_type === "Monofásico" && dossier.sigla_distribuidora === "ESS" && (
+                    <p className="text-xs text-slate-700">
+                      A Tabela 5 admite até 8,8 kW a 127 V fase-neutro. Confira a carga, a categoria M1, M2 ou M3
+                      e o disjuntor da UC. Em Dimensionamento, escolha a ficha de 127 V e recalcule.
+                      A rede de 254 V exige análise específica.
+                    </p>
+                  )}
+                  {project.connection_type === "Monofásico" && (grid === "220/380" || (dossier.sigla_distribuidora === "ESS" && grid === "127/220")) && phases && (
                     <label className="flex items-center gap-2 text-sm">
                       <input type="checkbox" checked={singlePole} onChange={(e) => setSinglePole(e.target.checked)} />
                       O RT definiu disjuntor FV unipolar na fase, com neutro contínuo.
@@ -1450,6 +1493,29 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
             </CardContent>
           </Card>
 
+          {dossier.form_options && (trifilar || project.connection_type === "Trifásico") && (
+            <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-sm">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={trifilar} onChange={event=>setTrifilar(event.target.checked)} />
+              Incluir trifilar A1 de estudo (NDU 013.04) junto ao unifilar. Apenas 3F+N+PE, sem transformador e com uma string por MPPT.
+            </label>
+            <Label htmlFor="ac-spd-side">Posição do DPS CA em relação ao disjuntor FV</Label>
+            <Select id="ac-spd-side" value={spdSide ?? ""} onChange={event=>setSpdSide((event.target.value || null) as typeof spdSide)}>
+              <option value="">A confirmar pelo RT</option>
+              <option value="rede">Lado da rede · desenho 013.01, p. 72</option>
+              <option value="inversor">Lado do inversor · desenho 013.04, p. 75</option>
+            </Select>
+            <p className="text-xs text-slate-600">Os dois desenhos da NDU 013 diferem neste ponto. Confira o circuito real com o RT. A mesma posição será usada nas duas pranchas. Sem escolha, o unifilar segue a página 72 e o trifilar fica pendente.</p>
+            </div>
+          )}
+          {dossier.form_options && <EnergisaSurvey value={survey} onChange={setSurvey} dossier={dossier} uc={ucNumber} />}
+
+          {dossier.form_options && <EnergisaForms value={forms} onChange={value => {
+            if (!value) draftForms.current = forms ?? {};
+            setForms(value && !forms ? draftForms.current : value);
+          }}
+            declarations={dossier.form_options.declarations} allocation={remoteSelfConsumption} />}
+
           {/* Autoconsumo Remoto / Rateio (Opcional) */}
           <Card className="border-[#E2E8F0] shadow-xs">
             <CardHeader className="pb-3">
@@ -1477,15 +1543,15 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
               <CardContent className="pt-0 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
                   <span className="text-xs font-semibold text-[#334155]">
-                    Soma obrigatória das UCs beneficiárias:
+                    {forms ? "Soma das UCs beneficiárias. O saldo fica na geradora." : "Soma obrigatória das UCs beneficiárias"}
                   </span>
                   <Badge
                     id="badge-allocation-sum"
                     variant={allocationIs100 ? "emerald" : "destructive"}
                     className="font-mono"
                   >
-                    Total: {formatNumberBR(allocationTotal, 1)}%{" "}
-                    {allocationIs100 ? "(OK)" : "(Deve somar 100%)"}
+                    Total: {formatNumberBR(allocationTotal, forms ? 2 : 1)}%{" "}
+                    {allocationIs100 ? "(OK)" : forms ? "(Máximo de 100%)" : "(Deve somar 100%)"}
                   </Badge>
                 </div>
 
@@ -1520,7 +1586,11 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                         />
                       </div>
                       <div className="sm:col-span-3 space-y-1">
-                        <Label className="text-[11px]">Cidade / Endereço</Label>
+                        {forms && <label className="block text-[11px]">CPF/CNPJ
+                          <Input value={row.document ?? ""} maxLength={20} className="h-8 text-xs"
+                            onChange={e => handleUpdateAllocation(idx,"document",e.target.value)} />
+                        </label>}
+                        <Label className="text-[11px]">{forms ? "Endereço completo" : "Cidade / Endereço"}</Label>
                         <Input
                           id={`alloc-address-${idx}`}
                           value={row.address}
@@ -1535,9 +1605,9 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                           <Input
                             id={`alloc-pct-${idx}`}
                             type="number"
-                            min={0.1}
+                            min={forms ? 0.01 : 0.1}
                             max={100}
-                            step="0.5"
+                            step={forms ? "0.01" : "0.5"}
                             value={row.percentage}
                             onChange={(e) =>
                               handleUpdateAllocation(
@@ -1642,7 +1712,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                           ) : (
                             <Download className="h-3.5 w-3.5 text-[#F5A114]" />
                           )}
-                          Baixar PDF
+                          Baixar {item.file_type}
                         </Button>
                       ) : (
                         <Badge variant="outline" className="text-[10px] bg-white">

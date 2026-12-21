@@ -35,6 +35,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr \
     tesseract-ocr-por \
     fonts-liberation \
+    libreoffice-calc \
+    fonts-crosextra-carlito \
     fonts-dejavu-core \
   && fc-cache -f \
   && rm -rf /var/lib/apt/lists/*

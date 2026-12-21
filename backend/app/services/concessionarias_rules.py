@@ -616,7 +616,7 @@ def _make_energisa(
         budget_deadline_days=15,
         inspection_deadline_days=7,
         diagram_unifilar_note="Modelo unificado Energisa NDU-013 v9.0 (Abr/2026 — Seção 13 Desenhos NDU 013.01 Unifilar FV, 013.09 Blocos FV, 013.11 Planta, 013.13 Placa PVC/acrílico >= 1 mm e 013.14-24 SAE, ampliação e baterias). Conferir AFCI na p. 66. " + energisa.DSV,
-        diagram_multifilar_note="Esquema trifilar/multifilar conforme Desenhos NDU 013.04/013.05 (e 013.23 se híbrido com baterias) detalhando ligações CC (+/-/PE) e CA (fases, neutro, PE/BEP) para vistoria Energisa.",
+        diagram_multifilar_note="Trifilar de estudo A1, desenho NDU 013.04, para 3F+N+PE sem transformador, um inversor string e uma string por MPPT. Validar com o RT.",
         delivery_requirements=energisa.deliveries(_build_deliveries(
             form_title=f"Formulário de Solicitação de Acesso {short} (Anexo I — NDU 013)",
             form_norm="NDU-013 v9.0 · Grupo Energisa",

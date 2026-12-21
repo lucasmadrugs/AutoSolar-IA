@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import replace
+from .energisa_anexos import service as forms, survey
 
 ID = "energisa/NDU013-v9"
 ENTRY_REFERENCE = "NDU 013 v9.0 §8.2"
@@ -37,13 +38,19 @@ ALERTS = {
     "redes": "As Tabelas 4 e 8 divergem em 254 V para EMS/ESE. Confirmar atendimento.",
 }
 SCOPE = {
-    "estudo": "Microgeração BT até 75 kW, um inversor string, medição direta, sem transformador. ESS bi/trifásica em 220/127 V.",
+    "estudo": "Microgeração BT até 75 kW, um inversor string, medição direta, sem transformador. ESS em 220/127 V, inclusive monofásica a 127 V até 8,8 kW.",
     "pendente": {
-        "mono_ess": "ESS monofásica 127 V ou MRT 254 V e ESS bifásica 254 V sem desenho validado.",
+        "mono_ess": "ESS monofásica · selecione ficha de inversor monofásico 127 V, redimensione e confirme fase-neutro e proteção FV 1P com o RT (Tabela 5).",
+        "ess_254": "ESS em 254 V · Tabela 8. Confirmar rede, categoria, tensão de placa e padrão específico com a distribuidora.",
         "bess": "Híbrido ou bateria · desenhos NDU 013.21–013.24 sem implementação",
         "zero_grid": "Grid Zero / geração sem injeção · NDU 013 item 8.9",
         "power_reduction": "Redução de potência",
-        "micro": "Microinversor",
+        "micro": "Microinversor · levantar os ramais CA por unidade, proteções e certificados. Conferir §11.8.",
+        "multi": "Múltiplos inversores · fornecer ramais, MPPTs e proteções individuais e o diagrama de paralelismo.",
+        "existing": "GD existente · anexar projeto aprovado e discriminar a ampliação (013.20, p. 90).",
+        "transformer": "Transformador de acoplamento · informar relação, potência, ligação e proteções (013.01 e 013.05).",
+        "indirect": "Medição indireta · confirmar TC/TP, relação de transformação e esquema da medição.",
+        "island": "Operação isolada · verificar separação da rede, intertravamento e comutação com o RT.",
         "emuc": "Agrupamento / EMUC · NDU 003",
         "group_a": "Grupo A / MT ou minigeração · NDU 015",
         "phase": "Inversor mono em ligação trifásica · regra não verificada",
@@ -116,7 +123,12 @@ DELIVERABLES = {
 }
 # (tabela, siglas, FN/FF, polos -> (tensão de conexão, kW mínimo, máximo))
 TABLES = (
-    (5, ("EMR", "ESE", "EMT", "EMS", "ESS"), "127/220", {1: (127, 0, 8.8), 2: (220, 0, 17.7), 3: (220, 0, 75)}),
+    (
+        5,
+        ("EMR", "ESE", "EMT", "EMS", "ESS"),
+        "127/220",
+        {1: (127, 0, 8.8), 2: (220, 0, 17.7), 3: (220, 0, 75)},
+    ),
     (5, ("EAC", "ERO"), "120/240", {1: (120, 0, 7.5), 2: (240, 7.5, 37.5)}),
     (6, ("EPB", "ETO", "ESE", "EMT"), "220/380", {1: (220, 0, 15.4), 2: (380, 0, 26.3), 3: (380, 0, 75)}),
     (7, ("EMR", "ESE"), "115/230", {1: (115, 0, 8.05), 2: (230, 0, 23)}),
@@ -132,7 +144,9 @@ def deliveries(items):
             "description": CHECKLIST["uc_and_form_ready"],
         },
         "diagrama_unifilar": {"description": "Prancha A1 de estudo. Desenhos 013.01 e 013.09. " + DSV},
-        "diagrama_multifilar": {"description": "Modelo específico pendente de implementação e revisão visual."},
+        "diagrama_multifilar": {
+            "description": "Trifilar de estudo 013.04 para BT trifásica sem transformador. O §7.2.6(b) admite unifilar ou trifilar."
+        },
         "memorial_descritivo": {
             "title": "Anexo II · Memorial descritivo",
             "description": CHECKLIST["memorial_power_ok"],
@@ -162,7 +176,9 @@ def deliveries(items):
 
 
 def available_grids(code):
-    return [g for _, codes, g, _ in TABLES if code in codes] + (["127/220"] if code in ("EAC", "ERO") else [])
+    return [g for _, codes, g, _ in TABLES if code in codes] + (
+        ["127/220"] if code in ("EAC", "ERO") else []
+    )
 
 
 def connection(code, grid, poles):
@@ -219,7 +235,18 @@ def scope_errors(project, code, cfg):
     kind = s.get("inverter_type")
     grid = cfg.get("grid_voltage")
     cases = {
-        "mono_ess": code == "ESS" and (project.connection_type == "Monofásico" or grid == "127/254"),
+        "mono_ess": code == "ESS"
+        and project.connection_type == "Monofásico"
+        and grid != "127/254"
+        and not (
+            grid == "127/220"
+            and s.get("nominal_voltage_v") == 127
+            and "".join((s.get("inverter_phase") or "").upper().split()) == "MONOFÁSICO127V"
+            and cfg.get("mono_fv_single_pole")
+            and cfg.get("inverter_phases") in ("L1", "L2", "L3")
+            and (not v or (v.get("poles") == 1 and v.get("arrangement") == "F+N+PE"))
+        ),
+        "ess_254": code == "ESS" and grid == "127/254",
         "group_a": not (cfg.get("subgroup") or "Grupo B").startswith("Grupo B")
         or project.inverter_power_kw > 75
         or "Subestação" in v.get("entrance", ""),
@@ -230,18 +257,26 @@ def scope_errors(project, code, cfg):
         or cfg.get("bess"),
         "zero_grid": v.get("zero") or cfg.get("zero_grid"),
         "power_reduction": cfg.get("power_reduction") or cfg.get("scrpi"),
-        "emuc": cfg.get("emuc") or cfg.get("multiple_units"),
-        "phase": project.connection_type == "Trifásico" and "Trifásico" not in (s.get("inverter_phase") or ""),
-        "other": any(cfg.get(k) for k in ("indirect_metering", "coupling_transformer", "off_grid"))
-        or any(x in v.get("entrance", "") for x in ("Transformador", "indireta"))
-        or v.get("architecture") == "MLPE / Otimizado"
-        or s.get("inverter_quantity") != 1
-        or kind not in ("string", "micro", "hybrid"),
+        "emuc": cfg.get("emuc")
+        or cfg.get("multiple_units")
+        or (cfg.get("official_forms") or {}).get("modality") == "multiplas",
+        "phase": project.connection_type == "Trifásico"
+        and "Trifásico" not in (s.get("inverter_phase") or ""),
+        "multi": s.get("inverter_quantity") != 1,
+        "existing": cfg.get("existing_generation") or (cfg.get("official_forms") or {}).get("existing_gd"),
+        "transformer": cfg.get("coupling_transformer")
+        or (cfg.get("official_forms") or {}).get("exclusive_transformer")
+        or "Transformador" in v.get("entrance", ""),
+        "indirect": cfg.get("indirect_metering") or "indireta" in v.get("entrance", ""),
+        "island": cfg.get("off_grid"),
+        "other": v.get("architecture") == "MLPE / Otimizado" or kind not in ("string", "micro", "hybrid"),
     }
-    errors = ["NDU 013 v9.0 · fora do escopo. " + SCOPE["pendente"][k] for k, active in cases.items() if active]
+    errors = [
+        "NDU 013 v9.0 · fora do escopo. " + SCOPE["pendente"][k] for k, active in cases.items() if active
+    ]
     if code in ("EAC", "ERO") and grid == "127/220":
         errors.append("NDU 013 §8.2 · " + ALERTS["ac_ro"])
-    if grid and grid != ("220/380" if code in ("EPB", "ETO") else "127/220"):
+    if grid and not cases["ess_254"] and grid != ("220/380" if code in ("EPB", "ETO") else "127/220"):
         errors.append(f"NDU 013 §8.2 · sem prancha validada para {code} em {grid} V.")
     if (
         v.get("afci") == "Dispensado"
@@ -250,6 +285,35 @@ def scope_errors(project, code, cfg):
     ):
         errors.append("NDU 013 §11.8 e Portaria 515/2023 · AFCI dispensado com Voc > 120 Vcc e Isc > 20 A.")
     return errors
+
+
+def trifilar_errors(project, strings, disconnect, side):
+    v = ((project.sizing_details or {}).get("bom") or {}).get("values", {})
+    if (
+        project.connection_type != "Trifásico"
+        or disconnect
+        or not strings
+        or len({s.mppt_index for s in strings}) != len(strings)
+        or sum(s.modules_in_series for s in strings) != project.module_count
+        or (
+            v
+            and (
+                v.get("poles") != 3
+                or v.get("arrangement") != "3F+N+PE"
+                or v.get("dr") not in ("Sem DR", "IDR")
+                or v.get("dc_poles") != 2
+                or v.get("fuse") != "Sem fusível"
+                or v.get("branches")
+                or v.get("runs", 1) != 1
+            )
+        )
+    ):
+        return [
+            "NDU 013.04 p. 75 · trifilar para estudo 3F+N+PE, 3P e uma string por MPPT. DSV, DDR, fusíveis e circuitos paralelos exigem desenho específico. O §7.2.6(b) permite o unifilar."
+        ]
+    if side not in ("rede", "inversor"):
+        return ["NDU 013.01 p. 72 e 013.04 p. 75 · confirme com o RT o lado do DPS CA em relação ao disjuntor FV em Homologação."]
+    return []
 
 
 def entry_errors(cfg):
@@ -263,6 +327,7 @@ def entry_errors(cfg):
 
 def notices(code):
     common = [
+        "NDU 013 §7.2.6(b), p. 39 · unifilar ou trifilar. Validar o projeto e a assinatura ICP-Brasil com o RT.",
         DSV,
         PROXY,
         ALERTS["placa"],
@@ -288,20 +353,28 @@ def document_errors(project, cfg, site, status):
     from .coordinates import sirgas_utm
 
     issues = entry_errors(cfg.model_dump())
-    if project.inverter_power_kw > 10:
+    if project.connection_type == "Trifásico":
+        note = "NDU 013 · posição do DPS CA em relação ao disjuntor FV. 013.01 (p. 72) mostra o lado da rede e 013.04 (p. 75) o do inversor. "
+        status["alertas_normativos"].append(note + (
+            f"Lado selecionado para o estudo em ambas as pranchas — {cfg.ac_spd_side}. Validar coordenação com o RT."
+            if cfg.ac_spd_side else "Unifilar segue a p. 72. Conferir com o RT antes de emitir o trifilar."
+        ))
+    if project.inverter_power_kw > 10 or cfg.site_survey is not None:
         try:
             if site.coordinates_source != "manual":
                 raise ValueError("Informar o centroide real na ART/TRT. Estimativa por cidade não aceita.")
             status["utm"] = sirgas_utm(site.latitude, site.longitude)
         except ValueError as exc:
             issues.append(f"NDU 013 §7.2.6(a) · UTM pendente. {exc}")
-        issues.extend(
-            [
-                "NDU 013 §7.2.6(a) · falta planta UTM 013.11 com limites, ruas, derivação, ramal e ponto de entrega.",
-                "NDU 013 §7.2.6(c) · falta vista frontal real 013.13 com medição, aterramento e placa.",
-                "NDU 013 §7.2.6, Notas I–III · conjunto de pranchas A1 e PDF incompleto, " + ICP + ".",
-            ]
-        )
+        issues.extend(survey.errors(project, cfg, status))
+        if issues:
+            issues.append(
+                "NDU 013 §7.2.6, Notas I–III · conjunto de pranchas A1 e PDF incompleto, " + ICP + "."
+            )
+        else:
+            status["alertas_normativos"].append(
+                "Prancha 03B · planta e vista em A1 para revisão. Validar levantamento, ramais, aterramento e placa antes da assinatura ICP-Brasil."
+            )
     return issues
 
 

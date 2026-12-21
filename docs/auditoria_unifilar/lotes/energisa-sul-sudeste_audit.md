@@ -21,3 +21,7 @@ A rede monofásica 254/127 V consta separadamente na Tabela 1. Não aplicar o ce
 - Trifásico · 11.7 kWp · T1 · L1-L2-L3 · I por fase 26.51 A ≤ 40 A do DJ geral · [DXF](../previews/energisa-sul-sudeste/individual-tri.dxf) · [PDF](../previews/energisa-sul-sudeste/individual-tri.pdf) · [PNG](../previews/energisa-sul-sudeste/individual-tri.png)
 
 O desenho adapta a norma em carimbo próprio. As saídas de carga são esquemáticas e o detalhamento do QGBT e da entrada precisa de levantamento. Os valores da proteção geral são hipóteses da UC de teste. A vigência externa não foi reconfirmada. Sem liberação para execução ou protocolo.
+
+## Complemento de 21/12/2026
+
+[Revisão dos bloqueios e limites de uso](../../energisa/revisao-bloqueios.md). A NDU 013 permite unifilar ou trifilar no §7.2.6(b). O estudo monofásico de 127 V usa a Tabela 5 e a Tabela 16 da NDU 001. O trifilar exige a posição do DPS CA confirmada pelo RT, em razão da diferença gráfica entre 013.01 e 013.04. A planta e a vista em 03B dependem do levantamento e do desenho 18 da NDU 001. A aprovação e a vigência permanecem pendentes.
