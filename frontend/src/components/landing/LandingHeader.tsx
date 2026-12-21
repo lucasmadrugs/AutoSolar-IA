@@ -10,6 +10,7 @@ import s from "./landing.module.css";
 
 export function LandingHeader({ hasSession }: { hasSession: boolean }) {
   const [open, setOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const [current, setCurrent] = useState("");
 
@@ -26,6 +27,52 @@ export function LandingHeader({ hasSession }: { hasSession: boolean }) {
     for (const [, href] of navegacao) {
       const section = document.querySelector(href);
       if (section) observer.observe(section);
+    }
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    // Cabecalho flutuante: some descendo, volta subindo, sempre visivel no topo.
+    // Tambem marca a rolagem para a scrollbar da marca aparecer e sumir no idle.
+    let lastY = window.scrollY;
+    let idle: number | undefined;
+    const onScroll = () => {
+      const y = window.scrollY;
+      setHidden(y > 140 && y > lastY + 4);
+      if (y < lastY - 4 || y <= 140) setHidden(false);
+      lastY = y;
+      document.documentElement.classList.add("landing-scrolling");
+      window.clearTimeout(idle);
+      idle = window.setTimeout(
+        () => document.documentElement.classList.remove("landing-scrolling"),
+        900,
+      );
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.clearTimeout(idle);
+      document.documentElement.classList.remove("landing-scrolling");
+    };
+  }, []);
+
+  useEffect(() => {
+    // Genie Scroll leve: secoes abaixo da dobra assentam ao entrar.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const sections = Array.from(document.querySelectorAll("main > section")).slice(1);
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add(s.genieIn);
+          observer.unobserve(entry.target);
+        }
+      }
+    }, { threshold: 0.08, rootMargin: "0px 0px -8% 0px" });
+    for (const section of sections) {
+      if (section.getBoundingClientRect().top > window.innerHeight * 0.85) {
+        section.classList.add(s.genie);
+        observer.observe(section);
+      }
     }
     return () => observer.disconnect();
   }, []);
@@ -53,7 +100,7 @@ export function LandingHeader({ hasSession }: { hasSession: boolean }) {
 
   return (
     <header
-      className={s.header}
+      className={`${s.header} ${hidden && !open ? s.headerHidden : ""}`}
       onKeyDown={(e) => {
         if (open && e.key === "Escape") {
           setOpen(false);

@@ -54,7 +54,7 @@ export function Closing({ hasSession }: { hasSession: boolean }) {
 
 export function Footer({ hasSession }: { hasSession: boolean }) {
   return (
-    <footer className={s.dark}>
+    <footer className={`${s.dark} ${s.footerWrap}`}>
       <div className={`${s.container} ${s.footer}`}>
         <div>
           <a className={s.brand} href="#inicio" aria-label="AutoSolar IA, voltar ao início">
@@ -62,6 +62,9 @@ export function Footer({ hasSession }: { hasSession: boolean }) {
           </a>
           <p>{landingConfig.descricao}</p>
           {landingConfig.cnpj && <p>CNPJ {landingConfig.cnpj}</p>}
+          <div className={s.footerCta}>
+            <StartButton hasSession={hasSession} />
+          </div>
         </div>
         <nav aria-label="Plataforma">
           <strong>Plataforma</strong>
@@ -88,6 +91,7 @@ export function Footer({ hasSession }: { hasSession: boolean }) {
             <a href={landingConfig.privacidade}>Política de dados e privacidade</a>
           )}
         </nav>
+        <p className={s.giant} aria-hidden>AutoSolar IA</p>
         <p className={s.copyright}>© {new Date().getFullYear()} AutoSolar IA. Todos os direitos reservados.</p>
       </div>
     </footer>

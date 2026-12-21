@@ -17,6 +17,14 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: "/" },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/brand/autosolar-mark.png", type: "image/png" },
+    ],
+    apple: [{ url: "/brand/autosolar-mark.png", type: "image/png" }],
+    shortcut: ["/favicon.ico"],
+  },
   openGraph: {
     title,
     description,
@@ -24,9 +32,8 @@ export const metadata: Metadata = {
     locale: "pt_BR",
     siteName: "AutoSolar IA",
     url: "/",
-    images: [{ url: "/brand/autosolar-logo-dark.png", alt: "AutoSolar IA" }],
   },
-  twitter: { card: "summary", title, description },
+  twitter: { card: "summary_large_image", title, description },
 };
 
 export default async function LandingPage() {
