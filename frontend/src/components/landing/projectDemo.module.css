@@ -6,15 +6,19 @@
   max-width: none;
   max-height: 94dvh;
   padding: 0;
-  background: var(--surface);
+  background: linear-gradient(160deg, rgb(255 255 255 / .94), rgb(255 253 249 / .88));
   color: var(--ink);
-  border: 0;
-  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--glass-highlight), 0 40px 80px -32px rgb(17 24 43 / .55);
+  backdrop-filter: blur(22px) saturate(1.6);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  overflow: hidden;
   overscroll-behavior: contain;
 }
 
 .dialog[open] { display: flex; flex-direction: column; }
-.dialog::backdrop { background: rgb(15 23 42 / .65); }
+.dialog::backdrop { background: rgb(17 24 43 / .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 :global(html):has(.dialog[open]) { overflow: hidden; }
 .header, .controls { display: flex; align-items: center; flex-shrink: 0; gap: 16px; }
 .header { padding: 10px 20px 10px 28px; border-bottom: 1px solid var(--border); font-weight: 650; }
@@ -25,12 +29,22 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 6px;
+  border-radius: var(--radius-pill);
   margin-left: auto;
 }
 .header button:hover { background: var(--surface-subtle); }
 .body { display: grid; grid-template-columns: 192px 1fr; overflow-y: auto; }
-.nav { display: flex; flex-direction: column; background: var(--surface-subtle); border-right: 1px solid var(--border); padding-block: 24px; }
+.nav { position: relative; display: flex; flex-direction: column; background: var(--surface-subtle); border-right: 1px solid var(--border); padding-block: 24px; }
+.indicator {
+  position: absolute;
+  left: 0;
+  top: 24px;
+  width: 3px;
+  height: 52px;
+  background: var(--amber-500);
+  transform: translateY(calc(var(--step, 0) * 52px));
+  transition: transform var(--duration-fast) var(--ease-smooth-out);
+}
 .nav button {
   min-height: 52px;
   display: flex;
@@ -43,7 +57,7 @@
   color: var(--ink-muted);
 }
 .nav button:hover { background: var(--border); }
-.nav button[aria-current] { background: var(--surface); border-color: var(--amber-500); color: var(--ink); font-weight: 700; }
+.nav button[aria-current] { background: var(--surface); color: var(--ink); font-weight: 700; }
 .dialog .nav button:focus-visible { outline-offset: -4px; }
 .nav svg { width: 19px; }
 .content { min-width: 0; padding: 32px; display: flex; flex-direction: column; min-height: 566px; }
@@ -68,10 +82,30 @@
 .controls > :disabled { color: var(--ink-muted); opacity: .55; cursor: default; }
 .controls > * { min-height: 46px; }
 @media (prefers-reduced-motion: no-preference) {
-  .dialog[open], .visual { animation: reveal 180ms ease-out; }
+  .dialog[open] { animation: dialog-in var(--duration-fast) var(--ease-smooth-out); }
+  .dialog[open]::backdrop { animation: backdrop-in var(--duration-fast) var(--ease-smooth-out); }
+  .dialog.isClosing { animation: dialog-out var(--duration-quick) var(--ease-smooth-out) both; pointer-events: none; }
+  .dialog.isClosing::backdrop { animation: backdrop-out var(--duration-quick) var(--ease-smooth-out) both; }
+  .visual[data-dir="next"] { animation: stage-next var(--duration-fast) var(--ease-smooth-out); }
+  .visual[data-dir="prev"] { animation: stage-prev var(--duration-fast) var(--ease-smooth-out); }
 }
-@keyframes reveal {
-  from { opacity: 0; transform: translateY(4px); }
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(8px) scale(.96); }
+}
+@keyframes dialog-out {
+  to { opacity: 0; transform: translateY(4px) scale(.96); }
+}
+@keyframes backdrop-in {
+  from { opacity: 0; }
+}
+@keyframes backdrop-out {
+  to { opacity: 0; }
+}
+@keyframes stage-next {
+  from { opacity: 0; transform: translateX(8px); filter: blur(3px); }
+}
+@keyframes stage-prev {
+  from { opacity: 0; transform: translateX(-8px); filter: blur(3px); }
 }
 @media (max-width: 760px) {
   .dialog { width: min(96vw, 560px); max-height: 95dvh; }
@@ -80,6 +114,7 @@
   .header > span { font-size: 11px; }
   .body { display: block; }
   .nav { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; border: 0; }
+  .indicator { display: none; }
   .nav button { border: 0; border-bottom: 2px solid transparent; justify-content: center; padding: 0; gap: 6px; font-size: 12px; min-height: 44px; }
   .nav svg { width: 15px; }
   .content { padding: 24px 18px; min-height: 500px; }
@@ -96,4 +131,8 @@
 @media (max-width: 370px) {
   .header div span { display: block; }
   .nav svg, .controls svg { display: none; }
+}
+
+@supports (corner-shape: squircle) {
+  .dialog { corner-shape: squircle; }
 }

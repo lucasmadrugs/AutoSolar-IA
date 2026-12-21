@@ -5,7 +5,8 @@ import { Plus } from "lucide-react";
 
 import s from "./landing.module.css";
 
-const questions = [
+function buildQuestions(totalConcessionarias: number) {
+  return [
   [
     "A inteligência artificial inventa os cálculos elétricos?",
     "Não. A IA ajuda a ler a fatura. Você confere os dados de entrada e o motor em Python faz os cálculos de forma 100% determinística. Com as mesmas entradas, os resultados se repetem. A memória de cálculo permite conferir corrente, cabos, proteções e queda de tensão.",
@@ -16,7 +17,7 @@ const questions = [
   ],
   [
     "O AutoSolar IA já contempla a minha concessionária?",
-    "A busca por nome ou UF inclui 64 concessionárias e permissionárias. Antes de protocolar, confira a versão vigente da norma local. A distribuidora é responsável pela análise e aprovação do projeto.",
+    `A busca por nome ou UF inclui ${totalConcessionarias} concessionárias e permissionárias. Antes de protocolar, confira a versão vigente da norma local. A distribuidora é responsável pela análise e aprovação do projeto.`,
   ],
   [
     "A plataforma substitui a assinatura do responsável técnico (CREA/CFT)?",
@@ -30,15 +31,17 @@ const questions = [
     "Preciso instalar algum software pesado ou configurar o AutoCAD?",
     "Não. A leitura da fatura, os cálculos, a prévia do unifilar e a exportação dos arquivos funcionam no navegador. Você só precisa de um editor CAD se quiser modificar o .DXF após a exportação.",
   ],
-];
+  ];
+}
 
-export function Faq() {
+export function Faq({ totalConcessionarias }: { totalConcessionarias: number }) {
+  const questions = buildQuestions(totalConcessionarias);
   const [active, setActive] = useState<number | null>(null);
   return (
     <section id="faq" className={`${s.container} ${s.section} ${s.faq}`}>
       <div>
-        <h2>Perguntas frequentes</h2>
-        <p>Dúvidas sobre os cálculos, os arquivos e a responsabilidade técnica.</p>
+        <h2>Quem assina pergunta isto primeiro.</h2>
+        <p>Cálculo, .DXF, concessionária e responsabilidade técnica — sem letra miúda.</p>
       </div>
       <div>
         {questions.map(([question, answer], i) => (
@@ -56,7 +59,7 @@ export function Faq() {
             <div id={`resposta-${i}`} className={s.answer} aria-hidden={active !== i} inert={active !== i}>
               <div>
                 <p>{answer}</p>
-                {i === 2 && <a href="#concessionarias">Consultar minha concessionária</a>}
+                {i === 2 && <a href="#concessionarias">Buscar minha concessionária</a>}
               </div>
             </div>
           </div>

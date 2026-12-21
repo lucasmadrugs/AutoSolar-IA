@@ -1,13 +1,13 @@
-import { Cable, CircuitBoard, Expand, FolderClosed, SquareActivity, Zap } from "lucide-react";
+import { Expand, FolderClosed } from "lucide-react";
 import { DemoButton, DemoPipeline } from "./ProjectDemo";
 import { Diagram } from "./Diagram";
 import s from "./landing.module.css";
 
 const metrics = [
-  { Icon: Zap, label: "Potência", value: "10,54 kWp" },
-  { Icon: SquareActivity, label: "Inversor", value: "10,0 kW" },
-  { Icon: CircuitBoard, label: "Disjuntor", value: "40 A" },
-  { Icon: Cable, label: "Cabo CA", value: "10 mm²" },
+  { label: "Potência", value: "10,54 kWp" },
+  { label: "Inversor", value: "10,0 kW" },
+  { label: "Disjuntor", value: "40 A" },
+  { label: "Cabo CA", value: "10 mm²" },
 ];
 
 export function ProjectPreview() {
@@ -20,9 +20,9 @@ export function ProjectPreview() {
         <span className={s.caption}>Prévia ilustrativa</span>
       </figcaption>
       <dl className={s.metrics}>
-        {metrics.map(({ Icon, label, value }) => (
+        {metrics.map(({ label, value }) => (
           <div key={label}>
-            <dt><Icon aria-hidden />{label}</dt>
+            <dt>{label}</dt>
             <dd>{value}</dd>
           </div>
         ))}
