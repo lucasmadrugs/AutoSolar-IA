@@ -114,6 +114,7 @@ export interface UploadedFileRef {
 }
 
 export interface QuickSizingRequest {
+  installation_address?: string;
   utility_company: UtilityCompany;
   connection_type: ConnectionType;
   tariff_brl_kwh: number;
@@ -132,6 +133,8 @@ export interface QuickSizingRequest {
 }
 
 export interface QuickSizingResponse {
+  irradiation_detail?: string | null;
+  irradiation_source?: string;
   bom?: Bom;
   utility_company: string;
   connection_type: string;
@@ -205,7 +208,7 @@ export interface QuickSizingResponse {
   estimated_annual_savings_brl: number;
   estimated_25y_savings_brl: number;
   estimated_capex_brl: number;
-  estimated_payback_years: number;
+  estimated_payback_years: number | null;
   co2_avoided_kg_year: number;
   engineering_notes: string[];
 }
@@ -347,7 +350,42 @@ export interface ProjectCreateInput {
   attachments: UploadedFileRef[];
 }
 
+export type SolarSource = "regional" | "nasa";
+
+export interface SolarSeries {
+  monthly: number[];
+  inclined: number[];
+  hsp: number;
+  inclined_hsp: number;
+  temperatures: number[] | null;
+  revision: string;
+}
+
+export interface SolarHistoryData {
+  city: string;
+  state: string;
+  cep: string | null;
+  regional_scope: "municipal" | "estadual";
+  regional_area: string;
+  region: string;
+  nasa_status: "fetched" | "cached" | "saved" | "previous" | "error" | "no_point";
+  nasa_issue: string | null;
+  nasa_period: string | null;
+  nasa_queried_on: string | null;
+  nasa_url: string | null;
+  lat: number | null;
+  lon: number | null;
+  origin: "confirmado" | "cep" | "municipio" | "uf";
+  warnings: string[];
+  tilt: number;
+  azimuth: number;
+  regional: SolarSeries;
+  nasa: SolarSeries | null;
+  active: SolarSource;
+}
+
 export interface ProjectUpdateInput {
+  irradiation?: { source: SolarSource; revision: string };
   location?: SiteLocation;
   invoice?: UploadedFileRef;
   bom?: Configuration;
@@ -457,6 +495,10 @@ export interface EquipmentScopeItem {
 }
 
 export interface ProposalAnalysis {
+  irradiation_detail?: string | null;
+  irradiation_source: string;
+  zero_export: boolean;
+  partial_budget: boolean;
   project_id: string;
   project_code: string;
   proposal_title: string;
@@ -491,13 +533,13 @@ export interface ProposalAnalysis {
   avg_monthly_savings_brl: number;
   annual_savings_year1_brl: number;
   total_25y_savings_brl: number;
-  net_profit_25y_brl: number;
-  simple_payback_years: number;
+  net_profit_25y_brl: number | null;
+  simple_payback_years: number | null;
   simple_payback_label: string;
   discounted_payback_years: number | null;
   discounted_payback_label: string;
-  irr_annual_pct: number;
-  npv_brl: number;
+  irr_annual_pct: number | null;
+  npv_brl: number | null;
   co2_avoided_25y_tons: number;
   trees_equivalent_25y: number;
   monthly_comparison: MonthlyEnergyComparison[];
@@ -938,6 +980,8 @@ export interface EngineeringCalculationSummary {
 
   dps_specification: string;
   grounding_specification: string;
+  irradiation_detail?: string | null;
+  irradiation_source: string;
   hsp_annual_avg: number;
   detected_location: string;
   annual_generation_kwh: number;

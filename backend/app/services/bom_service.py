@@ -1,7 +1,7 @@
 """Simulação sem gravação e aplicação atômica no mesmo snapshot do projeto."""
 
 import re
-from math import cos, radians, sin
+from copy import deepcopy
 
 from fastapi import HTTPException
 from sqlalchemy import or_, select
@@ -11,12 +11,13 @@ from app.models.normas import Concessionaria, NormaConcessionariaRegra
 from app.schemas.bom import FIELDS, ROOFS, Configuration
 from app.schemas.sizing import QuickSizingRequest
 from app.services.bom_electrical import electrical
-from app.services.utility_modules import module_for
 from app.services.bom_materials import materialize, totals
 from app.services.concessionarias_rules import LEGACY_UTILITY_ALIASES
 from app.services.equipment_library import get_accessible_equipment_doc
-from app.services.financial_engine import detect_solar_location
+from app.services.financial_engine import sync_energy
+from app.services.irradiation import monthly_plane, project_profile, weighted_mean
 from app.services.solar_engine import calculate_quick_sizing
+from app.services.utility_modules import module_for
 
 
 def catalog_for(db, tenant):
@@ -69,39 +70,20 @@ def legacy_configuration(project):
     )
 
 
-def solar_projection(latitude, tilt, azimuth):
-    """Razão geométrica de incidência direta sobre plano horizontal, dias médios de 12 meses."""
-    lat, beta, azi = map(radians, (latitude, tilt, azimuth))
-    horizontal = projected = 0
-    for day in range(15, 366, 30):
-        decl = radians(23.45 * sin(radians(360 * (284 + day) / 365)))
-        for h in range(-172, 180, 15):
-            hour = radians(h)
-            up = sin(lat) * sin(decl) + cos(lat) * cos(decl) * cos(hour)
-            if up <= 0:
-                continue
-            north = cos(lat) * sin(decl) - sin(lat) * cos(decl) * cos(hour)
-            east = -cos(decl) * sin(hour)
-            horizontal += up
-            projected += max(0, up * cos(beta) + sin(beta) * (north * cos(azi) + east * sin(azi)))
-    return projected / horizontal
+def solar_geometry(project, v, warn):
+    profile = project_profile(project)
+    if v["latitude"] is None:
+        # O JSON técnico guarda só a latitude aproximada necessária à projeção.
+        v["latitude"] = round(profile["lat"], 2) if profile["lat"] is not None else None
+        if v["tilt"] and profile["origin"] not in ("confirmado", "cep"):
+            warn("latitude", "Latitude de referência. Confira o CEP ou confirme o ponto da instalação.")
+    ratio = weighted_mean(monthly_plane(profile, v)) / profile["hsp"]
+    v["projection"] = round(ratio, 5)
+    v["yield_factor"] = ratio * (1 + v["gain"] / 100) * (1 - v["shade"] / 100)
 
 
 def geometry(project, s, v, warn):
-    from app.services.art_service import CITY_COORDINATES, STATE_COORDINATES
-
-    if v["latitude"] is None:
-        city, state, *_ = detect_solar_location(project.installation_address, project.utility_company)
-        coord = CITY_COORDINATES.get(city) or STATE_COORDINATES.get(state)
-        if coord:
-            v["latitude"] = float(coord[0])
-            if v["tilt"]:
-                warn("latitude", "Latitude regional de referência. Ajuste a coordenada do local em Ajustes.")
-        elif v["tilt"]:
-            warn("latitude", "Informe a latitude para estimar o efeito da orientação.")
-    ratio = solar_projection(v["latitude"], v["tilt"], v["azimuth"]) if v["latitude"] is not None else 1
-    v["projection"] = round(ratio, 5)
-    v["yield_factor"] = ratio * (1 + v["gain"] / 100) * (1 - v["shade"] / 100)
+    solar_geometry(project, v, warn)
     n = s["module_count"]
     if v["length"] and v["width"]:
         area = v["length"] * v["width"] * n / 1e6
@@ -112,18 +94,28 @@ def geometry(project, s, v, warn):
         v["load"] = round(v["weight"] * n / area, 2) if v["weight"] else None
     if v["rows"] > 1 and v["tilt"]:
         warn("shadow", "Valide sombra entre fileiras no local e informe a perda em Ajustes.")
-    monthly = round(s["system_power_kwp"] * s["hsp_kwh_m2_day"] * 30 * v["pr"] / 100 * v["yield_factor"], 1)
-    compensated = min(monthly, max(0, s["average_consumption_kwh"] - s["availability_cost_kwh"]))
-    savings = round(compensated * s["tariff_brl_kwh"] * 0.90, 2)
-    s.update(
-        estimated_monthly_generation_kwh=monthly,
-        estimated_annual_generation_kwh=round(monthly * 12, 1),
-        energy_offset_percent=round(min(100, monthly * 100 / s["average_consumption_kwh"]), 1),
-        estimated_monthly_savings_brl=savings,
-        estimated_annual_savings_brl=round(savings * 12, 2),
-        estimated_25y_savings_brl=round(savings * 12 * 25 * 0.93, 2),
-        co2_avoided_kg_year=round(monthly * 12 * 0.0817, 1),
-    )
+
+
+def refresh_energy(project):
+    """Atualiza somente os resultados energéticos, preservando equipamentos e cotação."""
+    sizing = deepcopy(project.sizing_details or {})
+    if not sizing.get("system_power_kwp"):
+        return
+    sizing["tariff_brl_kwh"] = project.tariff_brl_kwh
+    if bom := sizing.get("bom"):
+        v = bom["values"]
+        v["latitude"] = bom["config"].get("values", {}).get("latitude")
+        bom["alerts"] = [a for a in bom["alerts"] if a["code"] != "latitude"]
+
+        def warn(code, message):
+            bom["alerts"].append({"code": code, "message": message, "level": "warning"})
+
+        solar_geometry(project, v, warn)
+        sizing["engineering_notes"] = [a["message"] for a in bom["alerts"]]
+    sync_energy(project, sizing)
+    project.sizing_details = sizing
+    for name in ("estimated_monthly_generation_kwh", "estimated_monthly_savings_brl", "estimated_annual_savings_brl"):
+        setattr(project, name, sizing[name])
 
 
 def safety(v, warn):
@@ -202,7 +194,7 @@ def simulate(db, project, config, *, legacy=False):
         min_ambient_temp_c=v["min_temp"],
         structure_type=v["roof"],
     )
-    s = calculate_quick_sizing(request, db=db, integrador_id=tenant).model_dump()
+    s = calculate_quick_sizing(request, db=db, integrador_id=tenant, for_bom=True, daily_hsp=project_profile(project)["hsp"]).model_dump()
     mod = mod or document(s["selected_module_doc_id"], "module")
     inv = inv or document(s["selected_inverter_doc_id"], "inverter")
     docs = [mod, inv]
@@ -232,6 +224,10 @@ def simulate(db, project, config, *, legacy=False):
         v[k] = config.values.get(k, m.get(k, m.get(name[7:], s[name])))
         if not v[k] and k != "beta_voc":
             raise HTTPException(422, "Parâmetro inválido na ficha do módulo.")
+        original = m.get(k, m.get(name[7:]))
+        if original is not None and k in config.values and v[k] != original:
+            error("spec_" + k, f"{FIELDS[k]['label']} diverge da ficha do módulo ({original}).")
+            v[k] = original
         s[name] = v[k]
         if not m.get(k) and not m.get(name[7:]) and k not in config.values:
             error("data_" + k, "Complete a ficha do módulo · " + FIELDS[k]["label"])
@@ -241,7 +237,14 @@ def simulate(db, project, config, *, legacy=False):
                 v[k] = i[k]
             elif k in defaults:
                 v[k] = defaults[k]
-    if v["vmpp"] >= v["voc"] or v["imp"] > v["isc"] or v["temperature"] < v["min_temp"]:
+    # Aceita limites mais conservadores ou o preenchimento de lacunas da ficha.
+    for key in ("max_dc_voltage_v", "mppt_max_v", "mppt_min_v", "max_input_current_a",
+                "mppt_count", "strings_per_mppt", "max_isc", "max_fuse"):
+        reference = (m if key == "max_fuse" else i).get(key)
+        if reference and v[key] and (v[key] < reference if key == "mppt_min_v" else v[key] > reference):
+            error("limit_" + key, f"{FIELDS[key]['label']} incompatível com a ficha ({reference}). Revise o equipamento.")
+            v[key] = reference
+    if v["vmpp"] >=  v["voc"] or v["imp"] > v["isc"] or v["temperature"] < v["min_temp"]:
         error("data", "Confira Vmp < Voc, Imp ≤ Isc e temperaturas mínima e máxima.")
     if v["gain"] and "bifacial" not in v["technology"].lower() and not m.get("bifacial"):
         warn("gain", "Confirme o ganho informado para um módulo bifacial.")
@@ -365,11 +368,8 @@ def simulate(db, project, config, *, legacy=False):
         error("limit", "Preço acima do limite de R$ 50 milhões da proposta.")
     s.update(
         estimated_capex_brl=prices["final"],
-        estimated_payback_years=round(prices["final"] / s["estimated_annual_savings_brl"], 1)
-        if s["estimated_annual_savings_brl"] and prices["final"]
-        else 0,
-        voc_within_limit="voc" not in alerts,
-        mppt_current_compatible=not alerts.keys() & {"imp", "isc"},
+        voc_within_limit=not alerts.keys() & {"voc", "module_v", "limit_max_dc_voltage_v"},
+        mppt_current_compatible=not alerts.keys() & {"imp", "isc", "limit_max_input_current_a", "limit_max_isc"},
         engineering_notes=[a["message"] for a in alerts.values()],
     )
     s["bom"] = {
@@ -381,6 +381,7 @@ def simulate(db, project, config, *, legacy=False):
         "strings": plan,
         "alerts": list(alerts.values()),
     }
+    sync_energy(project, s)
     return s
 
 
@@ -438,5 +439,6 @@ def apply_configuration(db, project, config):
     )
     if project.proposta:
         project.proposta.valor_final_brl = prices["final"]
+        project.proposta.payback_simples_anos = s["estimated_payback_years"] or 0
         project.proposta.margem_percent = bom["values"]["margin"]
         project.proposta.config_json = project.proposal_config

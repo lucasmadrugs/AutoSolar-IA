@@ -13,7 +13,7 @@ from app.core.auth import CurrentIntegradorContext, get_current_integrador
 from app.schemas.extraction import InvoiceExtractionResponse, UploadedFileRef
 from app.schemas.sizing import QuickSizingRequest
 from app.services.invoice_extractor import extract_invoice_data, generate_sample_invoice_pdf
-from app.services.solar_engine import calculate_quick_sizing
+from app.services.financial_engine import quick_site_preview
 from app.services.storage_service import save_uploaded_file
 
 router = APIRouter(prefix="/extraction", tags=["Extração Inteligente de Faturas"])
@@ -53,8 +53,9 @@ async def extract_invoice_endpoint(
         content_type=str(saved["content_type"]),
     )
 
-    sizing = calculate_quick_sizing(
+    sizing = quick_site_preview(
         QuickSizingRequest(
+            installation_address=extracted.installation_address,
             utility_company=extracted.utility_company or "UNIVERSAL_ABNT",
             connection_type=extracted.connection_type,
             tariff_brl_kwh=extracted.tariff_brl_kwh,

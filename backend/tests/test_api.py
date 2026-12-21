@@ -118,7 +118,11 @@ def test_full_stage1_api_flow(tmp_path: Path):
             assert ext_body["extracted"]["connection_type"] == "Bifásico"
             assert "CARLOS EDUARDO" in ext_body["extracted"]["client_name"]
             assert len(ext_body["extracted"]["consumption_history"]) == 12
-            assert ext_body["quick_sizing"]["system_power_kwp"] > 5.0
+            # O CEP de Campinas usa sua própria HSP em vez da referência da distribuidora.
+            quick = ext_body["quick_sizing"]
+            assert quick["hsp_kwh_m2_day"] == 5.04
+            assert quick["module_count"] == 9
+            assert quick["system_power_kwp"] == 4.995
 
             # 4. Criação de projeto com a fatura extraída
             create_res = client.post(
@@ -138,6 +142,9 @@ def test_full_stage1_api_flow(tmp_path: Path):
             )
             assert create_res.status_code == 201
             created_project = create_res.json()
+            assert created_project["system_power_kwp"] == quick["system_power_kwp"]
+            assert created_project["estimated_monthly_generation_kwh"] == quick["estimated_monthly_generation_kwh"]
+            assert created_project["estimated_monthly_savings_brl"] == quick["estimated_monthly_savings_brl"]
             assert created_project["code"].startswith("AS-")
             assert len(created_project["attachments"]) == 1
 

@@ -184,7 +184,7 @@ export function QuickSizingPanel({
                     <TrendingUp className="h-3.5 w-3.5 text-[#10B981]" />
                     Economia Estimada
                   </span>
-                  {!bom?.totals.unpriced && sizing.estimated_payback_years > 0 && (
+                  {!bom?.totals.unpriced && sizing.estimated_payback_years != null && sizing.estimated_payback_years > 0 && (
                     <Badge variant="emerald" className="text-[10px]">
                       Payback ~{formatNumberBR(sizing.estimated_payback_years, 1)} anos
                     </Badge>

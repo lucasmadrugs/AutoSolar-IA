@@ -99,6 +99,8 @@ def save_project_proposal_config(
         "show_company_logo": analysis.branding.show_company_logo,
     }
     project.proposal_config = cfg
+    from app.services.bom_service import refresh_energy
+    refresh_energy(project)
 
     # Sincroniza tabela dedicada `propostas` com integrador_id
     proposta = db.execute(
@@ -114,7 +116,7 @@ def save_project_proposal_config(
             titulo=analysis.proposal_title,
             valor_final_brl=analysis.final_price_brl,
             margem_percent=analysis.margin_percent,
-            payback_simples_anos=analysis.simple_payback_years,
+            payback_simples_anos=analysis.simple_payback_years or 0,
             config_json=cfg,
         )
         db.add(proposta)
@@ -122,7 +124,7 @@ def save_project_proposal_config(
         proposta.titulo = analysis.proposal_title
         proposta.valor_final_brl = analysis.final_price_brl
         proposta.margem_percent = analysis.margin_percent
-        proposta.payback_simples_anos = analysis.simple_payback_years
+        proposta.payback_simples_anos = analysis.simple_payback_years or 0
         proposta.config_json = cfg
 
     db.commit()

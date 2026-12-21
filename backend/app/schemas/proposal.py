@@ -123,6 +123,10 @@ class ProposalAnalysisResponse(BaseModel):
     detected_location: str
     detected_state: str
     hsp_annual_avg: float
+    irradiation_detail: str | None = None
+    irradiation_source: str
+    partial_budget: bool
+    zero_export: bool
     system_losses_pct: float
     performance_ratio: float
 
@@ -155,14 +159,14 @@ class ProposalAnalysisResponse(BaseModel):
     avg_monthly_savings_brl: float
     annual_savings_year1_brl: float
     total_25y_savings_brl: float
-    net_profit_25y_brl: float
+    net_profit_25y_brl: float | None
 
-    simple_payback_years: float
+    simple_payback_years: float | None
     simple_payback_label: str
     discounted_payback_years: float | None
     discounted_payback_label: str
-    irr_annual_pct: float
-    npv_brl: float
+    irr_annual_pct: float | None
+    npv_brl: float | None
     co2_avoided_25y_tons: float
     trees_equivalent_25y: int
 

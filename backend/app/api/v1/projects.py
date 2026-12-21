@@ -32,7 +32,8 @@ from app.schemas.project import (
 )
 from app.schemas.sizing import MonthlyConsumptionItem, QuickSizingRequest
 from app.services.audit_service import record_audit_log
-from app.services.bom_service import apply_configuration
+from app.services import irradiation
+from app.services.bom_service import apply_configuration, refresh_energy
 from app.services.concessionarias_rules import (
     LEGACY_UTILITY_ALIASES,
     resolve_utility_key,
@@ -111,7 +112,7 @@ def _serialize_project(project: Project) -> ProjectResponse:
         proposal_config=project.proposal_config or {},
         art_config=project.art_config or {},
         location=read_site(project),
-        homologation_config={k:v for k,v in (project.homologation_config or {}).items() if k != KEY},
+        homologation_config={k:v for k,v in (project.homologation_config or {}).items() if k not in (KEY, irradiation.KEY)},
         notes=project.notes,
         attachments=[ProjectAttachmentResponse.model_validate(a) for a in project.attachments],
         created_at=project.created_at,
@@ -356,6 +357,8 @@ def create_project(
         ),
         db=db,
         integrador_id=ctx.integrador_id,
+        daily_hsp=irradiation.reference(payload.installation_address, payload.utility_company)["hsp"],
+        for_bom=bool(kit),
     )
 
     profile = db.execute(
@@ -421,6 +424,7 @@ def create_project(
 
     if payload.location:
         save_site(project, payload.location, ctx.usuario_id)
+    refresh_energy(project)
     for att in payload.attachments:
         _attach(project, ctx, att)
 
@@ -502,8 +506,8 @@ def update_project(
         project.connection_type = payload.connection_type
         recalculate = True
     if payload.tariff_brl_kwh is not None:
+        # Tarifa não é dado de placa. Uma atualização comercial preserva o arranjo e a cotação.
         project.tariff_brl_kwh = payload.tariff_brl_kwh
-        recalculate = True
     if payload.module_power_wp is not None:
         project.module_power_wp = payload.module_power_wp
         recalculate = True
@@ -525,6 +529,10 @@ def update_project(
     if any(f in payload.model_fields_set for f in sizing_override_fields):
         recalculate = True
 
+    if payload.irradiation:
+        if project.anonimizado_lgpd:
+            raise HTTPException(422, "Projeto anonimizado.")
+        irradiation.select_source(project, payload.irradiation)
     prior = (project.sizing_details or {}).get("bom")
     if payload.bom is not None:
         prior_id = (prior or {}).get("config", {}).get("kit_id")
@@ -558,6 +566,7 @@ def update_project(
         effective_mod_doc_id = (
             payload.module_doc_id
             if "module_doc_id" in payload.model_fields_set
+            else None if payload.module_power_wp is not None and payload.module_power_wp != prev_sizing.get("module_power_wp")
             else prev_sizing.get("selected_module_doc_id")
         )
         effective_inv_doc_id = (
@@ -568,12 +577,12 @@ def update_project(
         effective_mod_count = (
             payload.module_count_override
             if "module_count_override" in payload.model_fields_set
-            else None
+            else project.module_count
         )
         effective_inv_qty = (
             payload.inverter_quantity
             if "inverter_quantity" in payload.model_fields_set
-            else None
+            else prev_sizing.get("inverter_quantity")
         )
         effective_pr = (
             payload.performance_ratio
@@ -620,6 +629,7 @@ def update_project(
             ),
             db=db,
             integrador_id=ctx.integrador_id,
+            daily_hsp=irradiation.project_profile(project)["hsp"],
         )
         project.module_power_wp = sizing.module_power_wp
         project.average_consumption_kwh = sizing.average_consumption_kwh
@@ -645,6 +655,10 @@ def update_project(
         hom_cfg["ac_cable_distance_m"] = sizing.ac_cable_distance_m
         hom_cfg["min_ambient_temp_c"] = sizing.min_ambient_temp_c
         project.homologation_config = hom_cfg
+
+    if (recalculate or payload.tariff_brl_kwh is not None or payload.irradiation
+            or payload.location or previous_address != project.installation_address):
+        refresh_energy(project)
 
     db.flush()
     response = _serialize_project(project)

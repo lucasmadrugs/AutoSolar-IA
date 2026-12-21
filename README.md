@@ -23,7 +23,7 @@ Plataforma SaaS completa projetada para integradores de energia solar no Brasil,
 - **Wizard "Novo Projeto" & Extração Inteligente de Fatura:** Upload *drag-and-drop* (PDF, JPG, PNG), extração via PDF/OCR Tesseract PT-BR + fallback manual para 8 concessionárias (**CPFL, Enel, Cemig, Energisa, Neoenergia, Copel, Celesc, Equatorial**) e dimensionamento rápido determinístico (NBR 5410 / NBR 16690).
 
 ### Módulo 1 — Gerador de Proposta Comercial em PDF
-- **Motor Financeiro Solar (Lei 14.300/2022):** Geração mensal com irradiação solar (HSP CRESESB) por cidade/UF, perdas do sistema, transição gradual do Fio B, custo de disponibilidade, CIP, inflação energética, Payback Simples e Descontado, TIR, VPL e fluxo de caixa de 25 anos.
+- **Motor Financeiro Solar (Lei 14.300/2022):** Geração mensal com [irradiação solar](docs/mapa.md#irradiação-no-orçamento) por localização (estimativa interna por cidade/UF ou climatologia NASA POWER), perdas do sistema, transição gradual do Fio B, custo de disponibilidade, CIP, inflação energética, Payback Simples e Descontado, TIR, VPL e fluxo de caixa de 25 anos.
 - **PDF A4 Profissional (`WeasyPrint` + `Matplotlib` SVG):** Capa com logo do integrador, resumo executivo, gráfico Consumo × Geração, escopo técnico, curva de retorno, condições comerciais/financiamento e campo de aceite.
 
 ### Módulo 2 — Gerador Automático de ART / TRT

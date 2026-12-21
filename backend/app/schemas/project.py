@@ -70,7 +70,13 @@ class ProjectCreate(ProjectSite):
     attachments: list[UploadedFileRef] = Field(default_factory=list)
 
 
+class SolarChoice(Strict):
+    source: Literal["regional", "nasa"]
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
 class ProjectUpdate(BaseModel):
+    irradiation: SolarChoice | None = None
     location: SiteUpdate | None = None
     invoice: UploadedFileRef | None = None
     bom: Configuration | None = None
@@ -82,7 +88,7 @@ class ProjectUpdate(BaseModel):
     utility_company: UtilityCompany | None = None
     connection_type: ConnectionType | None = None
     tariff_brl_kwh: float | None = Field(default=None, gt=0.1, le=5.0)
-    consumption_history: list[MonthlyConsumptionItem] | None = None
+    consumption_history: list[MonthlyConsumptionItem] | None = Field(None, min_length=1, max_length=12)
     module_power_wp: int | None = Field(default=None, ge=330, le=750)
     module_doc_id: str | None = Field(default=None, max_length=36)
     inverter_doc_id: str | None = Field(default=None, max_length=36)

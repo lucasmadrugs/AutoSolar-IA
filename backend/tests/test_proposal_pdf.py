@@ -154,7 +154,8 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
             assert card["project_price_is_estimate"] is True
             assert card["project_price_brl"] == prop["final_price_brl"]
             assert prop["detected_location"] == "Campinas - SP"
-            assert 18.0 <= prop["system_losses_pct"] <= 20.0
+            assert prop["performance_ratio"] == project["sizing_details"]["performance_ratio"]
+            assert prop["system_losses_pct"] == 22.0
             assert len(prop["monthly_comparison"]) == 12
             assert len(prop["cash_flow_25y"]) == 25
             assert len(prop["equipment_scope"]) == 5

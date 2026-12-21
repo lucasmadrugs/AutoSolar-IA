@@ -53,6 +53,7 @@ from app.services.solar_engine import (
     STANDARD_BREAKERS_A,
     TEMPERATURE_GROUPING_FACTOR,
     corrected_module_voc,
+    dc_drop_pct,
     dc_voltage_limit,
 )
 
@@ -180,14 +181,16 @@ def evaluate_homologation_dossier(
     dc_mm2 = float(project.dc_cable_section_mm2 or 6.0)
     is_micro = str(sizing.get("inverter_type") or "string") == "micro"
     eff_dc_dist = 1.5 if is_micro else cfg.dc_cable_distance_m
-    dc_vmpp_string = max(max_series * stc["vmpp"], 30.0 if is_micro else 100.0)
+    min_series = min((s.modules_in_series for s in strings), default=max_series)
+    dc_vmpp_string = min_series * stc["vmpp"]
     dc_ampacity_base = 55.0 if dc_mm2 >= 6.0 else 41.0  # NBR 16612 90°C/120°C cabo solar
     dc_ampacity_corr = round(dc_ampacity_base * 0.82, 1)
-    dc_dv_v = round((2.0 * COPPER_RESISTIVITY_OHM_MM2_M * eff_dc_dist * stc["imp"]) / dc_mm2, 2)
-    dc_dv_pct = round((dc_dv_v / dc_vmpp_string) * 100.0, 2)
+    dc_dv_pct = dc_drop_pct(2 * eff_dc_dist, stc["imp"], dc_mm2, dc_vmpp_string)
+    dc_dv_v = round(dc_dv_pct * dc_vmpp_string / 100, 2)
+    dc_dv_pct = round(dc_dv_pct, 2)
     dc_formula = (
-        f"ΔV_CC = (2 × 0,01724 × {eff_dc_dist:g} m × {stc['imp']:.2f} A) / "
-        f"({dc_mm2:g} mm² × {dc_vmpp_string:.1f} V) × 100 = {dc_dv_pct:.2f}%"
+        f"ΔV_CC = (2 × 0,01724 × (1 + 0,00393 × 70) × {eff_dc_dist:g} m × {stc['imp']:.2f} A) / "
+        f"({dc_mm2:g} mm² × {dc_vmpp_string:.1f} V) × 100 = {dc_dv_pct:.2f}% · menor série"
     )
 
     # Queda de tensão CA & Ampacidade NBR 5410
@@ -284,6 +287,8 @@ def evaluate_homologation_dossier(
         ),
         hsp_annual_avg=proposal.hsp_annual_avg,
         detected_location=proposal.detected_location,
+        irradiation_detail=proposal.irradiation_detail,
+        irradiation_source=proposal.irradiation_source,
         annual_generation_kwh=proposal.annual_generation_year1_kwh,
         avg_monthly_generation_kwh=proposal.avg_monthly_generation_kwh,
     )
@@ -390,8 +395,8 @@ def evaluate_homologation_dossier(
             )
         )
 
-    # 4. Conformidade Elétrica (Voc_max e Queda de Tensão <= 2%)
-    electrical_ok = voc_within_limit and dc_dv_pct <= (3.0 if bom else 2.0) and ac_dv_pct <= 2.0
+    # 4. Conformidade elétrica (CC até 3%, meta CA 2%).
+    electrical_ok = voc_within_limit and dc_dv_pct <= 3.0 and ac_dv_pct <= 2.0
     checklist.append(
         ComplianceCheckItem(
             code="ELECTRICAL_NORMS",
@@ -404,6 +409,13 @@ def evaluate_homologation_dossier(
             recommendation=None if electrical_ok else "Aumente a seção do condutor ou ajuste o número de módulos em série.",
         )
     )
+
+    if not ac_design_i <= project.breaker_rating_a <= ac_amp_corr:
+        checklist.append(ComplianceCheckItem(
+            code="AC_AMPACITY", title="Coordenação da proteção CA", status="error",
+            detail=f"Projeto {ac_design_i:g} A · disjuntor {project.breaker_rating_a:g} A · cabo {ac_amp_corr:g} A.",
+            recommendation="Revise a proteção e a seção no configurador de equipamentos. Exige-se Ib ≤ In ≤ Iz.",
+        ))
 
     # Confira a soma das correntes das strings ligadas à mesma entrada MPPT.
     mppt_limit = sizing.get("inverter_max_input_current_a")
@@ -948,7 +960,7 @@ def generate_technical_memorial_pdf(
 
     sizing = project.sizing_details or {}
     bom = sizing.get("bom")
-    dc_target = 3 if bom else 2
+    dc_target = 3
     mod_ref = dossier.linked_module_doc.inmetro_registry if dossier.linked_module_doc else "A verificar"
     inv_ref = dossier.linked_inverter_doc.inmetro_registry if dossier.linked_inverter_doc else "A verificar"
     inv_protection = "Proteção 27/59/81O/81U + Anti-ilhamento NBR IEC 62116"
@@ -1115,7 +1127,7 @@ def generate_technical_memorial_pdf(
   <h2>7. Estimativa de Geração Mensal e Anual de Energia (kWh)</h2>
   <div class="box">
     <p style="margin:0 0 6pt 0;font-size:7.8pt;color:#334155;">
-      Base solarimétrica CRESESB para <strong>{_esc(calc.detected_location)}</strong>: HSP médio anual = <strong>{_fmt_num(calc.hsp_annual_avg, 2)} kWh/m²·dia</strong> · Performance Ratio (PR) = <strong>{_fmt_num(proposal.performance_ratio * 100, 1)}%</strong> · Geração anual estimada (Ano 1) = <strong>{_fmt_num(calc.annual_generation_kwh, 0)} kWh/ano</strong> (média {_fmt_num(calc.avg_monthly_generation_kwh, 0)} kWh/mês).
+      {_esc(proposal.irradiation_detail or proposal.irradiation_source)} · plano horizontal para <strong>{_esc(calc.detected_location)}</strong>: HSP médio anual = <strong>{_fmt_num(calc.hsp_annual_avg, 2)} kWh/m²·dia</strong> · Performance Ratio (PR) = <strong>{_fmt_num(proposal.performance_ratio * 100, 1)}%</strong> · Geração anual estimada (Ano 1) = <strong>{_fmt_num(calc.annual_generation_kwh, 0)} kWh/ano</strong> (média {_fmt_num(calc.avg_monthly_generation_kwh, 0)} kWh/mês).
     </p>
     {gen_chart}
     <div class="grid2" style="margin-top:6pt;">

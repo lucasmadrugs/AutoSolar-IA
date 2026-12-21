@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import math
-import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
@@ -17,83 +16,16 @@ from app.schemas.proposal import (
     ProposalBrandingConfig,
     ProposalConfigInput,
 )
+from app.schemas.sizing import QuickSizingRequest, QuickSizingResponse
 from app.services.concessionarias_rules import get_concessionaria_rule
-from app.services.solar_engine import AVAILABILITY_COST_KWH
-
-# Irradiação solar média diária (HSP — kWh/m²·dia) por UF brasileira (Atlas Brasileiro de Energia Solar / CRESESB)
-STATE_SOLAR_DATA: dict[str, dict[str, Any]] = {
-    "AC": {"name": "Acre", "hsp": 4.78, "region": "N"},
-    "AL": {"name": "Alagoas", "hsp": 5.56, "region": "NE"},
-    "AP": {"name": "Amapá", "hsp": 4.98, "region": "N"},
-    "AM": {"name": "Amazonas", "hsp": 4.68, "region": "N"},
-    "BA": {"name": "Bahia", "hsp": 5.72, "region": "NE"},
-    "CE": {"name": "Ceará", "hsp": 5.76, "region": "NE"},
-    "DF": {"name": "Distrito Federal", "hsp": 5.42, "region": "CO"},
-    "ES": {"name": "Espírito Santo", "hsp": 5.18, "region": "SE"},
-    "GO": {"name": "Goiás", "hsp": 5.46, "region": "CO"},
-    "MA": {"name": "Maranhão", "hsp": 5.48, "region": "NE"},
-    "MT": {"name": "Mato Grosso", "hsp": 5.38, "region": "CO"},
-    "MS": {"name": "Mato Grosso do Sul", "hsp": 5.32, "region": "CO"},
-    "MG": {"name": "Minas Gerais", "hsp": 5.36, "region": "SE"},
-    "PA": {"name": "Pará", "hsp": 4.96, "region": "N"},
-    "PB": {"name": "Paraíba", "hsp": 5.78, "region": "NE"},
-    "PR": {"name": "Paraná", "hsp": 4.72, "region": "S"},
-    "PE": {"name": "Pernambuco", "hsp": 5.68, "region": "NE"},
-    "PI": {"name": "Piauí", "hsp": 5.82, "region": "NE"},
-    "RJ": {"name": "Rio de Janeiro", "hsp": 4.92, "region": "SE"},
-    "RN": {"name": "Rio Grande do Norte", "hsp": 5.84, "region": "NE"},
-    "RS": {"name": "Rio Grande do Sul", "hsp": 4.62, "region": "S"},
-    "RO": {"name": "Rondônia", "hsp": 4.92, "region": "N"},
-    "RR": {"name": "Roraima", "hsp": 5.16, "region": "N"},
-    "SC": {"name": "Santa Catarina", "hsp": 4.55, "region": "S"},
-    "SP": {"name": "São Paulo", "hsp": 4.96, "region": "SE"},
-    "SE": {"name": "Sergipe", "hsp": 5.58, "region": "NE"},
-    "TO": {"name": "Tocantins", "hsp": 5.44, "region": "N"},
-}
-
-# Refinamento de HSP por cidades de destaque no mercado solar brasileiro
-CITY_SOLAR_OVERRIDES: dict[str, tuple[str, str, float]] = {
-    "campinas": ("Campinas", "SP", 5.04),
-    "sao paulo": ("São Paulo", "SP", 4.62),
-    "ribeirao preto": ("Ribeirão Preto", "SP", 5.32),
-    "sorocaba": ("Sorocaba", "SP", 4.95),
-    "sao jose dos campos": ("São José dos Campos", "SP", 4.86),
-    "santos": ("Santos", "SP", 4.58),
-    "bauru": ("Bauru", "SP", 5.18),
-    "belo horizonte": ("Belo Horizonte", "MG", 5.34),
-    "uberlandia": ("Uberlândia", "MG", 5.46),
-    "montes claros": ("Montes Claros", "MG", 5.68),
-    "juiz de fora": ("Juiz de Fora", "MG", 4.98),
-    "rio de janeiro": ("Rio de Janeiro", "RJ", 4.94),
-    "niteroi": ("Niterói", "RJ", 4.92),
-    "curitiba": ("Curitiba", "PR", 4.46),
-    "londrina": ("Londrina", "PR", 5.02),
-    "maringa": ("Maringá", "PR", 5.08),
-    "florianopolis": ("Florianópolis", "SC", 4.58),
-    "joinville": ("Joinville", "SC", 4.38),
-    "porto alegre": ("Porto Alegre", "RS", 4.66),
-    "salvador": ("Salvador", "BA", 5.54),
-    "recife": ("Recife", "PE", 5.56),
-    "fortaleza": ("Fortaleza", "CE", 5.74),
-    "natal": ("Natal", "RN", 5.82),
-    "goiania": ("Goiânia", "GO", 5.48),
-    "brasilia": ("Brasília", "DF", 5.44),
-    "cuiaba": ("Cuiabá", "MT", 5.36),
-    "campo grande": ("Campo Grande", "MS", 5.34),
-    "vitoria": ("Vitória", "ES", 5.16),
-    "belem": ("Belém", "PA", 4.92),
-    "manaus": ("Manaus", "AM", 4.66),
-}
-
-UTILITY_FALLBACK_STATE: dict[str, str] = {
-    "CPFL": "SP",
-    "Enel": "SP",
-    "Cemig": "MG",
-    "Neoenergia": "BA",
-    "Copel": "PR",
-    "Celesc": "SC",
-    "Equatorial": "GO",
-}
+from app.services.irradiation import (
+    DAYS_IN_MONTH,
+    monthly_plane,
+    project_profile,
+    source_detail,
+)
+from app.services.irradiation import detect_solar_location as detect_solar_location
+from app.services.solar_engine import AVAILABILITY_COST_KWH, calculate_quick_sizing
 
 # Participação aproximada da componente TUSD Fio B na tarifa total (B1) por concessionária
 UTILITY_FIO_B_SHARE: dict[str, float] = {
@@ -106,20 +38,10 @@ UTILITY_FIO_B_SHARE: dict[str, float] = {
     "Equatorial": 0.33,
 }
 
-# Fatores sazonais mensais (JAN..DEZ) normalizados com média 1.00 por região climática
-REGIONAL_SEASONALITY: dict[str, list[float]] = {
-    "S":  [1.22, 1.16, 1.06, 0.90, 0.76, 0.69, 0.73, 0.87, 0.98, 1.12, 1.24, 1.27],
-    "SE": [1.10, 1.12, 1.04, 0.96, 0.87, 0.82, 0.86, 0.96, 1.02, 1.07, 1.08, 1.10],
-    "CO": [0.98, 1.00, 0.98, 0.98, 0.95, 0.94, 0.98, 1.08, 1.10, 1.06, 0.99, 0.96],
-    "NE": [1.04, 1.02, 0.97, 0.91, 0.87, 0.85, 0.89, 1.01, 1.10, 1.13, 1.12, 1.09],
-    "N":  [0.92, 0.90, 0.91, 0.93, 0.97, 1.02, 1.07, 1.12, 1.11, 1.08, 1.02, 0.95],
-}
-
 MONTH_INDEX_MAP: dict[str, int] = {
     "JAN": 0, "FEV": 1, "MAR": 2, "ABR": 3, "MAI": 4, "JUN": 5,
     "JUL": 6, "AGO": 7, "SET": 8, "OUT": 9, "NOV": 10, "DEZ": 11,
 }
-DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 
 # Transição gradual da cobrança do Fio B — Art. 27 da Lei 14.300/2022 (GD II)
 LEI_14300_FIO_B_TRANSITION: dict[int, float] = {
@@ -130,42 +52,6 @@ LEI_14300_FIO_B_TRANSITION: dict[int, float] = {
     2027: 0.75,
     2028: 0.90,
 }
-
-
-def _normalize_ascii(text: str) -> str:
-    replacements = str.maketrans(
-        "áàâãäéèêëíìîïóòôõöúùûüçÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇ",
-        "aaaaaeeeeiiiiooooouuuucAAAAAEEEEIIIIOOOOOUUUUC",
-    )
-    return text.translate(replacements).lower()
-
-
-def detect_solar_location(address: str, utility_company: str) -> tuple[str, str, float, str]:
-    """Identifica cidade, UF, HSP médio (kWh/m²·dia) e região climática a partir do endereço."""
-    norm = _normalize_ascii(address or "")
-
-    for city_key, (city_name, uf, hsp) in CITY_SOLAR_OVERRIDES.items():
-        if re.search(rf"\b{re.escape(city_key)}\b", norm):
-            region = str(STATE_SOLAR_DATA[uf]["region"])
-            return f"{city_name} - {uf}", uf, hsp, region
-
-    # Busca UF explícita no endereço (ex: "- SP", "/MG", ", PR")
-    uf_match = re.search(
-        r"(?:[-/,]\s*|\b)(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\b",
-        (address or "").upper(),
-    )
-    if uf_match:
-        uf = uf_match.group(1)
-        state = STATE_SOLAR_DATA[uf]
-        # Tenta extrair nome da cidade antes da UF
-        city_match = re.search(rf"([A-Za-zÀ-ú\s]{{3,35}})\s*[-/,]\s*{uf}\b", address or "")
-        city_label = city_match.group(1).strip(" ,-/") if city_match else str(state["name"])
-        return f"{city_label} - {uf}", uf, float(state["hsp"]), str(state["region"])
-
-    rule = get_concessionaria_rule(utility_company)
-    fallback_uf = UTILITY_FALLBACK_STATE.get(utility_company) or (rule.states[0] if rule.states else "SP")
-    state = STATE_SOLAR_DATA[fallback_uf]
-    return f"{state['name']} - {fallback_uf} (Ref. {utility_company})", fallback_uf, float(state["hsp"]), str(state["region"])
 
 
 def get_fio_b_transition_factor(calendar_year: int) -> float:
@@ -400,9 +286,11 @@ def _resolve_proposal_branding(
 
 def _build_proposal_legal_references(project: Project, validity_days: int) -> list[str]:
     """Base legal e normativa brasileira obrigatória para propostas comerciais fotovoltaicas."""
+    zero = (project.sizing_details or {}).get("bom", {}).get("values", {}).get("zero")
     return [
         f"CDC — Lei Federal nº 8.078/1990 (Arts. 6º III, 30, 31, 40, 50 e 52): transparência de preços, condições de pagamento, validade ({validity_days} dias) e garantias legais/contratuais.",
-        "Marco Legal GD — Lei Federal nº 14.300/2022 (Arts. 16, 17 e 27): Sistema de Compensação de Energia Elétrica (SCEE — GD II), escalonamento da TUSD Fio B e custo de disponibilidade.",
+        "Grid Zero · sem injeção nem créditos de energia. Conferir os requisitos da distribuidora para geração sem exportação."
+        if zero else "Marco Legal GD — Lei Federal nº 14.300/2022 (Arts. 16, 17 e 27): Sistema de Compensação de Energia Elétrica (SCEE — GD II), escalonamento da TUSD Fio B e custo de disponibilidade.",
         f"ANEEL REN nº 1.000/2021 (atualizada pela REN nº 1.059/2023) & PRODIST Módulo 3: conexão sujeita ao Orçamento de Conexão, vistoria e medidor bidirecional da {project.utility_company}.",
         "Portaria INMETRO nº 140/2022 (PBE Fotovoltaico): conferir registros aplicáveis e proteção anti-ilhamento.",
         "ABNT NBR 16690:2019, NBR 5410:2004, NBR 16612 e NBR IEC 62116: segurança de arranjos FV, proteções CC/CA, cabeamento solar e queda de tensão.",
@@ -427,16 +315,27 @@ def build_commercial_proposal_analysis(
         merged_dict.update(override_data)
 
     bom = (project.sizing_details or {}).get("bom")
+    if not bom and (project.sizing_details or {}).get("performance_ratio"):
+        merged_dict.setdefault("system_losses_pct", round(100 * (1-project.sizing_details["performance_ratio"]), 4))
     if bom:
         merged_dict.update(system_losses_pct=100-bom["values"]["pr"], simultaneity_pct=bom["values"]["simultaneity"])
+    # O preço final salvo pode resultar em margem negativa ou superior à faixa
+    # do campo editável. Nesse caso ela é derivada novamente de preço e custo.
+    if saved_cfg.get("final_price_brl") and not (config_override and "margin_percent" in config_override.model_fields_set):
+        merged_dict.pop("margin_percent", None)
     cfg = ProposalConfigInput(**merged_dict)
     branding = _resolve_proposal_branding(project=project, profile=profile, config_override=config_override)
 
     # Localização solar e sazonalidade mensal
-    detected_location, detected_state, hsp_annual, region = detect_solar_location(
-        project.installation_address, project.utility_company
-    )
-    seasonality = REGIONAL_SEASONALITY[region]
+    solar = project_profile(project)
+    detected_state = solar["state"]
+    detected_location = f"{solar['city']} - {detected_state}"
+    hsp_annual = round(solar["hsp"], 4)
+    values = bom["values"] if bom else {}
+    plane = monthly_plane(solar, values)
+    other_yield = (1 + values.get("gain", 0) / 100) * (1 - values.get("shade", 0) / 100)
+    zero_export = values.get("zero", False)
+    partial = bool(bom and (bom["totals"]["unpriced"] or not bom["totals"]["final"]))
     performance_ratio = round(1.0 - (cfg.system_losses_pct / 100.0), 4)
 
     # Precificação (custo base, margem comercial e preço final sincronizados)
@@ -463,26 +362,24 @@ def build_commercial_proposal_analysis(
     price_per_wp_brl = round(final_price_brl / max(project.system_power_kwp * 1000.0, 1.0), 2)
     cash_price_brl = round(final_price_brl * (1.0 - cfg.cash_discount_percent / 100.0), 2)
 
-    # Normaliza histórico de 12 meses de consumo
-    raw_history = project.consumption_history or []
-    month_slots: list[tuple[str, int, float]] = []
-    if len(raw_history) >= 12:
-        for idx, item in enumerate(raw_history[:12]):
-            label = str(item.get("month", f"M{idx + 1}"))
-            prefix = label.split("/")[0].upper()[:3]
-            m_idx = MONTH_INDEX_MAP.get(prefix, idx % 12)
-            kwh = max(float(item.get("kwh", 0.0)), 0.0)
-            month_slots.append((label, m_idx, kwh))
-    else:
-        avg_fallback = max(project.average_consumption_kwh, 350.0)
-        labels = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"]
-        for m_idx, lbl in enumerate(labels):
-            month_slots.append((lbl, m_idx, avg_fallback))
+    # Preenche apenas as lacunas, com a média de todas as leituras (inclusive zero).
+    history = (project.consumption_history or [])[:12]
+    readings = [max(float(x["kwh"]), 0) for x in history]
+    average = sum(readings) / len(readings) if readings else project.average_consumption_kwh
+    month_slots = [(label, i, average) for label, i in MONTH_INDEX_MAP.items()]
+    occupied = set()
+    for idx, (item, kwh) in enumerate(zip(history, readings)):
+        label = str(item.get("month", f"M{idx + 1}"))
+        m_idx = MONTH_INDEX_MAP.get(label.split("/")[0].upper()[:3], idx)
+        if m_idx in occupied:
+            m_idx = next(i for i in range(12) if i not in occupied)
+        occupied.add(m_idx)
+        month_slots[m_idx] = (label, m_idx, kwh)
 
     # Premissas tarifárias e Lei 14.300
     availability_kwh = AVAILABILITY_COST_KWH.get(project.connection_type, 50)
     rule_fin = get_concessionaria_rule(project.utility_company)
-    fio_b_share = UTILITY_FIO_B_SHARE.get(project.utility_company, rule_fin.fio_b_share)
+    fio_b_share = 0.0 if zero_export else UTILITY_FIO_B_SHARE.get(project.utility_company, rule_fin.fio_b_share)
     simultaneity = cfg.simultaneity_pct / 100.0
     energy_inflation = cfg.energy_inflation_annual_pct / 100.0
     cip_inflation = 0.045
@@ -508,7 +405,7 @@ def build_commercial_proposal_analysis(
 
     for year_idx in range(1, 26):
         cal_year = base_year + (year_idx - 1)
-        fio_b_transition = get_fio_b_transition_factor(cal_year)
+        fio_b_transition = 0.0 if zero_export else get_fio_b_transition_factor(cal_year)
         degradation_factor = (1.0 - degradation_rate) ** (year_idx - 1)
         tariff_t = project.tariff_brl_kwh * ((1.0 + energy_inflation) ** (year_idx - 1))
         cip_t = cfg.cip_monthly_brl * ((1.0 + cip_inflation) ** (year_idx - 1))
@@ -519,28 +416,30 @@ def build_commercial_proposal_analysis(
         for label, m_idx, cons_kwh in month_slots:
             gen_kwh = (
                 project.system_power_kwp
-                * hsp_annual
-                * seasonality[m_idx]
+                * plane[m_idx]
                 * DAYS_IN_MONTH[m_idx]
                 * performance_ratio
-                * (bom["values"]["yield_factor"] if bom else 1)
+                * other_yield
                 * degradation_factor
             )
+            instant_self_cons = min(cons_kwh, gen_kwh * simultaneity)
+            # Sem curva de carga e despacho do BMS, não atribuir arbitragem à bateria.
+            if zero_export:
+                gen_kwh = instant_self_cons
             annual_gen_kwh += gen_kwh
 
             # Fatura sem energia solar
             bill_without = max(cons_kwh, availability_kwh) * tariff_t + cip_t
 
             # Regras Lei 14.300 (GD II): autoconsumo instantâneo isento de Fio B + injeção com Fio B escalonado
-            instant_self_cons = min(cons_kwh, gen_kwh * simultaneity)
             injected_kwh = max(gen_kwh - instant_self_cons, 0.0)
             grid_consumption_kwh = max(cons_kwh - instant_self_cons, 0.0)
 
             available_credits = injected_kwh + credit_bank_kwh
             compensated_kwh = min(grid_consumption_kwh, available_credits)
             credit_bank_kwh = max(available_credits - compensated_kwh, 0.0)
-            # Limite prudente de acúmulo no banco de créditos (12 meses de consumo)
-            credit_bank_kwh = min(credit_bank_kwh, max(project.average_consumption_kwh * 6.0, 1000.0))
+            # Limite prudente de acúmulo no banco de créditos (6 meses de consumo ou 1.000 kWh)
+            credit_bank_kwh = min(credit_bank_kwh, max(average * 6.0, 1000.0))
 
             net_billed_kwh = max(grid_consumption_kwh - compensated_kwh, 0.0)
             fio_b_charge_brl = compensated_kwh * (tariff_t * fio_b_share) * fio_b_transition
@@ -663,6 +562,10 @@ def build_commercial_proposal_analysis(
         detected_location=detected_location,
         detected_state=detected_state,
         hsp_annual_avg=hsp_annual,
+        irradiation_detail=source_detail(solar),
+        irradiation_source="NASA POWER" if solar["source"] == "nasa" else "Estimativa regional",
+        zero_export=zero_export,
+        partial_budget=partial,
         system_losses_pct=round(cfg.system_losses_pct, 1),
         performance_ratio=performance_ratio,
         base_cost_brl=base_cost_brl,
@@ -674,7 +577,7 @@ def build_commercial_proposal_analysis(
         validity_days=cfg.validity_days,
         base_year=base_year,
         fio_b_share_pct=round(fio_b_share * 100.0, 0),
-        fio_b_year1_transition_pct=round(get_fio_b_transition_factor(base_year) * 100.0, 0),
+        fio_b_year1_transition_pct=0 if zero_export else round(get_fio_b_transition_factor(base_year) * 100.0, 0),
         simultaneity_pct=round(cfg.simultaneity_pct, 0),
         availability_cost_kwh=availability_kwh,
         cip_monthly_brl=round(cfg.cip_monthly_brl, 2),
@@ -689,20 +592,63 @@ def build_commercial_proposal_analysis(
         avg_monthly_savings_brl=avg_monthly_savings,
         annual_savings_year1_brl=annual_savings_y1,
         total_25y_savings_brl=round(total_25y_savings, 2),
-        net_profit_25y_brl=round(cum_simple, 2),
-        simple_payback_years=simple_payback_final,
-        simple_payback_label=_format_years_months(simple_payback_years),
-        discounted_payback_years=discounted_payback_years,
-        discounted_payback_label=_format_years_months(discounted_payback_years),
-        irr_annual_pct=irr_annual_pct,
-        npv_brl=npv_brl,
+        net_profit_25y_brl=None if partial else round(cum_simple, 2),
+        simple_payback_years=None if partial else simple_payback_final,
+        simple_payback_label="Pendente" if partial else _format_years_months(simple_payback_years),
+        discounted_payback_years=None if partial else discounted_payback_years,
+        discounted_payback_label="Pendente" if partial else _format_years_months(discounted_payback_years),
+        irr_annual_pct=None if partial else irr_annual_pct,
+        npv_brl=None if partial else npv_brl,
         co2_avoided_25y_tons=co2_25y_tons,
         trees_equivalent_25y=trees_25y,
         monthly_comparison=year1_monthly_rows,
-        cash_flow_25y=cash_flow_rows,
+        cash_flow_25y=[] if partial else cash_flow_rows,
         equipment_scope=_build_equipment_scope(project),
-        financing_options=financing_options,
+        financing_options=[] if partial else financing_options,
         commercial_notes=commercial_notes,
         branding=branding,
         legal_references=_build_proposal_legal_references(project, cfg.validity_days),
     )
+
+def sync_energy(project, sizing):
+    """Prévia e projeto utilizam a mesma simulação da proposta, sem alterar o ORM na prévia."""
+    sample = Project(
+        id=project.id or "preview", code=project.code or "preview", sizing_details=sizing,
+        installation_address=project.installation_address, homologation_config=project.homologation_config or {},
+        proposal_config=project.proposal_config or {}, consumption_history=project.consumption_history,
+        **{name: sizing[name] if name in sizing else getattr(project, name) for name in (
+            "system_power_kwp", "average_consumption_kwh", "module_count", "module_power_wp",
+            "inverter_model", "inverter_power_kw", "connection_type", "utility_company", "tariff_brl_kwh",
+            "ac_cable_section_mm2", "dc_cable_section_mm2", "breaker_rating_a",
+        )},
+    )
+    analysis = build_commercial_proposal_analysis(sample)
+    avg = analysis.avg_monthly_consumption_kwh
+    sizing.update(
+        hsp_kwh_m2_day=analysis.hsp_annual_avg,
+        irradiation_detail=analysis.irradiation_detail,
+        irradiation_source=analysis.irradiation_source,
+        estimated_monthly_generation_kwh=analysis.avg_monthly_generation_kwh,
+        estimated_annual_generation_kwh=analysis.annual_generation_year1_kwh,
+        energy_offset_percent=round(min(100, 100 * analysis.avg_monthly_generation_kwh / avg), 1) if avg else 0,
+        estimated_monthly_savings_brl=analysis.avg_monthly_savings_brl,
+        estimated_annual_savings_brl=analysis.annual_savings_year1_brl,
+        estimated_25y_savings_brl=analysis.total_25y_savings_brl,
+        co2_avoided_kg_year=round(analysis.annual_generation_year1_kwh * 0.0817, 1),
+        estimated_capex_brl=analysis.final_price_brl,
+        estimated_payback_years=analysis.simple_payback_years,
+    )
+
+def quick_site_preview(payload: QuickSizingRequest, *, db=None, integrador_id=None) -> QuickSizingResponse:
+    """Fatura e formulário usam as mesmas premissas do projeto ao informar o endereço."""
+    address = payload.installation_address
+    result = calculate_quick_sizing(payload, db=db, integrador_id=integrador_id)
+    if not address:
+        return result
+    values = result.model_dump()
+    sample = Project(
+        installation_address=address,
+        consumption_history=[item.model_dump() for item in payload.consumption_history],
+    )
+    sync_energy(sample, values)
+    return QuickSizingResponse.model_validate(values)
