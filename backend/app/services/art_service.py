@@ -287,6 +287,23 @@ def build_art_draft(
         lat = lng = ""
         coord_source = "estimada_cidade"
 
+    from app.services.location import confirmed
+    site_point = confirmed(project)
+    if site_point:
+        lat, lng = f"{site_point['lat']:.8f}", f"{site_point['lon']:.8f}"
+        coord_source = "confirmada"
+    elif coord_source == "manual":
+        def same_pair(pair):
+            try:
+                return float(lat.replace(",", ".")) == float(pair[0]) and float(lng.replace(",", ".")) == float(pair[1])
+            except ValueError:
+                return False
+        if any(same_pair(pair) for pair in [*CITY_COORDINATES.values(), *STATE_COORDINATES.values()]):
+            coord_source = "estimada_cidade"
+            if module:
+                lat = lng = ""
+    official_lat, official_lon = (lat, lng) if site_point else ("", "")
+
     # Observações técnicas normativas (regenera se não houver override customizado ou se mudou preset sem texto custom)
     default_obs = _build_default_observations(project, preset, voltage_level)
     technical_observations = (
@@ -379,8 +396,9 @@ def build_art_draft(
             "endereco_instalacao": client_site.installation_address,
             "cidade_uf": client_site.detected_location,
             "concessionaria": client_site.utility_company,
-            "latitude": client_site.latitude,
-            "longitude": client_site.longitude,
+            "latitude": official_lat,
+            "longitude": official_lon,
+            "datum": "SIRGAS 2000" if site_point else "Confirmação pendente",
         },
         "atividade_tecnica": {
             "servico_selecionado": quantification.service_title,
@@ -419,7 +437,7 @@ def build_art_draft(
         f"Endereço: {client_site.installation_address}\n"
         f"Cidade/UF: {client_site.detected_location}\n"
         f"Concessionária: {client_site.utility_company}\n"
-        f"Coordenadas (WGS-84): Lat {client_site.latitude} | Long {client_site.longitude}\n\n"
+        f"SIRGAS 2000 · Padrão de entrada: {official_lat or 'Confirmação pendente'} {official_lon}\n\n"
         f"[4. ATIVIDADE TÉCNICA E QUANTIFICAÇÃO]\n"
         f"Objeto: {quantification.service_title}\n"
         f"Atividades:\n{activities_lines}\n"
@@ -1082,12 +1100,12 @@ def _render_art_mirror_html(
           <div class="f-value">{_esc(draft.client_site.detected_location)}</div>
         </div>
         <div class="field">
-          <div class="f-label">Latitude (WGS-84)</div>
-          <div class="f-value mono">{_esc(draft.client_site.latitude or "Pendente")}</div>
+          <div class="f-label">Latitude (SIRGAS 2000)</div>
+          <div class="f-value mono">{_esc(draft.client_site.latitude if draft.client_site.coordinates_source == "confirmada" else "Não confirmada")}</div>
         </div>
         <div class="field">
-          <div class="f-label">Longitude (WGS-84)</div>
-          <div class="f-value mono">{_esc(draft.client_site.longitude or "Pendente")}</div>
+          <div class="f-label">Longitude (SIRGAS 2000)</div>
+          <div class="f-value mono">{_esc(draft.client_site.longitude if draft.client_site.coordinates_source == "confirmada" else "Não confirmada")}</div>
         </div>
       </div>
     </div>

@@ -30,7 +30,7 @@ Foram usados os [recortes ESS](../backend/assets/modelos_norma/modelo_diagrama_n
 | §11.8, p. 66 | Conferir AFCI, tensão de circuito aberto superior a 120 Vcc e corrente de curto acima de 20 A, certificação e eventual dispensa. Ver Portaria 515/2023 que altera a 140/2022, ABNT NBR 17193 e NBR IEC 62116. |
 | §7.2.6(c), §11.9 e 013.13, pp. 40, 66, 83 | A remissão ao item 10.8 diverge da seção de sinalização 11.9. O desenho ilustrativo indica placa de 25 × 18 cm. PVC ou acrílico ≥ 1 mm, tinta anticorrosiva, sem adesivos ou publicidade. |
 
-A coordenada manual WGS 84 da ART/TRT é transformada por PROJ para SIRGAS 2000 / UTM Sul, com fuso calculado por longitude e validação das faixas. Um centroide não substitui limites, logradouros, ramal, derivação, conexão e vista real do padrão. O conjunto acima de 10 kW permanece bloqueado até haver esses entregáveis. A prancha A1 do unifilar é um estudo separado.
+Acima de 10 kW, o módulo consulta o centroide confirmado em [Cliente e UC](mapa.md), separado do padrão de entrada. PROJ calcula o fuso pela longitude e valida as faixas UTM em SIRGAS 2000. Para o hemisfério Norte, a revisão fica pendente. A coordenada manual da ART/TRT legada só pode ser usada em prévia. Um centroide não substitui limites, logradouros, ramal, derivação, conexão e vista real do padrão. O conjunto acima de 10 kW permanece bloqueado até haver esses entregáveis. A prancha A1 do unifilar é um estudo separado.
 
 ## Próxima distribuidora
 

@@ -160,7 +160,22 @@ def _detect_client_name(text: str) -> str:
     return ""
 
 
+def _labeled_addresses(text: str) -> tuple[str, str]:
+    def find(label):
+        hit = re.search(rf"(?:{label})[ \t]*[:\-][ \t]*([^\r\n]{{5,300}})", text, re.I)
+        return hit.group(1).strip() if hit else ""
+
+    site = find(r"ENDERE[CÇ]O (?:DA INSTALA[CÇ][AÃ]O|DE CONSUMO|DA UC|DA UNIDADE CONSUMIDORA)|LOCAL DE CONSUMO")
+    mail = find(r"ENDERE[CÇ]O (?:DE ENTREGA|DE CORRESPOND[EÊ]NCIA|DE COBRAN[CÇ]A)")
+    return site, mail
+
+
 def _detect_address(text: str) -> str:
+    site, mail = _labeled_addresses(text)
+    if site:
+        return site
+    if mail:
+        return mail
     patterns = [
         r"(?:ENDERE[CÇ]O\s*(?:DA\s*INSTALA[CÇ][AÃ]O|DE\s*ENTREGA|DE\s*CONSUMO)?|LOCAL\s*DE\s*CONSUMO|LOGRADOURO)\s*[:\-]\s*([^\n]{8,180})",
     ]
@@ -298,6 +313,7 @@ async def extract_invoice_data(
     raw_bytes: bytes,
     filename: str,
     content_type: str,
+    local_only: bool = True,
 ) -> tuple[ExtractedInvoiceData, str, str, int, list[str], str]:
     """
     Executa extração inteligente de fatura (PDF nativo / OCR imagem / IA opcional)
@@ -316,7 +332,7 @@ async def extract_invoice_data(
         if raw_text:
             method = "ocr_tesseract"
 
-    ai_payload = await _try_optional_ai_enrichment(raw_text)
+    ai_payload = None if local_only else await _try_optional_ai_enrichment(raw_text)
     if ai_payload:
         method = "ai_vision"
 
@@ -362,6 +378,9 @@ async def extract_invoice_data(
 
     # Endereço
     installation_address = _detect_address(raw_text) or (ai_payload or {}).get("installation_address", "")
+    _, mailing_address = _labeled_addresses(raw_text)
+    if mailing_address and mailing_address.casefold() != installation_address.casefold():
+        warnings.append("Correspondência diferente da instalação. Confira os dois endereços.")
     if installation_address:
         score += 14
     else:
@@ -420,6 +439,7 @@ async def extract_invoice_data(
         client_name=client_name,
         client_document=client_document,
         installation_address=installation_address,
+        mailing_address=mailing_address,
         utility_company=utility,
         connection_type=conn_type,
         tariff_brl_kwh=tariff,

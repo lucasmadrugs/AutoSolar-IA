@@ -204,6 +204,6 @@ def save_project_delivery_checklist(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> ProjectDeliveryChecklistResponse:
     """Marca/desmarca itens manuais e registra protocolo no checklist lateral de entregas da concessionária."""
-    project = get_owned_project_or_403(db, project_id, ctx)
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     return update_project_delivery_checklist(db=db, project=project, profile=profile, payload=payload)

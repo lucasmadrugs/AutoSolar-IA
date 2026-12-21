@@ -56,6 +56,8 @@ def cad_errors(project, module, slug, config, layout, entry, override):
 
 
 def protocol_status(project, module, slug, cfg, layout, entry, supported, site, checks):
+    from app.services.location import confirmed
+
     pending = requires_utility_review(project.utility_company)
     errors = [REVIEW_REQUIRED] if pending else []
     status = {
@@ -86,6 +88,8 @@ def protocol_status(project, module, slug, cfg, layout, entry, supported, site, 
         errors.extend(f"{module.ID} · {item.title}. {item.detail}" for item in checks if item.status == "error")
         status["apto_para_protocolo"] = bool(
             not errors
+            and confirmed(project)
+            and not confirmed(project)["warnings"]
             and entry
             and not entry.errors
             and not entry.warnings

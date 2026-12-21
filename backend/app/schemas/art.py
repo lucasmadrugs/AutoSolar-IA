@@ -64,7 +64,7 @@ class ArtClientSite(BaseModel):
     utility_company: str
     latitude: str
     longitude: str
-    coordinates_source: Literal["manual", "estimada_cidade"]
+    coordinates_source: Literal["manual", "estimada_cidade", "confirmada"]
 
 
 class ArtTechnicalQuantification(BaseModel):

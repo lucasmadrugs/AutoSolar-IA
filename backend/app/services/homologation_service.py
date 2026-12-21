@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from pypdf import PdfReader, PdfWriter
 from app.schemas.homologation import EntryData
 from app.services.utility_modules import BY_SLUG, documents, module_for
+from app.services.location import confirmed, location_dxf, location_svg, read_site
 from app.services.utility_modules.protocol import protocol_status, require_export
 from sqlalchemy.orm import Session
 from weasyprint import HTML
@@ -504,6 +505,12 @@ def evaluate_homologation_dossier(
     supported = bool(module and layout.render and _supports_bt_sheet(
         project, UnifilarRequest(include_string_box=not bom or v["topology"] == "String Box CC externa"),
         strings, cfg.model_dump()) and not module.scope_errors(project, module.BY_SLUG[slug], cfg.model_dump()))
+    point = confirmed(project)
+    if point and cfg.uc_number.strip() != read_site(project)["uc"]:
+        raise HTTPException(422, "Salve a alteração da UC antes de exportar. A localização precisará de nova confirmação.")
+    if not point or point["warnings"]:
+        checklist.append(ComplianceCheckItem(code="LOCATION", title="Localização da UC", status="warning",
+            detail="Estudo · confirme ou revise a localização em Cliente e UC antes do protocolo."))
     protocol = protocol_status(project, module, slug, cfg, layout, entry, supported, art_draft.client_site, checklist)
     if protocol["bloqueios_exportacao"]:
         checklist.append(ComplianceCheckItem(code="PROTOCOL", title="Exportação bloqueada",
@@ -619,6 +626,15 @@ def evaluate_homologation_dossier(
                                       (documents.COMPENSATION, "Anexo III · Compensação e rateio", "PDF")):
             package_files.append(DossierPackageFileItem(filename=filename, title=title, file_type=kind,
                                  status="warning", note=documents.GENERIC))
+    if not point or point["warnings"]:
+        for item in package_files:
+            if item.filename.startswith(("01_", "02_", "04_")):
+                item.status = "warning"
+                item.note += " · Revisar localização em Cliente e UC."
+    if point and point["city_code"]:
+        package_files.append(DossierPackageFileItem(filename="Localizacao_SIRGAS2000_Estudo.dxf",
+            title="Croqui municipal em UTM", file_type="DXF", status="warning",
+            note="Referência geográfica do ZIP. Planta detalhada pendente."))
     return HomologationDossierResponse(
         **protocol,
         **cfg.model_dump(include=set(EntryData.model_fields)),
@@ -631,8 +647,8 @@ def evaluate_homologation_dossier(
         uc_number=uc_display,
         consumer_class=cfg.consumer_class,
         subgroup=cfg.subgroup,
-        latitude=art_draft.client_site.latitude,
-        longitude=art_draft.client_site.longitude,
+        latitude=art_draft.client_site.latitude if point else "",
+        longitude=art_draft.client_site.longitude if point else "",
         remote_self_consumption=cfg.remote_self_consumption,
         credit_allocations=cfg.credit_allocations,
         credit_allocation_sum_pct=alloc_sum,
@@ -653,57 +669,12 @@ def evaluate_homologation_dossier(
 # ==================== GERADORES DE DOCUMENTOS PDF DO DOSSIÊ ====================
 
 
-def _build_static_location_map_svg(
-    address: str,
-    location: str,
-    lat: str,
-    lng: str,
-    utility: str,
-) -> str:
-    """Gera um mapa técnico vetorial de situação/localização (WGS-84) 100% determinístico e offline."""
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 220" width="640" height="220">
-      <rect width="640" height="220" fill="#F8FAFC" rx="8"/>
-      <!-- Grade cartográfica WGS-84 -->
-      <g stroke="#E2E8F0" stroke-width="1">
-        <line x1="80" y1="0" x2="80" y2="220"/><line x1="160" y1="0" x2="160" y2="220"/>
-        <line x1="240" y1="0" x2="240" y2="220"/><line x1="320" y1="0" x2="320" y2="220"/>
-        <line x1="400" y1="0" x2="400" y2="220"/><line x1="480" y1="0" x2="480" y2="220"/>
-        <line x1="560" y1="0" x2="560" y2="220"/>
-        <line x1="0" y1="45" x2="640" y2="45"/><line x1="0" y1="90" x2="640" y2="90"/>
-        <line x1="0" y1="135" x2="640" y2="135"/><line x1="0" y1="180" x2="640" y2="180"/>
-      </g>
-      <!-- Malha viária esquemática de situação -->
-      <g stroke="#CBD5E1" stroke-width="6" fill="none">
-        <path d="M 0 112 L 640 102"/>
-        <path d="M 318 0 L 326 220"/>
-        <path d="M 145 0 L 155 220" stroke-width="3.5"/>
-        <path d="M 485 0 L 495 220" stroke-width="3.5"/>
-        <path d="M 0 172 L 640 164" stroke-width="3.5"/>
-      </g>
-      <!-- Quadra / Lote da Unidade Consumidora -->
-      <rect x="275" y="64" width="38" height="38" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.8" rx="3"/>
-      <!-- Raio de referência e marcador da UC -->
-      <circle cx="294" cy="83" r="34" fill="rgba(245,158,11,0.12)" stroke="#F59E0B" stroke-width="1" stroke-dasharray="4 3"/>
-      <circle cx="294" cy="83" r="7" fill="#0F172A" stroke="#F59E0B" stroke-width="2.5"/>
-      <line x1="294" y1="83" x2="345" y2="56" stroke="#0F172A" stroke-width="1.2"/>
-      <!-- Callout técnico -->
-      <rect x="345" y="34" width="282" height="58" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.1" rx="5"/>
-      <text x="356" y="51" font-family="DejaVu Sans, sans-serif" font-size="8.7" font-weight="bold" fill="#0F172A">UNIDADE CONSUMIDORA — PONTO DE CONEXÃO</text>
-      <text x="356" y="66" font-family="DejaVu Sans, sans-serif" font-size="8.4" fill="#334155">{_esc(location)} · Rede BT {_esc(utility)}</text>
-      <text x="356" y="81" font-family="DejaVu Sans Mono, monospace" font-size="8.4" font-weight="bold" fill="#D97706">WGS-84: LAT {_esc(lat)} | LONG {_esc(lng)}</text>
-      <!-- Rosa dos ventos (Norte) -->
-      <g transform="translate(56, 48)">
-        <circle cx="0" cy="0" r="22" fill="#FFFFFF" stroke="#0F172A" stroke-width="1"/>
-        <polygon points="0,-16 5,0 0,-3 -5,0" fill="#0F172A"/>
-        <polygon points="0,16 5,0 0,3 -5,0" fill="#CBD5E1"/>
-        <text x="0" y="-25" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="9" font-weight="bold" fill="#0F172A">N</text>
-      </g>
-      <!-- Legenda inferior -->
-      <rect x="12" y="186" width="616" height="24" fill="#0F172A" rx="4"/>
-      <text x="22" y="201" font-family="DejaVu Sans, sans-serif" font-size="8.2" fill="#F8FAFC">LOCAL DA OBRA: {_esc(address[:92])}</text>
-    </svg>"""
+def _build_static_location_map_svg(project, dossier):
+    svg = location_svg(confirmed(project)) if dossier.latitude else ""
+    if not svg:
+        return "Estudo sem localização validada. Verificar o ponto em Cliente e UC antes do protocolo."
     b64 = base64.b64encode(svg.encode("utf-8")).decode("ascii")
-    return f'<img src="data:image/svg+xml;base64,{b64}" alt="Mapa de Localização" style="width:100%;height:auto;display:block;" />'
+    return f'<img src="data:image/svg+xml;base64,{b64}" alt="Mapa municipal" style="width:100%;height:auto;display:block;" />'
 
 
 def _build_generation_bar_svg(project: Project, proposal_monthly: list[Any], avg_gen: float) -> str:
@@ -920,13 +891,7 @@ def generate_technical_memorial_pdf(
     entrance_uri = _load_upload_as_data_uri(dossier.entrance_photo_url)
     breaker_uri = _load_upload_as_data_uri(dossier.breaker_photo_url)
 
-    map_img = _build_static_location_map_svg(
-        address=project.installation_address,
-        location=calc.detected_location,
-        lat=dossier.latitude,
-        lng=dossier.longitude,
-        utility=rule.utility_key,
-    )
+    map_img = _build_static_location_map_svg(project, dossier)
     gen_chart = _build_generation_bar_svg(project, proposal.monthly_comparison, calc.avg_monthly_generation_kwh)
     plate_w, plate_h, instructions, svg = _plaque_data(project)
     plaque_b64 = base64.b64encode(
@@ -1075,7 +1040,7 @@ def generate_technical_memorial_pdf(
       <div class="kv"><span>Nº Unidade Consumidora (UC)</span><strong class="mono">{_esc(dossier.uc_number)}</strong></div>
       <div class="kv"><span>Classe / Subgrupo</span><strong>{_esc(dossier.consumer_class)} · {_esc(dossier.subgroup)}</strong></div>
       <div class="kv"><span>Endereço da Instalação</span><strong>{_esc(project.installation_address)}</strong></div>
-      <div class="kv"><span>Coordenadas (WGS-84)</span><strong class="mono">Lat {_esc(dossier.latitude or "Pendente")} | Long {_esc(dossier.longitude or "Pendente")}</strong></div>
+      <div class="kv"><span>Coordenadas (SIRGAS 2000)</span><strong class="mono">Lat {_esc(dossier.latitude or "Pendente")} | Long {_esc(dossier.longitude or "Pendente")}</strong></div>
     </div>
     <div class="col box">
       <div class="kv"><span>Distribuidora</span><strong>{_esc(rule.display_name)}</strong></div>
@@ -1089,7 +1054,8 @@ def generate_technical_memorial_pdf(
 
   <h2>2. Mapa de Localização e Situação da Unidade Consumidora</h2>
   <div class="box">
-    {map_img if not dossier.modulo_normativo else "Localização de referência. Planta 013.11 depende do levantamento da instalação."}
+    {map_img}
+    {"Planta 013.11 depende do levantamento da instalação." if dossier.modulo_normativo else ""}
   </div>
 
   <h2>3. Fundamentação Normativa e Regulatória Aplicável</h2>
@@ -1344,8 +1310,8 @@ def generate_access_form_pdf(
       <div class="f"><div class="lbl">Potência Instalada (Módulos)</div><div class="val mono">{_fmt_num(project.system_power_kwp, 2)} kWp</div></div>
       <div class="f"><div class="lbl">Potência Nominal (Inversor)</div><div class="val mono">{_fmt_num(project.inverter_power_kw, 2)} kW</div></div>
       <div class="f"><div class="lbl">Potência Disponibilizada Padrão</div><div class="val mono">{_fmt_num(calc.available_power_kw, 2)} kW ({calc.entrance_breaker_a}A)</div></div>
-      <div class="f"><div class="lbl">Latitude (WGS-84)</div><div class="val mono">{_esc(dossier.latitude or "Pendente")}</div></div>
-      <div class="f"><div class="lbl">Longitude (WGS-84)</div><div class="val mono">{_esc(dossier.longitude or "Pendente")}</div></div>
+      <div class="f"><div class="lbl">Latitude (SIRGAS 2000)</div><div class="val mono">{_esc(dossier.latitude or "Pendente")}</div></div>
+      <div class="f"><div class="lbl">Longitude (SIRGAS 2000)</div><div class="val mono">{_esc(dossier.longitude or "Pendente")}</div></div>
       <div class="f w"><div class="lbl">Módulos / Inversor</div><div class="val">{project.module_count}× {_esc(calc.module_model)} | {_esc(project.inverter_model)}</div></div>
       <div class="f"><div class="lbl">Modalidade SCEE</div><div class="val">{'Autoconsumo Remoto' if dossier.remote_self_consumption else 'Geração na Própria UC'}</div></div>
     </div></div>
@@ -1590,6 +1556,8 @@ def generate_homologation_zip(
     """Empacota todo o dossiê de homologação em um arquivo .ZIP padronizado."""
     dossier, files = _build_all_dossier_artifacts(db, project, profile, config_override, include_dxf=True)
     zip_materials(project,files)
+    if drawing := location_dxf(project):
+        files["Localizacao_SIRGAS2000_Estudo.dxf"] = drawing
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
         for fname, content in files.items():

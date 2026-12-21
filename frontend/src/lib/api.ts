@@ -1172,3 +1172,11 @@ export const kitApi = {
   simulate: (kit: SolarKit, project_id: string, precos: "kit" | "catalogo") =>
     kitRequest<QuickSizingResponse>(`/${kit.id}/simular`, "POST", { project_id, precos, versao: kit.versao }),
 };
+
+export async function locationRequest<T>(path: "preview" | "context", data: object, signal: AbortSignal): Promise<T> {
+  const res = await apiFetch(`/api/v1/projects/location/${path}`, {
+    method: "POST", cache: "no-store", signal,
+    headers: {"Content-Type":"application/json"}, body: JSON.stringify(data),
+  });
+  return handleResponse<T>(res);
+}
