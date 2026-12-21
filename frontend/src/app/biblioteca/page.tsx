@@ -634,7 +634,7 @@ export default function BibliotecaPage() {
           </div>
           <p className="mt-0.5 text-[11px] text-[#64748B]">
             <span className="font-semibold text-emerald-700">
-              {normasData?.kpis.arquivos_no_cofre ?? 0} no cofre
+              {normasData?.kpis.arquivos_no_cofre ?? 0} anexos
             </span>
             {" · "}
             <span className="font-semibold text-[#11182B]">

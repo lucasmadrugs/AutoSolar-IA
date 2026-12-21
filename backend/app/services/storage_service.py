@@ -212,7 +212,9 @@ def put_private_bytes(
         return "s3"
 
     supa_base = settings.supabase_base_url
-    if backend == "supabase" and supa_base and settings.supabase_service_role_key:
+    if backend == "supabase":
+        if not supa_base or not settings.supabase_service_role_key or not settings.supabase_storage_bucket:
+            raise HTTPException(503, "O armazenamento privado não está configurado.")
         url = (
             f"{supa_base}/storage/v1/object/"
             f"{settings.supabase_storage_bucket}/{_supabase_encoded_key(storage_key)}"
@@ -238,6 +240,62 @@ def put_private_bytes(
     return "local_private"
 
 
+def _download_supabase_object(key: str) -> httpx.Response:
+    base = settings.supabase_base_url
+    bucket = settings.supabase_storage_bucket
+    if not base or not settings.supabase_service_role_key or not bucket:
+        raise HTTPException(503, "O armazenamento privado não está configurado.")
+    url = f"{base}/storage/v1/object/authenticated/{quote(bucket, safe='')}/{_supabase_encoded_key(key)}"
+    try:
+        return _supabase_request("GET", url, timeout=60.0)
+    except httpx.TimeoutException:
+        raise HTTPException(504, "O armazenamento demorou a responder. Tente novamente.") from None
+    except httpx.RequestError:
+        raise HTTPException(503, "Não foi possível conectar ao armazenamento privado.") from None
+
+
+def read_norma_file_bytes(storage_key: str, *, tenant_id: str | None) -> bytes | None:
+    """Lê somente a chave da norma autorizada. Anexos privados nunca mudam de provedor."""
+    key = extract_storage_key_from_ref(storage_key)
+    prefix = "global/normas/" if tenant_id is None else f"tenants/{tenant_id}/normas/"
+    if (
+        not key or not key.startswith(prefix) or "\\" in key
+        or any(part in ("", ".", "..") for part in key.split("/"))
+    ):
+        raise HTTPException(403, "Referência de arquivo incompatível com esta norma.")
+
+    if settings.storage_backend != "supabase":
+        data = read_private_file_bytes(key)
+        # Instalações antigas do Render usavam disco efêmero para um catálogo global
+        # importado no Supabase. Preservar arquivos locais e o provedor de cada integradora.
+        if data is not None or tenant_id is not None or settings.storage_backend != "local_private":
+            return data
+        if not (settings.supabase_base_url and settings.supabase_service_role_key):
+            return data
+
+    response = _download_supabase_object(key)
+    if response.status_code == 200:
+        return _open_file(response.content)
+    # Algumas versões do Storage respondem 400 com código lógico 404.
+    if response.status_code in (400, 404):
+        try:
+            error = response.json()
+        except ValueError:
+            error = {}
+        if not isinstance(error, dict):
+            error = {}
+        code = error.get("code") or error.get("error")
+        if code in ("NoSuchBucket", "Bucket not found"):
+            raise HTTPException(503, "O cofre de documentos não está configurado corretamente.")
+        if response.status_code == 404 or code in ("NoSuchKey", "Object not found", "not_found") or (
+            str(error.get("statusCode")) == "404" and error.get("message") == "Object not found"
+        ):
+            return None
+    if response.status_code in (401, 403):
+        raise HTTPException(503, "O cofre recusou o acesso do servidor. Avise o administrador.")
+    raise HTTPException(503, "Não foi possível consultar o cofre de documentos. Tente novamente.")
+
+
 def read_private_file_bytes(storage_key_or_ref: str | None) -> bytes | None:
     """Lê bytes de um arquivo privado (ou referência legada /uploads/) apenas para uso interno autorizado."""
     if not storage_key_or_ref:
@@ -255,13 +313,8 @@ def read_private_file_bytes(storage_key_or_ref: str | None) -> bytes | None:
                 return None
             return _open_file(raw)
 
-        supa_base = settings.supabase_base_url
-        if backend == "supabase" and supa_base and settings.supabase_service_role_key:
-            url = (
-                f"{supa_base}/storage/v1/object/authenticated/"
-                f"{settings.supabase_storage_bucket}/{_supabase_encoded_key(key)}"
-            )
-            resp = _supabase_request("GET", url, timeout=60.0)
+        if backend == "supabase":
+            resp = _download_supabase_object(key)
             return _open_file(resp.content) if resp.status_code == 200 else None
 
         target = _resolve_local_private_path(key)

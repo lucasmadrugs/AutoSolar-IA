@@ -31,6 +31,7 @@ import {
 
 import { NORMA_CATEGORIA_MAP, NORMA_STATUS_META } from "@/components/library/normasConstants";
 import { UtilityNormasDrawer } from "@/components/library/UtilityNormasDrawer";
+import { NormaDownloadButton } from "@/components/library/NormaDownloadButton";
 import {
   DatasheetPreviewModal,
   equipmentDocToPreviewTarget,
@@ -48,7 +49,6 @@ import {
   downloadHomologationDocument,
   downloadHomologationUnifiedPdf,
   downloadHomologationZip,
-  getNormaArquivoUrl,
   getProjectHomologation,
   listEquipmentLibrary,
   listNormasConcessionarias,
@@ -1014,14 +1014,11 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1.5 pt-1">
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
                         {doc.has_uploaded_file ? (
-                          <Button asChild variant="outline" size="sm" className="h-7 flex-1 text-[11px] bg-white">
-                            <a href={getNormaArquivoUrl(doc.id, true)} download>
-                              <Download className="h-3 w-3 text-emerald-700" />
-                              Baixar ({doc.formato})
-                            </a>
-                          </Button>
+                          <NormaDownloadButton doc={doc} variant="outline" className="h-7 flex-1 text-[11px] bg-white">
+                            Baixar ({doc.formato})
+                          </NormaDownloadButton>
                         ) : doc.url_oficial ? (
                           <Button asChild variant="outline" size="sm" className="h-7 flex-1 text-[11px] bg-white">
                             <a href={doc.url_oficial} target="_blank" rel="noopener noreferrer">
