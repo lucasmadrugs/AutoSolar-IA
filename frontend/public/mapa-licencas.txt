@@ -77,7 +77,13 @@ SOFTWARE.
 
 Ruas — © OpenStreetMap contributors
 https://www.openstreetmap.org/copyright
+Satélite regional — ESA WorldCover / VITO Terrascope, CC BY 4.0
+Contém dados modificados do Copernicus Sentinel-2 (2021).
+https://esa-worldcover.org/en/data-access
+https://creativecommons.org/licenses/by/4.0/
+
 Imagens abertas — Open Imagery Network / OpenAerialMap, CC BY 4.0
+https://openaerialmap.org/
 https://creativecommons.org/licenses/by/4.0/
 
 Leaflet

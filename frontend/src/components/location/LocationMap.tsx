@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { mountSatellite } from "./satellite";
 import { Layers, MapPinned, Satellite } from "lucide-react";
 import { locationRequest } from "@/lib/api";
 import type { MapContext, LocationPoint } from "@/lib/types";
@@ -16,44 +17,13 @@ const pin = L.divIcon({
 
 type Props = { point: LocationPoint | null; cityOnly: boolean; onMove: (p: LocationPoint) => void };
 type Layer = "ruas" | "local" | "aerea";
-type Scene = {
-  properties?: { tms?: string };
-  gsd?: number;
-  acquisition_end?: string;
-  provider?: string;
-  bbox?: number[];
-};
-
-async function aerial(lat: number, lon: number, signal: AbortSignal) {
-  // Somente a área de busca arredondada. Não enviar endereço, identificadores ou fatura.
-  const x = Math.round(lon * 100) / 100,
-    y = Math.round(lat * 100) / 100;
-  const box = [x - 0.01, y - 0.01, x + 0.01, y + 0.01].map((n) => n.toFixed(2)).join(",");
-  const res = await fetch("https://api.openaerialmap.org/meta?bbox=" + box + "&limit=100", {
-    referrerPolicy: "no-referrer",
-    credentials: "omit",
-    signal,
-  });
-  if (!res.ok) throw new Error();
-  const data: { results: Scene[] } = await res.json();
-  return data.results
-    .filter((s) => {
-      const b = s.bbox;
-      return (
-        /^https:\/\/tiles\.openaerialmap\.org\/[a-zA-Z0-9_./-]+\{z\}\/\{x\}\/\{y\}(?:\.(?:png|jpg|webp))?$/.test(
-          s.properties?.tms || "",
-        ) &&
-        (!b || (b[0] <= lon && b[1] <= lat && b[2] >= lon && b[3] >= lat))
-      );
-    })
-    .sort((a, b) => (a.gsd ?? 1000) - (b.gsd ?? 1000))[0];
-}
 
 export default function LocationMap({ point, cityOnly, onMove }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const move = useRef(onMove);
   const [layer, setLayer] = useState<Layer>("ruas");
+  const [satelliteFailed, setSatelliteFailed] = useState(false);
   const [notice, setNotice] = useState("");
   const [image, setImage] = useState<File | null>(null);
   const lat = point?.lat,
@@ -110,6 +80,16 @@ export default function LocationMap({ point, cityOnly, onMove }: Props) {
     };
   }, [lat, lon, cityOnly, point?.source]);
 
+  const satellite = layer === "aerea" && !image && !!point;
+  useEffect(() => {
+    if (!satellite) return;
+    return mountSatellite(map.current!, setNotice, () => {
+      setSatelliteFailed(true);
+      setNotice("As imagens de satélite e aéreas não carregaram. Voltamos ao mapa de ruas.");
+      setLayer("ruas");
+    });
+  }, [satellite]);
+
   useEffect(() => {
     const m = map.current!;
     const ctrl = new AbortController();
@@ -129,7 +109,11 @@ export default function LocationMap({ point, cityOnly, onMove }: Props) {
       });
       tiles.on("tileerror", () => {
         if (!loaded && ++errors >= 3)
-          unavailable("Imagens indisponíveis. Mostrando as referências locais.");
+          unavailable(
+            satelliteFailed
+              ? "O satélite e as ruas não carregaram. Mostrando as referências locais."
+              : "Imagens indisponíveis. Mostrando as referências locais.",
+          );
       });
       tiles.addTo(group);
     }
@@ -165,27 +149,6 @@ export default function LocationMap({ point, cityOnly, onMove }: Props) {
         }
         if (lat === undefined || lon === undefined) {
           unavailable("Indique primeiro a região de interesse.");
-          return;
-        }
-        try {
-          const scene = await aerial(lat, lon, AbortSignal.any([ctrl.signal, AbortSignal.timeout(8000)]));
-          if (ctrl.signal.aborted) return;
-          if (!scene?.properties?.tms) {
-            unavailable("Sem imagem aberta neste local. Você pode carregar um GeoTIFF.");
-            return;
-          }
-          tile(
-            scene.properties.tms,
-            '<a href="https://openaerialmap.org/" target="_blank" rel="noreferrer">Open Imagery Network · CC BY 4.0</a>',
-            { referrerPolicy: "no-referrer" },
-          );
-          setNotice(
-            [scene.provider, scene.acquisition_end?.slice(0, 10), scene.gsd && scene.gsd + " m/px"]
-              .filter(Boolean)
-              .join(" · "),
-          );
-        } catch {
-          unavailable("Acervo aéreo indisponível. Use um GeoTIFF local ou volte às ruas.");
         }
         return;
       }
@@ -259,7 +222,7 @@ export default function LocationMap({ point, cityOnly, onMove }: Props) {
       ctrl.abort();
       group.remove();
     };
-  }, [layer, image, lat, lon]);
+  }, [layer, image, lat, lon, satelliteFailed]);
 
   return (
     <div className="min-w-0 space-y-2">
@@ -277,6 +240,8 @@ export default function LocationMap({ point, cityOnly, onMove }: Props) {
             aria-pressed={layer === id}
             className="flex flex-auto items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold text-slate-600 aria-pressed:bg-[#0f172a] aria-pressed:text-white"
             onClick={() => {
+              if (id === layer && !image && !satelliteFailed) return;
+              setSatelliteFailed(false);
               setImage(null);
               setLayer(id);
               setNotice(id === "aerea" ? "Consultando o acervo aberto…" : "");
@@ -303,6 +268,19 @@ export default function LocationMap({ point, cityOnly, onMove }: Props) {
           {notice}
         </p>
       )}
+      {(satellite || satelliteFailed) && point && (
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
+          <a
+            className="font-semibold text-slate-800 underline"
+            href={`https://www.google.com/maps/@?api=1&map_action=map&center=${point.lat.toFixed(6)},${point.lon.toFixed(6)}&zoom=20&basemap=satellite`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Ver satélite no Google Maps ↗
+          </a>
+          <span className="text-slate-500">Ao abrir, o Google recebe as coordenadas do pino.</span>
+        </div>
+      )}
       {layer === "local" && (
         <p className="text-xs text-slate-600">
           Limite municipal e centros aproximados de CEP. Sem imagem do terreno.
@@ -328,6 +306,7 @@ export default function LocationMap({ point, cityOnly, onMove }: Props) {
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) {
+                setSatelliteFailed(false);
                 setImage(f);
                 setNotice("Lendo imagem local…");
                 setLayer("aerea");
