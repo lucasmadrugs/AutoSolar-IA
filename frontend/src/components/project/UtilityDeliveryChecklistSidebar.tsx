@@ -48,7 +48,7 @@ interface UtilityDeliveryChecklistSidebarProps {
   onToggleOpen: () => void;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
-  onNavigateTab: (tab: Exclude<DeliveryActionTab, "perfil">) => void;
+  onNavigateTab: (tab: Exclude<DeliveryActionTab, "perfil"> | "cliente") => void;
   onSummaryChange?: (summary: ChecklistSummaryMeta) => void;
 }
 
@@ -341,6 +341,7 @@ export function UtilityDeliveryChecklistSidebar({
           visibleItems.map((item) => {
             const lvl = LEVEL_BADGE[item.requirement_level];
             const isBusy = togglingCode === item.code;
+            const isMap=item.auto_check_source === "coords_ready";
             return (
               <div
                 key={item.code}
@@ -359,9 +360,9 @@ export function UtilityDeliveryChecklistSidebar({
                     id={`btn-toggle-delivery-${item.code}`}
                     type="button"
                     disabled={isBusy}
-                    onClick={() => handleToggleItem(item)}
+                    onClick={() => isMap ? onNavigateTab("cliente") : handleToggleItem(item)}
                     title={
-                      item.manual_checked
+                      isMap ? "Abrir localização" : item.manual_checked
                         ? "Desmarcar confirmação manual"
                         : "Marcar item como entregue / conferido"
                     }
@@ -408,7 +409,7 @@ export function UtilityDeliveryChecklistSidebar({
                       <span className="text-[10px] text-[#64748B]">
                         {item.is_auto_verified
                           ? "Auto-validado"
-                          : item.manual_checked
+                          : isMap ? "Confirmar no mapa" : item.manual_checked
                             ? "Conferido manualmente"
                             : "Clique no círculo p/ confirmar"}
                       </span>
@@ -427,12 +428,12 @@ export function UtilityDeliveryChecklistSidebar({
                             type="button"
                             onClick={() =>
                               onNavigateTab(
-                                item.action_tab as Exclude<DeliveryActionTab, "perfil">,
+                                isMap ? "cliente" : item.action_tab as Exclude<DeliveryActionTab, "perfil">,
                               )
                             }
                             className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#11182B] hover:text-[#D98B08] cursor-pointer"
                           >
-                            {ACTION_TAB_LABELS[item.action_tab]}
+                            {isMap ? "Cliente e UC" : ACTION_TAB_LABELS[item.action_tab]}
                             <ArrowUpRight className="h-3 w-3" />
                           </button>
                         ))}

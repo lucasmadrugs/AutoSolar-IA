@@ -211,6 +211,7 @@ export interface QuickSizingResponse {
 }
 
 export interface ExtractedInvoiceData {
+  mailing_address?: string;
   client_name: string;
   client_document: string;
   installation_address: string;
@@ -273,6 +274,7 @@ export interface ProjectCrm extends CrmUpdate {
 }
 
 export interface Project {
+  location: SavedLocation;
   revisao_distribuidora_pendente: boolean;
   id: string;
   integrador_id: string;
@@ -320,6 +322,7 @@ export type KitSite = Pick<ProjectCreateInput,
 >;
 
 export interface ProjectCreateInput {
+  location?: SiteLocation;
   kit?: KitSelection & { revisao: string };
   client_name: string;
   client_document: string;
@@ -345,6 +348,8 @@ export interface ProjectCreateInput {
 }
 
 export interface ProjectUpdateInput {
+  location?: SiteLocation;
+  invoice?: UploadedFileRef;
   bom?: Configuration;
   client_name?: string;
   client_document?: string;
@@ -560,7 +565,7 @@ export interface ArtClientSite {
   utility_company: string;
   latitude: string;
   longitude: string;
-  coordinates_source: "manual" | "estimada_cidade";
+  coordinates_source: "manual" | "estimada_cidade" | "confirmada";
 }
 
 export interface ArtTechnicalQuantification {
@@ -993,6 +998,7 @@ export interface HomologationDossier extends EntryData {
   alertas_normativos: string[];
   entregaveis: Record<string, string>;
   redes_disponiveis: string[];
+  generation_centroid?: { latitude: string; longitude: string } | null;
   utm: { datum: string; fuso: number; hemisferio: string; easting: number; northing: number } | null;
   declared_entrance_breaker_a?: number | null;
   project_id: string;
@@ -1387,3 +1393,38 @@ export interface NormasDocumentosListResponse {
   items: NormaDocumento[];
 }
 
+
+export type PointRole = "entrada" | "centroide";
+export type LocationPoint = {
+  accuracy_m?: number|null;
+  lat: number;
+  lon: number;
+  source: "fatura" | "busca" | "ajuste" | "manual" | "gps";
+};
+export type VerifiedPoint = LocationPoint & {
+  confirm: true;
+  justification: string;
+};
+export interface SiteLocation {
+  version: string;
+  mailing: string | null;
+  uc: string;
+  points: Partial<Record<PointRole, VerifiedPoint | null>>;
+}
+export type PointDetails = LocationPoint & {
+  city_reference:boolean;
+  warnings: string[];
+  city: string;
+  distance: number | null;
+  dms: string;
+  utm: NonNullable<HomologationDossier["utm"]> & { epsg: number };
+};
+export type SavedLocation = Omit<SiteLocation,"points"> & {
+  points: Partial<Record<PointRole, PointDetails & {confirmed_at: string; confirmed_by: string; justification: string}>>;
+};
+export type LocationPreview = {
+  matches: { title: string; lat: number; lon: number; source: "cep" | "municipio" }[];
+  point: PointDetails | null;
+  warnings: string[];
+};
+export type MapContext = { rings: [number,number][][][]; labels: [number,number,string][] };

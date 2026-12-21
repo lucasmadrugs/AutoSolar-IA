@@ -1,7 +1,5 @@
-import { ArrowRight, Check, CirclePlay } from "lucide-react";
-
 import { Button } from "@/components/ui/button";
-import { acesso, landingConfig } from "./landingConfig";
+import { acesso, ctaPrincipal, landingConfig } from "./landingConfig";
 import { DemoButton, ProjectDemo } from "./ProjectDemo";
 import { ProjectPreview } from "./ProjectPreview";
 import s from "./landing.module.css";
@@ -10,36 +8,35 @@ export function StartButton({ hasSession }: { hasSession: boolean }) {
   return (
     <Button asChild className={`${s.action} ${s.primary}`}>
       <a href={hasSession ? landingConfig.dashboard : acesso.href}>
-        {hasSession ? "Acessar painel" : landingConfig.cta} <ArrowRight aria-hidden />
+        {hasSession ? "Acessar painel" : ctaPrincipal}
       </a>
     </Button>
   );
 }
 
-export function Hero({ hasSession }: { hasSession: boolean }) {
+export function Hero({ hasSession, totalConcessionarias }: { hasSession: boolean; totalConcessionarias: number }) {
   return (
     <section className={s.hero} aria-labelledby="titulo">
       <ProjectDemo hasSession={hasSession}>
         <div className={`${s.container} ${s.heroGrid}`}>
           <div>
-            <p className={s.kicker}>Engenharia solar para integradoras</p>
             <h1 id="titulo">Da fatura ao dossiê de homologação <span>em minutos<span>.</span></span></h1>
             <p className={s.lead}>
-              Gere o diagrama unifilar em .DXF e economize tempo no CAD. A IA lê a fatura, o motor em Python dimensiona o sistema e você revisa a proposta com payback, a ART e o memorial.
+              A IA lê a fatura. O cálculo elétrico é determinístico, em Python. Você revisa a proposta, a ART, o memorial e o unifilar .DXF antes de protocolar.
             </p>
-            {!hasSession && landingConfig.ofertaInicial && (
-              <strong className={s.offer}>{landingConfig.ofertaInicial}</strong>
-            )}
             <div className={s.actions}>
               <StartButton hasSession={hasSession} />
               <DemoButton className={`${s.action} ${s.secondary}`}>
-                <CirclePlay aria-hidden /> Ver demonstração
+                Ver projeto de exemplo
               </DemoButton>
             </div>
+            {!hasSession && landingConfig.ofertaInicial && (
+              <p className={s.offerNote}>{landingConfig.ofertaInicial} Confira cada cálculo antes de assinar.</p>
+            )}
             <ul className={s.proof}>
-              <li><Check aria-hidden />AutoCAD .DXF</li>
-              <li><Check aria-hidden />Lei 14.300<span>e REN 1.000</span></li>
-              <li><Check aria-hidden />64 concessionárias</li>
+              <li>Unifilar .DXF editável</li>
+              <li>Lei 14.300<span> e REN 1.000</span></li>
+              <li>{totalConcessionarias} concessionárias mapeadas</li>
             </ul>
           </div>
           <ProjectPreview />
@@ -51,7 +48,7 @@ export function Hero({ hasSession }: { hasSession: boolean }) {
 
 const pillars = [
   {
-    title: "64",
+    title: "",
     text: "Concessionárias brasileiras mapeadas",
     drawing: <>
       <path d="M9 44 20 5h8l11 39M10 41l24-15-16-11M38 41 14 26l16-11" />
@@ -79,8 +76,8 @@ const pillars = [
     </>,
   },
   {
-    title: "RLS",
-    text: "Dados de clientes isolados por integradora",
+    title: "Isolado",
+    text: "Arquivos e dados de clientes só da sua integradora",
     drawing: <>
       <path d="M24 3q6 5 18 7v12q0 14-18 23Q6 36 6 22V10q12-2 18-7Z" />
       <g stroke="var(--amber-600)">
@@ -91,11 +88,14 @@ const pillars = [
   },
 ];
 
-export function Pillars() {
+export function Pillars({ totalConcessionarias }: { totalConcessionarias: number }) {
+  const items = pillars.map((pillar, i) =>
+    i === 0 ? { ...pillar, title: String(totalConcessionarias) } : pillar,
+  );
   return (
     <section className={s.strip} aria-label="Diferenciais técnicos">
       <ul className={`${s.container} ${s.pillars}`}>
-        {pillars.map(({ title, text, drawing }) => (
+        {items.map(({ title, text, drawing }) => (
           <li key={title}>
             <svg viewBox="0 0 48 48" aria-hidden fill="none" stroke="currentColor" strokeWidth="2"
               strokeLinecap="round" strokeLinejoin="round">{drawing}</svg>

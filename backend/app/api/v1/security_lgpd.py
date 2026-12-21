@@ -251,6 +251,8 @@ def anonymize_cliente_lgpd(
         if hom_cfg.get("credit_allocations"):
             hom_cfg["credit_allocations"] = []
             hom_cfg["remote_self_consumption"] = False
+        hom_cfg.pop("localizacao_v1", None)
+        proj.art_config = {k:v for k,v in (proj.art_config or {}).items() if k not in ("latitude", "longitude")}
         proj.homologation_config = hom_cfg
 
         # 3. Substitui campos pessoais no projeto preservando parâmetros técnicos (kWp, concessionária, data)

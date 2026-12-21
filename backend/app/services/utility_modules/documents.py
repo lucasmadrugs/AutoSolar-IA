@@ -37,6 +37,8 @@ def memorial_sheet(project, dossier):
         ("Titular", project.client_name),
         ("UC", dossier.uc_number),
         ("Endereço", project.installation_address),
+        ("Latitude SIRGAS 2000", dossier.latitude or "Confirmação pendente"),
+        ("Longitude SIRGAS 2000", dossier.longitude or "Confirmação pendente"),
         ("Ligação", project.connection_type),
         ("Rede", calc.voltage_label),
         ("Disjuntor geral (A)", dossier.declared_entrance_breaker_a),

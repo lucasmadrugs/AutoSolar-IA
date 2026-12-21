@@ -39,6 +39,11 @@ export function UtilitySearch() {
     (item.search.includes(name) || (/\d/.test(name) && item.reference.includes(name)))
   );
 
+  function clearQuery() {
+    setQuery("");
+    input.current?.focus({ preventScroll: true });
+  }
+
   function reset() {
     setQuery("");
     setUf("");
@@ -48,17 +53,23 @@ export function UtilitySearch() {
 
   return (
     <search aria-label="Cobertura por concessionária">
+      <span className={s.searchLabel} id="busca-concessionaria-rotulo">Buscar concessionária</span>
       <div className={s.filters}>
         <label>
           <Search aria-hidden />
           <input
             ref={input}
             type="search"
-            aria-label="Buscar concessionária"
+            aria-labelledby="busca-concessionaria-rotulo"
             placeholder="Buscar concessionária"
             value={query}
             onChange={e => setQuery(e.target.value)}
           />
+          {query && (
+            <button type="button" className={s.clearSearch} aria-label="Limpar busca" onClick={clearQuery}>
+              <X aria-hidden />
+            </button>
+          )}
         </label>
         <select aria-label="Filtrar por estado" value={uf} onChange={e => setUf(e.target.value)}>
           <option value="">UF</option>
@@ -76,7 +87,7 @@ export function UtilitySearch() {
         </button>
       </div>
       {searching ? (
-        <ul key={term + ":" + uf} className={s.results} tabIndex={0} aria-label="Distribuidoras e referências técnicas">
+        <ul key="resultados" className={s.results} tabIndex={0} aria-label="Distribuidoras e referências técnicas">
           {matches.map(item => (
             <li key={item.nome}>
               <strong>{item.nome}</strong> <span>{item.ufs.join(" · ")}</span>

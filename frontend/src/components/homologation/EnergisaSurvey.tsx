@@ -27,7 +27,8 @@ export function EnergisaSurvey({
   dossier: HomologationDossier;
   uc: string;
 }) {
-  const { latitude, longitude, utm } = dossier;
+  const { utm, generation_centroid } = dossier;
+  const { latitude, longitude } = generation_centroid ?? { latitude: "", longitude: "" };
   const required = dossier.calculations.inverter_power_kw > 10;
   const linked =
     value?.uc === uc.trim() &&
@@ -62,10 +63,10 @@ export function EnergisaSurvey({
       </label>
       {value && (
         <div className="mt-4 space-y-4">
-          {utm ? (
+          {utm && generation_centroid && utm.hemisferio === "Sul" ? (
             <div className="rounded-lg bg-slate-50 p-3">
               <p>
-                Centroide da ART/TRT · SIRGAS 2000 · {utm.fuso}S · E{" "}
+                Centroide da geração · SIRGAS 2000 · {utm.fuso}S · E{" "}
                 {utm.easting.toFixed(6)} m · N {utm.northing.toFixed(6)} m
               </p>
               <button
@@ -81,7 +82,7 @@ export function EnergisaSurvey({
             </div>
           ) : (
             <p className="font-medium text-amber-900">
-              Informe a UC e salve o centroide medido em ART/TRT. Volte aqui
+              Informe a UC e salve o centroide medido em Cliente e UC. Volte aqui
               para vincular os dados.
             </p>
           )}

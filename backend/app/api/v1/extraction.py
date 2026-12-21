@@ -29,7 +29,7 @@ async def extract_invoice_endpoint(
 ) -> InvoiceExtractionResponse:
     """
     Recebe uma fatura de energia (PDF, JPG ou PNG), armazena no bucket privado do integrador
-    (tenants/{integrador_id}/projetos/rascunho/invoice/...), realiza extração OCR/PDF/IA
+    (tenants/{integrador_id}/projetos/rascunho/invoice/...), realiza extração local por OCR/PDF
     e retorna os dados estruturados + dimensionamento rápido imediato.
     """
     record_audit_log(
@@ -48,6 +48,7 @@ async def extract_invoice_endpoint(
 
     extracted, status, method, confidence, warnings, preview = await extract_invoice_data(
         raw_bytes=raw_bytes,
+        local_only=True,  # O piloto não delega a ativação de serviços pagos ao cliente.
         filename=str(saved["original_filename"]),
         content_type=str(saved["content_type"]),
     )
@@ -128,3 +129,11 @@ def download_sample_invoice(
         media_type="application/pdf",
         headers={"Content-Disposition": f'inline; filename="{filename}"'},
     )
+
+
+@router.get("/reference/ceps.zip", include_in_schema=False)
+def public_postcode_index():
+    """Base derivada ODbL separada de qualquer dado de projeto."""
+    from fastapi.responses import FileResponse
+    from app.services.geo_index import POSTCODES
+    return FileResponse(POSTCODES, media_type="application/zip", filename="ceps.zip")

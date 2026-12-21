@@ -42,9 +42,12 @@ LARGE = {
 
 
 def _measure(client, url, survey=SURVEY):
-    r = client.put(url + "/art/config", json={k: survey[k] for k in ("latitude", "longitude")})
-    assert r.status_code == 200
-    assert r.json()["client_site"]["latitude"]
+    current = client.get(url).json()["location"]
+    pin = dict(lat=float(survey["latitude"]), lon=float(survey["longitude"]), source="ajuste", confirm=True)
+    points = {"centroide": pin, "entrada": dict(pin, lat=-22.120108, lon=-51.389942)}
+    r = client.patch(url, json={"location": dict(version=current["version"], uc=survey["uc"], points=points)})
+    assert r.status_code == 200, r.text[:200]
+    assert r.json()["location"]["points"]["centroide"]["lat"] == pin["lat"]
 
 
 def _study(account):
@@ -71,6 +74,8 @@ def test_project_above_10(account):
     base = url + "/homologation"
     d = client.get(base).json()
     assert d["site_survey"]["boundaries"] == SURVEY["boundaries"]
+    assert float(d["generation_centroid"]["latitude"]) == float(SURVEY["latitude"])
+    assert float(d["latitude"]) != float(d["generation_centroid"]["latitude"])
     for changes, alert in [
         ({"uc": "outra"}, "Vincule"),
         ({"attachment": None}, "medidas"),

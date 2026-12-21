@@ -134,8 +134,7 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
       contract_value_brl: Number.isFinite(parsedVal) && parsedVal >= 0 ? parsedVal : undefined,
       start_date: startDate || undefined,
       expected_end_date: expectedEndDate || undefined,
-      latitude: latitude.trim() || (draft?.status_assinatura ? "" : undefined),
-      longitude: longitude.trim() || (draft?.status_assinatura ? "" : undefined),
+
       signature_mode: signatureMode,
       technical_observations: includeCustomObs && obsEditedManually ? observations : undefined,
     };
@@ -656,20 +655,19 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
                         placeholder="Latitude"
                         className="font-mono text-xs px-2.5"
                         value={latitude}
-                        onChange={(e) => setLatitude(e.target.value)}
+                        readOnly
                       />
                       <Input
                         id="art-longitude"
                         placeholder="Longitude"
                         className="font-mono text-xs px-2.5"
                         value={longitude}
-                        onChange={(e) => setLongitude(e.target.value)}
+                        readOnly
                       />
                     </div>
                     <p className="text-[10px] text-[#64748B]">
-                      {draft.client_site.coordinates_source === "manual"
-                        ? "Coordenadas personalizadas"
-                        : draft.status_assinatura ? "Informe as coordenadas WGS 84 levantadas na instalação." : `Ref. automática: ${draft.client_site.detected_location}`}
+                      {draft.client_site.coordinates_source === "confirmada" ? "SIRGAS 2000 · padrão confirmado em Cliente e UC" :
+                        "Referência não confirmada · ajuste em Cliente e UC. O PDF mantém a pendência."}
                     </p>
                   </div>
 
@@ -941,7 +939,7 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
                     {draft.client_site.installation_address}
                   </p>
                   <p className="font-mono text-[11px] text-[#64748B]">
-                    {latitude && longitude ? `WGS-84 · ${latitude}, ${longitude}` : "Coordenadas pendentes"}
+                    {draft.client_site.coordinates_source === "confirmada" ? `SIRGAS 2000 · ${latitude}, ${longitude}` : "Coordenadas pendentes"}
                   </p>
                 </div>
               </div>

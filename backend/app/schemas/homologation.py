@@ -184,6 +184,7 @@ class HomologationDossierResponse(EntryData):
     bloqueios_exportacao: list[str] = Field(default_factory=list)
     alertas_normativos: list[str] = Field(default_factory=list)
     entregaveis: dict[str, str] = Field(default_factory=dict)
+    generation_centroid: dict[str, str] | None = None
     utm: dict[str, float | str | int] | None = None
     declared_entrance_breaker_a: int | None = None
     project_id: str

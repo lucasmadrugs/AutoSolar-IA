@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import Response, APIRouter, Depends, Header, HTTPException, Query, status
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session, contains_eager, joinedload, selectinload
 
@@ -39,9 +39,12 @@ from app.services.concessionarias_rules import (
     requires_utility_review,
 )
 from app.services.financial_engine import monthly_financials, project_price_brl
+from app.services.geo_index import context, municipality
+from app.services.location import KEY, Point, Preview, invalidate, preview, read_site, save_site
 from app.services.kit_service import get_owned_kit, kit_configuration, preview_revision
 from app.services.solar_engine import calculate_quick_sizing
 from app.services.storage_service import (
+    build_tenant_storage_key,
     delete_private_file,
     extract_storage_key_from_ref,
     promote_draft_storage_key,
@@ -107,7 +110,8 @@ def _serialize_project(project: Project) -> ProjectResponse:
         sizing_details=project.sizing_details,
         proposal_config=project.proposal_config or {},
         art_config=project.art_config or {},
-        homologation_config=project.homologation_config or {},
+        location=read_site(project),
+        homologation_config={k:v for k,v in (project.homologation_config or {}).items() if k != KEY},
         notes=project.notes,
         attachments=[ProjectAttachmentResponse.model_validate(a) for a in project.attachments],
         created_at=project.created_at,
@@ -263,6 +267,38 @@ def list_projects(
     return [_serialize_project(p) for p in projects]
 
 
+@router.post("/location/preview")
+def location_preview(payload: Preview, ctx: Tenant, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return preview(payload)
+
+
+def _attach(project, ctx, att):
+    project_id = project.id
+    draft_key = att.storage_key or extract_storage_key_from_ref(att.file_url) or ""
+    final_key = promote_draft_storage_key(
+        current_key=draft_key,
+        integrador_id=ctx.integrador_id,
+        projeto_id=project_id,
+        tipo_documento=att.category,
+        stored_filename=att.stored_filename,
+        content_type=att.content_type,
+    )
+    project.attachments.append(
+        ProjectAttachment(
+            integrador_id=ctx.integrador_id,
+            category=att.category,
+            original_filename=att.original_filename,
+            stored_filename=att.stored_filename,
+            content_type=att.content_type,
+            file_size=att.file_size,
+            storage_provider=att.storage_provider or "local_private",
+            storage_key=final_key,
+            file_url=f"/api/v1/storage/asset?key={quote(final_key, safe='')}",
+        )
+    )
+
+
 @router.get("/{project_id}", response_model=ProjectResponse)
 def get_project(
     project_id: str,
@@ -333,7 +369,7 @@ def create_project(
         cpf_cnpj=payload.client_document,
         telefone=payload.client_phone,
         email=payload.client_email,
-        endereco_completo=payload.installation_address,
+        endereco_completo=(payload.location.mailing if payload.location else None) or payload.installation_address,
     )
 
     initial_homologation_cfg: dict = {
@@ -383,29 +419,10 @@ def create_project(
         if preview_revision(project.sizing_details) != payload.kit.revisao:
             raise HTTPException(409, "O dimensionamento ou os preços mudaram. Confira a prévia atualizada.")
 
+    if payload.location:
+        save_site(project, payload.location, ctx.usuario_id)
     for att in payload.attachments:
-        draft_key = att.storage_key or extract_storage_key_from_ref(att.file_url) or ""
-        final_key = promote_draft_storage_key(
-            current_key=draft_key,
-            integrador_id=ctx.integrador_id,
-            projeto_id=project_id,
-            tipo_documento=att.category,
-            stored_filename=att.stored_filename,
-            content_type=att.content_type,
-        )
-        project.attachments.append(
-            ProjectAttachment(
-                integrador_id=ctx.integrador_id,
-                category=att.category,
-                original_filename=att.original_filename,
-                stored_filename=att.stored_filename,
-                content_type=att.content_type,
-                file_size=att.file_size,
-                storage_provider=att.storage_provider or "local_private",
-                storage_key=final_key,
-                file_url=f"/api/v1/storage/asset?key={quote(final_key, safe='')}",
-            )
-        )
+        _attach(project, ctx, att)
 
     db.add(project)
     db.flush()
@@ -440,7 +457,8 @@ def update_project(
     db: DB,
     ctx: Tenant,
 ) -> ProjectResponse:
-    project = get_owned_project_or_403(db, project_id, ctx)
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    previous_address = project.installation_address
 
     recalculate = False
     changed_connection = payload.connection_type is not None and payload.connection_type != project.connection_type
@@ -463,6 +481,18 @@ def update_project(
         project.client_document = payload.client_document.strip()
     if payload.installation_address is not None:
         project.installation_address = payload.installation_address.strip()
+    if payload.location:
+        save_site(project, payload.location, ctx.usuario_id, previous_address)
+    elif project.installation_address != previous_address:
+        invalidate(project)
+    if payload.invoice:
+        if project.anonimizado_lgpd or payload.invoice.category != "invoice":
+            raise HTTPException(422, "Não foi possível anexar esta fatura.")
+        expected = build_tenant_storage_key(integrador_id=ctx.integrador_id, projeto_id="rascunho",
+            tipo_documento="invoice", stored_filename=payload.invoice.stored_filename)
+        if payload.invoice.storage_key != expected:
+            raise HTTPException(403, "Selecione uma fatura enviada por este integrador.")
+        _attach(project, ctx, payload.invoice)
     if payload.status is not None:
         project.status = payload.status.strip()
     if payload.notes is not None:
@@ -475,7 +505,8 @@ def update_project(
             cpf_cnpj=payload.client_document,
             telefone=payload.client_phone,
             email=payload.client_email,
-            endereco_completo=payload.installation_address,
+            endereco_completo=(payload.location.mailing or project.installation_address)
+            if payload.location else payload.installation_address,
         )
 
     if payload.utility_company is not None:
@@ -681,3 +712,9 @@ def delete_project(
         ip=ctx.client_ip,
         detalhes={"project_code": code},
     )
+
+
+@router.post("/location/context")
+def location_context(point: Point, ctx: Tenant, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return context(municipality(point.lat, point.lon), point.lat, point.lon)

@@ -1097,8 +1097,30 @@ export async function updateConcessionariaRegras(
   return handleResponse<ConcessionariaNormasSummary>(res);
 }
 
+function normaArquivoPath(docId: string, download: boolean) {
+  return `/api/biblioteca/normas/arquivos/${encodeURIComponent(docId)}${download ? "?download=true" : ""}`;
+}
+
 export function getNormaArquivoUrl(docId: string, download = false): string {
-  return `${API_BASE}/api/biblioteca/normas/arquivos/${encodeURIComponent(docId)}${download ? "?download=true" : ""}`;
+  return API_BASE + normaArquivoPath(docId, download);
+}
+
+export async function fetchNormaArquivo(docId: string, download = false, signal?: AbortSignal): Promise<Blob> {
+  const res = await apiFetch(normaArquivoPath(docId, download), { signal, cache: "no-store" });
+  if (res.status === 401) throw new Error("Sua sessão expirou. Entre novamente para consultar o arquivo.");
+  if (res.status === 403) throw new Error("Você não tem acesso a este arquivo.");
+  if (res.status === 404) throw new Error("O anexo não foi localizado. Confira a fonte oficial ou avise o administrador.");
+  if (!res.ok) return handleResponse<never>(res);
+  const blob = await res.blob();
+  if (!blob.size || /^(text\/html|application\/(?:problem\+)?json)/i.test(blob.type)) {
+    throw new Error("O servidor não retornou um arquivo válido.");
+  }
+  return blob;
+}
+
+export async function downloadNormaArquivo(doc: NormaDocumento) {
+  const blob = await fetchNormaArquivo(doc.id, true);
+  return triggerBrowserDownload(blob, doc.original_filename || `${doc.id}.${doc.formato.toLowerCase()}`);
 }
 
 
@@ -1173,3 +1195,11 @@ export const kitApi = {
   simulate: (kit: SolarKit, project_id: string, precos: "kit" | "catalogo") =>
     kitRequest<QuickSizingResponse>(`/${kit.id}/simular`, "POST", { project_id, precos, versao: kit.versao }),
 };
+
+export async function locationRequest<T>(path: "preview" | "context", data: object, signal: AbortSignal): Promise<T> {
+  const res = await apiFetch(`/api/v1/projects/location/${path}`, {
+    method: "POST", cache: "no-store", signal,
+    headers: {"Content-Type":"application/json"}, body: JSON.stringify(data),
+  });
+  return handleResponse<T>(res);
+}

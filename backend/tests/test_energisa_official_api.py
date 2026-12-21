@@ -36,7 +36,7 @@ def _prepared(account, large=False):
         from test_energisa_boards import SURVEY, _measure
 
         conf["values"].update(rods=3, rod="2,40 m × 17,30 mm")
-        _measure(client, url)
+        _measure(client, url, dict(SURVEY, uc=cfg.uc_number))
         cfg.inverter_phases = "L1-L2-L3"
         cfg.entrance_breaker_a = 50
         cfg.include_trifilar = True

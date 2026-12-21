@@ -81,8 +81,8 @@ def save_project_art_config(
         "contract_value_brl": draft.contract_value_brl,
         "start_date": draft.start_date,
         "expected_end_date": draft.expected_end_date,
-        "latitude": draft.client_site.latitude,
-        "longitude": draft.client_site.longitude,
+        **({"latitude": draft.client_site.latitude, "longitude": draft.client_site.longitude}
+           if draft.client_site.coordinates_source == "manual" else {}),
         "signature_mode": draft.signature_mode,
         "technical_observations": draft.technical_observations,
     }

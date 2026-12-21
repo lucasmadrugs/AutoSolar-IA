@@ -124,9 +124,9 @@ def errors(project, cfg, status):
             if (
                 not s.uc.strip()
                 or s.uc.strip() != cfg.uc_number.strip()
-                or sirgas_utm(s.latitude, s.longitude) != utm
+                or sirgas_utm(s.latitude, s.longitude) != {k: v for k, v in utm.items() if k != "epsg"}
             ):
-                raise ValueError("Vincule novamente o levantamento à UC e ao centroide atual da ART.")
+                raise ValueError("Vincule novamente o levantamento à UC e ao centroide atual em Cliente e UC.")
             *_, end, _ = geometry(s, utm)
             f = cfg.official_forms
             if f and f.entry_latitude is not None and f.entry_longitude is not None:

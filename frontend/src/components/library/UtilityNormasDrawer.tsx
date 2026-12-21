@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   AlertTriangle,
   BookOpen,
-  Download,
   ExternalLink,
   Globe,
   Loader2,
@@ -15,7 +14,8 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { getNormaArquivoUrl, listNormasConcessionarias } from "@/lib/api";
+import { listNormasConcessionarias } from "@/lib/api";
+import { NormaDownloadButton } from "./NormaDownloadButton";
 import type { ConcessionariaNormasSummary, NormaDocumento } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { NORMA_CATEGORIA_MAP, NORMA_STATUS_META } from "./normasConstants";
@@ -267,12 +267,9 @@ export function UtilityNormasDrawer({ open, utilityKey, onClose }: UtilityNormas
 
                         <div className="flex flex-wrap items-center gap-2 pt-1">
                           {doc.has_uploaded_file && (
-                            <Button asChild variant="navy" size="sm" className="h-7 text-[11px]">
-                              <a href={getNormaArquivoUrl(doc.id, true)} download>
-                                <Download className="h-3 w-3 text-[#F5A114]" />
-                                Baixar PDF
-                              </a>
-                            </Button>
+                            <NormaDownloadButton doc={doc} variant="navy" className="h-7 text-[11px]">
+                              Baixar {doc.formato}
+                            </NormaDownloadButton>
                           )}
                           {doc.url_oficial && (
                             <Button asChild variant="outline" size="sm" className="h-7 text-[11px]">

@@ -350,6 +350,7 @@ def notices(code):
 
 
 def document_errors(project, cfg, site, status):
+    from app.services.location import confirmed
     from .coordinates import sirgas_utm
 
     issues = entry_errors(cfg.model_dump())
@@ -361,9 +362,18 @@ def document_errors(project, cfg, site, status):
         ))
     if project.inverter_power_kw > 10 or cfg.site_survey is not None:
         try:
-            if site.coordinates_source != "manual":
-                raise ValueError("Informar o centroide real na ART/TRT. Estimativa por cidade não aceita.")
-            status["utm"] = sirgas_utm(site.latitude, site.longitude)
+            centroid = confirmed(project, "centroide")
+            if centroid:
+                status["utm"] = centroid["utm"]
+                status["generation_centroid"] = {"latitude": str(centroid["lat"]), "longitude": str(centroid["lon"])}
+                if centroid["warnings"]:
+                    issues.append("Revisar divergências do centroide da geração.")
+                if centroid["utm"]["hemisferio"] != "Sul":
+                    issues.append("Revisar o fuso Norte no módulo da Energisa.")
+            else:
+                if site.coordinates_source == "manual":  # prévia legada, sem valor protocolar
+                    status["utm"] = sirgas_utm(site.latitude, site.longitude)
+                raise ValueError("Confirme o centroide da geração em Cliente e UC.")
         except ValueError as exc:
             issues.append(f"NDU 013 §7.2.6(a) · UTM pendente. {exc}")
         issues.extend(survey.errors(project, cfg, status))

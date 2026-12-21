@@ -1451,6 +1451,11 @@ def generate_unifilar_bundle(
     if req.orientacao == "retrato":
         sheet_w, sheet_h = sheet_h, sheet_w
 
+    from app.services.location import read_site
+    for role, point in read_site(project)["points"].items():
+        doc.header.custom_vars.append(f"AUTOSOLAR_SIRGAS2000_{role.upper()}",
+            f"EPSG:4674 LAT {point['lat']:.8f} LON {point['lon']:.8f}")
+
     # DXF ASCII em UTF-8 a partir de R2007.
     dxf_stream = io.StringIO()
     audit = doc.audit()

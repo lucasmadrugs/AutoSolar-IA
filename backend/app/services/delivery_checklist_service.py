@@ -36,7 +36,14 @@ def _evaluate_auto_check(
     Avalia automaticamente a prontidão técnica de cada item do checklist da concessionária.
     Retorna (is_auto_verified, auto_status ['ok'|'warning'|'pending'], auto_detail).
     """
+    from app.services.location import confirmed
     src = req.auto_check_source
+    if src in ("coords_ready", "art_profile_ready", "memorial_power_ok", "uc_and_form_ready") and (src != "uc_and_form_ready" or hom_cfg.get("uc_number")):
+        point = confirmed(project)
+        if not point:
+            return False, "pending", "Confirme a localização em Cliente e UC."
+        if point["warnings"]:
+            return False, "warning", "Revisar divergência geográfica registrada em Cliente e UC."
     module = module_for(get_concessionaria_rule(project.utility_company, preserve_legacy_key=False).utility_key)
     if module and src in module.CHECKLIST:
         return False, "warning", module.CHECKLIST[src]
@@ -96,10 +103,9 @@ def _evaluate_auto_check(
         return True, "ok", "Arte da Placa de Advertência gerada automaticamente no Dossiê (.PDF)."
 
     if src == "coords_ready":
-        has_addr = bool((project.installation_address or "").strip())
-        if has_addr:
-            return True, "ok", "Endereço e coordenadas geográficas preenchidos no Memorial Técnico."
-        return False, "pending", "Confirme endereço completo e coordenadas da instalação."
+        if "cemig" in (project.utility_company or "").casefold():
+            return False, "warning", "Validar a tolerância de 100 m com a referência cadastrada da Cemig. O CEP é aproximado."
+        return True, "ok", "Padrão de entrada confirmado em SIRGAS 2000. Confira a planta de situação."
 
     if src == "credit_allocation_if_remote":
         if not remote:
@@ -149,7 +155,7 @@ def build_project_delivery_checklist(
             has_module_doc=module_ready,
             has_inverter_doc=inverter_ready,
         )
-        manual_checked = req.code in manual_checked_set
+        manual_checked = req.code in manual_checked_set and req.auto_check_source != "coords_ready"
         # Itens manuais (ex: protocolo) só concluem com marcação manual; itens automáticos concluem via auto-check ou confirmação manual
         completed = manual_checked if req.auto_check_source == "manual_only" else (is_auto_ok or manual_checked)
         items.append(
