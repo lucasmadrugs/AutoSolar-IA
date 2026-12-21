@@ -1,71 +1,84 @@
-# AutoSolar IA — Plataforma SaaS de Engenharia Fotovoltaica (Brasil)
+# AutoSolar IA
 
-Plataforma SaaS completa projetada para integradores de energia solar no Brasil, unindo interface operacional de alto contraste (**Solar Tech**) a uma engine determinística de engenharia fotovoltaica, geração de PDFs técnicos, arquivos CAD `.dxf` nativos e dossiês completos de homologação em Python (FastAPI).
+O AutoSolar IA ajuda integradores brasileiros a transformar uma fatura de energia em um projeto fotovoltaico. O dimensionamento, o orçamento e os documentos técnicos compartilham a configuração aplicada ao projeto.
 
-## Abrir Online em 1 Clique (Sem Instalar Nada)
+[Executar localmente](#execução-local) · [Consultar a irradiação](#irradiação-solar-por-cep) · [Configurar equipamentos](docs/bom_equipamentos.md) · [Preparar o Supabase](docs/supabase_setup.md)
 
-- **GitHub Codespaces (Grátis, direto no navegador):** [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/lucasmadrugs/AutoSolar-IA)
-  - Instala todas as dependências automaticamente (`.devcontainer/devcontainer.json`), inicia o backend e o frontend e abre a porta `3000` direto no navegador.
-- **Publicar com URL HTTPS Permanente no Render.com (Grátis):** [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/lucasmadrugs/AutoSolar-IA)
-  - Usa o [`Dockerfile`](Dockerfile) unificado + [`render.yaml`](render.yaml) para publicar frontend e backend na mesma URL pública.
+## Do cadastro ao dossiê
 
-## Stack Tecnológica
+1. **Perfil técnico** — Cadastre a empresa, o responsável técnico, o registro profissional e a identidade visual das propostas.
+2. **Novo projeto** — Importe a fatura em PDF, JPG ou PNG ou preencha os dados manualmente. Confira o consumo, a concessionária e o endereço de instalação. O endereço acompanha o de correspondência até que o integrador escolha editá-lo separadamente.
+3. **Localização** — Revise o ponto de entrada e o centroide da geração no [mapa SIRGAS 2000](docs/mapa.md). Um CEP pode abranger vários imóveis.
+4. **Equipamentos** — Use o modo rápido, reutilize um kit do catálogo da empresa ou abra o modo completo. Revise módulos, inversores, estrutura, proteções, cabos, aterramento, armazenamento, padrão de entrada, serviços e preços.
+5. **Aplicar no Projeto & Dossiê** — Salve o dimensionamento e a lista de materiais (BOM). As simulações permanecem em rascunho até a aplicação. Erros críticos impedem a gravação da configuração.
+6. **Documentos** — Confira a geração, o orçamento e as pendências técnicas antes de exportar.
 
-- **Frontend (`/frontend`):** Next.js 16 (App Router), TypeScript, Tailwind CSS, Shadcn/UI e Lucide Icons.
-- **Backend / Engine Determinística (`/backend`):** Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0 + Alembic, `WeasyPrint`, `Matplotlib`, `ezdxf`, `ReportLab`, `pypdf`, `pytesseract` e Pillow.
-- **Banco de Dados:** SQLite local (`autosolar.db`) com modelagem pronta para migração imediata para PostgreSQL via variável `DATABASE_URL`.
+## Irradiação solar por CEP
 
-## Módulos Implementados
+Em **Resumo → Histórico solar**, compare as médias diárias dos 12 meses em kWh/m²/dia. A tela identifica as fontes, mostra os meses de maior e menor irradiação e exibe temperaturas quando fornecidas pela NASA.
 
-### Base da Plataforma (Etapa 1)
-- **Menu Lateral Enxuto (4 itens):** `Dashboard`, `Novo Projeto (Wizard)`, `Meus Projetos` e `Meu Perfil Técnico`.
-- **Meu Perfil Técnico (Persistente):** Dados da empresa integradora (Razão Social, CNPJ, Logotipo, Telefone, Endereço) e do Responsável Técnico (Nome, Título, CREA/CFT, RNP e upload de assinatura digitalizada em PNG transparente).
-- **Wizard "Novo Projeto" & Extração Inteligente de Fatura:** Upload *drag-and-drop* (PDF, JPG, PNG), extração via PDF/OCR Tesseract PT-BR + fallback manual para 8 concessionárias (**CPFL, Enel, Cemig, Energisa, Neoenergia, Copel, Celesc, Equatorial**) e dimensionamento rápido determinístico (NBR 5410 / NBR 16690).
+| Fonte | Como o AutoSolar usa os dados |
+| --- | --- |
+| Estimativa regional | Ponto de partida do projeto. Usa a média municipal cadastrada ou a referência estadual, com o perfil mensal da região. A base interna não registra a publicação original nem o período das médias. |
+| [NASA POWER](https://power.larc.nasa.gov/docs/services/api/temporal/climatology/point/) | Consulta a climatologia pelas coordenadas arredondadas a três casas decimais. O backend precisa de acesso HTTPS a `power.larc.nasa.gov`. A consulta dispensa chave de API. |
 
-### Módulo 1 — Gerador de Proposta Comercial em PDF
-- **Motor Financeiro Solar (Lei 14.300/2022):** Geração mensal com [irradiação solar](docs/mapa.md#irradiação-no-orçamento) por localização (estimativa interna por cidade/UF ou climatologia NASA POWER), perdas do sistema, transição gradual do Fio B, custo de disponibilidade, CIP, inflação energética, Payback Simples e Descontado, TIR, VPL e fluxo de caixa de 25 anos.
-- **PDF A4 Profissional (`WeasyPrint` + `Matplotlib` SVG):** Capa com logo do integrador, resumo executivo, gráfico Consumo × Geração, escopo técnico, curva de retorno, condições comerciais/financiamento e campo de aceite.
+O ponto confirmado da geração tem prioridade, seguido pelo padrão de entrada confirmado, pelo centro do CEP e pela referência municipal. O CEP localiza o projeto. A resolução dos dados solares depende da fonte.
 
-### Módulo 2 — Gerador Automático de ART / TRT
-- Preenchimento automático a partir do Perfil Técnico e do Projeto ativo, presets de atividades com 1 clique, espelho oficial em PDF (2 páginas A4) com suporte à **assinatura digitalizada** ou **espaço ICP-Brasil / Gov.br** e exportação de **Dados Estruturados** (texto limpo e JSON) para transcrição rápida no portal CREA/CFT.
+- **Horizontal** mostra a série de referência. **Inclinado** estima a irradiação pela geometria da estrutura. Alternar o gráfico preserva a orientação cadastrada.
+- **Aplicar ao projeto** recalcula a geração e a economia, preservando equipamentos e preços. A fonte aparece na proposta e no memorial.
+- Se a conexão falhar, o painel indica o motivo. Uma série da NASA já aplicada continua disponível para o mesmo ponto. O cache de consultas fica em memória e pode reutilizar uma série válida de até 30 dias em caso de falha.
 
-### Módulo 3 — Gerador de Diagrama Unifilar AutoCAD (`.DXF`)
-- **Motor CAD Paramétrico (`ezdxf`):** Geração vetorial com 7 layers organizados (`0-BORDA`, `1-CARIMBO`, `2-CABOS-CC`, `3-CABOS-CA`, `4-EQUIPAMENTOS`, `5-PROTECOES`, `6-TEXTOS`), comutável entre **Unifilar Simplificado** e **Unifilar Completo (NBR 16690)** em formatos A3/A4 com pré-visualização SVG na tela e download `.dxf` compatível com AutoCAD, ZWCAD e LibreCAD.
-- **Regras por Concessionária (`concessionarias_rules.py`):** Carimbo, simbologia (ex.: seccionadora visível CA Enel, DPG Cemig) e notas obrigatórias adaptadas à distribuidora (CPFL GED 13, Enel, Cemig ND 5.30, Energisa, Neoenergia, Copel, Celesc, Equatorial).
+A [API autenticada](docs/mapa.md#api-autenticada) aceita `POST /api/v1/sizing/irradiation` com `{"cep":"19273-000"}` ou `{"project_id":"<id>"}`. Confira `nasa_status` e `nasa_issue` na resposta. O histórico pode retornar HTTP 200 com apenas a estimativa regional.
 
-### Módulo 4 — Memorial Descritivo Técnico e Dossiê Completo de Homologação
-- **Memorial Descritivo e de Cálculo (PDF A4 — 4 páginas):** Identificação da UC, mapa vetorial estático WGS-84, fundamentação normativa (Lei 14.300, ANEEL REN 1.000/1.059, PRODIST Módulo 3, NBR 16690, NBR 5410, NBR 16149/16150/IEC 62116), memória de cálculo com fórmulas explícitas ($V_{oc,\max}$, ampacidade, $\Delta V_{\text{CC/CA}} \le 2\%$), geração mensal/anual, anexo fotográfico do padrão de entrada/disjuntor, arte da placa de advertência e assinatura RT.
-- **Documentos Complementares & Biblioteca INMETRO:** Formulário de Solicitação de Acesso (com **Lista de Rateio de Créditos** para Autoconsumo Remoto validando 100%), Procuração Simples, Arte da Placa de Advertência (250 × 180 mm) e Biblioteca persistente de Datasheets/Certificados INMETRO (Portaria 140/2022) em `/backend/assets/equipamentos/`.
-- **Checklist Anti-Reprovação & Empacotador:** Auditoria automática ($P_{\text{geração}} \le P_{\text{disponibilizada}}$, $V_{oc,\max}$, $\Delta V \le 2\%$, consistência entre documentos, INMETRO, rateio = 100%) e exportação em **Dossiê Completo (.ZIP com 8 arquivos padronizados)** ou **Dossiê Unificado (PDF Único com Capa e Índice Paginado)**.
+CRESESB/SunData e INPE/LABREN ainda não estão integrados.
 
-### Arquitetura Multi-Tenant & Conformidade LGPD (100% Gratuita em Dev → Upgrade sem Reescrever Código)
-- **Autenticação & Isolamento Multi-Tenant:** Login/Cadastro de integradores via JWT com Access + Refresh tokens em cookies `HttpOnly` (e suporte opcional a **Supabase Auth** via `SUPABASE_JWT_SECRET`). Coluna `integrador_id` indexada em todas as tabelas de negócio + dependency `get_current_integrador` bloqueando qualquer acesso cruzado com **`HTTP 403`** + migration SQL de **Row-Level Security (RLS)** para PostgreSQL em [`backend/migrations/sql/001_multi_tenant_rls_lgpd.sql`](backend/migrations/sql/001_multi_tenant_rls_lgpd.sql).
-- **Criptografia LGPD em Repouso (`cryptography.fernet`):** `cpf_cnpj`, `telefone`, `email` e `endereco_completo` criptografados automaticamente antes de gravar no banco via `LGPD_ENCRYPTION_KEY`, com índice cego **`cpf_cnpj_hash` (HMAC-SHA256)** para busca sem expor texto puro.
-- **Storage 100% Privado com Signed URLs (10 min):** Arquivos organizados em `tenants/{integrador_id}/projetos/{projeto_id}/{tipo_documento}/{arquivo}` servidos via `GET /api/documentos/{id}/download-url`. Funciona **100% grátis** em desenvolvimento (`STORAGE_BACKEND=local_private`) e troca por 1 variável de ambiente para **Supabase Storage (1 GB grátis)** ou **Cloudflare R2 (10 GB grátis) / AWS S3**.
-- **Auditoria & Direito ao Esquecimento (Art. 18 LGPD):** Trilha `audit_logs` + rota `POST /api/clientes/{id}/anonimizar` e botão na tela do projeto que exclui permanentemente todos os arquivos do bucket e substitui os dados pessoais por `[ANONIMIZADO_LGPD]`, preservando `kWp`, concessionária e data para métricas internas.
+## Dimensionamento e orçamento
 
-## Como Executar Simultaneamente
+O motor em Python verifica o arranjo de strings, a tensão corrigida pela temperatura, a ampacidade, a queda de tensão e a compatibilidade das proteções. Consulte as [premissas e limitações do dimensionamento](docs/bom_equipamentos.md).
 
-```bash
-chmod +x start.sh
-./start.sh
-```
+O integrador pode cadastrar componentes e preços por empresa. Quando há itens incluídos sem preço ou o investimento é nulo, os indicadores de rentabilidade ficam pendentes. Em **Grid Zero**, a economia considera o autoconsumo simultâneo limitado ao consumo, sem presumir créditos de injeção ou despacho de bateria.
 
-Ou via npm na raiz:
+## Documentos e homologação
 
-```bash
-npm run dev
-```
+| Entrega | Conteúdo |
+| --- | --- |
+| Proposta comercial | PDF simples ou detalhado com consumo, geração, escopo, investimento e projeções financeiras conforme os dados disponíveis. |
+| ART/TRT | Espelho em PDF e dados estruturados para conferência e transcrição no portal profissional. O espaço para assinatura digital não certifica o documento. |
+| Diagrama unifilar | [Editor com prévia SVG e exportação DXF](docs/editor_diagrama.md), equipamentos, cabos e proteções. |
+| Memorial e dossiê | Memória de cálculo, documentos de homologação e checklist. O ZIP inclui `bom_materiais.csv` e fichas técnicas disponíveis quando há BOM aplicada. Também há exportação em PDF unificado. |
 
-- **Frontend:** `http://localhost:3000`
-- **Backend / Swagger:** `http://localhost:8000/docs`
+O responsável técnico deve revisar os cálculos, os desenhos e as exigências vigentes da distribuidora antes do protocolo. Consulte a [auditoria das concessionárias](docs/auditoria_normas_concessionarias.md) e o [escopo da Energisa](docs/energisa-ndu013-v9.md).
 
-## Testes Automatizados & Build
+## Execução local
+
+Use Python 3.12 com `venv`, Node.js 22, npm e Bash. Para OCR em português, instale o Tesseract com o idioma `por`. A geração de PDF exige as bibliotecas nativas do WeasyPrint. O [script do ambiente de desenvolvimento](.devcontainer/setup.sh) contém a configuração para Ubuntu.
+
+Na raiz do repositório, execute o comando abaixo. Na primeira execução, o script prepara o ambiente virtual do backend e instala as dependências ausentes.
 
 ```bash
-# Backend (pytest)
-cd backend && .venv/bin/pytest -v
-
-# Frontend (ESLint + Next.js Build)
-cd frontend && npm run lint && npm run build
+bash start.sh
 ```
+
+Abra o [frontend](http://localhost:3000) ou a [documentação interativa do FastAPI](http://localhost:8000/docs). Para trabalhar no navegador, use o [GitHub Codespaces](https://codespaces.new/lucasmadrugs/AutoSolar-IA) e selecione a branch desejada.
+
+## Arquitetura e implantação
+
+- **Frontend** — Next.js, TypeScript, Tailwind CSS e Lucide.
+- **Backend** — FastAPI, Pydantic, SQLAlchemy, WeasyPrint, Matplotlib e ezdxf.
+- **Persistência** — SQLite e arquivos privados locais para desenvolvimento. Para PostgreSQL, siga o [guia do Supabase](docs/supabase_setup.md) e confira as [políticas de isolamento por integrador](backend/migrations/sql/rls_autosolar.sql).
+- **Segurança** — Autenticação por cookies HttpOnly, criptografia de dados pessoais, URLs temporárias de arquivos, trilha de auditoria e anonimização. Consulte o [guia de criptografia](docs/criptografia.md) antes de alterar chaves.
+
+O [Dockerfile](Dockerfile) e o [render.yaml](render.yaml) permitem publicar frontend e backend juntos no [Render](https://render.com/deploy?repo=https://github.com/lucasmadrugs/AutoSolar-IA). Configure `DATABASE_URL`, `JWT_SECRET_KEY`, `LGPD_ENCRYPTION_KEY` e armazenamento persistente no servidor. Mantenha as chaves fora do Git e das variáveis públicas do frontend.
+
+## Testes e build
+
+Após a instalação, execute os comandos a partir da raiz. Os parênteses mantêm cada comando no diretório correto.
+
+```bash
+(cd backend && .venv/bin/python -m pytest -q)
+(cd frontend && npm run lint)
+(cd frontend && npx tsc --noEmit)
+(cd frontend && npm run build)
+```
+
+Para incluir os testes de isolamento RLS, defina `AUTOSOLAR_TEST_POSTGRES_URL` apontando exclusivamente para um PostgreSQL descartável. Sem essa variável, os testes específicos de PostgreSQL são ignorados.
