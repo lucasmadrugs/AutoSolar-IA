@@ -1,7 +1,7 @@
-import { ArrowRight, FileCheck2, HardHat, Laptop, Layers, LockKeyhole, SolarPanel, TrendingUp, UserRound } from "lucide-react";
+import { FileCheck2, Layers, LockKeyhole } from "lucide-react";
 
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
-import { acesso, contato, landingConfig, navegacao } from "./landingConfig";
+import { contato, ctaPrincipal, landingConfig, navegacao } from "./landingConfig";
 import { distribuidoras } from "./distribuidoras";
 import { UtilitySearch } from "./UtilitySearch";
 import { StartButton } from "./Hero";
@@ -13,90 +13,16 @@ export function Coverage() {
       <div className={s.container}>
         <div className={s.coverage}>
           <div>
-            <h2><span>{distribuidoras.length}</span> concessionárias mapeadas</h2>
-            <p>Busque por nome, UF ou código da norma. Confira a norma vigente antes de protocolar.</p>
+            <h2><span>{distribuidoras.length}</span> concessionárias, com a norma e a revisão.</h2>
+            <p>Busque a sua por nome ou UF e veja a referência técnica antes de protocolar. A análise e a aprovação continuam sendo da distribuidora.</p>
             <UtilitySearch />
           </div>
           <div className={s.governance}>
-            <h3>Segurança e governança técnica</h3>
-            <p><LockKeyhole aria-hidden /><span>Os arquivos ficam em armazenamento privado. As políticas de segurança por linha (RLS) isolam cada integradora por <code>tenant_id</code> no CRM.</span></p>
-            <p><Layers aria-hidden />A estrutura dos documentos considera a Lei 14.300/2022 e a REN ANEEL 1.000/2021.</p>
-            <p><FileCheck2 aria-hidden />A revisão, a emissão e a assinatura final cabem ao responsável técnico. A aprovação depende da distribuidora.</p>
+            <h3>Seus arquivos, só da sua integradora</h3>
+            <p><LockKeyhole aria-hidden /><span>Armazenamento privado e isolamento dos dados por integradora, do CRM aos documentos do cliente.</span></p>
+            <p><Layers aria-hidden />Documentos estruturados conforme a Lei 14.300/2022 e a REN ANEEL 1.000/2021.</p>
+            <p><FileCheck2 aria-hidden />Quem revisa, emite e assina é o responsável técnico.</p>
           </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-const profiles = [
-  {
-    Icon: SolarPanel,
-    name: "Donos de integradoras",
-    text: "Entregue mais projetos com a mesma equipe. Reaproveite os dados da fatura para enviar a proposta e preparar o dossiê.",
-  },
-  {
-    Icon: HardHat,
-    name: "Engenheiros e responsáveis técnicos",
-    text: "Confira o memorial e a memória de cálculo, edite o .DXF e revise as exigências da distribuidora antes de assinar.",
-  },
-  {
-    Icon: TrendingUp,
-    name: "Times comerciais",
-    text: "Explique o payback com as premissas da proposta e acompanhe cada cliente no CRM, do primeiro contato à instalação.",
-  },
-];
-
-export function Audience() {
-  return (
-    <section className={`${s.container} ${s.section}`}>
-      <h2>Feito para quem decide</h2>
-      <div className={s.audience}>
-        {profiles.map(({ Icon, name, text }) => (
-          <div key={name}>
-            <Icon aria-hidden />
-            <h3>{name}</h3>
-            <p>{text}</p>
-          </div>
-        ))}
-      </div>
-      {landingConfig.depoimentos.map(({ texto, autor, empresa }) => (
-        <figure key={autor} className={s.quote}>
-          <blockquote>{texto}</blockquote>
-          <figcaption>{autor} · {empresa}</figcaption>
-        </figure>
-      ))}
-    </section>
-  );
-}
-
-export function Access() {
-  return (
-    <section id="acesso" className={`${s.subtle} ${s.section}`}>
-      <div className={s.container}>
-        <h2>Comece com a AutoSolar IA</h2>
-        <div className={s.access}>
-          <div>
-            <UserRound aria-hidden />
-            <div><h3>Já tenho uma conta</h3><p>Retome os projetos da sua equipe.</p></div>
-            <a className={`${s.action} ${s.secondary}`} href={landingConfig.login}>Entrar</a>
-          </div>
-          <div>
-            <Laptop aria-hidden />
-            <div>
-              <h3>Quero conhecer a plataforma</h3>
-              <p>{landingConfig.ofertaInicial || (contato ? "Converse com a equipe AutoSolar IA." : "Cadastre sua integradora para começar.")}</p>
-            </div>
-            <a className={`${s.action} ${s.primary}`} href={acesso.href}>
-              {acesso.label}<ArrowRight aria-hidden />
-            </a>
-          </div>
-          {landingConfig.planos.map(plan => (
-            <div key={plan.nome}>
-              <div><h3>{plan.nome}</h3><p>{plan.preco}</p></div>
-              <a className={`${s.action} ${s.secondary}`} href={plan.href}>Conhecer plano</a>
-            </div>
-          ))}
         </div>
       </div>
     </section>
@@ -105,9 +31,14 @@ export function Access() {
 
 export function Closing({ hasSession }: { hasSession: boolean }) {
   return (
-    <section className={s.dark}>
+    <section id="acesso" className={s.dark}>
       <div className={`${s.container} ${s.section} ${s.closing}`}>
-        <h2>Transforme sua engenharia em vantagem comercial.</h2>
+        <h2>{hasSession ? "Seus projetos estão no painel." : "Traga uma fatura. Saia com o dossiê para revisar."}</h2>
+        <p className={s.lead}>
+          {hasSession
+            ? "Retome o dimensionamento, a proposta e o dossiê da sua equipe."
+            : "Crie a conta e gere o primeiro projeto grátis. Confira cada cálculo antes de assinar."}
+        </p>
         <div className={s.actions}>
           <StartButton hasSession={hasSession} />
           {!hasSession && (
@@ -143,7 +74,7 @@ export function Footer({ hasSession }: { hasSession: boolean }) {
           ) : (
             <>
               <a href={landingConfig.login}>Entrar</a>
-              <a href="#acesso">{landingConfig.cta}</a>
+              <a href="#acesso">{ctaPrincipal}</a>
             </>
           )}
           <a href="#como-funciona">Como funciona</a>

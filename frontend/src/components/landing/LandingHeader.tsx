@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, LogIn, Menu, X } from "lucide-react";
+import { LogIn, Menu, X } from "lucide-react";
 
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
 import { Button } from "@/components/ui/button";
-import { acesso, landingConfig, navegacao } from "./landingConfig";
+import { acesso, ctaPrincipal, landingConfig, navegacao } from "./landingConfig";
 import s from "./landing.module.css";
 
 export function LandingHeader({ hasSession }: { hasSession: boolean }) {
@@ -73,7 +73,7 @@ export function LandingHeader({ hasSession }: { hasSession: boolean }) {
           {accountLink}
           {!hasSession && (
             <Button asChild className={`${s.action} ${s.primary} ${s.headerCta}`}>
-              <a href={acesso.href}>{landingConfig.cta} <ArrowRight aria-hidden /></a>
+              <a href={acesso.href}>{ctaPrincipal}</a>
             </Button>
           )}
           <button
@@ -108,7 +108,7 @@ export function LandingHeader({ hasSession }: { hasSession: boolean }) {
             {accountLink}
             {!hasSession && (
               <a className={`${s.action} ${s.primary}`} href={acesso.href}>
-                {landingConfig.cta} <ArrowRight aria-hidden />
+                {ctaPrincipal}
               </a>
             )}
           </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Calculator, ChartNoAxesCombined, FileSignature, Files, ScanLine, Waypoints, X, ZoomIn, ZoomOut } from "lucide-react";
 
 import { Diagram } from "./Diagram";
@@ -111,17 +111,51 @@ export function ProjectDemo({ children, hasSession }: { children: ReactNode; has
   const dialog = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const nextButton = useRef<HTMLButtonElement>(null);
+  const closing = useRef(false);
+  const closeTimer = useRef<number | undefined>(undefined);
   const [index, setIndex] = useState<number | null>(null);
+  const [dir, setDir] = useState<"next" | "prev">("next");
+  const [isClosing, setIsClosing] = useState(false);
   const stage = index == null ? null : stages[index];
+
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
 
   function goTo(i: number) {
     body.current?.scrollTo(0, 0);
+    setDir(index == null || i >= index ? "next" : "prev");
     setIndex(i);
   }
 
   function open(i: number) {
+    const el = dialog.current;
+    if (!el) return;
+    if (closing.current) {
+      // Reabertura durante a saída: cancela o fechamento e troca a etapa.
+      window.clearTimeout(closeTimer.current);
+      closing.current = false;
+      setIsClosing(false);
+      goTo(i);
+      return;
+    }
     goTo(i);
-    dialog.current?.showModal();
+    if (!el.open) {
+      // Um frame para a etapa montar antes de o dialog medir a altura.
+      requestAnimationFrame(() => {
+        if (!el.open && !closing.current) el.showModal();
+      });
+    }
+  }
+
+  function closeDemo() {
+    const el = dialog.current;
+    if (!el?.open || closing.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.close();
+      return;
+    }
+    closing.current = true;
+    setIsClosing(true);
+    closeTimer.current = window.setTimeout(() => el.close(), 150);
   }
 
   return (
@@ -129,24 +163,35 @@ export function ProjectDemo({ children, hasSession }: { children: ReactNode; has
       <OpenDemo.Provider value={open}>{children}</OpenDemo.Provider>
       <dialog
         ref={dialog}
-        className={d.dialog}
+        className={`${d.dialog} ${isClosing ? d.isClosing : ""}`}
         aria-labelledby="demo-title"
-        onClose={() => setIndex(null)}
+        onClose={() => {
+          window.clearTimeout(closeTimer.current);
+          closing.current = false;
+          setIsClosing(false);
+          setIndex(null);
+        }}
+        onCancel={e => {
+          e.preventDefault();
+          closeDemo();
+        }}
         onClick={e => {
-          if (e.target === e.currentTarget) dialog.current?.close();
+          if (e.target === e.currentTarget) closeDemo();
         }}
       >
         <div className={d.header}>
           <div id="demo-title">Projeto <span>AS-2026-0001</span></div>
           <span>Prévia ilustrativa</span>
-          <button type="button" aria-label="Fechar demonstração" onClick={() => dialog.current?.close()}>
+          <button type="button" aria-label="Fechar demonstração" onClick={closeDemo}>
             <X aria-hidden />
           </button>
         </div>
         {stage && index !== null && (
           <>
             <div ref={body} className={d.body}>
-              <nav className={d.nav} aria-label="Etapas da demonstração">
+              <nav className={d.nav} aria-label="Etapas da demonstração"
+                style={{ "--step": index } as CSSProperties}>
+                <span className={d.indicator} aria-hidden />
                 {stages.map(({ label, Icon }, i) => (
                   <button type="button" key={label} aria-current={i === index ? "step" : undefined}
                     onClick={() => goTo(i)}>
@@ -158,7 +203,7 @@ export function ProjectDemo({ children, hasSession }: { children: ReactNode; has
                 <span className={s.kicker}>Etapa {index + 1} de {stages.length}</span>
                 <h2 aria-live="polite" aria-atomic="true">{stage.title}</h2>
                 <p>{stage.text}</p>
-                <div key={stage.label} className={`${s.visual} ${d.visual}`}>{stage.visual}</div>
+                <div key={stage.label} data-dir={dir} className={`${s.visual} ${d.visual}`}>{stage.visual}</div>
               </div>
             </div>
             <div className={d.controls}>

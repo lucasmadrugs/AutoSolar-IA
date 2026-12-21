@@ -5,7 +5,7 @@ export const landingConfig = {
   login: "/login",
   dashboard: "/dashboard",
   cadastro: "/cadastro",
-  cta: "Começar agora",
+  cta: "Criar conta grátis",
   ofertaInicial: "Seu primeiro projeto é grátis.",
   demonstracao: "",
   whatsapp: "",
@@ -30,13 +30,16 @@ export const contato = config.demonstracao ||
 
 export const acesso = {
   href: contato || config.cadastro,
-  label: contato ? "Solicitar demonstração" : "Criar conta",
+  label: contato ? "Solicitar demonstração" : config.cta,
 };
+
+// Rotulo do CTA principal sempre combinando com o destino de `acesso`.
+export const ctaPrincipal = acesso.label;
 
 export const navegacao = [
   ["Solução", "#solucao"],
   ["Entregáveis", "#entregaveis"],
-  ["Concessionárias", "#concessionarias"],
   ["Como funciona", "#como-funciona"],
+  ["Concessionárias", "#concessionarias"],
   ["FAQ", "#faq"],
 ];

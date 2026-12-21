@@ -4,35 +4,46 @@ import { hasSessionCookie } from "@/lib/sessionCookies";
 import { Hero, Pillars } from "@/components/landing/Hero";
 import { Comparison, Deliverables, Steps } from "@/components/landing/Workflow";
 import { LandingHeader } from "@/components/landing/LandingHeader";
-import { Access, Audience, Closing, Coverage, Footer } from "@/components/landing/Institutional";
+import { Closing, Coverage, Footer } from "@/components/landing/Institutional";
 import { Faq } from "@/components/landing/Faq";
+import { distribuidoras } from "@/components/landing/distribuidoras";
 import s from "@/components/landing/landing.module.css";
 
 const title = "AutoSolar IA | Engenharia fotovoltaica para integradoras";
 const description = "Da leitura da fatura ao dossiê de homologação. Dimensionamento elétrico determinístico, proposta com payback, ART, unifilar .DXF e memorial para integradoras solares.";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://autosolar-ia.onrender.com"),
   title,
   description,
-  openGraph: { title, description, type: "website", locale: "pt_BR", siteName: "AutoSolar IA" },
+  alternates: { canonical: "/" },
+  openGraph: {
+    title,
+    description,
+    type: "website",
+    locale: "pt_BR",
+    siteName: "AutoSolar IA",
+    url: "/",
+    images: [{ url: "/brand/autosolar-logo-dark.png", alt: "AutoSolar IA" }],
+  },
+  twitter: { card: "summary", title, description },
 };
 
 export default async function LandingPage() {
   const hasSession = await hasSessionCookie();
+  const totalConcessionarias = distribuidoras.length;
   return (
     <div className={s.landing} id="inicio">
       <a className={s.skip} href="#conteudo">Ir ao conteúdo</a>
       <LandingHeader hasSession={hasSession} />
       <main id="conteudo">
-        <Hero hasSession={hasSession} />
-        <Pillars />
+        <Hero hasSession={hasSession} totalConcessionarias={totalConcessionarias} />
+        <Pillars totalConcessionarias={totalConcessionarias} />
         <Comparison />
         <Deliverables />
         <Steps />
         <Coverage />
-        <Audience />
-        {!hasSession && <Access />}
-        <Faq />
+        <Faq totalConcessionarias={totalConcessionarias} />
         <Closing hasSession={hasSession} />
       </main>
       <Footer hasSession={hasSession} />
