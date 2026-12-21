@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.core import database
 from app.core.config import settings
 from app.main import app
+from app.models.equipment_document import EquipmentDocument
 from app.models.project import Project
 from app.services.equipment_library import ensure_default_equipment_library
 
@@ -46,6 +47,15 @@ def users(tmp_path_factory):
         patch.setitem(app.dependency_overrides, database.get_db, session)
         with Session(engine) as db:
             ensure_default_equipment_library(db)
+            # Ficha sintética apenas para os ensaios de DPS e paralelismo.
+            base = db.query(EquipmentDocument).filter(EquipmentDocument.model_name.contains("MIN 5000TL-X")).first()
+            db.add(EquipmentDocument(
+                id="test-parallel", category="inverter", brand="Teste", model_name="Ensaio de proteções",
+                power_label="5 kW", popularity_rank=9999,
+                specs_json={**base.specs_json, "mppt_count": 3, "max_input_current_a": 50,
+                            "max_dc_voltage_v": 1000, "mppt_max_v": 800, "strings_per_mppt": 3},
+            ))
+            db.commit()
         a, b = TestClient(app), TestClient(app)
         register(a)
         register(b)
@@ -133,6 +143,8 @@ def test_legacy_read_only(users):
 def test_alerts(users, values, code, level):
     a, _, pid, _ = users
     config = preview(a, pid)["config"]
+    if values.get("max_dc_voltage_v") == 1000 or code == "gpv":
+        config["inverter_doc_id"] = "test-parallel"
     config["values"].update(values)
     result = preview(a, pid, config)
     assert any(x["code"] == code and x["level"] == level for x in result["alerts"]), result["alerts"]
@@ -143,6 +155,7 @@ def test_alerts(users, values, code, level):
 def test_same_mppt_only_and_automatic_fuses(users):
     a, _, pid, _ = users
     config = preview(a, pid)["config"]
+    config["inverter_doc_id"] = "test-parallel"
     config["values"].update(
         modules=12, mppt_count=1, parallel=3, strings_per_mppt=3, max_input_current_a=50, max_fuse=25
     )
@@ -558,3 +571,100 @@ def test_diagram_preserves_applied_bom(users):
     })
     assert response.status_code == 200
     assert client.get(path).json()["sizing_details"]["bom"] == saved
+
+def test_safety_limits_and_small_rooftop(users):
+    a, _, _, create = users
+    pid = create()
+    config = preview(a, pid)["config"]
+    config["values"].update(modules=11, mppt_count=1, max_dc_voltage_v=1000)
+    result = preview(a, pid, config)
+    assert any(x["code"] == "limit_max_dc_voltage_v" and x["level"] == "error" for x in result["alerts"])
+    assert result["values"]["max_dc_voltage_v"] == 550
+    assert a.patch(f"/api/v1/projects/{pid}", json={"bom": config}).status_code == 422
+    config = preview(a, pid)["config"]
+    config["values"].update(modules=3)
+    small = preview(a, pid, config)
+    assert small["strings"] == [[3, 1]]
+    assert not any(x["code"] == "mppt_voltage" for x in small["alerts"])
+
+
+def test_partial_quote_and_zero_export(users):
+    a, _, _, create = users
+    pid = create()
+    url = f"/api/v1/projects/{pid}"
+    bom = preview(a, pid)
+    config = bom["config"]
+    config["lines"] = {bom["items"][0]["chave"]: {"preco_unitario": 10}}
+    config["values"].update(zero=True, simultaneity=30)
+    saved = a.patch(url, json={"bom": config})
+    assert saved.status_code == 200, saved.text
+    analysis = a.get(url + "/proposal").json()
+    assert analysis["partial_budget"] and analysis["zero_export"]
+    assert analysis["simple_payback_years"] is analysis["npv_brl"] is analysis["irr_annual_pct"] is None
+    assert not analysis["cash_flow_25y"] and not analysis["financing_options"]
+    assert analysis["avg_monthly_savings_brl"] == saved.json()["estimated_monthly_savings_brl"]
+    assert analysis["avg_monthly_savings_brl"] == pytest.approx(analysis["avg_monthly_generation_kwh"] * .92, abs=.1)
+    assert analysis["avg_monthly_savings_brl"] < 200
+    assert analysis["fio_b_year1_transition_pct"] == 0
+    response = a.post(url + "/proposal/pdf", json={"proposal_type": "simple"})
+    assert response.status_code == 200
+    rendered = pdf_text(response.content)
+    assert "Grid Zero" in rendered and "CRESESB" not in rendered and "Pendente" in rendered
+    config["values"]["zero"] = False
+    assert a.patch(url, json={"bom": config}).status_code == 200
+    assert a.get(url + "/proposal").json()["avg_monthly_savings_brl"] > 400
+
+
+def test_solar_snapshot_tenant_and_address(users, monkeypatch):
+    from app.services import irradiation
+    a, b, _, create = users
+    pid = create()
+    url = f"/api/v1/projects/{pid}"
+    api = "/api/v1/sizing/irradiation"
+    monkeypatch.setattr(irradiation, "_power", lambda *args: dict(
+        source="nasa", monthly=[4] * 12, temperatures=[22] * 12, hsp=4))
+    assert b.post(api, json={"project_id": pid}).status_code in (403, 404)
+    assert a.post(api, json={"cep": "19273-000"}).json()["city"] == "Rosana"
+    assert a.post(api, json={"cep": "00000000"}).status_code == 404
+    config = preview(a, pid)["config"]
+    config["values"].update(tilt=20)
+    assert a.patch(url, json={"bom": config}).status_code == 200
+    data = a.post(api, json={"project_id": pid}).json()
+    assert len(data["nasa"]["inclined"]) == 12
+    choice = {"irradiation": {"source": "nasa", "revision": data["nasa"]["revision"]}}
+    updated = a.patch(url, json=choice)
+    assert updated.status_code == 200, updated.text
+    original = updated.json()["sizing_details"]
+    assert original["hsp_kwh_m2_day"] == 4
+    assert original["irradiation_detail"] == "NASA POWER · climatologia mensal"
+    saved = a.post(api, json={"project_id": pid}).json()
+    assert saved["nasa_status"] == "saved" and saved["nasa"]["hsp"] == 4
+    monkeypatch.setattr(irradiation, "nasa", lambda *args: None)
+    analysis = a.get(url + "/proposal").json()
+    assert analysis["hsp_annual_avg"] == 4
+    assert analysis["irradiation_source"] == "NASA POWER"
+    assert a.get(url + "/homologation").json()["calculations"]["irradiation_source"] == "NASA POWER"
+    assert analysis["avg_monthly_generation_kwh"] == original["estimated_monthly_generation_kwh"]
+    moved = a.patch(url, json={"installation_address": "Rua São Paulo, 10 - Belo Horizonte - MG"})
+    assert moved.status_code == 200
+    after = moved.json()["sizing_details"]
+    assert after["hsp_kwh_m2_day"] == 5.34
+    assert after["irradiation_detail"] == "AutoSolar · estimativa municipal de Belo Horizonte"
+    assert after["bom"]["values"]["latitude"] != original["bom"]["values"]["latitude"]
+    assert original["bom"]["items"] == after["bom"]["items"]
+    assert a.patch(url, json=choice).status_code == 409
+
+
+def test_legacy_quantities_and_power_match(users):
+    a, _, _, create = users
+    pid = create()
+    url = f"/api/v1/projects/{pid}"
+    for wp in (515, 575, 580, 605, 700):
+        res = a.post("/api/v1/sizing/quick", json={"module_power_wp": wp})
+        assert res.json()["module_power_wp"] == wp and res.json()["selected_module_doc_id"]
+    original = a.patch(url, json={"module_count_override": 16, "inverter_quantity": 2}).json()
+    updated = a.patch(url, json={"tariff_brl_kwh": .96}).json()
+    assert updated["sizing_details"]["tariff_brl_kwh"] == .96
+    assert updated["estimated_monthly_savings_brl"] > original["estimated_monthly_savings_brl"]
+    assert original["module_count"] == updated["module_count"] == 16
+    assert original["sizing_details"]["inverter_quantity"] == updated["sizing_details"]["inverter_quantity"] == 2

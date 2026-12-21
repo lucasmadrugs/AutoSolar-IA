@@ -150,6 +150,8 @@ class EngineeringCalculationSummary(BaseModel):
     dps_specification: str
     grounding_specification: str
     hsp_annual_avg: float
+    irradiation_detail: str | None = None
+    irradiation_source: str
     detected_location: str
     annual_generation_kwh: float
     avg_monthly_generation_kwh: float

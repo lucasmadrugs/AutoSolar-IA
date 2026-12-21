@@ -272,6 +272,8 @@ def _build_payback_curve_svg(
     palette: dict[str, str],
 ) -> str:
     """Gráfico vetorial (Matplotlib SVG) da curva de retorno de investimento em 25 anos nas cores da integradora."""
+    if analysis.partial_budget:
+        return "<p>Retorno pendente de precificação completa.</p>"
     plt, mticker = _get_matplotlib()
     years = [0] + [row.year_index for row in analysis.cash_flow_25y]
     cum_simple = [-analysis.final_price_brl] + [row.cumulative_simple_brl for row in analysis.cash_flow_25y]
@@ -321,7 +323,7 @@ def _build_payback_curve_svg(
         )
 
         pb = analysis.simple_payback_years
-        if 0 < pb < 25:
+        if pb is not None and 0 < pb < 25:
             ax.scatter([pb], [0], color=palette["accent"], edgecolor=palette["primary"], s=48, zorder=6)
             max_y = max(cum_simple) if cum_simple else 10000
             ax.annotate(
@@ -1205,9 +1207,14 @@ def _render_legal_basis_box(analysis: ProposalAnalysisResponse, *, compact: bool
     ]
     if compact:
         # Versão concisa em 4 bullets para manter exatamente 2 páginas no modo Simples mantendo TODAS as leis obrigatórias
+        grid_legal = (
+            "Grid Zero · geração sem injeção e sem créditos. Confirmar os requisitos da distribuidora."
+            if analysis.zero_export else
+            "Simulação conforme SCEE (GD II), escalonamento TUSD Fio B, custo de disponibilidade, CIP e conexão condicionada ao Orçamento de Conexão."
+        )
         compact_items = [
             f"<strong>CDC (Lei nº 8.078/1990 — Arts. 6º III, 30, 31, 40, 50 e 52):</strong> orçamento vinculativo válido por {analysis.validity_days} dias, preço transparente à vista/financiado e garantias legais (90 dias) + contratuais de fábrica.",
-            "<strong>Marco Legal GD &amp; ANEEL (Lei nº 14.300/2022 · REN nº 1.000/2021 e 1.059/2023 · PRODIST Mód. 3):</strong> simulação conforme SCEE (GD II), escalonamento TUSD Fio B, custo de disponibilidade, CIP e conexão condicionada ao Orçamento de Conexão.",
+            f"<strong>Marco Legal GD &amp; ANEEL (Lei nº 14.300/2022 · REN nº 1.000/2021 e 1.059/2023 · PRODIST Mód. 3):</strong> {grid_legal}",
             "<strong>Segurança, INMETRO &amp; RT (Portaria INMETRO 140/2022 · ABNT NBR 16690 / NBR 5410 / NBR IEC 62116 · Leis 5.194/66 e 13.639/18):</strong> verificar registros aplicáveis, proteções CC/CA e responsabilidade técnica.",
             "<strong>LGPD (Lei nº 13.709/2018 — Art. 7º, V):</strong> dados pessoais tratados exclusivamente para esta proposta, execução contratual e homologação junto à distribuidora.",
         ]
@@ -1239,6 +1246,7 @@ def _render_simple_proposal_html(
     palette: dict[str, str],
 ) -> str:
     """Proposta Comercial Simples (Executiva · 2 páginas A4 limpas) com conformidade legal e normativa completa."""
+    solar_title = "Grid Zero · sem injeção" if analysis.zero_export else "Cenário Solar — Lei 14.300/2022 (GD II)"
     branding = analysis.branding
     company_name = (profile.company_name if profile and profile.company_name else "AutoSolar IA Engenharia")
     company_cnpj = (profile.cnpj if profile and profile.cnpj else "CNPJ não informado")
@@ -1343,7 +1351,7 @@ def _render_simple_proposal_html(
       <div class="kpi-card amber">
         <div class="kpi-label">Payback Simples</div>
         <div class="kpi-value" style="font-size:9.8pt;white-space:nowrap;">{_esc(analysis.simple_payback_label)}</div>
-        <div class="kpi-sub">TIR {_fmt_num(analysis.irr_annual_pct, 1)}% a.a. · 25 anos</div>
+        <div class="kpi-sub">{'TIR pendente de preços' if analysis.partial_budget else 'TIR ' + _fmt_num(analysis.irr_annual_pct, 1) + '% a.a. · 25 anos'}</div>
       </div>
       <div class="kpi-card emerald">
         <div class="kpi-label">Economia no 1º Ano</div>
@@ -1360,7 +1368,7 @@ def _render_simple_proposal_html(
     <div class="panel">
       <h3 class="panel-title">Resumo Executivo — Consumo Histórico vs. Geração Estimada (Mês a Mês)</h3>
       <p class="panel-subtitle">
-        Base CRESESB ({_esc(analysis.detected_location)} · HSP {_fmt_num(analysis.hsp_annual_avg, 2)} kWh/m²·dia) · Perdas {_fmt_num(analysis.system_losses_pct, 1)}% · Geração anual estimada: <strong>{_fmt_num(analysis.annual_generation_year1_kwh, 0)} kWh/ano</strong>.
+        Irradiação horizontal ({_esc(analysis.detected_location)} · {_esc(analysis.irradiation_detail or analysis.irradiation_source)} · HSP {_fmt_num(analysis.hsp_annual_avg, 2)} kWh/m²·dia) · Perdas {_fmt_num(analysis.system_losses_pct, 1)}% · Geração anual estimada: <strong>{_fmt_num(analysis.annual_generation_year1_kwh, 0)} kWh/ano</strong>.
       </p>
       <div class="chart-wrap">
         {chart_energy_svg}
@@ -1375,8 +1383,8 @@ def _render_simple_proposal_html(
         <div class="kv-row"><span>Fatura média mensal atual</span><span class="td-mono">{_fmt_brl(analysis.avg_bill_without_solar_brl)}/mês</span></div>
       </div>
       <div class="compare-card after">
-        <h4>Cenário Solar — Lei 14.300/2022 (GD II)</h4>
-        <div class="kv-row"><span>Geração média / Fio B ({analysis.base_year}: {int(analysis.fio_b_year1_transition_pct)}%)</span><span class="td-mono">{_fmt_num(analysis.avg_monthly_generation_kwh, 0)} kWh · Disp. {analysis.availability_cost_kwh} kWh</span></div>
+        <h4>{solar_title}</h4>
+        <div class="kv-row"><span>{'Geração útil estimada' if analysis.zero_export else f'Geração média / Fio B ({analysis.base_year}: {int(analysis.fio_b_year1_transition_pct)}%)'}</span><span class="td-mono">{_fmt_num(analysis.avg_monthly_generation_kwh, 0)} kWh · Disp. {analysis.availability_cost_kwh} kWh</span></div>
         <div class="kv-row"><span>Nova fatura média estimada (c/ CIP)</span><span class="td-mono">{_fmt_brl(analysis.avg_bill_with_solar_brl)}/mês</span></div>
         <div class="kv-row"><span>Economia líquida mensal média</span><span class="td-mono text-emerald">{_fmt_brl(analysis.avg_monthly_savings_brl)}/mês</span></div>
       </div>
@@ -1485,7 +1493,13 @@ def _render_detailed_proposal_html(
     analysis: ProposalAnalysisResponse,
     palette: dict[str, str],
 ) -> str:
-    """Proposta Comercial Detalhada (Completa · 5 páginas A4) com 4 designs personalizáveis e base legal brasileira."""
+    """Proposta detalhada, incluindo as premissas da modalidade efetivamente selecionada."""
+    solar_title = "Grid Zero · sem injeção" if analysis.zero_export else "Cenário Solar — Lei 14.300 (GD II)"
+    grid_assumption = (
+        "Grid Zero sem injeção, créditos ou despacho presumido de bateria. Autoconsumo instantâneo estimado"
+        if analysis.zero_export else
+        f"Transição legal do Fio B ({int(analysis.fio_b_share_pct)}% da tarifa) conforme Art. 27 da Lei 14.300/2022. Autoconsumo instantâneo"
+    )
     branding = analysis.branding
     design_template = branding.design_template
 
@@ -1632,7 +1646,7 @@ def _render_detailed_proposal_html(
       <div class="cover-metric-box">
         <div class="label">Geração Anual Est.</div>
         <div class="value">{_fmt_num(analysis.annual_generation_year1_kwh, 0)} kWh</div>
-        <div class="sub">HSP {_fmt_num(analysis.hsp_annual_avg, 2)} ({_esc(analysis.detected_location)})</div>
+        <div class="sub">HSP {_fmt_num(analysis.hsp_annual_avg, 2)} ({_esc(analysis.detected_location)} · {_esc(analysis.irradiation_detail or analysis.irradiation_source)})</div>
       </div>
       <div class="cover-metric-box emerald">
         <div class="label">Economia no 1º Ano</div>
@@ -1679,7 +1693,7 @@ def _render_detailed_proposal_html(
         <div class="section-num">{sec_prefix[0]}</div>
         <h2 class="section-title">Resumo Executivo &amp; Balanço Energético</h2>
       </div>
-      <span class="section-tag">{_esc(analysis.detected_location)} · HSP {_fmt_num(analysis.hsp_annual_avg, 2)} kWh/m²·dia</span>
+      <span class="section-tag">{_esc(analysis.detected_location)} · {_esc(analysis.irradiation_detail or analysis.irradiation_source)} · HSP {_fmt_num(analysis.hsp_annual_avg, 2)} kWh/m²·dia</span>
     </div>
 
     <div class="kpi-grid">
@@ -1701,14 +1715,14 @@ def _render_detailed_proposal_html(
       <div class="kpi-card emerald">
         <div class="kpi-label">Redução na Fatura</div>
         <div class="kpi-value">{_fmt_num(analysis.bill_reduction_pct, 1)}%</div>
-        <div class="kpi-sub">Já incluindo Fio B + CIP</div>
+        <div class="kpi-sub">{'Autoconsumo sem injeção' if analysis.zero_export else 'Já incluindo Fio B + CIP'}</div>
       </div>
     </div>
 
     <div class="panel">
       <h3 class="panel-title">Consumo Médio vs. Geração Estimada (Mês a Mês)</h3>
       <p class="panel-subtitle">
-        Simulação sazonal com irradiação solar de {_esc(analysis.detected_location)} (HSP {_fmt_num(analysis.hsp_annual_avg, 2)} kWh/m²·dia) e perdas técnicas globais de {_fmt_num(analysis.system_losses_pct, 1)}% (PR {_fmt_num(analysis.performance_ratio * 100, 1)}%).
+        Simulação sazonal para {_esc(analysis.detected_location)} · {_esc(analysis.irradiation_detail or analysis.irradiation_source)} (HSP {_fmt_num(analysis.hsp_annual_avg, 2)} kWh/m²·dia) e perdas técnicas globais de {_fmt_num(analysis.system_losses_pct, 1)}% (PR {_fmt_num(analysis.performance_ratio * 100, 1)}%).
       </p>
       <div class="chart-wrap">
         {chart_energy_svg}
@@ -1724,9 +1738,9 @@ def _render_detailed_proposal_html(
         <div class="kv-row"><span>Fatura média mensal atual</span><span class="td-mono">{_fmt_brl(analysis.avg_bill_without_solar_brl)}/mês</span></div>
       </div>
       <div class="compare-card after">
-        <h4>Cenário Solar — Lei 14.300 (GD II)</h4>
+        <h4>{solar_title}</h4>
         <div class="kv-row"><span>Geração média mensal (Ano 1)</span><span class="td-mono">{_fmt_num(analysis.avg_monthly_generation_kwh, 0)} kWh/mês</span></div>
-        <div class="kv-row"><span>Fio B vigente ({analysis.base_year}: {int(analysis.fio_b_year1_transition_pct)}%) + Disp.</span><span class="td-mono">{analysis.availability_cost_kwh} kWh ({_esc(project.connection_type)})</span></div>
+        <div class="kv-row"><span>{'Disponibilidade' if analysis.zero_export else f'Fio B vigente ({analysis.base_year}: {int(analysis.fio_b_year1_transition_pct)}%) + Disp.'}</span><span class="td-mono">{analysis.availability_cost_kwh} kWh ({_esc(project.connection_type)})</span></div>
         <div class="kv-row"><span>Nova fatura média estimada (c/ CIP)</span><span class="td-mono">{_fmt_brl(analysis.avg_bill_with_solar_brl)}/mês</span></div>
         <div class="kv-row"><span>Economia líquida mensal média</span><span class="td-mono text-emerald">{_fmt_brl(analysis.avg_monthly_savings_brl)}/mês</span></div>
       </div>
@@ -1825,30 +1839,30 @@ def _render_detailed_proposal_html(
     <div class="fin-strip">
       <div class="fin-pill">
         <div class="f-lbl">Payback Simples</div>
-        <div class="f-val">{_fmt_num(analysis.simple_payback_years, 1)} anos</div>
+        <div class="f-val">{_esc(analysis.simple_payback_label)}</div>
       </div>
       <div class="fin-pill">
         <div class="f-lbl">Payback Descontado</div>
-        <div class="f-val">{_fmt_num(analysis.discounted_payback_years or 25.0, 1)} anos</div>
+        <div class="f-val">{_esc(analysis.discounted_payback_label)}</div>
       </div>
       <div class="fin-pill highlight">
         <div class="f-lbl">TIR (% a.a.)</div>
-        <div class="f-val">{_fmt_num(analysis.irr_annual_pct, 1)}%</div>
+        <div class="f-val">{'Pendente' if analysis.partial_budget else _fmt_num(analysis.irr_annual_pct, 1) + '%'}</div>
       </div>
       <div class="fin-pill highlight">
         <div class="f-lbl">VPL (25 anos)</div>
-        <div class="f-val">{_fmt_brl(analysis.npv_brl)}</div>
+        <div class="f-val">{'Pendente' if analysis.partial_budget else _fmt_brl(analysis.npv_brl)}</div>
       </div>
       <div class="fin-pill highlight">
         <div class="f-lbl">Lucro Líquido 25a</div>
-        <div class="f-val">{_fmt_brl(analysis.net_profit_25y_brl)}</div>
+        <div class="f-val">{'Pendente' if analysis.partial_budget else _fmt_brl(analysis.net_profit_25y_brl)}</div>
       </div>
     </div>
 
     <div class="panel">
       <h3 class="panel-title">Curva de Retorno do Investimento (Payback &amp; Fluxo Acumulado)</h3>
       <p class="panel-subtitle">
-        Evolução do retorno líquido considerando escalonamento do Fio B (Lei 14.300), degradação dos módulos (0,55%/ano), O&amp;M preventivo (0,4%/ano) e reajuste tarifário estimado.
+        Evolução do retorno líquido considerando {'autoconsumo sem injeção' if analysis.zero_export else 'escalonamento do Fio B (Lei 14.300)'}, degradação dos módulos (0,55%/ano), O&amp;M preventivo (0,4%/ano) e reajuste tarifário estimado.
       </p>
       <div class="chart-wrap">
         {chart_payback_svg}
@@ -1861,7 +1875,7 @@ def _render_detailed_proposal_html(
         <thead>
           <tr>
             <th style="text-align: center;">Período</th>
-            <th style="text-align: center;">Fio B GD II</th>
+            <th style="text-align: center;">{'Fio B' if analysis.zero_export else 'Fio B GD II'}</th>
             <th style="text-align: right;">Geração (kWh)</th>
             <th style="text-align: right;">Tarifa Est.</th>
             <th style="text-align: right;">Economia Anual</th>
@@ -1874,7 +1888,7 @@ def _render_detailed_proposal_html(
         </tbody>
       </table>
       <p class="footnote">
-        <strong>Premissas aplicadas:</strong> Transição legal do Fio B ({int(analysis.fio_b_share_pct)}% da tarifa) conforme Art. 27 da Lei 14.300/2022 (60% em 2026, 75% em 2027, 90% em 2028 e 100% conservador a partir de 2029); autoconsumo instantâneo (simultaneidade) de {int(analysis.simultaneity_pct)}% isento de Fio B; custo de disponibilidade {analysis.availability_cost_kwh} kWh; CIP mensal inicial {_fmt_brl(analysis.cip_monthly_brl)}; inflação energética {_fmt_num(analysis.energy_inflation_annual_pct, 1)}% a.a.; TMA {_fmt_num(analysis.discount_rate_annual_pct, 1)}% a.a.
+        <strong>Premissas aplicadas:</strong> {grid_assumption} (simultaneidade) de {int(analysis.simultaneity_pct)}% isento de Fio B; custo de disponibilidade {analysis.availability_cost_kwh} kWh; CIP mensal inicial {_fmt_brl(analysis.cip_monthly_brl)}; inflação energética {_fmt_num(analysis.energy_inflation_annual_pct, 1)}% a.a.; TMA {_fmt_num(analysis.discount_rate_annual_pct, 1)}% a.a.
       </p>
     </div>
   </section>
@@ -1973,10 +1987,10 @@ def _render_proposal_html(
     palette = _build_palette(branding)
     render = _render_simple_proposal_html if branding.proposal_type == "simple" else _render_detailed_proposal_html
     result = render(project=project,profile=profile,analysis=analysis,palette=palette)
-    if bom := (project.sizing_details or {}).get("bom"):
+    if (project.sizing_details or {}).get("bom"):
         from app.services.bom_documents import appendix
         result = result.replace("</body>", appendix(project) + "</body>")
-        if bom["totals"]["unpriced"]:
+        if analysis.partial_budget:
             result = result.replace("</head>", """<style>@page { @top-center { content: "ORÇAMENTO PARCIAL · PREÇOS PENDENTES"; color: #b45309; font: bold 9pt sans-serif } }</style></head>""")
     return result
 

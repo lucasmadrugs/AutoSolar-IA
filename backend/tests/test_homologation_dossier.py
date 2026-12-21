@@ -146,6 +146,7 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
                     "tariff_brl_kwh": ext["extracted"]["tariff_brl_kwh"],
                     "consumption_history": ext["extracted"]["consumption_history"],
                     "module_power_wp": 555,
+                    "module_count_override": 10,  # Fixar 5,55 kWp para o ensaio de P_disp.
                     "attachments": [ext["attachment"]],
                 },
             ).json()

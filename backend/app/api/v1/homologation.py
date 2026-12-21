@@ -302,7 +302,9 @@ def save_project_homologation_config(
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     if payload.uc_number.strip() != (project.homologation_config or {}).get("uc_number", "") and "uc_number" in payload.model_fields_set:
+        from app.services.bom_service import refresh_energy
         invalidate(project)
+        refresh_energy(project)
     dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
 
     existing_cfg = dict(project.homologation_config or {})

@@ -252,6 +252,13 @@ def anonymize_cliente_lgpd(
             hom_cfg["credit_allocations"] = []
             hom_cfg["remote_self_consumption"] = False
         hom_cfg.pop("localizacao_v1", None)
+        hom_cfg.pop("irradiacao_v1", None)
+        if (proj.sizing_details or {}).get("bom"):
+            from copy import deepcopy
+            sizing = deepcopy(proj.sizing_details)
+            sizing["bom"]["values"]["latitude"] = None
+            sizing["bom"]["config"].get("values", {}).pop("latitude", None)
+            proj.sizing_details = sizing
         proj.art_config = {k:v for k,v in (proj.art_config or {}).items() if k not in ("latitude", "longitude")}
         proj.homologation_config = hom_cfg
 

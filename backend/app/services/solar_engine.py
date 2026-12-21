@@ -6,19 +6,21 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Any
 
+from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.models.equipment_document import EquipmentDocument
 from app.schemas.sizing import QuickSizingRequest, QuickSizingResponse
 from app.services.concessionarias_rules import get_concessionaria_rule
+from app.services.irradiation import reference
 from app.services.equipment_library import (
     ensure_default_equipment_library,
     get_accessible_equipment_doc,
 )
 
 
-# Parâmetros regionais médios (CRESESB / Atlas Solarimétrico do Brasil) sincronizados para todas as distribuidoras do Brasil
+# Referências internas por concessionária usadas na prévia sem endereço.
 def _get_utility_profile(utility_company: str) -> dict[str, float | int | str]:
     rule = get_concessionaria_rule(utility_company)
     return {
@@ -144,7 +146,7 @@ INVERTER_CATALOG_THREE_380V: list[InverterSpec] = [
 ]
 
 # Disjuntores termomagnéticos comerciais padrão IEC (Curva C)
-STANDARD_BREAKERS_A: list[int] = [10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250]
+STANDARD_BREAKERS_A: list[int] = [10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630]
 
 # Tabela NBR 5410 — Cobre isolação PVC 70°C, método B1 (2 ou 3 condutores carregados)
 CABLE_AMPACITY_NBR5410: list[tuple[float, float]] = [
@@ -159,6 +161,9 @@ CABLE_AMPACITY_NBR5410: list[tuple[float, float]] = [
     (70.0, 171.0),
     (95.0, 207.0),
     (120.0, 239.0),
+    (150.0, 275.0),
+    (185.0, 314.0),
+    (240.0, 370.0),
 ]
 
 COPPER_RESISTIVITY_OHM_MM2_M = 0.01724
@@ -177,7 +182,7 @@ def _parse_first_number(text: str, default: float) -> float:
 
 def _module_spec_from_doc(doc: EquipmentDocument, fallback_wp: int) -> dict[str, Any]:
     s = doc.specs_json or {}
-    wp = int(s.get("power_wp") or _parse_first_number(doc.power_label or doc.model_name, float(fallback_wp)))
+    wp = int(_parse_first_number(str(s.get("power_wp") or doc.power_label), float(fallback_wp)))
     wp = max(330, min(750, wp))
     vmpp = float(s.get("vmpp") or s.get("vmpp_v") or 42.1)
     voc = float(s.get("voc") or s.get("voc_v") or round(vmpp * 1.19, 2))
@@ -262,14 +267,19 @@ def _find_matching_library_doc(
     if not docs:
         return None
     hint_l = re.sub(r"^\d+\s*x\s+", "", (model_hint or "").lower()).strip()
-    matched = next((d for d in docs if d.model_name.lower() == hint_l or hint_l in d.model_name.lower() or d.model_name.lower() in hint_l), None)
-    if matched is not None:
-        return matched
-    if power_hint:
-        matched = next((d for d in docs if power_hint in d.power_label or power_hint in d.model_name), None)
-        if matched is not None:
-            return matched
-    return docs[0]
+    if category == "module":
+        # A potência faz parte da identidade. A popularidade desempata somente entre iguais.
+        docs = [
+            doc for doc in docs
+            if _parse_first_number(str((doc.specs_json or {}).get("power_wp") or doc.power_label), 0)
+            == float(power_hint)
+        ]
+    if hint_l:
+        for d in docs:
+            if d.model_name.strip().lower() == hint_l:
+                return d
+    # Não vincular a ficha de outro inversor por semelhança parcial de potência.
+    return docs[0] if category == "module" and docs else None
 
 
 def _select_module_spec(
@@ -310,8 +320,8 @@ def _select_module_spec(
     imp = round(module_power_wp / vmpp, 2)
     return {
         "doc_id": None,
-        "brand": "Tier 1",
-        "model": f"Módulo Monocristalino N-Type {module_power_wp}Wp",
+        "brand": "Sem ficha vinculada",
+        "model": f"Referência preliminar {module_power_wp} Wp",
         "power_wp": module_power_wp,
         "technology": "N-Type TOPCon",
         "area_m2": 2.62,
@@ -372,7 +382,7 @@ def _select_breaker(design_current_a: float) -> int:
     for rating in STANDARD_BREAKERS_A:
         if rating >= design_current_a:
             return rating
-    return STANDARD_BREAKERS_A[-1]
+    raise HTTPException(422, f"Corrente de projeto de {design_current_a:.2f} A acima da série de disjuntores. Dimensione o alimentador no modo completo.")
 
 
 def _select_ac_cable(
@@ -395,9 +405,7 @@ def _select_ac_cable(
         if delta_v_pct <= 2.0:
             return section_mm2, round(delta_v_pct, 2)
 
-    max_section = CABLE_AMPACITY_NBR5410[-1][0]
-    delta_v = (phase_factor * COPPER_RESISTIVITY_OHM_MM2_M * distance_m * nominal_current_a) / max_section
-    return max_section, round((delta_v / voltage_v) * 100.0, 2)
+    raise HTTPException(422, f"Nenhum cabo CA da tabela rápida atende a In = {breaker_rating_a} A com ampacidade corrigida e queda ≤ 2%. Dimensione os circuitos no modo completo.")
 
 
 # A string box, os fusíveis e o DPS CC indicados no projeto são de 1.000 V.
@@ -442,15 +450,15 @@ def _build_string_plan(
     inverter_type: str,
     inverter_qty: int,
     strings_per_mppt: int,
-) -> tuple[str, int, int]:
-    """Resumo do arranjo, maior série e maior número de strings em paralelo por MPPT."""
+) -> tuple[str, int, int, int]:
+    """Resumo do arranjo, maior e menor série e maior número de strings em paralelo por MPPT."""
     if inverter_type == "micro":
         # APsystems DS3D liga 2 módulos em série por MPPT (max_dc 120V); Hoymiles/Deye ligam 1 módulo por MPPT (60-65V)
         max_series = 2 if (max_dc_voltage_v >= 100 and strings_per_mppt >= 2 and module_count >= 2) else 1
         label = (
             f"{inverter_qty} microinversor(es) · {module_count} módulo(s) ({mppt_count} MPPTs independentes)"
         )
-        return label, max_series, 1
+        return label, max_series, 1 if module_count % max_series else max_series, 1
 
     plan = plan_dc_strings(module_count, mppt_count, max_dc_voltage_v, voc_corrected_per_module)
     strings = len(plan)
@@ -461,7 +469,7 @@ def _build_string_plan(
         label = f"{strings} string(s) de {base} módulos ({mppt_count} MPPTs)"
     else:
         label = f"{rem} string(s) de {base + 1} mód. + {strings - rem} string(s) de {base} mód. ({mppt_count} MPPTs)"
-    return label, max_series, parallel
+    return label, max_series, base, parallel
 
 
 def _estimate_capex_brl_per_wp(system_power_kwp: float, inverter_type: str = "string") -> float:
@@ -491,31 +499,41 @@ def inverter_phase_current(power_kw: float, voltage_v: int, three_phase: bool) -
     return (power_kw * 1000.0) / (divisor * power_factor)
 
 
+def dc_drop_pct(loop_m, amps, section, voltage, resistance=None):
+    """Cobre a 90 °C. A resistência de serviço informada em Ω/km prevalece."""
+    ohms_m = resistance / 1000 if resistance else COPPER_RESISTIVITY_OHM_MM2_M * (1 + 0.00393 * 70) / section
+    return 100 * ohms_m * loop_m * amps / voltage
+
+
 def calculate_quick_sizing(
     payload: QuickSizingRequest,
     *,
     db: Session | None = None,
     integrador_id: str | None = None,
+    for_bom: bool = False,
+    daily_hsp: float | None = None,
 ) -> QuickSizingResponse:
     """Engine determinística de dimensionamento fotovoltaico (Rápido & Completo com equipamentos reais)."""
     utility = UTILITY_PROFILES.get(payload.utility_company) or _get_utility_profile(payload.utility_company)
-    hsp = float(utility["hsp"])
+    if daily_hsp is None and payload.installation_address:
+        daily_hsp = reference(payload.installation_address, payload.utility_company)["hsp"]
+    hsp = daily_hsp or float(utility["hsp"])
     pr = payload.performance_ratio
     availability_cost = AVAILABILITY_COST_KWH[payload.connection_type]
     notes: list[str] = []
 
     if payload.consumption_history:
-        valid_values = [item.kwh for item in payload.consumption_history if item.kwh > 0]
-        if valid_values:
-            avg_consumption = sum(valid_values) / len(valid_values)
-        else:
-            avg_consumption = payload.average_consumption_kwh or 350.0
+        avg_consumption = sum(x.kwh for x in payload.consumption_history) / len(payload.consumption_history)
+    elif payload.average_consumption_kwh is not None:
+        avg_consumption = payload.average_consumption_kwh
     else:
-        avg_consumption = payload.average_consumption_kwh or 350.0
-
-    avg_consumption = round(max(avg_consumption, 50.0), 1)
-    compensable_kwh = max(avg_consumption - availability_cost, 60.0)
-    monthly_kwh_per_kwp = hsp * 30.0 * pr
+        avg_consumption = 350.0
+        notes.append("Histórico ausente. Referência preliminar de 350 kWh/mês.")
+    avg_consumption = round(avg_consumption, 1)
+    if avg_consumption <= availability_cost:
+        notes.append("Consumo até o custo de disponibilidade. Confira a viabilidade antes de contratar.")
+    compensable_kwh = max(avg_consumption - availability_cost, 0.0)
+    monthly_kwh_per_kwp = hsp * (365 / 12 if daily_hsp else 30) * pr
     required_kwp = compensable_kwh / monthly_kwh_per_kwp
 
     # 1. Módulo fotovoltaico (selecionado na biblioteca ou padrão pela potência)
@@ -525,18 +543,20 @@ def calculate_quick_sizing(
         module_doc_id=payload.module_doc_id,
         integrador_id=integrador_id,
     )
+    if not module_spec.get("doc_id") and not MODULE_CATALOG.get(payload.module_power_wp):
+        notes.append("Potência sem ficha correspondente. Dados elétricos preliminares, confirme a ficha antes do projeto.")
     effective_module_wp = int(module_spec["power_wp"])
     if payload.module_count_override is not None:
         module_count = max(1, payload.module_count_override)
     else:
         module_count = max(math.ceil((required_kwp * 1000.0) / effective_module_wp), 2)
 
-    system_power_kwp = round((module_count * effective_module_wp) / 1000.0, 2)
+    system_power_kwp = module_count * effective_module_wp / 1000.0
     roof_area_m2 = round(module_count * float(module_spec["area_m2"]), 1)
 
     est_monthly_gen = round(system_power_kwp * monthly_kwh_per_kwp, 1)
     est_annual_gen = round(est_monthly_gen * 12.0, 1)
-    energy_offset_pct = round(min((est_monthly_gen / avg_consumption) * 100.0, 100.0), 1)
+    energy_offset_pct = round(min((est_monthly_gen / avg_consumption if avg_consumption else 0) * 100.0, 100.0), 1)
 
     # 2. Inversor / Microinversor / Híbrido (selecionado explicitamente ou automático)
     default_voltage = int(utility["v_tri"]) if payload.connection_type == "Trifásico" else int(utility["v_mono"])
@@ -633,7 +653,7 @@ def calculate_quick_sizing(
     voc_per_mod_cold = corrected_module_voc(mod_voc, mod_beta_voc, payload.min_ambient_temp_c)
     dc_limit = dc_voltage_limit(unit_inv.max_dc_voltage_v)
 
-    string_config, max_series, parallel = _build_string_plan(
+    string_config, max_series, min_series, parallel = _build_string_plan(
         module_count=module_count,
         mppt_count=total_mppt_count,
         max_dc_voltage_v=unit_inv.max_dc_voltage_v,
@@ -669,11 +689,12 @@ def calculate_quick_sizing(
         breaker_poles = "Monopolar/Bipolar (1P/2P)"
 
     design_ac_current = nominal_ac_current * 1.25
-    breaker_rating = _select_breaker(design_ac_current)
-    breaker_spec = f"Disjuntor DIN {breaker_rating}A — Curva C — {breaker_poles} (6 kA)"
+    # O BOM dimensiona seus próprios circuitos e pode ter cabos em paralelo.
+    breaker_rating = 0 if for_bom else _select_breaker(design_ac_current)
+    breaker_spec = f"Disjuntor {'DIN' if breaker_rating <= 125 else 'caixa moldada'} {breaker_rating}A — Curva C — {breaker_poles} (6 kA)"
 
     # 5. Cabo CA (NBR 5410) e Cabo CC Solar (NBR 16612)
-    ac_cable_mm2, voltage_drop_pct = _select_ac_cable(
+    ac_cable_mm2, voltage_drop_pct = (0, 0) if for_bom else _select_ac_cable(
         breaker_rating_a=breaker_rating,
         nominal_current_a=nominal_ac_current,
         voltage_v=nominal_voltage_v,
@@ -692,14 +713,26 @@ def calculate_quick_sizing(
         dps_spec = f"DPS Classe II CA ({dps_voltage_ac} / 20–40 kA) · Tronco CA c/ proteção MLPE (sem string CC > 120V)"
     else:
         dc_eff_dist = payload.dc_cable_distance_m
-        dc_cable_spec = f"Cabo Solar {dc_cable_mm2:g} mm² 1,8 kV CC (NBR 16612 — Preto/Vermelho + Terra)"
         dps_voltage_ac = "275V" if nominal_voltage_v <= 220 else "440V"
         dps_cc_v = f"{DC_PROTECTION_LIMIT_V}V DC" if unit_inv.max_dc_voltage_v >= 800 else f"600V–{DC_PROTECTION_LIMIT_V}V DC"
         dps_spec = f"DPS Classe II CA ({dps_voltage_ac} / 20–40 kA) + DPS Classe II CC ({dps_cc_v})"
 
-    dc_vmpp_string = max(max_series * mod_vmpp, 30.0)
-    dc_dv_v = (2.0 * COPPER_RESISTIVITY_OHM_MM2_M * dc_eff_dist * mod_imp) / dc_cable_mm2
-    dc_dv_pct = round((dc_dv_v / dc_vmpp_string) * 100.0, 2)
+    # Mesmo percurso e corrente, a menor tensão de operação dá a pior queda.
+    dc_vmpp_string = min_series * mod_vmpp
+    if dc_vmpp_string < unit_inv.mppt_min_v or max_series * mod_vmpp > unit_inv.mppt_max_v:
+        notes.append("Atenção: Vmp fora da faixa de rastreamento do inversor. Revise as strings.")
+    if unit_inv.inverter_type != "micro":
+        for section in (4.0, 6.0, 10.0, 16.0):
+            if section < dc_cable_mm2:
+                continue
+            dc_cable_mm2 = section
+            if dc_drop_pct(dc_eff_dist * 2, mod_imp, section, dc_vmpp_string) <= 3:
+                break
+        dc_cable_spec = f"Cabo Solar {dc_cable_mm2:g} mm² 1,8 kV CC (NBR 16612 — Preto/Vermelho + Terra)"
+    drop = dc_drop_pct(dc_eff_dist * 2, mod_imp, dc_cable_mm2, dc_vmpp_string)
+    if drop > 3 and not for_bom:
+        raise HTTPException(422, f"Queda CC de {drop:.2f}% na string mais curta supera 3%. Revise o percurso.")
+    dc_dv_pct = round(drop, 2)
 
     # 6. Indicadores Financeiros (Lei 14.300)
     compensated_kwh = min(est_monthly_gen, max(avg_consumption - availability_cost, 0.0))
@@ -719,6 +752,7 @@ def calculate_quick_sizing(
     )
 
     return QuickSizingResponse(
+        irradiation_source="Estimativa regional" if daily_hsp else "Referência da concessionária",
         utility_company=payload.utility_company,
         connection_type=payload.connection_type,
         nominal_voltage_v=nominal_voltage_v,

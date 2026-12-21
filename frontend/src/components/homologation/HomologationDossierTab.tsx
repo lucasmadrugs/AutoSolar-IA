@@ -1712,7 +1712,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 <div
                   className={cn(
                     "rounded-xl border p-3",
-                    calc.dc_voltage_drop_pct <= (bom ? 3 : 2)
+                    calc.dc_voltage_drop_pct <= 3
                       ? "border-[#E2E8F0] bg-[#F8FAFC]"
                       : "border-red-300 bg-red-50",
                   )}
@@ -1769,7 +1769,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
 
               <div className="grid grid-cols-1 gap-2 rounded-xl border border-[#E2E8F0] bg-white p-3.5 text-xs sm:grid-cols-2">
                 <div>
-                  <span className="text-[#64748B]">Local / HSP CRESESB:</span>{" "}
+                  <span className="text-[#64748B]">HSP · {calc.irradiation_detail ?? calc.irradiation_source}</span>{" "}
                   <strong className="text-[#11182B]">
                     {calc.detected_location} ({formatNumberBR(calc.hsp_annual_avg, 2)} kWh/m²·dia)
                   </strong>

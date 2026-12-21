@@ -73,3 +73,34 @@ O script filtra os CEPs com precisão `cnefe_cep` e código municipal, agrupa po
 Em `backend`, execute `python -m pytest tests/test_location.py -q` e a suíte completa com PostgreSQL descartável para os testes de RLS. Em `frontend`, rode `npm ci`, `npm run build`, `npx tsc --noEmit` e `npm run lint`.
 
 No navegador, confira o PDF residencial de demonstração, endereço ambíguo sem CEP, correção do pino, persistência após recarregar e invalidação por endereço ou UC. Bloqueie as imagens externas para verificar a camada offline. Use uma imagem de teste georreferenciada e resposta simulada do acervo aéreo para uma verificação reproduzível sem depender dos provedores.
+
+## Irradiação no orçamento
+
+Em **Resumo → Histórico solar**, consulte as médias mensais de irradiação diária em kWh/m²/dia. O projeto começa com a estimativa regional existente. O botão **Aplicar ao projeto** salva a fonte escolhida, recalcula a geração e a economia e mantém os equipamentos e preços. O plano inclinado da visualização usa a inclinação e o azimute cadastrados em **Equipamentos → Estrutura**. Alternar o gráfico para horizontal não altera o telhado.
+
+A localização segue esta ordem de preferência.
+
+1. Centroide confirmado da geração ou, na ausência dele, padrão de entrada confirmado.
+2. Coordenadas aproximadas do CEP na base local.
+3. Referência municipal, quando o município for inequívoco. Sem coordenadas, usa-se apenas a estimativa estadual.
+
+A estimativa regional distribui a média histórica cadastrada para a cidade ou UF pelos 12 meses com os fatores sazonais do sistema. A normalização considera a duração de cada mês em um ano de 365 dias. Um CEP pode cobrir uma área extensa. Antes da proposta definitiva, confira divergências entre o CEP e a cidade e confirme a instalação no mapa.
+
+O bloco **Fontes dos dados** distingue a localização da origem da irradiação. Em Rosana/SP, por exemplo, o CEP 19273-000 localiza o ponto. A estimativa interna usa a referência estadual de São Paulo de 4,96 kWh/m²/dia e o perfil do Sudeste. Em Campinas/SP, a base tem uma referência municipal de 5,04 kWh/m²/dia. Os valores e os fatores mensais estão em `STATE_SOLAR_DATA`, `CITY_SOLAR_OVERRIDES` e `REGIONAL_SEASONALITY` do [serviço de irradiação](../backend/app/services/irradiation.py). A base interna não documenta a publicação de origem nem o período das médias. Não as atribua ao CRESESB, à NASA ou a uma medição no imóvel.
+
+A consulta externa usa a [API de climatologia mensal do NASA POWER](https://power.larc.nasa.gov/docs/services/api/temporal/climatology/point/) com a comunidade RE. O backend envia somente latitude e longitude arredondadas a três casas decimais e parâmetros públicos. A integração não exige chave. Para a consulta ao vivo, o servidor precisa de saída HTTPS para `power.larc.nasa.gov`. A resposta é uma climatologia em grade. A resolução espacial é a da fonte, independentemente da precisão do pino.
+
+- A série `ALLSKY_SFC_SW_DWN` é horizontal e precisa conter os 12 meses válidos na unidade esperada. Temperaturas do ar `T2M` são opcionais. Elas não substituem as temperaturas de projeto para verificação elétrica.
+- O gráfico inclinado é uma estimativa geométrica mensal de incidência direta. Não separa componentes difusa e refletida. O cálculo aplica a inclinação uma vez, seguida de sombreamento, ganho bifacial e desempenho.
+- A API aceita energia diária em kWh, Wh ou MJ por m² e converte para kWh/m²/dia. Descarta séries incompletas, valores inválidos ou unidades desconhecidas. Em caso de timeout ou HTTP 422, 502, 503 ou 504 sem `Retry-After`, tenta uma vez sem a temperatura. O bloqueio pelo proxy, a falta de coordenadas, a limitação de requisições e os erros de formato têm mensagens distintas.
+- O cache em memória mantém até 512 pontos por processo. A primeira consulta de cada dia UTC atualiza a série. Em caso de falha, uma consulta anterior com até 30 dias pode ser exibida com data e aviso para o mesmo ponto. **Tentar novamente** refaz a consulta. O link **NASA POWER** abre o JSON oficial para as coordenadas arredondadas e compartilha também o IP do navegador com o provedor. O período da série, quando informado no cabeçalho da API, é independente da data da consulta.
+- Ao aplicar a série, os 12 meses ficam em `homologation_config.irradiacao_v1` do projeto, com a criptografia e o isolamento já existentes. O histórico identifica a série salva e a usa sem nova consulta. Uma mudança de coordenadas invalida o uso da série anterior. Não é necessária migração.
+- Em Grid Zero, só entra na economia a parcela simultânea limitada ao consumo. Não são presumidos créditos, injeção nem despacho de bateria. O cálculo de rentabilidade fica pendente enquanto houver itens incluídos sem preço ou o investimento for nulo.
+
+### API autenticada
+
+Use `POST /api/v1/sizing/irradiation` com um único identificador. Para consultar o CEP de Rosana/SP, envie `{"cep":"19273-000"}`. Para comparar as bases com a orientação de um projeto, envie `{"project_id":"<id>"}`. A consulta retorna `regional`, `nasa` (opcional), `origin`, `active`, `warnings` e a revisão de cada série. O cliente não envia valores de irradiação.
+
+Os campos `regional_scope`, `regional_area` e `region` descrevem a base da estimativa. A resposta separa `nasa_status` (`fetched`, `cached`, `previous`, `saved`, `no_point`, `error`), `nasa_issue`, `nasa_period`, `nasa_queried_on` e `nasa_url`. Um HTTP 200 do histórico pode conter apenas a estimativa interna. Para validar uma consulta externa, confira se os 12 valores e a unidade são válidos no JSON do provedor e se o histórico retorna a série com `nasa_status=fetched` em um processo novo.
+
+Aplique a revisão da consulta do projeto com `PATCH /api/v1/projects/<id>` e `{"irradiation":{"source":"nasa","revision":"<revisão recebida>"}}`. Use `regional` para voltar à estimativa local. Uma divergência de série ou de ponto entre prévia e aplicação retorna HTTP 409. Consulte novamente antes de aplicar.

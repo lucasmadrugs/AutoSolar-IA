@@ -2,6 +2,7 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import { SolarHistory } from "@/components/sizing/SolarHistory";
 import { useParams, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -218,13 +219,20 @@ function ProjectDetailContent() {
     );
   }
 
+  const refreshSavedProject = () => {
+    void getProject(project.id)
+      .then((saved) => setProject((previous) =>
+        previous?.id === saved.id && previous.updated_at === project.updated_at ? saved : previous,
+      ))
+      .catch(() => setLgpdFeedback({type: "error", text: "Reabra o projeto para conferir os dados atualizados."}));
+  };
   const sizing = project.sizing_details;
   const maxMonthKwh = Math.max(...project.consumption_history.map((m) => m.kwh), 100);
-  const annualConsumptionKwh = project.consumption_history.reduce((acc, m) => acc + m.kwh, 0);
+  const annualConsumptionKwh = project.average_consumption_kwh * 12;
   const generationCoveragePct =
     project.average_consumption_kwh > 0
       ? Math.round((project.estimated_monthly_generation_kwh / project.average_consumption_kwh) * 100)
-      : 100;
+      : 0;
   const avgLinePct = Math.min(
     94,
     Math.max(10, (project.average_consumption_kwh / maxMonthKwh) * 100),
@@ -484,11 +492,18 @@ function ProjectDetailContent() {
                     {formatCurrencyBRL(project.estimated_annual_savings_brl)}
                   </p>
                   <p className="mt-1 text-xs font-mono text-[#065F46]">
-                    {sizing?.bom?.totals.unpriced ? "Retorno pendente de preços" : `Retorno estimado ~${formatNumberBR(sizing?.estimated_payback_years ?? 0, 1)} anos`}
+                    {sizing?.bom?.totals.unpriced || sizing?.estimated_payback_years == null ? "Retorno pendente de preços" : `Retorno estimado ~${formatNumberBR(sizing?.estimated_payback_years ?? 0, 1)} anos`}
                   </p>
                 </CardContent>
               </Card>
             </div>
+
+            {!project.anonimizado_lgpd && (
+              <SolarHistory key={project.id + project.location.version} project={project} onChange={(saved) => {
+                setProject(saved);
+                setChecklistRefreshSignal((n) => n + 1);
+              }} />
+            )}
 
             {/* 2. Especificação Técnica do Sistema (Largura total, sem cards aninhados) */}
             <Card className="border-[#E2E8F0] shadow-xs">
@@ -591,10 +606,6 @@ function ProjectDetailContent() {
                           <strong className="font-mono text-[#334155]">
                             {formatNumberBR(sizing?.fdi_percent ?? 0, 1)}%
                           </strong>{" "}
-                          · HSP:{" "}
-                          <strong className="font-mono text-[#334155]">
-                            {formatNumberBR(sizing?.hsp_kwh_m2_day ?? 0, 2)} kWh/m²·dia
-                          </strong>
                         </p>
                       </div>
                     </div>
@@ -1015,7 +1026,8 @@ function ProjectDetailContent() {
 
         <TabsContent value="proposta">
           <CommercialProposalTab
-            key={`${project.id}-${project.utility_company}-${project.updated_at}`}
+            onSaved={refreshSavedProject}
+            key={`${project.id}-${project.utility_company}`}
             project={project}
           />
         </TabsContent>
@@ -1036,15 +1048,11 @@ function ProjectDetailContent() {
 
           <TabsContent value="homologacao">
             <HomologationDossierTab
-              key={`${project.id}-${project.utility_company}-${project.updated_at}`}
+              key={`${project.id}-${project.utility_company}`}
               project={project}
               onConfigUpdated={() => {
                 setChecklistRefreshSignal((n) => n + 1);
-                void getProject(project.id)
-                  .then(p => setProject(prev => prev?.id === p.id && prev.location.version === project.location.version
-                    ? { ...prev, location: p.location, homologation_config: p.homologation_config }
-                    : prev))
-                  .catch(() => setLgpdFeedback({ type: "error", text: "Reabra o projeto para conferir a UC atualizada." }));
+                refreshSavedProject();
               }}
             />
           </TabsContent>

@@ -309,6 +309,15 @@ export async function fetchSampleInvoiceFile(
   return new File([blob], filename, { type: "application/pdf" });
 }
 
+export async function getSolarHistory(projectId: string) {
+  const res = await apiFetch("/api/v1/sizing/irradiation", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ project_id: projectId }),
+  });
+  return handleResponse<import("./types").SolarHistoryData>(res);
+}
+
 export async function calculateQuickSizing(
   payload: QuickSizingRequest,
 ): Promise<QuickSizingResponse> {

@@ -242,6 +242,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
   const manual = equipmentMode === "custom";
   const usingKit = equipmentMode === "kit";
   const sizingInput = useMemo(() => ({
+    installation_address: site.installation_address,
     utility_company: utilityCompany,
     connection_type: connectionType,
     tariff_brl_kwh: site.tariff_brl_kwh,
@@ -252,7 +253,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
     module_count_override: manual ? completeOverrides.moduleCountOverride : null,
     inverter_quantity: manual ? completeOverrides.inverterQuantity : null,
     structure_type: completeOverrides.structureType,
-  }), [utilityCompany, connectionType, site.tariff_brl_kwh, consumptionHistory, modulePowerWp, manual, completeOverrides]);
+  }), [site.installation_address, utilityCompany, connectionType, site.tariff_brl_kwh, consumptionHistory, modulePowerWp, manual, completeOverrides]);
   const [calculation, setCalculation] = useState<{
     input: typeof sizingInput;
     data?: QuickSizingResponse;

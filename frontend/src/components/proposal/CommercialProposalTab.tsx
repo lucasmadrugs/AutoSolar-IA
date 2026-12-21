@@ -53,12 +53,13 @@ import { cn } from "@/lib/utils";
 
 interface CommercialProposalTabProps {
   project: Project;
+  onSaved?: () => void;
 }
 
 const MARGIN_PRESETS = [20, 28, 35, 45];
 const MILESTONE_YEARS = new Set([1, 2, 3, 4, 5, 10, 15, 20, 25]);
 
-export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
+export function CommercialProposalTab({ project, onSaved }: CommercialProposalTabProps) {
   const [analysis, setAnalysis] = useState<ProposalAnalysis | null>(null);
   const [profile, setProfile] = useState<TechnicalProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -154,7 +155,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
       energy_inflation_annual_pct: Math.min(25, Math.max(0, num(energyInflation, 8))),
       discount_rate_annual_pct: Math.min(30, Math.max(1, num(discountRate, 10))),
       simultaneity_pct: Math.min(85, Math.max(5, num(simultaneity, 30))),
-      system_losses_pct: Math.min(30, Math.max(12, num(systemLosses, 19))),
+      system_losses_pct: Math.min(35, Math.max(12, num(systemLosses, 19))),
       financing_monthly_rate_pct: Math.min(5, Math.max(0.2, num(financingRate, 1.49))),
       proposal_title: proposalTitle || undefined,
       commercial_notes: commercialNotes || undefined,
@@ -217,6 +218,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
     try {
       const saved = await saveProjectProposalConfig(project.id, buildPayload());
       setAnalysis(saved);
+      onSaved?.();
       setBaseCost(String(saved.base_cost_brl));
       setMarginPct(String(saved.margin_percent));
       setFinalPrice(String(saved.final_price_brl));
@@ -460,20 +462,20 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
               <Percent className="h-3.5 w-3.5 text-[#10B981]" />
               <span className="text-[#64748B]">TIR:</span>
               <strong id="proposal-kpi-irr" className="font-mono text-[#047857]">
-                {formatNumberBR(analysis.irr_annual_pct, 1)}% a.a.
+                {analysis.irr_annual_pct == null ? "Pendente" : formatNumberBR(analysis.irr_annual_pct, 1) + "% a.a."}
               </strong>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <TrendingUp className="h-3.5 w-3.5 text-[#10B981]" />
               <span className="text-[#64748B]">VPL 25a:</span>
               <strong id="proposal-kpi-npv" className="font-mono text-[#047857]">
-                {formatCurrencyBRL(analysis.npv_brl)}
+                {analysis.npv_brl == null ? "Pendente" : formatCurrencyBRL(analysis.npv_brl)}
               </strong>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="text-[#64748B]">Lucro 25a:</span>
               <strong className="font-mono text-[#11182B]">
-                {formatCurrencyBRL(analysis.net_profit_25y_brl)}
+                {analysis.net_profit_25y_brl == null ? "Pendente" : formatCurrencyBRL(analysis.net_profit_25y_brl)}
               </strong>
             </span>
             <span className="inline-flex items-center gap-1.5">
@@ -481,13 +483,13 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
               <strong className="font-mono text-[#11182B]">
                 HSP {formatNumberBR(analysis.hsp_annual_avg, 2)}
               </strong>
-              <span className="text-[#64748B]">({analysis.detected_location})</span>
+              <span className="text-[#64748B]">({analysis.detected_location} · {analysis.irradiation_detail ?? analysis.irradiation_source})</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="h-3.5 w-3.5 text-[#11182B]" />
               <span className="text-[#64748B]">Lei 14.300:</span>
               <strong className="font-mono text-[#11182B]">
-                Fio B {analysis.fio_b_year1_transition_pct}%
+                {analysis.zero_export ? "Grid Zero · sem compensação" : "Fio B " + analysis.fio_b_year1_transition_pct + "%"}
               </strong>
             </span>
           </div>
@@ -898,7 +900,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
             </CardContent>
           </Card>
 
-          {/* Opções de Pagamento & Financiamento */}
+          {!analysis.partial_budget && (
           <Card className="border-[#E2E8F0] shadow-xs">
             <CardHeader className="pb-3 border-b border-[#F1F5F9]">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -966,7 +968,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
                 </span>
               </div>
             </CardContent>
-          </Card>
+          </Card>)}
         </div>
       )}
 
@@ -1044,7 +1046,11 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
             </CardContent>
           </Card>
 
-          {/* Gráfico 2: Curva de Payback 25 anos (Largura Total) */}
+          {analysis.partial_budget ? (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              Complete os preços em Equipamentos para calcular o retorno e o fluxo de caixa.
+            </p>
+          ) : (<>
           <Card className="border-[#E2E8F0] shadow-xs">
             <CardHeader className="pb-3 border-b border-[#F1F5F9]">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1112,7 +1118,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
                   <path d={discPath} fill="none" stroke="#11182B" strokeWidth="1.8" strokeDasharray="5 4" />
                   <path d={simplePath} fill="none" stroke="#10B981" strokeWidth="2.8" />
 
-                  {analysis.simple_payback_years > 0 && analysis.simple_payback_years < 25 && (
+                  {analysis.simple_payback_years != null && analysis.simple_payback_years > 0 && analysis.simple_payback_years < 25 && (
                     <g>
                       <circle
                         cx={toX(analysis.simple_payback_years)}
@@ -1147,7 +1153,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
             <CardHeader className="pb-3 border-b border-[#F1F5F9]">
               <CardTitle className="text-base">Fluxo de Caixa Projetado — 25 Anos (Lei 14.300)</CardTitle>
               <CardDescription className="text-xs">
-                Escalonamento Fio B ({analysis.fio_b_share_pct}% da tarifa), degradação 0,55%/ano, O&amp;M 0,4%/ano e inflação energética de {formatNumberBR(analysis.energy_inflation_annual_pct, 1)}% a.a.
+                {analysis.zero_export ? "Grid Zero sem injeção ou créditos" : "Escalonamento Fio B (" + analysis.fio_b_share_pct + "% da tarifa)"}, degradação 0,55%/ano, O&amp;M 0,4%/ano e inflação energética de {formatNumberBR(analysis.energy_inflation_annual_pct, 1)}% a.a.
               </CardDescription>
             </CardHeader>
             <CardContent className="p-4 sm:p-5">
@@ -1218,6 +1224,7 @@ export function CommercialProposalTab({ project }: CommercialProposalTabProps) {
             </CardContent>
           </Card>
 
+          </>)}
           {/* Escopo Técnico da Proposta */}
           <Card className="border-[#E2E8F0] shadow-xs">
             <CardHeader className="pb-3 border-b border-[#F1F5F9]">

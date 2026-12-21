@@ -6,11 +6,12 @@ from math import ceil, floor, sqrt
 from app.schemas.bom import FIELDS
 from app.services.solar_engine import (
     STANDARD_BREAKERS_A,
+    dc_drop_pct,
     corrected_module_voc,
     inverter_phase_current,
 )
 
-BREAKERS = STANDARD_BREAKERS_A + [315, 400, 500, 630]
+BREAKERS = STANDARD_BREAKERS_A
 SECTIONS = FIELDS["ac_section"]["options"]
 # NBR 5410, tabela 36, cobre PVC, três condutores carregados (conservador para dois).
 PVC = {
@@ -42,8 +43,7 @@ def layout(n, spec, units, m, cold, offset, error, warn):
         max_s = min(max_s, 2 if vmax >= 100 else 1)
     count = units * spec["mppt_count"]
     parallel = spec.get("parallel")
-    if parallel:
-        count = min(count, max(1, n // (min_s * parallel)))
+    count = min(count, max(1, n // (min_s * (parallel or 1))))
     # Distribuição equilibrada e busca de divisor para evitar paralelos desiguais.
     plan = []
     left = n
@@ -290,9 +290,9 @@ def cables(s, v, shortest, module, ac, design, three, error, warn):
     required_dc = max(1.25 * module["isc"] * mult, v["fuse_a"] if v["fuse"] != "Sem fusível" else 0)
     for mm in [v["dc_section"]] if v["dc_section"] else [4, 6, 10, 16]:
         dc_iz = (v["dc_iz"] or PVC["B1"][SECTIONS.index(mm)]) * dc_factor
-        resistance = v["dc_r"] / 1000 if v["dc_r"] else 0.01724 * (1 + 0.00393 * 70) / mm
-        dv = resistance * v["dc_distance"] * slack * module["imp"] * mult
-        drop = 100 * dv / (shortest * v["vmpp"])
+        voltage = shortest * v["vmpp"]
+        drop = dc_drop_pct(v["dc_distance"] * slack, module["imp"] * mult, mm, voltage, v["dc_r"])
+        dv = voltage * drop / 100
         if drop <= 3 and dc_iz >= required_dc:
             break
     v.update(

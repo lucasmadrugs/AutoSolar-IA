@@ -15,6 +15,7 @@ class MonthlyConsumptionItem(BaseModel):
 
 
 class QuickSizingRequest(BaseModel):
+    installation_address: str = Field(default="", max_length=500)
     utility_company: UtilityCompany = "CPFL Paulista"
     connection_type: ConnectionType = "Bifásico"
     tariff_brl_kwh: float = Field(default=0.92, gt=0.1, le=5.0)
@@ -34,6 +35,8 @@ class QuickSizingRequest(BaseModel):
 
 
 class QuickSizingResponse(BaseModel):
+    irradiation_detail: str | None = None
+    irradiation_source: str = "Referência da concessionária"
     # Parâmetros de base
     utility_company: str
     connection_type: str
@@ -121,7 +124,7 @@ class QuickSizingResponse(BaseModel):
     estimated_annual_savings_brl: float
     estimated_25y_savings_brl: float
     estimated_capex_brl: float
-    estimated_payback_years: float
+    estimated_payback_years: float | None
     co2_avoided_kg_year: float
 
     # Alertas de engenharia / conformidade
