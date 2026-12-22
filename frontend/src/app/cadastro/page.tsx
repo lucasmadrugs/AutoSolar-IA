@@ -138,14 +138,15 @@ export default function CadastroIntegradorPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="reg-password">Senha (mínimo 6 caracteres) *</Label>
+                <Label htmlFor="reg-password">Senha (mínimo 8 caracteres) *</Label>
                 <Input
                   id="reg-password"
                   type="password"
                   required
-                  minLength={6}
+                  minLength={8}
+                  maxLength={128}
                   autoComplete="new-password"
-                  placeholder="Crie uma senha forte"
+                  placeholder="Crie uma frase ou senha com 8+ caracteres"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />

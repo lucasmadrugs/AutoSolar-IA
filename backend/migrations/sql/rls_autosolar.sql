@@ -44,6 +44,7 @@ BEGIN
     GRANT USAGE ON SEQUENCE public.autosolar_project_code_seq TO autosolar_tenant;
     FOR tbl, col IN SELECT * FROM (VALUES
         ('integradores','id'), ('usuarios','integrador_id'), ('recovery_limits',NULL),
+        ('auth_rate_limits',NULL), ('auth_security_events',NULL),
         ('clientes','integrador_id'), ('technical_profiles','integrador_id'),
         ('projects','integrador_id'), ('project_attachments','integrador_id'),
         ('propostas','integrador_id'), ('projeto_acompanhamento','tenant_id'),
@@ -57,8 +58,8 @@ BEGIN
         FOR api_role IN SELECT rolname FROM pg_roles WHERE rolname IN ('anon','authenticated') LOOP
             EXECUTE format('REVOKE ALL ON public.%I FROM %I', tbl, api_role);
         END LOOP;
-        -- Contadores de recuperação são de uso exclusivo do serviço de autenticação.
-        IF tbl = 'recovery_limits' THEN CONTINUE; END IF;
+        -- Contadores e eventos de segurança de autenticação são de uso exclusivo do serviço.
+        IF tbl IN ('recovery_limits', 'auth_rate_limits', 'auth_security_events') THEN CONTINUE; END IF;
         scope := CASE WHEN col IS NULL THEN 'false' ELSE format('%I = %s', col, tenant) END;
         readable := scope;
         writable := scope;

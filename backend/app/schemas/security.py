@@ -16,12 +16,14 @@ class RegisterIntegradorRequest(BaseModel):
     cnpj: str = Field(default="", max_length=24)
     nome_usuario: str = Field(..., min_length=2, max_length=200)
     email: str = Field(..., min_length=5, max_length=200)
-    password: str = Field(..., min_length=6, max_length=128)
+    password: str = Field(..., min_length=8, max_length=128)
+    captcha_token: str | None = Field(default=None, max_length=4096)
 
 
 class LoginRequest(BaseModel):
     email: str = Field(..., min_length=5, max_length=200)
     password: str = Field(..., min_length=1, max_length=128)
+    captcha_token: str | None = Field(default=None, max_length=4096)
 
 
 class AuthUserInfo(BaseModel):

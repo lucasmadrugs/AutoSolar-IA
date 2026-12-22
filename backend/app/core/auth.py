@@ -47,13 +47,7 @@ class CurrentIntegradorContext:
         return permission in self.platform_permissions
 
 
-def extract_client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()[:64]
-    if request.client and request.client.host:
-        return str(request.client.host)[:64]
-    return "127.0.0.1"
+from app.core.client_ip import extract_client_ip  # noqa: F401
 
 
 def hash_password(password: str) -> str:
@@ -61,6 +55,9 @@ def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
     dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), PBKDF2_ITERATIONS)
     return f"pbkdf2_sha256${PBKDF2_ITERATIONS}${salt}${dk.hex()}"
+
+
+_DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(32))
 
 
 def verify_password(password: str, stored_hash: str) -> bool:
@@ -73,6 +70,14 @@ def verify_password(password: str, stored_hash: str) -> bool:
         return hmac.compare_digest(dk.hex(), expected_hex)
     except Exception:
         return False
+
+
+def verify_password_constant_time(password: str, stored_hash: str | None) -> bool:
+    """Executa sempre PBKDF2 com o mesmo custo mesmo quando o e-mail não existe."""
+    if not stored_hash:
+        verify_password(password, _DUMMY_PASSWORD_HASH)
+        return False
+    return verify_password(password, stored_hash)
 
 
 def create_jwt_token(

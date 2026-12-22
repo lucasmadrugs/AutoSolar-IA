@@ -59,6 +59,24 @@ class Settings(BaseSettings):
     openai_api_key: str | None = Field(default=None, repr=False, exclude=True)
     gemini_api_key: str | None = Field(default=None, repr=False, exclude=True)
 
+    # Proxies reversos confiáveis (Render Edge -> Next.js 127.0.0.1 -> FastAPI 127.0.0.1)
+    trusted_proxies: str = "127.0.0.1/32,::1/128"
+    trusted_proxy_hops: int = 0
+
+    # Proteção contra abuso em autenticação (rate limit persistente + backoff + anti-bot opcional)
+    auth_rate_limit_window_seconds: int = 900
+    auth_login_ip_limit: int = 30
+    auth_login_account_max_failures: int = 5
+    auth_login_challenge_threshold: int = 5
+    auth_register_ip_limit: int = 10
+    auth_refresh_ip_limit: int = 60
+    auth_recovery_ip_limit: int = 20
+    auth_recovery_email_limit: int = 3
+    auth_reset_ip_limit: int = 20
+    auth_register_uniform_response: bool = False
+    auth_captcha_provider: Literal["none", "turnstile", "hcaptcha"] = "none"
+    auth_captcha_secret: str = Field(default="", repr=False, exclude=True)
+
     model_config = SettingsConfigDict(
         env_file=str(BACKEND_ROOT / ".env"),
         env_file_encoding="utf-8",
