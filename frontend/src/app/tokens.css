@@ -58,15 +58,15 @@
   --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: ease-in-out;
 
-  /* Raios: escala C2 da landing (chrome flutuante) + escala de prancha/trabalho */
-  --radius-sm: 14px;
-  --radius-md: 20px;
-  --radius-lg: 28px;
-  --radius-xl: 36px;
+  /* Raios: chrome flutuante / landing (sem colidir com rounded-sm/md/lg/xl C1 do Tailwind v4) + escala de prancha */
+  --radius-chrome-sm: 14px;
+  --radius-chrome-md: 20px;
+  --radius-chrome-lg: 28px;
+  --radius-chrome-xl: 36px;
   --radius-pill: 999px;
   --radius-stamp: 6px;
   --radius-control: 10px;
-  --radius-sheet: 14px;
+  --radius-sheet: 12px;
 
   /* Vidro — exclusivo para chrome flutuante (header, menu mobile, dialog, toast) */
   --glass-bg: linear-gradient(135deg, rgb(255 255 255 / 0.84), rgb(255 253 249 / 0.68));

@@ -117,7 +117,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               key={item.id}
               role={tone === "danger" ? "alert" : "status"}
               className={cn(
-                "t-toast surface-glass pointer-events-auto flex items-start gap-3 rounded-[var(--radius-sm)] border p-3.5 pl-4",
+                "t-toast surface-glass pointer-events-auto flex items-start gap-3 rounded-[var(--radius-chrome-sm)] border p-3.5 pl-4",
                 borderClass,
                 item.open && "is-open",
               )}

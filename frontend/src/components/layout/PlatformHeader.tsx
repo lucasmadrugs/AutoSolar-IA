@@ -33,7 +33,7 @@ export function PlatformHeader() {
 
   return (
     <div className="sticky top-3 z-20 hidden lg:block px-8 pt-3 pointer-events-none">
-      <header className="surface-glass pointer-events-auto mx-auto flex min-h-12 w-full max-w-[1380px] items-center justify-between gap-4 rounded-[var(--radius-md)] border-[var(--border)]/80 px-5 py-2">
+      <header className="surface-glass pointer-events-auto mx-auto flex min-h-12 w-full max-w-[1380px] items-center justify-between gap-4 rounded-[var(--radius-chrome-md)] border-[var(--border)]/80 px-5 py-2">
         <nav aria-label="Localização atual" className="flex min-w-0 items-center gap-1.5 text-sm">
           {isProjectDetail ? (
             <>

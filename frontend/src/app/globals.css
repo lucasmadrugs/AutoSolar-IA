@@ -178,7 +178,7 @@ textarea {
     margin: auto;
     padding: 0;
     color: var(--ink);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-chrome-lg);
     overflow: hidden;
     overscroll-behavior: contain;
     opacity: 0;

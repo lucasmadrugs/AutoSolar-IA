@@ -184,7 +184,7 @@ export function AppSidebar() {
                 className={cn(
                   "app-focus-dark flex min-h-11 items-center justify-between rounded-[var(--radius-control)] px-3.5 py-2.5 text-sm font-semibold transition-[color,background-color] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)]",
                   active
-                    ? "bg-[linear-gradient(180deg,var(--amber-400),var(--amber-500))] text-[var(--ink)] shadow-[inset_0_1px_0_rgb(255_255_255/0.5)]"
+                    ? "bg-[var(--amber-500)] text-[var(--ink)]"
                     : isWizard
                       ? "text-[#fde68a] hover:bg-[var(--navy-800)] hover:text-[var(--amber-400)]"
                       : "text-white/80 hover:bg-[var(--navy-800)] hover:text-[var(--surface)]",
@@ -235,7 +235,7 @@ export function AppSidebar() {
                 className={cn(
                   "app-focus-dark flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold transition-[color,background-color] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)]",
                   active
-                    ? "bg-[linear-gradient(180deg,var(--amber-400),var(--amber-500))] text-[var(--ink)]"
+                    ? "bg-[var(--amber-500)] text-[var(--ink)]"
                     : "text-white/70 hover:bg-[var(--navy-800)] hover:text-[var(--surface)]",
                 )}
               >
