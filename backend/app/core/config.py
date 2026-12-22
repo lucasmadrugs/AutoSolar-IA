@@ -14,6 +14,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 class Settings(BaseSettings):
     """Configurações centralizadas da API AutoSolar IA (Multi-Tenant + LGPD + Nuvem)."""
 
+    app_env: Literal["development", "test", "staging", "production"] = "development"
     app_name: str = "AutoSolar IA Engine API"
     app_version: str = "2.0.0-multitenant-lgpd"
     api_v1_prefix: str = "/api/v1"

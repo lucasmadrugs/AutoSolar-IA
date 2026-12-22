@@ -5,11 +5,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from starlette.types import ASGIApp
 
 from app.api.v1 import crm, diagram_editor, normas_biblioteca, security_lgpd
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import SessionLocal, init_db
+from app.core.security_headers import SecurityHeaders, receive_csp_report
 from app.services.equipment_library import ensure_default_equipment_library
 from app.services.normas_seed import ensure_normas_concessionarias_seeded
 
@@ -28,7 +30,17 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(
+production = settings.app_env == "production"
+
+
+class AutoSolarAPI(FastAPI):
+    def build_middleware_stack(self) -> ASGIApp:
+        # A camada externa também cobre os 500 gerados pelo ServerErrorMiddleware.
+        return SecurityHeaders(super().build_middleware_stack(), production=production)
+
+
+app = AutoSolarAPI(
+    openapi_url=None if production else "/openapi.json",
     title=settings.app_name,
     version=settings.app_version,
     description=(
@@ -44,6 +56,10 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+)
+
+app.add_api_route(
+    "/api/csp-report", receive_csp_report, methods=["POST"], include_in_schema=False
 )
 
 # Catálogo público de datasheets/INMETRO de referência (documentos de clientes ficam em storage 100% privado!)
