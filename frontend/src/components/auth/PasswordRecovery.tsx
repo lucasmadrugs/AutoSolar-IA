@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { KeyRound, Mail } from "lucide-react";
+import { CheckCircle2, KeyRound, Mail } from "lucide-react";
 
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
 import { Button } from "@/components/ui/button";
@@ -58,26 +58,38 @@ export function PasswordRecovery({ reset }: { reset: boolean }) {
     }
   }
 
-  const Icon = reset ? KeyRound : Mail;
+  const Icon = message ? CheckCircle2 : reset ? KeyRound : Mail;
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-x-clip bg-[var(--surface-subtle)] px-4 py-12 [background-image:linear-gradient(var(--border)_1px,transparent_1px),linear-gradient(90deg,var(--border)_1px,transparent_1px)] [background-size:32px_32px]">
-      <div className="relative z-10 w-full max-w-md space-y-6">
-        <div className="flex justify-center">
+    <main className="flex min-h-screen items-center justify-center bg-[var(--surface-subtle)] bg-[radial-gradient(ellipse_at_top,rgb(245_161_20_/_0.14)_0%,rgb(255_253_249_/_0)_58%),linear-gradient(180deg,var(--surface)_0%,var(--surface-subtle)_100%)] px-4 py-10">
+      <div className="w-full max-w-md space-y-6">
+        <div className="space-y-2.5 text-center">
           <Link
             href="/"
             aria-label="AutoSolar IA — voltar à página inicial"
             className="app-focus inline-flex min-h-11 items-center rounded-[var(--radius-stamp)] px-2"
           >
-            <AutoSolarLogo variant="light" className="h-9 w-auto" />
+            <AutoSolarLogo variant="light" className="h-9 sm:h-10 w-auto" />
           </Link>
+          <p className="text-xs sm:text-sm font-medium text-[var(--ink-muted)]">
+            Recuperação de acesso da integradora
+          </p>
         </div>
 
-        <Card marks>
-          <CardHeader className="relative z-10">
-            {!message && (
-              <Icon className="mb-2 h-5 w-5 text-[var(--amber-700)]" aria-hidden="true" />
-            )}
-            <h1 className="font-sans text-xl font-bold leading-snug tracking-[-0.025em] text-[var(--ink)]">
+        <Card className="overflow-hidden shadow-[0_8px_30px_rgb(17_24_43_/_0.06)]">
+          <div className="flex h-1 w-full" aria-hidden="true">
+            <div className="w-3/4 bg-[var(--navy-950)]" />
+            <div className="w-1/4 bg-[var(--amber-500)]" />
+          </div>
+          <CardHeader>
+            <h1 className="flex items-center gap-2 font-sans text-xl font-bold leading-snug tracking-[-0.025em] text-[var(--ink)]">
+              <Icon
+                className={
+                  message
+                    ? "h-5 w-5 shrink-0 text-[var(--success)]"
+                    : "h-5 w-5 shrink-0 text-[var(--amber-600)]"
+                }
+                aria-hidden="true"
+              />
               {message
                 ? reset
                   ? "Senha atualizada"
