@@ -92,6 +92,7 @@
     "fluxo": "rede_para_geracao",
     "orientacao": "vertical",
     "variantes": [
+      "Monofásico",
       "Bifásico",
       "Trifásico"
     ],

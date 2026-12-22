@@ -260,6 +260,22 @@ def anonymize_cliente_lgpd(
             sizing["bom"]["config"].get("values", {}).pop("latitude", None)
             proj.sizing_details = sizing
         proj.art_config = {k:v for k,v in (proj.art_config or {}).items() if k not in ("latitude", "longitude")}
+        gf = hom_cfg.get("guided_flow")
+        if isinstance(gf, dict):
+            gf_copy = dict(gf)
+            uploads = gf_copy.get("uploads")
+            if isinstance(uploads, dict):
+                for item in uploads.values():
+                    if isinstance(item, dict):
+                        ref = item.get("storage_key") or item.get("file_url")
+                        if ref:
+                            remove_file(str(ref))
+                            deleted_files += 1
+            gf_copy["uploads"] = {}
+            gf_copy["module_fields"] = {}
+            gf_copy["archived_module_deltas"] = []
+            gf_copy.pop("utility_switch_notice", None)
+            hom_cfg["guided_flow"] = gf_copy
         proj.homologation_config = hom_cfg
 
         # 3. Substitui campos pessoais no projeto preservando parâmetros técnicos (kWp, concessionária, data)

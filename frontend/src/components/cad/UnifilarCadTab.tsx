@@ -47,9 +47,15 @@ import { cn } from "@/lib/utils";
 
 interface UnifilarCadTabProps {
   project: Project;
+  guidedMode?: boolean;
+  onArtifactGenerated?: () => void;
 }
 
-export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
+export function UnifilarCadTab({
+  project,
+  guidedMode = false,
+  onArtifactGenerated,
+}: UnifilarCadTabProps) {
   const [mode, setMode] = useState<UnifilarMode>("complete");
   const [sheetFormat, setSheetFormat] = useState<SheetFormat>();
   const [orientation, setOrientation] = useState<"paisagem" | "retrato">("paisagem");
@@ -160,6 +166,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
     setFeedback(null);
     try {
       const res = await downloadUnifilarDxf(project.id, project.code, options);
+      onArtifactGenerated?.();
       setFeedback({
         type: "success",
         text: `Arquivo CAD nativo gerado e baixado (${res.filename} · ${(res.size / 1024).toFixed(1)} KB) — compatível com AutoCAD, ZWCAD e LibreCAD.`,
@@ -179,6 +186,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
     setFeedback(null);
     try {
       const res = await downloadUnifilarSvg(project.id, project.code, options);
+      onArtifactGenerated?.();
       setFeedback({
         type: "success",
         text: `Renderização vetorial baixada (${res.filename} · ${(res.size / 1024).toFixed(1)} KB).`,
@@ -239,7 +247,7 @@ export function UnifilarCadTab({ project }: UnifilarCadTabProps) {
                     </Badge>
                   )}
                 </div>
-                {preview && (preview.bloqueios_exportacao.length > 0 || preview.status_desenho !== "validação pendente") && (
+                {!guidedMode && preview && (preview.bloqueios_exportacao.length > 0 || preview.status_desenho !== "validação pendente") && (
                   <div className="my-2 space-y-1 text-xs leading-5">
                     <p className="font-semibold text-amber-800">{preview.status_desenho}</p>
                     {preview.bloqueios_exportacao.map(reason => <p className="text-red-800" key={reason}>{reason}</p>)}
