@@ -42,6 +42,7 @@ from app.services.concessionarias_rules import (
 from app.services.financial_engine import monthly_financials, project_price_brl
 from app.services.geo_index import context, municipality
 from app.services.location import KEY, Point, Preview, invalidate, preview, read_site, save_site
+from app.services.guided_flow_service import handle_utility_switch
 from app.services.kit_service import get_owned_kit, kit_configuration, preview_revision
 from app.services.solar_engine import calculate_quick_sizing
 from app.services.storage_service import (
@@ -513,6 +514,7 @@ def update_project(
             if payload.location else payload.installation_address,
         )
 
+    old_utility = project.utility_company or ""
     if payload.utility_company is not None:
         utility = validated_utility(payload.utility_company)
         if utility != project.utility_company and (project.homologation_config or {}).get("official_forms"):
@@ -681,6 +683,8 @@ def update_project(
     if (recalculate or payload.tariff_brl_kwh is not None or payload.irradiation
             or payload.location or previous_address != project.installation_address):
         refresh_energy(project)
+    if payload.utility_company is not None and old_utility != (project.utility_company or ""):
+        handle_utility_switch(project, old_utility, project.utility_company or "")
 
     db.flush()
     response = _serialize_project(project)
@@ -713,6 +717,13 @@ def delete_project(
     for photo_field in ("entrance_photo_url", "breaker_photo_url"):
         if hom_cfg.get(photo_field):
             delete_private_file(str(hom_cfg[photo_field]))
+    gf = hom_cfg.get("guided_flow")
+    if isinstance(gf, dict) and isinstance(gf.get("uploads"), dict):
+        for item in gf["uploads"].values():
+            if isinstance(item, dict):
+                ref = item.get("storage_key") or item.get("file_url")
+                if ref:
+                    delete_private_file(str(ref))
 
     db.delete(project)
     db.commit()

@@ -1267,7 +1267,7 @@ def generate_unifilar_bundle(
                       indirect_metering=config.get("indirect_metering") or v["entrance"] == "Medição indireta TC/TP",
                       coupling_transformer=config.get("coupling_transformer") or "Transformador" in v["entrance"])
     tri_errors = (module.trifilar_errors(project, strings, visible_disconnect, config.get("ac_spd_side"))
-                  if module and req.mode == "multifilar" else [])
+                  if module and hasattr(module, "trifilar_errors") and req.mode == "multifilar" else [])
     studied_grid = (layout.spec or {}).get("topologia", {}).get("rede_fn_ff")
     if layout.render and (
         tri_errors or not _supports_bt_sheet(project, req, strings, config)
@@ -1284,7 +1284,7 @@ def generate_unifilar_bundle(
             (project.connection_type == "Monofásico" and max(project.system_power_kwp, project.inverter_power_kw) <= 5)
             or (project.connection_type == "Trifásico" and min(project.system_power_kwp, project.inverter_power_kw) > 10)
         ))
-        or (not module and visible_disconnect != bool(layout.spec["topologia"]["seccionadora_visivel"]))
+        or (not getattr(module, "HANDLES_OWN_DISCONNECT_LAYOUT", False) and visible_disconnect != bool(layout.spec["topologia"]["seccionadora_visivel"]))
         or (module and module.scope_errors(project, module.BY_SLUG[slug], config)
             and (project.status != "modelo" or (slug == "energisa-sul-sudeste" and project.connection_type == "Monofásico")))
         or utility_key == "Equatorial"
@@ -1301,7 +1301,7 @@ def generate_unifilar_bundle(
         ))
     ):
         layout = Layout(slug, "base_universal_pendente", layout.spec)
-    if module and not layout.render:
+    if module and getattr(module, "STRICT_STUDY_BLOCKING", False) and not layout.render:
         pending = module.ID + " · base universal, sem desenho validado para esta combinação."
         universal = get_concessionaria_rule("UNIVERSAL_ABNT")
         rule = replace(universal, mandatory_notes=(pending,))

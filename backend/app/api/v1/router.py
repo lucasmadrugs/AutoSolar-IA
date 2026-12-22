@@ -9,6 +9,7 @@ from app.api.v1 import (
     cad,
     concessionarias,
     extraction,
+    guided_flow,
     homologation,
     kits,
     profile,
@@ -30,5 +31,6 @@ api_router.include_router(proposals.router)
 api_router.include_router(art.router)
 api_router.include_router(cad.router)
 api_router.include_router(homologation.router)
+api_router.include_router(guided_flow.router)
 api_router.include_router(kits.router)
 api_router.include_router(bom.router)

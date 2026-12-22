@@ -50,9 +50,11 @@ import { cn } from "@/lib/utils";
 
 interface ArtGeneratorTabProps {
   project: Project;
+  guidedMode?: boolean;
+  onDataChanged?: () => void;
 }
 
-export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
+export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: ArtGeneratorTabProps) {
   const [draft, setDraft] = useState<ArtDraft | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -191,6 +193,7 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
     try {
       const saved = await saveProjectArtConfig(project.id, buildPayload(true));
       setDraft(saved);
+      onDataChanged?.();
       setFeedback({
         type: "success",
         text: `Configuração de ${saved.document_type} (${saved.council_name}) salva no projeto com sucesso!`,
@@ -212,6 +215,7 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
       const payload = buildPayload(true);
       const saved = await saveProjectArtConfig(project.id, payload);
       setDraft(saved);
+      onDataChanged?.();
       const res = await downloadProjectArtPdf(project.id, project.code, payload);
       setFeedback({
         type: "success",
@@ -272,8 +276,8 @@ export function ArtGeneratorTab({ project }: ArtGeneratorTabProps) {
 
   return (
     <div className="space-y-5">
-      {/* Alerta se Perfil Técnico estiver incompleto */}
-      {!draft.responsible.profile_complete && (
+      {/* Alerta se Perfil Técnico estiver incompleto (suprimido no modo guiado — pendências só aparecem na Revisão final) */}
+      {!guidedMode && !draft.responsible.profile_complete && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3.5">
           <div className="flex items-start gap-2.5 text-xs sm:text-sm text-[#92400E]">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#D97706]" />

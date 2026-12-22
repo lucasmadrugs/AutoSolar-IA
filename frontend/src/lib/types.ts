@@ -1472,3 +1472,304 @@ export type LocationPreview = {
   warnings: string[];
 };
 export type MapContext = { rings: [number,number][][][]; labels: [number,number,string][] };
+// ==================== FLUXO GUIADO UNIVERSAL & MANIFESTO DECLARATIVO ====================
+
+export type EtapaFluxoId =
+  | "visao_geral"
+  | "cliente_uc"
+  | "equipamentos"
+  | "rt_art"
+  | "documentos_concessionaria"
+  | "diagramas"
+  | "revisao_final"
+  | "dossie"
+  | "proposta";
+
+export type EtapaDestinoId =
+  | "cliente_uc"
+  | "equipamentos"
+  | "rt_art"
+  | "documentos_concessionaria"
+  | "diagramas"
+  | "revisao_final";
+
+export type EstadoEtapa =
+  | "bloqueada"
+  | "disponivel"
+  | "em_andamento"
+  | "concluida"
+  | "incompleta"
+  | "desatualizada";
+
+export type EstadoProntidao =
+  | "bloqueado_erro_grave"
+  | "fora_do_escopo"
+  | "pendente_revisao"
+  | "estudo_com_pendencias"
+  | "apto_para_protocolo";
+
+export type SeveridadePendencia = "erro_grave" | "pendencia";
+
+export type GuidedUploadKind =
+  | "procuracao_assinada"
+  | "art_assinada"
+  | "identificacao_titular"
+  | "vista_frontal_padrao"
+  | "planta_situacao";
+
+export interface NormaCitada {
+  codigo: string;
+  titulo: string;
+  revisao: string;
+  vigencia: string;
+  vigencia_confirmada: boolean;
+  evidencia: string;
+  divergencia: string | null;
+}
+
+export interface IdentidadeModulo {
+  id: string;
+  grupo: string;
+  distribuidoras: Record<string, string>;
+  normas: NormaCitada[];
+  fontes: string[];
+  status_modulo: "referencia" | "ativo_sp" | "estacionado" | "generico";
+  promessa_honesta: string;
+  divergencias_registradas: Record<string, string>;
+}
+
+export interface ForaDeEscopoItem {
+  codigo: string;
+  descricao: string;
+  acao_bloqueio: "bloquear_exportacao" | "marcar_fora_do_escopo";
+  norma_ref: string;
+}
+
+export interface EscopoModulo {
+  resumo_suportado: string;
+  ligacoes_suportadas: string[];
+  tensoes_suportadas: Record<string, string[]>;
+  potencia_min_kw: number;
+  potencia_max_kw: number;
+  topologias_suportadas: string[];
+  fora_de_escopo: ForaDeEscopoItem[];
+}
+
+export interface TemplateOficialRef {
+  arquivo: string;
+  versao: string;
+  hash_sha256: string;
+  origem: string;
+}
+
+export interface DocumentoManifesto {
+  id: string;
+  nome_oficial: string;
+  anexo_correspondente: string;
+  aplicabilidade: string;
+  status_template: "oficial_preenchido" | "generico_estudo" | "portal_externo" | "ausente";
+  template_oficial: TemplateOficialRef | null;
+  declaracao_ausencia: string | null;
+  adapter_gerador: string | null;
+  nome_arquivo_saida: string;
+  preservar_nome_oficial: boolean;
+  assinatura_exigida: string;
+  substitui: string[];
+  nao_substitui: string[];
+  norma_ref: string;
+}
+
+export interface PlacaAdvertenciaSpec {
+  dimensoes_mm: string;
+  texto: string;
+  material: string;
+  quantidade_minima: number;
+  fixacao: string;
+  proibicoes: string[];
+  exige_endereco: boolean;
+  norma_ref: string;
+  confirmada: boolean;
+}
+
+export interface RequisitosDiagramas {
+  tipos_exigidos: string[];
+  tipos_condicionais: Record<string, string>;
+  formato_folha_padrao: "A1" | "A2" | "A3" | "A4";
+  versao_dxf: "AC1024" | "AC1021";
+  regra_cor: "padrao_cad" | "somente_preto";
+  dsv_obrigatorio_bt_com_inversor: boolean;
+  dsv_regra: string;
+  placa_advertencia: PlacaAdvertenciaSpec;
+  renderer_adapter: string | null;
+  regras_graficas: string[];
+}
+
+export interface ProtocoloModulo {
+  canal_portal: string;
+  portal_url: string | null;
+  ordem_upload: string[];
+  nomes_esperados: string[];
+  passos_externos_integrador: string[];
+  prazos_criticos: string[];
+  procuracao_regra: string;
+  procuracao_exige_cartorio_ou_icp: string;
+}
+
+export interface ManifestoModulo {
+  identidade: IdentidadeModulo;
+  escopo: EscopoModulo;
+  documentos: DocumentoManifesto[];
+  diagramas: RequisitosDiagramas;
+  protocolo: ProtocoloModulo;
+}
+
+export interface EtapaResumo {
+  id: EtapaFluxoId;
+  numero: number | null;
+  titulo: string;
+  descricao_curta: string;
+  estado: EstadoEtapa;
+  desbloqueada: boolean;
+  visitada: boolean;
+  opcional: boolean;
+}
+
+export interface CampoResolvido {
+  id: string;
+  canonico: boolean;
+  rotulo: string;
+  tipo: string;
+  origem: string;
+  editavel: boolean;
+  valor: unknown;
+  preenchido: boolean;
+  obrigatorio: boolean;
+  opcoes: Array<{ valor: string; rotulo: string }>;
+  validacao_formato: string | null;
+  norma_ref: string;
+  etapa_origem: EtapaDestinoId;
+  dica: string | null;
+}
+
+export interface DocumentoAvaliado {
+  documento: DocumentoManifesto;
+  aplicavel: boolean;
+  motivo_nao_aplicavel: string | null;
+  desatualizado: boolean;
+  pode_gerar_previa: boolean;
+}
+
+export interface UploadStatusItem {
+  doc_kind: string;
+  rotulo: string;
+  enviado: boolean;
+  original_filename: string | null;
+  file_url: string | null;
+  uploaded_at: string | null;
+}
+
+export interface SubetapaAvaliada {
+  id: string;
+  ordem: number;
+  codigo: string;
+  titulo: string;
+  descricao: string;
+  quando_se_aplica: string;
+  aplicavel: boolean;
+  motivo_nao_aplicavel: string | null;
+  campos: CampoResolvido[];
+  documentos: DocumentoAvaliado[];
+  uploads: UploadStatusItem[];
+  observacoes_norma: string[];
+}
+
+export interface PendenciaItem {
+  codigo: string;
+  titulo: string;
+  o_que_falta: string;
+  por_que_exigido: string;
+  norma_ref: string;
+  severidade: SeveridadePendencia;
+  etapa_destino: EtapaDestinoId;
+  subetapa_destino: string | null;
+  campo_destino: string | null;
+  grupo_etapa: string;
+}
+
+export interface RevisaoFinalPayload {
+  estado_prontidao: EstadoProntidao;
+  rotulo_prontidao: string;
+  apto_para_protocolo: boolean;
+  fora_do_escopo: boolean;
+  bloqueado_exportacao_estudo: boolean;
+  bloqueado_exportacao_pronto: boolean;
+  bloqueios_exportacao: string[];
+  total_erros_graves: number;
+  total_pendencias: number;
+  pendencias: PendenciaItem[];
+  artefatos_desatualizados: string[];
+  revisao_concluida: boolean;
+}
+
+export interface AvisoTrocaConcessionaria {
+  anterior: string;
+  atual: string;
+  campos_descartados: string[];
+  mensagem: string;
+  ocorrido_em: string;
+}
+
+export interface InvalidationStatus {
+  base_fingerprint: string;
+  generated_fingerprints: Record<string, string>;
+  desatualizados: string[];
+}
+
+export interface CoordenadasSirgasPayload {
+  datum: string;
+  confirmada: boolean;
+  source: string;
+  latitude_str: string;
+  longitude_str: string;
+  decimal: { latitude: number; longitude: number } | null;
+  gms: { latitude: string; longitude: string } | null;
+  utm: { datum: string; fuso: number; hemisferio: string; easting: number; northing: number } | null;
+  erro: string | null;
+}
+
+export interface GuidedFlowResponse {
+  project_id: string;
+  project_code: string;
+  utility_company: string;
+  revisao_distribuidora_pendente: boolean;
+  etapa_atual: EtapaFluxoId;
+  subetapa_atual: string | null;
+  maior_etapa_desbloqueada: number;
+  etapas: EtapaResumo[];
+  manifesto: ManifestoModulo;
+  subetapas_avaliadas: SubetapaAvaliada[];
+  coordenadas_sirgas: CoordenadasSirgasPayload;
+  applicant_is_holder: boolean;
+  credit_change_requested: boolean;
+  module_fields: Record<string, unknown>;
+  uploads: Record<string, UploadStatusItem>;
+  invalidation: InvalidationStatus;
+  aviso_troca_concessionaria: AvisoTrocaConcessionaria | null;
+  revisao_final: RevisaoFinalPayload;
+}
+
+export interface GuidedFlowStateUpdate {
+  etapa_atual?: EtapaFluxoId;
+  subetapa_atual?: string;
+  avancar?: boolean;
+  marcar_revisao_concluida?: boolean;
+  applicant_is_holder?: boolean;
+  credit_change_requested?: boolean;
+  module_fields?: Record<string, unknown>;
+  latitude?: string;
+  longitude?: string;
+  coordenada_confirmada?: boolean;
+  dispensar_aviso_troca?: boolean;
+}
+
+

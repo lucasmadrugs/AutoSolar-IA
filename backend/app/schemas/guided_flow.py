@@ -1,0 +1,182 @@
+"""Schemas do Motor Transversal de Fluxo Guiado Universal."""
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from app.services.utility_modules.manifest import (
+    DocumentoManifesto,
+    EtapaDestinoId,
+    EtapaFluxoId,
+    ManifestoModulo,
+    SeveridadePendencia,
+)
+
+EstadoEtapa = Literal["bloqueada", "disponivel", "em_andamento", "concluida", "incompleta", "desatualizada"]
+EstadoProntidao = Literal[
+    "bloqueado_erro_grave",
+    "fora_do_escopo",
+    "pendente_revisao",
+    "estudo_com_pendencias",
+    "apto_para_protocolo",
+]
+
+
+class EtapaResumo(BaseModel):
+    """Estado neutro da etapa no stepper (nunca enumera pendências/faltas nas etapas 1–5)."""
+
+    id: EtapaFluxoId
+    numero: int | None = None
+    titulo: str
+    descricao_curta: str
+    estado: EstadoEtapa
+    desbloqueada: bool
+    visitada: bool
+    opcional: bool = False
+
+
+class CampoResolvido(BaseModel):
+    id: str
+    canonico: bool
+    rotulo: str
+    tipo: str
+    origem: str
+    editavel: bool
+    valor: Any = None
+    preenchido: bool = False
+    obrigatorio: bool = False
+    opcoes: list[dict[str, str]] = Field(default_factory=list)
+    validacao_formato: str | None = None
+    norma_ref: str
+    etapa_origem: EtapaDestinoId
+    dica: str | None = None
+
+
+class DocumentoAvaliado(BaseModel):
+    documento: DocumentoManifesto
+    aplicavel: bool
+    motivo_nao_aplicavel: str | None = None
+    desatualizado: bool = False
+    pode_gerar_previa: bool = False
+
+
+class UploadStatusItem(BaseModel):
+    doc_kind: str
+    rotulo: str
+    enviado: bool
+    original_filename: str | None = None
+    file_url: str | None = None
+    uploaded_at: str | None = None
+
+
+class SubetapaAvaliada(BaseModel):
+    id: str
+    ordem: int
+    codigo: str
+    titulo: str
+    descricao: str
+    quando_se_aplica: str
+    aplicavel: bool
+    motivo_nao_aplicavel: str | None = None
+    campos: list[CampoResolvido] = Field(default_factory=list)
+    documentos: list[DocumentoAvaliado] = Field(default_factory=list)
+    uploads: list[UploadStatusItem] = Field(default_factory=list)
+    observacoes_norma: list[str] = Field(default_factory=list)
+
+
+class PendenciaItem(BaseModel):
+    """Item listado exclusivamente na Revisão final (Etapa 6) e na barreira de exportação."""
+
+    codigo: str
+    titulo: str
+    o_que_falta: str
+    por_que_exigido: str
+    norma_ref: str
+    severidade: SeveridadePendencia
+    etapa_destino: EtapaDestinoId
+    subetapa_destino: str | None = None
+    campo_destino: str | None = None
+    grupo_etapa: str
+
+
+class RevisaoFinalPayload(BaseModel):
+    estado_prontidao: EstadoProntidao
+    rotulo_prontidao: str
+    apto_para_protocolo: bool
+    fora_do_escopo: bool
+    bloqueado_exportacao_estudo: bool
+    bloqueado_exportacao_pronto: bool
+    bloqueios_exportacao: list[str] = Field(default_factory=list)
+    total_erros_graves: int = 0
+    total_pendencias: int = 0
+    pendencias: list[PendenciaItem] = Field(default_factory=list)
+    artefatos_desatualizados: list[str] = Field(default_factory=list)
+    revisao_concluida: bool = False
+
+
+class AvisoTrocaConcessionaria(BaseModel):
+    anterior: str
+    atual: str
+    campos_descartados: list[str] = Field(default_factory=list)
+    mensagem: str
+    ocorrido_em: str
+
+
+class InvalidationStatus(BaseModel):
+    base_fingerprint: str
+    generated_fingerprints: dict[str, str] = Field(default_factory=dict)
+    desatualizados: list[str] = Field(default_factory=list)
+
+
+class CoordenadasSirgasPayload(BaseModel):
+    datum: str = "SIRGAS 2000"
+    confirmada: bool = False
+    source: str = "manual"
+    latitude_str: str = ""
+    longitude_str: str = ""
+    decimal: dict[str, float] | None = None
+    gms: dict[str, str] | None = None
+    utm: dict[str, Any] | None = None
+    erro: str | None = None
+
+
+class GuidedFlowResponse(BaseModel):
+    project_id: str
+    project_code: str
+    utility_company: str
+    revisao_distribuidora_pendente: bool = False
+    etapa_atual: EtapaFluxoId
+    subetapa_atual: str | None = None
+    maior_etapa_desbloqueada: int
+    etapas: list[EtapaResumo]
+    manifesto: ManifestoModulo
+    subetapas_avaliadas: list[SubetapaAvaliada]
+    coordenadas_sirgas: CoordenadasSirgasPayload
+    applicant_is_holder: bool = True
+    credit_change_requested: bool = False
+    module_fields: dict[str, Any] = Field(default_factory=dict)
+    uploads: dict[str, UploadStatusItem] = Field(default_factory=dict)
+    invalidation: InvalidationStatus
+    aviso_troca_concessionaria: AvisoTrocaConcessionaria | None = None
+    revisao_final: RevisaoFinalPayload
+
+
+class GuidedFlowStateUpdate(BaseModel):
+    etapa_atual: EtapaFluxoId | None = None
+    subetapa_atual: str | None = None
+    avancar: bool = False
+    marcar_revisao_concluida: bool | None = None
+    applicant_is_holder: bool | None = None
+    credit_change_requested: bool | None = None
+    module_fields: dict[str, Any] | None = None
+    latitude: str | None = None
+    longitude: str | None = None
+    coordenada_confirmada: bool | None = None
+    dispensar_aviso_troca: bool = False
+
+
+class CoordinatesConvertRequest(BaseModel):
+    latitude: str
+    longitude: str
+    confirmada: bool = False

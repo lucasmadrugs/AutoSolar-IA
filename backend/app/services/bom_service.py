@@ -353,7 +353,7 @@ def simulate(db, project, config, *, legacy=False):
     )
     rules = utility_rules(db, project) if v["link"] else {}
     module = module_for(project.utility_company)
-    if module:
+    if module and getattr(module, "DSV", None):
         warn("disconnect_review", module.DSV)
     v["utility_note"] = rules.get("obs_padrao_entrada", "")
     geometry(project, s, v, warn)

@@ -286,12 +286,13 @@ def evaluate_homologation_dossier(
         ac_formula_text=ac_formula,
         dps_specification=dps_spec,
         grounding_specification=protection(v)[2] if bom else (
-            "Confirmar aterramento da UC, BEP, condutores e eletrodos conforme levantamento e NDU 001."
-            if module else
-            "Conferir neutro na caixa de medição e haste da entrada (NT.00001, pp. 24–25). "
-            "Dimensionar separadamente a malha de geração e o BEP (Anexo III, §8.5)."
-            if slug in EQUATORIAL_BT else
-            "Malha de Aterramento Equipotencializada (BEP) — Cabo Cobre 10 mm² + Haste 5/8\" × 2,4 m (R <= 10 Ω)"
+            getattr(module, "GROUNDING_SPEC", None)
+            or (
+                "Conferir neutro na caixa de medição e haste da entrada (NT.00001, pp. 24–25). "
+                "Dimensionar separadamente a malha de geração e o BEP (Anexo III, §8.5)."
+                if slug in EQUATORIAL_BT
+                else "Malha de Aterramento Equipotencializada (BEP) — Cabo Cobre 10 mm² + Haste 5/8\" × 2,4 m (R <= 10 Ω)"
+            )
         ),
         hsp_annual_avg=proposal.hsp_annual_avg,
         detected_location=proposal.detected_location,
@@ -466,9 +467,23 @@ def evaluate_homologation_dossier(
 
     # 6. Rateio de Créditos (quando Autoconsumo Remoto ativo)
     alloc_sum = round(sum(item.percentage for item in cfg.credit_allocations), 2)
+    allows_residual = bool(module and getattr(module, "ALLOWS_RESIDUAL_BENEFICIARY_SUM", False))
     # Formulários oficiais validam percentuais e titularidade no módulo específico.
     if cfg.remote_self_consumption and not cfg.official_forms:
-        if abs(alloc_sum - 100.0) < 0.05 and len(cfg.credit_allocations) > 0:
+        if allows_residual and 0.0 < alloc_sum <= 100.05 and len(cfg.credit_allocations) > 0:
+            residuo = max(0.0, round(100.0 - alloc_sum, 2))
+            checklist.append(
+                ComplianceCheckItem(
+                    code="CREDIT_ALLOCATION",
+                    title="Lista de Rateio de Créditos (Autoconsumo Remoto)",
+                    status="ok",
+                    detail=(
+                        f"{len(cfg.credit_allocations)} UC(s) beneficiária(s) somando {_fmt_num(alloc_sum, 1)}% "
+                        f"(resíduo de {_fmt_num(residuo, 1)}% mantido na UC geradora)."
+                    ),
+                )
+            )
+        elif abs(alloc_sum - 100.0) < 0.05 and len(cfg.credit_allocations) > 0:
             checklist.append(
                 ComplianceCheckItem(
                     code="CREDIT_ALLOCATION",
@@ -478,13 +493,14 @@ def evaluate_homologation_dossier(
                 )
             )
         else:
+            expected_msg = "até 100,0% (com resíduo na geradora)" if allows_residual else "exatamente 100,0%"
             checklist.append(
                 ComplianceCheckItem(
                     code="CREDIT_ALLOCATION",
-                    title="Soma do Rateio de Créditos Divergente de 100%",
+                    title="Soma do Rateio de Créditos Inválida" if allows_residual else "Soma do Rateio de Créditos Divergente de 100%",
                     status="error",
-                    detail=f"Soma atual das UCs beneficiárias: {_fmt_num(alloc_sum, 1)}% (exigido exatamente 100,0%).",
-                    recommendation="Ajuste os percentuais de rateio na tabela de Autoconsumo Remoto até fechar 100%.",
+                    detail=f"Soma atual das UCs beneficiárias: {_fmt_num(alloc_sum, 1)}% (exigido {expected_msg}).",
+                    recommendation="Ajuste os percentuais de rateio na tabela de Autoconsumo Remoto.",
                 )
             )
 
@@ -523,9 +539,22 @@ def evaluate_homologation_dossier(
                 power.title = "Confirmar o fator de potência da UC"
                 power.detail = ("Estimativa para FP unitário. Aplicar o fator de potência da instalação "
                                 "antes de confirmar o limite em kW (NT.00020, p. 45).")
-    supported = bool(module and layout.render and _supports_bt_sheet(
-        project, UnifilarRequest(include_string_box=not bom or v["topology"] == "String Box CC externa"),
-        strings, cfg.model_dump()) and not module.scope_errors(project, module.BY_SLUG[slug], cfg.model_dump()))
+    mod_scope_errs = (
+        module.scope_errors(project, module.BY_SLUG[slug], cfg.model_dump())
+        if module and hasattr(module, "scope_errors") and slug in getattr(module, "BY_SLUG", {})
+        else []
+    )
+    supported = bool(
+        module
+        and layout.render
+        and _supports_bt_sheet(
+            project,
+            UnifilarRequest(include_string_box=not bom or v["topology"] == "String Box CC externa"),
+            strings,
+            cfg.model_dump(),
+        )
+        and not mod_scope_errs
+    )
     point = confirmed(project)
     if point and cfg.uc_number.strip() != read_site(project)["uc"]:
         raise HTTPException(422, "Salve a alteração da UC antes de exportar. A localização precisará de nova confirmação.")
@@ -534,11 +563,13 @@ def evaluate_homologation_dossier(
             detail="Estudo · confirme ou revise a localização em Cliente e UC antes do protocolo."))
     protocol = protocol_status(project, module, slug, cfg, layout, entry, supported, art_draft.client_site, checklist)
     if module:
-        if cfg.include_trifilar:
+        if cfg.include_trifilar and hasattr(module, "trifilar_errors"):
             protocol["bloqueios_exportacao"].extend(module.trifilar_errors(
                 project, strings, bool(bom and v.get("disconnect") == "Sim"), cfg.ac_spd_side
             ))
-        module.forms.evaluate(project, cfg, protocol, calculations, strings, mod_doc, inv_doc)
+        forms = getattr(module, "forms", None)
+        if forms is not None:
+            forms.evaluate(project, cfg, protocol, calculations, strings, mod_doc, inv_doc)
     if protocol["bloqueios_exportacao"]:
         checklist.append(ComplianceCheckItem(code="PROTOCOL", title="Exportação bloqueada",
             status="error", detail=" ".join(protocol["bloqueios_exportacao"])))
@@ -639,23 +670,52 @@ def evaluate_homologation_dossier(
                 item.note = "Estudo com pendências de entrada. Conferir checklist antes de protocolar."
 
     if module:
-        applicable_norms.extend(module.NORMS)
-        for item in package_files:
-            key = item.filename[:2]
-            if key == "04":
-                item.filename = documents.ART
-            notes = {"01": "Anexo I · " + documents.GENERIC, "02": "Anexo II · " + documents.GENERIC,
-                     "03": protocol["status_desenho"] + " · " + module.ICP, "04": module.ICP,
-                     "06": module.PROXY, "07": module.PLATE + " " + module.ALERTS["placa"]}
-            if key in notes:
-                item.status, item.note = "warning", notes[key]
+        applicable_norms.extend(getattr(module, "NORMS", ()))
+        if getattr(module, "SHOW_STUDY_BANNER", False):
+            for item in package_files:
+                key = item.filename[:2]
+                if key == "04" and getattr(module, "FORCES_ICP_ART", False):
+                    item.filename = documents.ART
+                notes = {
+                    "01": "Anexo I · " + documents.GENERIC,
+                    "02": "Anexo II · " + documents.GENERIC,
+                    "03": protocol["status_desenho"] + " · " + getattr(module, "ICP", ""),
+                    "04": getattr(module, "ICP", ""),
+                    "06": getattr(module, "PROXY", ""),
+                    "07": getattr(module, "PLATE", "") + " " + getattr(module, "ALERTS", {}).get("placa", ""),
+                }
+                if key in notes and notes[key].strip():
+                    item.status, item.note = "warning", notes[key].strip()
         if cfg.official_forms:
-            package_files = module.forms.package(package_files, cfg)
+            # Anexos oficiais da Energisa substituem os genéricos sem perder
+            # trifilar, planta/vista e demais artefatos acrescentados abaixo.
+            package_files = module.forms.package(package_files, cfg) if hasattr(module, "forms") else package_files
         else:
-            for filename, title, kind in ((documents.SHEET, "Anexo II · Memorial Excel", "XLSX"),
-                                          (documents.COMPENSATION, "Anexo III · Compensação e rateio", "PDF")):
-                package_files.append(DossierPackageFileItem(filename=filename, title=title, file_type=kind,
-                                     status="warning", note=documents.GENERIC))
+            if getattr(module, "INCLUDES_EXCEL_MEMORIAL", False):
+                package_files.append(
+                    DossierPackageFileItem(
+                        filename=documents.SHEET,
+                        title="Anexo II · Memorial Excel",
+                        file_type="XLSX",
+                        status="warning",
+                        note=documents.GENERIC,
+                    )
+                )
+            if getattr(module, "INCLUDES_SEPARATE_COMPENSATION_PDF", False):
+                comp_note = (
+                    documents.GENERIC
+                    if (cfg.remote_self_consumption or cfg.credit_allocations)
+                    else "Não aplicável — autoconsumo local sem UCs beneficiárias (registrado no dossiê)."
+                )
+                package_files.append(
+                    DossierPackageFileItem(
+                        filename=documents.COMPENSATION,
+                        title="Anexo III · Compensação e rateio",
+                        file_type="PDF",
+                        status="warning" if (cfg.remote_self_consumption or cfg.credit_allocations) else "ready",
+                        note=comp_note,
+                    )
+                )
         if cfg.include_trifilar:
             for kind in ("PDF", "DXF"):
                 package_files.append(DossierPackageFileItem(
@@ -845,7 +905,26 @@ def _plaque_data(project: Project) -> tuple[int, int, str, str | None]:
     return w, h, instruction, svg
 
 
-def _warning_plaque_svg_markup(rule: ConcessionariaCadRule, company_name: str, company_phone: str) -> str:
+def _plaque_allows_integrator_brand(utility_company: str | None) -> bool:
+    canonical = get_concessionaria_rule(utility_company, preserve_legacy_key=False)
+    mod = module_for(canonical.utility_key)
+    if mod and getattr(mod, "FORBIDS_INTEGRATOR_BRAND_ON_PLAQUE", False):
+        return False
+    return canonical.utility_key != "Cemig-D"
+
+
+def _warning_plaque_svg_markup(
+    rule: ConcessionariaCadRule,
+    company_name: str,
+    company_phone: str,
+    *,
+    allow_integrator_brand: bool = True,
+) -> str:
+    brand_line = (
+        f'<text x="250" y="330" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="9.2" fill="#1E293B">Integradora: {_esc(company_name[:34])} · {_esc(company_phone)}</text>'
+        if allow_integrator_brand
+        else '<text x="250" y="330" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="8.6" fill="#1E293B">Sem logomarca ou propaganda (norma da distribuidora)</text>'
+    )
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 360" width="500" height="360">
       <rect x="6" y="6" width="488" height="348" rx="14" fill="#FACC15" stroke="#0F172A" stroke-width="10"/>
       <rect x="20" y="20" width="460" height="320" rx="8" fill="none" stroke="#0F172A" stroke-width="3"/>
@@ -861,7 +940,7 @@ def _warning_plaque_svg_markup(rule: ConcessionariaCadRule, company_name: str, c
       <rect x="44" y="248" width="412" height="44" rx="5" fill="#0F172A"/>
       <text x="250" y="277" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF" letter-spacing="1.5">GERAÇÃO PRÓPRIA</text>
       <text x="250" y="313" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="9.2" font-weight="bold" fill="#0F172A">SISTEMA FOTOVOLTAICO CONECTADO À REDE · {_esc(rule.utility_key.upper())} ({_esc(rule.norm_code)})</text>
-      <text x="250" y="330" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="9.2" fill="#1E293B">Integradora: {_esc(company_name[:34])} · {_esc(company_phone)}</text>
+      {brand_line}
     </svg>"""
 
 
@@ -876,7 +955,12 @@ def generate_warning_plaque_pdf(
     company_name = profile.company_name if profile and profile.company_name else "AutoSolar IA Engenharia"
     company_phone = profile.phone if profile and profile.phone else ""
     plate_w, plate_h, instructions, svg = _plaque_data(project)
-    plaque_svg = svg or _warning_plaque_svg_markup(rule, company_name, company_phone)
+    plaque_svg = svg or _warning_plaque_svg_markup(
+        rule,
+        company_name,
+        company_phone,
+        allow_integrator_brand=_plaque_allows_integrator_brand(project.utility_company),
+    )
     guidance = ("Estudo para conferência. Validar antes de fabricar."
                 if project.status == "modelo" or "ENDEREÇO PENDENTE" in plaque_svg
                 else "Imprimir em A4 a 100%, sem ajuste.")
@@ -926,8 +1010,11 @@ def generate_technical_memorial_pdf(
     reg_num = profile.registration_number if profile and profile.registration_number else "CREA / CFT"
     rnp = profile.rnp if profile and profile.rnp else ""
 
+    mod = module_for(project.utility_company)
+    forces_icp = bool(mod and getattr(mod, "FORCES_ICP_ART", False))
+    show_study = bool(mod and getattr(mod, "SHOW_STUDY_BANNER", False))
     logo_uri = _load_upload_as_data_uri(profile.logo_url if profile else None)
-    sig_uri = None if dossier.modulo_normativo else _load_upload_as_data_uri(profile.signature_url if profile else None)
+    sig_uri = None if forces_icp else _load_upload_as_data_uri(profile.signature_url if profile else None)
     entrance_uri = _load_upload_as_data_uri(dossier.entrance_photo_url)
     breaker_uri = _load_upload_as_data_uri(dossier.breaker_photo_url)
 
@@ -935,7 +1022,15 @@ def generate_technical_memorial_pdf(
     gen_chart = _build_generation_bar_svg(project, proposal.monthly_comparison, calc.avg_monthly_generation_kwh)
     plate_w, plate_h, instructions, svg = _plaque_data(project)
     plaque_b64 = base64.b64encode(
-        (svg or _warning_plaque_svg_markup(rule, company_name, company_phone)).encode("utf-8")
+        (
+            svg
+            or _warning_plaque_svg_markup(
+                rule,
+                company_name,
+                company_phone,
+                allow_integrator_brand=_plaque_allows_integrator_brand(project.utility_company),
+            )
+        ).encode("utf-8")
     ).decode("ascii")
 
     now_br = datetime.now(timezone.utc).strftime("%d/%m/%Y")
@@ -1095,7 +1190,7 @@ def generate_technical_memorial_pdf(
   <h2>2. Mapa de Localização e Situação da Unidade Consumidora</h2>
   <div class="box">
     {map_img}
-    {"Planta 013.11 depende do levantamento da instalação." if dossier.modulo_normativo else ""}
+    {"Localização de referência. Planta 013.11 depende do levantamento da instalação." if show_study or dossier.modulo_normativo else ""}
   </div>
 
   <h2>3. Fundamentação Normativa e Regulatória Aplicável</h2>
@@ -1243,7 +1338,10 @@ def generate_access_form_pdf(
     engineer_name = profile.engineer_name if profile and profile.engineer_name else "Responsável Técnico"
     reg_num = profile.registration_number if profile and profile.registration_number else "CREA / CFT"
     phone = profile.phone if profile and profile.phone else ""
-    sig_uri = None if dossier.modulo_normativo else _load_upload_as_data_uri(profile.signature_url if profile else None)
+    mod = module_for(project.utility_company)
+    forces_icp = bool(mod and getattr(mod, "FORCES_ICP_ART", False))
+    show_study = bool(mod and getattr(mod, "SHOW_STUDY_BANNER", False))
+    sig_uri = None if forces_icp else _load_upload_as_data_uri(profile.signature_url if profile else None)
 
     rateio_section = ""
     if dossier.remote_self_consumption and dossier.credit_allocations:
@@ -1281,7 +1379,7 @@ def generate_access_form_pdf(
         else ""
     )
 
-    if dossier.modulo_normativo:
+    if show_study:
         installed = "Sim" if dossier.generation_installed else "Não"
         attachments = (f"Geração já instalada? {installed}. Conferir anexos, termo de responsabilidade e assinaturas. "
                        "Substituir minutas e espelhos antes de protocolar.")
@@ -1367,7 +1465,7 @@ def generate_access_form_pdf(
   </div>
 
   <div class="box">
-    <div class="box-h">4. {"CONFERÊNCIA PARA PROTOCOLO" if dossier.modulo_normativo else "DOCUMENTOS ANEXADOS AO PROTOCOLO"} ({_esc(rule.utility_key)})</div>
+    <div class="box-h">4. {"CONFERÊNCIA PARA PROTOCOLO" if show_study else "DOCUMENTOS ANEXADOS AO PROTOCOLO"} ({_esc(rule.utility_key)})</div>
     <div class="box-b" style="font-size:7.6pt;">
       {attachments}
     </div>
@@ -1400,6 +1498,8 @@ def generate_power_of_attorney_pdf(
 ) -> bytes:
     """Gera 06_Procuracao_Cliente.pdf (Procuração Simples para homologação junto à distribuidora)."""
     rule = get_concessionaria_rule(project.utility_company)
+    mod = module_for(project.utility_company)
+    proxy_notice = getattr(mod, "PROXY", "") if mod else ""
     company_name = profile.company_name if profile and profile.company_name else "Empresa Integradora"
     company_cnpj = profile.cnpj if profile and profile.cnpj else "Não informado"
     company_address = profile.address if profile and profile.address else "Não informado"
@@ -1421,7 +1521,7 @@ def generate_power_of_attorney_pdf(
   .sig-line {{ width: 95mm; margin: 0 auto; border-top: 1pt solid #0F172A; padding-top: 5pt; font-size: 9pt; }}
 </style></head><body>
   {documents.banner(dossier, "Procuração de terceiro")}
-  {_esc(module_for(project.utility_company).PROXY) if dossier.modulo_normativo else ""}
+  {f'<div style="background:#f8fafc;border:0.8pt solid #cbd5e1;border-radius:4pt;padding:6pt 9pt;margin-bottom:10pt;font-size:8.4pt;color:#334155;">{_esc(proxy_notice)}</div>' if proxy_notice else ""}
   <h1>PROCURAÇÃO PARTICULAR</h1>
   <div class="sub">OUTORGA DE PODERES PARA SOLICITAÇÃO DE ACESSO E HOMOLOGAÇÃO FOTOVOLTAICA · {_esc(rule.display_name.upper())}</div>
 
@@ -1546,11 +1646,16 @@ def _build_all_dossier_artifacts(
             dxf_bytes = b""
         gc.collect()
 
+        mod = module_for(project.utility_company)
+        forces_icp = bool(mod and getattr(mod, "FORCES_ICP_ART", False))
+        includes_excel = bool(mod and getattr(mod, "INCLUDES_EXCEL_MEMORIAL", False))
+        includes_comp = bool(mod and getattr(mod, "INCLUDES_SEPARATE_COMPENSATION_PDF", False))
+
         stage = "04 · ART / TRT"
         art_draft = build_art_draft(
             project,
             profile,
-            ArtConfigInput(signature_mode="icp_brasil") if dossier.modulo_normativo else
+            ArtConfigInput(signature_mode="icp_brasil") if forces_icp else
             (ArtConfigInput(signature_mode="digitalized") if not project.art_config else None),
         )
         art_pdf = generate_art_mirror_pdf(art_draft, profile, font_config=fc)
@@ -1572,7 +1677,7 @@ def _build_all_dossier_artifacts(
     files = {
         **(official_files if dossier.official_forms else {"01_Formulario_Solicitacao_Acesso.pdf": form_pdf}),
         "03_Diagrama_Unifilar.pdf": unifilar_pdf,
-        documents.ART if dossier.modulo_normativo else "04_ART_Assinada.pdf": art_pdf,
+        documents.ART if forces_icp else "04_ART_Assinada.pdf": art_pdf,
         "05_Datasheets_e_Inmetro.pdf": datasheets_pdf,
         "06_Procuracao_Cliente.pdf": procuracao_pdf,
         "07_Placa_Advertencia_Padrao.pdf": placa_pdf,
@@ -1596,16 +1701,14 @@ def _build_all_dossier_artifacts(
             ]).encode()
         return dossier, files
     memorial = ("02_Memorial_Descritivo_Tecnico.pdf", memorial_pdf)
-    if dossier.modulo_normativo:
+    if includes_comp:
         files[documents.COMPENSATION] = documents.compensation_pdf(project, dossier, fc)
-        if include_dxf:
-            documents.insert_memorial(files, memorial, (documents.SHEET, documents.memorial_sheet(project, dossier)))
-            files["00_Pendencias.txt"] = "\n".join([
-                dossier.status_desenho, dossier.status_assinatura, *dossier.alertas_normativos,
-                *(f"{key} · {value}" for key, value in dossier.entregaveis.items()),
-            ]).encode()
-        else:
-            files[memorial[0]] = memorial_pdf
+    if includes_excel and include_dxf:
+        documents.insert_memorial(files, memorial, (documents.SHEET, documents.memorial_sheet(project, dossier)))
+        files["00_Pendencias.txt"] = "\n".join([
+            dossier.status_desenho, dossier.status_assinatura, *dossier.alertas_normativos,
+            *(f"{key} · {value}" for key, value in dossier.entregaveis.items()),
+        ]).encode()
     else:
         files[memorial[0]] = memorial_pdf
     return dossier, files
@@ -1640,7 +1743,7 @@ def generate_unified_dossier_pdf(
     profile: TechnicalProfile | None,
     config_override: HomologationConfigInput | None = None,
 ) -> tuple[bytes, str]:
-    """Mescla os 7 PDFs do dossiê em um único PDF com capa institucional e índice paginado exato."""
+    """Mescla os PDFs do dossiê em um único PDF com capa institucional, declaração de escopo/modelos e índice paginado."""
     fc = FontConfiguration()
     dossier, files = _build_all_dossier_artifacts(
         db,
@@ -1651,6 +1754,12 @@ def generate_unified_dossier_pdf(
         font_config=fc,
     )
     rule = get_concessionaria_rule(project.utility_company)
+    mod = module_for(project.utility_company)
+    forces_icp = bool(mod and getattr(mod, "FORCES_ICP_ART", False))
+    includes_comp = bool(mod and getattr(mod, "INCLUDES_SEPARATE_COMPENSATION_PDF", False))
+    from app.services.utility_modules import manifest_for
+
+    manifest = manifest_for(rule.utility_key, fallback_rule=rule)
     company_name = profile.company_name if profile and profile.company_name else "AutoSolar IA Engenharia"
     engineer_name = profile.engineer_name if profile and profile.engineer_name else "Responsável Técnico"
     reg_num = profile.registration_number if profile and profile.registration_number else "CREA / CFT"
@@ -1667,18 +1776,30 @@ def generate_unified_dossier_pdf(
         ("07", "Placa de advertência", "07_Placa_Advertencia_Padrao.pdf"),
     ]
 
-    if dossier.modulo_normativo:
+    if forces_icp:
         ordered_specs[3] = ("04", "Espelho ART / TRT · assinatura pendente", documents.ART)
         if dossier.official_forms:
             ordered_specs = module_for(project.utility_company).forms.ordered(ordered_specs, dossier)
-        else:
-            ordered_specs.append(("08", "Anexo III · Compensação (genérico)", documents.COMPENSATION))
+        elif includes_comp:
+            comp_label = (
+                "Anexo III · Compensação (genérico)"
+                if (dossier.remote_self_consumption or dossier.credit_allocations)
+                else "Anexo III · Compensação (não aplicável — autoconsumo local)"
+            )
+            ordered_specs.append(("08", comp_label, documents.COMPENSATION))
         if dossier.include_trifilar:
             index = next(i for i, row in enumerate(ordered_specs) if row[0] == "03")
             ordered_specs.insert(index + 1, ("03C", "Trifilar FV de estudo", "03C_Trifilar.pdf"))
         if dossier.site_survey:
             index = next(i for i, row in enumerate(ordered_specs) if row[0] == "03")
             ordered_specs.insert(index + 1, ("03B", board.TITLE, board.STEM + ".pdf"))
+    elif includes_comp:
+        comp_label = (
+            "Anexo III · Compensação (genérico)"
+            if (dossier.remote_self_consumption or dossier.credit_allocations)
+            else "Anexo III · Compensação (não aplicável — autoconsumo local)"
+        )
+        ordered_specs.append(("08", comp_label, documents.COMPENSATION))
     # Conta páginas reais de cada documento para montar o índice paginado exato (Capa+Índice = página 1)
     toc_entries: list[tuple[str, str, int, int]] = []
     ordered_pdfs: list[bytes] = []
@@ -1710,6 +1831,30 @@ def generate_unified_dossier_pdf(
         else f'<div class="logo-txt">{_esc(company_name[:26])}</div>'
     )
 
+    non_official_docs = (
+        [d.nome_oficial for d in manifest.documentos if d.status_template != "oficial_preenchido"]
+        if manifest
+        else []
+    )
+    non_applicable_notes: list[str] = []
+    if not dossier.remote_self_consumption and not dossier.credit_allocations:
+        non_applicable_notes.append("Sistema de Compensação / Rateio (Autoconsumo local sem UCs beneficiárias)")
+    norm_summary = (
+        " · ".join(f"{n.codigo} ({n.revisao})" for n in manifest.identidade.normas[:2])
+        if manifest and manifest.identidade.normas
+        else rule.norm_code
+    )
+    scope_summary = (
+        f"Ligações {', '.join(manifest.escopo.ligacoes_suportadas)} · até {manifest.escopo.potencia_max_kw:g} kW"
+        if manifest
+        else "Microgeração BT até 75 kW"
+    )
+    readiness_label = (
+        "APTO PARA PROTOCOLO (após assinaturas do RT e titular)"
+        if dossier.apto_para_protocolo
+        else "PACOTE DE ESTUDO / CONFERÊNCIA — substituir modelos ausentes e revisar pendências antes do protocolo"
+    )
+
     cover_html = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"/>
 <title>Dossiê Unificado de Homologação — {_esc(project.code)}</title>
@@ -1717,32 +1862,34 @@ def generate_unified_dossier_pdf(
   @page {{ size: A4 portrait; margin: 0; }}
   * {{ box-sizing: border-box; }}
   body {{ margin: 0; font-family: "Liberation Sans", "DejaVu Sans", sans-serif; color: #0F172A; background: #F8FAFC; }}
-  .top {{ background: #0F172A; color: #FFF; padding: 18mm 18mm 16mm 18mm; border-bottom: 4pt solid #F59E0B; }}
-  .top-row {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 12mm; }}
-  .logo-box {{ background: #FFF; border-radius: 7pt; padding: 5pt 10pt; height: 17mm; display: flex; align-items: center; }}
-  .logo-box img {{ max-height: 13mm; max-width: 56mm; object-fit: contain; }}
+  .top {{ background: #0F172A; color: #FFF; padding: 14mm 18mm 12mm 18mm; border-bottom: 4pt solid #F59E0B; }}
+  .top-row {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 8mm; }}
+  .logo-box {{ background: #FFF; border-radius: 7pt; padding: 5pt 10pt; height: 15mm; display: flex; align-items: center; }}
+  .logo-box img {{ max-height: 12mm; max-width: 54mm; object-fit: contain; }}
   .logo-txt {{ color: #F59E0B; font-weight: 800; font-size: 11pt; }}
-  .kicker {{ display: inline-block; background: rgba(245,158,11,0.18); color: #FBBF24; border: 0.8pt solid rgba(245,158,11,0.45); border-radius: 4pt; padding: 3pt 8pt; font-size: 7.5pt; font-weight: bold; letter-spacing: 0.8pt; }}
-  h1 {{ margin: 6mm 0 2mm 0; font-size: 21pt; font-weight: 800; line-height: 1.15; }}
-  .sub {{ margin: 0; font-size: 9.5pt; color: #CBD5E1; }}
-  .content {{ padding: 12mm 18mm; }}
-  .info-card {{ background: #FFF; border: 0.9pt solid #CBD5E1; border-radius: 8pt; padding: 11pt 13pt; margin-bottom: 10mm; }}
-  .grid {{ display: flex; gap: 12pt; font-size: 8.4pt; }}
+  .kicker {{ display: inline-block; background: rgba(245,158,11,0.18); color: #FBBF24; border: 0.8pt solid rgba(245,158,11,0.45); border-radius: 4pt; padding: 2.5pt 8pt; font-size: 7.2pt; font-weight: bold; letter-spacing: 0.8pt; }}
+  h1 {{ margin: 5mm 0 2mm 0; font-size: 19pt; font-weight: 800; line-height: 1.15; }}
+  .sub {{ margin: 0; font-size: 9pt; color: #CBD5E1; }}
+  .content {{ padding: 9mm 18mm; }}
+  .info-card {{ background: #FFF; border: 0.9pt solid #CBD5E1; border-radius: 8pt; padding: 9pt 12pt; margin-bottom: 6mm; }}
+  .decl-card {{ background: #FFFBEB; border: 0.9pt solid #F59E0B; border-radius: 6pt; padding: 7pt 10pt; margin-bottom: 6mm; font-size: 7.4pt; line-height: 1.38; color: #78350F; }}
+  .decl-card p {{ margin: 0 0 2.5pt 0; }}
+  .grid {{ display: flex; gap: 12pt; font-size: 8.2pt; }}
   .col {{ flex: 1; }}
-  .col p {{ margin: 0 0 4pt 0; }}
-  h2 {{ font-size: 10pt; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5pt; margin: 0 0 6pt 0; color: #0F172A; }}
-  table {{ width: 100%; border-collapse: collapse; background: #FFF; border: 0.9pt solid #CBD5E1; border-radius: 6pt; overflow: hidden; font-size: 8.4pt; }}
-  th {{ background: #0F172A; color: #FFF; padding: 6.5pt 8pt; font-size: 7.2pt; text-transform: uppercase; text-align: left; }}
-  td {{ padding: 6.5pt 8pt; border-bottom: 0.6pt solid #E2E8F0; }}
-  .mono {{ font-family: "DejaVu Sans Mono", monospace; font-size: 8pt; }}
+  .col p {{ margin: 0 0 3.5pt 0; }}
+  h2 {{ font-size: 9.5pt; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5pt; margin: 0 0 5pt 0; color: #0F172A; }}
+  table {{ width: 100%; border-collapse: collapse; background: #FFF; border: 0.9pt solid #CBD5E1; border-radius: 6pt; overflow: hidden; font-size: 8.1pt; }}
+  th {{ background: #0F172A; color: #FFF; padding: 5.5pt 8pt; font-size: 7pt; text-transform: uppercase; text-align: left; }}
+  td {{ padding: 5.5pt 8pt; border-bottom: 0.6pt solid #E2E8F0; }}
+  .mono {{ font-family: "DejaVu Sans Mono", monospace; font-size: 7.8pt; }}
   .center {{ text-align: center; }}
   .right {{ text-align: right; }}
-  .foot {{ position: fixed; bottom: 0; left: 0; right: 0; background: #FFF; border-top: 0.8pt solid #E2E8F0; padding: 9pt 18mm; display: flex; justify-content: space-between; font-size: 7.8pt; color: #475569; }}
+  .foot {{ position: fixed; bottom: 0; left: 0; right: 0; background: #FFF; border-top: 0.8pt solid #E2E8F0; padding: 8pt 18mm; display: flex; justify-content: space-between; font-size: 7.6pt; color: #475569; }}
 </style></head><body>
   <div class="top">
     <div class="top-row">
       {logo_html}
-      <div style="text-align:right;font-size:8.4pt;color:#CBD5E1;">
+      <div style="text-align:right;font-size:8.2pt;color:#CBD5E1;">
         <strong style="color:#F59E0B;font-family:'DejaVu Sans Mono',monospace;font-size:10pt;">{_esc(project.code)}</strong><br/>
         Protocolo {_esc(rule.utility_key)} ({_esc(rule.norm_code)})<br/>
         Emissão: {now_br} · Total: {total_pages} páginas
@@ -1770,6 +1917,13 @@ def generate_unified_dossier_pdf(
           <p><strong>Responsável Técnico:</strong> {_esc(engineer_name)} ({_esc(reg_num)})</p>
         </div>
       </div>
+    </div>
+
+    <div class="decl-card">
+      <p><strong>Estado do Pacote:</strong> {_esc(readiness_label)}</p>
+      <p><strong>Norma / Revisão e Escopo:</strong> {_esc(norm_summary)} · Escopo declarado: {_esc(scope_summary)}.</p>
+      {f'<p><strong>Documentos sem modelo oficial gerado pela plataforma:</strong> {_esc(", ".join(non_official_docs[:5]))}.</p>' if non_official_docs else ''}
+      {f'<p><strong>Documentos não aplicáveis neste projeto:</strong> {_esc("; ".join(non_applicable_notes))}.</p>' if non_applicable_notes else ''}
     </div>
 
     <h2>Índice Paginado do Dossiê Técnico ({total_pages} páginas)</h2>

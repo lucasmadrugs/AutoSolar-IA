@@ -1631,7 +1631,6 @@ CONCESSIONARIAS_CAD_RULES: dict[str, ConcessionariaCadRule] = {
 # Aliases legados e nomes alternativos (100% retrocompatibilidade com projetos antigos e testes)
 LEGACY_UTILITY_ALIASES: dict[str, str] = {
     "CPFL": "CPFL Paulista",
-    "Enel": "Enel SP",
     "Cemig": "Cemig-D",
     "Neoenergia": "Neoenergia Coelba",
     "Copel": "Copel-DIS",
@@ -1650,7 +1649,6 @@ LEGACY_UTILITY_ALIASES: dict[str, str] = {
     "Cepisa": "Equatorial PI",
     "Ceal": "Equatorial AL",
     "Celg": "Equatorial GO",
-    "EDP": "EDP SP",
     "Santa Maria": "ELFSM",
 }
 
@@ -1737,7 +1735,7 @@ def get_concessionaria_rule(utility_company: str | None, *, preserve_legacy_key:
         return dataclasses.replace(UNIVERSAL_ABNT_CAD_RULE, utility_key=raw or "Pendente",
                                    display_name="Distribuidora pendente de revisão", states=())
     rule = CONCESSIONARIAS_CAD_RULES[canonical_key]
-    if preserve_legacy_key and raw in ("CPFL", "Enel", "Cemig", "Neoenergia", "Copel", "Celesc", "Equatorial"):
+    if preserve_legacy_key and raw in ("CPFL", "Cemig", "Neoenergia", "Copel", "Celesc", "Equatorial"):
         return dataclasses.replace(rule, utility_key=raw)
     return rule
 
@@ -1759,7 +1757,7 @@ def get_utility_diagram_models(rule: ConcessionariaCadRule) -> list[DiagramModel
     dsv_item = [f"Seccionadora Visível CA ({rule.visible_disconnect_label.replace(chr(10), ' ')})"] if rule.requires_visible_ac_disconnect else []
     primary_norm = extract_primary_norm_code(rule.norm_code)
     eq = rule.stamp_layout == "EQUATORIAL_NT00020"
-    stamp = "Carimbo AutoSolar" if eq or rule.utility_key in energisa.CODES else "Carimbo Oficial"
+    stamp = "Carimbo AutoSolar"
 
     return [
         DiagramModelTemplateInfo(

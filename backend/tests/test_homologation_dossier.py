@@ -291,7 +291,7 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
             # Capa/Índice (1 pág) + soma exata de todas as páginas dos 7 PDFs
             assert len(unified_reader.pages) == 1 + zip_pdf_pages
             cover_text = unified_reader.pages[0].extract_text() or ""
-            assert "DOSSIÊ COMPLETO DE HOMOLOGAÇÃO" in cover_text.upper()
+            assert "DOSSIÊ CONSOLIDADO VIA AUTOSOLAR IA" in cover_text.upper()
             assert "ÍNDICE PAGINADO" in cover_text.upper()
             assert f"Total: {1 + zip_pdf_pages} páginas" in cover_text
 
