@@ -88,8 +88,36 @@ def sync_equipment_library_with_suppliers(
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(require_platform_permission(PERM_GLOBAL_CATALOG_SYNC)),
 ) -> EquipmentSyncResponse:
-    """Sincroniza a biblioteca global de equipamentos (restrito à permissão de plataforma global_catalog:sync)."""
-    result = sync_suppliers_equipment_library(db)
+    """Sincroniza a biblioteca global de equipamentos (permissão de plataforma + trava de concorrência + cooldown)."""
+    import time
+    from app.services.quota_service import (
+        acquire_global_sync_lock,
+        record_usage_event,
+        release_global_sync_lock,
+    )
+
+    owner_id = acquire_global_sync_lock(db, actor_id=ctx.usuario_id)
+    started = time.monotonic()
+    run_status = "error"
+    summary: dict = {}
+    try:
+        result = sync_suppliers_equipment_library(db)
+        run_status = "ok"
+        summary = {
+            "total_synced": result["total_synced"],
+            "official_datasheets_count": result["official_datasheets_count"],
+        }
+    finally:
+        release_global_sync_lock(db, owner_id=owner_id, run_status=run_status, summary=summary)
+
+    record_usage_event(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        operation="global_sync",
+        duration_ms=int((time.monotonic() - started) * 1000),
+        commit=False,
+    )
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,
@@ -365,7 +393,10 @@ async def upload_homologation_photo(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> dict[str, str]:
     """Faz upload privado da foto do Padrão de Entrada ou Disjuntor Geral sob tenants/{tid}/projetos/{pid}/."""
+    from app.services.quota_service import enforce_storage_quota, record_usage_event
+
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    enforce_storage_quota(db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano)
     saved = await save_uploaded_file(
         file,
         category=photo_type,
@@ -380,6 +411,14 @@ async def upload_homologation_photo(
     else:
         cfg["breaker_photo_url"] = file_url
     project.homologation_config = cfg
+    record_usage_event(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        operation="upload",
+        bytes_processed=int(saved["file_size"] or 0),
+        commit=False,
+    )
     db.commit()
 
     record_audit_log(
@@ -409,65 +448,75 @@ def download_individual_homologation_pdf(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> Response:
     """Baixa individualmente qualquer documento PDF do dossiê de homologação."""
-    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
-    profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    try:
-        dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
-        require_export(dossier)
-        safe_code = project.code.replace("/", "-")
+    import time
+    from app.core.resource_guards import guarded_operation
+    from app.services.quota_service import enforce_operation_quota, record_usage_event
 
-        media_type = "application/pdf"
-        if doc_key in ("site_pdf", "site_dxf"):
-            from app.services.utility_modules.energisa_anexos import board
-            if not dossier.modulo_normativo or not dossier.site_survey:
-                raise HTTPException(422, "Informe o levantamento da entrada para gerar a prancha 03B.")
-            dxf, drawing = board.generate(project, profile, dossier)
-            if doc_key == "site_dxf":
-                filename, pdf_bytes, media_type = board.STEM + ".dxf", dxf, "image/vnd.dxf"
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    op_kind = "cad" if doc_key.endswith("_dxf") else ("libreoffice" if doc_key == "official_print" else "pdf")
+    enforce_operation_quota(
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation=op_kind
+    )
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    started = time.monotonic()
+    try:
+        with guarded_operation("cad" if op_kind == "cad" else "pdf"):
+            dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
+            require_export(dossier)
+            safe_code = project.code.replace("/", "-")
+
+            media_type = "application/pdf"
+            if doc_key in ("site_pdf", "site_dxf"):
+                from app.services.utility_modules.energisa_anexos import board
+                if not dossier.modulo_normativo or not dossier.site_survey:
+                    raise HTTPException(422, "Informe o levantamento da entrada para gerar a prancha 03B.")
+                dxf, drawing = board.generate(project, profile, dossier)
+                if doc_key == "site_dxf":
+                    filename, pdf_bytes, media_type = board.STEM + ".dxf", dxf, "image/vnd.dxf"
+                else:
+                    filename, pdf_bytes = board.STEM + ".pdf", drawing
+            elif doc_key in ("cad_pdf", "cad_dxf", "tri_pdf", "tri_dxf"):
+                if not dossier.modulo_normativo:
+                    raise HTTPException(422, "Use o fluxo de diagramas da concessionária selecionada.")
+                from app.services.homologation_service import generate_unifilar_pdf
+                trifilar = doc_key.startswith("tri_")
+                if trifilar and not dossier.include_trifilar:
+                    raise HTTPException(422, "Selecione o trifilar de estudo na homologação.")
+                stem = "03C_Trifilar" if trifilar else "03_Diagrama_Unifilar"
+                dxf, drawing = generate_unifilar_pdf(project, profile, config_override=payload, trifilar=trifilar)
+                if doc_key.endswith("_dxf"):
+                    filename, pdf_bytes, media_type = stem + ".dxf", dxf, "image/vnd.dxf"
+                else:
+                    filename, pdf_bytes = stem + ".pdf", drawing
+            elif doc_key.startswith("official_") or (dossier.official_forms and doc_key in ("access_form","memorial")):
+                module = module_for(project.utility_company)
+                if not module or not dossier.official_forms:
+                    raise HTTPException(422, "Modelo oficial não aplicável ao projeto.")
+                key = "official_print" if doc_key in ("access_form","memorial") else doc_key
+                filename, pdf_bytes = module.forms.generate(project, _merge_config(project, payload), dossier.sigla_distribuidora, key)
+                if key == "official_sheet":
+                    media_type = "application/vnd.ms-excel.sheet.macroEnabled.12"
+            elif doc_key == "memorial":
+                pdf_bytes = generate_technical_memorial_pdf(db, project, profile, dossier)
+                filename = f"02_Memorial_Descritivo_{safe_code}.pdf"
+            elif doc_key == "access_form":
+                pdf_bytes = generate_access_form_pdf(project, profile, dossier)
+                filename = f"01_Formulario_Solicitacao_Acesso_{safe_code}.pdf"
+            elif doc_key == "procuracao":
+                pdf_bytes = generate_power_of_attorney_pdf(project, profile, dossier)
+                filename = f"06_Procuracao_Cliente_{safe_code}.pdf"
+            elif doc_key == "plaque":
+                pdf_bytes = generate_warning_plaque_pdf(project, profile)
+                filename = f"07_Placa_Advertencia_{safe_code}.pdf"
             else:
-                filename, pdf_bytes = board.STEM + ".pdf", drawing
-        elif doc_key in ("cad_pdf", "cad_dxf", "tri_pdf", "tri_dxf"):
-            if not dossier.modulo_normativo:
-                raise HTTPException(422, "Use o fluxo de diagramas da concessionária selecionada.")
-            from app.services.homologation_service import generate_unifilar_pdf
-            trifilar = doc_key.startswith("tri_")
-            if trifilar and not dossier.include_trifilar:
-                raise HTTPException(422, "Selecione o trifilar de estudo na homologação.")
-            stem = "03C_Trifilar" if trifilar else "03_Diagrama_Unifilar"
-            dxf, drawing = generate_unifilar_pdf(project, profile, config_override=payload, trifilar=trifilar)
-            if doc_key.endswith("_dxf"):
-                filename, pdf_bytes, media_type = stem + ".dxf", dxf, "image/vnd.dxf"
-            else:
-                filename, pdf_bytes = stem + ".pdf", drawing
-        elif doc_key.startswith("official_") or (dossier.official_forms and doc_key in ("access_form","memorial")):
-            module = module_for(project.utility_company)
-            if not module or not dossier.official_forms:
-                raise HTTPException(422, "Modelo oficial não aplicável ao projeto.")
-            key = "official_print" if doc_key in ("access_form","memorial") else doc_key
-            filename, pdf_bytes = module.forms.generate(project, _merge_config(project, payload), dossier.sigla_distribuidora, key)
-            if key == "official_sheet":
-                media_type = "application/vnd.ms-excel.sheet.macroEnabled.12"
-        elif doc_key == "memorial":
-            pdf_bytes = generate_technical_memorial_pdf(db, project, profile, dossier)
-            filename = f"02_Memorial_Descritivo_{safe_code}.pdf"
-        elif doc_key == "access_form":
-            pdf_bytes = generate_access_form_pdf(project, profile, dossier)
-            filename = f"01_Formulario_Solicitacao_Acesso_{safe_code}.pdf"
-        elif doc_key == "procuracao":
-            pdf_bytes = generate_power_of_attorney_pdf(project, profile, dossier)
-            filename = f"06_Procuracao_Cliente_{safe_code}.pdf"
-        elif doc_key == "plaque":
-            pdf_bytes = generate_warning_plaque_pdf(project, profile)
-            filename = f"07_Placa_Advertencia_{safe_code}.pdf"
-        else:
-            mod_doc, inv_doc = match_project_equipment_docs(
-                db,
-                project,
-                module_doc_id=(payload.module_doc_id if payload else None) or (project.homologation_config or {}).get("module_doc_id"),
-                inverter_doc_id=(payload.inverter_doc_id if payload else None) or (project.homologation_config or {}).get("inverter_doc_id"),
-            )
-            pdf_bytes = build_datasheets_and_inmetro_bundle_pdf(project, mod_doc, inv_doc)
-            filename = f"05_Datasheets_e_Inmetro_{safe_code}.pdf"
+                mod_doc, inv_doc = match_project_equipment_docs(
+                    db,
+                    project,
+                    module_doc_id=(payload.module_doc_id if payload else None) or (project.homologation_config or {}).get("module_doc_id"),
+                    inverter_doc_id=(payload.inverter_doc_id if payload else None) or (project.homologation_config or {}).get("inverter_doc_id"),
+                )
+                pdf_bytes = build_datasheets_and_inmetro_bundle_pdf(project, mod_doc, inv_doc)
+                filename = f"05_Datasheets_e_Inmetro_{safe_code}.pdf"
     except HTTPException:
         raise
     except Exception as exc:
@@ -477,6 +526,15 @@ def download_individual_homologation_pdf(
             detail=f"Erro ao gerar documento '{doc_key}'.",
         ) from exc
 
+    record_usage_event(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        operation=op_kind,
+        bytes_processed=len(pdf_bytes),
+        duration_ms=int((time.monotonic() - started) * 1000),
+        commit=False,
+    )
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,
@@ -509,7 +567,14 @@ def download_homologation_zip(
     x_declaracao: Literal["revisao-tecnica-v1"] = Header(...),
 ) -> Response:
     """Gera e devolve o Dossiê Completo (.ZIP) padronizado para upload nos portais das concessionárias."""
+    import time
+    from app.core.resource_guards import guarded_operation
+    from app.services.quota_service import enforce_operation_quota, record_usage_event
+
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    enforce_operation_quota(
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="zip"
+    )
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     from app.services.guided_flow_service import build_guided_flow_response, record_artifact_generation
 
@@ -524,8 +589,10 @@ def download_homologation_zip(
                     f"{flow.revisao_final.total_pendencias} pendência(s)."
                 ),
             )
+    started = time.monotonic()
     try:
-        zip_bytes, zip_name = generate_homologation_zip(db, project, profile, config_override=payload)
+        with guarded_operation("zip"):
+            zip_bytes, zip_name = generate_homologation_zip(db, project, profile, config_override=payload)
     except HTTPException:
         raise
     except Exception as exc:
@@ -536,6 +603,15 @@ def download_homologation_zip(
         ) from exc
 
     record_artifact_generation(project, profile, "dossie")
+    record_usage_event(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        operation="zip",
+        bytes_processed=len(zip_bytes),
+        duration_ms=int((time.monotonic() - started) * 1000),
+        commit=False,
+    )
     db.commit()
 
     record_audit_log(

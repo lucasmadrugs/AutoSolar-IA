@@ -140,12 +140,21 @@ def generate_project_proposal_pdf_post(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> Response:
     """Gera e devolve o PDF A4 oficial da Proposta Comercial (Simples ou Detalhada) com a identidade visual escolhida."""
+    import time
+    from app.core.resource_guards import guarded_operation
+    from app.services.quota_service import enforce_operation_quota, record_usage_event
+
     project = get_owned_project_or_403(db, project_id, ctx)
     require_utility(project)
+    enforce_operation_quota(
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="pdf"
+    )
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    started = time.monotonic()
     try:
-        analysis = build_commercial_proposal_analysis(project, config_override=payload, profile=profile)
-        pdf_bytes = generate_commercial_proposal_pdf(project=project, profile=profile, analysis=analysis)
+        with guarded_operation("pdf"):
+            analysis = build_commercial_proposal_analysis(project, config_override=payload, profile=profile)
+            pdf_bytes = generate_commercial_proposal_pdf(project=project, profile=profile, analysis=analysis)
     except HTTPException:
         raise
     except Exception as exc:
@@ -154,6 +163,16 @@ def generate_project_proposal_pdf_post(
             status_code=500,
             detail=f"Erro ao gerar Proposta Comercial PDF: {exc}",
         ) from exc
+
+    record_usage_event(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        operation="pdf",
+        bytes_processed=len(pdf_bytes),
+        duration_ms=int((time.monotonic() - started) * 1000),
+        commit=False,
+    )
 
     record_audit_log(
         db,

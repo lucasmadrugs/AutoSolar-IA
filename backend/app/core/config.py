@@ -77,6 +77,28 @@ class Settings(BaseSettings):
     auth_captcha_provider: Literal["none", "turnstile", "hcaptcha"] = "none"
     auth_captcha_secret: str = Field(default="", repr=False, exclude=True)
 
+    # Quotas por tenant/usuário, limites de concorrência e sincronização global (P1.1)
+    quota_free_max_projects: int = 50
+    quota_free_max_files: int = 300
+    quota_free_max_storage_bytes: int = 500 * 1024 * 1024  # 500 MB
+    quota_free_ocr_daily: int = 60
+    quota_free_pdf_daily: int = 200
+    quota_free_zip_daily: int = 50
+    quota_free_cad_daily: int = 300
+    quota_free_libreoffice_daily: int = 40
+    quota_free_external_daily: int = 100
+    quota_user_hourly_limit: int = 60
+    guard_max_concurrency_libreoffice: int = 1
+    guard_max_concurrency_ocr: int = 2
+    guard_max_concurrency_pdf: int = 2
+    guard_max_concurrency_zip: int = 2
+    guard_max_concurrency_cad: int = 4
+    guard_max_concurrency_external: int = 4
+    guard_acquire_timeout_seconds: float = 10.0
+    guard_libreoffice_timeout_seconds: int = 60
+    global_sync_cooldown_seconds: int = 300
+    global_sync_lock_ttl_seconds: int = 300
+
     model_config = SettingsConfigDict(
         env_file=str(BACKEND_ROOT / ".env"),
         env_file_encoding="utf-8",

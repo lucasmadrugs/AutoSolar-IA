@@ -44,11 +44,12 @@ BEGIN
     GRANT USAGE ON SEQUENCE public.autosolar_project_code_seq TO autosolar_tenant;
     FOR tbl, col IN SELECT * FROM (VALUES
         ('integradores','id'), ('usuarios','integrador_id'), ('recovery_limits',NULL),
-        ('auth_rate_limits',NULL), ('auth_security_events',NULL),
+        ('auth_rate_limits',NULL), ('auth_security_events',NULL), ('operation_locks',NULL),
         ('clientes','integrador_id'), ('technical_profiles','integrador_id'),
         ('projects','integrador_id'), ('project_attachments','integrador_id'),
         ('propostas','integrador_id'), ('projeto_acompanhamento','tenant_id'),
-        ('audit_logs','integrador_id'), ('equipment_documents','integrador_id'),
+        ('audit_logs','integrador_id'), ('tenant_usage_events','integrador_id'),
+        ('equipment_documents','integrador_id'),
         ('concessionarias',NULL), ('normas_concessionaria_documentos','tenant_id'),
         ('normas_concessionaria_regras','tenant_id')
     ) AS tables(name, tenant_column)
@@ -69,8 +70,12 @@ BEGIN
                 readable := tenant || ' IS NOT NULL';
                 writable := 'false';
             END IF;
-        ELSIF tbl = 'audit_logs' THEN
-            GRANT SELECT, INSERT ON public.audit_logs TO autosolar_tenant;
+        ELSIF tbl IN ('audit_logs', 'tenant_usage_events') THEN
+            EXECUTE format('GRANT SELECT, INSERT ON public.%I TO autosolar_tenant', tbl);
+        ELSIF tbl = 'operation_locks' THEN
+            GRANT SELECT, INSERT, UPDATE, DELETE ON public.operation_locks TO autosolar_tenant;
+            readable := 'current_setting(''app.current_platform_role'', true) IN (''platform_admin'', ''platform_editor'')';
+            writable := readable;
         ELSE
             EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO autosolar_tenant', tbl);
         END IF;
@@ -91,7 +96,7 @@ BEGIN
         ELSIF tbl = 'projects' THEN
             writable := scope || ' AND (cliente_id IS NULL OR EXISTS (SELECT FROM public.clientes c WHERE c.id = projects.cliente_id AND c.integrador_id = projects.integrador_id))';
         END IF;
-        IF tbl IN ('projects','clientes','technical_profiles','audit_logs','propostas','project_attachments','projeto_acompanhamento') THEN
+        IF tbl IN ('projects','clientes','technical_profiles','audit_logs','tenant_usage_events','propostas','project_attachments','projeto_acompanhamento','operation_locks') THEN
             EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', tbl);
         END IF;
         -- As políticas restritivas continuam válidas junto às permissivas das migrations legadas.

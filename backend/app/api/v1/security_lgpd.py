@@ -369,3 +369,14 @@ def list_audit_logs(
         stmt = stmt.where(AuditLog.entidade_id == entidade_id)
     logs = db.execute(stmt).scalars().all()
     return [AuditLogResponse.model_validate(item) for item in logs]
+
+
+@router.get("/security/quotas")
+def get_security_quotas(
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> dict:
+    """Retorna o consumo atual e os limites configuráveis do plano do integrador autenticado."""
+    from app.services.quota_service import get_tenant_quota_status
+
+    return get_tenant_quota_status(db, integrador_id=ctx.integrador_id, plano=ctx.plano)

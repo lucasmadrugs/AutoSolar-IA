@@ -327,24 +327,13 @@ async def _try_optional_ai_enrichment(raw_text: str) -> dict[str, Any] | None:
     return None
 
 
-import threading
 import anyio
-from fastapi import HTTPException
-
-_OCR_CONCURRENCY_GUARD = threading.Semaphore(2)
+from app.core.resource_guards import guarded_operation
 
 
 def _run_guarded_extraction(fn, raw_bytes: bytes) -> str:
-    acquired = _OCR_CONCURRENCY_GUARD.acquire(timeout=15.0)
-    if not acquired:
-        raise HTTPException(
-            status_code=503,
-            detail="Serviço de leitura de faturas temporariamente ocupado. Tente novamente em instantes.",
-        )
-    try:
+    with guarded_operation("ocr"):
         return fn(raw_bytes)
-    finally:
-        _OCR_CONCURRENCY_GUARD.release()
 
 
 async def extract_invoice_data(

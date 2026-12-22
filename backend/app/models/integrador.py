@@ -110,10 +110,45 @@ class AuthSecurityEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False, index=True)
 
 
+class TenantUsageEvent(Base):
+    """Registro de uso operacional por tenant/usuário para controle de custo e abuso (sem PII)."""
+
+    __tablename__ = "tenant_usage_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    integrador_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("integradores.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    usuario_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("usuarios.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    operation: Mapped[str] = mapped_column(String(48), nullable=False, index=True)
+    units: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    bytes_processed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="ok")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False, index=True)
+
+
+class OperationLock(Base):
+    """Trava persistente de concorrência e cooldown para tarefas globais administrativas."""
+
+    __tablename__ = "operation_locks"
+
+    lock_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    locked_until: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_run_at: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_status: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    last_actor_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    last_summary: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+
+
 for _service_only_table in (
     RecoveryLimit.__table__,
     AuthRateLimit.__table__,
     AuthSecurityEvent.__table__,
+    OperationLock.__table__,
 ):
     event.listen(
         _service_only_table,

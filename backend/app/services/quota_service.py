@@ -1,0 +1,421 @@
+from __future__ import annotations
+
+import logging
+import threading
+import time
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from fastapi import HTTPException, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.models.attachment import ProjectAttachment
+from app.models.integrador import OperationLock, TenantUsageEvent
+from app.models.normas import NormaConcessionariaDocumento
+from app.models.project import Project
+
+logger = logging.getLogger("autosolar.quotas")
+
+GLOBAL_SYNC_LOCK_KEY = "global_catalog_sync"
+_LOCAL_SYNC_LOCK = threading.Lock()
+
+
+@dataclass(frozen=True)
+class PlanQuota:
+    plano: str
+    max_projects: int
+    max_files: int
+    max_storage_bytes: int
+    daily_limits: dict[str, int]
+    user_hourly_limit: int
+
+
+def get_plan_quota(plano: str | None) -> PlanQuota:
+    """Retorna cotas configuráveis por plano (com suporte a ajustes via Settings)."""
+    key = (plano or "free_dev").strip().lower()
+    if key == "enterprise":
+        return PlanQuota(
+            plano="enterprise",
+            max_projects=10_000,
+            max_files=100_000,
+            max_storage_bytes=100 * 1024 * 1024 * 1024,
+            daily_limits={
+                "ocr": 5_000,
+                "pdf": 20_000,
+                "zip": 5_000,
+                "cad": 20_000,
+                "libreoffice": 3_000,
+                "external_nasa": 5_000,
+            },
+            user_hourly_limit=max(settings.quota_user_hourly_limit * 10, 600),
+        )
+    if key == "pro":
+        return PlanQuota(
+            plano="pro",
+            max_projects=1_000,
+            max_files=10_000,
+            max_storage_bytes=10 * 1024 * 1024 * 1024,
+            daily_limits={
+                "ocr": 500,
+                "pdf": 2_000,
+                "zip": 500,
+                "cad": 2_500,
+                "libreoffice": 300,
+                "external_nasa": 1_000,
+            },
+            user_hourly_limit=max(settings.quota_user_hourly_limit * 3, 180),
+        )
+    if key == "starter":
+        return PlanQuota(
+            plano="starter",
+            max_projects=200,
+            max_files=1_500,
+            max_storage_bytes=2 * 1024 * 1024 * 1024,
+            daily_limits={
+                "ocr": 150,
+                "pdf": 600,
+                "zip": 150,
+                "cad": 800,
+                "libreoffice": 100,
+                "external_nasa": 300,
+            },
+            user_hourly_limit=max(settings.quota_user_hourly_limit * 2, 120),
+        )
+    # Padrão atual: free_dev (limites configuráveis via variáveis de ambiente)
+    return PlanQuota(
+        plano=key or "free_dev",
+        max_projects=max(1, int(settings.quota_free_max_projects)),
+        max_files=max(1, int(settings.quota_free_max_files)),
+        max_storage_bytes=max(1024, int(settings.quota_free_max_storage_bytes)),
+        daily_limits={
+            "ocr": max(1, int(settings.quota_free_ocr_daily)),
+            "pdf": max(1, int(settings.quota_free_pdf_daily)),
+            "zip": max(1, int(settings.quota_free_zip_daily)),
+            "cad": max(1, int(settings.quota_free_cad_daily)),
+            "libreoffice": max(1, int(settings.quota_free_libreoffice_daily)),
+            "external_nasa": max(1, int(settings.quota_free_external_daily)),
+        },
+        user_hourly_limit=max(1, int(settings.quota_user_hourly_limit)),
+    )
+
+
+def record_usage_event(
+    db: Session,
+    *,
+    integrador_id: str,
+    usuario_id: str | None,
+    operation: str,
+    units: int = 1,
+    bytes_processed: int = 0,
+    duration_ms: int = 0,
+    event_status: str = "ok",
+    commit: bool = True,
+) -> TenantUsageEvent:
+    """Registra consumo operacional por tenant para controle de custo e abuso (zero conteúdo pessoal)."""
+    event = TenantUsageEvent(
+        integrador_id=integrador_id,
+        usuario_id=usuario_id,
+        operation=operation[:48],
+        units=max(1, int(units)),
+        bytes_processed=max(0, int(bytes_processed)),
+        duration_ms=max(0, int(duration_ms)),
+        status=event_status[:24],
+    )
+    db.add(event)
+    if commit:
+        db.commit()
+    logger.info(
+        "tenant_usage integrador=%s op=%s status=%s bytes=%d duration_ms=%d",
+        integrador_id,
+        event.operation,
+        event.status,
+        event.bytes_processed,
+        event.duration_ms,
+    )
+    return event
+
+
+def _tenant_storage_totals(db: Session, integrador_id: str) -> tuple[int, int]:
+    att_count, att_bytes = db.execute(
+        select(
+            func.count(ProjectAttachment.id),
+            func.coalesce(func.sum(ProjectAttachment.file_size), 0),
+        ).where(ProjectAttachment.integrador_id == integrador_id)
+    ).one()
+    norma_count, norma_bytes = db.execute(
+        select(
+            func.count(NormaConcessionariaDocumento.id),
+            func.coalesce(func.sum(NormaConcessionariaDocumento.file_size), 0),
+        ).where(NormaConcessionariaDocumento.tenant_id == integrador_id)
+    ).one()
+    return int(att_count or 0) + int(norma_count or 0), int(att_bytes or 0) + int(norma_bytes or 0)
+
+
+def enforce_project_quota(db: Session, *, integrador_id: str, usuario_id: str, plano: str) -> None:
+    """Impede criação acima da cota do plano sem apagar nem bloquear leitura dos projetos existentes."""
+    quota = get_plan_quota(plano)
+    current_projects = int(
+        db.scalar(select(func.count(Project.id)).where(Project.integrador_id == integrador_id)) or 0
+    )
+    if current_projects >= quota.max_projects:
+        record_usage_event(
+            db,
+            integrador_id=integrador_id,
+            usuario_id=usuario_id,
+            operation="project_create",
+            event_status="quota_exceeded",
+            commit=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                f"Limite do plano ({quota.plano}) atingido: máximo de {quota.max_projects} projetos. "
+                "Seus projetos existentes continuam disponíveis para consulta."
+            ),
+        )
+
+
+def enforce_storage_quota(
+    db: Session,
+    *,
+    integrador_id: str,
+    usuario_id: str,
+    plano: str,
+    incoming_bytes: int = 0,
+) -> None:
+    """Impede novos uploads acima da cota de arquivos ou armazenamento sem afetar arquivos existentes."""
+    quota = get_plan_quota(plano)
+    total_files, total_bytes = _tenant_storage_totals(db, integrador_id)
+    if total_files + 1 > quota.max_files:
+        record_usage_event(
+            db,
+            integrador_id=integrador_id,
+            usuario_id=usuario_id,
+            operation="upload",
+            bytes_processed=incoming_bytes,
+            event_status="quota_exceeded",
+            commit=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                f"Cota de arquivos do plano ({quota.plano}) excedida ({quota.max_files} arquivos). "
+                "Os arquivos existentes permanecem acessíveis."
+            ),
+        )
+    if total_bytes + max(0, incoming_bytes) > quota.max_storage_bytes:
+        limit_mb = round(quota.max_storage_bytes / (1024 * 1024), 1)
+        record_usage_event(
+            db,
+            integrador_id=integrador_id,
+            usuario_id=usuario_id,
+            operation="upload",
+            bytes_processed=incoming_bytes,
+            event_status="quota_exceeded",
+            commit=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                f"Cota de armazenamento do plano ({quota.plano}) excedida ({limit_mb} MB). "
+                "Os arquivos existentes permanecem acessíveis."
+            ),
+        )
+
+
+def enforce_operation_quota(
+    db: Session,
+    *,
+    integrador_id: str,
+    usuario_id: str,
+    plano: str,
+    operation: str,
+) -> None:
+    """Valida limites diário (por tenant) e horário (por usuário) para operações caras."""
+    quota = get_plan_quota(plano)
+    now = datetime.now(timezone.utc)
+    day_since = now - timedelta(hours=24)
+    hour_since = now - timedelta(hours=1)
+
+    daily_limit = quota.daily_limits.get(operation)
+    if daily_limit is not None:
+        used_day = int(
+            db.scalar(
+                select(func.coalesce(func.sum(TenantUsageEvent.units), 0)).where(
+                    TenantUsageEvent.integrador_id == integrador_id,
+                    TenantUsageEvent.operation == operation,
+                    TenantUsageEvent.status == "ok",
+                    TenantUsageEvent.created_at >= day_since,
+                )
+            )
+            or 0
+        )
+        if used_day >= daily_limit:
+            record_usage_event(
+                db,
+                integrador_id=integrador_id,
+                usuario_id=usuario_id,
+                operation=operation,
+                event_status="quota_exceeded",
+                commit=True,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=(
+                    f"Cota diária do plano ({quota.plano}) excedida para '{operation}' ({daily_limit}/24h). "
+                    "A leitura dos seus dados existentes continua liberada."
+                ),
+                headers={"Retry-After": "3600"},
+            )
+
+    used_user_hour = int(
+        db.scalar(
+            select(func.coalesce(func.sum(TenantUsageEvent.units), 0)).where(
+                TenantUsageEvent.integrador_id == integrador_id,
+                TenantUsageEvent.usuario_id == usuario_id,
+                TenantUsageEvent.operation == operation,
+                TenantUsageEvent.status == "ok",
+                TenantUsageEvent.created_at >= hour_since,
+            )
+        )
+        or 0
+    )
+    if used_user_hour >= quota.user_hourly_limit:
+        record_usage_event(
+            db,
+            integrador_id=integrador_id,
+            usuario_id=usuario_id,
+            operation=operation,
+            event_status="quota_exceeded",
+            commit=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                f"Limite horário por usuário excedido para '{operation}' ({quota.user_hourly_limit}/hora). "
+                "Aguarde antes de gerar novas operações."
+            ),
+            headers={"Retry-After": "600"},
+        )
+
+
+def get_tenant_quota_status(db: Session, *, integrador_id: str, plano: str) -> dict[str, Any]:
+    """Retorna consumo atual e limites do plano do integrador (sem dados pessoais)."""
+    quota = get_plan_quota(plano)
+    projects_count = int(
+        db.scalar(select(func.count(Project.id)).where(Project.integrador_id == integrador_id)) or 0
+    )
+    files_count, storage_bytes = _tenant_storage_totals(db, integrador_id)
+    day_since = datetime.now(timezone.utc) - timedelta(hours=24)
+    op_rows = db.execute(
+        select(TenantUsageEvent.operation, func.coalesce(func.sum(TenantUsageEvent.units), 0))
+        .where(
+            TenantUsageEvent.integrador_id == integrador_id,
+            TenantUsageEvent.status == "ok",
+            TenantUsageEvent.created_at >= day_since,
+        )
+        .group_by(TenantUsageEvent.operation)
+    ).all()
+    daily_usage = {str(op): int(total) for op, total in op_rows}
+
+    return {
+        "plano": quota.plano,
+        "projects": {"used": projects_count, "limit": quota.max_projects},
+        "files": {"used": files_count, "limit": quota.max_files},
+        "storage_bytes": {"used": storage_bytes, "limit": quota.max_storage_bytes},
+        "operations_24h": {
+            op: {"used": daily_usage.get(op, 0), "limit": limit}
+            for op, limit in quota.daily_limits.items()
+        },
+        "user_hourly_limit": quota.user_hourly_limit,
+    }
+
+
+def acquire_global_sync_lock(db: Session, *, actor_id: str) -> str:
+    """
+    Adquire trava exclusiva de concorrência + valida janela mínima (cooldown)
+    para sincronização global do catálogo de equipamentos.
+    """
+    if not _LOCAL_SYNC_LOCK.acquire(blocking=False):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Sincronização global do catálogo já está em andamento. Aguarde a conclusão.",
+        )
+
+    owner_id = str(uuid.uuid4())
+    now = int(time.time())
+    ttl = max(30, int(settings.global_sync_lock_ttl_seconds))
+    cooldown = max(0, int(settings.global_sync_cooldown_seconds))
+
+    try:
+        row = db.execute(
+            select(OperationLock).where(OperationLock.lock_key == GLOBAL_SYNC_LOCK_KEY)
+        ).scalar_one_or_none()
+
+        if row is not None:
+            if row.locked_until > now:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Sincronização global do catálogo já está em andamento. Aguarde a conclusão.",
+                )
+            if cooldown > 0 and row.last_run_at > 0 and (now - row.last_run_at) < cooldown:
+                retry_after = max(1, cooldown - (now - row.last_run_at))
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail=(
+                        "Sincronização global executada recentemente. "
+                        f"Aguarde {retry_after}s antes de executar novamente."
+                    ),
+                    headers={"Retry-After": str(retry_after)},
+                )
+            row.owner_id = owner_id
+            row.locked_until = now + ttl
+            row.last_actor_id = actor_id
+            row.last_status = "running"
+        else:
+            row = OperationLock(
+                lock_key=GLOBAL_SYNC_LOCK_KEY,
+                owner_id=owner_id,
+                locked_until=now + ttl,
+                last_run_at=0,
+                last_actor_id=actor_id,
+                last_status="running",
+                last_summary={},
+            )
+            db.add(row)
+
+        db.commit()
+        return owner_id
+    except Exception:
+        db.rollback()
+        _LOCAL_SYNC_LOCK.release()
+        raise
+
+
+def release_global_sync_lock(
+    db: Session,
+    *,
+    owner_id: str,
+    run_status: str,
+    summary: dict[str, Any] | None = None,
+) -> None:
+    """Libera trava da sincronização global e registra metadados da execução (sem PII)."""
+    now = int(time.time())
+    try:
+        row = db.execute(
+            select(OperationLock).where(OperationLock.lock_key == GLOBAL_SYNC_LOCK_KEY)
+        ).scalar_one_or_none()
+        if row is not None and row.owner_id == owner_id:
+            row.locked_until = 0
+            if run_status == "ok":
+                row.last_run_at = now
+            row.last_status = run_status[:32]
+            row.last_summary = summary or {}
+            db.commit()
+    finally:
+        if _LOCAL_SYNC_LOCK.locked():
+            _LOCAL_SYNC_LOCK.release()
