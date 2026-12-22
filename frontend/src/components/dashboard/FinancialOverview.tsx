@@ -49,22 +49,31 @@ export function FinancialOverview({ months }: { months: MonthlyFinancialSummary[
 
   return (
     <Card className="@container" aria-labelledby="finance-title">
-      <CardContent className="p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <CardContent className="p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
           <CardTitle id="finance-title" className="flex items-center gap-2">
-            <ChartColumnIncreasing className="h-5 w-5 text-[#D97706]" />
+            <ChartColumnIncreasing className="h-5 w-5 text-[var(--amber-700)]" aria-hidden="true" />
             Acompanhamento financeiro
           </CardTitle>
-          <div role="group" aria-label="Período do gráfico" className="flex rounded-lg bg-[#F1F5F9] p-1">
+          <div
+            role="group"
+            aria-label="Período do gráfico"
+            className="inline-flex rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)] p-1"
+          >
             {[6, 12].map((n) => (
               <button
                 type="button"
                 key={n}
                 aria-pressed={period === n}
-                onClick={() => { setPeriod(n); setSelected(null); }}
+                onClick={() => {
+                  setPeriod(n);
+                  setSelected(null);
+                }}
                 className={cn(
-                  "cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
-                  period === n ? "bg-[#0F172A] text-white" : "text-[#475569] hover:bg-white",
+                  "app-focus min-h-11 cursor-pointer rounded-[var(--radius-stamp)] px-3.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)]",
+                  period === n
+                    ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                    : "text-[var(--ink-muted)] hover:bg-[var(--surface)] hover:text-[var(--ink)]",
                 )}
               >
                 {n} meses
@@ -73,15 +82,15 @@ export function FinancialOverview({ months }: { months: MonthlyFinancialSummary[
           </div>
         </div>
 
-        <div className="mt-5 grid gap-6 @[760px]:grid-cols-[minmax(240px,26%)_1fr]">
-          <div className="space-y-4 @[760px]:border-r @[760px]:pr-5" aria-live="polite">
+        <div className="mt-5 grid gap-6 @[760px]:grid-cols-[minmax(240px,28%)_1fr]">
+          <div className="space-y-4 @[760px]:border-r @[760px]:border-[var(--border)] @[760px]:pr-6" aria-live="polite">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm font-bold text-[#0F172A]">{monthLabel(active.month)}</p>
+              <p className="text-sm font-bold text-[var(--ink)]">{monthLabel(active.month)}</p>
               {active !== current && (
                 <button
                   type="button"
                   onClick={() => setSelected(null)}
-                  className="cursor-pointer text-xs font-semibold text-amber-800 underline underline-offset-2"
+                  className="app-focus inline-flex min-h-11 cursor-pointer items-center rounded-[var(--radius-stamp)] px-1 text-xs font-semibold text-[var(--amber-700)] underline underline-offset-4"
                 >
                   Mês atual
                 </button>
@@ -89,44 +98,61 @@ export function FinancialOverview({ months }: { months: MonthlyFinancialSummary[
             </div>
             <dl className="grid gap-4 @[490px]:grid-cols-2 @[760px]:grid-cols-1">
               <div>
-                <dt className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#475569]">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-[#0F172A]" />
+                <dt className="flex items-center gap-2 text-xs font-semibold text-[var(--ink-muted)]">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-[2px] bg-[var(--navy-950)]" aria-hidden="true" />
                   Total faturado no mês
                 </dt>
-                <dd id="kpi-month-revenue" className="mt-1 font-mono text-xl font-extrabold tracking-tight text-[#0F172A] tabular-nums wrap-anywhere @[1050px]:text-2xl">
+                <dd
+                  id="kpi-month-revenue"
+                  className="mt-1 text-xl font-bold tracking-[-0.025em] text-[var(--ink)] tabular-nums wrap-anywhere @[1050px]:text-2xl"
+                >
                   {formatCurrencyBRL(active.revenue_brl)}
                 </dd>
               </div>
               <div>
-                <dt className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#475569]">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-[#10B981]" />
+                <dt className="flex items-center gap-2 text-xs font-semibold text-[var(--ink-muted)]">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-[2px] bg-[var(--success)]" aria-hidden="true" />
                   Lucro bruto no mês
                 </dt>
-                <dd id="kpi-month-profit" className={cn(
-                  "mt-1 font-mono text-xl font-extrabold tracking-tight tabular-nums wrap-anywhere @[1050px]:text-2xl",
-                  active.gross_profit_brl < 0 ? "text-red-700" : "text-[#047857]",
-                )}>
+                <dd
+                  id="kpi-month-profit"
+                  className={cn(
+                    "mt-1 text-xl font-bold tracking-[-0.025em] tabular-nums wrap-anywhere @[1050px]:text-2xl",
+                    active.gross_profit_brl < 0
+                      ? "text-[var(--danger-text)]"
+                      : "text-[var(--success-text)]",
+                  )}
+                >
                   {formatCurrencyBRL(active.gross_profit_brl)}
                 </dd>
               </div>
             </dl>
-            <p className="text-xs text-[#64748B]">
+            <p className="text-xs text-[var(--ink-muted)]">
               {active.paid_projects === 1 ? "1 projeto pago" : `${active.paid_projects} projetos pagos`}
               {active.estimated_projects > 0 && " · Inclui estimativas"}
             </p>
           </div>
 
           {hasPayments ? (
-            <div role="group" aria-label="Faturamento e lucro bruto em reais. Selecione um mês para consultar os valores." className="min-w-0 pt-3 pb-7 pl-14">
+            <div
+              role="group"
+              aria-label="Faturamento e lucro bruto em reais. Selecione um mês para consultar os valores."
+              className="min-w-0 pt-3 pb-7 pl-14"
+            >
               <div className="relative h-full min-h-40">
                 {ticks.map((amount) => (
                   <div
                     key={amount}
                     aria-hidden="true"
-                    className={cn("absolute inset-x-0 border-t", amount === 0 ? "border-slate-300" : "border-dashed border-slate-200")}
+                    className={cn(
+                      "absolute inset-x-0 border-t",
+                      amount === 0
+                        ? "border-[var(--line)]"
+                        : "border-dashed border-[var(--border)]",
+                    )}
                     style={{ bottom: `${percent(amount)}%` }}
                   >
-                    <span className="absolute right-full mr-2 -translate-y-1/2 whitespace-nowrap text-[11px] tabular-nums text-[#64748B]">
+                    <span className="absolute right-full mr-2 -translate-y-1/2 whitespace-nowrap text-[11px] tabular-nums text-[var(--ink-muted)]">
                       {compactAmount.format(amount)}
                     </span>
                   </div>
@@ -143,8 +169,10 @@ export function FinancialOverview({ months }: { months: MonthlyFinancialSummary[
                         aria-label={`${label}, faturamento ${formatCurrencyBRL(m.revenue_brl)}, lucro bruto ${formatCurrencyBRL(m.gross_profit_brl)}${m.estimated_projects ? ", inclui estimativas" : ""}`}
                         onClick={() => setSelected(m.month)}
                         className={cn(
-                          "relative flex min-w-0 flex-1 cursor-pointer justify-center rounded-t-md focus-visible:outline-amber-500",
-                          isActive ? "bg-amber-100/50" : "hover:bg-slate-100/70",
+                          "app-focus relative flex min-w-0 flex-1 cursor-pointer justify-center rounded-t-[var(--radius-stamp)]",
+                          isActive
+                            ? "bg-[var(--amber-bg)]"
+                            : "hover:bg-[var(--surface-subtle)]",
                         )}
                       >
                         <span className="relative flex h-full w-[70%] max-w-11 justify-between">
@@ -153,8 +181,8 @@ export function FinancialOverview({ months }: { months: MonthlyFinancialSummary[
                               key={i}
                               className={cn(
                                 "relative w-[46%]",
-                                i === 0 ? "bg-[#0F172A]" : "bg-[#10B981]",
-                                amount < 0 ? "rounded-b-sm" : "rounded-t-sm",
+                                i === 0 ? "bg-[var(--navy-950)]" : "bg-[var(--success)]",
+                                amount < 0 ? "rounded-b-[2px]" : "rounded-t-[2px]",
                               )}
                               style={{
                                 top: `${100 - Math.max(zero, percent(amount))}%`,
@@ -163,12 +191,20 @@ export function FinancialOverview({ months }: { months: MonthlyFinancialSummary[
                             />
                           ))}
                         </span>
-                        <span className={cn(
-                          "absolute top-full mt-2 text-[11px] font-medium @[530px]:text-xs",
-                          isActive ? "font-bold text-[#92400E]" : "text-[#64748B]",
-                        )}>
-                          <span className={period === 12 ? "hidden @[440px]:inline" : ""}>{label.slice(0, 3)}</span>
-                          {period === 12 && <span className="@[440px]:hidden">{label[0]}</span>}
+                        <span
+                          className={cn(
+                            "absolute top-full mt-2 text-[11px] font-medium @[530px]:text-xs",
+                            isActive
+                              ? "font-semibold text-[var(--amber-700)]"
+                              : "text-[var(--ink-muted)]",
+                          )}
+                        >
+                          <span className={period === 12 ? "hidden @[440px]:inline" : ""}>
+                            {label.slice(0, 3)}
+                          </span>
+                          {period === 12 && (
+                            <span className="@[440px]:hidden">{label[0]}</span>
+                          )}
                         </span>
                       </button>
                     );
@@ -177,16 +213,16 @@ export function FinancialOverview({ months }: { months: MonthlyFinancialSummary[
               </div>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed bg-[#F8FAFC] p-5 text-center">
-              <p className="text-sm font-semibold">Nenhum pagamento no período</p>
-              <p className="mt-1 text-xs text-[#64748B]">
-                Marque Pagamento nos detalhes do projeto para atualizar o gráfico.
+            <div className="flex flex-col items-center justify-center rounded-[var(--radius-control)] border border-dashed border-[var(--line)] bg-[var(--surface-subtle)] p-6 text-center">
+              <p className="text-sm font-semibold text-[var(--ink)]">Nenhum pagamento no período</p>
+              <p className="mt-1 max-w-sm text-xs leading-relaxed text-[var(--ink-muted)]">
+                Registre a data de pagamento nos detalhes do projeto para acompanhar faturamento e lucro bruto por mês.
               </p>
             </div>
           )}
         </div>
-        <p className="mt-4 border-t pt-3 text-xs leading-relaxed text-[#64748B]">
-          Os projetos entram no mês do pagamento registrado no CRM. O lucro bruto é o valor do projeto menos o custo base.
+        <p className="mt-4 border-t border-[var(--border)] pt-3 text-xs leading-relaxed text-[var(--ink-muted)]">
+          Os projetos entram no mês do pagamento registrado no acompanhamento. O lucro bruto corresponde ao valor do projeto menos o custo base.
           {hasEstimates && " Projetos sem proposta salva usam valores estimados."}
         </p>
       </CardContent>

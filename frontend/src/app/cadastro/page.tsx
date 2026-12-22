@@ -2,16 +2,18 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { landingConfig } from "@/components/landing/landingConfig";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Building2, Loader2, UserPlus } from "lucide-react";
+import { UserPlus } from "lucide-react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
+import { landingConfig } from "@/components/landing/landingConfig";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { StatusAlert } from "@/components/ui/status-alert";
 import { registerIntegrador } from "@/lib/api";
 import { maskCpfOrCnpj } from "@/lib/formatters";
 
@@ -51,45 +53,42 @@ export default function CadastroIntegradorPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] bg-[radial-gradient(ellipse_at_top,rgba(245,161,20,0.12)_0%,rgba(248,250,252,0)_58%)] px-4 py-10">
-      <div className="w-full max-w-lg space-y-6">
-        {/* Cabeçalho Oficial AUTOSOLAR IA */}
-        <div className="text-center space-y-2.5">
-          <AutoSolarLogo variant="light" className="mx-auto h-9 sm:h-10 w-auto" />
-          <p className="text-xs sm:text-sm font-medium text-[#64748B]">
-            Crie a conta da sua integradora para dimensionar e homologar projetos solares
-          </p>
+    <main className="relative flex min-h-screen items-center justify-center overflow-x-clip bg-[var(--surface-subtle)] px-4 py-12 [background-image:linear-gradient(var(--border)_1px,transparent_1px),linear-gradient(90deg,var(--border)_1px,transparent_1px)] [background-size:32px_32px]">
+      <div className="relative z-10 w-full max-w-lg space-y-6">
+        <div className="flex justify-center">
+          <Link
+            href="/"
+            aria-label="AutoSolar IA — voltar à página inicial"
+            className="app-focus inline-flex min-h-11 items-center rounded-[var(--radius-stamp)] px-2"
+          >
+            <AutoSolarLogo variant="light" className="h-9 w-auto" />
+          </Link>
         </div>
 
-        <Card className="overflow-hidden border-[#E2E8F0] shadow-[0_8px_30px_rgba(17,24,43,0.06)]">
-          <div className="flex h-1 w-full">
-            <div className="w-3/4 bg-[#11182B]" />
-            <div className="w-1/4 bg-[#F5A114]" />
-          </div>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg text-[#11182B]">
-              <Building2 className="h-5 w-5 text-[#F5A114]" />
+        <Card marks>
+          <CardHeader className="relative z-10">
+            <h1 className="font-sans text-xl font-bold leading-snug tracking-[-0.025em] text-[var(--ink)]">
               Cadastro de Integradora
-            </CardTitle>
+            </h1>
             <CardDescription>
-              Gerencie projetos, propostas comerciais, ART, diagramas CAD e dossiês de homologação em um só lugar.
+              Crie a conta da sua empresa para dimensionar sistemas, gerar propostas, ART, unifilar .DXF e dossiês de homologação.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="relative z-10">
             <form onSubmit={handleSubmit} className="space-y-4">
               {error && (
-                <div
+                <StatusAlert
                   id="register-error-banner"
-                  className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
-                >
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>{error}</span>
-                </div>
+                  severity="blocking"
+                  severityLabel="Erro no cadastro"
+                  title="Não foi possível concluir o cadastro"
+                  description={error}
+                />
               )}
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="reg-empresa">Razão Social / Nome da Integradora *</Label>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="reg-empresa">Razão social / Nome da integradora *</Label>
                   <Input
                     id="reg-empresa"
                     required
@@ -100,7 +99,7 @@ export default function CadastroIntegradorPage() {
                   />
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <Label htmlFor="reg-cnpj">CNPJ (opcional)</Label>
                   <Input
                     id="reg-cnpj"
@@ -111,8 +110,8 @@ export default function CadastroIntegradorPage() {
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="reg-nome">Nome do Responsável *</Label>
+                <div className="space-y-2">
+                  <Label htmlFor="reg-nome">Nome do responsável *</Label>
                   <Input
                     id="reg-nome"
                     required
@@ -124,7 +123,7 @@ export default function CadastroIntegradorPage() {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label htmlFor="reg-email">E-mail de acesso *</Label>
                 <Input
                   id="reg-email"
@@ -137,7 +136,7 @@ export default function CadastroIntegradorPage() {
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label htmlFor="reg-password">Senha (mínimo 6 caracteres) *</Label>
                 <Input
                   id="reg-password"
@@ -151,51 +150,60 @@ export default function CadastroIntegradorPage() {
                 />
               </div>
 
-              <div className="text-sm leading-5 text-slate-700">
-                <div className="flex min-h-11 items-start gap-3">
-                  <input required id="privacy" name="privacy" type="checkbox" className="mt-0.5 size-4 shrink-0 accent-slate-900" />
-                  <div>
-                    <label htmlFor="privacy">Estou ciente da </label>
-                    <a href={landingConfig.privacidade} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
-                      Política de Privacidade
-                    </a>.
-                  </div>
+              <div className="space-y-0.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)]/55 px-3.5 py-2">
+                <Checkbox
+                  required
+                  id="privacy"
+                  name="privacy"
+                  label={
+                    <span>
+                      Estou ciente da{" "}
+                      <a
+                        href={landingConfig.privacidade}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="app-focus rounded-[var(--radius-stamp)] font-semibold text-[var(--ink)] underline decoration-[var(--amber-600)] underline-offset-4 hover:text-[var(--amber-700)]"
+                      >
+                        Política de Privacidade
+                      </a>
+                      .
+                    </span>
+                  }
+                />
+                <Checkbox
+                  name="marketing"
+                  label="Quero receber novidades e ofertas por e-mail (opcional)."
+                />
+                <div className="pl-8 pb-1">
+                  <a
+                    href={landingConfig.termos}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="app-focus inline-flex min-h-11 items-center rounded-[var(--radius-stamp)] text-xs font-medium text-[var(--ink-muted)] underline underline-offset-4 hover:text-[var(--ink)]"
+                  >
+                    Consultar a minuta dos Termos de Uso
+                  </a>
                 </div>
-                <label className="flex min-h-11 items-start gap-3">
-                  <input name="marketing" type="checkbox" className="mt-0.5 size-4 shrink-0 accent-slate-900" />
-                  Quero receber novidades e ofertas por e-mail (opcional).
-                </label>
-                <a href={landingConfig.termos} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline">
-                  Consultar a minuta dos Termos de Uso
-                </a>
               </div>
+
               <Button
                 id="btn-submit-register"
                 type="submit"
                 className="w-full"
-                disabled={submitting}
+                loading={submitting}
               >
-                {submitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Criando conta...
-                  </>
-                ) : (
-                  <>
-                    <UserPlus className="h-4 w-4" />
-                    Criar Conta da Integradora
-                  </>
-                )}
+                {!submitting && <UserPlus className="h-4 w-4" aria-hidden="true" />}
+                {submitting ? "Criando conta…" : "Criar Conta da Integradora"}
               </Button>
             </form>
 
-            <div className="mt-5 pt-4 border-t border-[#E2E8F0] text-center text-sm text-[#475569]">
+            <div className="mt-5 border-t border-[var(--border)] pt-4 text-center text-sm text-[var(--ink-muted)]">
               Já possui conta?{" "}
               <Link
                 prefetch={false}
                 id="link-go-login"
                 href="/login"
-                className="font-bold text-[#11182B] underline decoration-[#F5A114] decoration-2 underline-offset-4 hover:text-[#D98B08]"
+                className="app-focus inline-flex min-h-11 items-center rounded-[var(--radius-stamp)] px-1 font-semibold text-[var(--ink)] underline decoration-[var(--amber-600)] decoration-2 underline-offset-4 hover:text-[var(--amber-700)]"
               >
                 Fazer login
               </Link>
@@ -203,6 +211,6 @@ export default function CadastroIntegradorPage() {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </main>
   );
 }
