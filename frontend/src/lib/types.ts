@@ -1087,8 +1087,6 @@ export interface AuthUserInfo {
 
 export interface AuthSessionResponse {
   authenticated: boolean;
-  access_token: string | null;
-  token_type: string;
   user: AuthUserInfo;
 }
 

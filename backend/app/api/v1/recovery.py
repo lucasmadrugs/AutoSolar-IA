@@ -205,6 +205,9 @@ def reset_password(
     if not user:
         db.commit()
         raise HTTPException(400, INVALID)
+    from app.services.session_service import revoke_all_user_sessions
+
+    revoke_all_user_sessions(db, usuario_id=user.id, reason="password_reset")
     db.commit()
     apply_postgres_rls_context(
         db,

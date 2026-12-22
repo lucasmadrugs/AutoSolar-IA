@@ -30,6 +30,7 @@ from app.models.technical_profile import TechnicalProfile
 from app.schemas.security import (
     AuthSessionResponse,
     AuthUserInfo,
+    ChangePasswordRequest,
     LoginRequest,
     MarketingPreference,
     RegisterIntegradorRequest,
@@ -253,14 +254,25 @@ def register_integrador(
             content={"accepted": True, "message": REGISTER_UNIFORM_NOTICE},
         )
 
-    access_token, _ = issue_auth_cookies(response, usuario=usuario)
-    result = AuthSessionResponse(
+    from app.services.session_service import create_session_and_issue_cookies
+
+    if db.get_bind().dialect.name == "postgresql":
+        from app.core.database import SessionLocal as ServiceSessionLocal
+
+        db.commit()
+        with ServiceSessionLocal() as svc_db:
+            svc_user = svc_db.get(Usuario, usuario.id)
+            assert svc_user is not None
+            create_session_and_issue_cookies(svc_db, response, usuario=svc_user, request=request)
+            svc_db.commit()
+    else:
+        create_session_and_issue_cookies(db, response, usuario=usuario, request=request)
+        db.commit()
+
+    return AuthSessionResponse(
         authenticated=True,
-        access_token=access_token,
         user=_build_user_info(usuario, integrador, profile_complete=_is_profile_complete(profile)),
     )
-    db.commit()
-    return result
 
 
 @router.post("/login", response_model=AuthSessionResponse)
@@ -270,7 +282,7 @@ def login_integrador(
     response: Response,
     db: Session = Depends(get_db),
 ) -> AuthSessionResponse:
-    """Autentica o integrador e grava Access + Refresh tokens em cookies HttpOnly seguros."""
+    """Autentica o integrador e grava Access + Refresh tokens exclusivamente em cookies HttpOnly seguros."""
     client_ip = extract_client_ip(request)
     normalized_email = payload.email.strip().lower()
 
@@ -322,14 +334,18 @@ def login_integrador(
             detail="E-mail ou senha inválidos.",
         )
 
+    from app.services.session_service import create_session_and_issue_cookies
+
     clear_login_failures(db, client_ip=client_ip, normalized_email=normalized_email)
+    session_row = create_session_and_issue_cookies(db, response, usuario=usuario, request=request)
+    db.commit()
+
     apply_postgres_rls_context(
         db,
         integrador.id,
         user_role=usuario.role,
         platform_role=usuario.platform_role,
     )
-    access_token, _ = issue_auth_cookies(response, usuario=usuario)
     record_audit_log(
         db,
         integrador_id=integrador.id,
@@ -338,12 +354,11 @@ def login_integrador(
         entidade="usuario",
         entidade_id=usuario.id,
         ip=client_ip,
-        detalhes={"role": usuario.role},
+        detalhes={"role": usuario.role, "session_id": session_row.id},
     )
 
     return AuthSessionResponse(
         authenticated=True,
-        access_token=access_token,
         user=_build_user_info(
             usuario,
             integrador,
@@ -358,7 +373,7 @@ def refresh_session(
     response: Response,
     db: Session = Depends(get_db),
 ) -> AuthSessionResponse:
-    """Renova os tokens JWT usando o Refresh Token salvo em cookie HttpOnly."""
+    """Rotaciona os tokens JWT usando o Refresh Token em cookie HttpOnly com detecção de reuso."""
     client_ip = extract_client_ip(request)
     ip_decision = consume_fixed_window(
         db,
@@ -387,13 +402,14 @@ def refresh_session(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Refresh token ausente. Faça login novamente.",
         )
+
     try:
-        payload = decode_token_payload(refresh_token, expected_type="refresh")
+        peek = decode_token_payload(refresh_token, expected_type="refresh")
     except HTTPException:
         db.commit()
         raise
 
-    sub = str(payload.get("sub") or "")
+    sub = str(peek.get("sub") or "")
     user_decision = consume_fixed_window(
         db,
         scope=f"refresh_user:{sub}",
@@ -415,31 +431,23 @@ def refresh_session(
             headers={"Retry-After": str(user_decision.retry_after)},
         )
 
-    usuario = db.execute(select(Usuario).where(Usuario.id == sub)).scalar_one_or_none()
-    if usuario is None or not usuario.ativo or payload.get("pwd", 0) != usuario.password_changed_at:
-        clear_auth_cookies(response)
-        db.commit()
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sessão inválida.")
+    from app.services.session_service import rotate_refresh_session
 
-    integrador = db.execute(
-        select(Integrador).where(Integrador.id == usuario.integrador_id)
-    ).scalar_one_or_none()
-    if integrador is None or not integrador.ativo:
-        clear_auth_cookies(response)
-        db.commit()
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Integrador inativo.")
-
-    db.commit()
+    usuario, integrador, _ = rotate_refresh_session(
+        db,
+        response,
+        raw_refresh_token=refresh_token,
+        request=request,
+        client_ip=client_ip,
+    )
     apply_postgres_rls_context(
         db,
         integrador.id,
         user_role=usuario.role,
         platform_role=usuario.platform_role,
     )
-    access_token, _ = issue_auth_cookies(response, usuario=usuario)
     return AuthSessionResponse(
         authenticated=True,
-        access_token=access_token,
         user=_build_user_info(
             usuario,
             integrador,
@@ -449,10 +457,170 @@ def refresh_session(
 
 
 @router.post("/logout")
-def logout_integrador(response: Response) -> dict[str, bool]:
-    """Encerra a sessão removendo os cookies HttpOnly."""
+def logout_integrador(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    """Revoga a sessão no banco e remove os cookies HttpOnly, invalidando qualquer refresh copiado."""
+    from app.core.auth import ACCESS_COOKIE_NAME
+    from app.services.session_service import revoke_session_by_id
+
+    for cookie_name, expected_type in (
+        (REFRESH_COOKIE_NAME, "refresh"),
+        (ACCESS_COOKIE_NAME, "access"),
+    ):
+        raw = request.cookies.get(cookie_name)
+        if not raw:
+            continue
+        try:
+            payload = decode_token_payload(raw, expected_type=expected_type)
+            sid = str(payload.get("sid") or "")
+            sub = str(payload.get("sub") or "")
+            if sid:
+                revoke_session_by_id(db, session_id=sid, usuario_id=sub or None, reason="logout")
+                db.commit()
+                break
+        except HTTPException:
+            continue
+
     clear_auth_cookies(response)
     return {"logged_out": True}
+
+
+@router.post("/change-password", response_model=AuthSessionResponse)
+def change_password(
+    payload: "ChangePasswordRequest",
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> AuthSessionResponse:
+    """Altera a senha do usuário autenticado, revoga TODAS as sessões anteriores e inicia uma sessão nova."""
+    import time
+    from app.schemas.security import ChangePasswordRequest as _ChangePwdReq  # noqa: F401
+    from app.services.session_service import create_session_and_issue_cookies, revoke_all_user_sessions
+
+    usuario = db.execute(select(Usuario).where(Usuario.id == ctx.usuario_id)).scalar_one_or_none()
+    if usuario is None or not verify_password_constant_time(payload.current_password, usuario.password_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Senha atual incorreta.")
+
+    password_error = validate_password_policy(payload.new_password, email=usuario.email)
+    if password_error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=password_error)
+
+    new_hash = hash_password(payload.new_password)
+    now = int(time.time())
+    new_pwd_ts = (usuario.password_changed_at + 1) if usuario.password_changed_at >= now else now
+
+    if db.get_bind().dialect.name == "postgresql":
+        from app.core.database import SessionLocal as ServiceSessionLocal
+
+        with ServiceSessionLocal() as svc_db:
+            svc_user = svc_db.get(Usuario, ctx.usuario_id)
+            assert svc_user is not None
+            svc_user.password_hash = new_hash
+            svc_user.password_changed_at = new_pwd_ts
+            revoke_all_user_sessions(svc_db, usuario_id=svc_user.id, reason="password_change")
+            create_session_and_issue_cookies(svc_db, response, usuario=svc_user, request=request)
+            svc_db.commit()
+    else:
+        usuario.password_hash = new_hash
+        usuario.password_changed_at = new_pwd_ts
+        revoke_all_user_sessions(db, usuario_id=usuario.id, reason="password_change")
+        create_session_and_issue_cookies(db, response, usuario=usuario, request=request)
+        db.commit()
+
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="PASSWORD_CHANGED",
+        entidade="usuario",
+        entidade_id=ctx.usuario_id,
+        ip=ctx.client_ip,
+    )
+    integrador = db.execute(select(Integrador).where(Integrador.id == ctx.integrador_id)).scalar_one()
+    return AuthSessionResponse(
+        authenticated=True,
+        user=_build_user_info(
+            usuario,
+            integrador,
+            profile_complete=_is_tenant_profile_complete(db, integrador.id),
+        ),
+    )
+
+
+@router.get("/sessions")
+def get_active_sessions(
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> list[dict]:
+    """Lista todas as sessões ativas do usuário autenticado."""
+    from app.services.session_service import list_active_sessions
+
+    return list_active_sessions(db, usuario_id=ctx.usuario_id, current_session_id=ctx.session_id)
+
+
+@router.delete("/sessions/{session_id}")
+def revoke_single_session(
+    session_id: str,
+    response: Response,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> dict[str, bool]:
+    """Revoga uma sessão ativa específica pertencente ao usuário autenticado."""
+    from app.services.session_service import revoke_session_by_id
+
+    revoked = revoke_session_by_id(
+        db,
+        session_id=session_id,
+        usuario_id=ctx.usuario_id,
+        reason="user_revoked",
+    )
+    if not revoked:
+        raise HTTPException(status_code=404, detail="Sessão não encontrada ou já encerrada.")
+    db.commit()
+    if session_id == ctx.session_id:
+        clear_auth_cookies(response)
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="SESSION_REVOKED",
+        entidade="user_session",
+        entidade_id=session_id,
+        ip=ctx.client_ip,
+    )
+    return {"revoked": True}
+
+
+@router.delete("/sessions")
+def revoke_other_sessions(
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> dict[str, int]:
+    """Encerra todas as demais sessões ativas do usuário autenticado, mantendo apenas a atual."""
+    from app.services.session_service import revoke_all_user_sessions
+
+    count = revoke_all_user_sessions(
+        db,
+        usuario_id=ctx.usuario_id,
+        reason="user_revoked_others",
+        except_session_id=ctx.session_id,
+    )
+    db.commit()
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="OTHER_SESSIONS_REVOKED",
+        entidade="usuario",
+        entidade_id=ctx.usuario_id,
+        ip=ctx.client_ip,
+        detalhes={"revoked_count": count},
+    )
+    return {"revoked_count": count}
 
 
 @router.get("/me", response_model=AuthSessionResponse)
@@ -463,7 +631,6 @@ def get_current_session(
     """Retorna os dados do integrador e usuário atualmente autenticados."""
     return AuthSessionResponse(
         authenticated=True,
-        access_token=None,
         user=AuthUserInfo(
             usuario_id=ctx.usuario_id,
             nome=ctx.usuario_nome,

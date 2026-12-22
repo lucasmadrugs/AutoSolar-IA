@@ -144,11 +144,47 @@ class OperationLock(Base):
     last_summary: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
 
 
+class UserSession(Base):
+    """Sessão persistida vinculada a uma família de refresh tokens para rotação e revogação."""
+
+    __tablename__ = "user_sessions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    family_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    usuario_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("usuarios.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    integrador_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("integradores.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    current_refresh_jti_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    ip_hash: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    user_agent_summary: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    last_used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    revoked_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class UsedRefreshToken(Base):
+    """Registro de refresh tokens já rotacionados para detecção de reuso e revogação da família."""
+
+    __tablename__ = "used_refresh_tokens"
+
+    jti_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    session_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    family_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+
+
 for _service_only_table in (
     RecoveryLimit.__table__,
     AuthRateLimit.__table__,
     AuthSecurityEvent.__table__,
     OperationLock.__table__,
+    UsedRefreshToken.__table__,
 ):
     event.listen(
         _service_only_table,

@@ -54,9 +54,21 @@ class PlatformRoleUpdateResponse(BaseModel):
 
 class AuthSessionResponse(BaseModel):
     authenticated: bool = True
-    access_token: str | None = None
-    token_type: str = "bearer"
     user: AuthUserInfo
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
+class ActiveSessionResponse(BaseModel):
+    session_id: str
+    created_at: datetime
+    last_used_at: datetime
+    expires_at: datetime
+    user_agent: str
+    is_current: bool = False
 
 
 class ClienteResponse(BaseModel):

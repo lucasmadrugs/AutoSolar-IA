@@ -26,14 +26,18 @@ class Settings(BaseSettings):
     equipment_assets_dir: str = str(BACKEND_ROOT / "assets" / "equipamentos")
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
-    # Autenticação JWT HttpOnly + compatibilidade opcional com Supabase Auth
+    # Autenticação JWT HttpOnly com emissor/audiência validados e cookies seguros
     jwt_secret_key: str = Field(default="", repr=False, exclude=True)
+    jwt_issuer: str = "autosolar-ia"
+    jwt_audience: str = "autosolar-api"
     resend_api_key: str = Field(default="", repr=False, exclude=True)
     password_reset_from: str = ""
     public_web_url: str = ""
     jwt_access_token_minutes: int = 30
     jwt_refresh_token_days: int = 14
     cookie_secure: bool = False
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    # Descontinuado na P1.2 (fallback JWT Supabase removido por segurança; mantido apenas para evitar vazamento se definido no ambiente)
     supabase_jwt_secret: str | None = Field(default=None, repr=False, exclude=True)
 
     # Criptografia LGPD (Fernet) — em produção informar LGPD_ENCRYPTION_KEY no ambiente
@@ -130,6 +134,23 @@ class Settings(BaseSettings):
         explicit_backend = "storage_backend" in self.model_fields_set or bool(os.environ.get("STORAGE_BACKEND"))
         if not explicit_backend and self.supabase_url and self.supabase_service_role_key:
             self.storage_backend = "supabase"
+        return self
+
+    @model_validator(mode="after")
+    def _validate_production_security(self) -> "Settings":
+        from urllib.parse import urlsplit
+
+        if self.cookie_samesite == "none" and not self.cookie_secure:
+            raise ValueError("COOKIE_SAMESITE=none exige COOKIE_SECURE=true.")
+        if self.app_env == "production":
+            if not self.cookie_secure:
+                raise ValueError("APP_ENV=production exige COOKIE_SECURE=true.")
+            for origin in self.cors_origins_list:
+                if origin == "*" or "*" in origin:
+                    raise ValueError("CORS_ORIGINS em produção não permite wildcard '*'; informe origens exatas.")
+                parsed = urlsplit(origin)
+                if parsed.scheme not in ("http", "https") or not parsed.netloc or parsed.path not in ("", "/"):
+                    raise ValueError(f"Origem CORS inválida em produção: {origin}")
         return self
 
     @property
