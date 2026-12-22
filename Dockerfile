@@ -13,6 +13,7 @@ RUN npm run build
 # Stage 2: Runtime unificado (Python 3.12 FastAPI + Node 22 Next.js)
 FROM python:3.12-slim-bookworm AS runtime
 
+ENV APP_ENV=production
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV NEXT_TELEMETRY_DISABLED=1

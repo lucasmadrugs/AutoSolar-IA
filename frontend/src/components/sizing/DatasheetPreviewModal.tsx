@@ -53,6 +53,50 @@ export function equipmentDocToPreviewTarget(doc: EquipmentDocument): DatasheetPr
   };
 }
 
+// Os PDFs do servidor também recebem X-Frame-Options: DENY. Assim como na
+// biblioteca de normas, a prévia usa um blob local e preserva o link original.
+function DatasheetFrame({ href, title }: { href: string; title: string }) {
+  const local = ["/equipment-assets/", "/api/v1/storage/asset?"].some((path) => {
+    const prefix = resolveAssetUrl(path);
+    return prefix && href.startsWith(prefix);
+  });
+  const [src, setSrc] = useState<string | null>(local ? "" : href);
+
+  useEffect(() => {
+    if (!local) return;
+    const controller = new AbortController();
+    let url = "";
+    fetch(href, { credentials: "include", signal: controller.signal })
+      .then(async (response) => {
+        const mime = response.headers.get("content-type")?.split(";")[0];
+        if (!response.ok || mime !== "application/pdf") throw new Error("PDF inválido");
+        const pdf = await response.blob();
+        if (controller.signal.aborted) return;
+        url = URL.createObjectURL(pdf);
+        setSrc(url);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSrc(null);
+      });
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [href, local]);
+
+  if (!src) {
+    return <p role="status" className="p-4 text-sm">{src === null ? "Não foi possível exibir o PDF." : "Carregando PDF…"}</p>;
+  }
+  return (
+    <iframe
+      id="datasheet-pdf-iframe"
+      title={`Prévia PDF - ${title}`}
+      src={src}
+      className="h-[60vh] min-h-[380px] w-full border-0 bg-white"
+    />
+  );
+}
+
 export function DatasheetPreviewModal({
   target,
   initialDoc = "datasheet",
@@ -246,12 +290,7 @@ export function DatasheetPreviewModal({
         {/* Visualizador PDF */}
         <div className="flex-1 overflow-hidden bg-slate-100">
           {currentHref ? (
-            <iframe
-              id="datasheet-pdf-iframe"
-              title={`Prévia PDF - ${target.title}`}
-              src={currentHref}
-              className="h-[60vh] min-h-[380px] w-full border-0 bg-white"
-            />
+            <DatasheetFrame key={currentHref} href={currentHref} title={target.title} />
           ) : (
             <div className="flex h-80 flex-col items-center justify-center gap-2 p-6 text-center text-sm text-[#64748B]">
               <Award className="h-8 w-8 text-[#94A3B8]" />
