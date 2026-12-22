@@ -8,7 +8,7 @@ CPFL = "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f"
 NEO = "2c6a55ee6737ec1ef2b43d45a28beafa75719e7614402584e430a55b35ab218c"
 LAYOUTS: dict[tuple[str, str, str, str, str], Callable] = {}
 for slug in ("cpfl-paulista", "cpfl-piratininga", "cpfl-santa-cruz", "rge-sul"):
-    for connection in ("Bifásico", "Trifásico"):
+    for connection in ("Monofásico", "Bifásico", "Trifásico"):
         LAYOUTS[slug, CPFL, "complete", "A3", connection] = cpfl.render
 for slug in ("neoenergia-coelba", "neoenergia-elektro", *NEO_TABELA_2):
     first = "Monofásico" if slug in NEO_TABELA_2 else "Bifásico"

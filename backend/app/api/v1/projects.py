@@ -39,6 +39,7 @@ from app.services.concessionarias_rules import (
     requires_utility_review,
 )
 from app.services.financial_engine import monthly_financials, project_price_brl
+from app.services.guided_flow_service import handle_utility_switch
 from app.services.kit_service import get_owned_kit, kit_configuration, preview_revision
 from app.services.solar_engine import calculate_quick_sizing
 from app.services.storage_service import (
@@ -464,6 +465,7 @@ def update_project(
             endereco_completo=payload.installation_address,
         )
 
+    old_utility = project.utility_company or ""
     if payload.utility_company is not None:
         project.utility_company = validated_utility(payload.utility_company)
         recalculate = True
@@ -615,6 +617,9 @@ def update_project(
         hom_cfg["min_ambient_temp_c"] = sizing.min_ambient_temp_c
         project.homologation_config = hom_cfg
 
+    if payload.utility_company is not None and old_utility != (project.utility_company or ""):
+        handle_utility_switch(project, old_utility, project.utility_company or "")
+
     db.flush()
     response = _serialize_project(project)
     record_audit_log(
@@ -646,6 +651,13 @@ def delete_project(
     for photo_field in ("entrance_photo_url", "breaker_photo_url"):
         if hom_cfg.get(photo_field):
             delete_private_file(str(hom_cfg[photo_field]))
+    gf = hom_cfg.get("guided_flow")
+    if isinstance(gf, dict) and isinstance(gf.get("uploads"), dict):
+        for item in gf["uploads"].values():
+            if isinstance(item, dict):
+                ref = item.get("storage_key") or item.get("file_url")
+                if ref:
+                    delete_private_file(str(ref))
 
     db.delete(project)
     db.commit()

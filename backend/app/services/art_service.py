@@ -239,7 +239,7 @@ def build_art_draft(
         merged.update(config_override.model_dump(exclude_unset=True))
 
     module = module_for(project.utility_company)
-    if module:
+    if module and getattr(module, "FORCES_ICP_ART", False):
         merged["signature_mode"] = "icp_brasil"
     cfg = ArtConfigInput(**merged)
 
@@ -282,8 +282,15 @@ def build_art_draft(
 
     # Versões anteriores salvaram o centro da cidade como se fosse um levantamento.
     # Não promover essa estimativa a coordenadas de projeto ao reabrir o formulário.
-    if module and (coord_source != "manual" or (lat, lng) in CITY_COORDINATES.values()
-                   or (lat, lng) in STATE_COORDINATES.values()):
+    if (
+        module
+        and getattr(module, "REQUIRES_MANUAL_COORDS_IN_ART", False)
+        and (
+            coord_source != "manual"
+            or (lat, lng) in CITY_COORDINATES.values()
+            or (lat, lng) in STATE_COORDINATES.values()
+        )
+    ):
         lat = lng = ""
         coord_source = "estimada_cidade"
 

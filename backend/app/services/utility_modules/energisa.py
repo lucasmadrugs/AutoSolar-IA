@@ -312,3 +312,580 @@ def entrance_spd(scenario: str | None) -> str:
     if scenario in {"urbano_com_pda", "rural"}:
         return "DPS entrada I / 275 V / 16 mm²"
     return "DPS entrada / confirmar local e PDA · NDU-001, p. 51"
+
+
+# Flags polimórficas do contrato do módulo (consumidas pelo motor transversal sem condicionais por nome)
+HANDLES_OWN_DISCONNECT_LAYOUT = True
+STRICT_STUDY_BLOCKING = True
+INCLUDES_EXCEL_MEMORIAL = True
+INCLUDES_SEPARATE_COMPENSATION_PDF = True
+FORCES_ICP_ART = True
+REQUIRES_MANUAL_COORDS_IN_ART = True
+SHOW_STUDY_BANNER = True
+ALLOWS_RESIDUAL_BENEFICIARY_SUM = True
+GROUNDING_SPEC = "Confirmar aterramento da UC, BEP, condutores e eletrodos conforme levantamento e NDU 001."
+
+
+def severe_errors(project, code, cfg, entry, checks) -> list[str]:
+    """Erros graves da NDU 013 v9 que bloqueiam exportação citando norma/item."""
+    errs = list(scope_errors(project, code, cfg))
+    if entry and entry.errors:
+        errs.extend(f"{ENTRY_REFERENCE} · {item}" for item in entry.errors)
+    for item in checks:
+        if item.status == "error":
+            errs.append(f"{ID} · {item.title}. {item.detail}")
+    return errs
+
+
+def evaluate_findings(project, code, cfg: dict, site, extra_fields: dict, entry, checks) -> list[dict]:
+    """Pendências e erros graves estruturados da Energisa NDU 013 v9 para a Revisão final."""
+    findings: list[dict] = []
+    for err in scope_errors(project, code, cfg):
+        findings.append({
+            "codigo": "ENERGISA_ESCOPO",
+            "titulo": "Fora do escopo declarado (NDU 013 v9)",
+            "o_que_falta": err,
+            "por_que_exigido": "Escopo suportado pela NDU 013 v9 no AutoSolar: BT até 75 kW, 1 inversor string, medição direta, sem transformador.",
+            "norma_ref": "NDU 013 v9.0",
+            "severidade": "erro_grave",
+            "etapa_destino": "cliente_uc" if "monofásica" in err or "254" in err or "rede" in err.lower() else "equipamentos",
+            "subetapa_destino": None,
+            "campo_destino": "grid_voltage" if "rede" in err.lower() or "254" in err else None,
+        })
+    for err in entry_errors(cfg):
+        is_gen = "instalada" in err
+        findings.append({
+            "codigo": "ENERGISA_ENTRADA_INSTALADA" if is_gen else "ENERGISA_ENTRADA_UC",
+            "titulo": "Declaração de geração instalada" if is_gen else "Dados obrigatórios do padrão de entrada (NDU 013)",
+            "o_que_falta": err,
+            "por_que_exigido": "NDU 013 v9 exige declaração da tensão, fases, disjuntor geral e se a geração já está instalada.",
+            "norma_ref": "NDU 013 v9.0 §7.2.6 Nota IV" if is_gen else "NDU 013 v9.0 §8.2 e Nota I",
+            "severidade": "erro_grave",
+            "etapa_destino": "documentos_concessionaria" if is_gen else "cliente_uc",
+            "subetapa_destino": "energisa_anexo_i" if is_gen else None,
+            "campo_destino": "generation_installed" if is_gen else "entrance_breaker_a",
+        })
+    if not cfg.get("entrance_environment"):
+        findings.append({
+            "codigo": "ENERGISA_AMBIENTE_DPS",
+            "titulo": "Ambiente do padrão para seleção do DPS de entrada",
+            "o_que_falta": "Informar se a UC é urbana sem PDA, urbana com PDA ou rural.",
+            "por_que_exigido": "Define DPS de entrada Classe I (16 mm²) ou Classe II (6 mm²), independente do inversor.",
+            "norma_ref": "NDU 001 v7.0 p. 51, Tabelas 2 e 3",
+            "severidade": "pendencia",
+            "etapa_destino": "cliente_uc",
+            "subetapa_destino": None,
+            "campo_destino": "entrance_environment",
+        })
+    if project.inverter_power_kw > 10:
+        findings.append({
+            "codigo": "ENERGISA_GT10_PRANCHAS",
+            "titulo": "Planta UTM 013.11 e Vista Frontal 013.13 (> 10 kW)",
+            "o_que_falta": "Acima de 10 kW exige planta de situação UTM (013.11) com limites/logradouros/derivação/ramal e vista frontal real (013.13) em A1 + PDF com ICP-Brasil.",
+            "por_que_exigido": "O centroide SIRGAS 2000 isolado não substitui o levantamento real exigido acima de 10 kW.",
+            "norma_ref": "NDU 013 v9.0 §7.2.6(a),(c) e Notas I–III",
+            "severidade": "erro_grave",
+            "etapa_destino": "diagramas",
+            "subetapa_destino": None,
+            "campo_destino": None,
+        })
+    allocations = cfg.get("credit_allocations") or []
+    if len(allocations) > 7:
+        findings.append({
+            "codigo": "ENERGISA_ANEXO_III_CONTINUACAO",
+            "titulo": "Continuação do Anexo III acima de 7 UCs beneficiárias",
+            "o_que_falta": f"Projeto possui {len(allocations)} UCs beneficiárias (acima de 7 linhas padrão do Anexo III).",
+            "por_que_exigido": "Folha complementar gerada sem perder UCs, porém a aceitação da continuação ainda depende de confirmação junto à Energisa.",
+            "norma_ref": "NDU 013 v9.0 · Anexo III (confirmação pendente)",
+            "severidade": "pendencia",
+            "etapa_destino": "documentos_concessionaria",
+            "subetapa_destino": "energisa_anexo_iii",
+            "campo_destino": "credit_allocations",
+        })
+    findings.append({
+        "codigo": "ENERGISA_TEMPLATES_OFICIAIS",
+        "titulo": "Modelos oficiais NDU 013 v9 (.xlsm / Anexo III PDF) ausentes no repositório",
+        "o_que_falta": "Substituir os Anexos I, II e III de estudo pelos modelos editáveis oficiais da Energisa e assinar com ICP-Brasil antes do protocolo.",
+        "por_que_exigido": "O pacote gerado é de estudo/revisão (`apto_para_protocolo = false`); nenhuma macro é executada no servidor.",
+        "norma_ref": "NDU 013 v9.0 · §7.2.6",
+        "severidade": "pendencia",
+        "etapa_destino": "documentos_concessionaria",
+        "subetapa_destino": "energisa_anexo_i",
+        "campo_destino": None,
+    })
+    return findings
+
+
+def get_manifest():
+    """Retorna o ManifestoModulo completo da Energisa NDU 013 v9.0 (módulo de referência)."""
+    from .manifest import (
+        CampoManifesto,
+        CampoOpcao,
+        DocumentoManifesto,
+        EscopoDeclarado,
+        ForaDeEscopoItem,
+        IdentidadeManifesto,
+        InstrucoesProtocolo,
+        ManifestoModulo,
+        NormaReferencia,
+        PlacaAdvertenciaSpec,
+        RequisitosDiagrama,
+        SubetapaDocumento,
+        ValidacaoManifesto,
+    )
+
+    return ManifestoModulo(
+        identidade=IdentidadeManifesto(
+            id=ID,
+            grupo="Grupo Energisa",
+            distribuidoras=dict(CODES),
+            normas=[
+                NormaReferencia(
+                    codigo="NDU 013 v9.0",
+                    titulo="Critérios para Conexão em Baixa Tensão de Acessantes de Geração Distribuída",
+                    revisao="v9.0",
+                    vigencia="01/04/2026 (capa) · histórico p. 69 registra 26/10/2026",
+                    vigencia_confirmada=False,
+                    evidencia="Recortes NDU 013 pp. 21, 39–40, 44–46, 57–58, 66, 83, 98 · SHA-256 ed15ddaa...3b38",
+                    divergencia=ALERTS["vigencia_013"],
+                ),
+                NormaReferencia(
+                    codigo="NDU 001 v7.0",
+                    titulo="Fornecimento de Energia Elétrica em Tensão Secundária (Edificações Individuais)",
+                    revisao="v7.0",
+                    vigencia="01/11/2024 (informada) · histórico p. 161 registra 01/07/2024",
+                    vigencia_confirmada=False,
+                    evidencia="Recortes NDU 001 pp. 21, 50–52, 73, 78 · docs/auditoria_unifilar/05_energisa_a.md",
+                    divergencia=ALERTS["vigencia_001"],
+                ),
+                NormaReferencia(
+                    codigo="NDU 015 v8.0",
+                    titulo="Critérios para Conexão em Média Tensão de Acessantes de GD",
+                    revisao="v8.0",
+                    vigencia="25/04/2026 (capa) · histórico p. 104 registra 26/10/2026",
+                    vigencia_confirmada=False,
+                    evidencia="Referência de exclusão para MT / > 75 kW",
+                    divergencia=ALERTS["vigencia_015"],
+                ),
+                NormaReferencia(
+                    codigo="NDU 003 v8.1",
+                    titulo="Fornecimento em Tensão Secundária a Edificações com Múltiplas UCs (EMUC)",
+                    revisao="v8.1",
+                    vigencia="01/11/2024 (tabela) · capa relatada fev/2025 (indisponível)",
+                    vigencia_confirmada=False,
+                    evidencia="Referência de exclusão para agrupamento/EMUC",
+                    divergencia=ALERTS["vigencia_003"],
+                ),
+            ],
+            fontes=list(MANIFEST["fontes"]),
+            status_modulo="referencia",
+            promessa_honesta=(
+                "Módulo de referência NDU 013 v9.0 (estudo técnico com bloqueios normativos). "
+                "Templates oficiais .xlsm e Anexo III PDF ainda não estão versionados no repositório; "
+                "apto_para_protocolo permanece falso até substituição pelos arquivos oficiais e assinatura ICP-Brasil pelo RT."
+            ),
+            divergencias_registradas=dict(ALERTS),
+        ),
+        escopo=EscopoDeclarado(
+            resumo_suportado=SCOPE["estudo"],
+            ligacoes_suportadas=["Bifásico", "Trifásico"],
+            tensoes_suportadas={code: available_grids(code) for code in CODES.values()},
+            potencia_min_kw=0.0,
+            potencia_max_kw=75.0,
+            topologias_suportadas=["inversor_string_unico_bt_medicao_direta"],
+            fora_de_escopo=[
+                ForaDeEscopoItem(codigo=k, descricao=desc, acao_bloqueio="bloquear_exportacao", norma_ref="NDU 013 v9.0")
+                for k, desc in SCOPE["pendente"].items()
+            ],
+        ),
+        subetapas=[
+            SubetapaDocumento(
+                id="energisa_anexo_i",
+                ordem=1,
+                codigo="4.1",
+                titulo="Anexo I — Solicitação/Orçamento de Conexão",
+                descricao=(
+                    "Reúne identificação da UC, enquadramento da rede, situação da geração já instalada "
+                    "e declaração de grupos geradores existentes (aba FORMULARIO do .xlsm oficial)."
+                ),
+                quando_se_aplica="Sempre aplicável em toda solicitação BT na Energisa.",
+                aplicabilidade="sempre",
+                campos_ids=[
+                    "uc_number",
+                    "consumer_class",
+                    "subgroup",
+                    "generation_installed",
+                    "declaracao_gerador_existente",
+                    "remote_self_consumption",
+                ],
+                documentos_ids=["energisa_anexo_i_xlsm_pdf"],
+                observacoes_norma=[
+                    "Na NDU 013 v9.0, o arquivo oficial .xlsm unifica Anexo I (FORMULARIO) e Anexo II (MD-SOLAR).",
+                    "Macro de planilha nunca é executada no servidor.",
+                ],
+            ),
+            SubetapaDocumento(
+                id="energisa_anexo_ii",
+                ordem=2,
+                codigo="4.2",
+                titulo="Anexo II — Memorial descritivo",
+                descricao=(
+                    "Consolida dados técnicos do arranjo, proteções, cabeamento, DPS de entrada (NDU 001 p. 51) "
+                    "e memória de cálculo (aba MD-SOLAR do mesmo .xlsm + PDF correspondente)."
+                ),
+                quando_se_aplica="Sempre aplicável; compartilha a planilha oficial do Anexo I (não cria arquivo paralelo inventado).",
+                aplicabilidade="sempre",
+                campos_ids=["entrance_environment", "observacoes_memorial_energisa"],
+                documentos_ids=["energisa_anexo_ii_memorial"],
+                observacoes_norma=[
+                    "A página 98 da NDU 013 v9 exibe apenas referência visual; preservar nomes originais ao substituir pelo .xlsm oficial.",
+                    "A aba DU-SOLAR da planilha não substitui a prancha CAD A1.",
+                ],
+            ),
+            SubetapaDocumento(
+                id="energisa_anexo_iii",
+                ordem=3,
+                codigo="4.3",
+                titulo="Anexo III — Sistema de Compensação",
+                descricao=(
+                    "Rateio de créditos entre UCs beneficiárias (percentuais somando ≤ 100%, resíduo na geradora) "
+                    "ou cadastro/alteração/descadastramento de compensação."
+                ),
+                quando_se_aplica="Somente quando houver UCs beneficiárias ou solicitação de cadastro/alteração/descadastramento.",
+                aplicabilidade="tem_beneficiarias_ou_rateio",
+                campos_ids=["tipo_operacao_compensacao", "credit_allocations"],
+                documentos_ids=["energisa_anexo_iii_pdf"],
+                observacoes_norma=[
+                    "Sem beneficiárias ou alteração, esta subetapa não se aplica e o dossiê registra Anexo III como 'não aplicável'.",
+                    "Acima de 7 UCs beneficiárias, nenhuma UC é descartada, mas a folha de continuação exige confirmação com a Energisa.",
+                ],
+            ),
+            SubetapaDocumento(
+                id="energisa_complementares",
+                ordem=4,
+                codigo="4.4",
+                titulo="ART/TRT · Procuração · Certificados INMETRO",
+                descricao=(
+                    "Verificação dos anexos obrigatórios/condicionais: ART/TRT com ICP-Brasil, procuração "
+                    "quando solicitante ≠ titular e certificados INMETRO dos inversores/módulos."
+                ),
+                quando_se_aplica="ART/TRT e INMETRO sempre; procuração somente quando solicitante ≠ titular.",
+                aplicabilidade="sempre",
+                campos_ids=["applicant_is_holder"],
+                documentos_ids=["energisa_prancha_cad", "energisa_procuracao", "energisa_inmetro"],
+                uploads_ids=["procuracao_assinada", "art_assinada"],
+                observacoes_norma=[PROXY, ICP],
+            ),
+        ],
+        campos=[
+            CampoManifesto(
+                id="uc_number",
+                canonico=True,
+                rotulo="Número da Unidade Consumidora (UC)",
+                tipo="text",
+                origem="fatura",
+                obrigatorio_quando="sempre",
+                norma_ref="NDU 013 v9.0 · Anexo I",
+                etapa_origem="cliente_uc",
+            ),
+            CampoManifesto(
+                id="consumer_class",
+                canonico=True,
+                rotulo="Classe de consumo",
+                tipo="select",
+                origem="fatura",
+                obrigatorio_quando="sempre",
+                norma_ref="NDU 013 v9.0 · Anexo I",
+                etapa_origem="cliente_uc",
+            ),
+            CampoManifesto(
+                id="subgroup",
+                canonico=True,
+                rotulo="Subgrupo tarifário (Grupo B / A)",
+                tipo="select",
+                origem="fatura",
+                obrigatorio_quando="sempre",
+                norma_ref="NDU 013 v9.0 · NDU 015 v8.0",
+                etapa_origem="cliente_uc",
+            ),
+            CampoManifesto(
+                id="generation_installed",
+                canonico=True,
+                rotulo="A microgeração já está instalada na UC?",
+                tipo="boolean",
+                origem="manual",
+                obrigatorio_quando="sempre",
+                norma_ref="NDU 013 v9.0 §7.2.6, Nota IV",
+                etapa_origem="documentos_concessionaria",
+                dica="Obrigatório declarar explicitamente Sim ou Não conforme Nota IV da NDU 013.",
+            ),
+            CampoManifesto(
+                id="declaracao_gerador_existente",
+                canonico=False,
+                rotulo="Declaração de grupos geradores / GD existentes na UC",
+                tipo="select",
+                origem="manual",
+                opcoes=[
+                    CampoOpcao(valor="Não possui", rotulo="Não possui geração ou gerador existente"),
+                    CampoOpcao(valor="Possui GD existente", rotulo="Possui microgeração existente (expansão — fora do escopo automático)"),
+                    CampoOpcao(valor="Possui grupo gerador", rotulo="Possui grupo gerador particular (declarar intertravamento)"),
+                ],
+                obrigatorio_quando="sempre",
+                norma_ref="NDU 013 v9.0 Seção 6 item 'i'",
+                etapa_origem="documentos_concessionaria",
+            ),
+            CampoManifesto(
+                id="remote_self_consumption",
+                canonico=True,
+                rotulo="Haverá UCs beneficiárias ou alteração de compensação (Anexo III)?",
+                tipo="boolean",
+                origem="manual",
+                norma_ref="NDU 013 v9.0 · Anexo III",
+                etapa_origem="documentos_concessionaria",
+            ),
+            CampoManifesto(
+                id="entrance_environment",
+                canonico=True,
+                rotulo="Ambiente do padrão de entrada (para DPS NDU 001)",
+                tipo="select",
+                origem="manual",
+                opcoes=[
+                    CampoOpcao(valor="urbano_sem_pda", rotulo="Urbano sem PDA (DPS Classe II · 6 mm²)"),
+                    CampoOpcao(valor="urbano_com_pda", rotulo="Urbano com PDA (DPS Classe I · 16 mm²)"),
+                    CampoOpcao(valor="rural", rotulo="Rural (DPS Classe I · 16 mm²)"),
+                ],
+                obrigatorio_quando="sempre",
+                norma_ref="NDU 001 v7.0 p. 51, Tabelas 2 e 3",
+                etapa_origem="cliente_uc",
+            ),
+            CampoManifesto(
+                id="observacoes_memorial_energisa",
+                canonico=False,
+                rotulo="Observações complementares do Anexo II (MD-SOLAR)",
+                tipo="textarea",
+                origem="manual",
+                norma_ref="NDU 013 v9.0 · Anexo II",
+                etapa_origem="documentos_concessionaria",
+                dica="Informações adicionais de carga ou condições do padrão para conferência do RT.",
+            ),
+            CampoManifesto(
+                id="tipo_operacao_compensacao",
+                canonico=False,
+                rotulo="Tipo de operação no Anexo III",
+                tipo="select",
+                origem="manual",
+                opcoes=[
+                    CampoOpcao(valor="cadastro", rotulo="Cadastro inicial de compensação"),
+                    CampoOpcao(valor="alteracao", rotulo="Alteração de rateio / UCs beneficiárias"),
+                    CampoOpcao(valor="descadastramento", rotulo="Descadastramento de UC beneficiária"),
+                ],
+                obrigatorio_quando="tem_beneficiarias_ou_rateio",
+                norma_ref="NDU 013 v9.0 · Anexo III",
+                etapa_origem="documentos_concessionaria",
+            ),
+            CampoManifesto(
+                id="credit_allocations",
+                canonico=True,
+                rotulo="UCs beneficiárias e percentuais de rateio",
+                tipo="credit_allocations",
+                origem="manual",
+                obrigatorio_quando="tem_beneficiarias_ou_rateio",
+                validacao_formato="percentual_0_100_soma_lte_100",
+                norma_ref="NDU 013 v9.0 · Anexo III",
+                etapa_origem="documentos_concessionaria",
+                dica="A soma dos percentuais das beneficiárias deve ser ≤ 100% (resíduo fica na UC geradora).",
+            ),
+            CampoManifesto(
+                id="applicant_is_holder",
+                canonico=True,
+                rotulo="O próprio titular assina e protocola a solicitação",
+                tipo="boolean",
+                origem="manual",
+                norma_ref="NDU 013 v9.0 · Procuração",
+                etapa_origem="documentos_concessionaria",
+            ),
+        ],
+        documentos=[
+            DocumentoManifesto(
+                id="energisa_anexo_i_xlsm_pdf",
+                nome_oficial="Anexo I — Formulário de Orçamento de Conexão (v9.0)",
+                anexo_correspondente="Anexo I (.xlsm aba FORMULARIO + PDF)",
+                aplicabilidade="sempre",
+                status_template="generico_estudo",
+                declaracao_ausencia=(
+                    "Template oficial .xlsm da Energisa NDU 013 v9 não está versionado no repositório. "
+                    "Gerada minuta de estudo (PDF + XLSX genérico); substituir pelo .xlsm oficial preservando o nome original."
+                ),
+                adapter_gerador="access_form",
+                nome_arquivo_saida="01_Formulario_Solicitacao_Acesso.pdf",
+                preservar_nome_oficial=True,
+                assinatura_exigida=ICP,
+                nao_substitui=["Planilha oficial .xlsm da Energisa NDU 013 v9.0"],
+                norma_ref="NDU 013 v9.0 · Anexo I",
+            ),
+            DocumentoManifesto(
+                id="energisa_anexo_ii_memorial",
+                nome_oficial="Anexo II — Memorial Descritivo (MD-SOLAR)",
+                anexo_correspondente="Anexo II (mesmo .xlsm do Anexo I + PDF)",
+                aplicabilidade="sempre",
+                status_template="generico_estudo",
+                declaracao_ausencia=(
+                    "No fluxo oficial Energisa, Anexo II integra o mesmo .xlsm (aba MD-SOLAR) do Anexo I. "
+                    "Sem template .xlsm versionado, o sistema gera Memorial de estudo PDF + 02_Memorial_Generico.xlsx."
+                ),
+                adapter_gerador="memorial",
+                nome_arquivo_saida="02_Memorial_Descritivo_Tecnico.pdf",
+                preservar_nome_oficial=True,
+                assinatura_exigida=ICP,
+                nao_substitui=["Aba MD-SOLAR do .xlsm oficial da Energisa", "Prancha CAD A1 (DU-SOLAR não substitui prancha)"],
+                norma_ref="NDU 013 v9.0 · Anexo II (p. 98)",
+            ),
+            DocumentoManifesto(
+                id="energisa_anexo_iii_pdf",
+                nome_oficial="Anexo III — Formulário de Sistema de Compensação",
+                anexo_correspondente="Anexo III (PDF oficial)",
+                aplicabilidade="tem_beneficiarias_ou_rateio",
+                status_template="generico_estudo",
+                declaracao_ausencia=(
+                    "Modelo PDF oficial do Anexo III não está versionado no repositório; gerada minuta de estudo. "
+                    "Quando não há beneficiárias, este documento é registrado como 'não aplicável'."
+                ),
+                adapter_gerador="energisa_anexo_iii",
+                nome_arquivo_saida="08_Anexo_III_Compensacao_Generico.pdf",
+                preservar_nome_oficial=True,
+                assinatura_exigida="Titular ou procurador (" + PROXY + ")",
+                nao_substitui=["PDF oficial preenchível do Anexo III da Energisa"],
+                norma_ref="NDU 013 v9.0 · Anexo III",
+            ),
+            DocumentoManifesto(
+                id="energisa_prancha_cad",
+                nome_oficial="Prancha CAD A1 (NDU 013.01 + 013.09)",
+                anexo_correspondente="Diagrama Unifilar + Blocos (e Planta UTM 013.11 + Vista Frontal 013.13 > 10 kW)",
+                aplicabilidade="sempre",
+                status_template="generico_estudo",
+                declaracao_ausencia="Prancha A1 de estudo conforme texto da norma (revisão visual humana pendente; acima de 10 kW faltam planta 013.11 e vista frontal 013.13).",
+                adapter_gerador="unifilar_cad",
+                nome_arquivo_saida="03_Diagrama_Unifilar.pdf",
+                assinatura_exigida=ICP,
+                nao_substitui=["Planta de Situação UTM 013.11 e Vista Frontal 013.13 (> 10 kW)"],
+                norma_ref="NDU 013 v9.0 §7.2.6 e Seção 13",
+            ),
+            DocumentoManifesto(
+                id="energisa_procuracao",
+                nome_oficial="Procuração de Terceiro",
+                anexo_correspondente="Procuração (somente solicitante ≠ titular)",
+                aplicabilidade="solicitante_diferente_titular",
+                status_template="generico_estudo",
+                declaracao_ausencia=PROXY,
+                adapter_gerador="procuracao",
+                nome_arquivo_saida="06_Procuracao_Cliente.pdf",
+                assinatura_exigida="Titular da UC (cartório ou ICP-Brasil — confirmar no portal)",
+                norma_ref="NDU 013 v9.0 · Procuração (ressalva pp. 27/101)",
+            ),
+            DocumentoManifesto(
+                id="energisa_inmetro",
+                nome_oficial="Certificados INMETRO e Datasheets",
+                anexo_correspondente="Portarias INMETRO 140/2022 e 515/2023",
+                aplicabilidade="sempre",
+                status_template="generico_estudo",
+                declaracao_ausencia="Anexe os certificados oficiais de registro INMETRO do inversor e módulos na biblioteca.",
+                adapter_gerador="datasheets",
+                nome_arquivo_saida="05_Datasheets_e_Inmetro.pdf",
+                assinatura_exigida="Não se aplica",
+                norma_ref="Portarias INMETRO 140/2022 e 515/2023 · NBR IEC 62116",
+            ),
+        ],
+        validacoes=[
+            ValidacaoManifesto(
+                codigo="ENERGISA_TABELAS_5_8",
+                titulo="Limites de ligação, tensão e potência (Tabelas 5 a 8)",
+                severidade="erro_grave",
+                norma_ref="NDU 013 v9.0 §8.2, Tabelas 5–8",
+                etapa_destino="cliente_uc",
+                campo_destino="grid_voltage",
+                descricao="Valida combinação distribuidora × rede × polos × faixa de potência.",
+            ),
+            ValidacaoManifesto(
+                codigo="ENERGISA_AFCI",
+                titulo="Verificação de AFCI (Voc > 120 Vcc e Isc > 20 A)",
+                severidade="erro_grave",
+                norma_ref="NDU 013 v9.0 §11.8 · Portaria INMETRO 515/2023",
+                etapa_destino="equipamentos",
+                descricao="Bloqueia dispensa indevida de AFCI acima de 120 Vcc e 20 A.",
+            ),
+            ValidacaoManifesto(
+                codigo="ENERGISA_GT10_UTM",
+                titulo="Coordenadas SIRGAS 2000 / Planta 013.11 / Vista Frontal 013.13 (> 10 kW)",
+                severidade="erro_grave",
+                norma_ref="NDU 013 v9.0 §7.2.6(a),(c)",
+                etapa_destino="cliente_uc",
+                campo_destino="latitude",
+                descricao="Acima de 10 kW exige coordenada real confirmada, planta UTM 013.11 e vista frontal 013.13.",
+            ),
+            ValidacaoManifesto(
+                codigo="ENERGISA_ESCOPO_RESTRITO",
+                titulo="Restrições declaradas de escopo (ESS mono/254V, >75 kW, micro, BESS, EMUC)",
+                severidade="erro_grave",
+                norma_ref="NDU 013 v9.0 · NDU 015 v8.0 · NDU 003 v8.1",
+                etapa_destino="equipamentos",
+                descricao="Topologias fora do recorte automático permanecem bloqueadas com pendência explícita.",
+            ),
+        ],
+        diagramas=RequisitosDiagrama(
+            tipos_exigidos=["unifilar", "diagrama_blocos"],
+            tipos_condicionais={
+                "planta_situacao_utm": "potencia_gt_10",
+                "vista_frontal_padrao": "potencia_gt_10",
+            },
+            formato_folha_padrao="A1",
+            versao_dxf="AC1024",
+            regra_cor="padrao_cad",
+            dsv_obrigatorio_bt_com_inversor=False,
+            dsv_regra=DSV,
+            placa_advertencia=PlacaAdvertenciaSpec(
+                dimensoes_mm="250 × 180 mm (25 × 18 cm)",
+                texto="CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA",
+                material="PVC ou acrílico ≥ 1 mm, tinta anticorrosiva",
+                quantidade_minima=1,
+                fixacao="Junto à medição",
+                proibicoes=["Sem adesivos", "Sem publicidade ou logotipo de integrador"],
+                exige_endereco=False,
+                norma_ref="NDU 013.13 · §11.9 (remissão divergente a 10.8 em §7.2.6(c))",
+                confirmada=False,
+            ),
+            renderer_adapter="engine.unifilar.overrides.energisa:render",
+            regras_graficas=[
+                "Prancha A1 paisagem com Unifilar NDU 013.01 + Diagrama de Blocos NDU 013.09.",
+                "A aba DU-SOLAR da planilha oficial não substitui a prancha CAD separada (PDF + DXF).",
+                "Carimbo próprio AutoSolar; revisão visual humana pendente.",
+            ],
+        ),
+        protocolo=InstrucoesProtocolo(
+            canal_portal="Portal GD Energisa / Energisa On",
+            portal_url="https://www.energisa.com.br/para-sua-casa/servicos/outros-servicos/geracao-distribuida",
+            ordem_upload=[
+                "Anexo I + II (.xlsm oficial + PDF correspondente)",
+                "Anexo III — Compensação (somente se houver beneficiárias ou alteração)",
+                "Prancha CAD A1 (PDF + DXF separados)",
+                "ART/TRT assinada com ICP-Brasil",
+                "Certificados INMETRO e Datasheets",
+                "Procuração (somente se solicitante ≠ titular)",
+            ],
+            nomes_esperados=[
+                "Preservar o nome original do arquivo .xlsm oficial da Energisa ao substituir o Anexo I/II.",
+            ],
+            passos_externos_integrador=[
+                "Baixar e preencher o .xlsm oficial da NDU 013 v9 e o PDF oficial do Anexo III (se aplicável).",
+                "Emitir a ART/TRT e assinar todos os documentos técnicos com certificado ICP-Brasil do RT.",
+                "Acima de 10 kW, anexar Planta de Situação UTM (013.11) e Vista Frontal real (013.13).",
+                "Protocolar diretamente no portal Energisa com o login do acessante ou procurador.",
+            ],
+            prazos_criticos=[
+                "Orçamento de conexão: 15 dias (REN 1.000/2021).",
+                "Vistoria: 7 dias úteis após solicitação.",
+            ],
+            procuracao_regra="Obrigatória somente quando o solicitante/protocolante for diferente do titular da UC.",
+            procuracao_exige_cartorio_ou_icp=PROXY,
+        ),
+    )
+

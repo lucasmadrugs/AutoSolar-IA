@@ -445,6 +445,7 @@ def download_individual_homologation_pdf(
 def download_homologation_zip(
     project_id: str,
     payload: HomologationConfigInput | None = None,
+    export_mode: Literal["estudo", "pronto"] = Query(default="estudo"),
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
     x_declaracao: Literal["revisao-tecnica-v1"] = Header(...),
@@ -452,6 +453,19 @@ def download_homologation_zip(
     """Gera e devolve o Dossiê Completo (.ZIP) padronizado para upload nos portais das concessionárias."""
     project = get_owned_project_or_403(db, project_id, ctx)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    from app.services.guided_flow_service import build_guided_flow_response, record_artifact_generation
+
+    if export_mode == "pronto":
+        flow = build_guided_flow_response(db, project, profile)
+        if flow.revisao_final.bloqueado_exportacao_pronto:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "Exportação como 'pronto para protocolo' bloqueada: conclua a Revisão final e resolva "
+                    f"{flow.revisao_final.total_erros_graves} erro(s) grave(s) e "
+                    f"{flow.revisao_final.total_pendencias} pendência(s)."
+                ),
+            )
     try:
         zip_bytes, zip_name = generate_homologation_zip(db, project, profile, config_override=payload)
     except HTTPException:
@@ -463,6 +477,9 @@ def download_homologation_zip(
             detail=f"Erro ao empacotar Dossiê .ZIP: {exc}",
         ) from exc
 
+    record_artifact_generation(project, profile, "dossie")
+    db.commit()
+
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,
@@ -471,7 +488,12 @@ def download_homologation_zip(
         entidade="dossie",
         entidade_id=project.id,
         ip=ctx.client_ip,
-        detalhes={"declaracao": x_declaracao, "filename": zip_name, "size_bytes": len(zip_bytes)},
+        detalhes={
+            "declaracao": x_declaracao,
+            "export_mode": export_mode,
+            "filename": zip_name,
+            "size_bytes": len(zip_bytes),
+        },
     )
 
     return Response(
@@ -488,6 +510,7 @@ def download_homologation_zip(
 def download_homologation_unified_pdf(
     project_id: str,
     payload: HomologationConfigInput | None = None,
+    export_mode: Literal["estudo", "pronto"] = Query(default="estudo"),
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
     x_declaracao: Literal["revisao-tecnica-v1"] = Header(...),
@@ -495,6 +518,19 @@ def download_homologation_unified_pdf(
     """Gera e devolve o Dossiê Unificado em PDF Único com capa e índice paginado."""
     project = get_owned_project_or_403(db, project_id, ctx)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    from app.services.guided_flow_service import build_guided_flow_response, record_artifact_generation
+
+    if export_mode == "pronto":
+        flow = build_guided_flow_response(db, project, profile)
+        if flow.revisao_final.bloqueado_exportacao_pronto:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "Exportação como 'pronto para protocolo' bloqueada: conclua a Revisão final e resolva "
+                    f"{flow.revisao_final.total_erros_graves} erro(s) grave(s) e "
+                    f"{flow.revisao_final.total_pendencias} pendência(s)."
+                ),
+            )
     try:
         pdf_bytes, pdf_name = generate_unified_dossier_pdf(db, project, profile, config_override=payload)
     except HTTPException:
@@ -506,6 +542,9 @@ def download_homologation_unified_pdf(
             detail=f"Erro ao gerar Dossiê Unificado PDF: {exc}",
         ) from exc
 
+    record_artifact_generation(project, profile, "dossie")
+    db.commit()
+
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,
@@ -514,7 +553,12 @@ def download_homologation_unified_pdf(
         entidade="dossie",
         entidade_id=project.id,
         ip=ctx.client_ip,
-        detalhes={"declaracao": x_declaracao, "filename": pdf_name, "size_bytes": len(pdf_bytes)},
+        detalhes={
+            "declaracao": x_declaracao,
+            "export_mode": export_mode,
+            "filename": pdf_name,
+            "size_bytes": len(pdf_bytes),
+        },
     )
 
     return Response(

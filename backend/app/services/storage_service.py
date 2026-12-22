@@ -38,6 +38,11 @@ ALLOWED_EXTENSIONS_BY_CATEGORY: dict[str, set[str]] = {
     "breaker_photo": {".jpg", ".jpeg", ".png", ".webp"},
     "equipment_datasheet": {".pdf"},
     "equipment_inmetro": {".pdf"},
+    "procuracao_assinada": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
+    "art_assinada": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
+    "identificacao_titular": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
+    "vista_frontal_padrao": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
+    "planta_situacao": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
 }
 
 

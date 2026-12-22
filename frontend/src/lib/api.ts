@@ -8,6 +8,7 @@ import type {
   ConcessionariaDetail,
   ConcessionariaNormasSummary,
   ConcessionariasListResponse,
+  CoordenadasSirgasPayload,
   CrmUpdate,
   DashboardSummary,
   DiagramLibraryResponse,
@@ -18,6 +19,9 @@ import type {
   EquipmentDocument,
   EquipmentLibraryQuery,
   EquipmentSyncResponse,
+  GuidedFlowResponse,
+  GuidedFlowStateUpdate,
+  GuidedUploadKind,
   HomologationConfigInput,
   HomologationDocumentKey,
   HomologationDossier,
@@ -740,12 +744,16 @@ export async function downloadHomologationZip(
   projectId: string,
   projectCode: string,
   payload?: HomologationConfigInput,
+  exportMode: "estudo" | "pronto" = "estudo",
 ): Promise<{ filename: string; size: number }> {
-  const res = await apiFetch(`/api/v1/projects/${projectId}/homologation/dossier/zip`, {
-    method: "POST",
-    headers: { ...declaration(confirmed, "revisao-tecnica-v1"), "Content-Type": "application/json" },
-    body: payload ? JSON.stringify(payload) : "{}",
-  });
+  const res = await apiFetch(
+    `/api/v1/projects/${projectId}/homologation/dossier/zip?export_mode=${exportMode}`,
+    {
+      method: "POST",
+      headers: { ...declaration(confirmed, "revisao-tecnica-v1"), "Content-Type": "application/json" },
+      body: payload ? JSON.stringify(payload) : "{}",
+    },
+  );
   if (!res.ok) {
     let detail = `Erro ao empacotar Dossiê .ZIP (HTTP ${res.status})`;
     try {
@@ -767,12 +775,16 @@ export async function downloadHomologationUnifiedPdf(
   projectId: string,
   projectCode: string,
   payload?: HomologationConfigInput,
+  exportMode: "estudo" | "pronto" = "estudo",
 ): Promise<{ filename: string; size: number }> {
-  const res = await apiFetch(`/api/v1/projects/${projectId}/homologation/dossier/unified-pdf`, {
-    method: "POST",
-    headers: { ...declaration(confirmed, "revisao-tecnica-v1"), "Content-Type": "application/json" },
-    body: payload ? JSON.stringify(payload) : "{}",
-  });
+  const res = await apiFetch(
+    `/api/v1/projects/${projectId}/homologation/dossier/unified-pdf?export_mode=${exportMode}`,
+    {
+      method: "POST",
+      headers: { ...declaration(confirmed, "revisao-tecnica-v1"), "Content-Type": "application/json" },
+      body: payload ? JSON.stringify(payload) : "{}",
+    },
+  );
   if (!res.ok) {
     let detail = `Erro ao gerar Dossiê Unificado PDF (HTTP ${res.status})`;
     try {
@@ -1172,3 +1184,76 @@ export const kitApi = {
   simulate: (kit: SolarKit, project_id: string, precos: "kit" | "catalogo") =>
     kitRequest<QuickSizingResponse>(`/${kit.id}/simular`, "POST", { project_id, precos, versao: kit.versao }),
 };
+
+// ==================== FLUXO GUIADO UNIVERSAL & MANIFESTOS ====================
+
+export async function getProjectGuidedFlow(projectId: string): Promise<GuidedFlowResponse> {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/guided-flow`, {
+    cache: "no-store",
+  });
+  return handleResponse<GuidedFlowResponse>(res);
+}
+
+export async function updateProjectGuidedFlow(
+  projectId: string,
+  payload: GuidedFlowStateUpdate,
+): Promise<GuidedFlowResponse> {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/guided-flow/state`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<GuidedFlowResponse>(res);
+}
+
+export async function convertProjectCoordinates(
+  projectId: string,
+  payload: { latitude: string; longitude: string; confirmada?: boolean },
+): Promise<CoordenadasSirgasPayload> {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/guided-flow/coordinates/convert`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<CoordenadasSirgasPayload>(res);
+}
+
+export async function uploadGuidedFlowDocument(
+  projectId: string,
+  docKind: GuidedUploadKind,
+  file: File,
+): Promise<{ doc_kind: string; file_url: string; original_filename: string; uploaded_at: string }> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await apiFetch(`/api/v1/projects/${projectId}/guided-flow/upload/${docKind}`, {
+    method: "POST",
+    body: form,
+  });
+  return handleResponse<{ doc_kind: string; file_url: string; original_filename: string; uploaded_at: string }>(res);
+}
+
+export async function downloadModuleConferencePdf(
+  projectId: string,
+  projectCode: string,
+  docId: string,
+): Promise<{ filename: string; size: number }> {
+  const res = await apiFetch(
+    `/api/v1/projects/${projectId}/guided-flow/module-summary/${encodeURIComponent(docId)}`,
+    { method: "POST" },
+  );
+  if (!res.ok) {
+    let detail = `Erro ao gerar folha de conferência (HTTP ${res.status})`;
+    try {
+      const data = await res.json();
+      if (typeof data?.detail === "string") detail = data.detail;
+    } catch {
+      // ignora
+    }
+    throw new Error(detail);
+  }
+  const blob = await res.blob();
+  const filename =
+    res.headers.get("X-Homologation-Filename") || `Conferencia_${docId}_${projectCode}.pdf`;
+  return triggerBrowserDownload(blob, filename);
+}
+

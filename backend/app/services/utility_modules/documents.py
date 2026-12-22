@@ -15,7 +15,10 @@ ART = "04_Espelho_ART_TRT.pdf"
 
 
 def banner(dossier, name):
-    if not dossier.modulo_normativo:
+    from app.services.utility_modules import module_for
+
+    mod = module_for(getattr(dossier, "utility_company", ""))
+    if not (mod and getattr(mod, "SHOW_STUDY_BANNER", False)):
         return ""
     return (
         f'<div style="padding:4pt;background:#fff3cd;color:#713f12;font: bold 8pt sans-serif">'
@@ -67,18 +70,49 @@ def memorial_sheet(project, dossier):
 
 
 def compensation_pdf(project, dossier, font_config):
-    rows = "".join(
-        f"<tr><td>{escape(r.uc_number)}</td><td>{escape(r.holder_name)}</td><td>{escape(r.address)}</td><td>{r.percentage:g}%</td></tr>"
-        for r in dossier.credit_allocations
-    )
-    mode = "Autoconsumo remoto" if dossier.remote_self_consumption else "Autoconsumo local"
+    allocs = list(dossier.credit_allocations or [])
+    if not dossier.remote_self_consumption and not allocs:
+        body_section = (
+            '<div style="padding:10pt;border:1px solid #94a3b8;background:#f8fafc;border-radius:4pt;margin:10pt 0;">'
+            "<strong>NÃO APLICÁVEL:</strong> Modalidade Autoconsumo Local sem UCs beneficiárias nem solicitação de "
+            "cadastro/alteração/descadastramento de compensação. Nenhum Anexo III é exigido para protocolo nesta configuração."
+            "</div>"
+        )
+    else:
+        primary = allocs[:7]
+        overflow = allocs[7:]
+        rows = "".join(
+            f"<tr><td>{i}</td><td>{escape(r.uc_number)}</td><td>{escape(r.holder_name)}</td><td>{escape(r.address)}</td><td>{r.percentage:g}%</td></tr>"
+            for i, r in enumerate(primary, start=1)
+        )
+        residuo = max(0.0, round(100.0 - float(dossier.credit_allocation_sum_pct), 2))
+        overflow_html = ""
+        if overflow:
+            extra_rows = "".join(
+                f"<tr><td>{i}</td><td>{escape(r.uc_number)}</td><td>{escape(r.holder_name)}</td><td>{escape(r.address)}</td><td>{r.percentage:g}%</td></tr>"
+                for i, r in enumerate(overflow, start=8)
+            )
+            overflow_html = (
+                '<div style="page-break-before:always;"></div>'
+                f"{banner(dossier, 'Anexo III — Folha de Continuação (> 7 UCs beneficiárias)')}"
+                "<h2>Continuação da Lista de UCs Beneficiárias (acima do limite de 7 linhas do formulário padrão)</h2>"
+                '<p style="color:#92400e;font-size:9.5pt;"><strong>Atenção:</strong> A aceitação de folha de continuação acima de 7 '
+                "beneficiárias não está formalmente confirmada na NDU 013 — confirme com a distribuidora antes do protocolo.</p>"
+                f"<table><tr><th>#</th><th>UC</th><th>Titular</th><th>Endereço</th><th>Créditos</th></tr>{extra_rows}</table>"
+            )
+        body_section = (
+            f"<table><tr><th>#</th><th>UC</th><th>Titular</th><th>Endereço</th><th>Créditos</th></tr>{rows}</table>"
+            f"<p>Rateio informado às beneficiárias: <strong>{dossier.credit_allocation_sum_pct:g}%</strong> · "
+            f"Resíduo na UC geradora: <strong>{residuo:g}%</strong> (total de {len(allocs)} beneficiária(s)).</p>"
+            f"{overflow_html}"
+        )
+    mode = "Autoconsumo remoto" if dossier.remote_self_consumption else "Autoconsumo local (não aplicável)"
     return HTML(
-        string=f"""<html lang="pt-BR"><style>body{{font:11pt sans-serif;color:#0F172A}}table{{width:100%}}td,th{{text-align:left;border-bottom:1px solid #ccc;padding:5pt;overflow-wrap:anywhere}}</style>
+        string=f"""<html lang="pt-BR"><style>body{{font:11pt sans-serif;color:#0F172A}}table{{width:100%;border-collapse:collapse}}td,th{{text-align:left;border-bottom:1px solid #ccc;padding:5pt;overflow-wrap:anywhere}}</style>
         {banner(dossier, "Anexo III")}<h1>Sistema de Compensação</h1>
         <p>{escape(project.client_name)} · UC geradora {escape(dossier.uc_number)}</p>
         <p>{escape(project.installation_address)} · {escape(project.utility_company)}</p><h2>{mode}</h2>
-        <table><tr><th>UC</th><th>Titular</th><th>Endereço</th><th>Créditos</th></tr>{rows}</table>
-        <p>Rateio informado {dossier.credit_allocation_sum_pct:g}%</p>
+        {body_section}
         <br><br><hr>Titular ou procurador<br><br><br><hr>{escape(dossier.status_assinatura)}</html>"""
     ).write_pdf(font_config=font_config)
 

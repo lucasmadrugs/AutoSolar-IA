@@ -1281,7 +1281,7 @@ def generate_unifilar_bundle(
             (project.connection_type == "Monofásico" and max(project.system_power_kwp, project.inverter_power_kw) <= 5)
             or (project.connection_type == "Trifásico" and min(project.system_power_kwp, project.inverter_power_kw) > 10)
         ))
-        or (not module and visible_disconnect != bool(layout.spec["topologia"]["seccionadora_visivel"]))
+        or (not getattr(module, "HANDLES_OWN_DISCONNECT_LAYOUT", False) and visible_disconnect != bool(layout.spec["topologia"]["seccionadora_visivel"]))
         or (module and module.scope_errors(project, module.BY_SLUG[slug], config)
             and project.status != "modelo")
         or utility_key == "Equatorial"
@@ -1298,7 +1298,7 @@ def generate_unifilar_bundle(
         ))
     ):
         layout = Layout(slug, "base_universal_pendente", layout.spec)
-    if module and not layout.render:
+    if module and getattr(module, "STRICT_STUDY_BLOCKING", False) and not layout.render:
         pending = module.ID + " · base universal, sem desenho validado para esta combinação."
         universal = get_concessionaria_rule("UNIVERSAL_ABNT")
         rule = replace(universal, mandatory_notes=(pending,))

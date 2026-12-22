@@ -38,8 +38,9 @@ def _evaluate_auto_check(
     """
     src = req.auto_check_source
     module = module_for(get_concessionaria_rule(project.utility_company, preserve_legacy_key=False).utility_key)
-    if module and src in module.CHECKLIST:
-        return False, "warning", module.CHECKLIST[src]
+    checklist_overrides = getattr(module, "CHECKLIST", None) or {}
+    if module and src in checklist_overrides:
+        return False, "warning", checklist_overrides[src]
     uc_number = str(hom_cfg.get("uc_number") or "").strip()
     entrance_photo = bool(hom_cfg.get("entrance_photo_url"))
     breaker_photo = bool(hom_cfg.get("breaker_photo_url"))

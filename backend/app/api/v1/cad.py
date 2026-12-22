@@ -62,6 +62,10 @@ def download_unifilar_dxf(
     dxf_bytes, preview = generate_unifilar_bundle(project=project, profile=profile, req=payload or UnifilarRequest())
 
     require_export(preview)
+    from app.services.guided_flow_service import record_artifact_generation
+
+    record_artifact_generation(project, profile, "diagramas")
+    db.commit()
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,
@@ -97,6 +101,10 @@ def download_unifilar_svg(
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     _, preview = generate_unifilar_bundle(project=project, profile=profile, req=payload or UnifilarRequest())
     require_export(preview)
+    from app.services.guided_flow_service import record_artifact_generation
+
+    record_artifact_generation(project, profile, "diagramas")
+    db.commit()
     svg_filename = preview.dxf_filename.replace(".dxf", ".svg")
     return Response(
         content=preview.svg_preview.encode("utf-8"),

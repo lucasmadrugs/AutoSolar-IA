@@ -1,0 +1,214 @@
+"""Endpoints do Motor Transversal de Fluxo Guiado Universal (etapas 1–7, SIRGAS2000 e documentos por manifesto)."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Literal
+
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.auth import (
+    CurrentIntegradorContext,
+    get_current_integrador,
+    get_owned_project_or_403,
+)
+from app.core.database import get_db
+from app.models.project import Project
+from app.models.technical_profile import TechnicalProfile
+from app.schemas.guided_flow import (
+    CoordenadasSirgasPayload,
+    CoordinatesConvertRequest,
+    GuidedFlowResponse,
+    GuidedFlowStateUpdate,
+)
+from app.services.audit_service import record_audit_log
+from app.services.guided_flow_service import (
+    UPLOAD_LABELS,
+    build_guided_flow_response,
+    generate_module_conference_pdf,
+    update_guided_flow_state,
+)
+from app.services.homologation_service import evaluate_homologation_dossier
+from app.services.storage_service import save_uploaded_file
+from app.services.utility_modules.coordinates import format_sirgas_bundle
+from app.services.utility_modules.protocol import require_export
+
+router = APIRouter(tags=["Fluxo Guiado Universal & Manifestos de Concessionária"])
+
+GuidedUploadKind = Literal[
+    "procuracao_assinada",
+    "art_assinada",
+    "identificacao_titular",
+    "vista_frontal_padrao",
+    "planta_situacao",
+]
+
+
+def _get_tenant_profile(project: Project, db: Session, integrador_id: str) -> TechnicalProfile | None:
+    if project.technical_profile_id:
+        profile = db.execute(
+            select(TechnicalProfile).where(
+                TechnicalProfile.id == project.technical_profile_id,
+                TechnicalProfile.integrador_id == integrador_id,
+            )
+        ).scalar_one_or_none()
+        if profile is not None:
+            return profile
+    return db.execute(
+        select(TechnicalProfile).where(TechnicalProfile.integrador_id == integrador_id)
+    ).scalar_one_or_none()
+
+
+@router.get("/projects/{project_id}/guided-flow", response_model=GuidedFlowResponse)
+def get_project_guided_flow(
+    project_id: str,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> GuidedFlowResponse:
+    """Retorna o estado do fluxo guiado universal, manifesto avaliado, coordenadas SIRGAS2000 e Revisão final."""
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    return build_guided_flow_response(db, project, profile)
+
+
+@router.put("/projects/{project_id}/guided-flow/state", response_model=GuidedFlowResponse)
+def save_project_guided_flow_state(
+    project_id: str,
+    payload: GuidedFlowStateUpdate,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> GuidedFlowResponse:
+    """Salva rascunho de etapa/subetapa (sem pular etapa não visitada), campos extras do manifesto e pino SIRGAS2000."""
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    response = update_guided_flow_state(db, project, profile, payload)
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="UPDATE_GUIDED_FLOW_STATE",
+        entidade="projeto",
+        entidade_id=project.id,
+        ip=ctx.client_ip,
+        detalhes={
+            "etapa_atual": response.etapa_atual,
+            "maior_etapa_desbloqueada": response.maior_etapa_desbloqueada,
+            "coordenada_confirmada": response.coordenadas_sirgas.confirmada,
+        },
+    )
+    return response
+
+
+@router.post("/projects/{project_id}/guided-flow/coordinates/convert", response_model=CoordenadasSirgasPayload)
+def convert_project_coordinates(
+    project_id: str,
+    payload: CoordinatesConvertRequest,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> CoordenadasSirgasPayload:
+    """Converte coordenadas decimais para SIRGAS 2000 (Decimal, GMS e UTM) em tempo real para conferência na Etapa 1."""
+    get_owned_project_or_403(db, project_id, ctx)
+    bundle = format_sirgas_bundle(payload.latitude, payload.longitude, confirmada=payload.confirmada)
+    if bundle["erro"]:
+        raise HTTPException(status_code=422, detail=str(bundle["erro"]))
+    return CoordenadasSirgasPayload(
+        confirmada=bool(bundle["confirmada"]),
+        source="manual" if bundle["decimal"] else "ausente",
+        latitude_str=payload.latitude.strip(),
+        longitude_str=payload.longitude.strip(),
+        decimal=bundle["decimal"],
+        gms=bundle["gms"],
+        utm=bundle["utm"],
+        erro=bundle["erro"],
+    )
+
+
+@router.post("/projects/{project_id}/guided-flow/upload/{doc_kind}")
+async def upload_guided_flow_document(
+    project_id: str,
+    doc_kind: GuidedUploadKind,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> dict[str, str]:
+    """Armazena no cofre privado (com isolamento multi-tenant e cobertura LGPD) anexos exigidos pelas etapas guiadas."""
+    project = get_owned_project_or_403(db, project_id, ctx)
+    saved = await save_uploaded_file(
+        file,
+        category=doc_kind,
+        integrador_id=ctx.integrador_id,
+        projeto_id=project.id,
+    )
+    file_url = str(saved["file_url"])
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    hom_cfg = dict(project.homologation_config or {})
+    gf = dict(hom_cfg.get("guided_flow") or {})
+    uploads = dict(gf.get("uploads") or {})
+    uploads[doc_kind] = {
+        "doc_kind": doc_kind,
+        "rotulo": UPLOAD_LABELS[doc_kind],
+        "file_url": file_url,
+        "storage_key": str(saved["storage_key"]),
+        "original_filename": str(saved["original_filename"]),
+        "uploaded_at": now_iso,
+    }
+    gf["uploads"] = uploads
+    hom_cfg["guided_flow"] = gf
+    project.homologation_config = hom_cfg
+    db.commit()
+
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="UPLOAD_GUIDED_FLOW_DOCUMENT",
+        entidade="projeto",
+        entidade_id=project.id,
+        ip=ctx.client_ip,
+        detalhes={"doc_kind": doc_kind, "storage_key": saved["storage_key"]},
+    )
+
+    return {
+        "doc_kind": doc_kind,
+        "file_url": file_url,
+        "original_filename": str(saved["original_filename"]),
+        "uploaded_at": now_iso,
+    }
+
+
+@router.post("/projects/{project_id}/guided-flow/module-summary/{doc_id}")
+def download_module_conference_pdf(
+    project_id: str,
+    doc_id: str,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> Response:
+    """Baixa PDF de conferência/transcrição para subetapas sem template oficial (bloqueado se houver erro grave)."""
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    dossier = evaluate_homologation_dossier(db, project, profile)
+    require_export(dossier)
+    flow = build_guided_flow_response(db, project, profile)
+    pdf_bytes, filename = generate_module_conference_pdf(project, profile, flow, doc_id)
+
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="DOWNLOAD_MODULE_CONFERENCE_PDF",
+        entidade="dossie",
+        entidade_id=project.id,
+        ip=ctx.client_ip,
+        detalhes={"doc_id": doc_id, "filename": filename},
+    )
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Homologation-Filename": filename,
+        },
+    )

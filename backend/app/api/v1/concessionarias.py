@@ -172,7 +172,12 @@ def module_manifest(utility_key: str):
     module = module_for(get_concessionaria_rule(utility_key, preserve_legacy_key=False).utility_key)
     if not module:
         raise HTTPException(404, "Módulo normativo indisponível.")
-    return {**module.MANIFEST, "entregaveis": module.DELIVERABLES, "tabelas": module.TABLES}
+    return {
+        **getattr(module, "MANIFEST", {}),
+        "entregaveis": getattr(module, "DELIVERABLES", ()),
+        "tabelas": getattr(module, "TABLES", ()),
+        "manifesto": module.get_manifest().model_dump(),
+    }
 
 
 @router.get("/concessionarias/{utility_key}", response_model=ConcessionariaDetailResponse)
