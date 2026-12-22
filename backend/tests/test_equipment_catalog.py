@@ -160,7 +160,8 @@ def test_aldo_manifest_and_pdfs():
         assert matches[0]["specs"] == row["specs"]
         assert matches[0]["official_inmetro_file"] == row["inmetro"]["arquivo"]
         assert matches[0]["official_datasheet_file"] == row["datasheet"]["arquivo"]
-    assert {i["provenance"]["modelo"] for i in ALDO} == {"GW12KL-ET", "GW18KL-ET"}
+    released = {row["modelo"] for row in rows if row["resultado"] == "liberado"}
+    assert {i["provenance"]["modelo"] for i in ALDO} == released
 
 
 @pytest.fixture

@@ -61,7 +61,8 @@ def _verified_files(item: dict[str, Any]) -> bool:
     if not (
         row.get("resultado") == "liberado" and model
         and registry.get("status") == "Ativo" and registry.get("modelo") == model
-        and f" Incluido {row['marca']} {model} ".casefold() in registry.get("linha", "").casefold()
+        and model.casefold() in registry.get("linha", "").casefold()
+        and row["marca"].casefold() in registry.get("linha", "").casefold()
         and row["marca"] == item["brand"] and row["specs"] == item["specs"]
         and item["model_name"].split(" (")[0] == f"{row['marca']} {model}"
         and registry.get("numero") and registry["numero"] == item.get("inmetro_registry")

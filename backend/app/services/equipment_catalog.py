@@ -146,7 +146,7 @@ SYNCED_MODULES_CATALOG: list[dict[str, Any]] = [
         "brand": "LONGi",
         "model_name": "LONGi Hi-MO 7 610W N-Type Bifacial (LR7-72HGD-610M)",
         "power_label": "610 Wp",
-        "inmetro_registry": "007104/2024 — Portaria INMETRO 140/2022",
+        "inmetro_registry": "",  # Registro anterior removido: 007104/2024 não é deste módulo; não usar sem prova oficial.
         "official_datasheet_file": "official_longi_himo7_585_620w.pdf",
         "official_source_url": "https://static.longi.com/2_LR_7_72_HGD_585_620_M_V2_30_30_and_15_V05_EN_c6514bcafc.pdf",
         "is_popular": True,
@@ -1680,24 +1680,33 @@ SYNCED_INVERTERS_CATALOG: list[dict[str, Any]] = [
 ]
 
 
-def _aldo_inverters() -> list[dict[str, Any]]:
+def _aldo_equipment() -> list[dict[str, Any]]:
     """Só importa decisões explícitas de liberação. Vários SKUs podem vender o mesmo modelo."""
     path = Path(__file__).resolve().parents[2] / "assets/equipamentos/manifest.json"
+    categories = {
+        "Módulo": "module",
+        "Inversor": "inverter",
+        "Microinversor": "inverter",
+        "Inversor híbrido": "inverter",
+    }
     catalog = {}
     for row in json.loads(path.read_text(encoding="utf-8"))["equipamentos"]:
-        if row["resultado"] != "liberado" or row["categoria"] not in (
-            "Inversor", "Microinversor", "Inversor híbrido"
-        ):
+        if row["categoria"] not in categories:
+            raise ValueError(f"Categoria Aldo desconhecida: {row['categoria']!r} (SKU {row.get('sku')})")
+        if row["resultado"] != "liberado":
             continue
         sheet, registry = row.get("datasheet"), row.get("inmetro")
-        if not sheet or not registry or not (row.get("specs") or {}).get("power_kw"):
+        specs = row.get("specs") or {}
+        category = categories[row["categoria"]]
+        power = specs.get("power_wp") if category == "module" else specs.get("power_kw")
+        if not sheet or not registry or not power:
             continue
         model = row["modelo"]
         brand = row["marca"]
-        label = f"{row['specs']['power_kw']:g} kW".replace(".", ",")
-        key = (brand.casefold(), model.casefold())
+        label = f"{power:g} {'Wp' if category == 'module' else 'kW'}".replace(".", ",")
+        key = (category, brand.casefold(), model.casefold())
         item = {
-            "category": "inverter",
+            "category": category,
             "brand": brand,
             "model_name": f"{brand} {model} ({label})",
             "power_label": label,
@@ -1707,7 +1716,7 @@ def _aldo_inverters() -> list[dict[str, Any]]:
             "official_inmetro_file": registry["arquivo"],
             "provenance": row,
             "suppliers": ["Aldo Solar"],
-            "specs": row["specs"],
+            "specs": specs,
         }
         if key in catalog:
             previous = catalog[key]["provenance"]
@@ -1718,7 +1727,9 @@ def _aldo_inverters() -> list[dict[str, Any]]:
     return list(catalog.values())
 
 
-SYNCED_INVERTERS_CATALOG.extend(_aldo_inverters())
+_ALDO_EQUIPMENT = _aldo_equipment()
+SYNCED_MODULES_CATALOG.extend(item for item in _ALDO_EQUIPMENT if item["category"] == "module")
+SYNCED_INVERTERS_CATALOG.extend(item for item in _ALDO_EQUIPMENT if item["category"] == "inverter")
 
 ALL_SYNCED_EQUIPMENT: list[dict[str, Any]] = [
     *SYNCED_MODULES_CATALOG,

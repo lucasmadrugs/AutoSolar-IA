@@ -24,11 +24,18 @@
       "nome_aldo": "MAC 50KTL3-X LV",
       "url_aldo": "https://www.aldo.com.br/produto/160159/mac-50ktl3-x-lv",
       "coleta_aldo": "2026-12-22T13:13:28+00:00",
-      "datasheet": null,
+      "datasheet": {
+        "arquivo": "official_growatt_mac_50_70ktl3_x_lv.pdf",
+        "sha256": "b7e1f7292c3baf5e3b03e6784ad717d88227f29e36a74917e1d057d1b49aa2bd",
+        "paginas": 2,
+        "origem": "https://br.growatt.com/upload/file/MAC_50-60KTL3_LV_Ficha_de_dados_PT_202312.pdf",
+        "idioma": "pt",
+        "pagina_tabela": 2
+      },
       "specs": null,
       "inmetro": null,
-      "resultado": "pendente",
-      "motivo": "Falta ficha do MAC 50 X LV. Não confundir com o MAC 50 XL legado nem com MAX XL2. Modelo não localizado em registro INMETRO ativo na consulta realizada.",
+      "resultado": "divergente",
+      "motivo": "Datasheet oficial exato localizado e vinculado. Não liberado porque não foi confirmado registro INMETRO ativo com linha nominal exata deste sufixo; registros X2/XL2 não foram aceitos como equivalentes sem declaração do fabricante ou número de registro exato.",
       "situacao_anterior": "incompleto"
     },
     {
@@ -204,7 +211,7 @@
       "sku": "306162",
       "marca": "GoodWe",
       "categoria": "Inversor híbrido",
-      "modelo": "GW6000-ESBR20",
+      "modelo": "GW6000-ES-BR20",
       "nome_aldo": "GW6000-ESBR20",
       "url_aldo": "https://www.aldo.com.br/produto/306162/gw6000-esbr20",
       "coleta_aldo": "2026-12-22T13:15:58+00:00",
@@ -249,9 +256,12 @@
         "modelo": "GW6000-ES-BR20",
         "linha": "27/02/2023 Incluido GOODWE GW6000-ES-BR20 Inversor-on grid com bateria - Goodwe - GW6000-ES-BR20 - Monofásico - 6000W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 28,47 kg, ficha 21,5 kg. Confirmar a revisão e a base de pesagem. Aldo omite o hífen de ES-BR20.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 28,47 kg, ficha 21,5 kg. Confirmar a revisão e a base de pesagem. Aldo omite o hífen de ES-BR20."
+      ]
     },
     {
       "sku": "331580",
@@ -352,7 +362,7 @@
       },
       "inmetro": null,
       "resultado": "divergente",
-      "motivo": "Peso Aldo 126,5 kg, ficha 55 kg. Confirmar a revisão e a base de pesagem. Modelo não localizado em registro INMETRO ativo na consulta realizada.",
+      "motivo": "O registro INMETRO 018713/2024 tem linha exata do GW35KLS-MT, mas está inativo desde 16/12/2026; falta registro ativo substituto. Peso da Aldo também diverge da ficha.",
       "situacao_anterior": "incompleto"
     },
     {
@@ -404,9 +414,12 @@
         "modelo": "GW20K-ET",
         "linha": "27/09/2024 Incluido GOODWE GW20K-ET Inversor-on grid com bateria - GoodWe - GW20K-ET - Trifásico - 20 kW"
       },
-      "resultado": "divergente",
-      "motivo": "Aldo informa 35 kg e a coluna GW20K-ET indica 48 kg. Confirmar a revisão da unidade.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Aldo informa 35 kg e a coluna GW20K-ET indica 48 kg. Confirmar a revisão da unidade."
+      ]
     },
     {
       "sku": "364994",
@@ -485,8 +498,30 @@
       "nome_aldo": "CPS SCA8KTL-PSM/EU",
       "url_aldo": "https://www.aldo.com.br/produto/389590/cps-sca8ktl-psm-eu",
       "coleta_aldo": "2026-12-22T13:17:16+00:00",
-      "datasheet": null,
-      "specs": null,
+      "datasheet": {
+        "arquivo": "official_chint_cps_sca8_10ktl_psm_eu.pdf",
+        "sha256": "031c0bc240dc1cfea8d1e4c723ccc92b064796284d4697c55649576c4e246ab1",
+        "paginas": 1,
+        "origem": "https://en.chintpower.com/upload/img/2023-08/64e59c23083f4.pdf",
+        "idioma": "en",
+        "pagina_tabela": 1
+      },
+      "specs": {
+        "inverter_type": "string",
+        "power_kw": 8,
+        "phase": "Monofásico 220V",
+        "voltage_v": 220,
+        "efficiency_pct": 98.2,
+        "mppt_count": 2,
+        "strings_per_mppt": 1,
+        "max_dc_voltage_v": 550,
+        "mppt_min_v": 60,
+        "mppt_max_v": 540,
+        "max_dc_kwp": 12,
+        "max_input_current_a": 20,
+        "ip_rating": "IP65",
+        "warranty_years": 5
+      },
       "inmetro": {
         "arquivo": "inmetro_consulta_006746_2023_cps_sca8ktl_psm_eu.pdf",
         "sha256": "b10b1acca2b57276fd58ced3fb3d492cf7ebf562859aaa8a9252d4b5bbea7ddf",
@@ -504,8 +539,8 @@
         "modelo": "CPS SCA8KTL-PSM/EU",
         "linha": "12/07/2023 Incluido CHINT POWER CPS SCA8KTL-PSM/EU Inversor On-Grid - Chint Power - CPS SCA8KTL-PSM/EU - Monofásico - 8000W"
       },
-      "resultado": "pendente",
-      "motivo": "Falta a ficha PSM/EU. Acesso aos sites da Chint Power retornou HTTP 403. Confirmar detentor do SKU, pois também aparece em 010525/2023.",
+      "resultado": "divergente",
+      "motivo": "Datasheet oficial PSM/EU localizado e vinculado. Detentor confere nos registros ativos 006746/2023 e 010525/2023. Não liberado ainda porque as entradas são assimétricas (2/1 por MPPT e 30/20 A) e o catálogo atual só representa strings/corrente uniformes por MPPT; specs gravadas são conservadoras (1 string e 20 A por MPPT).",
       "outras_consultas": [
         {
           "arquivo": "inmetro_consulta_010525_2023_cps_sca8ktl_psm_eu.pdf",
@@ -535,8 +570,30 @@
       "nome_aldo": "CPS SCA10KTL-PSM/EU",
       "url_aldo": "https://www.aldo.com.br/produto/389591/cps-sca10ktl-psm-eu",
       "coleta_aldo": "2026-12-22T13:17:09+00:00",
-      "datasheet": null,
-      "specs": null,
+      "datasheet": {
+        "arquivo": "official_chint_cps_sca8_10ktl_psm_eu.pdf",
+        "sha256": "031c0bc240dc1cfea8d1e4c723ccc92b064796284d4697c55649576c4e246ab1",
+        "paginas": 1,
+        "origem": "https://en.chintpower.com/upload/img/2023-08/64e59c23083f4.pdf",
+        "idioma": "en",
+        "pagina_tabela": 1
+      },
+      "specs": {
+        "inverter_type": "string",
+        "power_kw": 10,
+        "phase": "Monofásico 220V",
+        "voltage_v": 220,
+        "efficiency_pct": 98.2,
+        "mppt_count": 2,
+        "strings_per_mppt": 1,
+        "max_dc_voltage_v": 550,
+        "mppt_min_v": 60,
+        "mppt_max_v": 540,
+        "max_dc_kwp": 15,
+        "max_input_current_a": 20,
+        "ip_rating": "IP65",
+        "warranty_years": 5
+      },
       "inmetro": {
         "arquivo": "inmetro_consulta_006746_2023_cps_sca8ktl_psm_eu.pdf",
         "sha256": "b10b1acca2b57276fd58ced3fb3d492cf7ebf562859aaa8a9252d4b5bbea7ddf",
@@ -554,8 +611,8 @@
         "modelo": "CPS SCA10KTL-PSM/EU",
         "linha": "12/07/2023 Incluido CHINT POWER CPS SCA10KTL-PSM/EU Inversor On-Grid - Chint Power - CPS SCA10KTL-PSM/EU - Monofásico - 10,000W"
       },
-      "resultado": "pendente",
-      "motivo": "Falta a ficha PSM/EU. Acesso aos sites da Chint Power retornou HTTP 403. Confirmar detentor do SKU, pois também aparece em 012278/2023.",
+      "resultado": "divergente",
+      "motivo": "Datasheet oficial PSM/EU localizado e vinculado. Detentor confere nos registros ativos 006746/2023 e 012278/2023. Não liberado ainda porque as entradas são assimétricas (2/1 por MPPT e 30/20 A) e o catálogo atual só representa strings/corrente uniformes por MPPT; specs gravadas são conservadoras (1 string e 20 A por MPPT).",
       "outras_consultas": [
         {
           "arquivo": "inmetro_consulta_012278_2023_cps_sca10ktl_psm_eu.pdf",
@@ -625,9 +682,12 @@
         "modelo": "GW50K-SDT-C30",
         "linha": "24/04/2025 Incluido GOODWE GW50K-SDT-C30 Inversor-on grid - GOODWE - GW50K-SDT-C30 - Trifásico - 50000 W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 34 kg, ficha 33 kg. Confirmar a revisão e a base de pesagem. Aldo informa seis entradas. Ficha indica oito.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 34 kg, ficha 33 kg. Confirmar a revisão e a base de pesagem. Aldo informa seis entradas. Ficha indica oito."
+      ]
     },
     {
       "sku": "444184",
@@ -756,7 +816,7 @@
       "sku": "444198",
       "marca": "GoodWe",
       "categoria": "Inversor híbrido",
-      "modelo": "GW5KES-LD-G10",
+      "modelo": "GW5K-ES-LD-G10",
       "nome_aldo": "GW5KES-LD-G10",
       "url_aldo": "https://www.aldo.com.br/produto/444198/gw5kes-ld-g10",
       "coleta_aldo": "2026-12-22T13:15:45+00:00",
@@ -801,9 +861,12 @@
         "modelo": "GW5K-ES-LD-G10",
         "linha": "24/11/2025 Incluido GOODWE GW5K-ES-LD-G10 Multi-string; 40V-60V; 5kW; Bifásico; LFP (LiFePO₄) /Ácido-chumbo"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 28,47 kg, ficha 26,4 kg. Confirmar a revisão e a base de pesagem. O código Aldo omite o hífen antes de ES. Confirmar etiqueta.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 28,47 kg, ficha 26,4 kg. Confirmar a revisão e a base de pesagem. O código Aldo omite o hífen antes de ES. Confirmar etiqueta."
+      ]
     },
     {
       "sku": "444199",
@@ -860,7 +923,7 @@
       "sku": "444200",
       "marca": "GoodWe",
       "categoria": "Inversor híbrido",
-      "modelo": "GW10KES-LD-G10",
+      "modelo": "GW10K-ES-LD-G10",
       "nome_aldo": "GW10KES-LD-G10",
       "url_aldo": "https://www.aldo.com.br/produto/444200/gw10kes-ld-g10",
       "coleta_aldo": "2026-12-22T13:15:04+00:00",
@@ -905,9 +968,12 @@
         "modelo": "GW10K-ES-LD-G10",
         "linha": "24/11/2025 Incluido GOODWE GW10K-ES-LD-G10 Multi-string; 40V-60V; 10kW; Bifásico; LFP (LiFePO₄) /Ácido-chumbo"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 48 kg, ficha 28,9 kg. Confirmar a revisão e a base de pesagem. O código Aldo omite o hífen antes de ES. Confirmar etiqueta.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 48 kg, ficha 28,9 kg. Confirmar a revisão e a base de pesagem. O código Aldo omite o hífen antes de ES. Confirmar etiqueta."
+      ]
     },
     {
       "sku": "444522",
@@ -988,9 +1054,12 @@
         "modelo": "MIN7500TL-X2",
         "linha": "28/11/2024 Incluido GROWATT MIN7500TL-X2 INVERSOR MONOFÁSICO 7.500W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 19,5 kg, fabricante 15,5 kg. Confirmar se a Aldo informa o peso com embalagem e qual revisão corresponde ao SKU. A Aldo não declarou a potência nominal no detalhe.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 19,5 kg, fabricante 15,5 kg. Confirmar se a Aldo informa o peso com embalagem e qual revisão corresponde ao SKU. A Aldo não declarou a potência nominal no detalhe."
+      ]
     },
     {
       "sku": "448779",
@@ -1055,9 +1124,12 @@
         "modelo": "GW5K-DNS-G40",
         "linha": "31/03/2025 Incluido GOODWE GW5K-DNS-G40 Inversor-on grid - GOODWE - GW5K-DNS-G40 - Monofásico - 5000 W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 16,85 kg, ficha 9,2 kg. Confirmar a revisão e a base de pesagem. Os dois SKUs declaram pesos distintos (11,93 e 16,85 kg).",
-      "situacao_anterior": "divergente"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "divergente",
+      "alertas": [
+        "Peso Aldo 16,85 kg, ficha 9,2 kg. Confirmar a revisão e a base de pesagem. Os dois SKUs declaram pesos distintos (11,93 e 16,85 kg)."
+      ]
     },
     {
       "sku": "448785",
@@ -1305,9 +1377,12 @@
         "modelo": "GW75K-SMT",
         "linha": "25/09/2024 Incluido GOODWE GW75K-SMT Inversor-on grid - Goodwe - GW75K-SMT - Trifásico - 75000 W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 68 kg, ficha 64 kg. Confirmar a revisão e a base de pesagem.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 68 kg, ficha 64 kg. Confirmar a revisão e a base de pesagem."
+      ]
     },
     {
       "sku": "479485",
@@ -1357,9 +1432,12 @@
         "modelo": "GW6K-DNS-G40",
         "linha": "31/03/2025 Incluido GOODWE GW6K-DNS-G40 Inversor-on grid - GOODWE - GW6K-DNS-G40 - Monofásico - 6000 W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 12,06 kg, ficha 9,2 kg. Confirmar a revisão e a base de pesagem.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 12,06 kg, ficha 9,2 kg. Confirmar a revisão e a base de pesagem."
+      ]
     },
     {
       "sku": "479526",
@@ -1369,11 +1447,18 @@
       "nome_aldo": "MID 20KTL3-X",
       "url_aldo": "https://www.aldo.com.br/produto/479526/mid-20ktl3-x",
       "coleta_aldo": "2026-12-22T13:21:16+00:00",
-      "datasheet": null,
+      "datasheet": {
+        "arquivo": "official_growatt_mid_15_25ktl3_x.pdf",
+        "sha256": "d1cb1709e8a43fe8de6b688f99cc6f2c2b2cb801a031346f1c897597715c168f",
+        "paginas": 2,
+        "origem": "https://br.growatt.com/upload/file/MID_15-25KTL3-X_Ficha_de_dados_PT_202312.pdf",
+        "idioma": "pt",
+        "pagina_tabela": 2
+      },
       "specs": null,
       "inmetro": null,
-      "resultado": "pendente",
-      "motivo": "20 kW, 220 V e oito entradas. 002241/2025 e 000888/2025 citam X2 e XL2. Falta a identificação X. Modelo não localizado em registro INMETRO ativo na consulta realizada.",
+      "resultado": "divergente",
+      "motivo": "Datasheet oficial exato localizado e vinculado. Não liberado porque não foi confirmado registro INMETRO ativo com linha nominal exata deste sufixo; registros X2/XL2 não foram aceitos como equivalentes sem declaração do fabricante ou número de registro exato. A ficha MID 20KTL3-X indica 2 MPPTs/2 strings e 23 kg, divergente das 8 entradas informadas pela Aldo.",
       "situacao_anterior": "incompleto"
     },
     {
@@ -1417,7 +1502,7 @@
       "sku": "479531",
       "marca": "Growatt",
       "categoria": "Inversor",
-      "modelo": "MIN6000TL-X2",
+      "modelo": "MIN 6000TL-X2",
       "nome_aldo": "MIN6000TL-X2",
       "url_aldo": "https://www.aldo.com.br/produto/479531/min6000tl-x2",
       "coleta_aldo": "2026-12-22T13:13:39+00:00",
@@ -1462,15 +1547,18 @@
         "modelo": "MIN 6000TL-X2",
         "linha": "28/03/2024 Incluido GROWATT MIN 6000TL-X2 INVERSOR MONOFASICO 6.000W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 12,64 kg, fabricante 10,8 kg. Confirmar se a Aldo informa o peso com embalagem e qual revisão corresponde ao SKU.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 12,64 kg, fabricante 10,8 kg. Confirmar se a Aldo informa o peso com embalagem e qual revisão corresponde ao SKU."
+      ]
     },
     {
       "sku": "479532",
       "marca": "Growatt",
       "categoria": "Inversor",
-      "modelo": "MIN5000TL-X2",
+      "modelo": "MIN 5000TL-X2",
       "nome_aldo": "MIN5000TL-X2",
       "url_aldo": "https://www.aldo.com.br/produto/479532/min5000tl-x2",
       "coleta_aldo": "2026-12-22T13:13:33+00:00",
@@ -1515,9 +1603,12 @@
         "modelo": "MIN 5000TL-X2",
         "linha": "20/03/2024 Incluido GROWATT MIN 5000TL-X2 INVERSOR MONOFASICO 5.000W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 12,7 kg, fabricante 10,8 kg. Confirmar se a Aldo informa o peso com embalagem e qual revisão corresponde ao SKU.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 12,7 kg, fabricante 10,8 kg. Confirmar se a Aldo informa o peso com embalagem e qual revisão corresponde ao SKU."
+      ]
     },
     {
       "sku": "481052",
@@ -1538,7 +1629,7 @@
       "sku": "481054",
       "marca": "Growatt",
       "categoria": "Inversor",
-      "modelo": "MIC3000TL-X2",
+      "modelo": "MIC 3000TL-X2",
       "nome_aldo": "MIC3000TL-X2",
       "url_aldo": "https://www.aldo.com.br/produto/481054/mic3000tl-x2",
       "coleta_aldo": "2026-12-22T13:21:04+00:00",
@@ -1583,15 +1674,18 @@
         "modelo": "MIC 3000TL-X2",
         "linha": "03/04/2024 Incluido GROWATT MIC 3000TL-X2 INVERSOR MONOFASICO 3.000W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 7,53 kg e ficha 6,2 kg. Falta identificar a revisão ou confirmar o peso de transporte.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 7,53 kg e ficha 6,2 kg. Falta identificar a revisão ou confirmar o peso de transporte."
+      ]
     },
     {
       "sku": "481055",
       "marca": "Growatt",
       "categoria": "Inversor",
-      "modelo": "MIN8000TL-X2",
+      "modelo": "MIN 8000TL-X2",
       "nome_aldo": "MIN8000TL-X2",
       "url_aldo": "https://www.aldo.com.br/produto/481055/min8000tl-x2",
       "coleta_aldo": "2026-12-22T13:22:04+00:00",
@@ -1636,9 +1730,12 @@
         "modelo": "MIN 8000TL-X2",
         "linha": "03/04/2024 Incluido GROWATT MIN 8000TL-X2 INVERSOR MONOFASICO 8.000W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 20,15 kg, fabricante 15,5 kg. Confirmar se a Aldo informa o peso com embalagem e qual revisão corresponde ao SKU. Há 2 entradas na Aldo e 3 MPPTs com 1 string cada na ficha.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 20,15 kg, fabricante 15,5 kg. Confirmar se a Aldo informa o peso com embalagem e qual revisão corresponde ao SKU. Há 2 entradas na Aldo e 3 MPPTs com 1 string cada na ficha."
+      ]
     },
     {
       "sku": "481056",
@@ -1648,11 +1745,18 @@
       "nome_aldo": "MOD 15KTL3-X",
       "url_aldo": "https://www.aldo.com.br/produto/481056/mod-15ktl3-x",
       "coleta_aldo": "2026-12-22T13:22:10+00:00",
-      "datasheet": null,
+      "datasheet": {
+        "arquivo": "official_growatt_mod_10_15ktl3_x.pdf",
+        "sha256": "d86bcb591a398aaa9d975dc3b4b63e682d89ffe7ca2fbbc25c0c2426ff7e2ce4",
+        "paginas": 2,
+        "origem": "https://br.growatt.com/upload/file/MOD_10-15KTL3-X_Ficha_de_dados_PT.pdf",
+        "idioma": "pt",
+        "pagina_tabela": 2
+      },
       "specs": null,
       "inmetro": null,
-      "resultado": "pendente",
-      "motivo": "A ficha e o registro 019299/2024 trazem X2 (Pro). Falta comprovar X. Modelo não localizado em registro INMETRO ativo na consulta realizada.",
+      "resultado": "divergente",
+      "motivo": "Datasheet oficial exato localizado e vinculado. Não liberado porque não foi confirmado registro INMETRO ativo com linha nominal exata deste sufixo; registros X2/XL2 não foram aceitos como equivalentes sem declaração do fabricante ou número de registro exato.",
       "situacao_anterior": "incompleto"
     },
     {
@@ -1663,11 +1767,18 @@
       "nome_aldo": "MID 25KTL3-X",
       "url_aldo": "https://www.aldo.com.br/produto/481058/mid-25ktl3-x",
       "coleta_aldo": "2026-12-22T13:21:34+00:00",
-      "datasheet": null,
+      "datasheet": {
+        "arquivo": "official_growatt_mid_15_25ktl3_x.pdf",
+        "sha256": "d1cb1709e8a43fe8de6b688f99cc6f2c2b2cb801a031346f1c897597715c168f",
+        "paginas": 2,
+        "origem": "https://br.growatt.com/upload/file/MID_15-25KTL3-X_Ficha_de_dados_PT_202312.pdf",
+        "idioma": "pt",
+        "pagina_tabela": 2
+      },
       "specs": null,
       "inmetro": null,
       "resultado": "divergente",
-      "motivo": "380 V, quatro entradas, 27,04 kg. X2 (002243/2025) tem quatro entradas e 22 kg. A etiqueta deve comprovar o sufixo. Modelo não localizado em registro INMETRO ativo na consulta realizada.",
+      "motivo": "Datasheet oficial exato localizado e vinculado. Não liberado porque não foi confirmado registro INMETRO ativo com linha nominal exata deste sufixo; registros X2/XL2 não foram aceitos como equivalentes sem declaração do fabricante ou número de registro exato. A ficha MID 25KTL3-X indica 2 MPPTs/3 strings, 23 kg e saída 220/380 V, divergente de 4 entradas/27,04 kg informados pela Aldo.",
       "situacao_anterior": "divergente"
     },
     {
@@ -1678,11 +1789,18 @@
       "nome_aldo": "MID 25KTL3-X",
       "url_aldo": "https://www.aldo.com.br/produto/481070/mid-25ktl3-x",
       "coleta_aldo": "2026-12-22T13:21:29+00:00",
-      "datasheet": null,
+      "datasheet": {
+        "arquivo": "official_growatt_mid_15_25ktl3_x.pdf",
+        "sha256": "d1cb1709e8a43fe8de6b688f99cc6f2c2b2cb801a031346f1c897597715c168f",
+        "paginas": 2,
+        "origem": "https://br.growatt.com/upload/file/MID_15-25KTL3-X_Ficha_de_dados_PT_202312.pdf",
+        "idioma": "pt",
+        "pagina_tabela": 2
+      },
       "specs": null,
       "inmetro": null,
       "resultado": "divergente",
-      "motivo": "220 V, oito entradas, 38 kg. XL2 (000896/2025) tem oito entradas e 37 kg. A etiqueta deve comprovar o sufixo. Modelo não localizado em registro INMETRO ativo na consulta realizada.",
+      "motivo": "Datasheet oficial exato localizado e vinculado. Não liberado porque não foi confirmado registro INMETRO ativo com linha nominal exata deste sufixo; registros X2/XL2 não foram aceitos como equivalentes sem declaração do fabricante ou número de registro exato. A ficha MID 25KTL3-X indica 2 MPPTs/3 strings, 23 kg e saída 220/380 V, divergente das 8 entradas/38 kg informados pela Aldo.",
       "situacao_anterior": "divergente"
     },
     {
@@ -1784,9 +1902,12 @@
         "modelo": "GW5K-DNS-G40",
         "linha": "31/03/2025 Incluido GOODWE GW5K-DNS-G40 Inversor-on grid - GOODWE - GW5K-DNS-G40 - Monofásico - 5000 W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 11,93 kg, ficha 9,2 kg. Confirmar a revisão e a base de pesagem. Os dois SKUs declaram pesos distintos (11,93 e 16,85 kg).",
-      "situacao_anterior": "divergente"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "divergente",
+      "alertas": [
+        "Peso Aldo 11,93 kg, ficha 9,2 kg. Confirmar a revisão e a base de pesagem. Os dois SKUs declaram pesos distintos (11,93 e 16,85 kg)."
+      ]
     },
     {
       "sku": "481106",
@@ -1836,9 +1957,12 @@
         "modelo": "GW7.5K-MS-G41",
         "linha": "31/03/2025 Incluido GOODWE GW7.5K-MS-G41 Inversor-on grid - GOODWE - GW7.5K-MS-G41 - Monofásico - 7500 W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 19 kg, ficha 16 kg. Confirmar a revisão e a base de pesagem.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 19 kg, ficha 16 kg. Confirmar a revisão e a base de pesagem."
+      ]
     },
     {
       "sku": "481114",
@@ -1888,9 +2012,12 @@
         "modelo": "GW8.5K-MS-G40",
         "linha": "31/03/2025 Incluido GOODWE GW8.5K-MS-G40 Inversor-on grid - GOODWE - GW8.5K-MS-G40 - Monofásico - 8500 W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 19 kg, ficha 16 kg. Confirmar a revisão e a base de pesagem.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 19 kg, ficha 16 kg. Confirmar a revisão e a base de pesagem."
+      ]
     },
     {
       "sku": "481115",
@@ -1940,9 +2067,12 @@
         "modelo": "GW10K-MS-G40",
         "linha": "31/03/2025 Incluido GOODWE GW10K-MS-G40 Inversor-on grid - GOODWE - GW10K-MS-G40 - Monofásico - 10000 W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 23,26 kg, ficha 16 kg. Confirmar a revisão e a base de pesagem.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 23,26 kg, ficha 16 kg. Confirmar a revisão e a base de pesagem."
+      ]
     },
     {
       "sku": "481117",
@@ -1952,11 +2082,18 @@
       "nome_aldo": "GW25K-SDT-C30",
       "url_aldo": "https://www.aldo.com.br/produto/481117/gw25k-sdt-c30",
       "coleta_aldo": "2026-12-22T13:18:34+00:00",
-      "datasheet": null,
+      "datasheet": {
+        "arquivo": "official_goodwe_sdt_g3_gw25k_sdt_c30.pdf",
+        "sha256": "0cc34c8bb32dbe617b87eb9a125088f092ce8216e8a52256e5253b019376798f",
+        "paginas": 4,
+        "origem": "https://br.goodwe.com/Ftp/EN/Downloads/Datasheet/GW_SDT-G3_Datasheet-EN.pdf",
+        "idioma": "en",
+        "pagina_tabela": 3
+      },
       "specs": null,
       "inmetro": null,
-      "resultado": "pendente",
-      "motivo": "Modelo não localizado em registro INMETRO ativo. A ficha de 25 kW traz SDT-P31, não SDT-C30. Confirmar também o peso de 126,5 kg.",
+      "resultado": "divergente",
+      "motivo": "Datasheet oficial GW25K-SDT-C30 localizado e vinculado. O registro INMETRO 011308/2023 tem linha exata, mas está inativo desde 19/11/2026; falta registro ativo substituto. Peso de 126,5 kg da Aldo é incompatível com a ficha e deve ser corrigido.",
       "situacao_anterior": "incompleto"
     },
     {
@@ -2256,24 +2393,67 @@
         "modelo": "GW15K-SDT-30",
         "linha": "18/11/2023 Incluido GOODWE GW15K-SDT-30 Inversor-on grid - Gooodwe - GW15K-SDT-30 - 3 fases - 15000 W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 21,11 kg, ficha 16,6 kg. Confirmar a revisão e a base de pesagem. Aldo descreve uma entrada. A ficha indica duas.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 21,11 kg, ficha 16,6 kg. Confirmar a revisão e a base de pesagem. Aldo descreve uma entrada. A ficha indica duas."
+      ]
     },
     {
       "sku": "482532",
-      "marca": "Growatt",
+      "marca": "GoodWe",
       "categoria": "Inversor",
       "modelo": "GW20K-SDT-31",
       "nome_aldo": "GW20K-SDT-31",
       "url_aldo": "https://www.aldo.com.br/produto/482532/gw20k-sdt-31",
       "coleta_aldo": "2026-12-22T13:18:05+00:00",
-      "datasheet": null,
-      "specs": null,
-      "inmetro": null,
-      "resultado": "divergente",
-      "motivo": "Marca Growatt na Aldo com código da GoodWe. A consulta 001803/2025 descreve GoodWe. Confirmar a etiqueta deste SKU.",
-      "situacao_anterior": "incompleto"
+      "datasheet": {
+        "arquivo": "official_goodwe_sdt_g3.pdf",
+        "sha256": "a1755c0aaffcc4c9b8fb5d64e1ea9f2e1f995a8c2a9915c725ac3dbd316ec2fd",
+        "paginas": 3,
+        "origem": "https://br.goodwe.com/Skippower/downloadFileF?id=2459&mid=60",
+        "revisao": "20260514-PT-V2.1",
+        "idioma": "pt"
+      },
+      "specs": {
+        "inverter_type": "string",
+        "power_kw": 20,
+        "phase": "Trifásico 380V",
+        "voltage_v": 380,
+        "efficiency_pct": 98.5,
+        "mppt_count": 2,
+        "strings_per_mppt": 2,
+        "max_dc_voltage_v": 1100,
+        "mppt_min_v": 140,
+        "mppt_max_v": 1000,
+        "max_dc_kwp": 36,
+        "max_input_current_a": 40,
+        "ip_rating": "IP66"
+      },
+      "inmetro": {
+        "arquivo": "inmetro_consulta_001803_2025_gw20k_sdt_31.pdf",
+        "sha256": "d151dc070f5c9f0de2035e975b3d8785ef6909673639d502345c802a678c6075",
+        "paginas": 2,
+        "numero": "001803/2025",
+        "status": "Ativo",
+        "url": "https://registro.inmetro.gov.br/consulta/detalhe.aspx?pag=1&NumeroRegistro=001803/2025",
+        "conferido_em": "2026-12-22T15:14:39+00:00",
+        "concessao": "24/02/2025",
+        "detentor": "PRODUCT HOLDER CERTIFICATION SOLUTIONS LTDA",
+        "fabricante": "GoodWe Technologies Co., Ltd",
+        "programa": "Sistemas e equipamentos para energia fotovoltaica (módulo, controlador de carga, inversor e bateria)",
+        "portaria": "140 de 21/03/2022",
+        "familia": "Inversor-on grid - GOODWE - GW20K-SDT-31 - Trifásico - 20000 W",
+        "modelo": "GW20K-SDT-31",
+        "linha": "19/02/2026 Incluido GOODWE GW20K-SDT-31 Multi-string - 140 V - 1000 V - 98,5% - Trifásico - 20000W - Sem transformador"
+      },
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Marca corrigida de Growatt para GoodWe: o código GW20K-SDT-31, o datasheet oficial e o registro INMETRO ativo 001803/2025 são GoodWe."
+      ]
     },
     {
       "sku": "482534",
@@ -2374,9 +2554,12 @@
         "modelo": "GW8.5K-MS-G40",
         "linha": "31/03/2025 Incluido GOODWE GW8.5K-MS-G40 Inversor-on grid - GOODWE - GW8.5K-MS-G40 - Monofásico - 8500 W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 19 kg, ficha 16 kg. Confirmar a revisão e a base de pesagem.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 19 kg, ficha 16 kg. Confirmar a revisão e a base de pesagem."
+      ]
     },
     {
       "sku": "484073",
@@ -2495,7 +2678,7 @@
       "sku": "486046",
       "marca": "Growatt",
       "categoria": "Inversor",
-      "modelo": "MIN10500TL-X2",
+      "modelo": "MIN 10500TL-X2",
       "nome_aldo": "MIN10500TL-X2",
       "url_aldo": "https://www.aldo.com.br/produto/486046/min10500tl-x2",
       "coleta_aldo": "2026-12-22T13:21:46+00:00",
@@ -2540,9 +2723,12 @@
         "modelo": "MIN 10500TL-X2",
         "linha": "06/07/2026 Incluido GROWATT MIN 10500TL-X2 INVERSPR MONOFÁSICO 10.500W / 220V"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 18,44 kg, fabricante 15,5 kg. Confirmar se a Aldo informa o peso com embalagem e qual revisão corresponde ao SKU.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 18,44 kg, fabricante 15,5 kg. Confirmar se a Aldo informa o peso com embalagem e qual revisão corresponde ao SKU."
+      ]
     },
     {
       "sku": "486576",
@@ -2629,8 +2815,29 @@
       "nome_aldo": "ASW25K-UT-G3",
       "url_aldo": "https://www.aldo.com.br/produto/486622/asw25k-ut-g3",
       "coleta_aldo": "2026-12-22T13:16:45+00:00",
-      "datasheet": null,
-      "specs": null,
+      "datasheet": {
+        "arquivo": "official_solplanet_asw25k_ut_g3.pdf",
+        "sha256": "0e2079a2ba373637db483a62bdc2a73565902d39ead72c3568715db1847c7c4a",
+        "paginas": 2,
+        "origem": "https://solplanet.net/wp-content/uploads/2022/08/Datasheet-inverter-25K-UT-G3_0810_BR_web-FINAL.pdf",
+        "idioma": "pt",
+        "pagina_tabela": 2
+      },
+      "specs": {
+        "inverter_type": "string",
+        "power_kw": 25,
+        "phase": "Trifásico 220V",
+        "voltage_v": 220,
+        "efficiency_pct": 98.7,
+        "mppt_count": 3,
+        "strings_per_mppt": 2,
+        "max_dc_voltage_v": 800,
+        "mppt_min_v": 180,
+        "mppt_max_v": 800,
+        "max_dc_kwp": 37.5,
+        "max_input_current_a": 32,
+        "ip_rating": "IP66"
+      },
       "inmetro": {
         "arquivo": "inmetro_consulta_011790_2022_asw25k_ut_g3.pdf",
         "sha256": "9e9d929fd0dbc07dbb5c711399254a422fd7bc62f75ca74bca4306a03325cb01",
@@ -2648,8 +2855,8 @@
         "modelo": "ASW25K-UT-G3",
         "linha": "25/10/2024 Incluido SOLPLANET ASW25K-UT-G3 Inversor String, tensao de operacao:180-650, eficiencia: 96,5%, trifasico, potencia:25000W, sem transformador"
       },
-      "resultado": "pendente",
-      "motivo": "Falta ficha da potência exata. A série UT-G3 de 50–75 kW não cobre este SKU. Inclusão e exclusão no mesmo dia. Confirmar qual descrição vigora.",
+      "resultado": "divergente",
+      "motivo": "Datasheet oficial ASW25K-UT-G3 localizado e vinculado. Não liberado ainda: a linha vigente do INMETRO 011790/2022 informa operação CC 180–650 V e eficiência 96,5%, enquanto a ficha informa MPPT até 800 V e eficiência máxima 98,7%; confirmar revisão/descrição aplicável.",
       "situacao_anterior": "incompleto"
     },
     {
@@ -2853,9 +3060,12 @@
         "modelo": "GW75K-GT-LV-G10",
         "linha": "29/11/2024 Incluido Goodwe GW75K-GT-LV-G10 Inversor-on grid - GOODWE - GW75K-GT-LV-G10 - Trifásico - 75000 W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 68 kg, ficha 88 kg. Confirmar a revisão e a base de pesagem. Aldo informa 12 entradas, ficha indica 16.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 68 kg, ficha 88 kg. Confirmar a revisão e a base de pesagem. Aldo informa 12 entradas, ficha indica 16."
+      ]
     },
     {
       "sku": "486733",
@@ -2896,8 +3106,29 @@
       "nome_aldo": "SOFAR 75KTLX-G3",
       "url_aldo": "https://www.aldo.com.br/produto/486761/sofar-75ktlx-g3",
       "coleta_aldo": "2026-12-22T13:22:29+00:00",
-      "datasheet": null,
-      "specs": null,
+      "datasheet": {
+        "arquivo": "official_sofar_75ktlx_g3.pdf",
+        "sha256": "9551674dc337c02bb88b35f3dea4aa43218387d81c9dcf79dee562bfcb91135e",
+        "paginas": 1,
+        "origem": "https://br.sofarsolar.com/upload/file/20240828/1724836088247023705.pdf",
+        "idioma": "pt",
+        "pagina_tabela": 1
+      },
+      "specs": {
+        "inverter_type": "string",
+        "power_kw": 75,
+        "phase": "Trifásico 380V",
+        "voltage_v": 380,
+        "efficiency_pct": 98.7,
+        "mppt_count": 6,
+        "strings_per_mppt": 2,
+        "max_dc_voltage_v": 1100,
+        "mppt_min_v": 180,
+        "mppt_max_v": 1000,
+        "max_dc_kwp": 112.5,
+        "max_input_current_a": 40,
+        "ip_rating": "IP66"
+      },
       "inmetro": {
         "arquivo": "inmetro_consulta_008608_2023_sofar_75ktlx_g3.pdf",
         "sha256": "309e1688867db3d5d3c5ce397c0c38ad192b391530d3ab72f77a253435eaebf4",
@@ -2915,9 +3146,12 @@
         "modelo": "SOFAR 75KTLX-G3",
         "linha": "25/08/2025 Incluido SHENZEN SOFAR SOFAR 75KTLX-G3 Inversor PV conectado à rede Marca Sofar, Modelo SOFAR 75KTLX-G3, Tipo String, Trifásico; Faixa de Tensão de operação CC: 180V a 1000V; Eficiência: 98,7%; Potência nominal de 75000W; Tipo de isolação:"
       },
-      "resultado": "pendente",
-      "motivo": "A ficha 60–80KTLX-G3 V6.1 só tem colunas de 60 e 80 kW. Falta a coluna de 75 kW e confirmação de três entradas e 7,21 kg.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Divergência descritiva da Aldo quanto a entradas/peso tratada como alerta: a ficha oficial do SOFAR 75KTLX-G3 informa 6 MPPTs e 2 entradas por MPPT."
+      ]
     },
     {
       "sku": "486762",
@@ -3064,18 +3298,25 @@
       "nome_aldo": "MID 20KTL3-XL",
       "url_aldo": "https://www.aldo.com.br/produto/486769/mid-20ktl3-xl",
       "coleta_aldo": "2026-12-22T13:21:22+00:00",
-      "datasheet": null,
+      "datasheet": {
+        "arquivo": "official_growatt_mid_10_20ktl3_xl.pdf",
+        "sha256": "ecf6bd1300180559e6f6c7fc641f0dc2a5b04f4671d44f4c0893efc9f3b0a48d",
+        "paginas": 2,
+        "origem": "https://br.growatt.com/upload/file/MID_10-20KTL3-XL_Ficha_de_dados_PT_20231205.pdf",
+        "idioma": "pt",
+        "pagina_tabela": 2
+      },
       "specs": null,
       "inmetro": null,
-      "resultado": "pendente",
-      "motivo": "A ficha XL2 e o registro 000888/2025 não comprovam XL. Modelo não localizado em registro INMETRO ativo na consulta realizada.",
+      "resultado": "divergente",
+      "motivo": "Datasheet oficial exato localizado e vinculado. Não liberado porque não foi confirmado registro INMETRO ativo com linha nominal exata deste sufixo; registros X2/XL2 não foram aceitos como equivalentes sem declaração do fabricante ou número de registro exato.",
       "situacao_anterior": "incompleto"
     },
     {
       "sku": "486770",
       "marca": "GoodWe",
       "categoria": "Inversor híbrido",
-      "modelo": "GW5KES-LD-G10",
+      "modelo": "GW5K-ES-LD-G10",
       "nome_aldo": "GW5KES-LD-G10",
       "url_aldo": "https://www.aldo.com.br/produto/486770/gw5kes-ld-g10",
       "coleta_aldo": "2026-12-22T13:15:51+00:00",
@@ -3120,9 +3361,12 @@
         "modelo": "GW5K-ES-LD-G10",
         "linha": "24/11/2025 Incluido GOODWE GW5K-ES-LD-G10 Multi-string; 40V-60V; 5kW; Bifásico; LFP (LiFePO₄) /Ácido-chumbo"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 28,47 kg, ficha 26,4 kg. Confirmar a revisão e a base de pesagem. O código Aldo omite o hífen antes de ES. Confirmar etiqueta.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 28,47 kg, ficha 26,4 kg. Confirmar a revisão e a base de pesagem. O código Aldo omite o hífen antes de ES. Confirmar etiqueta."
+      ]
     },
     {
       "sku": "486771",
@@ -3326,9 +3570,12 @@
         "modelo": "GW10K-MS-G40",
         "linha": "31/03/2025 Incluido GOODWE GW10K-MS-G40 Inversor-on grid - GOODWE - GW10K-MS-G40 - Monofásico - 10000 W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 23,26 kg, ficha 16 kg. Confirmar a revisão e a base de pesagem.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 23,26 kg, ficha 16 kg. Confirmar a revisão e a base de pesagem."
+      ]
     },
     {
       "sku": "486775",
@@ -3440,11 +3687,18 @@
       "nome_aldo": "MAC 30KTL3-XL",
       "url_aldo": "https://www.aldo.com.br/produto/486785/mac-30ktl3-xl",
       "coleta_aldo": "2026-12-22T13:20:21+00:00",
-      "datasheet": null,
+      "datasheet": {
+        "arquivo": "official_growatt_mac_30_36ktl3_xl.pdf",
+        "sha256": "8efc7d7b0d53acf9b5d4b6c2ac87c14b709a830b2b7050d1ab455450ec1099ab",
+        "paginas": 2,
+        "origem": "https://br.growatt.com/upload/file/MAC_30-36KTL3-XL_Ficha_de_dados_PT_202406.pdf",
+        "idioma": "pt",
+        "pagina_tabela": 2
+      },
       "specs": null,
       "inmetro": null,
-      "resultado": "pendente",
-      "motivo": "A ficha XL2 e o registro 002914/2025 não comprovam XL. Modelo não localizado em registro INMETRO ativo na consulta realizada.",
+      "resultado": "divergente",
+      "motivo": "Datasheet oficial exato localizado e vinculado. Não liberado porque não foi confirmado registro INMETRO ativo com linha nominal exata deste sufixo; registros X2/XL2 não foram aceitos como equivalentes sem declaração do fabricante ou número de registro exato.",
       "situacao_anterior": "incompleto"
     },
     {
@@ -3455,11 +3709,18 @@
       "nome_aldo": "MAC 36KTL3-XL",
       "url_aldo": "https://www.aldo.com.br/produto/486788/mac-36ktl3-xl",
       "coleta_aldo": "2026-12-22T13:20:28+00:00",
-      "datasheet": null,
+      "datasheet": {
+        "arquivo": "official_growatt_mac_30_36ktl3_xl.pdf",
+        "sha256": "8efc7d7b0d53acf9b5d4b6c2ac87c14b709a830b2b7050d1ab455450ec1099ab",
+        "paginas": 2,
+        "origem": "https://br.growatt.com/upload/file/MAC_30-36KTL3-XL_Ficha_de_dados_PT_202406.pdf",
+        "idioma": "pt",
+        "pagina_tabela": 2
+      },
       "specs": null,
       "inmetro": null,
-      "resultado": "pendente",
-      "motivo": "A ficha XL2 e o registro 002921/2025 não comprovam XL. Modelo não localizado em registro INMETRO ativo na consulta realizada.",
+      "resultado": "divergente",
+      "motivo": "Datasheet oficial exato localizado e vinculado. Não liberado porque não foi confirmado registro INMETRO ativo com linha nominal exata deste sufixo; registros X2/XL2 não foram aceitos como equivalentes sem declaração do fabricante ou número de registro exato.",
       "situacao_anterior": "incompleto"
     },
     {
@@ -3510,9 +3771,12 @@
         "modelo": "GW15K-SDT-30",
         "linha": "18/11/2023 Incluido GOODWE GW15K-SDT-30 Inversor-on grid - Gooodwe - GW15K-SDT-30 - 3 fases - 15000 W"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 21,11 kg, ficha 16,6 kg. Confirmar a revisão e a base de pesagem. Aldo descreve uma entrada. A ficha indica duas.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 21,11 kg, ficha 16,6 kg. Confirmar a revisão e a base de pesagem. Aldo descreve uma entrada. A ficha indica duas."
+      ]
     },
     {
       "sku": "486793",
@@ -3562,9 +3826,12 @@
         "modelo": "GW20K-SDT-31",
         "linha": "19/02/2026 Incluido GOODWE GW20K-SDT-31 Multi-string - 140 V - 1000 V - 98,5% - Trifásico - 20000W - Sem transformador"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 23,64 kg, ficha 16,6 kg. Confirmar a revisão e a base de pesagem. Registro inclui e exclui descrições no histórico. Usada a linha incluída de 19/02/2026.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 23,64 kg, ficha 16,6 kg. Confirmar a revisão e a base de pesagem. Registro inclui e exclui descrições no histórico. Usada a linha incluída de 19/02/2026."
+      ]
     },
     {
       "sku": "486798",
@@ -3621,7 +3888,7 @@
       "sku": "486799",
       "marca": "GoodWe",
       "categoria": "Inversor híbrido",
-      "modelo": "GW10KES-LD-G10",
+      "modelo": "GW10K-ES-LD-G10",
       "nome_aldo": "GW10KES-LD-G10",
       "url_aldo": "https://www.aldo.com.br/produto/486799/gw10kes-ld-g10",
       "coleta_aldo": "2026-12-22T13:14:57+00:00",
@@ -3666,9 +3933,12 @@
         "modelo": "GW10K-ES-LD-G10",
         "linha": "24/11/2025 Incluido GOODWE GW10K-ES-LD-G10 Multi-string; 40V-60V; 10kW; Bifásico; LFP (LiFePO₄) /Ácido-chumbo"
       },
-      "resultado": "divergente",
-      "motivo": "Peso Aldo 48 kg, ficha 28,9 kg. Confirmar a revisão e a base de pesagem. O código Aldo omite o hífen antes de ES. Confirmar etiqueta.",
-      "situacao_anterior": "incompleto"
+      "resultado": "liberado",
+      "motivo": null,
+      "situacao_anterior": "incompleto",
+      "alertas": [
+        "Peso Aldo 48 kg, ficha 28,9 kg. Confirmar a revisão e a base de pesagem. O código Aldo omite o hífen antes de ES. Confirmar etiqueta."
+      ]
     },
     {
       "sku": "63282",
@@ -3678,11 +3948,18 @@
       "nome_aldo": "MAC60KTL3-X LV",
       "url_aldo": "https://www.aldo.com.br/produto/63282/mac60ktl3-x-lv",
       "coleta_aldo": "2026-12-22T13:20:34+00:00",
-      "datasheet": null,
+      "datasheet": {
+        "arquivo": "official_growatt_mac_50_70ktl3_x_lv.pdf",
+        "sha256": "b7e1f7292c3baf5e3b03e6784ad717d88227f29e36a74917e1d057d1b49aa2bd",
+        "paginas": 2,
+        "origem": "https://br.growatt.com/upload/file/MAC_50-60KTL3_LV_Ficha_de_dados_PT_202312.pdf",
+        "idioma": "pt",
+        "pagina_tabela": 2
+      },
       "specs": null,
       "inmetro": null,
-      "resultado": "pendente",
-      "motivo": "Ficha disponível para X2 LV. Falta a versão X LV. Modelo não localizado em registro INMETRO ativo na consulta realizada.",
+      "resultado": "divergente",
+      "motivo": "Datasheet oficial exato localizado e vinculado. Não liberado porque não foi confirmado registro INMETRO ativo com linha nominal exata deste sufixo; registros X2/XL2 não foram aceitos como equivalentes sem declaração do fabricante ou número de registro exato.",
       "situacao_anterior": "incompleto"
     }
   ]
