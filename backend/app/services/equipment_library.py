@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import math
 import re
 import textwrap
 import uuid
@@ -29,30 +30,70 @@ def _slugify(value: str) -> str:
     return clean[:56] or "equipamento"
 
 
-def _format_specs_summary(item: dict[str, Any]) -> list[str]:
+_REQUIRED_SPECS = {
+    "module": (
+        "power_wp", "voc", "vmpp", "isc", "imp", "beta_voc", "efficiency_pct", "area_m2",
+        "dimensions_mm", "weight_kg", "cells", "technology", "bifacial", "max_system_voltage_v",
+        "warranty_product_years", "warranty_performance_years",
+    ),
+    "inverter": (
+        "power_kw", "inverter_type", "phase", "voltage_v", "mppt_count", "strings_per_mppt",
+        "max_dc_voltage_v", "mppt_min_v", "mppt_max_v", "max_dc_kwp", "max_input_current_a",
+        "efficiency_pct", "ip_rating", "warranty_years",
+    ),
+}
+
+
+def _has_catalog_data(item: dict[str, Any]) -> bool:
+    """Confere a estrutura do catálogo global. A validação documental é feita antes da inclusão."""
+    category = item.get("category")
     specs = item.get("specs") or {}
+    if not isinstance(category, str) or category not in _REQUIRED_SPECS or not isinstance(specs, dict):
+        return False
+    if category == "inverter" and specs.get("inverter_type") not in ("string", "micro", "hybrid"):
+        return False
+    for field in ("brand", "model_name", "power_label", "official_source_url"):
+        if not isinstance(item.get(field), str) or not item[field].strip():
+            return False
+    for field in _REQUIRED_SPECS[category]:
+        value = specs.get(field)
+        if field == "bifacial":
+            if not isinstance(value, bool):
+                return False
+        elif field in ("dimensions_mm", "cells", "technology", "phase", "ip_rating", "inverter_type"):
+            if not isinstance(value, str) or not value.strip():
+                return False
+        elif type(value) not in (int, float) or not math.isfinite(value):
+            return False
+        elif field != "beta_voc" and value <= 0:
+            return False
+    return True
+
+
+def _format_specs_summary(item: dict[str, Any]) -> list[str]:
+    specs = item["specs"]
     if item["category"] == "module":
         return [
-            f"Potência Máxima (Pmax STC): {specs.get('power_wp', '-')} Wp | Eficiência: {specs.get('efficiency_pct', '-')}%",
-            f"Voc: {specs.get('voc', '-')} V | Vmpp: {specs.get('vmpp', '-')} V | Isc: {specs.get('isc', '-')} A | Impp: {specs.get('imp', '-')} A",
-            f"Coeficiente Térmico Voc (β): {specs.get('beta_voc', -0.25)} %/°C | Tensão Máx. Sistema: {specs.get('max_system_voltage_v', 1500)} V CC",
-            f"Tecnologia: {specs.get('technology', 'Monocristalino')} | Células: {specs.get('cells', '144')}",
-            f"Dimensões: {specs.get('dimensions_mm', '2278 × 1134 × 30 mm')} | Área: {specs.get('area_m2', 2.58)} m² | Peso: {specs.get('weight_kg', 29.0)} kg",
-            f"Garantia: {specs.get('warranty_product_years', 12)} anos produto / {specs.get('warranty_performance_years', 25)} anos geração linear",
+            f"Potência Máxima (Pmax STC): {specs['power_wp']} Wp | Eficiência: {specs['efficiency_pct']}%",
+            f"Voc: {specs['voc']} V | Vmpp: {specs['vmpp']} V | Isc: {specs['isc']} A | Impp: {specs['imp']} A",
+            f"Coeficiente Térmico Voc (β): {specs['beta_voc']} %/°C | Tensão Máx. Sistema: {specs['max_system_voltage_v']} V CC",
+            f"Tecnologia: {specs['technology']} | Células: {specs['cells']}",
+            f"Dimensões: {specs['dimensions_mm']} | Área: {specs['area_m2']} m² | Peso: {specs['weight_kg']} kg",
+            f"Garantia: {specs['warranty_product_years']} anos produto / {specs['warranty_performance_years']} anos geração linear",
         ]
     inv_type_map = {
         "string": "Inversor String On-Grid",
         "micro": "Microinversor MLPE",
         "hybrid": "Inversor Híbrido (On-Grid + Baterias)",
     }
-    inv_type = inv_type_map.get(str(specs.get("inverter_type", "string")), "Inversor On-Grid")
+    inv_type = inv_type_map[specs["inverter_type"]]
     return [
-        f"Tipo: {inv_type} | Potência Nominal CA: {specs.get('power_kw', '-')} kW | Eficiência Máx.: {specs.get('efficiency_pct', 98.0)}%",
-        f"Conexão CA: {specs.get('phase', 'Monofásico/Bifásico 220V')} | Tensão Nominal CA: {specs.get('voltage_v', 220)} V",
-        f"Rastreadores MPPT: {specs.get('mppt_count', 2)} MPPT(s) | Strings/MPPT: {specs.get('strings_per_mppt', 1)}",
-        f"Tensão Máx. Entrada CC: {specs.get('max_dc_voltage_v', 600)} V | Faixa MPPT: {specs.get('mppt_min_v', 80)}–{specs.get('mppt_max_v', 550)} V",
-        f"Potência Máx. Fotovoltaica (CC): {specs.get('max_dc_kwp', '-')} kWp | Corrente Máx. por MPPT: {specs.get('max_input_current_a', 16.0)} A",
-        f"Grau de Proteção: {specs.get('ip_rating', 'IP65')} | Garantia Padrão: {specs.get('warranty_years', 10)} anos",
+        f"Tipo: {inv_type} | Potência Nominal CA: {specs['power_kw']} kW | Eficiência Máx.: {specs['efficiency_pct']}%",
+        f"Conexão CA: {specs['phase']} | Tensão Nominal CA: {specs['voltage_v']} V",
+        f"Rastreadores MPPT: {specs['mppt_count']} MPPT(s) | Strings/MPPT: {specs['strings_per_mppt']}",
+        f"Tensão Máx. Entrada CC: {specs['max_dc_voltage_v']} V | Faixa MPPT: {specs['mppt_min_v']}–{specs['mppt_max_v']} V",
+        f"Potência Máx. Fotovoltaica (CC): {specs['max_dc_kwp']} kWp | Corrente Máx. por MPPT: {specs['max_input_current_a']} A",
+        f"Grau de Proteção: {specs['ip_rating']} | Garantia Padrão: {specs['warranty_years']} anos",
     ]
 
 
@@ -133,12 +174,13 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
     updated = 0
     official_datasheets_count = 0
 
-    for item in ALL_SYNCED_EQUIPMENT:
+    catalog = [item for item in ALL_SYNCED_EQUIPMENT if _has_catalog_data(item)]
+    for item in catalog:
         category = item["category"]
         brand = item["brand"]
         model_name = item["model_name"]
         power_label = item["power_label"]
-        inmetro_registry = item["inmetro_registry"]
+        inmetro_registry = item.get("inmetro_registry") or ""
         specs = dict(item.get("specs") or {})
         suppliers = list(item.get("suppliers") or [])
         is_popular = bool(item.get("is_popular", False))
@@ -229,18 +271,23 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
             updated += 1
 
     # Remove registros globais legados sem especificações técnicas substituídos pelo catálogo sincronizado
-    synced_keys = {(item["category"], item["model_name"].strip().lower()) for item in ALL_SYNCED_EQUIPMENT}
+    # Preserve também uma entrada anterior se a revisão ainda estiver incompleta.
+    synced_keys = {
+        (item["category"], item["model_name"].strip().lower())
+        for item in ALL_SYNCED_EQUIPMENT
+        if item.get("category") and isinstance(item.get("model_name"), str)
+    }
     for key, doc in existing_by_key.items():
         if key not in synced_keys and not (doc.specs_json or {}):
             db.delete(doc)
 
     db.commit()
 
-    total_modules = sum(1 for x in ALL_SYNCED_EQUIPMENT if x["category"] == "module")
-    total_inverters = sum(1 for x in ALL_SYNCED_EQUIPMENT if x["category"] == "inverter")
+    total_modules = sum(1 for x in catalog if x["category"] == "module")
+    total_inverters = sum(1 for x in catalog if x["category"] == "inverter")
 
     return {
-        "total_synced": len(ALL_SYNCED_EQUIPMENT),
+        "total_synced": len(catalog),
         "total_modules": total_modules,
         "total_inverters": total_inverters,
         "official_datasheets_count": official_datasheets_count,
@@ -258,10 +305,14 @@ def ensure_default_equipment_library(db: Session) -> None:
         .scalars()
         .all()
     )
-    needs_sync = len(existing_globals) < len(ALL_SYNCED_EQUIPMENT) or any(
-        not doc.specs_json for doc in existing_globals
-    )
-    if needs_sync:
+    existing_keys = {
+        (doc.category, doc.model_name.strip().lower()) for doc in existing_globals if doc.specs_json
+    }
+    if any(not doc.specs_json for doc in existing_globals) or any(
+        (item["category"], item["model_name"].strip().lower()) not in existing_keys
+        for item in ALL_SYNCED_EQUIPMENT
+        if _has_catalog_data(item)
+    ):
         sync_suppliers_equipment_library(db)
 
 
