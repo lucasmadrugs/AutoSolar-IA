@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -18,6 +18,7 @@ import {
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
+import { usePlatformContext } from "@/components/layout/PlatformContext";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -25,7 +26,7 @@ interface NavItem {
   label: string;
   sublabel?: string;
   href: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   match: (pathname: string) => boolean;
 }
 
@@ -79,53 +80,68 @@ const POLICY_NAV_ITEM: NavItem = {
 export function AppSidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const { projectContext } = usePlatformContext();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const openBtnRef = useRef<HTMLButtonElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const wasOpenRef = useRef(false);
 
   const onboardingLocked = Boolean(user && !user.profile_complete);
 
-  const navContent = (
-    <div className="flex h-full flex-col overflow-y-auto bg-[#11182B] text-white">
+  useEffect(() => {
+    if (mobileOpen) {
+      wasOpenRef.current = true;
+      closeBtnRef.current?.focus();
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+          setMobileOpen(false);
+        }
+      };
+      window.addEventListener("keydown", onKeyDown);
+      return () => window.removeEventListener("keydown", onKeyDown);
+    }
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      openBtnRef.current?.focus();
+    }
+  }, [mobileOpen]);
+
+  const navContent = (isMobileDrawer: boolean) => (
+    <div className="flex h-full flex-col overflow-y-auto bg-[var(--navy-950)] text-[var(--surface)]">
       {/* Marca Oficial AUTOSOLAR IA */}
-      <div className="relative shrink-0 overflow-hidden px-5 py-6 border-b border-white/10">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-10 left-1/2 h-24 w-44 -translate-x-1/2 rounded-full bg-[#F5A114]/12 blur-2xl"
-        />
-        <div className="relative flex items-center justify-between gap-2">
-          <Link
-            href={onboardingLocked ? "/perfil?onboarding=1" : "/dashboard"}
-            className="flex flex-col items-start group"
-            onClick={() => setMobileOpen(false)}
-          >
-            <AutoSolarLogo
-              variant="dark"
-              className="h-[26px] w-auto transition-opacity duration-150 group-hover:opacity-90"
-            />
-            <span className="mt-2 whitespace-nowrap text-[9.5px] font-semibold uppercase tracking-[0.15em] text-slate-400">
-              Engenharia Fotovoltaica
-            </span>
-          </Link>
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-5 py-5">
+        <Link
+          href={onboardingLocked ? "/perfil?onboarding=1" : "/dashboard"}
+          className="app-focus-dark flex min-h-11 items-center rounded-[var(--radius-stamp)] transition-opacity duration-[var(--duration-quick)] hover:opacity-90"
+          onClick={() => setMobileOpen(false)}
+          aria-label="AutoSolar IA — ir para o painel"
+        >
+          <AutoSolarLogo variant="dark" className="h-[25px] w-auto" />
+        </Link>
+        {isMobileDrawer && (
           <button
+            ref={closeBtnRef}
             type="button"
             aria-label="Fechar menu"
             onClick={() => setMobileOpen(false)}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white lg:hidden"
+            className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-white/75 transition-colors hover:bg-white/10 hover:text-[var(--surface)]"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
-        </div>
+        )}
       </div>
 
       {/* Navegação principal + Política de Dados no final da coluna */}
-      <nav aria-label="Menu principal" className="flex flex-1 flex-col justify-between px-3 py-5">
-        <div className="space-y-1.5">
+      <nav aria-label="Menu principal" className="flex flex-1 flex-col justify-between px-3 py-4">
+        <div className="space-y-1">
           {onboardingLocked && (
             <div
               id="sidebar-onboarding-notice"
-              className="mb-3 rounded-xl border border-[#F5A114]/35 bg-[#F5A114]/12 px-3 py-2.5 text-[11px] leading-snug text-[#FDE68A]"
+              className="mb-3 rounded-[var(--radius-control)] border border-[var(--amber-500)]/40 bg-[var(--amber-500)]/12 px-3.5 py-3 text-xs leading-snug text-[#fde68a]"
             >
-              <p className="font-bold text-[#F5A114]">Configuração inicial</p>
-              <p className="mt-0.5 text-slate-200">
+              <p className="font-semibold text-[var(--amber-400)]">Configuração inicial</p>
+              <p className="mt-1 text-white/85">
                 Finalize o <strong>Meu Perfil Técnico</strong> para liberar o Dashboard e criar projetos.
               </p>
             </div>
@@ -145,13 +161,13 @@ export function AppSidebar() {
                   id={item.id}
                   aria-disabled="true"
                   title="Conclua e salve seu Perfil Técnico primeiro para liberar esta aba"
-                  className="flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-500 bg-white/[0.02] cursor-not-allowed select-none opacity-65"
+                  className="flex min-h-11 items-center justify-between rounded-[var(--radius-control)] bg-white/[0.03] px-3.5 py-2.5 text-sm font-medium text-white/45 cursor-not-allowed select-none"
                 >
                   <span className="flex items-center gap-3">
-                    <Icon className="h-[18px] w-[18px] shrink-0 text-slate-500" />
+                    <Icon className="h-[18px] w-[18px] shrink-0 text-white/40" aria-hidden={true} />
                     <span>{item.label}</span>
                   </span>
-                  <Lock className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-white/40" aria-hidden="true" />
                 </div>
               );
             }
@@ -163,21 +179,27 @@ export function AppSidebar() {
                 key={item.href}
                 id={item.id}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 onClick={() => setMobileOpen(false)}
                 className={cn(
-                  "flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-semibold transition-all duration-150",
+                  "app-focus-dark flex min-h-11 items-center justify-between rounded-[var(--radius-control)] px-3.5 py-2.5 text-sm font-semibold transition-[color,background-color] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)]",
                   active
-                    ? "bg-[#F5A114] text-[#11182B] shadow-sm shadow-[#F5A114]/20"
+                    ? "bg-[var(--amber-500)] text-[var(--ink)]"
                     : isWizard
-                      ? "text-[#FBD38D] hover:bg-white/10 hover:text-[#F5A114]"
-                      : "text-slate-300 hover:bg-white/8 hover:text-white",
+                      ? "text-[#fde68a] hover:bg-[var(--navy-800)] hover:text-[var(--amber-400)]"
+                      : "text-white/80 hover:bg-[var(--navy-800)] hover:text-[var(--surface)]",
                 )}
               >
                 <span className="flex items-center gap-3">
                   <Icon
+                    aria-hidden={true}
                     className={cn(
                       "h-[18px] w-[18px] shrink-0",
-                      active ? "text-[#11182B]" : isWizard ? "text-[#F5A114]" : "text-slate-400",
+                      active
+                        ? "text-[var(--ink)]"
+                        : isWizard
+                          ? "text-[var(--amber-500)]"
+                          : "text-white/60",
                     )}
                   />
                   <span>{item.label}</span>
@@ -185,10 +207,10 @@ export function AppSidebar() {
                 {badgeLabel && (
                   <span
                     className={cn(
-                      "rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider",
+                      "rounded-[var(--radius-stamp)] px-1.5 py-0.5 text-[11px] font-semibold",
                       active
-                        ? "bg-[#11182B]/15 text-[#11182B]"
-                        : "bg-[#F5A114]/15 text-[#F5A114]",
+                        ? "bg-[var(--navy-950)]/15 text-[var(--ink)]"
+                        : "bg-[var(--amber-500)]/20 text-[var(--amber-400)]",
                     )}
                   >
                     {badgeLabel}
@@ -199,8 +221,8 @@ export function AppSidebar() {
           })}
         </div>
 
-        {/* Aba Política de Dados no final da coluna de opções */}
-        <div className="pt-4 mt-4 border-t border-white/10">
+        {/* Política de Dados no final da coluna de opções */}
+        <div className="mt-4 border-t border-white/10 pt-3">
           {(() => {
             const PolicyIcon = POLICY_NAV_ITEM.icon;
             const active = POLICY_NAV_ITEM.match(pathname);
@@ -208,18 +230,20 @@ export function AppSidebar() {
               <Link
                 id={POLICY_NAV_ITEM.id}
                 href={POLICY_NAV_ITEM.href}
+                aria-current={active ? "page" : undefined}
                 onClick={() => setMobileOpen(false)}
                 className={cn(
-                  "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-all duration-150",
+                  "app-focus-dark flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold transition-[color,background-color] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)]",
                   active
-                    ? "bg-[#F5A114] text-[#11182B] shadow-sm shadow-[#F5A114]/20"
-                    : "text-slate-400 hover:bg-white/8 hover:text-white",
+                    ? "bg-[var(--amber-500)] text-[var(--ink)]"
+                    : "text-white/70 hover:bg-[var(--navy-800)] hover:text-[var(--surface)]",
                 )}
               >
                 <PolicyIcon
+                  aria-hidden={true}
                   className={cn(
                     "h-4 w-4 shrink-0",
-                    active ? "text-[#11182B]" : "text-[#10B981]",
+                    active ? "text-[var(--ink)]" : "text-[#4cc3a0]",
                   )}
                 />
                 <span>{POLICY_NAV_ITEM.label}</span>
@@ -230,24 +254,27 @@ export function AppSidebar() {
       </nav>
 
       {/* Rodapé com Conta Conectada + Sair */}
-      <div className="p-4 pb-8 border-t border-white/10 space-y-2.5">
+      <div className="border-t border-white/10 p-4 pb-6">
         {user && (
-          <div className="rounded-xl border border-white/8 bg-white/[0.04] px-3.5 py-3 space-y-2">
+          <div className="space-y-2.5 rounded-[var(--radius-control)] border border-white/10 bg-[var(--navy-800)]/70 px-3.5 py-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Integradora Conectada
+              <span className="text-[11px] font-semibold text-white/70">
+                Conta conectada
               </span>
-              <span className="inline-flex h-2 w-2 rounded-full bg-[#10B981]" />
+              <span
+                className="inline-flex h-2 w-2 rounded-full bg-[#4cc3a0]"
+                aria-hidden="true"
+              />
             </div>
             <div className="min-w-0">
               <p
                 id="sidebar-tenant-company"
-                className="truncate text-xs font-bold text-white"
+                className="truncate text-xs font-bold text-[var(--surface)]"
                 title={user.nome_empresa}
               >
                 {user.nome_empresa}
               </p>
-              <p className="truncate text-[11px] text-slate-400" title={user.email}>
+              <p className="truncate text-[11px] text-white/70" title={user.email}>
                 {user.email}
               </p>
             </div>
@@ -255,9 +282,9 @@ export function AppSidebar() {
               id="btn-logout"
               type="button"
               onClick={() => logout()}
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-red-500/20 hover:border-red-400/40 hover:text-red-200 transition-colors cursor-pointer"
+              className="app-focus-dark flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] border border-white/15 bg-white/5 px-3 text-xs font-semibold text-[var(--surface)] transition-colors duration-[var(--duration-quick)] hover:border-[#eab3b0]/60 hover:bg-[var(--danger)]/25 hover:text-[#fde8e7]"
             >
-              <LogOut className="h-3.5 w-3.5" />
+              <LogOut className="h-4 w-4" aria-hidden="true" />
               Sair da Conta
             </button>
           </div>
@@ -268,35 +295,60 @@ export function AppSidebar() {
 
   return (
     <>
-      {/* Top bar mobile */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-[#11182B] px-4 text-white border-b border-white/10 lg:hidden">
-        <Link href={onboardingLocked ? "/perfil?onboarding=1" : "/dashboard"} className="flex items-center">
-          <AutoSolarLogo variant="dark" className="h-[22px] w-auto" />
-        </Link>
+      {/* Top bar mobile (chrome em navy com contexto compacto do projeto) */}
+      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-white/10 bg-[var(--navy-950)] px-3 text-[var(--surface)] lg:hidden">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Link
+            href={onboardingLocked ? "/perfil?onboarding=1" : "/dashboard"}
+            className="app-focus-dark flex min-h-11 shrink-0 items-center rounded-[var(--radius-stamp)] px-1"
+            aria-label="AutoSolar IA — ir para o painel"
+          >
+            <AutoSolarLogo variant="dark" className="h-[22px] w-auto" />
+          </Link>
+          {projectContext && (
+            <span className="truncate border-l border-white/15 pl-2.5 font-mono text-[11px] font-medium text-white/80">
+              {projectContext.code}
+            </span>
+          )}
+        </div>
         <button
+          ref={openBtnRef}
           type="button"
           aria-label="Abrir menu"
+          aria-expanded={mobileOpen}
+          aria-controls="mobile-platform-nav"
           onClick={() => setMobileOpen(true)}
-          className="rounded-lg p-2 text-slate-300 hover:bg-white/10 hover:text-white"
+          className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-white/85 transition-colors hover:bg-white/10 hover:text-[var(--surface)]"
         >
-          <Menu className="h-5 w-5" />
+          <Menu className="h-5 w-5" aria-hidden="true" />
         </button>
       </header>
 
-      {/* Overlay mobile */}
+      {/* Drawer mobile acessível */}
       {mobileOpen && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-[#11182B]/65 backdrop-blur-xs"
+          <button
+            type="button"
+            aria-label="Fechar menu"
+            tabIndex={-1}
+            className="fixed inset-0 cursor-pointer bg-[var(--navy-950)]/65 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-50 w-64 max-w-[82vw] h-full shadow-xl">{navContent}</aside>
+          <aside
+            id="mobile-platform-nav"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu principal"
+            className="relative z-50 h-full w-64 max-w-[84vw] shadow-xl"
+          >
+            {navContent(true)}
+          </aside>
         </div>
       )}
 
       {/* Sidebar fixa desktop */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col border-r border-[#1E293B]">
-        {navContent}
+      <aside className="hidden border-r border-[var(--navy-800)] lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col">
+        {navContent(false)}
       </aside>
     </>
   );

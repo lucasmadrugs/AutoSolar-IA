@@ -6,6 +6,9 @@ import { Loader2 } from "lucide-react";
 
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
 import { AppSidebar } from "@/components/layout/AppSidebar";
+import { PlatformProvider } from "@/components/layout/PlatformContext";
+import { PlatformHeader } from "@/components/layout/PlatformHeader";
+import { ToastProvider } from "@/components/ui/toast";
 import { getAuthSession, logoutIntegrador } from "@/lib/api";
 import type { AuthUserInfo } from "@/lib/types";
 
@@ -108,38 +111,66 @@ function SessionProvider({ children, hasCookie, pathname }: AuthProviderProps & 
 
   return (
     <AuthContext.Provider value={{ user, loading, setUser, refreshUser, logout }}>
-      {loading ? (
-        <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8FAFC] bg-[radial-gradient(ellipse_at_top,rgba(245,161,20,0.10)_0%,rgba(248,250,252,0)_55%)] gap-4 text-sm text-[#475569]">
-          <AutoSolarLogo variant="light" className="h-8 sm:h-9 w-auto" />
-          <div className="flex items-center gap-2 font-medium text-[#475569]">
-            <Loader2 className="h-4 w-4 animate-spin text-[#F5A114]" />
-            Carregando plataforma...
-          </div>
-        </div>
-      ) : isAuthRoute || (isOpenInfoRoute && !user) ? (
-        <div className="min-h-screen bg-[#F8FAFC]">{children}</div>
-      ) : user && needsProfileOnboarding && !isAllowedDuringOnboarding ? (
-        <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8FAFC] gap-3 text-sm text-[#475569]">
-          <AutoSolarLogo variant="light" className="h-8 w-auto" />
-          <div className="flex items-center gap-2 font-medium">
-            <Loader2 className="h-4 w-4 animate-spin text-[#F5A114]" />
-            Encaminhando para a configuração do seu Perfil Técnico...
-          </div>
-        </div>
-      ) : user ? (
-        <div className="min-h-screen flex flex-col lg:flex-row">
-          <AppSidebar />
-          <main className="flex-1 lg:pl-64 min-w-0">
-            <div className="mx-auto w-full max-w-[1380px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-              {children}
+      <PlatformProvider>
+        <ToastProvider>
+          {loading ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[var(--surface-subtle)] text-sm text-[var(--ink-muted)]"
+            >
+              <AutoSolarLogo variant="light" className="h-8 w-auto sm:h-9" />
+              <div className="flex items-center gap-2 font-medium">
+                <Loader2
+                  className="h-4 w-4 animate-spin text-[var(--amber-600)] motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+                Carregando plataforma…
+              </div>
             </div>
-          </main>
-        </div>
-      ) : (
-        <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] text-sm text-[#64748B]">
-          Redirecionando para o login...
-        </div>
-      )}
+          ) : isAuthRoute || (isOpenInfoRoute && !user) ? (
+            <div className="min-h-screen bg-[var(--surface-subtle)]">{children}</div>
+          ) : user && needsProfileOnboarding && !isAllowedDuringOnboarding ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[var(--surface-subtle)] text-sm text-[var(--ink-muted)]"
+            >
+              <AutoSolarLogo variant="light" className="h-8 w-auto" />
+              <div className="flex items-center gap-2 font-medium">
+                <Loader2
+                  className="h-4 w-4 animate-spin text-[var(--amber-600)] motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+                Encaminhando para a configuração do seu Perfil Técnico…
+              </div>
+            </div>
+          ) : user ? (
+            <div className="flex min-h-screen flex-col bg-[var(--surface-subtle)] lg:flex-row">
+              <a href="#conteudo-plataforma" className="skip-link">
+                Ir ao conteúdo principal
+              </a>
+              <AppSidebar />
+              <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
+                <PlatformHeader />
+                <main id="conteudo-plataforma" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
+                  <div className="mx-auto w-full max-w-[1380px] px-4 py-6 sm:px-6 lg:px-8 lg:py-7">
+                    {children}
+                  </div>
+                </main>
+              </div>
+            </div>
+          ) : (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex min-h-screen items-center justify-center bg-[var(--surface-subtle)] text-sm text-[var(--ink-muted)]"
+            >
+              Redirecionando para o login…
+            </div>
+          )}
+        </ToastProvider>
+      </PlatformProvider>
     </AuthContext.Provider>
   );
 }

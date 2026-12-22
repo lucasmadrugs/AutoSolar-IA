@@ -2,14 +2,16 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
+export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+  /** Ativa marcas sutis de canto de prancha para folhas de destaque. */
+  marks?: boolean;
+}
+
+const Card = React.forwardRef<HTMLDivElement, CardProps>(
+  ({ className, marks = false, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn(
-        "rounded-xl border border-[#E2E8F0] bg-white text-[#11182B] shadow-[0_1px_3px_rgba(17,24,43,0.04)]",
-        className,
-      )}
+      className={cn("surface-sheet", marks && "sheet-marks", className)}
       {...props}
     />
   ),
@@ -18,7 +20,7 @@ Card.displayName = "Card";
 
 const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn("flex flex-col space-y-1 p-5 pb-4", className)} {...props} />
+    <div ref={ref} className={cn("flex flex-col space-y-1.5 p-5 pb-4", className)} {...props} />
   ),
 );
 CardHeader.displayName = "CardHeader";
@@ -27,7 +29,10 @@ const CardTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTML
   ({ className, ...props }, ref) => (
     <h3
       ref={ref}
-      className={cn("font-display text-base font-bold leading-snug text-[#11182B]", className)}
+      className={cn(
+        "font-sans text-base font-bold leading-snug tracking-[-0.02em] text-[var(--ink)]",
+        className,
+      )}
       {...props}
     />
   ),
@@ -38,7 +43,7 @@ const CardDescription = React.forwardRef<
   HTMLParagraphElement,
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, ...props }, ref) => (
-  <p ref={ref} className={cn("text-sm text-[#64748B]", className)} {...props} />
+  <p ref={ref} className={cn("text-sm leading-relaxed text-[var(--ink-muted)]", className)} {...props} />
 ));
 CardDescription.displayName = "CardDescription";
 

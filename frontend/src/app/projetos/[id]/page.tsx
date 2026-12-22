@@ -27,6 +27,7 @@ import { GuidedFlowStepper } from "@/components/guided-flow/GuidedFlowStepper";
 import { ProjectOverviewHub } from "@/components/guided-flow/ProjectOverviewHub";
 import { UtilityDocumentsStep } from "@/components/guided-flow/UtilityDocumentsStep";
 import { UtilityNormasDrawer } from "@/components/library/UtilityNormasDrawer";
+import { usePlatformContext } from "@/components/layout/PlatformContext";
 import { ProjectCrmCard } from "@/components/project/ProjectCrmCard";
 import { HomologationDossierTab } from "@/components/homologation/HomologationDossierTab";
 import { CommercialProposalTab } from "@/components/proposal/CommercialProposalTab";
@@ -108,11 +109,34 @@ function ProjectDetailContent() {
     null,
   );
 
+  const { setProjectContext } = usePlatformContext();
+
   const refreshFlow = useCallback(async (projectId: string) => {
     const nextFlow = await getProjectGuidedFlow(projectId);
     setFlow(nextFlow);
     return nextFlow;
   }, []);
+
+  useEffect(() => {
+    if (!project) {
+      setProjectContext(null);
+      return;
+    }
+    const numberedSteps = flow?.etapas.filter((e) => e.numero !== null) ?? [];
+    const currentStep = flow?.etapas.find((e) => e.id === activeEtapa);
+    setProjectContext({
+      code: project.code,
+      clientName: project.client_name,
+      utilityCompany: project.utility_company,
+      currentStepLabel: currentStep?.titulo,
+      stepNumber: currentStep?.numero ?? null,
+      totalSteps: numberedSteps.length || undefined,
+    });
+  }, [project, flow, activeEtapa, setProjectContext]);
+
+  useEffect(() => {
+    return () => setProjectContext(null);
+  }, [setProjectContext]);
 
   useEffect(() => {
     if (!params?.id) return;

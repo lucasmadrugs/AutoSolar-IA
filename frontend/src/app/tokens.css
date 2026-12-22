@@ -1,0 +1,93 @@
+/* AUTOSOLAR IA — Tokens compartilhados ("Prancha Viva")
+ * Fonte única de verdade entre a landing page e a plataforma autenticada.
+ * Valores extraídos literalmente de landing.module.css (PRs #13 e #14)
+ * acrescidos de estados semânticos e raios de trabalho com contraste WCAG AA.
+ */
+
+:root {
+  /* Marca e tinta */
+  --navy-950: #11182b;
+  --navy-800: #232d47;
+  --navy-700: #2f3c5c;
+  --amber-400: #ffb52e;
+  --amber-500: #f5a114;
+  --amber-600: #d98a0b;
+  --amber-700: #9a6206;
+  --amber-bg: #fef6e6;
+  --amber-border: #ebd096;
+
+  /* Papel quente e linhas de régua */
+  --surface: #fffdf9;
+  --surface-subtle: #f6f2e9;
+  --surface-elevated: #ffffff;
+  --border: #e4ddcd;
+  --line: #cfc6ae;
+  --ink: var(--navy-950);
+  --ink-muted: #4b5568;
+  --ink-subtle: #5d677a;
+
+  /* Estados semânticos (WCAG AA >= 4,5:1 sobre papel quente) */
+  --success: #0a7a5c;
+  --success-bg: #e7f4ee;
+  --success-border: #a7d7c5;
+  --success-text: #07634a;
+
+  --warning: #b46d04;
+  --warning-bg: #fef6e6;
+  --warning-border: #e6c67e;
+  --warning-text: #854f03;
+
+  --danger: #b42318;
+  --danger-bg: #fdf2f2;
+  --danger-border: #eab3b0;
+  --danger-text: #912018;
+
+  --info: var(--navy-800);
+  --info-bg: var(--surface-subtle);
+  --info-border: var(--line);
+  --info-text: var(--navy-950);
+
+  /* Motion (transitions.dev + landing): duração por uso, assimetria abrir > fechar */
+  --duration-stagger: 40ms;
+  --duration-micro: 80ms;
+  --duration-quick: 150ms;
+  --duration-fast: 250ms;
+  --duration-medium: 350ms;
+  --duration-slow: 400ms;
+  --duration-very-slow: 500ms;
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: ease-in-out;
+
+  /* Raios: chrome flutuante / landing (sem colidir com rounded-sm/md/lg/xl C1 do Tailwind v4) + escala de prancha */
+  --radius-chrome-sm: 14px;
+  --radius-chrome-md: 20px;
+  --radius-chrome-lg: 28px;
+  --radius-chrome-xl: 36px;
+  --radius-pill: 999px;
+  --radius-stamp: 6px;
+  --radius-control: 10px;
+  --radius-sheet: 12px;
+
+  /* Vidro — exclusivo para chrome flutuante (header, menu mobile, dialog, toast) */
+  --glass-bg: linear-gradient(135deg, rgb(255 255 255 / 0.84), rgb(255 253 249 / 0.68));
+  --glass-bg-strong: linear-gradient(160deg, rgb(255 255 255 / 0.94), rgb(255 253 249 / 0.88));
+  --glass-border: rgb(255 255 255 / 0.65);
+  --glass-highlight:
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    inset 1px 0 0 rgb(255 255 255 / 0.35),
+    inset 0 -1px 0 rgb(17 24 43 / 0.05);
+  --shadow-chrome:
+    var(--glass-highlight),
+    0 24px 48px -24px rgb(17 24 43 / 0.34),
+    0 2px 10px rgb(17 24 43 / 0.06);
+  --shadow-sheet: 0 1px 2px rgb(17 24 43 / 0.04);
+
+  /* Tipografia */
+  --sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+
+  /* Foco visível forte e instantâneo */
+  --focus-outline: 3px solid var(--ink);
+  --focus-outline-dark: 3px solid var(--amber-500);
+  --focus-halo: 0 0 0 6px rgb(245 161 20 / 0.35);
+}
