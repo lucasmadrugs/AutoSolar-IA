@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from weasyprint import HTML
 from weasyprint.text.fonts import FontConfiguration
 
+from app.core.pdf_security import safe_weasyprint_url_fetcher
 from app.api.v1.profile import _is_profile_complete
 from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
@@ -981,7 +982,7 @@ def generate_warning_plaque_pdf(
   <img src="data:image/svg+xml;base64,{plaque_b64}" alt="Placa de advertência" />
   <div class="spec">{_esc(instructions)}</div>
 </body></html>"""
-    pdf_bytes = HTML(string=html_doc).write_pdf(font_config=font_config)
+    pdf_bytes = HTML(string=html_doc, url_fetcher=safe_weasyprint_url_fetcher).write_pdf(font_config=font_config)
     assert pdf_bytes is not None
     return pdf_bytes
 
@@ -1317,7 +1318,7 @@ def generate_technical_memorial_pdf(
 
 {appendix(project, technical=True)}
 </body></html>"""
-    pdf_bytes = HTML(string=html_doc).write_pdf(font_config=font_config)
+    pdf_bytes = HTML(string=html_doc, url_fetcher=safe_weasyprint_url_fetcher).write_pdf(font_config=font_config)
     assert pdf_bytes is not None
     return pdf_bytes
 
@@ -1484,7 +1485,7 @@ def generate_access_form_pdf(
     </div>
   </div>
 </body></html>"""
-    pdf_bytes = HTML(string=html_doc).write_pdf(font_config=font_config)
+    pdf_bytes = HTML(string=html_doc, url_fetcher=safe_weasyprint_url_fetcher).write_pdf(font_config=font_config)
     assert pdf_bytes is not None
     return pdf_bytes
 
@@ -1558,7 +1559,7 @@ def generate_power_of_attorney_pdf(
     </div>
   </div>
 </body></html>"""
-    pdf_bytes = HTML(string=html_doc).write_pdf(font_config=font_config)
+    pdf_bytes = HTML(string=html_doc, url_fetcher=safe_weasyprint_url_fetcher).write_pdf(font_config=font_config)
     assert pdf_bytes is not None
     return pdf_bytes
 
@@ -1590,7 +1591,7 @@ def generate_unifilar_pdf(
         f'<body><img src="data:image/svg+xml;base64,{svg_b64}" alt="Diagrama Unifilar"/></body></html>'
     )
     del svg_b64
-    pdf_bytes = HTML(string=html_doc).write_pdf(font_config=font_config)
+    pdf_bytes = HTML(string=html_doc, url_fetcher=safe_weasyprint_url_fetcher).write_pdf(font_config=font_config)
     del html_doc
     assert pdf_bytes is not None
     return dxf_bytes, pdf_bytes
@@ -1939,7 +1940,7 @@ def generate_unified_dossier_pdf(
   </div>
 </body></html>"""
 
-    cover_pdf_bytes = HTML(string=cover_html).write_pdf(font_config=fc)
+    cover_pdf_bytes = HTML(string=cover_html, url_fetcher=safe_weasyprint_url_fetcher).write_pdf(font_config=fc)
     assert cover_pdf_bytes is not None
 
     writer = PdfWriter()

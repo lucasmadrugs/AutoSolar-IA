@@ -284,6 +284,15 @@ def get_project_homologation(
     return evaluate_homologation_dossier(db, project, profile)
 
 
+def _validate_homologation_photo_refs(payload: HomologationConfigInput, integrador_id: str) -> None:
+    from app.core.file_security import validate_tenant_asset_ref
+
+    if payload.entrance_photo_url is not None:
+        payload.entrance_photo_url = validate_tenant_asset_ref(payload.entrance_photo_url, integrador_id)
+    if payload.breaker_photo_url is not None:
+        payload.breaker_photo_url = validate_tenant_asset_ref(payload.breaker_photo_url, integrador_id)
+
+
 @router.post("/projects/{project_id}/homologation/preview", response_model=HomologationDossierResponse)
 def preview_project_homologation(
     project_id: str,
@@ -294,6 +303,7 @@ def preview_project_homologation(
     """Recalcula em tempo real a memória de cálculo e o checklist anti-reprovação."""
     project = get_owned_project_or_403(db, project_id, ctx)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    _validate_homologation_photo_refs(payload, ctx.integrador_id)
     return evaluate_homologation_dossier(db, project, profile, config_override=payload)
 
 
@@ -307,6 +317,7 @@ def save_project_homologation_config(
     """Persiste a configuração de homologação (UC, padrão de entrada, rateio, fotos e vínculos INMETRO)."""
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    _validate_homologation_photo_refs(payload, ctx.integrador_id)
     if payload.uc_number.strip() != (project.homologation_config or {}).get("uc_number", "") and "uc_number" in payload.model_fields_set:
         from app.services.bom_service import refresh_energy
         invalidate(project)

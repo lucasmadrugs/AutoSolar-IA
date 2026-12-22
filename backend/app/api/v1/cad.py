@@ -111,6 +111,9 @@ def download_unifilar_svg(
         media_type="image/svg+xml",
         headers={
             "Content-Disposition": f'attachment; filename="{svg_filename}"',
+            "Content-Security-Policy": "sandbox",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
             "X-Cad-Filename": svg_filename,
             "X-Cad-Evidence": preview.tipo_evidencia,
             "X-Cad-Utility-Slug": preview.concessionaria_slug,

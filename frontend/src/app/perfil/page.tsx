@@ -379,8 +379,8 @@ export default function TechnicalProfilePage() {
                 <ImageUploadZone
                   id="logo-upload-input"
                   label="Logotipo da Empresa"
-                  helperText="PNG, JPG, WebP ou SVG (recomendado fundo transparente, até 15 MB)"
-                  accept=".png,.jpg,.jpeg,.webp,.svg,image/*"
+                  helperText="PNG, JPG ou WebP (recomendado PNG com fundo transparente, até 15 MB)"
+                  accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                   imageUrl={form.logo_url}
                   uploading={uploadingLogo}
                   statusMessage={logoStatus}

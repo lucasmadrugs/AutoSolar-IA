@@ -268,10 +268,18 @@ def test_guided_flow_uploads_tenant_isolation_and_lgpd_anonymization(env):
     pid = project["id"]
     cliente_id = project["cliente_id"]
 
+    from io import BytesIO
+    from pypdf import PdfWriter
+
+    pdf_buf = BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    writer.write(pdf_buf)
+
     # Upload privado na etapa 4 (ex.: procuração assinada)
     up = c1.post(
         f"/api/v1/projects/{pid}/guided-flow/upload/procuracao_assinada",
-        files={"file": ("procuracao.pdf", b"%PDF-1.4 fake", "application/pdf")},
+        files={"file": ("procuracao.pdf", pdf_buf.getvalue(), "application/pdf")},
     )
     assert up.status_code == 200
     file_url = up.json()["file_url"]

@@ -96,19 +96,21 @@ def upsert_technical_profile(
     """Salva ou atualiza os dados da empresa e do responsável técnico do integrador."""
     profile = get_or_create_tenant_profile(db, ctx.integrador_id)
 
+    from app.core.file_security import validate_tenant_asset_ref
+
     profile.company_name = payload.company_name.strip()
     profile.cnpj = payload.cnpj.strip()
     profile.phone = payload.phone.strip()
     profile.address = payload.address.strip()
     if payload.logo_url is not None:
-        profile.logo_url = payload.logo_url
+        profile.logo_url = validate_tenant_asset_ref(payload.logo_url, ctx.integrador_id)
 
     profile.engineer_name = payload.engineer_name.strip()
     profile.professional_title = payload.professional_title.strip()
     profile.registration_number = payload.registration_number.strip()
     profile.rnp = payload.rnp.strip()
     if payload.signature_url is not None:
-        profile.signature_url = payload.signature_url
+        profile.signature_url = validate_tenant_asset_ref(payload.signature_url, ctx.integrador_id)
     if payload.proposal_branding is not None:
         profile.proposal_branding = payload.proposal_branding.model_dump()
 

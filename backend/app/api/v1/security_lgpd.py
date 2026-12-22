@@ -105,22 +105,41 @@ def get_document_signed_download_url(
     )
 
 
+from app.core.file_security import (
+    SAFE_INLINE_MIMES,
+    build_safe_content_disposition,
+    sanitize_download_filename,
+    sniff_safe_inline_mime,
+    validate_tenant_storage_key,
+)
+
+
 @router.get("/storage/signed")
-def serve_local_private_signed_file(token: str = Query(..., min_length=10)) -> Response:
+def serve_local_private_signed_file(
+    token: str = Query(..., min_length=10),
+    inline: bool = Query(default=False),
+) -> Response:
     """
-    Entrega o arquivo do cofre privado local validando assinatura HMAC e expiração (10 min).
-    O backend decifra os anexos privados para todos os provedores.
+    Entrega o arquivo do cofre privado validando assinatura HMAC e expiração (10 min).
+    Por padrão serve como `attachment` inerte; `inline` é aceito apenas para PDF/imagem validados.
     """
     meta = verify_signed_download_token(token)
-    raw = read_private_file_bytes(meta["key"])
+    safe_key = validate_tenant_storage_key(meta["key"], meta["integrador_id"])
+    raw = read_private_file_bytes(safe_key)
     if raw is None:
         raise HTTPException(status_code=404, detail="Arquivo não encontrado ou já excluído (LGPD).")
-    filename = meta["filename"].replace('"', "")
+
+    verified_mime = sniff_safe_inline_mime(raw)
+    allow_inline = bool(inline and verified_mime in SAFE_INLINE_MIMES)
+    disposition = "inline" if allow_inline else "attachment"
+    response_mime = verified_mime if verified_mime in SAFE_INLINE_MIMES else "application/octet-stream"
     return Response(
         content=raw,
-        media_type=meta["content_type"],
+        media_type=response_mime,
         headers={
-            "Content-Disposition": f'inline; filename="{filename}"',
+            "Content-Disposition": build_safe_content_disposition(disposition, meta["filename"]),
+            "Content-Security-Policy": "sandbox",
+            "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },
     )
@@ -135,20 +154,29 @@ def serve_authenticated_tenant_asset(
     Serve imagens/PDFs privados (logo, assinatura, fotos do padrão e datasheets customizados)
     exclusivamente para o integrador autenticado dono do prefixo tenants/{integrador_id}/.
     """
-    expected_prefix = f"tenants/{ctx.integrador_id}/"
-    if not key.startswith(expected_prefix):
-        raise HTTPException(
-            status_code=403,
-            detail="Acesso negado: este recurso privado pertence a outro integrador.",
-        )
-    raw = read_private_file_bytes(key)
+    safe_key = validate_tenant_storage_key(key, ctx.integrador_id)
+    raw = read_private_file_bytes(safe_key)
     if raw is None:
         raise HTTPException(status_code=404, detail="Recurso privado não encontrado.")
-    mime, _ = mimetypes.guess_type(key)
+
+    verified_mime = sniff_safe_inline_mime(raw)
+    filename = sanitize_download_filename(safe_key.rsplit("/", 1)[-1])
+    if verified_mime in SAFE_INLINE_MIMES:
+        disposition = "inline"
+        media_type = verified_mime
+    else:
+        disposition = "attachment"
+        media_type = "application/octet-stream"
+
     return Response(
         content=raw,
-        media_type=mime or "application/octet-stream",
-        headers={"Cache-Control": "private, no-store"},
+        media_type=media_type,
+        headers={
+            "Content-Disposition": build_safe_content_disposition(disposition, filename),
+            "Content-Security-Policy": "sandbox",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 
