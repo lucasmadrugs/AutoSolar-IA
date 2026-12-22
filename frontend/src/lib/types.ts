@@ -1076,6 +1076,8 @@ export interface AuthUserInfo {
   nome: string;
   email: string;
   role: string;
+  platform_role?: string | null;
+  platform_permissions?: string[];
   integrador_id: string;
   nome_empresa: string;
   cnpj: string;

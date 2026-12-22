@@ -76,8 +76,11 @@ BEGIN
         IF tbl IN ('equipment_documents','normas_concessionaria_documentos','normas_concessionaria_regras') THEN
             readable := format('(%s OR (%I IS NULL AND %s IS NOT NULL))', scope, col, tenant);
             writable := format('(%s OR (%I IS NULL AND %s IS NOT NULL AND %s))', scope, col, tenant,
-                CASE WHEN tbl = 'equipment_documents' THEN 'current_setting(''app.catalog_sync'', true) = ''on'''
-                     ELSE 'current_setting(''app.current_user_role'', true) = ''admin''' END);
+                CASE WHEN tbl = 'equipment_documents' THEN
+                    'current_setting(''app.catalog_sync'', true) = ''on'' AND current_setting(''app.current_platform_role'', true) IN (''platform_admin'', ''platform_editor'')'
+                     ELSE
+                    'current_setting(''app.current_platform_role'', true) IN (''platform_admin'', ''platform_editor'')'
+                END);
             -- O proprietário inicializa os catálogos globais fora das requisições.
             EXECUTE format('ALTER TABLE public.%I NO FORCE ROW LEVEL SECURITY', tbl);
         ELSIF tbl IN ('project_attachments','propostas','projeto_acompanhamento') THEN

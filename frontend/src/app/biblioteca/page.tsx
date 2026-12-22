@@ -29,6 +29,7 @@ import {
   X,
 } from "lucide-react";
 
+import { useAuth } from "@/components/auth/AuthProvider";
 import {
   DiagramTemplatePreviewModal,
   type DiagramPreviewTarget,
@@ -109,6 +110,10 @@ function getInverterTopologyLabel(doc: EquipmentDocument): string {
 }
 
 export default function BibliotecaPage() {
+  const { user } = useAuth();
+  const canSyncGlobalCatalog = Boolean(
+    user?.platform_permissions?.includes("global_catalog:sync"),
+  );
   const [activeTab, setActiveTab] = useState<LibrarySectionTab>("datasheets");
 
   // Dados carregados da API
@@ -529,21 +534,23 @@ export default function BibliotecaPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <Button
-            id="btn-library-sync"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleSyncCatalog}
-            disabled={syncing || loading}
-          >
-            {syncing ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <RefreshCw className="h-4 w-4" />
-            )}
-            Sincronizar Fornecedores
-          </Button>
+          {canSyncGlobalCatalog && (
+            <Button
+              id="btn-library-sync"
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleSyncCatalog}
+              disabled={syncing || loading}
+            >
+              {syncing ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <RefreshCw className="h-4 w-4" />
+              )}
+              Sincronizar Fornecedores
+            </Button>
+          )}
           <Button
             id="btn-library-open-register"
             type="button"

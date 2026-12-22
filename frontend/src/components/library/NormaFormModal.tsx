@@ -80,10 +80,12 @@ function NormaFormModalInner({
   onSaved: (message: string) => Promise<void> | void;
 }) {
   const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
+  const canCreateGlobal = Boolean(
+    user?.platform_permissions?.includes("global_norma:create"),
+  );
   const isEdit = initial.mode === "edit" && Boolean(initial.doc);
   const existingDoc = initial.doc ?? null;
-  // Se o usuário tentar anexar PDF em um doc global mas não for admin, cria cópia no acervo privado
+  // Se o usuário tentar anexar PDF em um doc global mas não tiver permissão de plataforma, cria cópia no acervo privado
   const canEditExistingDirectly = Boolean(isEdit && existingDoc?.pode_editar);
 
   const [concessionariaId, setConcessionariaId] = useState<string>(
@@ -191,11 +193,11 @@ function NormaFormModalInner({
           notas_praticas: notasPraticas.trim(),
           status_verificacao: statusVerificacao,
           observacao_verificacao: observacaoVerificacao.trim(),
-          escopo: isAdmin ? escopo : "privado",
+          escopo: canCreateGlobal ? escopo : "privado",
           arquivo: selectedFile,
         });
         await onSaved(
-          escopo === "global" && isAdmin
+          escopo === "global" && canCreateGlobal
             ? "Documento salvo no acervo global do sistema."
             : "Documento salvo no seu acervo privado da integradora.",
         );
@@ -266,8 +268,8 @@ function NormaFormModalInner({
             </div>
           )}
 
-          {/* Toggle de Escopo (somente na criação ou quando criando versão privada) */}
-          {!canEditExistingDirectly && (
+          {/* Toggle de Escopo (exibido apenas para usuários com permissão de plataforma) */}
+          {!canEditExistingDirectly && canCreateGlobal && (
             <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
               <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                 Escopo de Visibilidade (Multi-Tenant)
@@ -294,12 +296,9 @@ function NormaFormModalInner({
 
                 <button
                   type="button"
-                  disabled={!isAdmin}
-                  onClick={() => isAdmin && setEscopo("global")}
+                  onClick={() => setEscopo("global")}
                   className={cn(
-                    "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all",
-                    !isAdmin && "opacity-50 cursor-not-allowed",
-                    isAdmin && "cursor-pointer",
+                    "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer",
                     escopo === "global"
                       ? "border-[#F5A114] bg-[#FFFBEB] text-[#11182B]"
                       : "border-[#E2E8F0] bg-white text-[#334155] hover:border-[#CBD5E1]",
@@ -309,7 +308,7 @@ function NormaFormModalInner({
                   <div>
                     <p className="text-xs font-bold">Global do Sistema</p>
                     <p className="text-[10px] text-[#64748B]">
-                      {isAdmin ? "Visível para todos os integradores (Admin)" : "Exclusivo perfil administrador"}
+                      Visível para todos os integradores (Plataforma)
                     </p>
                   </div>
                 </button>

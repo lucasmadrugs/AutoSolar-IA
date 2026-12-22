@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
 from app.core.database import apply_postgres_rls_context, get_db
+from app.core.permissions import permissions_for_platform_role
 from app.models.attachment import ProjectAttachment
 from app.models.cliente import Cliente
 from app.core.security_crypto import email_lookup
@@ -39,6 +40,11 @@ class CurrentIntegradorContext:
     usuario_email: str
     role: str
     client_ip: str
+    platform_role: str | None = None
+    platform_permissions: frozenset[str] = frozenset()
+
+    def has_platform_permission(self, permission: str) -> bool:
+        return permission in self.platform_permissions
 
 
 def extract_client_ip(request: Request) -> str:
@@ -253,7 +259,12 @@ def get_current_integrador(
         )
 
     # Garante isolamento também na camada PostgreSQL RLS
-    apply_postgres_rls_context(db, integrador.id, user_role=usuario.role)
+    apply_postgres_rls_context(
+        db,
+        integrador.id,
+        user_role=usuario.role,
+        platform_role=usuario.platform_role,
+    )
 
     return CurrentIntegradorContext(
         integrador_id=integrador.id,
@@ -265,7 +276,25 @@ def get_current_integrador(
         usuario_email=usuario.email,
         role=usuario.role,
         client_ip=extract_client_ip(request),
+        platform_role=usuario.platform_role,
+        platform_permissions=permissions_for_platform_role(usuario.platform_role),
     )
+
+
+def require_platform_permission(permission: str):
+    """Dependency FastAPI que exige permissão específica de plataforma (nunca papel do tenant)."""
+
+    def _dependency(
+        ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    ) -> CurrentIntegradorContext:
+        if not ctx.has_platform_permission(permission):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permissão de plataforma insuficiente para executar esta ação global.",
+            )
+        return ctx
+
+    return _dependency
 
 
 def get_owned_project_or_403(

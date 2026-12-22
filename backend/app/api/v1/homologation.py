@@ -14,8 +14,10 @@ from app.core.auth import (
     CurrentIntegradorContext,
     get_current_integrador,
     get_owned_project_or_403,
+    require_platform_permission,
 )
 from app.core.database import get_db
+from app.core.permissions import PERM_GLOBAL_CATALOG_SYNC
 from app.models.equipment_document import EquipmentDocument
 from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
@@ -84,18 +86,19 @@ def list_major_suppliers(
 @router.post("/equipment-library/sync-suppliers", response_model=EquipmentSyncResponse)
 def sync_equipment_library_with_suppliers(
     db: Session = Depends(get_db),
-    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    ctx: CurrentIntegradorContext = Depends(require_platform_permission(PERM_GLOBAL_CATALOG_SYNC)),
 ) -> EquipmentSyncResponse:
-    """Sincroniza a biblioteca com os equipamentos mais usados dos grandes fornecedores solares do Brasil e seus datasheets."""
+    """Sincroniza a biblioteca global de equipamentos (restrito à permissão de plataforma global_catalog:sync)."""
     result = sync_suppliers_equipment_library(db)
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,
         usuario_id=ctx.usuario_id,
-        acao="SYNC_EQUIPMENT_SUPPLIERS",
+        acao="GLOBAL_CATALOG_SYNC",
         entidade="equipment_library",
         ip=ctx.client_ip,
         detalhes={
+            "platform_role": ctx.platform_role,
             "total_synced": result["total_synced"],
             "official_datasheets_count": result["official_datasheets_count"],
         },

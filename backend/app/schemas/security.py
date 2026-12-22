@@ -29,11 +29,25 @@ class AuthUserInfo(BaseModel):
     nome: str
     email: str
     role: str
+    platform_role: str | None = None
+    platform_permissions: list[str] = Field(default_factory=list)
     integrador_id: str
     nome_empresa: str
     cnpj: str
     plano: str
     profile_complete: bool = False
+
+
+class PlatformRoleUpdateRequest(BaseModel):
+    platform_role: str | None = Field(default=None, max_length=32)
+
+
+class PlatformRoleUpdateResponse(BaseModel):
+    usuario_id: str
+    integrador_id: str
+    old_platform_role: str | None
+    new_platform_role: str | None
+    platform_permissions: list[str] = Field(default_factory=list)
 
 
 class AuthSessionResponse(BaseModel):

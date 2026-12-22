@@ -72,6 +72,7 @@ import type {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+import { useAuth } from "@/components/auth/AuthProvider";
 import { EnergisaSurvey } from "./EnergisaSurvey";
 import type { SiteSurvey } from "@/lib/types";
 import { EnergisaForms } from "./EnergisaForms";
@@ -104,6 +105,10 @@ const PHASE_OPTIONS = {
 const QUICK_BREAKERS = [20, 32, 40, 50, 63, 100];
 
 export function HomologationDossierTab({ project, onConfigUpdated }: HomologationDossierTabProps) {
+  const { user } = useAuth();
+  const canSyncGlobalCatalog = Boolean(
+    user?.platform_permissions?.includes("global_catalog:sync"),
+  );
   const [dossier, setDossier] = useState<HomologationDossier | null>(null);
   const [library, setLibrary] = useState<EquipmentDocument[]>([]);
   const [utilityNormas, setUtilityNormas] = useState<ConcessionariaNormasSummary | null>(null);
@@ -1894,22 +1899,24 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  id="btn-sync-suppliers-dossier"
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={syncingLibrary}
-                  onClick={handleSyncLibraryFromDossier}
-                  className="h-8 text-xs"
-                >
-                  {syncingLibrary ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F5A114]" />
-                  ) : (
-                    <RefreshCw className="h-3.5 w-3.5 text-[#F5A114]" />
-                  )}
-                  Sincronizar Fornecedores
-                </Button>
+                {canSyncGlobalCatalog && (
+                  <Button
+                    id="btn-sync-suppliers-dossier"
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={syncingLibrary}
+                    onClick={handleSyncLibraryFromDossier}
+                    className="h-8 text-xs"
+                  >
+                    {syncingLibrary ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F5A114]" />
+                    ) : (
+                      <RefreshCw className="h-3.5 w-3.5 text-[#F5A114]" />
+                    )}
+                    Sincronizar Fornecedores
+                  </Button>
+                )}
                 <Button
                   id="btn-toggle-add-equipment"
                   type="button"

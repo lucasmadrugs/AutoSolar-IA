@@ -980,22 +980,24 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                         />
                         Mais Usados BR
                       </button>
-                      <Button
-                        id="btn-wizard-sync-suppliers"
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={syncingSuppliers}
-                        onClick={handleSyncSuppliers}
-                        className="h-8 text-xs"
-                      >
-                        {syncingSuppliers ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F59E0B]" />
-                        ) : (
-                          <RefreshCw className="h-3.5 w-3.5 text-[#F59E0B]" />
-                        )}
-                        Sincronizar Fornecedores
-                      </Button>
+                      {user?.platform_permissions?.includes("global_catalog:sync") && (
+                        <Button
+                          id="btn-wizard-sync-suppliers"
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={syncingSuppliers}
+                          onClick={handleSyncSuppliers}
+                          className="h-8 text-xs"
+                        >
+                          {syncingSuppliers ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F59E0B]" />
+                          ) : (
+                            <RefreshCw className="h-3.5 w-3.5 text-[#F59E0B]" />
+                          )}
+                          Sincronizar Fornecedores
+                        </Button>
+                      )}
                     </div>
 
                     {syncNotice && (

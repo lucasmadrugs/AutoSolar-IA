@@ -56,12 +56,13 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
-def _set_tenant(connection, tenant: str, role: str) -> None:
+def _set_tenant(connection, tenant: str, role: str, platform_role: str = "") -> None:
     connection.exec_driver_sql("SET LOCAL ROLE autosolar_tenant")
     connection.execute(text(
         "SELECT set_config('app.current_integrador_id', :tenant, true), "
-        "set_config('app.current_user_role', :role, true)"
-    ), {"tenant": tenant, "role": role})
+        "set_config('app.current_user_role', :role, true), "
+        "set_config('app.current_platform_role', :platform_role, true)"
+    ), {"tenant": tenant, "role": role, "platform_role": platform_role or ""})
 
 
 def _restore_tenant(db, transaction, connection) -> None:
@@ -69,18 +70,24 @@ def _restore_tenant(db, transaction, connection) -> None:
         _set_tenant(connection, *db.info["autosolar_scope"])
 
 
-def apply_postgres_rls_context(db: Session, integrador_id: str, user_role: str = "") -> None:
+def apply_postgres_rls_context(
+    db: Session,
+    integrador_id: str,
+    user_role: str = "",
+    platform_role: str | None = None,
+) -> None:
     """Reaplica o contexto após commit/rollback sem deixar estado no pool."""
     if db.get_bind().dialect.name != "postgresql":
         return
     if not integrador_id:
         raise ValueError("Integrador obrigatório")
+    scope = (integrador_id, user_role, platform_role or "")
     if "autosolar_scope" not in db.info:
-        db.info["autosolar_scope"] = (integrador_id, user_role)
+        db.info["autosolar_scope"] = scope
         event.listen(db, "after_begin", _restore_tenant)
         if db.in_transaction():
-            _set_tenant(db.connection(), integrador_id, user_role)
-    elif db.info["autosolar_scope"] != (integrador_id, user_role):
+            _set_tenant(db.connection(), *scope)
+    elif db.info["autosolar_scope"] != scope:
         raise ValueError("Contexto de integradora não pode mudar na mesma sessão")
 
 
@@ -121,6 +128,7 @@ def init_db() -> None:
                 ("reset_digest", "VARCHAR(64)"),
                 ("reset_expiry", "INTEGER"),
                 ("password_changed_at", "INTEGER NOT NULL DEFAULT 0"),
+                ("platform_role", "VARCHAR(32)"),
             ):
                 if name not in columns:
                     conn.execute(text(f"ALTER TABLE usuarios ADD COLUMN {name} {definition}"))

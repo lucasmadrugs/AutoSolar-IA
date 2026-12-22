@@ -61,6 +61,7 @@ class Usuario(Base):
     password_changed_at: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(32), nullable=False, default="admin")
+    platform_role: Mapped[str | None] = mapped_column(String(32), nullable=True, default=None, index=True)
     ativo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     supabase_user_id: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True, index=True)
 

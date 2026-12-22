@@ -51,11 +51,15 @@ def _build_user_info(
     *,
     profile_complete: bool,
 ) -> AuthUserInfo:
+    from app.core.permissions import permissions_for_platform_role
+
     return AuthUserInfo(
         usuario_id=usuario.id,
         nome=usuario.nome,
         email=usuario.email,
         role=usuario.role,
+        platform_role=usuario.platform_role,
+        platform_permissions=sorted(permissions_for_platform_role(usuario.platform_role)),
         integrador_id=integrador.id,
         nome_empresa=integrador.nome_empresa,
         cnpj=integrador.cnpj,
@@ -131,11 +135,12 @@ def register_integrador(
         email=normalized_email,
         password_hash=hash_password(payload.password),
         role="admin",
+        platform_role=None,
         ativo=True,
     )
     db.add(usuario)
     db.flush()
-    apply_postgres_rls_context(db, integrador.id, user_role=usuario.role)
+    apply_postgres_rls_context(db, integrador.id, user_role=usuario.role, platform_role=None)
 
     profile = TechnicalProfile(
         integrador_id=integrador.id,
@@ -199,7 +204,12 @@ def login_integrador(
     if integrador is None or not integrador.ativo:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Integrador inativo.")
 
-    apply_postgres_rls_context(db, integrador.id, user_role=usuario.role)
+    apply_postgres_rls_context(
+        db,
+        integrador.id,
+        user_role=usuario.role,
+        platform_role=usuario.platform_role,
+    )
     access_token, _ = issue_auth_cookies(response, usuario=usuario)
     record_audit_log(
         db,
@@ -249,7 +259,12 @@ def refresh_session(
         clear_auth_cookies(response)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Integrador inativo.")
 
-    apply_postgres_rls_context(db, integrador.id, user_role=usuario.role)
+    apply_postgres_rls_context(
+        db,
+        integrador.id,
+        user_role=usuario.role,
+        platform_role=usuario.platform_role,
+    )
     access_token, _ = issue_auth_cookies(response, usuario=usuario)
     return AuthSessionResponse(
         authenticated=True,
@@ -283,6 +298,8 @@ def get_current_session(
             nome=ctx.usuario_nome,
             email=ctx.usuario_email,
             role=ctx.role,
+            platform_role=ctx.platform_role,
+            platform_permissions=sorted(ctx.platform_permissions),
             integrador_id=ctx.integrador_id,
             nome_empresa=ctx.integrador_nome,
             cnpj=ctx.integrador_cnpj,
