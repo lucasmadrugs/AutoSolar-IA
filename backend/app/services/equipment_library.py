@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import hashlib
 import io
+import math
 import re
 import textwrap
 import uuid
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -29,30 +32,117 @@ def _slugify(value: str) -> str:
     return clean[:56] or "equipamento"
 
 
-def _format_specs_summary(item: dict[str, Any]) -> list[str]:
+_REQUIRED_SPECS = {
+    "module": (
+        "power_wp", "voc", "vmpp", "isc", "imp", "beta_voc", "efficiency_pct", "area_m2",
+        "dimensions_mm", "weight_kg", "cells", "technology", "bifacial", "max_system_voltage_v",
+        "warranty_product_years", "warranty_performance_years",
+    ),
+    "inverter": (
+        "power_kw", "inverter_type", "phase", "voltage_v", "mppt_count", "strings_per_mppt",
+        "max_dc_voltage_v", "mppt_min_v", "mppt_max_v", "max_dc_kwp", "max_input_current_a",
+        "efficiency_pct", "ip_rating", "warranty_years",
+    ),
+}
+
+
+@lru_cache(maxsize=256)
+def _pdf_digest(path: Path, modified_ns: int, size: int) -> str:
+    """Evita reler os mesmos PDFs a cada busca. Uma alteração invalida a chave."""
+    data = path.read_bytes()
+    return hashlib.sha256(data).hexdigest() if data.startswith(b"%PDF-") else ""
+
+
+def _verified_files(item: dict[str, Any]) -> bool:
+    row = item.get("provenance") or {}
+    sheet = row.get("datasheet") or {}
+    registry = row.get("inmetro") or {}
+    model = row.get("modelo")
+    if not (
+        row.get("resultado") == "liberado" and model
+        and registry.get("status") == "Ativo" and registry.get("modelo") == model
+        and model.casefold() in registry.get("linha", "").casefold()
+        and row["marca"].casefold() in registry.get("linha", "").casefold()
+        and row["marca"] == item["brand"] and row["specs"] == item["specs"]
+        and item["model_name"].split(" (")[0] == f"{row['marca']} {model}"
+        and registry.get("numero") and registry["numero"] == item.get("inmetro_registry")
+        and registry.get("url") == (
+            "https://registro.inmetro.gov.br/consulta/detalhe.aspx?pag=1&NumeroRegistro=" + registry["numero"]
+        )
+        and registry.get("conferido_em") and sheet.get("origem") == item.get("official_source_url")
+    ):
+        return False
+    for metadata, field, prefix in (
+        (sheet, "official_datasheet_file", "official_"),
+        (registry, "official_inmetro_file", "inmetro_consulta_"),
+    ):
+        name = item.get(field)
+        if not name or name != metadata.get("arquivo") or not re.fullmatch(prefix + r"[a-z0-9_]+\.pdf", name):
+            return False
+        path = settings.equipment_assets_path / name
+        if not path.is_file() or not metadata.get("sha256"):
+            return False
+        stat = path.stat()
+        if _pdf_digest(path, stat.st_mtime_ns, stat.st_size) != metadata["sha256"]:
+            return False
+    return True
+
+
+def _has_catalog_data(item: dict[str, Any]) -> bool:
+    """Confere os campos técnicos e, para o lote Aldo, a procedência dos dois PDFs."""
+    category = item.get("category")
     specs = item.get("specs") or {}
+    if not isinstance(category, str) or category not in _REQUIRED_SPECS or not isinstance(specs, dict):
+        return False
+    if category == "inverter" and specs.get("inverter_type") not in ("string", "micro", "hybrid"):
+        return False
+    for field in ("brand", "model_name", "power_label", "official_source_url"):
+        if not isinstance(item.get(field), str) or not item[field].strip():
+            return False
+    for field in _REQUIRED_SPECS[category]:
+        if field == "warranty_years" and field not in specs and item.get("provenance"):
+            continue
+        value = specs.get(field)
+        if field == "bifacial":
+            if not isinstance(value, bool):
+                return False
+        elif field in ("dimensions_mm", "cells", "technology", "phase", "ip_rating", "inverter_type"):
+            if not isinstance(value, str) or not value.strip():
+                return False
+        elif type(value) not in (int, float) or not math.isfinite(value):
+            return False
+        elif field != "beta_voc" and value <= 0:
+            return False
+    if "provenance" in item or "official_inmetro_file" in item:
+        return _verified_files(item)
+    return True
+
+
+def _format_specs_summary(item: dict[str, Any]) -> list[str]:
+    specs = item["specs"]
     if item["category"] == "module":
         return [
-            f"Potência Máxima (Pmax STC): {specs.get('power_wp', '-')} Wp | Eficiência: {specs.get('efficiency_pct', '-')}%",
-            f"Voc: {specs.get('voc', '-')} V | Vmpp: {specs.get('vmpp', '-')} V | Isc: {specs.get('isc', '-')} A | Impp: {specs.get('imp', '-')} A",
-            f"Coeficiente Térmico Voc (β): {specs.get('beta_voc', -0.25)} %/°C | Tensão Máx. Sistema: {specs.get('max_system_voltage_v', 1500)} V CC",
-            f"Tecnologia: {specs.get('technology', 'Monocristalino')} | Células: {specs.get('cells', '144')}",
-            f"Dimensões: {specs.get('dimensions_mm', '2278 × 1134 × 30 mm')} | Área: {specs.get('area_m2', 2.58)} m² | Peso: {specs.get('weight_kg', 29.0)} kg",
-            f"Garantia: {specs.get('warranty_product_years', 12)} anos produto / {specs.get('warranty_performance_years', 25)} anos geração linear",
+            f"Potência Máxima (Pmax STC): {specs['power_wp']} Wp | Eficiência: {specs['efficiency_pct']}%",
+            f"Voc: {specs['voc']} V | Vmpp: {specs['vmpp']} V | Isc: {specs['isc']} A | Impp: {specs['imp']} A",
+            f"Coeficiente Térmico Voc (β): {specs['beta_voc']} %/°C | Tensão Máx. Sistema: {specs['max_system_voltage_v']} V CC",
+            f"Tecnologia: {specs['technology']} | Células: {specs['cells']}",
+            f"Dimensões: {specs['dimensions_mm']} | Área: {specs['area_m2']} m² | Peso: {specs['weight_kg']} kg",
+            f"Garantia: {specs['warranty_product_years']} anos produto / {specs['warranty_performance_years']} anos geração linear",
         ]
     inv_type_map = {
         "string": "Inversor String On-Grid",
         "micro": "Microinversor MLPE",
         "hybrid": "Inversor Híbrido (On-Grid + Baterias)",
     }
-    inv_type = inv_type_map.get(str(specs.get("inverter_type", "string")), "Inversor On-Grid")
+    inv_type = inv_type_map[specs["inverter_type"]]
     return [
-        f"Tipo: {inv_type} | Potência Nominal CA: {specs.get('power_kw', '-')} kW | Eficiência Máx.: {specs.get('efficiency_pct', 98.0)}%",
-        f"Conexão CA: {specs.get('phase', 'Monofásico/Bifásico 220V')} | Tensão Nominal CA: {specs.get('voltage_v', 220)} V",
-        f"Rastreadores MPPT: {specs.get('mppt_count', 2)} MPPT(s) | Strings/MPPT: {specs.get('strings_per_mppt', 1)}",
-        f"Tensão Máx. Entrada CC: {specs.get('max_dc_voltage_v', 600)} V | Faixa MPPT: {specs.get('mppt_min_v', 80)}–{specs.get('mppt_max_v', 550)} V",
-        f"Potência Máx. Fotovoltaica (CC): {specs.get('max_dc_kwp', '-')} kWp | Corrente Máx. por MPPT: {specs.get('max_input_current_a', 16.0)} A",
-        f"Grau de Proteção: {specs.get('ip_rating', 'IP65')} | Garantia Padrão: {specs.get('warranty_years', 10)} anos",
+        f"Tipo: {inv_type} | Potência Nominal CA: {specs['power_kw']} kW | Eficiência Máx.: {specs['efficiency_pct']}%",
+        f"Conexão CA: {specs['phase']} | Tensão Nominal CA: {specs['voltage_v']} V",
+        f"Rastreadores MPPT: {specs['mppt_count']} MPPT(s) | Strings/MPPT: {specs['strings_per_mppt']}",
+        f"Tensão Máx. Entrada CC: {specs['max_dc_voltage_v']} V | Faixa MPPT: {specs['mppt_min_v']}–{specs['mppt_max_v']} V",
+        f"Potência Máx. Fotovoltaica (CC): {specs['max_dc_kwp']} kWp | Corrente Máx. por MPPT: {specs['max_input_current_a']} A",
+        f"Grau de Proteção: {specs['ip_rating']}"
+        + (f" | Garantia Padrão: {specs['warranty_years']} anos" if "warranty_years" in specs else ""),
     ]
 
 
@@ -109,6 +199,15 @@ def _generate_reference_pdf(title: str, subtitle: str, lines: list[str]) -> byte
     return buf.getvalue()
 
 
+def _catalog_key(category: str, brand: str, name: str) -> tuple[str, str, str]:
+    # Aceita código puro ou nome de exibição. Preserva sufixos e tensão de variantes.
+    brand, name = brand.strip().casefold(), name.strip().casefold()
+    if category == "inverter":
+        name = name.removeprefix(brand + " ")
+        name = re.sub(r" \(\d+(?:[.,]\d+)? kw\)$", "", name)
+    return category, brand, name
+
+
 def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
     """
     Sincroniza de forma idempotente a biblioteca global com os equipamentos mais usados
@@ -125,25 +224,34 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
         .scalars()
         .all()
     )
-    existing_by_key: dict[tuple[str, str], EquipmentDocument] = {
-        (doc.category, doc.model_name.strip().lower()): doc for doc in existing_globals
+    existing_by_key: dict[tuple[str, str, str], EquipmentDocument] = {
+        _catalog_key(doc.category, doc.brand, doc.model_name): doc for doc in existing_globals
     }
 
     newly_added = 0
     updated = 0
     official_datasheets_count = 0
 
-    for item in ALL_SYNCED_EQUIPMENT:
+    catalog = [item for item in ALL_SYNCED_EQUIPMENT if _has_catalog_data(item)]
+    for item in catalog:
         category = item["category"]
         brand = item["brand"]
         model_name = item["model_name"]
         power_label = item["power_label"]
-        inmetro_registry = item["inmetro_registry"]
+        inmetro_registry = item.get("inmetro_registry") or ""
         specs = dict(item.get("specs") or {})
         suppliers = list(item.get("suppliers") or [])
         is_popular = bool(item.get("is_popular", False))
         popularity_rank = int(item.get("popularity_rank", 999))
         official_source_url = item.get("official_source_url")
+
+        key = _catalog_key(category, brand, model_name)
+        doc = existing_by_key.get(key)
+        if (
+            doc and (doc.inmetro_filename or "").startswith("inmetro_consulta_")
+            and not item.get("official_inmetro_file")
+        ):
+            continue
 
         slug = _slugify(f"{category}_{model_name}")
         official_file = item.get("official_datasheet_file")
@@ -177,10 +285,10 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
                 )
                 ds_path.write_bytes(ds_bytes)
 
-        inm_file = f"inmetro_{slug}.pdf"
+        inm_file = item.get("official_inmetro_file") or f"inmetro_{slug}.pdf"
         inm_path = base_dir / inm_file
         # Mantenha o link legado mesmo em instalações sem os anexos da biblioteca.
-        if not inm_path.is_file():
+        if not item.get("official_inmetro_file") and not inm_path.is_file():
             inm_path.write_bytes(_generate_reference_pdf(
                 title="VERIFICAÇÃO DOCUMENTAL INMETRO",
                 subtitle="Guia de conferência. Não constitui certificado nem comprova registro.",
@@ -188,8 +296,6 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
                        "Verifique o enquadramento nas Portarias 140/2022 e 515/2023.",
                        "Consulte o cadastro oficial, confira o modelo e a validade e anexe o PDF oficial."],
             ))
-        key = (category, model_name.strip().lower())
-        doc = existing_by_key.get(key)
         if doc is None:
             doc = EquipmentDocument(
                 integrador_id=None,
@@ -213,6 +319,9 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
             existing_by_key[key] = doc
             newly_added += 1
         else:
+            if item.get("provenance"):
+                suppliers = list(dict.fromkeys([*(doc.suppliers_json or []), *suppliers]))
+                specs = {**(doc.specs_json or {}), **specs}
             doc.brand = brand
             doc.power_label = power_label
             doc.inmetro_registry = inmetro_registry
@@ -229,18 +338,23 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
             updated += 1
 
     # Remove registros globais legados sem especificações técnicas substituídos pelo catálogo sincronizado
-    synced_keys = {(item["category"], item["model_name"].strip().lower()) for item in ALL_SYNCED_EQUIPMENT}
+    # Preserve também uma entrada anterior se a revisão ainda estiver incompleta.
+    synced_keys = {
+        _catalog_key(item["category"], item.get("brand", ""), item["model_name"])
+        for item in ALL_SYNCED_EQUIPMENT
+        if item.get("category") and isinstance(item.get("model_name"), str)
+    }
     for key, doc in existing_by_key.items():
         if key not in synced_keys and not (doc.specs_json or {}):
             db.delete(doc)
 
     db.commit()
 
-    total_modules = sum(1 for x in ALL_SYNCED_EQUIPMENT if x["category"] == "module")
-    total_inverters = sum(1 for x in ALL_SYNCED_EQUIPMENT if x["category"] == "inverter")
+    total_modules = sum(1 for x in catalog if x["category"] == "module")
+    total_inverters = sum(1 for x in catalog if x["category"] == "inverter")
 
     return {
-        "total_synced": len(ALL_SYNCED_EQUIPMENT),
+        "total_synced": len(catalog),
         "total_modules": total_modules,
         "total_inverters": total_inverters,
         "official_datasheets_count": official_datasheets_count,
@@ -258,10 +372,23 @@ def ensure_default_equipment_library(db: Session) -> None:
         .scalars()
         .all()
     )
-    needs_sync = len(existing_globals) < len(ALL_SYNCED_EQUIPMENT) or any(
-        not doc.specs_json for doc in existing_globals
-    )
-    if needs_sync:
+    existing_keys = {
+        _catalog_key(doc.category, doc.brand, doc.model_name): doc for doc in existing_globals if doc.specs_json
+    }
+    if any(not doc.specs_json for doc in existing_globals) or any(
+        (doc := existing_keys.get(_catalog_key(item["category"], item.get("brand", ""), item["model_name"]))) is None
+        or (item.get("official_inmetro_file") and (
+            doc.inmetro_url != f"/equipment-assets/{item['official_inmetro_file']}"
+            or doc.datasheet_url != f"/equipment-assets/{item['official_datasheet_file']}"
+            or doc.inmetro_filename != item["official_inmetro_file"]
+            or doc.datasheet_filename != item["official_datasheet_file"]
+            or any(doc.specs_json.get(k) != v for k, v in item["specs"].items())
+            or "Aldo Solar" not in (doc.suppliers_json or [])
+            or doc.inmetro_registry != item["inmetro_registry"]
+        ))
+        for item in ALL_SYNCED_EQUIPMENT
+        if _has_catalog_data(item)
+    ):
         sync_suppliers_equipment_library(db)
 
 
@@ -470,6 +597,9 @@ def build_datasheets_and_inmetro_bundle_pdf(
         cover_lines.extend(["## Enquadramento INMETRO · Portarias 140/2022 e 515/2023",
                             "Inversor · " + bom["values"]["inmetro"],
                             "Referências do catálogo requerem verificação. Anexar certificados oficiais aplicáveis."])
+    for doc in (module_doc, inverter_doc):
+        if doc and (doc.inmetro_url or "").startswith("/equipment-assets/inmetro_consulta_"):
+            cover_lines.append(f"Consulta oficial do registro INMETRO {doc.inmetro_registry} · {doc.model_name}")
     cover_bytes = _generate_reference_pdf(
         title="ANEXO TÉCNICO — DATASHEETS E REGISTROS INMETRO",
         subtitle="Portaria INMETRO nº 140/2022 · Documentação dos Equipamentos Selecionados",
@@ -482,7 +612,10 @@ def build_datasheets_and_inmetro_bundle_pdf(
         if doc is None:
             continue
         for asset_url in (doc.datasheet_url, doc.inmetro_url):
-            if bom and asset_url == doc.inmetro_url and doc.integrador_id is None:
+            if (
+                bom and asset_url == doc.inmetro_url and doc.integrador_id is None
+                and not (asset_url or "").startswith("/equipment-assets/inmetro_consulta_")
+            ):
                 continue
             raw_pdf = _read_equipment_asset_bytes(asset_url)
             if raw_pdf:
