@@ -1,0 +1,909 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  FileCheck2,
+  FileText,
+  Info,
+  Loader2,
+  Plus,
+  Save,
+  Trash2,
+  Upload,
+} from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  downloadHomologationDocument,
+  downloadModuleConferencePdf,
+  getProjectHomologation,
+  saveProjectHomologationConfig,
+  updateProjectGuidedFlow,
+  uploadGuidedFlowDocument,
+} from "@/lib/api";
+import type {
+  CampoResolvido,
+  CreditAllocationItem,
+  EtapaFluxoId,
+  GuidedFlowResponse,
+  GuidedUploadKind,
+  HomologationDossier,
+  Project,
+} from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+interface UtilityDocumentsStepProps {
+  project: Project;
+  flow: GuidedFlowResponse;
+  focusSubetapa?: string | null;
+  focusField?: string | null;
+  onNavigateEtapa: (etapa: EtapaFluxoId) => void;
+  onFlowUpdated: (nextFlow: GuidedFlowResponse) => void;
+}
+
+const ORIGIN_LABELS: Record<string, string> = {
+  fatura: "Fatura / UC",
+  equipamento: "Equipamentos",
+  calculo: "Cálculo automático",
+  perfil_rt: "Responsável Técnico",
+  coordenada: "SIRGAS 2000",
+  manual: "Entrada manual",
+  upload: "Anexo",
+};
+
+const MODULE_STATUS_BADGE: Record<string, { label: string; variant: "navy" | "amber" | "outline" | "emerald" }> = {
+  referencia: { label: "Módulo de referência", variant: "navy" },
+  ativo_sp: { label: "Módulo declarativo SP", variant: "emerald" },
+  estacionado: { label: "Módulo estacionado", variant: "amber" },
+  generico: { label: "Modo genérico ABNT", variant: "outline" },
+};
+
+function validateExtraFieldInline(campo: CampoResolvido, rawValue: unknown): string | null {
+  if (rawValue === null || rawValue === undefined || String(rawValue).trim() === "") {
+    return null; // Falta não gera warning inline durante o preenchimento
+  }
+  const strVal = String(rawValue).trim();
+  if (campo.validacao_formato === "percentual_0_100") {
+    const n = Number(strVal.replace(",", "."));
+    if (!Number.isFinite(n) || n < 0 || n > 100) {
+      return "Informe um percentual entre 0 e 100%.";
+    }
+  } else if (campo.validacao_formato === "inteiro_positivo") {
+    const n = Number(strVal);
+    if (!Number.isInteger(n) || n <= 0) {
+      return "Informe um número inteiro positivo.";
+    }
+  } else if (campo.validacao_formato === "numero_positivo") {
+    const n = Number(strVal.replace(",", "."));
+    if (!Number.isFinite(n) || n <= 0) {
+      return "Informe um valor numérico positivo.";
+    }
+  } else if (campo.validacao_formato === "cnae") {
+    const digits = strVal.replace(/\D/g, "");
+    if (digits.length < 4 || digits.length > 7) {
+      return "Formato de CNAE inválido (ex.: 4711-3/02 ou 4 dígitos).";
+    }
+  }
+  return null;
+}
+
+export function UtilityDocumentsStep({
+  project,
+  flow,
+  focusSubetapa,
+  focusField,
+  onNavigateEtapa,
+  onFlowUpdated,
+}: UtilityDocumentsStepProps) {
+  const applicableSubsteps = flow.subetapas_avaliadas.filter((s) => s.aplicavel);
+  const nonApplicableSubsteps = flow.subetapas_avaliadas.filter((s) => !s.aplicavel);
+
+  const [activeSubId, setActiveSubId] = useState<string>(
+    focusSubetapa || flow.subetapa_atual || applicableSubsteps[0]?.id || "",
+  );
+  const [moduleFields, setModuleFields] = useState<Record<string, unknown>>({
+    ...(flow.module_fields || {}),
+  });
+  const [applicantIsHolder, setApplicantIsHolder] = useState<boolean>(flow.applicant_is_holder);
+  const [creditChangeRequested, setCreditChangeRequested] = useState<boolean>(
+    flow.credit_change_requested,
+  );
+
+  // Rateio / Beneficiárias (canônico em homologation_config)
+  const [dossier, setDossier] = useState<HomologationDossier | null>(null);
+  const [remoteSelfConsumption, setRemoteSelfConsumption] = useState<boolean>(false);
+  const [creditAllocations, setCreditAllocations] = useState<CreditAllocationItem[]>([]);
+
+  const [uploadingKind, setUploadingKind] = useState<string | null>(null);
+  const [downloadingDoc, setDownloadingDoc] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    let mounted = true;
+    getProjectHomologation(project.id).then((d) => {
+      if (!mounted) return;
+      setDossier(d);
+      setRemoteSelfConsumption(d.remote_self_consumption);
+      setCreditAllocations(d.credit_allocations || []);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [project.id, project.utility_company]);
+
+  const activeSub =
+    (focusSubetapa && applicableSubsteps.find((s) => s.id === focusSubetapa)) ||
+    applicableSubsteps.find((s) => s.id === activeSubId) ||
+    applicableSubsteps[0] ||
+    null;
+
+  useEffect(() => {
+    if (!focusField) return;
+    const timer = setTimeout(() => {
+      const el = document.getElementById(`field-${focusField}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.focus();
+      }
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [focusField, activeSub?.id]);
+
+  // Validação inline do rateio (erro de inconsistência imediato quando % fora de 0..100 ou soma > 100%)
+  const allocationSum = creditAllocations.reduce(
+    (acc, item) => acc + (Number.isFinite(item.percentage) ? item.percentage : 0),
+    0,
+  );
+  const hasInvalidRowPct = creditAllocations.some(
+    (item) => !Number.isFinite(item.percentage) || item.percentage < 0 || item.percentage > 100,
+  );
+  const allocationInlineError = hasInvalidRowPct
+    ? "Cada UC beneficiária deve ter percentual entre 0% e 100%."
+    : allocationSum > 100.01
+      ? `A soma das beneficiárias (${allocationSum.toFixed(1)}%) ultrapassa 100%. Ajuste os percentuais.`
+      : null;
+
+  // Validação inline dos campos extras preenchidos na subetapa ativa
+  const fieldErrors: Record<string, string> = {};
+  for (const sub of applicableSubsteps) {
+    for (const campo of sub.campos) {
+      if (!campo.canonico) {
+        const err = validateExtraFieldInline(campo, moduleFields[campo.id]);
+        if (err) fieldErrors[campo.id] = err;
+      }
+    }
+  }
+  const hasAnyInlineError = Boolean(allocationInlineError) || Object.keys(fieldErrors).length > 0;
+
+  async function persistAll(advance: boolean, nextSubId?: string) {
+    if (hasAnyInlineError) {
+      setFeedback({
+        type: "error",
+        text: "Corrija o erro de formato ou soma acima de 100% antes de salvar.",
+      });
+      return;
+    }
+    setSaving(true);
+    setFeedback(null);
+    try {
+      if (dossier) {
+        await saveProjectHomologationConfig(project.id, {
+          uc_number: dossier.uc_number,
+          consumer_class: dossier.consumer_class,
+          subgroup: dossier.subgroup,
+          entrance_breaker_a: dossier.declared_entrance_breaker_a ?? null,
+          grid_voltage: dossier.grid_voltage ?? null,
+          inverter_phases: dossier.inverter_phases ?? null,
+          zero_grid: dossier.zero_grid,
+          bess: dossier.bess,
+          power_reduction: dossier.power_reduction,
+          emuc: dossier.emuc,
+          mono_fv_single_pole: dossier.mono_fv_single_pole,
+          entrance_environment: dossier.entrance_environment ?? null,
+          generation_installed: dossier.generation_installed ?? null,
+          dc_cable_distance_m: dossier.calculations.dc_cable_distance_m,
+          ac_cable_distance_m: dossier.calculations.ac_cable_distance_m,
+          min_ambient_temp_c: dossier.calculations.min_ambient_temp_c,
+          remote_self_consumption: remoteSelfConsumption,
+          credit_allocations: remoteSelfConsumption ? creditAllocations : [],
+          entrance_photo_url: dossier.entrance_photo_url,
+          breaker_photo_url: dossier.breaker_photo_url,
+          module_doc_id: dossier.linked_module_doc?.id ?? null,
+          inverter_doc_id: dossier.linked_inverter_doc?.id ?? null,
+        });
+      }
+
+      const updatedFlow = await updateProjectGuidedFlow(project.id, {
+        etapa_atual: "documentos_concessionaria",
+        subetapa_atual: nextSubId ?? activeSubId,
+        avancar: advance,
+        applicant_is_holder: applicantIsHolder,
+        credit_change_requested: creditChangeRequested,
+        module_fields: moduleFields,
+      });
+      onFlowUpdated(updatedFlow);
+      if (!advance) {
+        setFeedback({ type: "success", text: "Dados da subetapa salvos." });
+      }
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao salvar subetapa de documentos.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleUpload(kind: string, file: File | null) {
+    if (!file) return;
+    setUploadingKind(kind);
+    setFeedback(null);
+    try {
+      const res = await uploadGuidedFlowDocument(project.id, kind as GuidedUploadKind, file);
+      const refreshed = await updateProjectGuidedFlow(project.id, {
+        etapa_atual: "documentos_concessionaria",
+        subetapa_atual: activeSubId,
+      });
+      onFlowUpdated(refreshed);
+      setFeedback({ type: "success", text: `Arquivo enviado: ${res.original_filename}.` });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao enviar documento.",
+      });
+    } finally {
+      setUploadingKind(null);
+    }
+  }
+
+  async function handleDownloadDocPreview(docId: string, adapter: string) {
+    setDownloadingDoc(docId);
+    setFeedback(null);
+    try {
+      if (adapter === "access_form") {
+        await downloadHomologationDocument(project.id, project.code, "access_form");
+      } else if (adapter === "memorial") {
+        await downloadHomologationDocument(project.id, project.code, "memorial");
+      } else if (adapter === "procuracao") {
+        await downloadHomologationDocument(project.id, project.code, "procuracao");
+      } else if (adapter === "datasheets") {
+        await downloadHomologationDocument(project.id, project.code, "datasheets");
+      } else {
+        await downloadModuleConferencePdf(project.id, project.code, docId);
+      }
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Não foi possível gerar a prévia deste documento.",
+      });
+    } finally {
+      setDownloadingDoc(null);
+    }
+  }
+
+  const modStatus =
+    MODULE_STATUS_BADGE[flow.manifesto.identidade.status_modulo] || MODULE_STATUS_BADGE.generico;
+
+  return (
+    <div className="space-y-5">
+      {feedback && (
+        <div
+          role={feedback.type === "error" ? "alert" : "status"}
+          className={cn(
+            "rounded-xl border px-4 py-3 text-xs font-semibold",
+            feedback.type === "success"
+              ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
+              : "border-red-200 bg-red-50 text-red-700",
+          )}
+        >
+          {feedback.text}
+        </div>
+      )}
+
+      {/* Cabeçalho declarativo do módulo da concessionária (100% vindo do manifesto) */}
+      <Card className="border-[#E2E8F0] shadow-xs">
+        <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <FileCheck2 className="h-4 w-4 text-[#F5A114]" />
+                  Documentos da Concessionária — {flow.manifesto.identidade.grupo}
+                </CardTitle>
+                <Badge variant={modStatus.variant}>{modStatus.label}</Badge>
+              </div>
+              <CardDescription className="mt-1 text-xs">
+                {flow.manifesto.identidade.normas
+                  .map((n) => `${n.codigo} (${n.revisao})`)
+                  .join(" · ")}
+              </CardDescription>
+            </div>
+            <div className="text-right text-[11px] text-[#64748B]">
+              <p className="font-semibold text-[#11182B]">
+                Escopo: {flow.manifesto.escopo.ligacoes_suportadas.join(", ")} · até{" "}
+                {flow.manifesto.escopo.potencia_max_kw} kW
+              </p>
+              <p>{flow.manifesto.protocolo.canal_portal}</p>
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-4 space-y-4">
+          <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#334155] flex items-start gap-2">
+            <Info className="h-4 w-4 shrink-0 text-[#11182B] mt-0.5" />
+            <span>{flow.manifesto.identidade.promessa_honesta}</span>
+          </div>
+
+          {/* Condições de aplicabilidade das subetapas */}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#11182B] cursor-pointer">
+              <input
+                id="field-applicant_is_holder"
+                type="checkbox"
+                checked={!applicantIsHolder}
+                onChange={(e) => setApplicantIsHolder(!e.target.checked)}
+                className="h-4 w-4 accent-[#11182B]"
+              />
+              <span>Solicitante diferente do titular (exige procuração)</span>
+            </label>
+
+            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#11182B] cursor-pointer">
+              <input
+                id="field-remote_self_consumption"
+                type="checkbox"
+                checked={remoteSelfConsumption}
+                onChange={(e) => setRemoteSelfConsumption(e.target.checked)}
+                className="h-4 w-4 accent-[#11182B]"
+              />
+              <span>Possui UCs beneficiárias / rateio de créditos</span>
+            </label>
+
+            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#11182B] cursor-pointer">
+              <input
+                id="field-credit_change_requested"
+                type="checkbox"
+                checked={creditChangeRequested}
+                onChange={(e) => setCreditChangeRequested(e.target.checked)}
+                className="h-4 w-4 accent-[#11182B]"
+              />
+              <span>Alteração / descadastramento de compensação</span>
+            </label>
+          </div>
+
+          {/* Tabela de Beneficiárias (quando aplicável) com validação inline de % */}
+          {remoteSelfConsumption && (
+            <div className="rounded-xl border border-[#CBD5E1] bg-white p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-[#11182B]">
+                    Unidades Consumidoras Beneficiárias (Rateio de Créditos)
+                  </p>
+                  <p className="text-[11px] text-[#64748B]">
+                    Soma atual:{" "}
+                    <strong className="font-mono text-[#11182B]">
+                      {allocationSum.toFixed(1)}%
+                    </strong>{" "}
+                    · Resíduo na geradora:{" "}
+                    <strong className="font-mono text-[#047857]">
+                      {Math.max(0, 100 - allocationSum).toFixed(1)}%
+                    </strong>
+                  </p>
+                </div>
+                <Button
+                  id="btn-add-beneficiary"
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="min-h-10 text-xs"
+                  onClick={() =>
+                    setCreditAllocations((prev) => [
+                      ...prev,
+                      { uc_number: "", holder_name: "", address: "", percentage: 0 },
+                    ])
+                  }
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Adicionar beneficiária
+                </Button>
+              </div>
+
+              {allocationInlineError && (
+                <p role="alert" className="text-xs font-semibold text-red-700">
+                  {allocationInlineError}
+                </p>
+              )}
+
+              {creditAllocations.length > 0 && (
+                <div className="space-y-2">
+                  {creditAllocations.map((row, idx) => (
+                    <div
+                      key={idx}
+                      className="grid grid-cols-1 gap-2 sm:grid-cols-12 items-center rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5"
+                    >
+                      <Input
+                        placeholder="Nº UC beneficiária"
+                        value={row.uc_number}
+                        onChange={(e) => {
+                          const next = [...creditAllocations];
+                          next[idx] = { ...next[idx], uc_number: e.target.value };
+                          setCreditAllocations(next);
+                        }}
+                        className="sm:col-span-3 min-h-10 font-mono text-xs bg-white"
+                      />
+                      <Input
+                        placeholder="Titular"
+                        value={row.holder_name}
+                        onChange={(e) => {
+                          const next = [...creditAllocations];
+                          next[idx] = { ...next[idx], holder_name: e.target.value };
+                          setCreditAllocations(next);
+                        }}
+                        className="sm:col-span-3 min-h-10 text-xs bg-white"
+                      />
+                      <Input
+                        placeholder="Endereço"
+                        value={row.address}
+                        onChange={(e) => {
+                          const next = [...creditAllocations];
+                          next[idx] = { ...next[idx], address: e.target.value };
+                          setCreditAllocations(next);
+                        }}
+                        className="sm:col-span-3 min-h-10 text-xs bg-white"
+                      />
+                      <Input
+                        id={idx === 0 ? "field-credit_allocations" : undefined}
+                        type="number"
+                        step="0.1"
+                        min={0}
+                        max={100}
+                        placeholder="%"
+                        value={row.percentage}
+                        onChange={(e) => {
+                          const next = [...creditAllocations];
+                          next[idx] = { ...next[idx], percentage: Number(e.target.value) };
+                          setCreditAllocations(next);
+                        }}
+                        className="sm:col-span-2 min-h-10 font-mono text-xs bg-white"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Remover beneficiária ${idx + 1}`}
+                        onClick={() =>
+                          setCreditAllocations((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="sm:col-span-1 min-h-10 px-2 text-red-600 hover:text-red-700"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={saving || Boolean(allocationInlineError)}
+                  onClick={() => persistAll(false)}
+                  className="min-h-10 text-xs"
+                >
+                  Aplicar condições e atualizar subetapas
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Seletor de Subetapas aplicáveis vindas do Manifesto */}
+          <div className="flex flex-wrap gap-2 pt-1" role="tablist" aria-label="Subetapas de documentos">
+            {applicableSubsteps.map((sub) => {
+              const selected = activeSub?.id === sub.id;
+              return (
+                <button
+                  key={sub.id}
+                  id={`substep-tab-${sub.id}`}
+                  role="tab"
+                  type="button"
+                  aria-selected={selected}
+                  onClick={() => setActiveSubId(sub.id)}
+                  className={cn(
+                    "min-h-11 rounded-lg border px-3.5 py-2 text-left text-xs font-bold transition-all cursor-pointer",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A114]",
+                    selected
+                      ? "border-[#11182B] bg-[#11182B] text-white"
+                      : "border-[#E2E8F0] bg-white text-[#11182B] hover:border-[#F5A114]",
+                  )}
+                >
+                  <span className="font-mono text-[10px] opacity-80 mr-1.5">{sub.codigo}</span>
+                  {sub.titulo}
+                </button>
+              );
+            })}
+          </div>
+
+          {nonApplicableSubsteps.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#64748B]">
+              <span className="font-semibold">Não aplicáveis neste projeto:</span>
+              {nonApplicableSubsteps.map((sub) => (
+                <span
+                  key={sub.id}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-0.5"
+                >
+                  <span className="font-mono">{sub.codigo}</span> {sub.titulo}
+                  {sub.motivo_nao_aplicavel ? ` (${sub.motivo_nao_aplicavel})` : ""}
+                </span>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Conteúdo da Subetapa Ativa */}
+      {activeSub && (
+        <Card className="border-[#E2E8F0] shadow-xs">
+          <CardHeader className="border-b border-[#F1F5F9] pb-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <CardTitle className="text-base">
+                  <span className="font-mono text-[#D97706] mr-2">{activeSub.codigo}</span>
+                  {activeSub.titulo}
+                </CardTitle>
+                <CardDescription className="mt-1 text-xs">{activeSub.descricao}</CardDescription>
+              </div>
+              <Badge variant="outline" className="bg-[#F8FAFC] text-[11px]">
+                Aplicável: {activeSub.quando_se_aplica}
+              </Badge>
+            </div>
+          </CardHeader>
+
+          <CardContent className="p-5 space-y-5">
+            {/* Campos da subetapa (pré-preenchidos + extras do manifesto) */}
+            {activeSub.campos.length > 0 && (
+              <div className="space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                  Dados desta subetapa
+                </h4>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {activeSub.campos.map((campo) => {
+                    const currentVal = campo.canonico
+                      ? campo.valor
+                      : moduleFields[campo.id] ?? campo.valor ?? "";
+                    const err = !campo.canonico ? fieldErrors[campo.id] : undefined;
+
+                    return (
+                      <div
+                        key={campo.id}
+                        className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/70 p-3.5 space-y-1.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <Label htmlFor={`field-${campo.id}`} className="text-xs font-bold text-[#11182B]">
+                            {campo.rotulo}
+                          </Label>
+                          <div className="flex items-center gap-1">
+                            <span className="rounded bg-white border border-[#E2E8F0] px-1.5 py-0.5 text-[10px] font-semibold text-[#475569]">
+                              {ORIGIN_LABELS[campo.origem] || campo.origem}
+                            </span>
+                            {campo.canonico && !campo.editavel && (
+                              <button
+                                type="button"
+                                onClick={() => onNavigateEtapa(campo.etapa_origem)}
+                                className="text-[10px] font-bold text-[#D97706] hover:underline cursor-pointer"
+                              >
+                                Editar na origem →
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {campo.canonico && !campo.editavel ? (
+                          <div
+                            id={`field-${campo.id}`}
+                            tabIndex={0}
+                            className="min-h-10 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-mono text-[#11182B]"
+                          >
+                            {currentVal === null || currentVal === undefined || currentVal === ""
+                              ? "—"
+                              : typeof currentVal === "boolean"
+                                ? currentVal
+                                  ? "Sim"
+                                  : "Não"
+                                : Array.isArray(currentVal)
+                                  ? `${currentVal.length} item(ns)`
+                                  : String(currentVal)}
+                          </div>
+                        ) : campo.tipo === "select" ? (
+                          <Select
+                            id={`field-${campo.id}`}
+                            value={String(currentVal ?? "")}
+                            onChange={(e) =>
+                              setModuleFields((prev) => ({ ...prev, [campo.id]: e.target.value }))
+                            }
+                            className="min-h-11 bg-white text-xs"
+                          >
+                            <option value="">Selecione...</option>
+                            {campo.opcoes.map((opt) => (
+                              <option key={opt.valor} value={opt.valor}>
+                                {opt.rotulo}
+                              </option>
+                            ))}
+                          </Select>
+                        ) : campo.tipo === "boolean" ? (
+                          <label className="flex min-h-11 items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#11182B] cursor-pointer">
+                            <input
+                              id={`field-${campo.id}`}
+                              type="checkbox"
+                              checked={Boolean(currentVal)}
+                              onChange={(e) =>
+                                setModuleFields((prev) => ({
+                                  ...prev,
+                                  [campo.id]: e.target.checked,
+                                }))
+                              }
+                              className="h-4 w-4 accent-[#11182B]"
+                            />
+                            <span>Confirmado</span>
+                          </label>
+                        ) : campo.tipo === "textarea" ? (
+                          <Textarea
+                            id={`field-${campo.id}`}
+                            rows={2}
+                            value={String(currentVal ?? "")}
+                            onChange={(e) =>
+                              setModuleFields((prev) => ({ ...prev, [campo.id]: e.target.value }))
+                            }
+                            className="bg-white text-xs"
+                          />
+                        ) : (
+                          <Input
+                            id={`field-${campo.id}`}
+                            value={String(currentVal ?? "")}
+                            onChange={(e) =>
+                              setModuleFields((prev) => ({ ...prev, [campo.id]: e.target.value }))
+                            }
+                            aria-invalid={Boolean(err)}
+                            className={cn(
+                              "min-h-11 bg-white text-xs font-mono",
+                              err && "border-red-500 focus-visible:ring-red-500",
+                            )}
+                          />
+                        )}
+
+                        {err && (
+                          <p role="alert" className="text-[11px] font-semibold text-red-700">
+                            {err}
+                          </p>
+                        )}
+                        <p className="text-[10.5px] text-[#64748B]">
+                          {campo.dica ? `${campo.dica} · ` : ""}
+                          <span className="font-mono">{campo.norma_ref}</span>
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Documentos desta subetapa + declaração honesta de template oficial/ausência */}
+            {activeSub.documentos.length > 0 && (
+              <div className="space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                  Documentos gerados / esperados nesta subetapa
+                </h4>
+                <div className="space-y-3">
+                  {activeSub.documentos.map(({ documento, aplicavel, motivo_nao_aplicavel, pode_gerar_previa }) => (
+                    <div
+                      key={documento.id}
+                      className="rounded-xl border border-[#E2E8F0] bg-white p-4 space-y-2.5"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <FileText className="h-4 w-4 text-[#11182B]" />
+                            <p className="text-sm font-bold text-[#11182B]">{documento.nome_oficial}</p>
+                            <Badge
+                              variant={
+                                documento.status_template === "oficial_preenchido"
+                                  ? "emerald"
+                                  : documento.status_template === "portal_externo"
+                                    ? "navy"
+                                    : "amber"
+                              }
+                            >
+                              {documento.status_template === "oficial_preenchido"
+                                ? "Modelo oficial"
+                                : documento.status_template === "portal_externo"
+                                  ? "Preenchimento no Portal"
+                                  : "Conferência / Estudo"}
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-[#64748B]">
+                            Saída esperada:{" "}
+                            <strong className="font-mono text-[#11182B]">
+                              {documento.nome_arquivo_saida}
+                            </strong>{" "}
+                            · {documento.norma_ref}
+                          </p>
+                          <p className="text-[11px] text-[#475569]">
+                            <strong>Assinatura:</strong> {documento.assinatura_exigida}
+                          </p>
+                          {documento.nao_substitui.length > 0 && (
+                            <p className="text-[11px] text-[#64748B]">
+                              Não substitui: {documento.nao_substitui.join(", ")}.
+                            </p>
+                          )}
+                        </div>
+
+                        {aplicavel && pode_gerar_previa && (
+                          <Button
+                            id={`btn-preview-doc-${documento.id}`}
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={downloadingDoc === documento.id}
+                            onClick={() =>
+                              handleDownloadDocPreview(documento.id, documento.adapter_gerador || "")
+                            }
+                            className="min-h-11 shrink-0 text-xs"
+                          >
+                            {downloadingDoc === documento.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Download className="h-3.5 w-3.5 text-[#D97706]" />
+                            )}
+                            {documento.status_template === "oficial_preenchido"
+                              ? "Baixar prévia"
+                              : "Baixar folha de conferência"}
+                          </Button>
+                        )}
+                      </div>
+
+                      {documento.declaracao_ausencia && (
+                        <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-950">
+                          {documento.declaracao_ausencia}
+                        </div>
+                      )}
+
+                      {!aplicavel && motivo_nao_aplicavel && (
+                        <p className="text-[11px] text-[#64748B]">
+                          Não aplicável neste projeto: {motivo_nao_aplicavel}.
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Uploads exigidos na subetapa */}
+            {activeSub.uploads.length > 0 && (
+              <div className="space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                  Anexos assinados / complementares desta subetapa
+                </h4>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {activeSub.uploads.map((up) => (
+                    <div
+                      key={up.doc_kind}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[#11182B]">{up.rotulo}</p>
+                        <p className="mt-0.5 truncate text-[11px] text-[#64748B]">
+                          {up.enviado
+                            ? `Anexado: ${up.original_filename}`
+                            : "PDF, JPG, PNG ou WEBP."}
+                        </p>
+                      </div>
+                      <label
+                        htmlFor={`field-${up.doc_kind}`}
+                        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#11182B] hover:border-[#F5A114] cursor-pointer"
+                      >
+                        {uploadingKind === up.doc_kind ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : up.enviado ? (
+                          <CheckCircle2 className="h-3.5 w-3.5 text-[#10B981]" />
+                        ) : (
+                          <Upload className="h-3.5 w-3.5" />
+                        )}
+                        {up.enviado ? "Substituir" : "Anexar"}
+                        <input
+                          id={`field-${up.doc_kind}`}
+                          type="file"
+                          accept=".pdf,.jpg,.jpeg,.png,.webp"
+                          className="sr-only"
+                          onChange={(e) => handleUpload(up.doc_kind, e.target.files?.[0] ?? null)}
+                        />
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Notas técnicas da norma */}
+            {activeSub.observacoes_norma.length > 0 && (
+              <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  Observações da norma ({flow.manifesto.identidade.grupo})
+                </p>
+                <ul className="list-disc pl-4 space-y-1 text-xs text-[#334155]">
+                  {activeSub.observacoes_norma.map((obs, idx) => (
+                    <li key={idx}>{obs}</li>
+                  ))}
+                </ul>
+                {flow.manifesto.protocolo.portal_url && (
+                  <a
+                    href={flow.manifesto.protocolo.portal_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 pt-1 text-xs font-bold text-[#11182B] hover:text-[#D97706]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Abrir portal da distribuidora
+                  </a>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Barra de navegação da Etapa 4 */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-xs">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => onNavigateEtapa("rt_art")}
+          className="min-h-11"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Voltar (RT e ART/TRT)
+        </Button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            id="btn-step4-save-draft"
+            type="button"
+            variant="outline"
+            disabled={saving}
+            onClick={() => persistAll(false)}
+            className="min-h-11"
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            Salvar rascunho
+          </Button>
+          <Button
+            id="btn-step4-continue"
+            type="button"
+            variant="navy"
+            disabled={saving}
+            onClick={() => persistAll(true)}
+            className="min-h-11"
+          >
+            Salvar e Continuar para Diagramas
+            <ArrowRight className="h-4 w-4 text-[#F5A114]" />
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
