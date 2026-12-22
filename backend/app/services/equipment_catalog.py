@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 # Principais distribuidores e fornecedores de equipamentos solares no Brasil (Ref. Greener GD / Mercado Nacional)
@@ -1676,6 +1678,47 @@ SYNCED_INVERTERS_CATALOG: list[dict[str, Any]] = [
         },
     },
 ]
+
+
+def _aldo_inverters() -> list[dict[str, Any]]:
+    """Só importa decisões explícitas de liberação. Vários SKUs podem vender o mesmo modelo."""
+    path = Path(__file__).resolve().parents[2] / "assets/equipamentos/manifest.json"
+    catalog = {}
+    for row in json.loads(path.read_text(encoding="utf-8"))["equipamentos"]:
+        if row["resultado"] != "liberado" or row["categoria"] not in (
+            "Inversor", "Microinversor", "Inversor híbrido"
+        ):
+            continue
+        sheet, registry = row.get("datasheet"), row.get("inmetro")
+        if not sheet or not registry or not (row.get("specs") or {}).get("power_kw"):
+            continue
+        model = row["modelo"]
+        brand = row["marca"]
+        label = f"{row['specs']['power_kw']:g} kW".replace(".", ",")
+        key = (brand.casefold(), model.casefold())
+        item = {
+            "category": "inverter",
+            "brand": brand,
+            "model_name": f"{brand} {model} ({label})",
+            "power_label": label,
+            "inmetro_registry": registry["numero"],
+            "official_datasheet_file": sheet["arquivo"],
+            "official_source_url": sheet["origem"],
+            "official_inmetro_file": registry["arquivo"],
+            "provenance": row,
+            "suppliers": ["Aldo Solar"],
+            "specs": row["specs"],
+        }
+        if key in catalog:
+            previous = catalog[key]["provenance"]
+            if any(previous[k] != row[k] for k in ("datasheet", "inmetro", "specs")):
+                raise ValueError(f"Documentos incompatíveis para {brand} {model}")
+            continue
+        catalog[key] = item
+    return list(catalog.values())
+
+
+SYNCED_INVERTERS_CATALOG.extend(_aldo_inverters())
 
 ALL_SYNCED_EQUIPMENT: list[dict[str, Any]] = [
     *SYNCED_MODULES_CATALOG,

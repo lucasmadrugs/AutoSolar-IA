@@ -1,5 +1,7 @@
 "use client";
 
+import { inmetroLabel, isRegistryQuery } from "@/lib/inmetro";
+
 import React, { useEffect, useState } from "react";
 import {
   Award,
@@ -161,7 +163,7 @@ export function DatasheetPreviewModal({
                 className="text-[11px] whitespace-nowrap"
               >
                 <FileCheck2 className="h-3 w-3" />
-                {sourceLabel}
+                {activeDoc === "inmetro" ? inmetroLabel(target.inmetroUrl) : sourceLabel}
               </Badge>
               {target.powerLabel && (
                 <Badge variant="outline" className="border-white/20 bg-white/10 text-white font-mono">
@@ -198,7 +200,10 @@ export function DatasheetPreviewModal({
           </button>
         </div>
 
-        {activeDoc === "inmetro" && target.inmetroUrl?.startsWith("/equipment-assets/") && (
+        {activeDoc === "inmetro" && isRegistryQuery(target.inmetroUrl) && (
+          <p className="bg-sky-50 px-5 py-2 text-xs text-sky-900">Consulta oficial do registro na data da conferência. Este PDF não é um certificado.</p>
+        )}
+        {activeDoc === "inmetro" && target.inmetroUrl?.startsWith("/equipment-assets/") && !isRegistryQuery(target.inmetroUrl) && (
           <p className="bg-amber-50 px-5 py-2 text-xs text-amber-900">Referência do catálogo. Verifique o registro no INMETRO e anexe o documento oficial aplicável.</p>
         )}
         {/* Faixa de especificações técnicas + seletor Datasheet / INMETRO */}
@@ -234,7 +239,7 @@ export function DatasheetPreviewModal({
               )}
             >
               <ShieldCheck className="h-3.5 w-3.5" />
-              {target.inmetroUrl?.startsWith("/equipment-assets/") ? "INMETRO · referência" : "Documento INMETRO"}
+              {inmetroLabel(target.inmetroUrl)}
             </button>
           </div>
 

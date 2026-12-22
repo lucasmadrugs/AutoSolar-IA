@@ -1,5 +1,11 @@
+import hashlib
+import io
+import json
+import shutil
 import re
 import unicodedata
+from copy import deepcopy
+from pathlib import Path
 
 import pytest
 from pypdf import PdfReader
@@ -9,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import Base
 from app.models.equipment_document import EquipmentDocument
+from app.models.project import Project
 from app.services import equipment_library as library
 from app.services.equipment_catalog import ALL_SYNCED_EQUIPMENT
 
@@ -113,3 +120,141 @@ def test_incomplete_revision_preserves_previous_specs(db, monkeypatch):
     monkeypatch.setattr(library, "ALL_SYNCED_EQUIPMENT", [revision])
     assert library.sync_suppliers_equipment_library(db)["updated"] == 0
     assert db.scalars(select(EquipmentDocument)).one().specs_json == item["specs"]
+
+
+ASSETS = Path(__file__).resolve().parents[1] / "assets/equipamentos"
+ALDO = [item for item in ALL_SYNCED_EQUIPMENT if "provenance" in item]
+
+
+def test_aldo_manifest_and_pdfs():
+    rows = json.loads((ASSETS / "manifest.json").read_text(encoding="utf-8"))["equipamentos"]
+    assert len(rows) == len({row["sku"] for row in rows}) == 98
+    assert len(ALL_SYNCED_EQUIPMENT) - len(ALDO) == 55
+    hashes = {}
+    for row in rows:
+        documents = [("inmetro", query) for query in row.get("outras_consultas", [])]
+        documents.extend((field, row[field]) for field in ("datasheet", "inmetro"))
+        for field, meta in documents:
+            if not meta:
+                continue
+            path = ASSETS / meta["arquivo"]
+            assert hashes.setdefault(meta["sha256"], path) == path
+            data = path.read_bytes()
+            assert data.startswith(b"%PDF-") and hashlib.sha256(data).hexdigest() == meta["sha256"]
+            pdf = PdfReader(io.BytesIO(data))
+            assert len(pdf.pages) == meta["paginas"] > 0
+            if field == "inmetro":
+                text = _normalized(" ".join(p.extract_text() for p in pdf.pages))
+                for value in (meta["numero"], meta["status"], meta["modelo"], meta["fabricante"]):
+                    assert _normalized(value) in text, (path, value)
+        if row["resultado"] != "liberado":
+            assert row["motivo"]
+            continue
+        assert row["inmetro"]["status"] == "Ativo"
+        assert row["modelo"] == row["inmetro"]["modelo"]
+        assert row["modelo"] in row["inmetro"]["linha"]
+        sheet = PdfReader(ASSETS / row["datasheet"]["arquivo"])
+        assert row["modelo"] in " ".join(page.extract_text() for page in sheet.pages)
+        matches = [item for item in ALDO if item["provenance"]["modelo"] == row["modelo"]]
+        assert len(matches) == 1
+        assert matches[0]["specs"] == row["specs"]
+        assert matches[0]["official_inmetro_file"] == row["inmetro"]["arquivo"]
+        assert matches[0]["official_datasheet_file"] == row["datasheet"]["arquivo"]
+    assert {i["provenance"]["modelo"] for i in ALDO} == {"GW12KL-ET", "GW18KL-ET"}
+
+
+@pytest.fixture
+def approved(tmp_path, monkeypatch):
+    item = deepcopy(ALDO[0])
+    for field in ("official_datasheet_file", "official_inmetro_file"):
+        shutil.copyfile(ASSETS / item[field], tmp_path / item[field])
+    monkeypatch.setattr(library, "ALL_SYNCED_EQUIPMENT", [item])
+    return item
+
+
+@pytest.mark.parametrize("problem", ["missing_sheet", "missing_query", "inactive", "other_model", "pending", "corrupt"])
+def test_block_unverified_aldo(db, approved, problem, tmp_path):
+    row = approved["provenance"]
+    if problem == "missing_sheet":
+        (tmp_path / approved["official_datasheet_file"]).unlink()
+    elif problem == "missing_query":
+        (tmp_path / approved["official_inmetro_file"]).unlink()
+    elif problem == "inactive":
+        row["inmetro"]["status"] = "Suspenso"
+    elif problem == "other_model":
+        row["inmetro"]["modelo"] += "-X"
+    elif problem == "pending":
+        row["resultado"] = "pendente"
+    else:
+        (tmp_path / approved["official_inmetro_file"]).write_bytes(b"%PDF-")
+    assert library.sync_suppliers_equipment_library(db)["total_synced"] == 0
+    assert not db.scalars(select(EquipmentDocument)).all()
+
+
+def test_sync_keeps_approved_documents_and_existing_id(db, approved, monkeypatch):
+    library.ensure_default_equipment_library(db)
+    doc = db.scalars(select(EquipmentDocument)).one()
+    original_id = doc.id
+    doc.inmetro_url = "/equipment-assets/inmetro_referencia.pdf"
+    db.commit()
+    library.ensure_default_equipment_library(db)
+    assert library.sync_suppliers_equipment_library(db)["newly_added"] == 0
+    assert "Aldo Solar" in doc.suppliers_json
+    assert doc.inmetro_url == "/equipment-assets/" + approved["official_inmetro_file"]
+    assert doc.datasheet_url == "/equipment-assets/" + approved["official_datasheet_file"]
+    # Uma revisão legada sem consulta não pode rebaixar a versão já conferida.
+    legacy = {k: v for k, v in approved.items() if k not in ("provenance", "official_inmetro_file")}
+    legacy["specs"] = dict(legacy["specs"], warranty_years=10)
+    monkeypatch.setattr(library, "ALL_SYNCED_EQUIPMENT", [legacy])
+    library.sync_suppliers_equipment_library(db)
+    doc = db.scalars(select(EquipmentDocument)).one()
+    assert doc.id == original_id and doc.inmetro_filename == approved["official_inmetro_file"]
+    assert doc.datasheet_filename == approved["official_datasheet_file"]
+
+
+@pytest.mark.parametrize("item", ALDO, ids=lambda item: item["model_name"])
+def test_bom_selects_exact_global_files(db, tmp_path, monkeypatch, item):
+    module = next(i for i in ALL_SYNCED_EQUIPMENT if i["category"] == "module" and "JKM585N" in i["model_name"])
+    for name in (module["official_datasheet_file"], item["official_datasheet_file"], item["official_inmetro_file"]):
+        shutil.copyfile(ASSETS / name, tmp_path / name)
+    monkeypatch.setattr(library, "ALL_SYNCED_EQUIPMENT", [module, item])
+    library.ensure_default_equipment_library(db)
+    docs = {doc.category: doc for doc in db.scalars(select(EquipmentDocument))}
+    project = Project(
+        code="QA", client_name="Teste", utility_company="Enel SP",
+        system_power_kwp=16.38, inverter_power_kw=item["specs"]["power_kw"],
+        sizing_details={
+            "selected_module_doc_id": docs["module"].id,
+            "selected_inverter_doc_id": docs["inverter"].id,
+            "bom": {"values": {"inmetro": "Conferir documentação"}},
+        },
+    )
+    selected = library.match_project_equipment_docs(db, project)
+    assert selected == (docs["module"], docs["inverter"])
+    pdf = PdfReader(io.BytesIO(library.build_datasheets_and_inmetro_bundle_pdf(project, *selected)))
+    expected = [page.get_contents().get_data()
+                for name in (module["official_datasheet_file"], item["official_datasheet_file"], item["official_inmetro_file"])
+                for page in PdfReader(tmp_path / name).pages]
+    assert [page.get_contents().get_data() for page in pdf.pages[1:]] == expected
+    assert "Consulta oficial" in pdf.pages[0].extract_text()
+    assert library.equipment_documents_linked(project, *selected) == (False, False)
+
+
+
+def test_existing_exact_model_without_display_label(db, approved):
+    existing = EquipmentDocument(
+        category="inverter", brand=approved["brand"], model_name=approved["provenance"]["modelo"],
+        suppliers_json=["Distribuidor anterior"], specs_json={"warranty_years": 8},
+    )
+    db.add(existing)
+    db.commit()
+    original_id = existing.id
+    library.ensure_default_equipment_library(db)
+    assert library.sync_suppliers_equipment_library(db)["newly_added"] == 0
+    doc = db.scalars(select(EquipmentDocument)).one()
+    assert doc.id == original_id and doc.inmetro_filename == approved["official_inmetro_file"]
+    assert doc.suppliers_json == ["Distribuidor anterior", "Aldo Solar"]
+    assert doc.specs_json["warranty_years"] == 8
+    assert library._catalog_key("inverter", "Growatt", "MIN 5000TL-X") != library._catalog_key(
+        "inverter", "Growatt", "MIN 5000TL-X2"
+    )
