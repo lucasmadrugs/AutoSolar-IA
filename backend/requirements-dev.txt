@@ -1,0 +1,5 @@
+# Dependências de desenvolvimento, testes e auditoria (não instaladas na imagem Docker de produção).
+-r requirements.txt
+pytest>=8.3.0,<10
+httpx2>=2.0.0,<3  # TestClient do Starlette
+pip-audit>=2.7.0,<3
