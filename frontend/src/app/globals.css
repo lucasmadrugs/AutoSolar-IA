@@ -1,29 +1,27 @@
 @import "tailwindcss";
+@import "./tokens.css";
 
 :root {
-  /* AUTOSOLAR IA — Design System Oficial (#11182B + #F5A114 + #10B981) */
-  --background: #f8fafc;
-  --foreground: #11182b;
-  --card: #ffffff;
-  --card-foreground: #11182b;
-  --popover: #ffffff;
-  --popover-foreground: #11182b;
-  --primary: #f5a114;
-  --primary-foreground: #11182b;
-  --secondary: #11182b;
-  --secondary-foreground: #f8fafc;
-  --muted: #f1f5f9;
-  --muted-foreground: #475569;
-  --accent: #fef3c7;
-  --accent-foreground: #92400e;
-  --success: #10b981;
-  --success-foreground: #ffffff;
-  --destructive: #ef4444;
-  --destructive-foreground: #ffffff;
-  --border: #e2e8f0;
-  --input: #cbd5e1;
-  --ring: #f5a114;
-  --radius: 0.625rem;
+  /* Mapeamento semântico consumido pelos componentes base */
+  --background: var(--surface-subtle);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--amber-500);
+  --primary-foreground: var(--ink);
+  --secondary: var(--navy-950);
+  --secondary-foreground: var(--surface);
+  --muted: var(--surface-subtle);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--amber-bg);
+  --accent-foreground: var(--amber-700);
+  --destructive: var(--danger);
+  --destructive-foreground: var(--surface);
+  --input: var(--line);
+  --ring: var(--ink);
+  --radius: var(--radius-control);
 }
 
 @theme inline {
@@ -40,13 +38,14 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--sans);
+  --font-display: var(--sans);
+  --font-mono: var(--mono);
 }
 
 * {
@@ -55,9 +54,10 @@
 
 html,
 body {
-  background-color: #f8fafc;
-  color: #11182b;
-  font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background-color: var(--surface-subtle);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -67,22 +67,304 @@ h2,
 h3,
 h4,
 .font-display {
-  font-family: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  letter-spacing: -0.02em;
+  font-family: var(--sans);
+  letter-spacing: -0.025em;
+}
+
+::selection {
+  background-color: rgb(245 161 20 / 0.28);
+  color: var(--ink);
+}
+
+input,
+textarea {
+  caret-color: var(--ink);
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
+@layer components {
+  /* Vidro restrito a chrome flutuante (header contextual, menu mobile, dialog, toast) */
+  .surface-glass {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow-chrome);
+    backdrop-filter: blur(18px) saturate(1.55);
+    -webkit-backdrop-filter: blur(18px) saturate(1.55);
+  }
+
+  .surface-glass-dialog {
+    background: var(--glass-bg-strong);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-highlight), 0 40px 80px -32px rgb(17 24 43 / 0.52);
+    backdrop-filter: blur(22px) saturate(1.55);
+    -webkit-backdrop-filter: blur(22px) saturate(1.55);
+  }
+
+  /* Superfície de documento/trabalho em papel quente com linha de régua */
+  .surface-sheet {
+    background-color: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sheet);
+    box-shadow: var(--shadow-sheet);
+  }
+
+  /* Marcas sutis de canto de prancha para folhas de destaque */
+  .sheet-marks {
+    position: relative;
+  }
+
+  .sheet-marks::before {
+    content: "";
+    position: absolute;
+    inset: -12px;
+    z-index: 0;
+    pointer-events: none;
+    --sheet-tick: linear-gradient(var(--line), var(--line));
+    background:
+      var(--sheet-tick) left 4px top / 1px 12px,
+      var(--sheet-tick) left top 4px / 12px 1px,
+      var(--sheet-tick) right 4px top / 1px 12px,
+      var(--sheet-tick) right top 4px / 12px 1px,
+      var(--sheet-tick) left 4px bottom / 1px 12px,
+      var(--sheet-tick) left bottom 4px / 12px 1px,
+      var(--sheet-tick) right 4px bottom / 1px 12px,
+      var(--sheet-tick) right bottom 4px / 12px 1px;
+    background-repeat: no-repeat;
+  }
+
+  /* Skip link acessível (primeiro Tab no shell autenticado) */
+  .skip-link {
+    position: fixed;
+    z-index: 60;
+    top: 12px;
+    left: 12px;
+    padding: 12px 20px;
+    border-radius: var(--radius-pill);
+    background-color: var(--ink);
+    color: var(--surface);
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 12px 28px -12px rgb(17 24 43 / 0.5);
+    transform: translateY(-220%);
+  }
+
+  .skip-link:focus,
+  .skip-link:focus-visible {
+    transform: none;
+    outline: var(--focus-outline-dark);
+    outline-offset: 2px;
+  }
+
+  /* Foco instantâneo (nunca colocar outline em transition!) */
+  .app-focus:focus-visible {
+    outline: var(--focus-outline);
+    outline-offset: 2px;
+    box-shadow: var(--focus-halo);
+  }
+
+  .app-focus-dark:focus-visible {
+    outline: var(--focus-outline-dark);
+    outline-offset: 2px;
+  }
+
+  /* Transição assimétrica de dialog nativo: abre em 250ms, fecha em 150ms */
+  .t-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    padding: 0;
+    color: var(--ink);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    overscroll-behavior: contain;
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+    transform-origin: center;
+  }
+
+  .t-dialog[open] {
+    display: flex;
+    flex-direction: column;
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    animation: autosolar-dialog-in var(--duration-fast) var(--ease-smooth-out) both;
+  }
+
+  .t-dialog[open]::backdrop {
+    background: rgb(17 24 43 / 0.52);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    animation: autosolar-backdrop-in var(--duration-fast) var(--ease-smooth-out) both;
+  }
+
+  .t-dialog.is-closing {
+    pointer-events: none;
+    animation: autosolar-dialog-out var(--duration-quick) var(--ease-smooth-out) both;
+  }
+
+  .t-dialog.is-closing::backdrop {
+    animation: autosolar-backdrop-out var(--duration-quick) var(--ease-smooth-out) both;
+  }
+
+  html:has(.t-dialog[open]) {
+    overflow: hidden;
+  }
+
+  /* Toast com assimetria abrir (350ms) / fechar (250ms) */
+  .t-toast {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+    transition:
+      opacity var(--duration-fast) var(--ease-smooth-out),
+      transform var(--duration-fast) var(--ease-smooth-out);
+  }
+
+  .t-toast.is-open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    transition:
+      opacity var(--duration-medium) var(--ease-smooth-out),
+      transform var(--duration-medium) var(--ease-smooth-out);
+  }
+
+  /* Skeleton em papel quente */
+  .t-skeleton {
+    border-radius: var(--radius-control);
+    background: linear-gradient(90deg, #efe9dc 0%, #f6f2e9 48%, #efe9dc 100%);
+    background-size: 220% 100%;
+    animation: autosolar-skeleton-sweep 1.4s linear infinite;
+  }
+
+  @supports (corner-shape: squircle) {
+    .surface-glass,
+    .surface-glass-dialog,
+    .t-dialog {
+      corner-shape: squircle;
+    }
+  }
+}
+
+@keyframes autosolar-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes autosolar-dialog-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+  }
+}
+
+@keyframes autosolar-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes autosolar-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes autosolar-skeleton-sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+/* Acessibilidade: reduced-motion preserva feedback de estado sem deslocamentos/blurs */
+@media (prefers-reduced-motion: reduce) {
+  .t-dialog[open],
+  .t-dialog[open]::backdrop,
+  .t-dialog.is-closing,
+  .t-dialog.is-closing::backdrop {
+    animation: none;
+    transform: none;
+  }
+
+  .t-toast,
+  .t-toast.is-open {
+    transition: none;
+    transform: none;
+  }
+
+  .t-skeleton {
+    animation: none;
+    background: #efe9dc;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .surface-glass,
+  .surface-glass-dialog,
+  .t-dialog[open]::backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .surface-glass,
+  .surface-glass-dialog {
+    background: var(--surface);
+    border-color: var(--line);
+  }
+
+  .t-dialog[open]::backdrop {
+    background: rgb(17 24 43 / 0.72);
+  }
+}
+
+@media (forced-colors: active) {
+  .surface-glass,
+  .surface-glass-dialog,
+  .surface-sheet,
+  .t-dialog {
+    border: 1px solid CanvasText;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .app-focus:focus-visible,
+  .app-focus-dark:focus-visible,
+  .skip-link:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+}
+
 /* Grade quadriculada sutil para visualização de transparência em assinaturas PNG */
 .transparency-checkerboard {
-  background-color: #ffffff;
+  background-color: var(--surface);
   background-image:
-    linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
-    linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
-    linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+    linear-gradient(45deg, var(--border) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--border) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--border) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--border) 75%);
   background-size: 16px 16px;
   background-position:
     0 0,
@@ -93,12 +375,15 @@ h4,
 
 .leaflet-container[data-layer="local"] {
   background-color: #edf5fa;
-  background-image: linear-gradient(#cedfe999 1px, transparent 1px), linear-gradient(90deg,#cedfe999 1px,transparent 1px);
+  background-image:
+    linear-gradient(#cedfe999 1px, transparent 1px),
+    linear-gradient(90deg, #cedfe999 1px, transparent 1px);
   background-size: 40px 40px;
 }
+
 [data-layer="local"] .uc-geo-label {
   color: #314762;
-  font: 600 11px/1.3 var(--font-inter), sans-serif;
+  font: 600 11px/1.3 var(--sans);
   min-width: 60px;
   max-width: 136px;
   white-space: normal;
@@ -107,4 +392,7 @@ h4,
   border: 0;
   box-shadow: 0 1px 3px #3b5a751a;
 }
-.uc-pin { filter: drop-shadow(0 3px 3px #0f172a40); }
+
+.uc-pin {
+  filter: drop-shadow(0 3px 3px #0f172a40);
+}

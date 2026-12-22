@@ -47,7 +47,7 @@ export default async function RootLayout({
       lang="pt-BR"
       className={`${inter.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#F8FAFC] text-[#11182B]">
+      <body className="min-h-full bg-[var(--surface-subtle)] text-[var(--ink)]">
         <AuthProvider hasCookie={await hasSessionCookie()}>{children}</AuthProvider>
       </body>
     </html>
