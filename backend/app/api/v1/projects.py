@@ -337,6 +337,9 @@ def create_project(
     x_declaracao: Literal["dados-cliente-v1"] = Header(...),
 ) -> ProjectResponse:
     """Cria um novo projeto isolado ao integrador, criptografando dados LGPD do cliente e promovendo arquivos para o caminho definitivo."""
+    from app.services.quota_service import enforce_project_quota
+
+    enforce_project_quota(db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano)
     payload.utility_company = validated_utility(payload.utility_company)
     kit = get_owned_kit(db, ctx.integrador_id, payload.kit.id, payload.kit.versao) if payload.kit else None
     sizing = calculate_quick_sizing(

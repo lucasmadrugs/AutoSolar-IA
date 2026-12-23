@@ -28,16 +28,23 @@ BACKEND_PID=$!
 # O FastAPI já recebeu as credenciais. Não as repasse ao Next.js nem ao healthcheck.
 unset DATABASE_URL JWT_SECRET_KEY SUPABASE_JWT_SECRET LGPD_ENCRYPTION_KEY
 unset SUPABASE_SERVICE_ROLE_KEY S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY
-unset OPENAI_API_KEY GEMINI_API_KEY RESEND_API_KEY AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+unset OPENAI_API_KEY GEMINI_API_KEY RESEND_API_KEY AUTH_CAPTCHA_SECRET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
 
 # Aguarda o backend ficar saudável antes de expor o frontend
+BACKEND_READY=0
 for i in $(seq 1 40); do
   if curl -fsS http://127.0.0.1:8000/health >/dev/null 2>&1; then
     echo "[AutoSolar IA] Backend FastAPI pronto!"
+    BACKEND_READY=1
     break
   fi
   sleep 0.5
 done
+
+if [[ "$BACKEND_READY" -ne 1 ]]; then
+  echo "[AutoSolar IA] ERRO: Backend FastAPI não ficou saudável dentro do tempo limite." >&2
+  exit 1
+fi
 
 echo "[AutoSolar IA] Subindo Frontend Next.js em 0.0.0.0:${PORT} ..."
 cd /app/frontend

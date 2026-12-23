@@ -7,6 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from fastapi.responses import JSONResponse
+
 from app.core.auth import (
     REFRESH_COOKIE_NAME,
     CurrentIntegradorContext,
@@ -16,16 +18,19 @@ from app.core.auth import (
     get_current_integrador,
     hash_password,
     issue_auth_cookies,
-    verify_password,
+    verify_password_constant_time,
 )
 from app.api.v1.profile import _is_profile_complete
+from app.core.config import settings
 from app.core.database import apply_postgres_rls_context, get_db
+from app.core.password_policy import validate_password_policy
 from app.core.security_crypto import email_lookup
 from app.models.integrador import Integrador, Usuario
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.security import (
     AuthSessionResponse,
     AuthUserInfo,
+    ChangePasswordRequest,
     LoginRequest,
     MarketingPreference,
     RegisterIntegradorRequest,
@@ -33,9 +38,25 @@ from app.schemas.security import (
 from app.api.v1.recovery import router as recovery_router
 from app.models.audit_log import AuditLog
 from app.services.audit_service import record_audit_log
+from app.services.rate_limit_service import (
+    check_login_guard,
+    clear_login_failures,
+    consume_fixed_window,
+    record_login_failure,
+    record_security_event,
+    verify_captcha_token,
+)
 
 router = APIRouter(prefix="/auth", tags=["Autenticação Multi-Tenant (JWT HttpOnly)"])
 router.include_router(recovery_router)
+
+REGISTER_GENERIC_ERROR = (
+    "Não foi possível concluir o cadastro com os dados informados. "
+    "Revise os campos ou utilize a recuperação de senha."
+)
+REGISTER_UNIFORM_NOTICE = (
+    "Se os dados informados estiverem aptos para cadastro, você receberá as instruções de acesso."
+)
 
 
 def _is_tenant_profile_complete(db: Session, integrador_id: str) -> bool:
@@ -51,11 +72,15 @@ def _build_user_info(
     *,
     profile_complete: bool,
 ) -> AuthUserInfo:
+    from app.core.permissions import permissions_for_platform_role
+
     return AuthUserInfo(
         usuario_id=usuario.id,
         nome=usuario.nome,
         email=usuario.email,
         role=usuario.role,
+        platform_role=usuario.platform_role,
+        platform_permissions=sorted(permissions_for_platform_role(usuario.platform_role)),
         integrador_id=integrador.id,
         nome_empresa=integrador.nome_empresa,
         cnpj=integrador.cnpj,
@@ -99,21 +124,77 @@ def update_marketing(
     return payload
 
 
-@router.post("/register", response_model=AuthSessionResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/register", response_model=None, status_code=status.HTTP_201_CREATED)
 def register_integrador(
     payload: RegisterIntegradorRequest,
     request: Request,
     response: Response,
     db: Session = Depends(get_db),
     x_declaracao: Literal["privacidade-v1"] = Header(...),
-) -> AuthSessionResponse:
+) -> AuthSessionResponse | JSONResponse:
     """Cria uma nova organização integradora, seu usuário administrador e Perfil Técnico isolado."""
+    client_ip = extract_client_ip(request)
+    ip_decision = consume_fixed_window(
+        db,
+        scope=f"register_ip:{client_ip}",
+        limit=settings.auth_register_ip_limit,
+        window_seconds=settings.auth_rate_limit_window_seconds,
+    )
+    if not ip_decision.allowed:
+        record_security_event(
+            db,
+            event_type="REGISTER_RATE_LIMITED",
+            client_ip=client_ip,
+            details={"scope": "ip", "hits": ip_decision.hits, "retry_after": ip_decision.retry_after},
+            commit=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Muitas tentativas de cadastro. Aguarde antes de tentar novamente.",
+            headers={"Retry-After": str(ip_decision.retry_after)},
+        )
+
+    if settings.auth_captcha_provider != "none" and settings.auth_captcha_secret:
+        if not verify_captcha_token(payload.captcha_token, client_ip):
+            record_security_event(
+                db,
+                event_type="REGISTER_CHALLENGE_FAILED",
+                client_ip=client_ip,
+                details={"provider": settings.auth_captcha_provider},
+                commit=True,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Verificação anti-bot obrigatória para concluir o cadastro.",
+                headers={"X-Auth-Challenge-Required": "1"},
+            )
+
     normalized_email = payload.email.strip().lower()
+    password_error = validate_password_policy(payload.password, email=normalized_email)
+    if password_error:
+        db.commit()
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=password_error)
+
     existing = db.execute(select(Usuario).where(Usuario.email_hash == email_lookup(normalized_email))).scalar_one_or_none()
     if existing is not None:
+        # Custo computacional equivalente ao cadastro real para evitar enumeração por tempo.
+        hash_password(payload.password)
+        record_security_event(
+            db,
+            event_type="REGISTER_DUPLICATE_ATTEMPT",
+            client_ip=client_ip,
+            subject=normalized_email,
+            details={"uniform_response": settings.auth_register_uniform_response},
+            commit=True,
+        )
+        if settings.auth_register_uniform_response:
+            return JSONResponse(
+                status_code=status.HTTP_202_ACCEPTED,
+                content={"accepted": True, "message": REGISTER_UNIFORM_NOTICE},
+            )
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Já existe uma conta cadastrada com este e-mail.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=REGISTER_GENERIC_ERROR,
         )
 
     integrador = Integrador(
@@ -131,11 +212,12 @@ def register_integrador(
         email=normalized_email,
         password_hash=hash_password(payload.password),
         role="admin",
+        platform_role=None,
         ativo=True,
     )
     db.add(usuario)
     db.flush()
-    apply_postgres_rls_context(db, integrador.id, user_role=usuario.role)
+    apply_postgres_rls_context(db, integrador.id, user_role=usuario.role, platform_role=None)
 
     profile = TechnicalProfile(
         integrador_id=integrador.id,
@@ -161,18 +243,36 @@ def register_integrador(
         commit=False,
         entidade="integrador",
         entidade_id=integrador.id,
-        ip=extract_client_ip(request),
-        detalhes={"email": usuario.email, "empresa": integrador.nome_empresa},
+        ip=client_ip,
+        detalhes={"empresa": integrador.nome_empresa},
     )
 
-    access_token, _ = issue_auth_cookies(response, usuario=usuario)
-    result = AuthSessionResponse(
+    if settings.auth_register_uniform_response:
+        db.commit()
+        return JSONResponse(
+            status_code=status.HTTP_202_ACCEPTED,
+            content={"accepted": True, "message": REGISTER_UNIFORM_NOTICE},
+        )
+
+    from app.services.session_service import create_session_and_issue_cookies
+
+    if db.get_bind().dialect.name == "postgresql":
+        from app.core.database import SessionLocal as ServiceSessionLocal
+
+        db.commit()
+        with ServiceSessionLocal() as svc_db:
+            svc_user = svc_db.get(Usuario, usuario.id)
+            assert svc_user is not None
+            create_session_and_issue_cookies(svc_db, response, usuario=svc_user, request=request)
+            svc_db.commit()
+    else:
+        create_session_and_issue_cookies(db, response, usuario=usuario, request=request)
+        db.commit()
+
+    return AuthSessionResponse(
         authenticated=True,
-        access_token=access_token,
         user=_build_user_info(usuario, integrador, profile_complete=_is_profile_complete(profile)),
     )
-    db.commit()
-    return result
 
 
 @router.post("/login", response_model=AuthSessionResponse)
@@ -182,25 +282,70 @@ def login_integrador(
     response: Response,
     db: Session = Depends(get_db),
 ) -> AuthSessionResponse:
-    """Autentica o integrador e grava Access + Refresh tokens em cookies HttpOnly seguros."""
+    """Autentica o integrador e grava Access + Refresh tokens exclusivamente em cookies HttpOnly seguros."""
+    client_ip = extract_client_ip(request)
     normalized_email = payload.email.strip().lower()
+
+    guard = check_login_guard(
+        db,
+        client_ip=client_ip,
+        normalized_email=normalized_email,
+        captcha_token=payload.captcha_token,
+    )
+    if not guard.allowed:
+        record_security_event(
+            db,
+            event_type="LOGIN_CHALLENGE_REQUIRED" if guard.challenge_required else "LOGIN_RATE_LIMITED",
+            client_ip=client_ip,
+            subject=normalized_email,
+            details={"hits": guard.hits, "retry_after": guard.retry_after},
+            commit=True,
+        )
+        headers = {"Retry-After": str(guard.retry_after)}
+        if guard.challenge_required:
+            headers["X-Auth-Challenge-Required"] = "1"
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Muitas tentativas de login. Aguarde antes de tentar novamente.",
+            headers=headers,
+        )
+
     usuario = db.execute(select(Usuario).where(Usuario.email_hash == email_lookup(normalized_email))).scalar_one_or_none()
-    if usuario is None or not verify_password(payload.password, usuario.password_hash):
+    password_ok = verify_password_constant_time(payload.password, usuario.password_hash if usuario is not None else None)
+    integrador = (
+        db.execute(select(Integrador).where(Integrador.id == usuario.integrador_id)).scalar_one_or_none()
+        if usuario is not None
+        else None
+    )
+
+    if usuario is None or not password_ok or not usuario.ativo or integrador is None or not integrador.ativo:
+        failure = record_login_failure(db, client_ip=client_ip, normalized_email=normalized_email)
+        record_security_event(
+            db,
+            event_type="LOGIN_FAILED",
+            client_ip=client_ip,
+            subject=normalized_email,
+            integrador_id=usuario.integrador_id if usuario is not None else None,
+            details={"hits": failure.hits, "backoff_seconds": failure.retry_after},
+            commit=True,
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="E-mail ou senha inválidos.",
         )
-    if not usuario.ativo:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Usuário desativado.")
 
-    integrador = db.execute(
-        select(Integrador).where(Integrador.id == usuario.integrador_id)
-    ).scalar_one_or_none()
-    if integrador is None or not integrador.ativo:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Integrador inativo.")
+    from app.services.session_service import create_session_and_issue_cookies
 
-    apply_postgres_rls_context(db, integrador.id, user_role=usuario.role)
-    access_token, _ = issue_auth_cookies(response, usuario=usuario)
+    clear_login_failures(db, client_ip=client_ip, normalized_email=normalized_email)
+    session_row = create_session_and_issue_cookies(db, response, usuario=usuario, request=request)
+    db.commit()
+
+    apply_postgres_rls_context(
+        db,
+        integrador.id,
+        user_role=usuario.role,
+        platform_role=usuario.platform_role,
+    )
     record_audit_log(
         db,
         integrador_id=integrador.id,
@@ -208,13 +353,12 @@ def login_integrador(
         acao="LOGIN",
         entidade="usuario",
         entidade_id=usuario.id,
-        ip=extract_client_ip(request),
-        detalhes={"email": usuario.email},
+        ip=client_ip,
+        detalhes={"role": usuario.role, "session_id": session_row.id},
     )
 
     return AuthSessionResponse(
         authenticated=True,
-        access_token=access_token,
         user=_build_user_info(
             usuario,
             integrador,
@@ -229,31 +373,81 @@ def refresh_session(
     response: Response,
     db: Session = Depends(get_db),
 ) -> AuthSessionResponse:
-    """Renova os tokens JWT usando o Refresh Token salvo em cookie HttpOnly."""
+    """Rotaciona os tokens JWT usando o Refresh Token em cookie HttpOnly com detecção de reuso."""
+    client_ip = extract_client_ip(request)
+    ip_decision = consume_fixed_window(
+        db,
+        scope=f"refresh_ip:{client_ip}",
+        limit=settings.auth_refresh_ip_limit,
+        window_seconds=settings.auth_rate_limit_window_seconds,
+    )
+    if not ip_decision.allowed:
+        record_security_event(
+            db,
+            event_type="REFRESH_RATE_LIMITED",
+            client_ip=client_ip,
+            details={"scope": "ip", "hits": ip_decision.hits, "retry_after": ip_decision.retry_after},
+            commit=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Muitas renovações de sessão. Aguarde antes de tentar novamente.",
+            headers={"Retry-After": str(ip_decision.retry_after)},
+        )
+
     refresh_token = request.cookies.get(REFRESH_COOKIE_NAME)
     if not refresh_token:
+        db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Refresh token ausente. Faça login novamente.",
         )
-    payload = decode_token_payload(refresh_token, expected_type="refresh")
-    usuario = db.execute(select(Usuario).where(Usuario.id == str(payload.get("sub")))).scalar_one_or_none()
-    if usuario is None or not usuario.ativo or payload.get("pwd", 0) != usuario.password_changed_at:
-        clear_auth_cookies(response)
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sessão inválida.")
 
-    integrador = db.execute(
-        select(Integrador).where(Integrador.id == usuario.integrador_id)
-    ).scalar_one_or_none()
-    if integrador is None or not integrador.ativo:
-        clear_auth_cookies(response)
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Integrador inativo.")
+    try:
+        peek = decode_token_payload(refresh_token, expected_type="refresh")
+    except HTTPException:
+        db.commit()
+        raise
 
-    apply_postgres_rls_context(db, integrador.id, user_role=usuario.role)
-    access_token, _ = issue_auth_cookies(response, usuario=usuario)
+    sub = str(peek.get("sub") or "")
+    user_decision = consume_fixed_window(
+        db,
+        scope=f"refresh_user:{sub}",
+        limit=settings.auth_refresh_ip_limit,
+        window_seconds=settings.auth_rate_limit_window_seconds,
+    )
+    if not user_decision.allowed:
+        record_security_event(
+            db,
+            event_type="REFRESH_RATE_LIMITED",
+            client_ip=client_ip,
+            subject=sub,
+            details={"scope": "user", "hits": user_decision.hits, "retry_after": user_decision.retry_after},
+            commit=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Muitas renovações de sessão. Aguarde antes de tentar novamente.",
+            headers={"Retry-After": str(user_decision.retry_after)},
+        )
+
+    from app.services.session_service import rotate_refresh_session
+
+    usuario, integrador, _ = rotate_refresh_session(
+        db,
+        response,
+        raw_refresh_token=refresh_token,
+        request=request,
+        client_ip=client_ip,
+    )
+    apply_postgres_rls_context(
+        db,
+        integrador.id,
+        user_role=usuario.role,
+        platform_role=usuario.platform_role,
+    )
     return AuthSessionResponse(
         authenticated=True,
-        access_token=access_token,
         user=_build_user_info(
             usuario,
             integrador,
@@ -263,10 +457,170 @@ def refresh_session(
 
 
 @router.post("/logout")
-def logout_integrador(response: Response) -> dict[str, bool]:
-    """Encerra a sessão removendo os cookies HttpOnly."""
+def logout_integrador(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    """Revoga a sessão no banco e remove os cookies HttpOnly, invalidando qualquer refresh copiado."""
+    from app.core.auth import ACCESS_COOKIE_NAME
+    from app.services.session_service import revoke_session_by_id
+
+    for cookie_name, expected_type in (
+        (REFRESH_COOKIE_NAME, "refresh"),
+        (ACCESS_COOKIE_NAME, "access"),
+    ):
+        raw = request.cookies.get(cookie_name)
+        if not raw:
+            continue
+        try:
+            payload = decode_token_payload(raw, expected_type=expected_type)
+            sid = str(payload.get("sid") or "")
+            sub = str(payload.get("sub") or "")
+            if sid:
+                revoke_session_by_id(db, session_id=sid, usuario_id=sub or None, reason="logout")
+                db.commit()
+                break
+        except HTTPException:
+            continue
+
     clear_auth_cookies(response)
     return {"logged_out": True}
+
+
+@router.post("/change-password", response_model=AuthSessionResponse)
+def change_password(
+    payload: "ChangePasswordRequest",
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> AuthSessionResponse:
+    """Altera a senha do usuário autenticado, revoga TODAS as sessões anteriores e inicia uma sessão nova."""
+    import time
+    from app.schemas.security import ChangePasswordRequest as _ChangePwdReq  # noqa: F401
+    from app.services.session_service import create_session_and_issue_cookies, revoke_all_user_sessions
+
+    usuario = db.execute(select(Usuario).where(Usuario.id == ctx.usuario_id)).scalar_one_or_none()
+    if usuario is None or not verify_password_constant_time(payload.current_password, usuario.password_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Senha atual incorreta.")
+
+    password_error = validate_password_policy(payload.new_password, email=usuario.email)
+    if password_error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=password_error)
+
+    new_hash = hash_password(payload.new_password)
+    now = int(time.time())
+    new_pwd_ts = (usuario.password_changed_at + 1) if usuario.password_changed_at >= now else now
+
+    if db.get_bind().dialect.name == "postgresql":
+        from app.core.database import SessionLocal as ServiceSessionLocal
+
+        with ServiceSessionLocal() as svc_db:
+            svc_user = svc_db.get(Usuario, ctx.usuario_id)
+            assert svc_user is not None
+            svc_user.password_hash = new_hash
+            svc_user.password_changed_at = new_pwd_ts
+            revoke_all_user_sessions(svc_db, usuario_id=svc_user.id, reason="password_change")
+            create_session_and_issue_cookies(svc_db, response, usuario=svc_user, request=request)
+            svc_db.commit()
+    else:
+        usuario.password_hash = new_hash
+        usuario.password_changed_at = new_pwd_ts
+        revoke_all_user_sessions(db, usuario_id=usuario.id, reason="password_change")
+        create_session_and_issue_cookies(db, response, usuario=usuario, request=request)
+        db.commit()
+
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="PASSWORD_CHANGED",
+        entidade="usuario",
+        entidade_id=ctx.usuario_id,
+        ip=ctx.client_ip,
+    )
+    integrador = db.execute(select(Integrador).where(Integrador.id == ctx.integrador_id)).scalar_one()
+    return AuthSessionResponse(
+        authenticated=True,
+        user=_build_user_info(
+            usuario,
+            integrador,
+            profile_complete=_is_tenant_profile_complete(db, integrador.id),
+        ),
+    )
+
+
+@router.get("/sessions")
+def get_active_sessions(
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> list[dict]:
+    """Lista todas as sessões ativas do usuário autenticado."""
+    from app.services.session_service import list_active_sessions
+
+    return list_active_sessions(db, usuario_id=ctx.usuario_id, current_session_id=ctx.session_id)
+
+
+@router.delete("/sessions/{session_id}")
+def revoke_single_session(
+    session_id: str,
+    response: Response,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> dict[str, bool]:
+    """Revoga uma sessão ativa específica pertencente ao usuário autenticado."""
+    from app.services.session_service import revoke_session_by_id
+
+    revoked = revoke_session_by_id(
+        db,
+        session_id=session_id,
+        usuario_id=ctx.usuario_id,
+        reason="user_revoked",
+    )
+    if not revoked:
+        raise HTTPException(status_code=404, detail="Sessão não encontrada ou já encerrada.")
+    db.commit()
+    if session_id == ctx.session_id:
+        clear_auth_cookies(response)
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="SESSION_REVOKED",
+        entidade="user_session",
+        entidade_id=session_id,
+        ip=ctx.client_ip,
+    )
+    return {"revoked": True}
+
+
+@router.delete("/sessions")
+def revoke_other_sessions(
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> dict[str, int]:
+    """Encerra todas as demais sessões ativas do usuário autenticado, mantendo apenas a atual."""
+    from app.services.session_service import revoke_all_user_sessions
+
+    count = revoke_all_user_sessions(
+        db,
+        usuario_id=ctx.usuario_id,
+        reason="user_revoked_others",
+        except_session_id=ctx.session_id,
+    )
+    db.commit()
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="OTHER_SESSIONS_REVOKED",
+        entidade="usuario",
+        entidade_id=ctx.usuario_id,
+        ip=ctx.client_ip,
+        detalhes={"revoked_count": count},
+    )
+    return {"revoked_count": count}
 
 
 @router.get("/me", response_model=AuthSessionResponse)
@@ -277,12 +631,13 @@ def get_current_session(
     """Retorna os dados do integrador e usuário atualmente autenticados."""
     return AuthSessionResponse(
         authenticated=True,
-        access_token=None,
         user=AuthUserInfo(
             usuario_id=ctx.usuario_id,
             nome=ctx.usuario_nome,
             email=ctx.usuario_email,
             role=ctx.role,
+            platform_role=ctx.platform_role,
+            platform_permissions=sorted(ctx.platform_permissions),
             integrador_id=ctx.integrador_id,
             nome_empresa=ctx.integrador_nome,
             cnpj=ctx.integrador_cnpj,

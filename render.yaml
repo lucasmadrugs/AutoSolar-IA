@@ -6,12 +6,20 @@ services:
     plan: free
     healthCheckPath: /health
     envVars:
+      - key: APP_ENV
+        value: production
       - key: BACKEND_INTERNAL_URL
         value: http://127.0.0.1:8000
       - key: NEXT_TELEMETRY_DISABLED
         value: "1"
       - key: COOKIE_SECURE
         value: "true"
+      - key: COOKIE_SAMESITE
+        value: lax
+      - key: CORS_ORIGINS
+        sync: false
+      - key: TRUSTED_PROXIES
+        value: "127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,100.64.0.0/10"
       - key: STORAGE_BACKEND
         value: supabase
       - key: SUPABASE_URL

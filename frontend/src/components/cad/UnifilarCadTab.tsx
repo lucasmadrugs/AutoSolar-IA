@@ -517,10 +517,17 @@ export function UnifilarCadTab({
             <div className="overflow-auto rounded-lg border border-[var(--line)] bg-[var(--surface)] max-h-[600px]">
               <div
                 id="cad-svg-canvas"
-                className="mx-auto transition-[width] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)] motion-reduce:transition-none p-2 [&_svg]:w-full [&_svg]:h-auto [&_svg]:block"
+                className="mx-auto transition-[width] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)] motion-reduce:transition-none p-2 [&_img]:w-full [&_img]:h-auto [&_img]:block"
                 style={{ width: `${zoomPct}%` }}
-                dangerouslySetInnerHTML={{ __html: preview.svg_preview }}
-              />
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.svg_preview)}`}
+                  alt={`Prévia CAD ${preview.dxf_filename}`}
+                  className="block h-auto w-full select-none"
+                  draggable={false}
+                />
+              </div>
             </div>
           )}
         </CardContent>

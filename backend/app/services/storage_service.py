@@ -16,6 +16,14 @@ from fastapi import HTTPException, UploadFile
 from PIL import Image
 
 from app.core.config import settings
+from app.core.file_security import (
+    MAX_PDF_PAGES_NORMA,
+    MAX_PDF_PAGES_STANDARD,
+    read_upload_limited,
+    sniff_safe_inline_mime,
+    validate_tenant_storage_key,
+    validate_uploaded_file_content,
+)
 from app.core.security_crypto import get_fernet
 
 FILE_PREFIX = b"autosolar:fernet:v1:"
@@ -30,7 +38,7 @@ def _open_file(data: bytes) -> bytes:
 MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024  # 15 MB
 
 ALLOWED_EXTENSIONS_BY_CATEGORY: dict[str, set[str]] = {
-    "logo": {".png", ".jpg", ".jpeg", ".webp", ".svg"},
+    "logo": {".png", ".jpg", ".jpeg", ".webp"},
     "signature": {".png"},
     "invoice": {".pdf", ".jpg", ".jpeg", ".png"},
     "complementary": {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".doc", ".docx"},
@@ -407,17 +415,13 @@ def promote_draft_storage_key(
     if not current_key or current_key == target_key:
         return target_key
 
-    # Garante que o rascunho pertence ao mesmo integrador antes de mover
-    if current_key.startswith("tenants/") and not current_key.startswith(f"tenants/{integrador_id}/"):
-        raise HTTPException(
-            status_code=403,
-            detail="Acesso negado: anexo de rascunho pertence a outro integrador.",
-        )
+    # Garante estritamente que o rascunho pertence ao mesmo integrador (sem `..` nem prefixo alheio)
+    safe_current = validate_tenant_storage_key(current_key, integrador_id)
 
-    raw = read_private_file_bytes(current_key)
+    raw = read_private_file_bytes(safe_current)
     if raw is not None:
         put_private_bytes(storage_key=target_key, raw_bytes=raw, content_type=content_type)
-        delete_private_file(current_key)
+        delete_private_file(safe_current)
     return target_key
 
 
@@ -476,16 +480,28 @@ def verify_signed_download_token(token: str) -> dict[str, str]:
         raise HTTPException(status_code=403, detail="Assinatura da URL inválida.") from exc
 
 
-def load_private_asset_as_data_uri(file_ref: str | None) -> str | None:
-    """Converte uma imagem armazenada no cofre privado em Data URI base64 para embutir em PDFs."""
+def load_private_asset_as_data_uri(
+    file_ref: str | None,
+    *,
+    expected_integrador_id: str | None = None,
+) -> str | None:
+    """
+    Converte uma imagem raster validada armazenada no cofre privado em Data URI base64
+    para embutir em PDFs. Recusa SVG/HTML e valida posse de tenant quando informado.
+    """
+    if not file_ref:
+        return None
+    key = extract_storage_key_from_ref(file_ref)
+    if expected_integrador_id and key:
+        validate_tenant_storage_key(key, expected_integrador_id)
     raw = read_private_file_bytes(file_ref)
     if not raw:
         return None
-    key = extract_storage_key_from_ref(file_ref) or (file_ref or "")
-    mime, _ = mimetypes.guess_type(key)
-    mime = mime or "image/png"
+    verified_mime = sniff_safe_inline_mime(raw)
+    if verified_mime not in {"image/png", "image/jpeg", "image/webp"}:
+        return None
     b64 = base64.b64encode(raw).decode("ascii")
-    return f"data:{mime};base64,{b64}"
+    return f"data:{verified_mime};base64,{b64}"
 
 
 async def save_uploaded_file(
@@ -496,8 +512,9 @@ async def save_uploaded_file(
     projeto_id: str | None = None,
 ) -> dict[str, Any]:
     """
-    Valida e grava um upload no bucket privado isolado por tenant:
+    Valida magic bytes + estrutura real e grava um upload no bucket privado isolado por tenant:
       tenants/{integrador_id}/projetos/{projeto_id}/{tipo_documento}/{arquivo}
+    Ignora o MIME enviado pelo cliente e persiste apenas o MIME derivado da validação.
     """
     original_name = Path(upload.filename or "arquivo").name
     ext = Path(original_name).suffix.lower()
@@ -510,11 +527,12 @@ async def save_uploaded_file(
             detail=f"Formato inválido ({ext or 'sem extensão'}). Formatos aceitos: {allowed_str}.",
         )
 
-    raw_bytes = await upload.read()
-    if not raw_bytes:
-        raise HTTPException(status_code=400, detail="O arquivo enviado está vazio.")
-    if len(raw_bytes) > MAX_FILE_SIZE_BYTES:
-        raise HTTPException(status_code=400, detail="O arquivo excede o limite máximo de 15 MB.")
+    raw_bytes = await read_upload_limited(upload, MAX_FILE_SIZE_BYTES)
+    verified_mime = validate_uploaded_file_content(
+        ext,
+        raw_bytes,
+        max_pdf_pages=MAX_PDF_PAGES_STANDARD,
+    )
 
     has_transparency: bool | None = None
     warning: str | None = None
@@ -554,7 +572,8 @@ async def save_uploaded_file(
         tipo_documento=category,
         stored_filename=stored_name,
     )
-    content_type = upload.content_type or mimetypes.guess_type(original_name)[0] or "application/octet-stream"
+    # Nunca confiar no MIME declarado pelo cliente; gravar sempre o MIME derivado da validação.
+    content_type = verified_mime
     provider = put_private_bytes(
         storage_key=storage_key,
         raw_bytes=raw_bytes,
@@ -690,42 +709,6 @@ def build_norma_storage_key(
     return f"tenants/{safe_tenant}/normas/{safe_slug}/{safe_file}"
 
 
-def _validate_norma_magic_bytes(ext: str, raw_bytes: bytes) -> None:
-    """Valida a assinatura binária (magic bytes) real do arquivo para evitar spoofing de extensão."""
-    head = raw_bytes[:16]
-    if ext == ".pdf":
-        if not head.startswith(b"%PDF-"):
-            raise HTTPException(
-                status_code=400,
-                detail="Arquivo inválido: o conteúdo não corresponde a um documento PDF válido (%PDF).",
-            )
-    elif ext in {".docx", ".odt", ".xlsx", ".xlsm", ".zip"}:
-        if not head.startswith((b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")):
-            raise HTTPException(
-                status_code=400,
-                detail=f"Arquivo inválido: o conteúdo não possui assinatura estrutural válida para {ext.upper()}.",
-            )
-    elif ext in {".doc", ".xls"}:
-        if not head.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
-            raise HTTPException(
-                status_code=400,
-                detail=f"Arquivo inválido: o conteúdo não possui assinatura OLE2 válida para {ext.upper()}.",
-            )
-    elif ext == ".dwg":
-        if not head.startswith(b"AC10"):
-            raise HTTPException(
-                status_code=400,
-                detail="Arquivo inválido: cabeçalho AutoCAD DWG (AC10xx) não reconhecido.",
-            )
-    elif ext == ".dxf":
-        sample = raw_bytes[:512].decode("latin-1", errors="ignore").upper()
-        if "SECTION" not in sample and "EOF" not in sample and "ENTITIES" not in sample and "HEADER" not in sample:
-            raise HTTPException(
-                status_code=400,
-                detail="Arquivo inválido: estrutura textual CAD DXF (SECTION/HEADER/ENTITIES) não reconhecida.",
-            )
-
-
 async def save_norma_uploaded_file(
     upload: UploadFile,
     *,
@@ -733,7 +716,10 @@ async def save_norma_uploaded_file(
     tenant_id: str | None,
     concessionaria_slug: str,
 ) -> dict[str, Any]:
-    """Valida extensão, MIME real, magic bytes e tamanho (<= 30 MB) e grava no cofre privado particionado."""
+    """
+    Valida extensão, magic bytes, estrutura real (incluindo proteção zip-slip/zip-bomb)
+    e tamanho (<= 30 MB), gravando com MIME derivado exclusivamente da validação.
+    """
     original_name = Path(upload.filename or "documento").name
     ext = Path(original_name).suffix.lower()
 
@@ -744,24 +730,13 @@ async def save_norma_uploaded_file(
             detail=f"Extensão não permitida ({ext or 'sem extensão'}). Aceitos: {allowed_str}.",
         )
 
-    formato_label, allowed_mimes = NORMA_ALLOWED_EXTENSIONS[ext]
-    declared_mime = (upload.content_type or "").split(";")[0].strip().lower()
-    if declared_mime and declared_mime not in allowed_mimes and declared_mime != "application/octet-stream":
-        raise HTTPException(
-            status_code=400,
-            detail=f"MIME type incompatível ({declared_mime}) para a extensão {ext}.",
-        )
-
-    raw_bytes = await upload.read()
-    if not raw_bytes:
-        raise HTTPException(status_code=400, detail="O arquivo enviado está vazio.")
-    if len(raw_bytes) > NORMA_MAX_FILE_SIZE_BYTES:
-        raise HTTPException(
-            status_code=400,
-            detail="O arquivo excede o limite máximo de 30 MB para normas e modelos.",
-        )
-
-    _validate_norma_magic_bytes(ext, raw_bytes)
+    formato_label, _ = NORMA_ALLOWED_EXTENSIONS[ext]
+    raw_bytes = await read_upload_limited(upload, NORMA_MAX_FILE_SIZE_BYTES)
+    resolved_mime = validate_uploaded_file_content(
+        ext,
+        raw_bytes,
+        max_pdf_pages=MAX_PDF_PAGES_NORMA,
+    )
 
     stored_name = f"{uuid.uuid4().hex}{ext}"
     storage_key = build_norma_storage_key(
@@ -770,13 +745,6 @@ async def save_norma_uploaded_file(
         concessionaria_slug=concessionaria_slug,
         stored_filename=stored_name,
     )
-    resolved_mime = (
-        declared_mime
-        if declared_mime and declared_mime != "application/octet-stream"
-        else (mimetypes.guess_type(original_name)[0] or "application/octet-stream")
-    )
-    if ext == ".pdf":
-        resolved_mime = "application/pdf"
 
     provider = put_private_bytes(
         storage_key=storage_key,

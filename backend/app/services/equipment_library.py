@@ -392,6 +392,10 @@ def ensure_default_equipment_library(db: Session) -> None:
         sync_suppliers_equipment_library(db)
 
 
+MAX_EQUIPMENT_PDF_BYTES = 20 * 1024 * 1024  # 20 MB
+MAX_EQUIPMENT_PDF_PAGES = 150
+
+
 async def save_equipment_pdf(
     upload: UploadFile | None,
     prefix: str,
@@ -400,18 +404,16 @@ async def save_equipment_pdf(
 ) -> tuple[str | None, str | None]:
     if upload is None or not upload.filename:
         return None, None
+    from app.core.file_security import read_upload_limited, validate_pdf_bytes
+
     original = Path(upload.filename).name
     if not original.lower().endswith(".pdf"):
         raise HTTPException(
             status_code=400,
             detail=f"O arquivo '{original}' deve estar no formato PDF (.pdf).",
         )
-    raw = await upload.read()
-    if not raw or not raw.startswith(b"%PDF-"):
-        raise HTTPException(
-            status_code=400,
-            detail=f"O arquivo '{original}' não é um documento PDF válido.",
-        )
+    raw = await read_upload_limited(upload, MAX_EQUIPMENT_PDF_BYTES)
+    validate_pdf_bytes(raw, max_pages=MAX_EQUIPMENT_PDF_PAGES)
     stored = f"{prefix}_{uuid.uuid4().hex[:10]}_{_slugify(Path(original).stem)}.pdf"
     if integrador_id:
         from urllib.parse import quote
@@ -608,8 +610,11 @@ def build_datasheets_and_inmetro_bundle_pdf(
     for page in PdfReader(io.BytesIO(cover_bytes)).pages:
         writer.add_page(page)
 
+    max_pages_per_doc = 60
+    max_total_pages = 200
+    total_pages = len(writer.pages)
     for doc in (module_doc, inverter_doc):
-        if doc is None:
+        if doc is None or total_pages >= max_total_pages:
             continue
         for asset_url in (doc.datasheet_url, doc.inmetro_url):
             if (
@@ -617,12 +622,17 @@ def build_datasheets_and_inmetro_bundle_pdf(
                 and not (asset_url or "").startswith("/equipment-assets/inmetro_consulta_")
             ):
                 continue
+            if total_pages >= max_total_pages:
+                break
             raw_pdf = _read_equipment_asset_bytes(asset_url)
             if raw_pdf:
                 try:
                     reader = PdfReader(io.BytesIO(raw_pdf))
-                    for pg in reader.pages:
+                    for pg in reader.pages[:max_pages_per_doc]:
+                        if total_pages >= max_total_pages:
+                            break
                         writer.add_page(pg)
+                        total_pages += 1
                 except Exception:
                     continue
 

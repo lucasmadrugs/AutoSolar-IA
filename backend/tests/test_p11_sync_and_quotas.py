@@ -1,0 +1,194 @@
+from __future__ import annotations
+
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import sessionmaker
+
+from app.core.config import settings
+from app.core.database import Base, get_db
+from app.core.resource_guards import guarded_operation
+from app.main import app
+from app.models.integrador import TenantUsageEvent, Usuario
+
+
+def _sample_consumption() -> list[dict]:
+    return [
+        {"month": m, "kwh": 500.0}
+        for m in ("JAN/26", "FEV/26", "MAR/26", "ABR/26", "MAI/26", "JUN/26",
+                  "JUL/26", "AGO/26", "SET/26", "OUT/26", "NOV/26", "DEZ/26")
+    ]
+
+
+def _register(client: TestClient, email: str, company: str = "Integradora P11") -> dict:
+    res = client.post(
+        "/api/v1/auth/register",
+        headers={"X-Declaracao": "privacidade-v1"},
+        json={
+            "nome_empresa": company,
+            "cnpj": "12.345.678/0001-90",
+            "nome_usuario": "Engenheiro P11",
+            "email": email,
+            "password": "FraseSeguraQuota2026",
+        },
+    )
+    assert res.status_code == 201, res.text
+    return res.json()["user"]
+
+
+def _create_project(client: TestClient, name: str = "Cliente Quota") -> dict:
+    res = client.post(
+        "/api/v1/projects",
+        headers={"X-Declaracao": "dados-cliente-v1"},
+        json={
+            "client_name": name,
+            "installation_address": "Av. Paulista, 1000 - São Paulo/SP",
+            "utility_company": "CPFL Paulista",
+            "connection_type": "Bifásico",
+            "consumption_history": _sample_consumption(),
+            "average_consumption_kwh": 500.0,
+            "tariff_brl_kwh": 0.92,
+            "module_power_wp": 555,
+            "attachments": [],
+        },
+    )
+    return res
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'p11.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(engine)
+    SessionLocal = sessionmaker(engine)
+
+    def override_get_db():
+        with SessionLocal() as db:
+            yield db
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, override_get_db)
+    monkeypatch.setattr(settings, "storage_backend", "local_private")
+    monkeypatch.setattr(settings, "private_storage_dir", str(tmp_path / "private_storage"))
+    return SessionLocal, TestClient(app, client=("198.51.100.61", 52001))
+
+
+def test_p11_regular_user_gets_403_on_global_sync(env):
+    _, client = env
+    _register(client, "comum.p11@solar.test")
+    res = client.post("/api/v1/equipment-library/sync-suppliers")
+    assert res.status_code == 403
+
+
+def test_p11_concurrent_global_sync_is_blocked_and_cooldown_enforced(env, monkeypatch):
+    from app.api.v1 import homologation as hom_mod
+
+    SessionLocal, client = env
+    user = _register(client, "admin.p11@solar.test")
+
+    with SessionLocal() as db:
+        u = db.scalar(select(Usuario).where(Usuario.id == user["usuario_id"]))
+        u.platform_role = "platform_admin"
+        db.commit()
+
+    monkeypatch.setattr(settings, "global_sync_cooldown_seconds", 60)
+
+    started_evt = threading.Event()
+    release_evt = threading.Event()
+
+    def slow_sync(db):
+        started_evt.set()
+        release_evt.wait(timeout=5.0)
+        return {
+            "total_synced": 5,
+            "total_modules": 3,
+            "total_inverters": 2,
+            "newly_added": 0,
+            "updated": 5,
+            "suppliers_count": 0,
+            "official_datasheets_count": 0,
+            "suppliers": [],
+        }
+
+    monkeypatch.setattr(hom_mod, "sync_suppliers_equipment_library", slow_sync)
+
+    client_2 = TestClient(app, client=("198.51.100.62", 52002))
+    client_2.cookies.update(client.cookies)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        fut1 = pool.submit(client.post, "/api/v1/equipment-library/sync-suppliers")
+        assert started_evt.wait(timeout=3.0), "Primeira sincronização deveria ter iniciado"
+
+        # Segunda sincronização simultânea NÃO roda junto (recebe 409 Conflict)
+        res2 = client_2.post("/api/v1/equipment-library/sync-suppliers")
+        assert res2.status_code == 409
+
+        release_evt.set()
+        res1 = fut1.result(timeout=5.0)
+        assert res1.status_code == 200, res1.text
+
+    # Execução imediata após conclusão respeita cooldown (429 Too Many Requests)
+    res3 = client.post("/api/v1/equipment-library/sync-suppliers")
+    assert res3.status_code == 429
+    assert int(res3.headers.get("retry-after", "0")) >= 1
+
+
+def test_p11_exceeding_quota_blocks_new_expensive_op_without_deleting_or_blocking_reads(env, monkeypatch):
+    SessionLocal, client = env
+    _register(client, "quota.p11@solar.test")
+
+    # Cota de 1 projeto e 1 operação CAD por dia
+    monkeypatch.setattr(settings, "quota_free_max_projects", 1)
+    monkeypatch.setattr(settings, "quota_free_cad_daily", 1)
+
+    p1 = _create_project(client, "Cliente Existente A")
+    assert p1.status_code == 201, p1.text
+    project_id = p1.json()["id"]
+
+    # 2º projeto excede cota (429), mas leitura dos projetos existentes continua 200 intacta
+    p2 = _create_project(client, "Cliente Excedente B")
+    assert p2.status_code == 429
+    assert client.get(f"/api/v1/projects/{project_id}").status_code == 200
+    listed = client.get("/api/v1/projects")
+    assert listed.status_code == 200
+    assert len(listed.json()) == 1
+    assert listed.json()[0]["id"] == project_id
+
+    # 1ª operação cara CAD funciona (200) e registra evento de uso sem conteúdo pessoal
+    cad1 = client.post(f"/api/v1/projects/{project_id}/cad/unifilar/preview", json={})
+    assert cad1.status_code == 200, cad1.text
+
+    # 2ª operação cara CAD é bloqueada (429), mas leitura do projeto e das cotas continua 200
+    cad2 = client.post(f"/api/v1/projects/{project_id}/cad/unifilar/preview", json={})
+    assert cad2.status_code == 429
+    assert client.get(f"/api/v1/projects/{project_id}").status_code == 200
+
+    quotas_res = client.get("/api/v1/security/quotas")
+    assert quotas_res.status_code == 200
+    qdata = quotas_res.json()
+    assert qdata["projects"] == {"used": 1, "limit": 1}
+    assert qdata["operations_24h"]["cad"] == {"used": 1, "limit": 1}
+
+    with SessionLocal() as db:
+        events = db.scalars(select(TenantUsageEvent)).all()
+        assert any(e.operation == "cad" and e.status == "ok" for e in events)
+        assert any(e.operation == "cad" and e.status == "quota_exceeded" for e in events)
+        assert any(e.operation == "project_create" and e.status == "quota_exceeded" for e in events)
+
+
+def test_p11_resource_guard_limits_concurrency_cleanly(monkeypatch):
+    monkeypatch.setattr(settings, "guard_max_concurrency_libreoffice", 1)
+    monkeypatch.setattr(settings, "guard_acquire_timeout_seconds", 0.05)
+
+    with guarded_operation("libreoffice"):
+        with pytest.raises(HTTPException) as exc:
+            with guarded_operation("libreoffice", timeout=0.05):
+                pass
+        assert exc.value.status_code == 503
+        assert exc.value.headers.get("Retry-After") == "5"

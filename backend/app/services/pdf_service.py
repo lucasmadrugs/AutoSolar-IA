@@ -2002,8 +2002,10 @@ def generate_commercial_proposal_pdf(
 ) -> bytes:
     """Gera o PDF A4 determinístico da Proposta Comercial (Simples 2p ou Detalhada 5p) via WeasyPrint + SVG."""
     rendered_html = _render_proposal_html(project=project, profile=profile, analysis=analysis)
+    from app.core.pdf_security import safe_weasyprint_url_fetcher
+
     fc = FontConfiguration()
-    pdf_bytes = HTML(string=rendered_html).write_pdf(font_config=fc)
+    pdf_bytes = HTML(string=rendered_html, url_fetcher=safe_weasyprint_url_fetcher).write_pdf(font_config=fc)
     del rendered_html
     gc.collect()
     assert pdf_bytes is not None

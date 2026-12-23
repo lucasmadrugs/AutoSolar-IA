@@ -256,10 +256,16 @@ def generate(project, profile, dossier, font_config=None):
     backend = SVGBackend()
     config = Configuration(background_policy=BackgroundPolicy.CUSTOM, custom_bg_color="#FFFFFF")
     Frontend(RenderContext(doc), backend, config=config).draw_layout(doc.modelspace())
-    svg = backend.get_string(Page(841, 594, Units.mm), settings=Settings(fit_page=False, scale=1))
+    from app.core.pdf_security import safe_weasyprint_url_fetcher
+    from app.core.svg_sanitizer import sanitize_svg_markup
+
+    svg = sanitize_svg_markup(backend.get_string(Page(841, 594, Units.mm), settings=Settings(fit_page=False, scale=1)))
     data = base64.b64encode(svg.encode()).decode()
     html = "<style>@page{size:841mm 594mm;margin:0}body{margin:0}img{width:841mm;height:594mm;display:block}</style>"
-    pdf = HTML(string=html + f'<img src="data:image/svg+xml;base64,{data}">').write_pdf(
+    pdf = HTML(
+        string=html + f'<img src="data:image/svg+xml;base64,{data}">',
+        url_fetcher=safe_weasyprint_url_fetcher,
+    ).write_pdf(
         font_config=font_config
     )
     return stream.getvalue().encode(), pdf

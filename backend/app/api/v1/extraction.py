@@ -32,11 +32,19 @@ async def extract_invoice_endpoint(
     (tenants/{integrador_id}/projetos/rascunho/invoice/...), realiza extração local por OCR/PDF
     e retorna os dados estruturados + dimensionamento rápido imediato.
     """
+    import time
+    from app.services.quota_service import enforce_operation_quota, enforce_storage_quota, record_usage_event
+
+    enforce_storage_quota(db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano)
+    enforce_operation_quota(
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="ocr"
+    )
     record_audit_log(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id,
         acao="CLIENT_DATA_DECLARATION", entidade="rascunho",
         detalhes={"declaracao": x_declaracao},
     )
+    started = time.monotonic()
     saved = await save_uploaded_file(
         file,
         category="invoice",
@@ -51,6 +59,14 @@ async def extract_invoice_endpoint(
         local_only=True,  # O piloto não delega a ativação de serviços pagos ao cliente.
         filename=str(saved["original_filename"]),
         content_type=str(saved["content_type"]),
+    )
+    record_usage_event(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        operation="ocr",
+        bytes_processed=int(saved["file_size"] or 0),
+        duration_ms=int((time.monotonic() - started) * 1000),
     )
 
     sizing = quick_site_preview(
@@ -96,6 +112,9 @@ async def upload_complementary_attachment(
     x_declaracao: Literal["dados-cliente-v1"] = Header(...),
 ) -> UploadedFileRef:
     """Faz upload privado de documentos complementares sob o prefixo do integrador autenticado."""
+    from app.services.quota_service import enforce_storage_quota, record_usage_event
+
+    enforce_storage_quota(db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano)
     record_audit_log(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id,
         acao="CLIENT_DATA_DECLARATION", entidade="rascunho",
@@ -106,6 +125,13 @@ async def upload_complementary_attachment(
         category="complementary",
         integrador_id=ctx.integrador_id,
         projeto_id="rascunho",
+    )
+    record_usage_event(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        operation="upload",
+        bytes_processed=int(saved["file_size"] or 0),
     )
     return UploadedFileRef(
         category="complementary",

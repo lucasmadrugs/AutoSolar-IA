@@ -11,6 +11,12 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.auth import CurrentIntegradorContext
+from app.core.permissions import (
+    PERM_GLOBAL_NORMA_CREATE,
+    PERM_GLOBAL_NORMA_DELETE,
+    PERM_GLOBAL_NORMA_EDIT,
+    PERM_GLOBAL_RULE_MANAGE,
+)
 from app.models.normas import (
     Concessionaria,
     NormaConcessionariaDocumento,
@@ -172,7 +178,16 @@ def _serialize_documento(
 ) -> NormaDocumentoResponse:
     conc = conc_map.get(doc.concessionaria_id or "")
     is_global = doc.tenant_id is None
-    can_manage = (ctx.role == "admin") if is_global else (doc.tenant_id == ctx.integrador_id)
+    can_edit = (
+        ctx.has_platform_permission(PERM_GLOBAL_NORMA_EDIT)
+        if is_global
+        else (doc.tenant_id == ctx.integrador_id)
+    )
+    can_delete = (
+        ctx.has_platform_permission(PERM_GLOBAL_NORMA_DELETE)
+        if is_global
+        else (doc.tenant_id == ctx.integrador_id)
+    )
     has_file = bool(doc.storage_key)
 
     return NormaDocumentoResponse(
@@ -200,8 +215,8 @@ def _serialize_documento(
         status_label=NORMA_STATUS_LABELS.get(doc.status_verificacao, doc.status_verificacao),
         ultima_verificacao_em=doc.ultima_verificacao_em,
         observacao_verificacao=doc.observacao_verificacao or "",
-        pode_editar=can_manage,
-        pode_excluir=can_manage,
+        pode_editar=can_edit,
+        pode_excluir=can_delete,
         created_at=doc.created_at,
         updated_at=doc.updated_at,
     )
@@ -674,10 +689,10 @@ async def create_norma_documento(
     clean_scope = (escopo or "privado").strip().lower()
     if clean_scope not in {"global", "privado"}:
         raise HTTPException(status_code=400, detail="Escopo inválido. Use 'global' ou 'privado'.")
-    if clean_scope == "global" and ctx.role != "admin":
+    if clean_scope == "global" and not ctx.has_platform_permission(PERM_GLOBAL_NORMA_CREATE):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Somente administradores podem publicar documentos no acervo global do sistema.",
+            detail="Somente usuários com permissão de plataforma podem publicar documentos no acervo global.",
         )
     tenant_id: str | None = None if clean_scope == "global" else ctx.integrador_id
 
@@ -741,12 +756,13 @@ async def create_norma_documento(
         db,
         integrador_id=ctx.integrador_id,
         usuario_id=ctx.usuario_id,
-        acao="NORMA_DOCUMENTO_CRIADO",
+        acao="GLOBAL_NORMA_DOCUMENTO_CRIADO" if clean_scope == "global" else "NORMA_DOCUMENTO_CRIADO",
         entidade="normas_concessionaria_documentos",
         entidade_id=doc.id,
         ip=ctx.client_ip,
         detalhes={
             "escopo": clean_scope,
+            "platform_role": ctx.platform_role if clean_scope == "global" else None,
             "concessionaria_id": resolved_conc_id,
             "categoria": clean_cat,
             "has_file": upload_meta is not None,
@@ -761,6 +777,8 @@ def _get_manageable_doc_or_error(
     db: Session,
     ctx: CurrentIntegradorContext,
     doc_id: str,
+    *,
+    required_global_permission: str,
 ) -> NormaConcessionariaDocumento:
     doc = db.execute(
         select(NormaConcessionariaDocumento).where(NormaConcessionariaDocumento.id == doc_id)
@@ -769,10 +787,10 @@ def _get_manageable_doc_or_error(
         raise HTTPException(status_code=404, detail="Documento normativo não encontrado.")
 
     if doc.tenant_id is None:
-        if ctx.role != "admin":
+        if not ctx.has_platform_permission(required_global_permission):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Somente administradores podem editar ou excluir documentos globais do sistema.",
+                detail="Permissão de plataforma insuficiente para alterar ou excluir documentos globais do sistema.",
             )
     elif doc.tenant_id != ctx.integrador_id:
         record_audit_log(
@@ -811,7 +829,12 @@ async def update_norma_documento(
     remover_arquivo: bool = False,
     arquivo: UploadFile | None = None,
 ) -> NormaDocumentoResponse:
-    doc = _get_manageable_doc_or_error(db, ctx, doc_id)
+    doc = _get_manageable_doc_or_error(
+        db,
+        ctx,
+        doc_id,
+        required_global_permission=PERM_GLOBAL_NORMA_EDIT,
+    )
 
     if categoria is not None:
         doc.categoria = _validate_categoria(categoria)
@@ -885,15 +908,21 @@ async def update_norma_documento(
     db.commit()
     db.refresh(doc)
 
+    is_global = doc.tenant_id is None
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,
         usuario_id=ctx.usuario_id,
-        acao="NORMA_DOCUMENTO_ATUALIZADO",
+        acao="GLOBAL_NORMA_DOCUMENTO_ATUALIZADO" if is_global else "NORMA_DOCUMENTO_ATUALIZADO",
         entidade="normas_concessionaria_documentos",
         entidade_id=doc.id,
         ip=ctx.client_ip,
-        detalhes={"new_upload": new_upload_performed, "status": doc.status_verificacao},
+        detalhes={
+            "escopo": "global" if is_global else "privado",
+            "platform_role": ctx.platform_role if is_global else None,
+            "new_upload": new_upload_performed,
+            "status": doc.status_verificacao,
+        },
     )
 
     conc_map: dict[str, Concessionaria] = {}
@@ -911,9 +940,15 @@ def delete_norma_documento(
     ctx: CurrentIntegradorContext,
     doc_id: str,
 ) -> dict[str, Any]:
-    doc = _get_manageable_doc_or_error(db, ctx, doc_id)
+    doc = _get_manageable_doc_or_error(
+        db,
+        ctx,
+        doc_id,
+        required_global_permission=PERM_GLOBAL_NORMA_DELETE,
+    )
+    is_global = doc.tenant_id is None
     storage_key = doc.storage_key
-    titulo = doc.titulo
+    concessionaria_id = doc.concessionaria_id
     db.delete(doc)
     db.commit()
 
@@ -930,11 +965,15 @@ def delete_norma_documento(
         db,
         integrador_id=ctx.integrador_id,
         usuario_id=ctx.usuario_id,
-        acao="NORMA_DOCUMENTO_EXCLUIDO",
+        acao="GLOBAL_NORMA_DOCUMENTO_EXCLUIDO" if is_global else "NORMA_DOCUMENTO_EXCLUIDO",
         entidade="normas_concessionaria_documentos",
         entidade_id=doc_id,
         ip=ctx.client_ip,
-        detalhes={"titulo": titulo},
+        detalhes={
+            "escopo": "global" if is_global else "privado",
+            "platform_role": ctx.platform_role if is_global else None,
+            "concessionaria_id": concessionaria_id,
+        },
     )
     return {"deleted": True, "id": doc_id}
 
@@ -949,10 +988,10 @@ def upsert_concessionaria_regras(
     if conc is None:
         raise HTTPException(status_code=404, detail="Concessionária não encontrada.")
 
-    if payload.escopo == "global" and ctx.role != "admin":
+    if payload.escopo == "global" and not ctx.has_platform_permission(PERM_GLOBAL_RULE_MANAGE):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Somente administradores podem atualizar o checklist global da concessionária.",
+            detail="Permissão de plataforma insuficiente para atualizar o checklist global da concessionária.",
         )
 
     target_tenant_id: str | None = None if payload.escopo == "global" else ctx.integrador_id
@@ -985,11 +1024,15 @@ def upsert_concessionaria_regras(
         db,
         integrador_id=ctx.integrador_id,
         usuario_id=ctx.usuario_id,
-        acao="NORMA_REGRAS_ATUALIZADAS",
+        acao="GLOBAL_NORMA_REGRAS_ATUALIZADAS" if payload.escopo == "global" else "NORMA_REGRAS_ATUALIZADAS",
         entidade="normas_concessionaria_regras",
         entidade_id=conc.id,
         ip=ctx.client_ip,
-        detalhes={"escopo": payload.escopo, "concessionaria": conc.utility_key},
+        detalhes={
+            "escopo": payload.escopo,
+            "platform_role": ctx.platform_role if payload.escopo == "global" else None,
+            "concessionaria": conc.utility_key,
+        },
     )
 
     resp = list_concessionarias_with_normas(db, ctx, concessionaria_id=conc.id)

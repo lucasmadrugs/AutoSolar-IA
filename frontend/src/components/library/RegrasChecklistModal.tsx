@@ -57,7 +57,9 @@ function RegrasChecklistModalInner({
   onSaved: (updated: ConcessionariaNormasSummary) => Promise<void> | void;
 }) {
   const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
+  const canManageGlobalRules = Boolean(
+    user?.platform_permissions?.includes("global_rule:manage"),
+  );
   const r = concessionaria.regras_projeto;
 
   const [escopo, setEscopo] = useState<NormaEscopo>("privado");
@@ -98,7 +100,7 @@ function RegrasChecklistModalInner({
         .filter(Boolean);
 
       const updated = await updateConcessionariaRegras(concessionaria.id, {
-        escopo: isAdmin ? escopo : "privado",
+        escopo: canManageGlobalRules ? escopo : "privado",
         formatos_aceitos: formatos.length > 0 ? formatos : ["PDF"],
         assinatura_aceita: assinaturaAceita.trim(),
         exige_modelo_memorial_proprio: exigeMemorialProprio,
@@ -155,37 +157,36 @@ function RegrasChecklistModalInner({
         )}
 
           {/* Escopo */}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => setEscopo("privado")}
-              className={cn(
-                "flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-bold cursor-pointer",
-                escopo === "privado"
-                  ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
-                  : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)]",
-              )}
-            >
-              <Lock className={cn("h-3.5 w-3.5", escopo === "privado" ? "text-[var(--amber-500)]" : "text-[var(--ink-muted)]")} />
-              Salvar no Meu Escritório (Privado)
-            </button>
-            <button
-              type="button"
-              disabled={!isAdmin}
-              onClick={() => isAdmin && setEscopo("global")}
-              className={cn(
-                "flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-bold",
-                !isAdmin && "opacity-50 cursor-not-allowed",
-                isAdmin && "cursor-pointer",
-                escopo === "global"
-                  ? "border-[var(--amber-500)] bg-[var(--amber-bg)] text-[var(--ink)]"
-                  : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)]",
-              )}
-            >
-              <Globe className={cn("h-3.5 w-3.5", escopo === "global" ? "text-[var(--amber-700)]" : "text-[var(--ink-muted)]")} />
-              Atualizar Padrão Global (Admin)
-            </button>
-          </div>
+          {canManageGlobalRules && (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setEscopo("privado")}
+                className={cn(
+                  "flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-bold cursor-pointer",
+                  escopo === "privado"
+                    ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
+                    : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)]",
+                )}
+              >
+                <Lock className={cn("h-3.5 w-3.5", escopo === "privado" ? "text-[var(--amber-500)]" : "text-[var(--ink-muted)]")} />
+                Salvar no Meu Escritório (Privado)
+              </button>
+              <button
+                type="button"
+                onClick={() => setEscopo("global")}
+                className={cn(
+                  "flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-bold cursor-pointer",
+                  escopo === "global"
+                    ? "border-[var(--amber-500)] bg-[var(--amber-bg)] text-[var(--ink)]"
+                    : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)]",
+                )}
+              >
+                <Globe className={cn("h-3.5 w-3.5", escopo === "global" ? "text-[var(--amber-700)]" : "text-[var(--ink-muted)]")} />
+                Atualizar Padrão Global (Plataforma)
+              </button>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div className="space-y-1.5">

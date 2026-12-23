@@ -117,22 +117,26 @@ def render(data, pages=PRINTED, cells=None):
             tmp,
             str(src),
         ]
+        from app.core.config import settings
+        from app.core.resource_guards import guarded_operation
+
         try:
-            subprocess.run(
-                cmd,
-                check=True,
-                timeout=75,
-                cwd=root,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                env={
-                    "PATH": os.environ["PATH"],
-                    "HOME": tmp,
-                    "TMPDIR": tmp,
-                    "LANG": "C.UTF-8",
-                    "SAL_USE_VCLPLUGIN": "svp",
-                },
-            )
+            with guarded_operation("libreoffice"):
+                subprocess.run(
+                    cmd,
+                    check=True,
+                    timeout=max(15, int(settings.guard_libreoffice_timeout_seconds)),
+                    cwd=root,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    env={
+                        "PATH": os.environ["PATH"],
+                        "HOME": tmp,
+                        "TMPDIR": tmp,
+                        "LANG": "C.UTF-8",
+                        "SAL_USE_VCLPLUGIN": "svp",
+                    },
+                )
             result = src.with_suffix(".pdf").read_bytes()
             pdf = PdfReader(io.BytesIO(result))
             if len(pdf.pages) != len(pages) + int(10 in pages):

@@ -1236,7 +1236,9 @@ def generate_art_mirror_pdf(
     font_config: Any = None,
 ) -> bytes:
     """Gera o PDF A4 oficial de Espelho / Rascunho de ART/TRT pronto para assinatura."""
+    from app.core.pdf_security import safe_weasyprint_url_fetcher
+
     rendered_html = _render_art_mirror_html(draft=draft, profile=profile)
-    pdf_bytes = HTML(string=rendered_html).write_pdf(font_config=font_config)
+    pdf_bytes = HTML(string=rendered_html, url_fetcher=safe_weasyprint_url_fetcher).write_pdf(font_config=font_config)
     assert pdf_bytes is not None
     return pdf_bytes
