@@ -78,3 +78,16 @@ def test_p13_ci_workflow_covers_tests_frontend_dep_scan_and_secret_scan():
     assert "pip-audit" in raw_ci
     assert "npm --prefix frontend audit" in raw_ci
     assert "gitleaks" in raw_ci
+
+
+def test_ci_runs_image_and_preserves_runtime_secrets():
+    ci = (REPO_ROOT / ".github/workflows/ci.yml").read_text()
+    assert "docker build -t" in ci and "smoke_container.sh" in ci
+    assert "sha256sum --check" in ci and "requirements-dev.txt" in ci
+    assert "AUTOSOLAR_TEST_POSTGRES_URL" in ci
+    assert "--ignore-vuln" not in ci
+    assert all(re.search(r"@[a-f0-9]{40}", line) for line in ci.splitlines() if "uses: actions/" in line)
+    service = yaml.safe_load((REPO_ROOT / "render.yaml").read_text())["services"][0]
+    env = {var["key"]: var for var in service["envVars"]}
+    for key in ("DATABASE_URL", "JWT_SECRET_KEY", "LGPD_ENCRYPTION_KEY", "CORS_ORIGINS", "TRUSTED_PROXIES"):
+        assert env[key] == {"key": key, "sync": False}

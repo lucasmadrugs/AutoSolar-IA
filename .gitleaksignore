@@ -1,0 +1,17 @@
+# Exceções pontuais revisadas (fixtures, chave efêmera histórica de CI e identificadores de carimbo)
+b7a667f826aa28435fd27c3ecdbd0d043f320fd5:backend/tests/test_p03_upload_xss_security.py:generic-api-key:372
+1a4bf9bff53f85707502d0bb30cd3d58d074c45e:backend/tests/test_p12_sessions_and_tokens.py:generic-api-key:232
+2ec980f2908df904433e3cb54a664d8de2aec45d:.github/workflows/ci.yml:generic-api-key:61
+de396ffaee0c38645443647bf318b245cfbad9b8:backend/tests/test_p11_sync_and_quotas.py:generic-api-key:37
+98dfc8a36a7fd71846a56da1903c37b922cc816a:backend/tests/test_p12_sessions_and_tokens.py:generic-api-key:137
+98dfc8a36a7fd71846a56da1903c37b922cc816a:backend/tests/test_p12_sessions_and_tokens.py:generic-api-key:157
+98dfc8a36a7fd71846a56da1903c37b922cc816a:backend/tests/test_p12_sessions_and_tokens.py:generic-api-key:165
+98dfc8a36a7fd71846a56da1903c37b922cc816a:backend/tests/test_p12_sessions_and_tokens.py:generic-api-key:166
+de693bfb72335e6f555035ef6a21dffe4f4c2157:backend/tests/test_location.py:generic-api-key:52
+715df5586af18123d1a81cc245c2ddd70796eb32:backend/tests/test_energisa_v9.py:generic-api-key:77
+21941f49c2abba404e8395f4f53d6b4bf559a562:backend/tests/test_bom.py:generic-api-key:28
+a03daa167b00733fbdeec57cb6507b50bdbd3646:backend/tests/test_normas_arquivos.py:generic-api-key:18
+f5584f3f3c0c3f526072d404b06a73275f58fe77:backend/tests/test_postgres_rls.py:generic-api-key:33
+9968ae9339510919e2f8ab5c67739e42a2c19772:docs/auditoria_unifilar/padroes/energisa_ndu013.json:generic-api-key:238
+9968ae9339510919e2f8ab5c67739e42a2c19772:docs/auditoria_unifilar/padroes/cpfl_ged15303.json:generic-api-key:218
+9968ae9339510919e2f8ab5c67739e42a2c19772:docs/auditoria_unifilar/padroes/neoenergia_disnor031.json:generic-api-key:183
