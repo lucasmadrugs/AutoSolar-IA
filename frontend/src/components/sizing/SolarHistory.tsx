@@ -61,7 +61,7 @@ function DataSources({
   return (
     <section
       aria-labelledby="solar-sources"
-      className="rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 text-xs leading-5 sm:px-4"
+      className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-xs leading-5 sm:px-4"
     >
       <h3
         id="solar-sources"
@@ -280,7 +280,7 @@ export function SolarHistory({
   const low = values.indexOf(Math.min(...values));
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--border)] bg-white px-4 py-3 shadow-xs">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-xs">
         <span className="rounded-xl bg-[var(--warning-bg)] p-2 text-[var(--amber-700)]">
           <Sun size={20} />
         </span>
@@ -314,9 +314,9 @@ export function SolarHistory({
         onCancel={(e) => {
           if (saving) e.preventDefault();
         }}
-        className="surface-glass-dialog fixed inset-0 m-auto max-h-[92dvh] w-[min(970px,95vw)] overflow-y-auto p-0 text-[var(--ink)]"
+        className="t-dialog surface-glass-dialog max-h-[92dvh] w-[min(970px,95vw)] max-w-none overflow-y-auto p-0 text-[var(--ink)]"
       >
-        <header className="flex items-center gap-3 bg-[var(--navy-950)] px-5 py-4 text-white">
+        <header className="flex items-center gap-3 bg-[var(--navy-950)] px-5 py-4 text-[var(--surface)]">
           <Sun className="shrink-0 text-[var(--amber-400)]" />
           <div className="flex-1">
             <h2 id="solar-title" className="font-bold">
@@ -337,10 +337,10 @@ export function SolarHistory({
             type="button"
             disabled={saving}
             aria-label="Fechar histórico"
-            className="rounded-full bg-white/10 p-2"
+            className="app-focus-dark flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-[var(--surface)]/10 text-[var(--surface)]/85 transition-colors hover:bg-[var(--surface)]/20 hover:text-[var(--surface)]"
             onClick={() => modal.current?.close()}
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         </header>
         {busy && !data && (
@@ -367,7 +367,7 @@ export function SolarHistory({
                 <strong className="text-sm">
                   Irradiação diária · kWh/m²/dia
                 </strong>
-                <div className="flex rounded-lg border border-[var(--border)] bg-white p-1 text-xs font-semibold">
+                <div className="flex rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 text-xs font-semibold">
                   {["Horizontal", "Inclinado · " + num(data.tilt, 0) + "°"].map(
                     (label, i) => (
                       <button
@@ -375,7 +375,7 @@ export function SolarHistory({
                         type="button"
                         onClick={() => setInclined(Boolean(i))}
                         aria-pressed={inclined === Boolean(i)}
-                        className="rounded-md px-3 py-2 text-[var(--ink-muted)] aria-pressed:bg-[var(--navy-950)] aria-pressed:text-white"
+                        className="rounded-md px-3 py-2 text-[var(--ink-muted)] aria-pressed:bg-[var(--navy-950)] aria-pressed:text-[var(--surface)]"
                       >
                         {label}
                       </button>
@@ -415,7 +415,7 @@ export function SolarHistory({
                         onClick={() => setSource(key)}
                         aria-pressed={source === key}
                         className={
-                          "rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 text-left aria-pressed:border-[var(--amber-500)] aria-pressed:ring-1 aria-pressed:ring-[var(--amber-500)] " +
+                          "rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-left aria-pressed:border-[var(--amber-500)] aria-pressed:ring-1 aria-pressed:ring-[var(--amber-500)] " +
                           (data.nasa ? "" : "col-span-2 sm:col-span-1")
                         }
                       >
@@ -444,7 +444,7 @@ export function SolarHistory({
                 {[peak, low].map((idx, i) => (
                   <div
                     key={i}
-                    className="rounded-xl border border-[var(--border)] bg-white p-3"
+                    className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3"
                   >
                     <span className="text-xs font-bold text-[var(--ink-muted)]">
                       {i ? "Menor irradiação" : "Maior irradiação"}
@@ -470,7 +470,7 @@ export function SolarHistory({
                 onRetry={() => loadHistory(true)}
               />
               {data.nasa?.temperatures && (
-                <div className="flex flex-wrap justify-between gap-2 rounded-xl border border-[var(--border)] bg-white px-4 py-2 text-xs text-[var(--ink-muted)]">
+                <div className="flex flex-wrap justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs text-[var(--ink-muted)]">
                   <strong>Temperatura média mensal · NASA POWER</strong>
                   <span>
                     Mais quente ·{" "}
@@ -497,7 +497,7 @@ export function SolarHistory({
                 </div>
               )}
               <div className="grid items-start gap-3 md:grid-cols-[1.3fr_1fr]">
-                <section className="min-w-0 rounded-xl border border-[var(--border)] bg-white p-3 sm:p-4">
+                <section className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
                   <h3 className="mb-3 text-sm font-bold">
                     Irradiação ao longo do ano
                   </h3>
@@ -522,7 +522,7 @@ export function SolarHistory({
                       : "Os valores mostram a média diária de cada mês no plano horizontal. A média anual considera a duração de cada mês."}
                   </p>
                 </section>
-                <section className="rounded-xl border border-[var(--border)] bg-white p-3">
+                <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
                   <table className="w-full text-right text-xs tabular-nums">
                     <caption className="pb-3 text-left text-sm font-bold">
                       Índices mensais
@@ -582,7 +582,7 @@ export function SolarHistory({
                 </section>
               </div>
             </div>
-            <footer className="sticky bottom-0 flex items-center justify-between gap-2 border-t border-[var(--border)] bg-white px-3 py-2.5 sm:px-5">
+            <footer className="sticky bottom-0 flex items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 sm:px-5">
               <p className="text-xs text-[var(--ink-muted)]">
                 <span className="block sm:inline">
                   Fonte selecionada<span className="hidden sm:inline"> · </span>
@@ -598,7 +598,7 @@ export function SolarHistory({
                 type="button"
                 onClick={apply}
                 disabled={saving || busy}
-                className="shrink-0 rounded-lg bg-[var(--navy-950)] px-3 py-2 text-sm font-semibold text-white sm:px-4"
+                className="shrink-0 rounded-lg bg-[var(--navy-950)] px-3 py-2 text-sm font-semibold text-[var(--surface)] sm:px-4"
               >
                 {saving
                   ? "Aplicando…"

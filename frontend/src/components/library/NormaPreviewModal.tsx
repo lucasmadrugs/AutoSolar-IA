@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { fetchNormaArquivo } from "@/lib/api";
 import { NormaDownloadButton } from "./NormaDownloadButton";
 import { formatFileSize } from "@/lib/formatters";
@@ -55,7 +56,7 @@ function NormaPreview({ doc, pdf }: { doc: NormaDocumento; pdf: boolean }) {
 
   if (error) {
     return (
-      <div role="alert" className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+      <div role="alert" className="space-y-2 rounded-[var(--radius-sheet)] border border-[var(--warning-border)] bg-[var(--warning-bg)] p-4 text-sm text-[var(--warning-text)]">
         <p className="font-semibold">Não foi possível abrir o anexo</p>
         <p>{error}</p>
         <Button type="button" variant="outline" size="sm" onClick={() => {
@@ -67,85 +68,94 @@ function NormaPreview({ doc, pdf }: { doc: NormaDocumento; pdf: boolean }) {
       </div>
     );
   }
-  if (!url) return <p role="status" className="p-4 text-sm">Carregando arquivo…</p>;
+  if (!url) return <p role="status" className="p-4 text-sm text-[var(--ink-muted)]">Carregando arquivo…</p>;
   return (
-    <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
+    <div className="overflow-hidden rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface-subtle)]">
       {pdf ? (
-        <iframe title={doc.titulo} src={url} className="h-[520px] w-full bg-white" />
+        <iframe title={doc.titulo} src={url} className="h-[520px] w-full bg-[var(--surface)]" />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt={doc.titulo} className="mx-auto max-h-[540px] w-auto rounded-lg p-3" />
+        <img src={url} alt={doc.titulo} className="mx-auto max-h-[540px] w-auto rounded-[var(--radius-control)] p-3" />
       )}
     </div>
   );
 }
 
 export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewModalProps) {
-  if (!doc) return null;
-
-  const catMeta = NORMA_CATEGORIA_MAP[doc.categoria];
-  const stMeta = NORMA_STATUS_META[doc.status_verificacao];
-  const isUploadedPdf =
-    doc.has_uploaded_file &&
-    (doc.formato.toUpperCase() === "PDF" ||
-      (doc.original_filename || "").toLowerCase().endsWith(".pdf"));
-  const isUploadedImage =
-    doc.has_uploaded_file &&
-    (doc.formato.toUpperCase() === "PNG" ||
-      /\.(png|jpe?g|webp)$/i.test(doc.original_filename || ""));
+  const catMeta = doc ? NORMA_CATEGORIA_MAP[doc.categoria] : undefined;
+  const stMeta = doc ? NORMA_STATUS_META[doc.status_verificacao] : undefined;
+  const isUploadedPdf = Boolean(
+    doc &&
+      doc.has_uploaded_file &&
+      (doc.formato.toUpperCase() === "PDF" ||
+        (doc.original_filename || "").toLowerCase().endsWith(".pdf")),
+  );
+  const isUploadedImage = Boolean(
+    doc &&
+      doc.has_uploaded_file &&
+      (doc.formato.toUpperCase() === "PNG" ||
+        /\.(png|jpe?g|webp)$/i.test(doc.original_filename || "")),
+  );
 
   return (
-    <div
-      id="modal-norma-preview"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/65 p-4 backdrop-blur-[2px]"
-      onClick={onClose}
+    <Dialog
+      open={Boolean(doc)}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      labelledBy="norma-preview-modal-title"
+      className="w-[min(960px,95vw)] max-h-[92dvh] p-0"
     >
-      <div
-        className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] bg-[#11182B] px-5 py-4 text-white">
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span
-                className={cn(
-                  "inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
-                  catMeta?.badgeClass || "bg-slate-100 text-slate-700 border-slate-200",
-                )}
-              >
-                {catMeta?.shortBadge || doc.categoria_label}
-              </span>
-              <span className="rounded-md bg-white/15 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
-                {doc.formato}
-              </span>
-              {doc.codigo_norma && (
-                <span className="font-mono text-[11px] font-semibold text-[#F5A114]">
-                  {doc.codigo_norma}
+      {doc && stMeta && (
+        <div
+          id="modal-norma-preview"
+          className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--surface)]"
+        >
+          {/* Header */}
+          <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] bg-[var(--navy-950)] px-5 py-4 text-[var(--surface)]">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded-[var(--radius-stamp)] border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+                    catMeta?.badgeClass || "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)]",
+                  )}
+                >
+                  {catMeta?.shortBadge || doc.categoria_label}
                 </span>
-              )}
-              <span className="text-[11px] text-slate-300">
-                · {doc.concessionaria_sigla || "Base Nacional"}
-              </span>
+                <span className="rounded-[var(--radius-stamp)] bg-[var(--surface)]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--surface)]">
+                  {doc.formato}
+                </span>
+                {doc.codigo_norma && (
+                  <span className="font-mono text-[11px] font-semibold text-[var(--amber-500)]">
+                    {doc.codigo_norma}
+                  </span>
+                )}
+                <span className="text-[11px] text-[var(--surface)]/75">
+                  · {doc.concessionaria_sigla || "Base Nacional"}
+                </span>
+              </div>
+              <h2
+                id="norma-preview-modal-title"
+                className="font-sans text-base font-extrabold leading-snug sm:text-lg"
+              >
+                {doc.titulo}
+              </h2>
             </div>
-            <h2 className="font-display text-base sm:text-lg font-extrabold leading-snug">
-              {doc.titulo}
-            </h2>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar visualização"
+              className="app-focus-dark -mr-1.5 -mt-1 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-[var(--surface)]/10 text-[var(--surface)]/85 transition-colors hover:bg-[var(--surface)]/20 hover:text-[var(--surface)]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fechar visualização"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-slate-200 hover:bg-white/20 cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-xs">
+          {/* Body */}
+          <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3 text-xs">
             <div className="flex flex-wrap items-center gap-2.5">
               <span
                 className={cn(
@@ -156,18 +166,18 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
                 <span className={cn("h-1.5 w-1.5 rounded-full", stMeta.dotClass)} />
                 {stMeta.label}
               </span>
-              <span className="text-[#475569]">
+              <span className="text-[var(--ink-muted)]">
                 Revisão:{" "}
-                <strong className="text-[#11182B]">
+                <strong className="text-[var(--ink)]">
                   {doc.revisao || "Revisão não informada"}
                 </strong>
               </span>
               {doc.data_publicacao && (
-                <span className="text-[#475569]">
-                  Publicação: <strong className="text-[#11182B]">{doc.data_publicacao}</strong>
+                <span className="text-[var(--ink-muted)]">
+                  Publicação: <strong className="text-[var(--ink)]">{doc.data_publicacao}</strong>
                 </span>
               )}
-              <span className="text-[#64748B]">
+              <span className="text-[var(--ink-muted)]">
                 Verificado em {formatShortDateBR(doc.ultima_verificacao_em)}
               </span>
             </div>
@@ -194,29 +204,29 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
                   onAttachFile(doc);
                 }}
               >
-                <Upload className="h-3.5 w-3.5 text-[#D97706]" />
+                <Upload className="h-3.5 w-3.5 text-[var(--amber-700)]" />
                 Anexar / Atualizar PDF
               </Button>
             </div>
           </div>
 
           {doc.resumo_exigencias && (
-            <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                 Resumo Técnico &amp; Impacto no Projeto
               </p>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#1E293B]">
+              <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink)]">
                 {doc.resumo_exigencias}
               </p>
             </div>
           )}
 
           {doc.notas_praticas && (
-            <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-4">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-violet-800">
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--navy-800)]">
                 Notas Práticas do Escritório
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-violet-950">{doc.notas_praticas}</p>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--ink)]">{doc.notas_praticas}</p>
             </div>
           )}
 
@@ -226,15 +236,15 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
                 "flex items-start gap-2.5 rounded-xl border p-3.5 text-xs",
                 doc.status_verificacao === "pendente_upload_manual" ||
                   doc.status_verificacao === "revisao_antiga"
-                  ? "border-amber-200 bg-amber-50/70 text-amber-950"
-                  : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]",
+                  ? "border-[var(--amber-border)] bg-[var(--amber-bg)]/70 text-[var(--warning-text)]"
+                  : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-muted)]",
               )}
             >
               {doc.status_verificacao === "pendente_upload_manual" ||
               doc.status_verificacao === "revisao_antiga" ? (
-                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--amber-700)] mt-0.5" />
               ) : (
-                <Info className="h-4 w-4 shrink-0 text-[#64748B] mt-0.5" />
+                <Info className="h-4 w-4 shrink-0 text-[var(--ink-muted)] mt-0.5" />
               )}
               <div>
                 <p className="font-bold">Nota de Verificação</p>
@@ -246,28 +256,28 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
           {isUploadedPdf || isUploadedImage ? (
             <NormaPreview key={doc.id} doc={doc} pdf={isUploadedPdf} />
           ) : doc.has_uploaded_file ? (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-8 text-center">
-              <FileText className="h-10 w-10 text-[#11182B]" />
+            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-8 text-center">
+              <FileText className="h-10 w-10 text-[var(--ink)]" />
               <div>
-                <p className="text-sm font-bold text-[#11182B]">
+                <p className="text-sm font-bold text-[var(--ink)]">
                   {doc.original_filename || doc.titulo}
                 </p>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[var(--ink-muted)]">
                   Formato {doc.formato} · {formatFileSize(doc.file_size)}
                 </p>
               </div>
               <NormaDownloadButton doc={doc} variant="navy">Baixar Arquivo Original</NormaDownloadButton>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-8 text-center">
-              <FileText className="h-9 w-9 text-[#94A3B8]" />
+            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-subtle)] p-8 text-center">
+              <FileText className="h-9 w-9 text-[var(--ink-muted)]" />
               <div className="max-w-lg space-y-1">
-                <p className="text-sm font-bold text-[#11182B]">
+                <p className="text-sm font-bold text-[var(--ink)]">
                   {doc.url_oficial
                     ? "Documento hospedado no portal oficial da concessionária"
                     : "Nenhum PDF local anexado ainda"}
                 </p>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[var(--ink-muted)]">
                   {doc.url_oficial
                     ? "Use o botão abaixo para abrir a fonte oficial em nova aba ou anexe uma cópia em PDF no cofre do AutoSolar IA para consulta interna offline."
                     : "Baixe o arquivo atualizado no portal da distribuidora e clique em 'Anexar / Atualizar PDF' para deixá-lo pronto para toda a equipe."}
@@ -277,7 +287,7 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
                 {doc.url_oficial && (
                   <Button asChild variant="navy" size="sm">
                     <a href={doc.url_oficial} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="h-3.5 w-3.5 text-[#F5A114]" />
+                      <ExternalLink className="h-3.5 w-3.5 text-[var(--amber-500)]" />
                       Abrir Fonte Oficial
                     </a>
                   </Button>
@@ -291,7 +301,7 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
                     onAttachFile(doc);
                   }}
                 >
-                  <Upload className="h-3.5 w-3.5 text-[#D97706]" />
+                  <Upload className="h-3.5 w-3.5 text-[var(--amber-700)]" />
                   Anexar Cópia Local
                 </Button>
               </div>
@@ -299,6 +309,7 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
           )}
         </div>
       </div>
-    </div>
+      )}
+    </Dialog>
   );
 }

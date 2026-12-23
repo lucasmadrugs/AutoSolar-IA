@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -77,6 +77,248 @@ const POLICY_NAV_ITEM: NavItem = {
   match: (pathname) => pathname === "/politica-de-dados",
 };
 
+interface SidebarNavProps {
+  pathname: string;
+  onboardingLocked: boolean;
+  isMobileDrawer: boolean;
+  onNavigate: () => void;
+}
+
+function SidebarNav({
+  pathname,
+  onboardingLocked,
+  isMobileDrawer,
+  onNavigate,
+}: SidebarNavProps) {
+  const [pendingNav, setPendingNav] = useState<{
+    fromPathname: string;
+    href: string;
+  } | null>(null);
+
+  const navRef = useRef<HTMLElement>(null);
+  const pillRef = useRef<HTMLSpanElement>(null);
+  const wasVisibleRef = useRef(false);
+  const lastActiveHrefRef = useRef<string | null>(null);
+
+  const routeActiveHref =
+    NAV_ITEMS.find((item) => {
+      const locked = onboardingLocked && item.href !== "/perfil";
+      return !locked && item.match(pathname);
+    })?.href ?? (POLICY_NAV_ITEM.match(pathname) ? POLICY_NAV_ITEM.href : null);
+
+  const activeHref =
+    pendingNav && pendingNav.fromPathname === pathname ? pendingNav.href : routeActiveHref;
+
+  const movePill = useCallback((targetHref: string | null, animate: boolean) => {
+    const navEl = navRef.current;
+    const pillEl = pillRef.current;
+    if (!navEl || !pillEl) return;
+
+    const activeEl = targetHref
+      ? Array.from(navEl.querySelectorAll<HTMLAnchorElement>("a[data-nav-href]")).find(
+          (el) => el.dataset.navHref === targetHref,
+        ) ?? null
+      : null;
+    if (!activeEl) {
+      pillEl.style.opacity = "0";
+      wasVisibleRef.current = false;
+      lastActiveHrefRef.current = null;
+      return;
+    }
+
+    const navRect = navEl.getBoundingClientRect();
+    const tabRect = activeEl.getBoundingClientRect();
+    const top = tabRect.top - navRect.top;
+    const left = tabRect.left - navRect.left;
+    const width = tabRect.width;
+    const height = tabRect.height;
+
+    if (!animate) {
+      const prevTransition = pillEl.style.transition;
+      pillEl.style.transition = "none";
+      pillEl.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+      pillEl.style.width = `${width}px`;
+      pillEl.style.height = `${height}px`;
+      pillEl.style.opacity = "1";
+      void pillEl.offsetHeight;
+      pillEl.style.transition = prevTransition;
+    } else {
+      pillEl.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+      pillEl.style.width = `${width}px`;
+      pillEl.style.height = `${height}px`;
+      pillEl.style.opacity = "1";
+    }
+
+    navEl.dataset.sliding = "true";
+    wasVisibleRef.current = true;
+    lastActiveHrefRef.current = targetHref;
+  }, []);
+
+  useLayoutEffect(() => {
+    const shouldAnimate =
+      wasVisibleRef.current &&
+      lastActiveHrefRef.current !== null &&
+      lastActiveHrefRef.current !== activeHref;
+    movePill(activeHref, shouldAnimate);
+  }, [activeHref, onboardingLocked, movePill]);
+
+  useEffect(() => {
+    const navEl = navRef.current;
+    const handleResize = () => movePill(lastActiveHrefRef.current, false);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(handleResize) : null;
+    if (navEl && ro) ro.observe(navEl);
+    window.addEventListener("resize", handleResize);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [movePill]);
+
+  const handleLinkClick = (href: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+    const isModifiedClick = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0;
+    if (!isModifiedClick && href !== activeHref) {
+      setPendingNav({ fromPathname: pathname, href });
+    }
+    onNavigate();
+  };
+
+  return (
+    <nav
+      ref={navRef}
+      aria-label="Menu principal"
+      className="t-sidebar-nav flex flex-1 flex-col justify-between px-3 py-4"
+    >
+      <span ref={pillRef} className="t-sidebar-pill" aria-hidden="true" />
+
+      <div className="space-y-1">
+        {onboardingLocked && (
+          <div
+            id={isMobileDrawer ? "sidebar-onboarding-notice-mobile" : "sidebar-onboarding-notice"}
+            className="mb-3 rounded-[var(--radius-control)] border border-[var(--amber-500)]/40 bg-[var(--amber-500)]/12 px-3.5 py-3 text-xs leading-snug text-[var(--amber-bg)]"
+          >
+            <p className="font-semibold text-[var(--amber-400)]">Configuração inicial</p>
+            <p className="mt-1 text-[var(--surface)]/85">
+              Finalize o <strong>Meu Perfil Técnico</strong> para liberar o Dashboard e criar projetos.
+            </p>
+          </div>
+        )}
+
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeHref === item.href;
+          const routeActive = routeActiveHref === item.href;
+          const isWizard = item.href === "/projetos/novo";
+          const isProfileItem = item.href === "/perfil";
+          const locked = onboardingLocked && !isProfileItem;
+          const itemId = isMobileDrawer ? `${item.id}-mobile` : item.id;
+
+          if (locked) {
+            return (
+              <div
+                key={item.href}
+                id={itemId}
+                aria-disabled="true"
+                title="Conclua e salve seu Perfil Técnico primeiro para liberar esta aba"
+                className="flex min-h-11 items-center justify-between rounded-[var(--radius-control)] bg-[var(--surface)]/[0.03] px-3.5 py-2.5 text-sm font-medium text-[var(--surface)]/45 cursor-not-allowed select-none"
+              >
+                <span className="flex items-center gap-3">
+                  <Icon className="h-[18px] w-[18px] shrink-0 text-[var(--surface)]/40" aria-hidden={true} />
+                  <span>{item.label}</span>
+                </span>
+                <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--surface)]/40" aria-hidden={true} />
+              </div>
+            );
+          }
+
+          const badgeLabel = onboardingLocked && isProfileItem ? "1º Passo" : item.sublabel;
+
+          return (
+            <Link
+              key={item.href}
+              id={itemId}
+              href={item.href}
+              data-nav-href={item.href}
+              data-active={isActive ? "true" : "false"}
+              aria-current={routeActive ? "page" : undefined}
+              onClick={handleLinkClick(item.href)}
+              className={cn(
+                "t-sidebar-tab app-focus-dark flex min-h-11 items-center justify-between rounded-[var(--radius-control)] px-3.5 py-2.5 text-sm font-semibold",
+                isActive
+                  ? "text-[var(--ink)]"
+                  : isWizard
+                    ? "text-[var(--amber-bg)] hover:text-[var(--amber-400)]"
+                    : "text-[var(--surface)]/80 hover:text-[var(--surface)]",
+              )}
+            >
+              <span className="flex items-center gap-3">
+                <Icon
+                  aria-hidden={true}
+                  className={cn(
+                    "h-[18px] w-[18px] shrink-0",
+                    isActive
+                      ? "text-[var(--ink)]"
+                      : isWizard
+                        ? "text-[var(--amber-500)]"
+                        : "text-[var(--surface)]/60",
+                  )}
+                />
+                <span>{item.label}</span>
+              </span>
+              {badgeLabel && (
+                <span
+                  className={cn(
+                    "rounded-[var(--radius-stamp)] px-1.5 py-0.5 text-[11px] font-semibold",
+                    isActive
+                      ? "bg-[var(--navy-950)]/15 text-[var(--ink)]"
+                      : "bg-[var(--amber-500)]/20 text-[var(--amber-400)]",
+                  )}
+                >
+                  {badgeLabel}
+                </span>
+              )}
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* Política de Dados no final da coluna de opções */}
+      <div className="mt-4 border-t border-[var(--surface)]/10 pt-3">
+        {(() => {
+          const PolicyIcon = POLICY_NAV_ITEM.icon;
+          const isActive = activeHref === POLICY_NAV_ITEM.href;
+          const routeActive = routeActiveHref === POLICY_NAV_ITEM.href;
+          const policyId = isMobileDrawer ? `${POLICY_NAV_ITEM.id}-mobile` : POLICY_NAV_ITEM.id;
+          return (
+            <Link
+              id={policyId}
+              href={POLICY_NAV_ITEM.href}
+              data-nav-href={POLICY_NAV_ITEM.href}
+              data-active={isActive ? "true" : "false"}
+              aria-current={routeActive ? "page" : undefined}
+              onClick={handleLinkClick(POLICY_NAV_ITEM.href)}
+              className={cn(
+                "t-sidebar-tab app-focus-dark flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold",
+                isActive
+                  ? "text-[var(--ink)]"
+                  : "text-[var(--surface)]/70 hover:text-[var(--surface)]",
+              )}
+            >
+              <PolicyIcon
+                aria-hidden={true}
+                className={cn(
+                  "h-4 w-4 shrink-0",
+                  isActive ? "text-[var(--ink)]" : "text-[var(--success-border)]",
+                )}
+              />
+              <span>{POLICY_NAV_ITEM.label}</span>
+            </Link>
+          );
+        })()}
+      </div>
+    </nav>
+  );
+}
+
 export function AppSidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
@@ -110,7 +352,7 @@ export function AppSidebar() {
   const navContent = (isMobileDrawer: boolean) => (
     <div className="flex h-full flex-col overflow-y-auto bg-[var(--navy-950)] text-[var(--surface)]">
       {/* Marca Oficial AUTOSOLAR IA */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-5 py-5">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--surface)]/10 px-5 py-5">
         <Link
           href={onboardingLocked ? "/perfil?onboarding=1" : "/dashboard"}
           className="app-focus-dark flex min-h-11 items-center rounded-[var(--radius-stamp)] transition-opacity duration-[var(--duration-quick)] hover:opacity-90"
@@ -125,7 +367,7 @@ export function AppSidebar() {
             type="button"
             aria-label="Fechar menu"
             onClick={() => setMobileOpen(false)}
-            className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-white/75 transition-colors hover:bg-white/10 hover:text-[var(--surface)]"
+            className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-[var(--surface)]/75 transition-colors hover:bg-[var(--surface)]/10 hover:text-[var(--surface)]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -133,136 +375,23 @@ export function AppSidebar() {
       </div>
 
       {/* Navegação principal + Política de Dados no final da coluna */}
-      <nav aria-label="Menu principal" className="flex flex-1 flex-col justify-between px-3 py-4">
-        <div className="space-y-1">
-          {onboardingLocked && (
-            <div
-              id="sidebar-onboarding-notice"
-              className="mb-3 rounded-[var(--radius-control)] border border-[var(--amber-500)]/40 bg-[var(--amber-500)]/12 px-3.5 py-3 text-xs leading-snug text-[#fde68a]"
-            >
-              <p className="font-semibold text-[var(--amber-400)]">Configuração inicial</p>
-              <p className="mt-1 text-white/85">
-                Finalize o <strong>Meu Perfil Técnico</strong> para liberar o Dashboard e criar projetos.
-              </p>
-            </div>
-          )}
-
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = item.match(pathname);
-            const isWizard = item.href === "/projetos/novo";
-            const isProfileItem = item.href === "/perfil";
-            const locked = onboardingLocked && !isProfileItem;
-
-            if (locked) {
-              return (
-                <div
-                  key={item.href}
-                  id={item.id}
-                  aria-disabled="true"
-                  title="Conclua e salve seu Perfil Técnico primeiro para liberar esta aba"
-                  className="flex min-h-11 items-center justify-between rounded-[var(--radius-control)] bg-white/[0.03] px-3.5 py-2.5 text-sm font-medium text-white/45 cursor-not-allowed select-none"
-                >
-                  <span className="flex items-center gap-3">
-                    <Icon className="h-[18px] w-[18px] shrink-0 text-white/40" aria-hidden={true} />
-                    <span>{item.label}</span>
-                  </span>
-                  <Lock className="h-3.5 w-3.5 shrink-0 text-white/40" aria-hidden="true" />
-                </div>
-              );
-            }
-
-            const badgeLabel = onboardingLocked && isProfileItem ? "1º Passo" : item.sublabel;
-
-            return (
-              <Link
-                key={item.href}
-                id={item.id}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                onClick={() => setMobileOpen(false)}
-                className={cn(
-                  "app-focus-dark flex min-h-11 items-center justify-between rounded-[var(--radius-control)] px-3.5 py-2.5 text-sm font-semibold transition-[color,background-color] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)]",
-                  active
-                    ? "bg-[var(--amber-500)] text-[var(--ink)]"
-                    : isWizard
-                      ? "text-[#fde68a] hover:bg-[var(--navy-800)] hover:text-[var(--amber-400)]"
-                      : "text-white/80 hover:bg-[var(--navy-800)] hover:text-[var(--surface)]",
-                )}
-              >
-                <span className="flex items-center gap-3">
-                  <Icon
-                    aria-hidden={true}
-                    className={cn(
-                      "h-[18px] w-[18px] shrink-0",
-                      active
-                        ? "text-[var(--ink)]"
-                        : isWizard
-                          ? "text-[var(--amber-500)]"
-                          : "text-white/60",
-                    )}
-                  />
-                  <span>{item.label}</span>
-                </span>
-                {badgeLabel && (
-                  <span
-                    className={cn(
-                      "rounded-[var(--radius-stamp)] px-1.5 py-0.5 text-[11px] font-semibold",
-                      active
-                        ? "bg-[var(--navy-950)]/15 text-[var(--ink)]"
-                        : "bg-[var(--amber-500)]/20 text-[var(--amber-400)]",
-                    )}
-                  >
-                    {badgeLabel}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* Política de Dados no final da coluna de opções */}
-        <div className="mt-4 border-t border-white/10 pt-3">
-          {(() => {
-            const PolicyIcon = POLICY_NAV_ITEM.icon;
-            const active = POLICY_NAV_ITEM.match(pathname);
-            return (
-              <Link
-                id={POLICY_NAV_ITEM.id}
-                href={POLICY_NAV_ITEM.href}
-                aria-current={active ? "page" : undefined}
-                onClick={() => setMobileOpen(false)}
-                className={cn(
-                  "app-focus-dark flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold transition-[color,background-color] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)]",
-                  active
-                    ? "bg-[var(--amber-500)] text-[var(--ink)]"
-                    : "text-white/70 hover:bg-[var(--navy-800)] hover:text-[var(--surface)]",
-                )}
-              >
-                <PolicyIcon
-                  aria-hidden={true}
-                  className={cn(
-                    "h-4 w-4 shrink-0",
-                    active ? "text-[var(--ink)]" : "text-[#4cc3a0]",
-                  )}
-                />
-                <span>{POLICY_NAV_ITEM.label}</span>
-              </Link>
-            );
-          })()}
-        </div>
-      </nav>
+      <SidebarNav
+        pathname={pathname}
+        onboardingLocked={onboardingLocked}
+        isMobileDrawer={isMobileDrawer}
+        onNavigate={() => setMobileOpen(false)}
+      />
 
       {/* Rodapé com Conta Conectada + Sair */}
-      <div className="border-t border-white/10 p-4 pb-6">
+      <div className="border-t border-[var(--surface)]/10 p-4 pb-6">
         {user && (
-          <div className="space-y-2.5 rounded-[var(--radius-control)] border border-white/10 bg-[var(--navy-800)]/70 px-3.5 py-3">
+          <div className="space-y-2.5 rounded-[var(--radius-control)] border border-[var(--surface)]/10 bg-[var(--navy-800)]/70 px-3.5 py-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-white/70">
+              <span className="text-[11px] font-semibold text-[var(--surface)]/70">
                 Conta conectada
               </span>
               <span
-                className="inline-flex h-2 w-2 rounded-full bg-[#4cc3a0]"
+                className="inline-flex h-2 w-2 rounded-full bg-[var(--success-border)]"
                 aria-hidden="true"
               />
             </div>
@@ -274,7 +403,7 @@ export function AppSidebar() {
               >
                 {user.nome_empresa}
               </p>
-              <p className="truncate text-[11px] text-white/70" title={user.email}>
+              <p className="truncate text-[11px] text-[var(--surface)]/70" title={user.email}>
                 {user.email}
               </p>
             </div>
@@ -282,7 +411,7 @@ export function AppSidebar() {
               id="btn-logout"
               type="button"
               onClick={() => logout()}
-              className="app-focus-dark flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] border border-white/15 bg-white/5 px-3 text-xs font-semibold text-[var(--surface)] transition-colors duration-[var(--duration-quick)] hover:border-[#eab3b0]/60 hover:bg-[var(--danger)]/25 hover:text-[#fde8e7]"
+              className="app-focus-dark flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--surface)]/15 bg-[var(--surface)]/5 px-3 text-xs font-semibold text-[var(--surface)] transition-colors duration-[var(--duration-quick)] hover:border-[var(--danger-border)]/60 hover:bg-[var(--danger)]/25 hover:text-[var(--danger-bg)]"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
               Sair da Conta
@@ -296,7 +425,7 @@ export function AppSidebar() {
   return (
     <>
       {/* Top bar mobile (chrome em navy com contexto compacto do projeto) */}
-      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-white/10 bg-[var(--navy-950)] px-3 text-[var(--surface)] lg:hidden">
+      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-[var(--surface)]/10 bg-[var(--navy-950)] px-3 text-[var(--surface)] lg:hidden">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link
             href={onboardingLocked ? "/perfil?onboarding=1" : "/dashboard"}
@@ -306,7 +435,7 @@ export function AppSidebar() {
             <AutoSolarLogo variant="dark" className="h-[22px] w-auto" />
           </Link>
           {projectContext && (
-            <span className="truncate border-l border-white/15 pl-2.5 font-mono text-[11px] font-medium text-white/80">
+            <span className="truncate border-l border-[var(--surface)]/15 pl-2.5 font-mono text-[11px] font-medium text-[var(--surface)]/80">
               {projectContext.code}
             </span>
           )}
@@ -318,7 +447,7 @@ export function AppSidebar() {
           aria-expanded={mobileOpen}
           aria-controls="mobile-platform-nav"
           onClick={() => setMobileOpen(true)}
-          className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-white/85 transition-colors hover:bg-white/10 hover:text-[var(--surface)]"
+          className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-[var(--surface)]/85 transition-colors hover:bg-[var(--surface)]/10 hover:text-[var(--surface)]"
         >
           <Menu className="h-5 w-5" aria-hidden="true" />
         </button>

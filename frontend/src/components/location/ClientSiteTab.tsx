@@ -72,10 +72,10 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
   }
   return (
     <div id="cliente-uc" className="space-y-4 text-sm text-[var(--ink)]">
-      <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-white p-4 shadow-xs sm:p-6">
+      <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-lg font-bold">Cliente e unidade consumidora</h2>
+            <h2 className="font-sans text-lg font-bold">Cliente e unidade consumidora</h2>
             <p className="mt-1 text-xs text-[var(--ink-muted)]">
               {project.utility_company || "Distribuidora pendente"} ·{" "}
               {String(project.homologation_config?.consumer_class || "B1 — Residencial")} ·{" "}
@@ -195,9 +195,9 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
           </p>
         )}
       </div>
-      <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-white p-4 shadow-xs sm:p-6">
+      <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+          <h2 className="flex items-center gap-2 font-sans text-lg font-bold">
             <MapPinned size={19} className="text-[var(--amber-700)]" />
             Mapa da instalação
           </h2>

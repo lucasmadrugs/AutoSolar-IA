@@ -50,7 +50,7 @@ const icons = [
   BatteryCharging,
   Sliders,
 ];
-const input = "h-9 min-w-0 bg-white text-xs";
+const input = "h-9 min-w-0 bg-[var(--surface)] text-xs";
 const label =
   "flex min-w-0 flex-col justify-end gap-1.5 text-xs font-medium text-[var(--ink-muted)]";
 const grid = "grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-3";
@@ -81,7 +81,7 @@ export function BomNav({
                 inline: "center",
               });
             }}
-            className={`flex min-h-9 scroll-mt-16 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold leading-snug ${section === i + 1 ? "bg-[var(--navy-950)] text-white shadow-sm" : "text-[var(--ink-muted)] hover:bg-white"}`}
+            className={`flex min-h-9 scroll-mt-16 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold leading-snug ${section === i + 1 ? "bg-[var(--navy-950)] text-[var(--surface)] shadow-sm" : "text-[var(--ink-muted)] hover:bg-[var(--surface)]"}`}
           >
             <Icon
               className={`size-4 shrink-0 ${section === i + 1 ? "text-[var(--amber-600)]" : ""}`}
@@ -399,7 +399,7 @@ export function BomEditor(
               aria-pressed={full === !!i}
               type="button"
               onClick={() => setFull(!!i)}
-              className={`cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold ${full === !!i ? "bg-white text-[var(--ink)] shadow-sm" : "text-[var(--ink-muted)]"}`}
+              className={`cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold ${full === !!i ? "bg-[var(--surface)] text-[var(--ink)] shadow-sm" : "text-[var(--ink-muted)]"}`}
             >
               {mode}
             </button>

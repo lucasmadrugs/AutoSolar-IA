@@ -14,7 +14,7 @@ const measurements = [
 ] as const;
 
 const input =
-  "mt-1 block w-full rounded-md border border-[var(--line)] bg-white p-2 text-sm text-[var(--ink)] focus:border-[var(--ink)]";
+  "mt-1 block w-full rounded-md border border-[var(--line)] bg-[var(--surface)] p-2 text-sm text-[var(--ink)] focus:border-[var(--ink)]";
 
 export function EnergisaSurvey({
   value,
@@ -38,7 +38,7 @@ export function EnergisaSurvey({
     value?.longitude === longitude;
   const update = (patch: SiteSurvey) => onChange({ ...value, ...patch });
   return (
-    <section className="rounded-xl border border-[var(--border)] bg-white p-5 text-sm text-[var(--ink)] shadow-xs">
+    <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm text-[var(--ink)] shadow-xs">
       <h3 className="font-semibold text-[var(--ink)]">
         Planta e vista frontal em A1 ·{" "}
         {required ? "exigidas acima de 10 kW" : "levantamento opcional"}
@@ -71,7 +71,7 @@ export function EnergisaSurvey({
               </p>
               <button
                 type="button"
-                className="mt-2 rounded bg-[var(--navy-950)] px-3 py-2 text-white disabled:opacity-60"
+                className="mt-2 rounded bg-[var(--navy-950)] px-3 py-2 text-[var(--surface)] disabled:opacity-60"
                 disabled={!uc.trim() || linked}
                 onClick={() => update({ uc: uc.trim(), latitude, longitude })}
               >

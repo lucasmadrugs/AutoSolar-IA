@@ -1,6 +1,8 @@
 import Link from "next/link";
+
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
 import { landingConfig } from "@/components/landing/landingConfig";
+import { StatusAlert } from "@/components/ui/status-alert";
 
 export const metadata = {
   title: "Termos de Uso em revisão | AutoSolar IA",
@@ -63,35 +65,72 @@ const clauses = [
 
 export default function TermsPage() {
   return (
-    <main className="mx-auto max-w-3xl px-5 py-8 sm:px-8 sm:py-14">
-      <Link href="/" className="inline-flex min-h-11 items-center" aria-label="AutoSolar IA — página inicial">
-        <AutoSolarLogo variant="light" className="h-8 w-auto" />
-      </Link>
-      <article className="mt-8 text-slate-700">
-        <header className="mb-8">
-          <p className="font-mono text-sm uppercase tracking-wider">Minuta · Versão 0.1</p>
-          <h1 className="mt-3 font-display text-4xl font-bold tracking-tight text-slate-950">Termos de Uso</h1>
-          <p className="mt-6 border-l-4 border-amber-500 bg-white p-4 leading-7">
-            Documento em revisão, sem vigência contratual. A criação de conta não implica aceite desta minuta.
-          </p>
-        </header>
-        {clauses.map(({ title, text, note }, index) => (
-          <section key={title} className="border-t border-slate-200 py-6 print:break-inside-avoid">
-            <h2 className="flex gap-3 text-xl font-semibold text-slate-950">
-              <span className="font-mono text-base leading-7 text-slate-500">{String(index + 1).padStart(2, "0")}</span>
-              {title}
-            </h2>
-            <p className="mt-3 leading-7">{text}</p>
-            {note && <p className="mt-3 text-sm leading-6 text-amber-900">{note}</p>}
-            {title === "Privacidade e dados dos clientes" && (
-              <Link href={landingConfig.privacidade} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
-                Consultar a Política de Privacidade
-              </Link>
-            )}
-          </section>
-        ))}
-      </article>
-      <Link href="/" className="inline-flex min-h-11 items-center font-semibold underline print:hidden">Voltar ao início</Link>
+    <main className="min-h-screen bg-[var(--surface-subtle)] px-5 py-8 sm:px-8 sm:py-14">
+      <div className="surface-sheet mx-auto max-w-3xl p-6 sm:p-10">
+        <Link
+          href="/"
+          className="app-focus inline-flex min-h-11 items-center rounded-[var(--radius-stamp)] px-1"
+          aria-label="AutoSolar IA — página inicial"
+        >
+          <AutoSolarLogo variant="light" className="h-8 w-auto" />
+        </Link>
+
+        <article className="mt-8 text-[var(--ink)]">
+          <header className="mb-8 space-y-4">
+            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+              Minuta · Versão 0.1
+            </p>
+            <h1 className="font-sans text-3xl font-bold tracking-[-0.03em] text-[var(--ink)] sm:text-4xl">
+              Termos de Uso
+            </h1>
+            <StatusAlert
+              severity="warning"
+              severityLabel="Minuta"
+              title="Documento em revisão, sem vigência contratual"
+              description="A criação de conta não implica aceite desta minuta."
+            />
+          </header>
+
+          {clauses.map(({ title, text, note }, index) => (
+            <section
+              key={title}
+              className="border-t border-[var(--border)] py-6 print:break-inside-avoid"
+            >
+              <h2 className="flex items-baseline gap-3 font-sans text-lg font-semibold text-[var(--ink)] sm:text-xl">
+                <span className="font-mono text-sm font-medium tabular-nums text-[var(--ink-muted)]">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <span>{title}</span>
+              </h2>
+              <p className="mt-3 text-sm leading-7 text-[var(--ink-muted)] sm:text-[15px]">
+                {text}
+              </p>
+              {note && (
+                <p className="mt-3 rounded-[var(--radius-control)] border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3.5 py-2.5 text-sm leading-6 text-[var(--warning-text)]">
+                  {note}
+                </p>
+              )}
+              {title === "Privacidade e dados dos clientes" && (
+                <Link
+                  href={landingConfig.privacidade}
+                  className="app-focus mt-2 inline-flex min-h-11 items-center rounded-[var(--radius-stamp)] px-1 text-sm font-semibold text-[var(--ink)] underline decoration-[var(--amber-600)] decoration-2 underline-offset-4 hover:text-[var(--amber-700)]"
+                >
+                  Consultar a Política de Privacidade
+                </Link>
+              )}
+            </section>
+          ))}
+        </article>
+
+        <div className="mt-4 border-t border-[var(--border)] pt-4 print:hidden">
+          <Link
+            href="/"
+            className="app-focus inline-flex min-h-11 items-center rounded-[var(--radius-stamp)] px-1 text-sm font-semibold text-[var(--ink)] underline decoration-[var(--amber-600)] decoration-2 underline-offset-4 hover:text-[var(--amber-700)]"
+          >
+            Voltar ao início
+          </Link>
+        </div>
+      </div>
     </main>
   );
 }
