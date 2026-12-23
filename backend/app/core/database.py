@@ -56,13 +56,14 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
-def _set_tenant(connection, tenant: str, role: str, platform_role: str = "") -> None:
+def _set_tenant(connection, tenant: str, role: str, platform_role: str = "", user_id: str = "") -> None:
     connection.exec_driver_sql("SET LOCAL ROLE autosolar_tenant")
     connection.execute(text(
         "SELECT set_config('app.current_integrador_id', :tenant, true), "
         "set_config('app.current_user_role', :role, true), "
+        "set_config('app.current_user_id', :user_id, true), "
         "set_config('app.current_platform_role', :platform_role, true)"
-    ), {"tenant": tenant, "role": role, "platform_role": platform_role or ""})
+    ), {"tenant": tenant, "role": role, "user_id": user_id, "platform_role": platform_role or ""})
 
 
 def _restore_tenant(db, transaction, connection) -> None:
@@ -75,13 +76,14 @@ def apply_postgres_rls_context(
     integrador_id: str,
     user_role: str = "",
     platform_role: str | None = None,
+    user_id: str = "",
 ) -> None:
     """Reaplica o contexto após commit/rollback sem deixar estado no pool."""
     if db.get_bind().dialect.name != "postgresql":
         return
     if not integrador_id:
         raise ValueError("Integrador obrigatório")
-    scope = (integrador_id, user_role, platform_role or "")
+    scope = (integrador_id, user_role, platform_role or "", user_id)
     if "autosolar_scope" not in db.info:
         db.info["autosolar_scope"] = scope
         event.listen(db, "after_begin", _restore_tenant)

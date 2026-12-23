@@ -212,6 +212,7 @@ def reset_password(
     apply_postgres_rls_context(
         db,
         user.integrador_id,
+        user_id=user.id,
         user_role=user.role,
         platform_role=user.platform_role,
     )

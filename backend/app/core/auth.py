@@ -280,6 +280,7 @@ def get_current_integrador(
     apply_postgres_rls_context(
         db,
         integrador.id,
+        user_id=usuario.id,
         user_role=usuario.role,
         platform_role=usuario.platform_role,
     )

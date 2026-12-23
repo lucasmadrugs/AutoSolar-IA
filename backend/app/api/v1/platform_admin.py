@@ -52,6 +52,7 @@ def update_user_platform_role(
             via="api",
             allow_self_change=False,
         )
+        work_db.expire_on_commit = False
         work_db.commit()
         return PlatformRoleUpdateResponse(
             usuario_id=target.id,

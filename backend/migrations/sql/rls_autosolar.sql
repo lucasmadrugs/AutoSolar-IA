@@ -72,7 +72,9 @@ BEGIN
                 writable := 'false';
             END IF;
         ELSIF tbl = 'user_sessions' THEN
-            GRANT SELECT, UPDATE ON public.user_sessions TO autosolar_tenant;
+            GRANT SELECT, UPDATE (revoked_at, revoked_reason) ON public.user_sessions TO autosolar_tenant;
+            readable := scope || ' AND usuario_id = NULLIF(current_setting(''app.current_user_id'', true), '''')';
+            writable := readable;
         ELSIF tbl = 'tenant_usage_events' THEN
             GRANT SELECT, INSERT, UPDATE (status, bytes_processed, duration_ms)
                 ON public.tenant_usage_events TO autosolar_tenant;
@@ -113,6 +115,9 @@ BEGIN
         EXECUTE format('DROP POLICY IF EXISTS autosolar_update ON public.%I', tbl);
         EXECUTE format('CREATE POLICY autosolar_update ON public.%I AS RESTRICTIVE FOR UPDATE TO autosolar_tenant USING (%s)', tbl, writable);
         EXECUTE format('DROP POLICY IF EXISTS autosolar_delete ON public.%I', tbl);
+        IF tbl = 'normas_concessionaria_documentos' THEN
+            writable := format('(%s OR (tenant_id IS NULL AND %s IS NOT NULL AND current_setting(''app.current_platform_role'', true) = ''platform_admin''))', scope, tenant);
+        END IF;
         EXECUTE format('CREATE POLICY autosolar_delete ON public.%I AS RESTRICTIVE FOR DELETE TO autosolar_tenant USING (%s)', tbl, writable);
     END LOOP;
 END

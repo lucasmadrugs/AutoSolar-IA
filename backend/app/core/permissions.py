@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Final
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.models.integrador import Usuario
@@ -98,6 +98,21 @@ def set_user_platform_role(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
+    # A decisão e a auditoria pertencem à mesma transação da alteração.
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(70420184)"))
+    else:
+        db.execute(text("UPDATE usuarios SET ativo=ativo WHERE false"))
+    db.refresh(target_user)
+    if via == "cli_bootstrap":
+        if (not target_user.ativo or normalized_new != PLATFORM_ROLE_ADMIN or
+                db.scalar(select(Usuario.id).where(Usuario.platform_role == PLATFORM_ROLE_ADMIN,
+                                                   Usuario.ativo.is_(True)).limit(1))):
+            raise HTTPException(409, "Bootstrap indisponível.")
+    elif via in {"api", "cli"}:
+        actor = db.get(Usuario, actor_user_id, populate_existing=True) if actor_user_id else None
+        if not actor or not actor.ativo or actor.platform_role != PLATFORM_ROLE_ADMIN:
+            raise HTTPException(403, "Administrador de plataforma ativo obrigatório.")
     old_role = target_user.platform_role
 
     if not allow_self_change and actor_user_id and actor_user_id == target_user.id:
@@ -125,6 +140,8 @@ def set_user_platform_role(
     target_user.platform_role = normalized_new
     db.flush()
 
+    from app.core.database import apply_postgres_rls_context
+    apply_postgres_rls_context(db, actor_integrador_id or target_user.integrador_id, user_id=actor_user_id or "")
     action = (
         "PLATFORM_ROLE_REVOKED"
         if normalized_new is None

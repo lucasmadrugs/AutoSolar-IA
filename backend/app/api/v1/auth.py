@@ -217,7 +217,10 @@ def register_integrador(
     )
     db.add(usuario)
     db.flush()
-    apply_postgres_rls_context(db, integrador.id, user_role=usuario.role, platform_role=None)
+    if not settings.auth_register_uniform_response:
+        from app.services.session_service import create_session_and_issue_cookies
+        create_session_and_issue_cookies(db, response, usuario=usuario, request=request)
+    apply_postgres_rls_context(db, integrador.id, user_role=usuario.role, user_id=usuario.id)
 
     profile = TechnicalProfile(
         integrador_id=integrador.id,
@@ -254,21 +257,7 @@ def register_integrador(
             content={"accepted": True, "message": REGISTER_UNIFORM_NOTICE},
         )
 
-    from app.services.session_service import create_session_and_issue_cookies
-
-    if db.get_bind().dialect.name == "postgresql":
-        from app.core.database import SessionLocal as ServiceSessionLocal
-
-        db.commit()
-        with ServiceSessionLocal() as svc_db:
-            svc_user = svc_db.get(Usuario, usuario.id)
-            assert svc_user is not None
-            create_session_and_issue_cookies(svc_db, response, usuario=svc_user, request=request)
-            svc_db.commit()
-    else:
-        create_session_and_issue_cookies(db, response, usuario=usuario, request=request)
-        db.commit()
-
+    db.commit()
     return AuthSessionResponse(
         authenticated=True,
         user=_build_user_info(usuario, integrador, profile_complete=_is_profile_complete(profile)),
@@ -343,6 +332,7 @@ def login_integrador(
     apply_postgres_rls_context(
         db,
         integrador.id,
+        user_id=usuario.id,
         user_role=usuario.role,
         platform_role=usuario.platform_role,
     )
@@ -443,6 +433,7 @@ def refresh_session(
     apply_postgres_rls_context(
         db,
         integrador.id,
+        user_id=usuario.id,
         user_role=usuario.role,
         platform_role=usuario.platform_role,
     )

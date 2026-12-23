@@ -66,8 +66,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Erro: {exc}", file=sys.stderr)
         return 2
 
-    init_db()
     with SessionLocal() as db:
+        db.expire_on_commit = False
         target = _find_by_email(db, args.email)
         if target is None:
             print("Erro: usuário alvo não encontrado. Crie a conta primeiro pelo cadastro normal.", file=sys.stderr)
