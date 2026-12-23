@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.models.diagram_revision import DiagramRevision
 from app.schemas.cad import UnifilarRequest
 from app.schemas.diagram_editor import EditorManifest, EditorRequest, ZoneEdit
+from app.services.quota_service import metered_operation
 from app.services.audit_service import record_audit_log
 from app.services.cad_service import generate_unifilar_bundle
 from engine.unifilar.editor_manifest import InvalidEdit, RevisionConflict, ZoneRegistry
@@ -28,7 +29,8 @@ def _render(projeto_id, options, db, ctx, *, save=False) -> EditorManifest:
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     registry = ZoneRegistry(options if isinstance(options, EditorRequest) else None)
     try:
-        generate_unifilar_bundle(project, profile, options, editor=registry)
+        with metered_operation(db, ctx, "cad"):
+            generate_unifilar_bundle(project, profile, options, editor=registry)
     except InvalidEdit as exc:
         raise HTTPException(422, str(exc)) from exc
     except RevisionConflict as exc:
@@ -49,6 +51,8 @@ def _render(projeto_id, options, db, ctx, *, save=False) -> EditorManifest:
         except IntegrityError as exc:
             db.rollback()
             raise HTTPException(409, "Revisão em conflito. Reabra o editor para carregar a versão atual.") from exc
+    else:
+        db.commit()
     return result
 
 

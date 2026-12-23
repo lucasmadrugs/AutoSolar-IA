@@ -210,44 +210,4 @@ def generate_project_proposal_pdf_get(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> Response:
     """Download direto do PDF da Proposta Comercial usando as condições comerciais e identidade salvas no projeto."""
-    project = get_owned_project_or_403(db, project_id, ctx)
-    require_utility(project)
-    profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    try:
-        analysis = build_commercial_proposal_analysis(project, profile=profile)
-        pdf_bytes = generate_commercial_proposal_pdf(project=project, profile=profile, analysis=analysis)
-    except HTTPException:
-        raise
-    except Exception as exc:
-        logger.exception("Erro ao gerar Proposta Comercial PDF (GET) do projeto %s", project_id)
-        raise HTTPException(
-            status_code=500,
-            detail=f"Erro ao gerar Proposta Comercial PDF: {exc}",
-        ) from exc
-
-    record_audit_log(
-        db,
-        integrador_id=ctx.integrador_id,
-        usuario_id=ctx.usuario_id,
-        acao="DOWNLOAD_PROPOSAL_PDF",
-        entidade="proposta",
-        entidade_id=project.id,
-        ip=ctx.client_ip,
-        detalhes={
-            "project_code": project.code,
-            "proposal_type": analysis.branding.proposal_type,
-            "design_template": analysis.branding.design_template,
-        },
-    )
-
-    safe_code = project.code.replace("/", "-")
-    mode_tag = "Simples" if analysis.branding.proposal_type == "simple" else "Detalhada"
-    filename = f"Proposta_{mode_tag}_{safe_code}.pdf"
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
-            "X-Proposal-Filename": filename,
-        },
-    )
+    return generate_project_proposal_pdf_post(project_id, payload=None, db=db, ctx=ctx)

@@ -23,6 +23,7 @@ from app.schemas.concessionarias import (
     ProjectDeliveryChecklistResponse,
     ProjectDeliveryChecklistUpdate,
 )
+from app.services.quota_service import metered_operation
 from app.services.cad_reference import reference_project
 from app.services.utility_modules import module_for
 from app.services.cad_service import generate_unifilar_bundle
@@ -130,7 +131,9 @@ def preview_diagram_library_template(
         utility_override=utility,
         include_string_box=include_string_box,
     )
-    _, preview = generate_unifilar_bundle(project=ref_project, profile=profile, req=req)
+    with metered_operation(db, ctx, "cad"):
+        _, preview = generate_unifilar_bundle(project=ref_project, profile=profile, req=req)
+    db.commit()
     return preview
 
 
@@ -154,7 +157,9 @@ def download_diagram_library_template_dxf(
         utility_override=utility,
         include_string_box=include_string_box,
     )
-    dxf_bytes, preview = generate_unifilar_bundle(project=ref_project, profile=profile, req=req)
+    with metered_operation(db, ctx, "cad"):
+        dxf_bytes, preview = generate_unifilar_bundle(project=ref_project, profile=profile, req=req)
+    db.commit()
     return Response(
         content=dxf_bytes,
         media_type="application/dxf",

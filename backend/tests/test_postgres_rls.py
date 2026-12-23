@@ -18,7 +18,7 @@ pytestmark = pytest.mark.skipif(not os.getenv("AUTOSOLAR_TEST_POSTGRES_URL"), re
 @pytest.fixture
 def engine(monkeypatch):
     engine = create_engine(database.normalize_database_url(os.environ["AUTOSOLAR_TEST_POSTGRES_URL"]),
-                           pool_size=1, max_overflow=0)
+                           pool_size=1, max_overflow=1)
     assert engine.dialect.name == "postgresql"
     monkeypatch.setattr(database, "engine", engine)
     try:

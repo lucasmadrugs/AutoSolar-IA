@@ -419,3 +419,17 @@ def release_global_sync_lock(db: Session, *, owner_id: str, run_status: str,
     db.execute(_owned_lock(owner_id).values(owner_id="", locked_until=0, last_run_at=_clock(db),
                                             last_status=run_status[:32], last_summary=summary or {}))
     db.commit()
+
+
+@contextmanager
+def metered_operation(db: Session, ctx, operation: str):
+    """Reserva a tentativa, limita concorrência e confirma o evento junto à transação da rota."""
+    from app.core.resource_guards import guarded_operation
+
+    attempt_id = enforce_operation_quota(db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id,
+                                         plano=ctx.plano, operation=operation)
+    start = time.monotonic()
+    with guarded_operation(operation, tenant=ctx.integrador_id):
+        yield
+    record_usage_event(db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, operation=operation,
+                       attempt_id=attempt_id, duration_ms=int((time.monotonic() - start) * 1000), commit=False)

@@ -29,6 +29,7 @@ from app.schemas.homologation import (
     HomologationDossierResponse,
     SupplierInfoResponse,
 )
+from app.services.quota_service import metered_operation
 from app.services.audit_service import record_audit_log
 from app.services.equipment_catalog import MAJOR_BRAZILIAN_SUPPLIERS
 from app.services.equipment_library import (
@@ -678,7 +679,8 @@ def download_homologation_unified_pdf(
                 ),
             )
     try:
-        pdf_bytes, pdf_name = generate_unified_dossier_pdf(db, project, profile, config_override=payload)
+        with metered_operation(db, ctx, "pdf"):
+            pdf_bytes, pdf_name = generate_unified_dossier_pdf(db, project, profile, config_override=payload)
     except HTTPException:
         raise
     except Exception as exc:
