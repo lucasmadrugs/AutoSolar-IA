@@ -137,7 +137,7 @@ export function SirgasCoordinatePicker({
             "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold",
             confirmada && hasValidPair
               ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]"
-              : "border-[var(--border)] bg-white text-[var(--ink-muted)]",
+              : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)]",
           )}
         >
           {confirmada && hasValidPair ? (
@@ -157,7 +157,7 @@ export function SirgasCoordinatePicker({
       {/* Plano interativo de ajuste fino do pino SIRGAS 2000 */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <div className="relative overflow-hidden rounded-lg border border-[var(--line)] bg-white">
+          <div className="relative overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--surface)]">
             <svg
               role="application"
               aria-label="Grade interativa para posicionar pino SIRGAS 2000"
@@ -218,7 +218,7 @@ export function SirgasCoordinatePicker({
                 }
                 aria-invalid={Boolean(inlineFormatError)}
                 className={cn(
-                  "mt-1 min-h-11 font-mono text-sm bg-white",
+                  "mt-1 min-h-11 font-mono text-sm bg-[var(--surface)]",
                   inlineFormatError && "border-[var(--danger)] focus-visible:ring-[var(--danger)]",
                 )}
               />
@@ -242,7 +242,7 @@ export function SirgasCoordinatePicker({
                 }
                 aria-invalid={Boolean(inlineFormatError)}
                 className={cn(
-                  "mt-1 min-h-11 font-mono text-sm bg-white",
+                  "mt-1 min-h-11 font-mono text-sm bg-[var(--surface)]",
                   inlineFormatError && "border-[var(--danger)] focus-visible:ring-[var(--danger)]",
                 )}
               />
@@ -257,7 +257,7 @@ export function SirgasCoordinatePicker({
 
           {/* Saídas automáticas Decimal / GMS / UTM */}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <div className="rounded-lg border border-[var(--border)] bg-white px-3 py-2">
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Decimal</p>
               <p className="mt-0.5 font-mono text-xs font-semibold text-[var(--ink)] tabular-nums">
                 {preview?.decimal
@@ -265,13 +265,13 @@ export function SirgasCoordinatePicker({
                   : "—"}
               </p>
             </div>
-            <div className="rounded-lg border border-[var(--border)] bg-white px-3 py-2">
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">GMS</p>
               <p className="mt-0.5 font-mono text-[11px] font-semibold text-[var(--ink)] tabular-nums">
                 {preview?.gms ? `${preview.gms.latitude} · ${preview.gms.longitude}` : "—"}
               </p>
             </div>
-            <div className="rounded-lg border border-[var(--border)] bg-white px-3 py-2">
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                 UTM SIRGAS 2000
               </p>

@@ -283,7 +283,7 @@ function NormaFormModalInner({
                   type="button"
                   onClick={() => setEscopo("privado")}
                   className={cn(
-                    "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer",
+                    "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
                     escopo === "privado"
                       ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
                       : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--line)]",
@@ -303,7 +303,7 @@ function NormaFormModalInner({
                   disabled={!isAdmin}
                   onClick={() => isAdmin && setEscopo("global")}
                   className={cn(
-                    "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all",
+                    "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors duration-[var(--duration-quick)]",
                     !isAdmin && "opacity-50 cursor-not-allowed",
                     isAdmin && "cursor-pointer",
                     escopo === "global"

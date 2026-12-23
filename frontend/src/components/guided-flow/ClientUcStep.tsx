@@ -337,7 +337,7 @@ export function ClientUcStep({
                   key={att.id}
                   type="button"
                   onClick={() => handleOpenAttachment(att.id)}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[var(--line)] bg-white px-2.5 py-1 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
                 >
                   <ExternalLink className="h-3.5 w-3.5 text-[var(--amber-700)]" />
                   <span>{att.original_filename}</span>
@@ -650,7 +650,7 @@ export function ClientUcStep({
                   </div>
                   <label
                     htmlFor="field-entrance_photo"
-                    className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-white px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
+                    className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
                   >
                     {uploadingPhoto === "entrance_photo" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -682,7 +682,7 @@ export function ClientUcStep({
                   </div>
                   <label
                     htmlFor="field-breaker_photo"
-                    className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-white px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
+                    className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
                   >
                     {uploadingPhoto === "breaker_photo" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -708,7 +708,7 @@ export function ClientUcStep({
       </Card>
 
       {/* Barra de ações da etapa */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-white p-4 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs">
         <Badge variant="outline" className="bg-[var(--surface-subtle)] text-xs font-semibold">
           Etapa 1 de 7 · Cliente e UC
         </Badge>

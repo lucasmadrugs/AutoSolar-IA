@@ -20,8 +20,13 @@ import {
   ZoomOut,
 } from "lucide-react";
 
-import { DiagramBoard } from "./DiagramBoard";
+import dynamic from "next/dynamic";
 import { UtilitySearchCombobox } from "@/components/utilities/UtilitySearchCombobox";
+
+const DiagramBoard = dynamic(
+  () => import("./DiagramBoard").then((mod) => mod.DiagramBoard),
+  { ssr: false },
+);
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -223,7 +228,7 @@ export function UnifilarCadTab({
       )}
 
       {/* 1. Barra de Controle Paramétrico CAD */}
-      <Card className="border-[var(--border)] shadow-xs">
+      <Card className="border-[var(--border)]">
         <CardContent className="p-4 sm:p-5 space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3 min-w-0">
@@ -232,7 +237,7 @@ export function UnifilarCadTab({
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display text-base sm:text-lg font-extrabold text-[var(--ink)]">
+                  <h2 className="font-sans text-base sm:text-lg font-extrabold text-[var(--ink)]">
                     Diagramas CAD Unifilar &amp; Multifilar
                   </h2>
                   {preview && (
@@ -306,10 +311,10 @@ export function UnifilarCadTab({
               type="button"
               onClick={() => setMode("simplified")}
               className={cn(
-                "rounded-xl border p-3 text-left transition-all cursor-pointer",
+                "rounded-xl border p-3 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
                 mode === "simplified"
-                  ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-white shadow-xs"
-                  : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--amber-600)] hover:bg-white",
+                  ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
+                  : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--amber-600)] hover:bg-[var(--surface)]",
               )}
             >
               <div className="flex items-center justify-between gap-2">
@@ -330,10 +335,10 @@ export function UnifilarCadTab({
               type="button"
               onClick={() => setMode("complete")}
               className={cn(
-                "rounded-xl border p-3 text-left transition-all cursor-pointer",
+                "rounded-xl border p-3 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
                 mode === "complete"
-                  ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-white shadow-xs"
-                  : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--amber-600)] hover:bg-white",
+                  ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
+                  : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--amber-600)] hover:bg-[var(--surface)]",
               )}
             >
               <div className="flex items-center justify-between gap-2">
@@ -354,10 +359,10 @@ export function UnifilarCadTab({
               type="button"
               onClick={() => setMode("multifilar")}
               className={cn(
-                "rounded-xl border p-3 text-left transition-all cursor-pointer",
+                "rounded-xl border p-3 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
                 mode === "multifilar"
-                  ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-white shadow-xs"
-                  : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--amber-600)] hover:bg-white",
+                  ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
+                  : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--amber-600)] hover:bg-[var(--surface)]",
               )}
             >
               <div className="flex items-center justify-between gap-2">
@@ -435,7 +440,7 @@ export function UnifilarCadTab({
                   "h-9 w-full rounded-lg border px-3 text-xs font-semibold text-left flex items-center justify-between transition-colors cursor-pointer disabled:opacity-50",
                   includeStringBox
                     ? "border-[var(--success)] bg-[var(--success-bg)] text-[var(--success-text)]"
-                    : "border-[var(--line)] bg-white text-[var(--ink-muted)]",
+                    : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)]",
                 )}
               >
                 <span className="truncate">String Box CC (DPS + Secc.)</span>
@@ -449,8 +454,8 @@ export function UnifilarCadTab({
       </Card>
 
       {/* 2. Visualizador CAD Interativo (Hero em Largura Total) */}
-      <Card className="overflow-hidden border-[var(--line)] shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--navy-950)] px-4 py-2.5 text-white">
+      <Card className="overflow-hidden border-[var(--line)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--navy-950)] px-4 py-2.5 text-[var(--surface)]">
           <div className="flex flex-wrap items-center gap-2 text-xs min-w-0">
             <span className="font-mono font-bold text-[var(--amber-500)] truncate">
               {preview?.dxf_filename || "Diagrama.dxf"}
@@ -475,7 +480,7 @@ export function UnifilarCadTab({
             <button
               type="button"
               onClick={() => setZoomPct((z) => Math.max(70, z - 20))}
-              className="rounded-md bg-white/10 p-1.5 text-[var(--surface)]/85 hover:bg-white/20 cursor-pointer"
+              className="rounded-md bg-[var(--surface)]/10 p-1.5 text-[var(--surface)]/85 hover:bg-[var(--surface)]/20 cursor-pointer"
               title="Diminuir zoom"
             >
               <ZoomOut className="h-3.5 w-3.5" />
@@ -486,7 +491,7 @@ export function UnifilarCadTab({
             <button
               type="button"
               onClick={() => setZoomPct((z) => Math.min(200, z + 20))}
-              className="rounded-md bg-white/10 p-1.5 text-[var(--surface)]/85 hover:bg-white/20 cursor-pointer"
+              className="rounded-md bg-[var(--surface)]/10 p-1.5 text-[var(--surface)]/85 hover:bg-[var(--surface)]/20 cursor-pointer"
               title="Aumentar zoom"
             >
               <ZoomIn className="h-3.5 w-3.5" />
@@ -494,7 +499,7 @@ export function UnifilarCadTab({
             <button
               type="button"
               onClick={() => setZoomPct(100)}
-              className="ml-1 rounded-md bg-white/10 p-1.5 text-[var(--surface)]/85 hover:bg-white/20 cursor-pointer"
+              className="ml-1 rounded-md bg-[var(--surface)]/10 p-1.5 text-[var(--surface)]/85 hover:bg-[var(--surface)]/20 cursor-pointer"
               title="Ajustar à tela"
             >
               <Maximize2 className="h-3.5 w-3.5" />
@@ -509,10 +514,10 @@ export function UnifilarCadTab({
               Renderizando prancha CAD...
             </div>
           ) : (
-            <div className="overflow-auto rounded-lg border border-[var(--line)] bg-white shadow-xs max-h-[600px]">
+            <div className="overflow-auto rounded-lg border border-[var(--line)] bg-[var(--surface)] max-h-[600px]">
               <div
                 id="cad-svg-canvas"
-                className="mx-auto transition-all duration-150 p-2 [&_svg]:w-full [&_svg]:h-auto [&_svg]:block"
+                className="mx-auto transition-[width] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)] motion-reduce:transition-none p-2 [&_svg]:w-full [&_svg]:h-auto [&_svg]:block"
                 style={{ width: `${zoomPct}%` }}
                 dangerouslySetInnerHTML={{ __html: preview.svg_preview }}
               />
@@ -543,9 +548,9 @@ export function UnifilarCadTab({
           type="button"
           onClick={() => setActiveInspector("rules")}
           className={cn(
-            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer",
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
             activeInspector === "rules"
-              ? "bg-[var(--navy-950)] text-white shadow-xs"
+              ? "bg-[var(--navy-950)] text-[var(--surface)]"
               : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
           )}
         >
@@ -557,9 +562,9 @@ export function UnifilarCadTab({
           type="button"
           onClick={() => setActiveInspector("layers")}
           className={cn(
-            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer",
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
             activeInspector === "layers"
-              ? "bg-[var(--navy-950)] text-white shadow-xs"
+              ? "bg-[var(--navy-950)] text-[var(--surface)]"
               : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
           )}
         >
@@ -571,9 +576,9 @@ export function UnifilarCadTab({
           type="button"
           onClick={() => setActiveInspector("library")}
           className={cn(
-            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer",
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
             activeInspector === "library"
-              ? "bg-[var(--navy-950)] text-white shadow-xs"
+              ? "bg-[var(--navy-950)] text-[var(--surface)]"
               : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
           )}
         >
@@ -585,7 +590,7 @@ export function UnifilarCadTab({
       {/* INSPETOR 1: REGRAS DA CONCESSIONÁRIA & CARIMBO */}
       {activeInspector === "rules" && preview && (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          <Card className="border-[var(--border)] shadow-xs">
+          <Card className="border-[var(--border)]">
             <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="flex items-center gap-2 text-base">
                 <ShieldAlert className="h-4 w-4 text-[var(--amber-500)]" />
@@ -607,7 +612,7 @@ export function UnifilarCadTab({
             </CardContent>
           </Card>
 
-          <Card className="border-[var(--border)] shadow-xs">
+          <Card className="border-[var(--border)]">
             <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="text-base">Dados Preenchidos no Carimbo (.DXF)</CardTitle>
               <CardDescription className="text-xs">
@@ -636,7 +641,7 @@ export function UnifilarCadTab({
       {/* INSPETOR 2: CAMADAS .DXF & STRINGS CC */}
       {activeInspector === "layers" && preview && (
         <div className="space-y-5">
-          <Card className="border-[var(--border)] shadow-xs">
+          <Card className="border-[var(--border)]">
             <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Layers className="h-4 w-4 text-[var(--amber-500)]" />
@@ -668,7 +673,7 @@ export function UnifilarCadTab({
           </Card>
 
           {(mode === "complete" || mode === "multifilar") && (
-            <Card className="border-[var(--border)] shadow-xs">
+            <Card className="border-[var(--border)]">
               <CardHeader className="pb-3 border-b border-[var(--border)]">
                 <CardTitle className="text-base">
                   Divisão de Strings CC por MPPT (NBR 16690)
@@ -713,7 +718,7 @@ export function UnifilarCadTab({
 
       {/* INSPETOR 3: BIBLIOTECA DE MODELOS ABNT + CONCESSIONÁRIAS */}
       {activeInspector === "library" && (
-        <Card id="diagram-models-library-card" className="border-[var(--border)] shadow-xs">
+        <Card id="diagram-models-library-card" className="border-[var(--border)]">
           <CardHeader className="pb-3 border-b border-[var(--border)]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -744,7 +749,7 @@ export function UnifilarCadTab({
                   className={cn(
                     "rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors cursor-pointer",
                     libraryScope === "current"
-                      ? "bg-[var(--navy-950)] text-white"
+                      ? "bg-[var(--navy-950)] text-[var(--surface)]"
                       : "bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink)]",
                   )}
                 >
@@ -757,7 +762,7 @@ export function UnifilarCadTab({
                   className={cn(
                     "rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors cursor-pointer",
                     libraryScope === "all"
-                      ? "bg-[var(--navy-950)] text-white"
+                      ? "bg-[var(--navy-950)] text-[var(--surface)]"
                       : "bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink)]",
                   )}
                 >
@@ -812,10 +817,10 @@ export function UnifilarCadTab({
                     <div
                       key={mdl.model_id}
                       className={cn(
-                        "flex flex-col justify-between rounded-xl border p-3.5 transition-all",
+                        "flex flex-col justify-between rounded-xl border p-3.5 transition-colors duration-[var(--duration-quick)]",
                         isActive
                           ? "border-[var(--navy-950)] bg-[var(--surface-subtle)] ring-2 ring-[var(--amber-500)]/35"
-                          : "border-[var(--border)] bg-white hover:border-[var(--line)]",
+                          : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--line)]",
                       )}
                     >
                       <div className="space-y-2">
@@ -885,7 +890,7 @@ export function UnifilarCadTab({
                   {libraryData.abnt_reference_standards.map((std) => (
                     <div
                       key={std.code}
-                      className="rounded-lg border border-[var(--border)] bg-white px-2.5 py-2"
+                      className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2"
                     >
                       <p className="font-mono text-[10px] font-extrabold text-[var(--ink)]">
                         {std.code}

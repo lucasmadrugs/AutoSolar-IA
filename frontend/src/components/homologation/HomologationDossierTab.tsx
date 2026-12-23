@@ -641,7 +641,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
   return (
     <div className="space-y-5">
       {/* 1. Cabeçalho Executivo de Empacotamento e Exportação */}
-      <Card className="border-[var(--border)] shadow-xs">
+      <Card className="border-[var(--border)]">
         <CardContent className="p-4 sm:p-5 space-y-4">
           <div className="flex flex-col gap-3.5 sm:flex-row sm:items-start sm:justify-between">
             <div className="space-y-1.5 min-w-0">
@@ -669,7 +669,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                   </span>
                 )}
               </div>
-              <h2 className="font-display text-base sm:text-lg font-extrabold text-[var(--ink)]">
+              <h2 className="font-sans text-base sm:text-lg font-extrabold text-[var(--ink)]">
                 Dossiê de Homologação
               </h2>
               <p className="text-xs text-[var(--ink-muted)]">
@@ -860,9 +860,9 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
           type="button"
           onClick={() => setActiveSection("uc")}
           className={cn(
-            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer",
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
             activeSection === "uc"
-              ? "bg-[var(--navy-950)] text-white shadow-xs"
+              ? "bg-[var(--navy-950)] text-[var(--surface)]"
               : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
           )}
         >
@@ -874,9 +874,9 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
           type="button"
           onClick={() => setActiveSection("files")}
           className={cn(
-            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer",
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
             activeSection === "files"
-              ? "bg-[var(--navy-950)] text-white shadow-xs"
+              ? "bg-[var(--navy-950)] text-[var(--surface)]"
               : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
           )}
         >
@@ -888,9 +888,9 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
           type="button"
           onClick={() => setActiveSection("calc")}
           className={cn(
-            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer",
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
             activeSection === "calc"
-              ? "bg-[var(--navy-950)] text-white shadow-xs"
+              ? "bg-[var(--navy-950)] text-[var(--surface)]"
               : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
           )}
         >
@@ -902,9 +902,9 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
           type="button"
           onClick={() => setActiveSection("library")}
           className={cn(
-            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer",
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
             activeSection === "library"
-              ? "bg-[var(--navy-950)] text-white shadow-xs"
+              ? "bg-[var(--navy-950)] text-[var(--surface)]"
               : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
           )}
         >
@@ -915,14 +915,14 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
 
       {/* Card Automático: Exigências & Modelos Oficiais da Concessionária (Normas & Concessionárias) */}
       {utilityNormas && (activeSection === "uc" || activeSection === "files") && (
-        <Card id="card-dossier-utility-normas" className="border-[var(--border)] bg-white shadow-xs">
+        <Card id="card-dossier-utility-normas" className="border-[var(--border)] bg-[var(--surface)]">
           <CardHeader className="pb-3 border-b border-[var(--border)] bg-[var(--surface)] rounded-t-xl">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5 min-w-0">
                 <CardTitle className="flex flex-wrap items-center gap-2 text-sm sm:text-base text-[var(--ink)]">
                   <Scale className="h-4 w-4 text-[var(--amber-700)] shrink-0" />
                   <span>Exigências &amp; Modelos Oficiais — {utilityNormas.sigla}</span>
-                  <Badge variant="outline" className="bg-white font-mono text-[10px]">
+                  <Badge variant="outline" className="bg-[var(--surface)] font-mono text-[10px]">
                     {utilityNormas.ufs.join(" · ")}
                   </Badge>
                   <span className="rounded-md border border-[var(--success-border)] bg-[var(--success-bg)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--success-text)]">
@@ -936,7 +936,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {utilityNormas.url_portal_gd && (
-                  <Button asChild variant="outline" size="sm" className="h-8 text-xs bg-white">
+                  <Button asChild variant="outline" size="sm" className="h-8 text-xs bg-[var(--surface)]">
                     <a href={utilityNormas.url_portal_gd} target="_blank" rel="noopener noreferrer">
                       <Globe className="h-3.5 w-3.5 text-[var(--amber-700)]" />
                       Portal GD
@@ -1049,11 +1049,11 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
 
                       <div className="flex flex-wrap items-center gap-1.5 pt-1">
                         {doc.has_uploaded_file ? (
-                          <NormaDownloadButton doc={doc} variant="outline" className="h-7 flex-1 text-[11px] bg-white">
+                          <NormaDownloadButton doc={doc} variant="outline" className="h-7 flex-1 text-[11px] bg-[var(--surface)]">
                             Baixar ({doc.formato})
                           </NormaDownloadButton>
                         ) : doc.url_oficial ? (
-                          <Button asChild variant="outline" size="sm" className="h-7 flex-1 text-[11px] bg-white">
+                          <Button asChild variant="outline" size="sm" className="h-7 flex-1 text-[11px] bg-[var(--surface)]">
                             <a href={doc.url_oficial} target="_blank" rel="noopener noreferrer">
                               <ExternalLink className="h-3 w-3 text-[var(--amber-700)]" />
                               Abrir Fonte ({doc.formato})
@@ -1138,7 +1138,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                           ? "bg-[var(--danger-bg)]/75"
                           : !isOk
                             ? "bg-[var(--warning-bg)]/55"
-                            : "bg-white hover:bg-[var(--surface-subtle)]",
+                            : "bg-[var(--surface)] hover:bg-[var(--surface-subtle)]",
                       )}
                     >
                       {isOk ? (
@@ -1170,7 +1170,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
           </Card>
 
           {/* Dados da UC e Padrão de Entrada */}
-          <Card className="border-[var(--border)] shadow-xs">
+          <Card className="border-[var(--border)]">
             <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Zap className="h-4 w-4 text-[var(--amber-500)]" />
@@ -1249,7 +1249,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                         className={cn(
                           "rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors cursor-pointer",
                           Number(entranceBreakerA) === amp
-                            ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-white"
+                            ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
                             : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:border-[var(--amber-600)]",
                         )}
                       >
@@ -1395,7 +1395,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
           </Card>
 
           {/* Anexo Fotográfico */}
-          <Card className="border-[var(--border)] shadow-xs">
+          <Card className="border-[var(--border)]">
             <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Camera className="h-4 w-4 text-[var(--amber-500)]" />
@@ -1416,7 +1416,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                     {entrancePhotoUrl && <Badge variant="emerald">Anexada</Badge>}
                   </div>
                   {entrancePhotoUrl ? (
-                    <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-white p-1.5">
+                    <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1.5">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={resolveAssetUrl(entrancePhotoUrl) || ""}
@@ -1425,12 +1425,12 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                       />
                     </div>
                   ) : (
-                    <div className="flex h-24 flex-col items-center justify-center rounded-lg border border-[var(--border)] bg-white text-xs text-[var(--ink-muted)]">
+                    <div className="flex h-24 flex-col items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--ink-muted)]">
                       <Camera className="mb-1 h-5 w-5 text-[var(--ink-subtle)]" />
                       <span>Caixa de medição / fachada</span>
                     </div>
                   )}
-                  <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] transition-colors">
+                  <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] transition-colors">
                     {uploadingPhoto === "entrance_photo" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--amber-500)]" />
                     ) : (
@@ -1456,7 +1456,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                     {breakerPhotoUrl && <Badge variant="emerald">Anexada</Badge>}
                   </div>
                   {breakerPhotoUrl ? (
-                    <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-white p-1.5">
+                    <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1.5">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={resolveAssetUrl(breakerPhotoUrl) || ""}
@@ -1465,12 +1465,12 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                       />
                     </div>
                   ) : (
-                    <div className="flex h-24 flex-col items-center justify-center rounded-lg border border-[var(--border)] bg-white text-xs text-[var(--ink-muted)]">
+                    <div className="flex h-24 flex-col items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--ink-muted)]">
                       <Camera className="mb-1 h-5 w-5 text-[var(--ink-subtle)]" />
                       <span>Detalhe da corrente nominal</span>
                     </div>
                   )}
-                  <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] transition-colors">
+                  <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] transition-colors">
                     {uploadingPhoto === "breaker_photo" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--amber-500)]" />
                     ) : (
@@ -1491,7 +1491,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
           </Card>
 
           {dossier.form_options && (trifilar || project.connection_type === "Trifásico") && (
-            <div className="space-y-3 rounded-lg border border-[var(--border)] bg-white p-4 text-sm">
+            <div className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 text-sm">
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={trifilar} onChange={event=>setTrifilar(event.target.checked)} />
               Incluir trifilar A1 de estudo (NDU 013.04) junto ao unifilar. Apenas 3F+N+PE, sem transformador e com uma string por MPPT.
@@ -1514,7 +1514,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
             declarations={dossier.form_options.declarations} allocation={remoteSelfConsumption} />}
 
           {/* Autoconsumo Remoto / Rateio (Opcional) */}
-          <Card className="border-[var(--border)] shadow-xs">
+          <Card className="border-[var(--border)]">
             <CardHeader className="pb-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -1556,7 +1556,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                   {creditAllocations.map((row, idx) => (
                     <div
                       key={idx}
-                      className="grid grid-cols-1 gap-2 rounded-xl border border-[var(--border)] bg-white p-3 sm:grid-cols-12 sm:items-end"
+                      className="grid grid-cols-1 gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:grid-cols-12 sm:items-end"
                     >
                       <div className="sm:col-span-3 space-y-1">
                         <Label className="text-[11px]">Nº UC Beneficiária</Label>
@@ -1649,7 +1649,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
 
       {/* ==================== ETAPA 2: ARQUIVOS & DOWNLOADS UNIFICADOS ==================== */}
       {activeSection === "files" && (
-        <Card className="border-[var(--border)] shadow-xs">
+        <Card className="border-[var(--border)]">
           <CardHeader className="pb-3 border-b border-[var(--border)]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -1700,7 +1700,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-8 text-xs bg-white"
+                          className="h-8 text-xs bg-[var(--surface)]"
                           disabled={blocked || syncing || downloadingKey !== null}
                           onClick={() => handleDownloadSingleDoc(dl.key, dl.label)}
                         >
@@ -1712,7 +1712,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                           Baixar {item.file_type}
                         </Button>
                       ) : (
-                        <Badge variant="outline" className="text-[10px] bg-white">
+                        <Badge variant="outline" className="text-[10px] bg-[var(--surface)]">
                           {item.file_type === "PDF" ? "No ZIP e PDF" : "No ZIP"}
                         </Badge>
                       )}
@@ -1728,7 +1728,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
       {/* ==================== ETAPA 3: MEMÓRIA DE CÁLCULO & NORMAS ==================== */}
       {activeSection === "calc" && (
         <div className="space-y-5">
-          <Card className="border-[var(--border)] shadow-xs">
+          <Card className="border-[var(--border)]">
             <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="text-base">
                 Memória de Cálculo de Engenharia (NBR 16690 / NBR 5410)
@@ -1837,7 +1837,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 rounded-xl border border-[var(--border)] bg-white p-3.5 text-xs sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5 text-xs sm:grid-cols-2">
                 <div>
                   <span className="text-[var(--ink-muted)]">HSP · {calc.irradiation_detail ?? calc.irradiation_source}</span>{" "}
                   <strong className="text-[var(--ink)]">
@@ -1860,7 +1860,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
             </CardContent>
           </Card>
 
-          <Card className="border-[var(--border)] shadow-xs">
+          <Card className="border-[var(--border)]">
             <CardHeader className="pb-2 border-b border-[var(--border)]">
               <CardTitle className="text-sm">Fundamentação Normativa Incluída</CardTitle>
             </CardHeader>
@@ -1880,7 +1880,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
 
       {/* ==================== ETAPA 4: BIBLIOTECA DATASHEETS & INMETRO ==================== */}
       {activeSection === "library" && (
-        <Card id="equipment-inmetro-library-card" className="border-[var(--border)] shadow-xs">
+        <Card id="equipment-inmetro-library-card" className="border-[var(--border)]">
           <CardHeader className="pb-3 border-b border-[var(--border)]">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -1936,7 +1936,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                   id="select-module-doc" disabled={!!bom}
                   value={moduleDocId}
                   onChange={(e) => setModuleDocId(e.target.value)}
-                  className="bg-white"
+                  className="bg-[var(--surface)]"
                 >
                   {moduleDocs.map((doc) => (
                     <option key={doc.id} value={doc.id}>
@@ -2020,7 +2020,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                   id="select-inverter-doc" disabled={!!bom}
                   value={inverterDocId}
                   onChange={(e) => setInverterDocId(e.target.value)}
-                  className="bg-white"
+                  className="bg-[var(--surface)]"
                 >
                   {inverterDocs.map((doc) => (
                     <option key={doc.id} value={doc.id}>
@@ -2112,7 +2112,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                       id="input-eq-category"
                       value={newEqCategory}
                       onChange={(e) => setNewEqCategory(e.target.value as EquipmentCategory)}
-                      className="bg-white"
+                      className="bg-[var(--surface)]"
                     >
                       <option value="module">Módulo FV</option>
                       <option value="inverter">Inversor</option>
@@ -2125,7 +2125,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                       value={newEqBrand}
                       onChange={(e) => setNewEqBrand(e.target.value)}
                       placeholder="Ex: WEG / Fronius"
-                      className="h-9 text-xs bg-white"
+                      className="h-9 text-xs bg-[var(--surface)]"
                     />
                   </div>
                   <div className="space-y-1">
@@ -2135,7 +2135,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                       value={newEqModel}
                       onChange={(e) => setNewEqModel(e.target.value)}
                       placeholder="Ex: WEG 575W N-Type"
-                      className="h-9 text-xs bg-white"
+                      className="h-9 text-xs bg-[var(--surface)]"
                     />
                   </div>
                   <div className="space-y-1">
@@ -2145,7 +2145,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                       value={newEqPower}
                       onChange={(e) => setNewEqPower(e.target.value)}
                       placeholder="Ex: 575 Wp ou 6,0 kW"
-                      className="h-9 text-xs bg-white"
+                      className="h-9 text-xs bg-[var(--surface)]"
                     />
                   </div>
                 </div>
@@ -2156,7 +2156,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                     value={newEqInmetro}
                     onChange={(e) => setNewEqInmetro(e.target.value)}
                     placeholder="Ex: 008421/2024 — Portaria INMETRO 140/2022"
-                    className="h-9 font-mono text-xs bg-white"
+                    className="h-9 font-mono text-xs bg-[var(--surface)]"
                   />
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -2167,7 +2167,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                       type="file"
                       accept="application/pdf"
                       onChange={(e) => setNewEqDatasheetFile(e.target.files?.[0] || null)}
-                      className="block w-full text-[11px] text-[var(--ink-muted)] file:mr-2 file:rounded file:border-0 file:bg-[var(--navy-950)] file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-white"
+                      className="block w-full text-[11px] text-[var(--ink-muted)] file:mr-2 file:rounded file:border-0 file:bg-[var(--navy-950)] file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-[var(--surface)]"
                     />
                   </div>
                   <div className="space-y-1">
@@ -2177,7 +2177,7 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                       type="file"
                       accept="application/pdf"
                       onChange={(e) => setNewEqInmetroFile(e.target.files?.[0] || null)}
-                      className="block w-full text-[11px] text-[var(--ink-muted)] file:mr-2 file:rounded file:border-0 file:bg-[var(--success)] file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-white"
+                      className="block w-full text-[11px] text-[var(--ink-muted)] file:mr-2 file:rounded file:border-0 file:bg-[var(--success)] file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-[var(--surface)]"
                     />
                   </div>
                 </div>

@@ -316,7 +316,7 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
       )}
 
       {/* 1. Cabeçalho Executivo + Quantificação Técnica */}
-      <Card className="border-[var(--border)] shadow-xs">
+      <Card className="border-[var(--border)]">
         <CardContent className="p-4 sm:p-5 space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3 min-w-0">
@@ -325,7 +325,7 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display text-base sm:text-lg font-extrabold text-[var(--ink)]">
+                  <h2 className="font-sans text-base sm:text-lg font-extrabold text-[var(--ink)]">
                     Espelho {draft.document_type} Automático
                   </h2>
                   <Badge variant="navy" className="font-mono text-[10px]">
@@ -478,9 +478,9 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
           type="button"
           onClick={() => setActiveSection("form")}
           className={cn(
-            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer",
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
             activeSection === "form"
-              ? "bg-[var(--navy-950)] text-white shadow-xs"
+              ? "bg-[var(--navy-950)] text-[var(--surface)]"
               : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
           )}
         >
@@ -492,9 +492,9 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
           type="button"
           onClick={() => setActiveSection("signature")}
           className={cn(
-            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer",
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
             activeSection === "signature"
-              ? "bg-[var(--navy-950)] text-white shadow-xs"
+              ? "bg-[var(--navy-950)] text-[var(--surface)]"
               : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
           )}
         >
@@ -507,7 +507,7 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
       {activeSection === "form" && (
         <div className="space-y-5">
           {/* Seleção 1-Clique de Tipo de Serviço */}
-          <Card className="border-[var(--border)] shadow-xs">
+          <Card className="border-[var(--border)]">
             <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="text-base">Escopo Técnico Pré-Moldado (1 Clique)</CardTitle>
               <CardDescription className="text-xs">
@@ -525,10 +525,10 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                       type="button"
                       onClick={() => handleSelectPreset(preset.key)}
                       className={cn(
-                        "rounded-xl border p-3.5 text-left transition-all cursor-pointer",
+                        "rounded-xl border p-3.5 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
                         selected
-                          ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-white shadow-xs"
-                          : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--amber-600)] hover:bg-white",
+                          ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
+                          : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--amber-600)] hover:bg-[var(--surface)]",
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -557,7 +557,7 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
           </Card>
 
           {/* Dados Oficiais organizados em 2 blocos limpos */}
-          <Card className="border-[var(--border)] shadow-xs">
+          <Card className="border-[var(--border)]">
             <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="text-base">Dados Oficiais da {draft.document_type}</CardTitle>
               <CardDescription className="text-xs">
@@ -746,7 +746,7 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
       {activeSection === "signature" && (
         <div className="space-y-5">
           {/* Modo de Assinatura */}
-          <Card className="border-[var(--border)] shadow-xs">
+          <Card className="border-[var(--border)]">
             <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="flex items-center gap-2 text-base">
                 <PenTool className="h-4 w-4 text-[var(--amber-500)]" />
@@ -763,10 +763,10 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                   type="button"
                   onClick={() => setSignatureMode("digitalized")}
                   className={cn(
-                    "rounded-xl border p-4 text-left transition-all cursor-pointer flex flex-col justify-between gap-3",
+                    "rounded-xl border p-4 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer flex flex-col justify-between gap-3",
                     signatureMode === "digitalized"
                       ? "border-[var(--success)] bg-[var(--success-bg)]/65 ring-2 ring-[var(--success)]/20"
-                      : "border-[var(--border)] bg-white hover:border-[var(--line)]",
+                      : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--line)]",
                   )}
                 >
                   <div className="space-y-1">
@@ -781,7 +781,7 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                     </p>
                   </div>
 
-                  <div className="rounded-lg border border-[var(--border)] bg-white p-2.5 h-16 flex items-center justify-center transparency-checkerboard">
+                  <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2.5 h-16 flex items-center justify-center transparency-checkerboard">
                     {resolvedSignature ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -802,10 +802,10 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                   type="button"
                   onClick={() => setSignatureMode("icp_brasil")}
                   className={cn(
-                    "rounded-xl border p-4 text-left transition-all cursor-pointer flex flex-col justify-between gap-3",
+                    "rounded-xl border p-4 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer flex flex-col justify-between gap-3",
                     signatureMode === "icp_brasil"
                       ? "border-[var(--navy-950)] bg-[var(--surface-subtle)] ring-2 ring-[var(--navy-950)]/15"
-                      : "border-[var(--border)] bg-white hover:border-[var(--line)]",
+                      : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--line)]",
                   )}
                 >
                   <div className="space-y-1">
@@ -847,8 +847,8 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                       className={cn(
                         "rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
                         copyFormat === "text"
-                          ? "bg-[var(--navy-950)] text-white"
-                          : "bg-white border border-[var(--border)] text-[var(--ink-muted)]",
+                          ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                          : "bg-[var(--surface)] border border-[var(--border)] text-[var(--ink-muted)]",
                       )}
                     >
                       Texto Limpo
@@ -860,8 +860,8 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                       className={cn(
                         "rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
                         copyFormat === "json"
-                          ? "bg-[var(--navy-950)] text-white"
-                          : "bg-white border border-[var(--border)] text-[var(--ink-muted)]",
+                          ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                          : "bg-[var(--surface)] border border-[var(--border)] text-[var(--ink-muted)]",
                       )}
                     >
                       JSON
@@ -871,7 +871,7 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-7 text-xs bg-white"
+                      className="h-7 text-xs bg-[var(--surface)]"
                       onClick={() => setShowStructuredPreview((v) => !v)}
                     >
                       {showStructuredPreview ? "Ocultar" : "Visualizar"}
@@ -892,7 +892,7 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
           </Card>
 
           {/* Conferência dos Dados Puxados Automaticamente */}
-          <Card className="border-[var(--border)] shadow-xs">
+          <Card className="border-[var(--border)]">
             <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="flex items-center gap-2 text-base">
                 <BadgeCheck className="h-4 w-4 text-[var(--success-text)]" />
@@ -948,7 +948,7 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[var(--border)] bg-white p-3.5 space-y-1.5">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5 space-y-1.5">
                 <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                   <Zap className="h-3.5 w-3.5 text-[var(--amber-500)]" />
                   Atividades Inclusas na {draft.document_type}

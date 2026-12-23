@@ -17,7 +17,9 @@ import type {
 
 const LocationMap = dynamic(() => import("./LocationMap"), {
   ssr: false,
-  loading: () => <div className="h-72 animate-pulse rounded-xl bg-[var(--surface-subtle)]" />,
+  loading: () => (
+    <div className="t-skeleton h-72 w-full rounded-[var(--radius-sheet)]" aria-hidden="true" />
+  ),
 });
 const origins = {
   fatura: "CEP da fatura",

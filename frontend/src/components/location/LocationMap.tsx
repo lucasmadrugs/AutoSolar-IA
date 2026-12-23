@@ -238,7 +238,7 @@ export default function LocationMap({ point, cityOnly, onMove }: Props) {
             key={id}
             type="button"
             aria-pressed={layer === id}
-            className="flex flex-auto items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold text-[var(--ink-muted)] aria-pressed:bg-[var(--navy-950)] aria-pressed:text-white"
+            className="flex flex-auto items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold text-[var(--ink-muted)] aria-pressed:bg-[var(--navy-950)] aria-pressed:text-[var(--surface)]"
             onClick={() => {
               if (id === layer && !image && !satelliteFailed) return;
               setSatelliteFailed(false);
@@ -259,7 +259,7 @@ export default function LocationMap({ point, cityOnly, onMove }: Props) {
           data-layer={layer}
           className="h-[290px] w-full sm:h-[344px]"
         />
-        <span className="pointer-events-none absolute right-3 top-3 z-[500] rounded-lg border border-[var(--border)] bg-white px-2 py-1 text-xs font-bold text-[var(--ink)]">
+        <span className="pointer-events-none absolute right-3 top-3 z-[500] rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs font-bold text-[var(--ink)]">
           ↑ N
         </span>
       </div>

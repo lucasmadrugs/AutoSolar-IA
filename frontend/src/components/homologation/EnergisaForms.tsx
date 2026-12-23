@@ -8,7 +8,7 @@ type Props = {
 };
 
 const control =
-  "mt-1 block w-full min-w-0 rounded-lg border border-[var(--line)] bg-white px-2 py-2 text-sm font-normal text-[var(--ink)] focus:ring-2 focus:ring-[var(--amber-500)]";
+  "mt-1 block w-full min-w-0 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-2 text-sm font-normal text-[var(--ink)] focus:ring-2 focus:ring-[var(--amber-500)]";
 const grid = "grid gap-3 sm:grid-cols-2 lg:grid-cols-3";
 
 export function EnergisaForms({ value, onChange, declarations, allocation }: Props) {
@@ -59,7 +59,7 @@ export function EnergisaForms({ value, onChange, declarations, allocation }: Pro
   const rows = form.loads ?? [];
   const marks = form.declarations ?? [];
   return (
-    <section className="space-y-4 rounded-xl border border-[var(--border)] bg-white p-5 text-xs font-medium text-[var(--ink)]">
+    <section className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 text-xs font-medium text-[var(--ink)]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-bold text-[var(--ink)]">Anexos da Energisa</h3>
@@ -148,7 +148,7 @@ export function EnergisaForms({ value, onChange, declarations, allocation }: Pro
           ))}
           <button
             type="button"
-            className="rounded-lg bg-[var(--navy-950)] px-3 py-2 text-white disabled:opacity-40"
+            className="rounded-lg bg-[var(--navy-950)] px-3 py-2 text-[var(--surface)] disabled:opacity-40"
             disabled={rows.length >= 20}
             onClick={() => set("loads", [...rows, {}])}
           >
