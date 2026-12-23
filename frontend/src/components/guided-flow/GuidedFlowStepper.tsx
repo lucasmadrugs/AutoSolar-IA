@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
   ChevronLeft,
@@ -45,7 +45,10 @@ export function GuidedFlowStepper({
   disabled = false,
 }: GuidedFlowStepperProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const pillRef = useRef<HTMLSpanElement | null>(null);
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const wasVisibleRef = useRef(false);
+  const lastActiveIdRef = useRef<EtapaFluxoId | null>(null);
   const [hasOverflow, setHasOverflow] = useState(false);
   const [navSide, setNavSide] = useState<"right" | "left">("right");
 
@@ -59,6 +62,49 @@ export function GuidedFlowStepper({
       ...(propostaStep ? [propostaStep] : []),
     ];
   }, [etapas]);
+
+  const movePill = useCallback((targetId: EtapaFluxoId, animate: boolean) => {
+    const listEl = scrollRef.current;
+    const pillEl = pillRef.current;
+    if (!listEl || !pillEl) return;
+
+    const activeBtn =
+      Array.from(listEl.querySelectorAll<HTMLButtonElement>("button[data-step-id]")).find(
+        (el) => el.dataset.stepId === targetId,
+      ) ?? null;
+
+    if (!activeBtn) {
+      pillEl.style.opacity = "0";
+      wasVisibleRef.current = false;
+      lastActiveIdRef.current = null;
+      return;
+    }
+
+    const left = activeBtn.offsetLeft;
+    const top = activeBtn.offsetTop;
+    const width = activeBtn.offsetWidth;
+    const height = activeBtn.offsetHeight;
+
+    if (!animate) {
+      const prevTransition = pillEl.style.transition;
+      pillEl.style.transition = "none";
+      pillEl.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+      pillEl.style.width = `${width}px`;
+      pillEl.style.height = `${height}px`;
+      pillEl.style.opacity = "1";
+      void pillEl.offsetWidth;
+      pillEl.style.transition = prevTransition;
+    } else {
+      pillEl.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+      pillEl.style.width = `${width}px`;
+      pillEl.style.height = `${height}px`;
+      pillEl.style.opacity = "1";
+    }
+
+    listEl.dataset.sliding = "true";
+    wasVisibleRef.current = true;
+    lastActiveIdRef.current = targetId;
+  }, []);
 
   const syncScrollState = useCallback(() => {
     const el = scrollRef.current;
@@ -78,23 +124,38 @@ export function GuidedFlowStepper({
     }
   }, []);
 
+  useLayoutEffect(() => {
+    const shouldAnimate =
+      wasVisibleRef.current &&
+      lastActiveIdRef.current !== null &&
+      lastActiveIdRef.current !== etapaAtual;
+    movePill(etapaAtual, shouldAnimate);
+  }, [etapaAtual, orderedAll, movePill]);
+
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
 
+    const handleResize = () => {
+      syncScrollState();
+      movePill(lastActiveIdRef.current ?? etapaAtual, false);
+    };
+
     const rafId = window.requestAnimationFrame(syncScrollState);
     el.addEventListener("scroll", syncScrollState, { passive: true });
+    window.addEventListener("resize", handleResize);
 
     const observer =
-      typeof ResizeObserver !== "undefined" ? new ResizeObserver(syncScrollState) : null;
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(handleResize) : null;
     observer?.observe(el);
 
     return () => {
       window.cancelAnimationFrame(rafId);
       el.removeEventListener("scroll", syncScrollState);
+      window.removeEventListener("resize", handleResize);
       observer?.disconnect();
     };
-  }, [syncScrollState, orderedAll.length]);
+  }, [syncScrollState, movePill, etapaAtual, orderedAll.length]);
 
   useEffect(() => {
     const activeIndex = orderedAll.findIndex((item) => item.id === etapaAtual);
@@ -166,8 +227,9 @@ export function GuidedFlowStepper({
         ref={scrollRef}
         role="tablist"
         aria-orientation="horizontal"
-        className="flex snap-x items-stretch gap-1.5 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+        className="t-stepper-list flex snap-x items-stretch gap-1.5 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
       >
+        <span ref={pillRef} className="t-stepper-pill" aria-hidden="true" />
         {orderedAll.map((etapa, index) => {
           const isActive = etapaAtual === etapa.id;
           const isLocked = !etapa.desbloqueada;
@@ -192,6 +254,7 @@ export function GuidedFlowStepper({
                   buttonRefs.current[index] = el;
                 }}
                 id={`stepper-step-${etapa.id}`}
+                data-step-id={etapa.id}
                 role="tab"
                 type="button"
                 aria-selected={isActive}
@@ -210,20 +273,20 @@ export function GuidedFlowStepper({
                     : `${etapa.titulo} (${meta.label})`
                 }
                 className={cn(
-                  "flex min-h-11 shrink-0 snap-start items-center gap-2.5 rounded-[var(--radius-control)] border px-3 py-2 text-left transition-colors duration-[var(--duration-quick)]",
+                  "t-stepper-tab flex min-h-11 shrink-0 snap-start items-center gap-2.5 rounded-[var(--radius-control)] border px-3 py-2 text-left",
                   isActive ? "app-focus-dark" : "app-focus",
                   isActive
-                    ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
+                    ? "border-transparent bg-transparent text-[var(--surface)]"
                     : isLocked
-                      ? "cursor-not-allowed border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-subtle)] opacity-75"
+                      ? "cursor-not-allowed border-[var(--border)] bg-[var(--surface-subtle)]/65 text-[var(--ink-subtle)] opacity-75"
                       : etapa.opcional
-                        ? "cursor-pointer border-dashed border-[var(--line)] bg-[var(--surface-subtle)]/70 text-[var(--ink-muted)] hover:border-[var(--amber-600)] hover:bg-[var(--amber-bg)] hover:text-[var(--ink)]"
-                        : "cursor-pointer border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--line)] hover:bg-[var(--surface-subtle)]",
+                        ? "cursor-pointer border-dashed border-[var(--line)] bg-[var(--surface-subtle)]/55 text-[var(--ink-muted)] hover:border-[var(--amber-600)] hover:bg-[var(--amber-bg)] hover:text-[var(--ink)]"
+                        : "cursor-pointer border-[var(--border)] bg-transparent text-[var(--ink)] hover:border-[var(--line)] hover:bg-[var(--surface-subtle)]/80",
                 )}
               >
                 <span
                   className={cn(
-                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-stamp)] font-mono text-[11px] font-bold tabular-nums",
+                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-stamp)] font-mono text-[11px] font-bold tabular-nums transition-[color,background-color,border-color] duration-[var(--tabs-dur)] ease-[var(--tabs-ease)]",
                     isActive
                       ? "bg-[var(--amber-500)] text-[var(--navy-950)]"
                       : isLocked
@@ -256,7 +319,7 @@ export function GuidedFlowStepper({
                   </span>
                   <span
                     className={cn(
-                      "mt-0.5 inline-flex items-center gap-1 whitespace-nowrap text-[10.5px] font-medium leading-none",
+                      "mt-0.5 inline-flex items-center gap-1 whitespace-nowrap text-[10.5px] font-medium leading-none transition-colors duration-[var(--tabs-dur)] ease-[var(--tabs-ease)]",
                       isActive
                         ? "text-[var(--amber-border)]"
                         : isLocked
