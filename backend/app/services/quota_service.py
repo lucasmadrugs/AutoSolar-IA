@@ -231,7 +231,7 @@ def enforce_operation_quota(
     db: Session,
     *,
     integrador_id: str,
-    usuario_id: str,
+    usuario_id: str | None,
     plano: str,
     operation: str,
 ) -> None:
@@ -271,6 +271,9 @@ def enforce_operation_quota(
                 ),
                 headers={"Retry-After": "3600"},
             )
+
+    if not usuario_id:
+        return
 
     used_user_hour = int(
         db.scalar(

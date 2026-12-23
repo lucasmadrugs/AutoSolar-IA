@@ -140,9 +140,12 @@ class Settings(BaseSettings):
     def _validate_production_security(self) -> "Settings":
         from urllib.parse import urlsplit
 
-        if self.cookie_samesite == "none" and not self.cookie_secure:
-            raise ValueError("COOKIE_SAMESITE=none exige COOKIE_SECURE=true.")
         if self.app_env == "production":
+            explicit_cookie_secure = (
+                "cookie_secure" in self.model_fields_set or bool(os.environ.get("COOKIE_SECURE"))
+            )
+            if not explicit_cookie_secure:
+                self.cookie_secure = True
             if not self.cookie_secure:
                 raise ValueError("APP_ENV=production exige COOKIE_SECURE=true.")
             for origin in self.cors_origins_list:
@@ -151,6 +154,8 @@ class Settings(BaseSettings):
                 parsed = urlsplit(origin)
                 if parsed.scheme not in ("http", "https") or not parsed.netloc or parsed.path not in ("", "/"):
                     raise ValueError(f"Origem CORS inválida em produção: {origin}")
+        if self.cookie_samesite == "none" and not self.cookie_secure:
+            raise ValueError("COOKIE_SAMESITE=none exige COOKIE_SECURE=true.")
         return self
 
     @property

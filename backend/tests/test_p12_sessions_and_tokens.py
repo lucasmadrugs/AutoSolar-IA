@@ -229,7 +229,8 @@ def test_p12_token_with_wrong_issuer_or_audience_or_supabase_secret_is_rejected(
     assert c2.get("/api/v1/auth/me").status_code == 401
 
     # Token assinado com SUPABASE_JWT_SECRET (fallback antigo) -> recusado (401)
-    monkeypatch.setattr(settings, "supabase_jwt_secret", "sb-legacy-secret-for-test")
+    legacy_secret = "sb-legacy-secret-for-test-at-least-32-bytes"
+    monkeypatch.setattr(settings, "supabase_jwt_secret", legacy_secret)
     sb_token = jwt.encode(
         {
             "sub": "sb-user-1",
@@ -238,7 +239,7 @@ def test_p12_token_with_wrong_issuer_or_audience_or_supabase_secret_is_rejected(
             "iat": int(now.timestamp()),
             "exp": int((now + timedelta(minutes=15)).timestamp()),
         },
-        "sb-legacy-secret-for-test",
+        legacy_secret,
         algorithm="HS256",
     )
     c3 = TestClient(app)

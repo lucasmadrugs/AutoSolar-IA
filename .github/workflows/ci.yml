@@ -80,7 +80,7 @@ jobs:
         run: npm --prefix frontend run lint
 
       - name: Typecheck (TypeScript)
-        run: npx --prefix frontend tsc --noEmit
+        run: ./frontend/node_modules/.bin/tsc --noEmit -p frontend/tsconfig.json
 
       - name: Build de produção (Next.js)
         env:

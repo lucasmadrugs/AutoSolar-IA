@@ -107,11 +107,7 @@ function NormaFormModalInner({
   const [notasPraticas, setNotasPraticas] = useState(existingDoc?.notas_praticas ?? "");
   const observacaoVerificacao = existingDoc?.observacao_verificacao ?? "";
   const [escopo, setEscopo] = useState<NormaEscopo>(
-    canEditExistingDirectly && existingDoc
-      ? existingDoc.escopo
-      : isAdmin && !isEdit
-        ? "privado"
-        : "privado",
+    canEditExistingDirectly && existingDoc ? existingDoc.escopo : "privado",
   );
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);

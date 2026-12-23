@@ -49,7 +49,7 @@ def preview_unifilar_cad(
 
     project = get_owned_project_or_403(db, project_id, ctx)
     enforce_operation_quota(
-        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="cad"
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=getattr(ctx, "plano", "free_dev"), operation="cad"
     )
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     started = time.monotonic()
@@ -80,7 +80,7 @@ def download_unifilar_dxf(
 
     project = get_owned_project_or_403(db, project_id, ctx)
     enforce_operation_quota(
-        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="cad"
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=getattr(ctx, "plano", "free_dev"), operation="cad"
     )
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     started = time.monotonic()
@@ -138,7 +138,7 @@ def download_unifilar_svg(
 
     project = get_owned_project_or_403(db, project_id, ctx)
     enforce_operation_quota(
-        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="cad"
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=getattr(ctx, "plano", "free_dev"), operation="cad"
     )
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     started = time.monotonic()

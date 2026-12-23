@@ -129,6 +129,7 @@ def sanitize_svg_markup(svg_markup: str) -> str:
     if not svg_markup or not svg_markup.strip():
         return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"></svg>'
 
+    has_xml_decl = svg_markup.lstrip().startswith("<?xml ")
     cleaned_input = _DANGEROUS_XML_PREAMBLE_RE.sub("", svg_markup)
     try:
         root = ET.fromstring(cleaned_input)
@@ -139,4 +140,4 @@ def sanitize_svg_markup(svg_markup: str) -> str:
         return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"></svg>'
 
     _sanitize_element(root)
-    return ET.tostring(root, encoding="unicode")
+    return ET.tostring(root, encoding="unicode", xml_declaration=has_xml_decl)
