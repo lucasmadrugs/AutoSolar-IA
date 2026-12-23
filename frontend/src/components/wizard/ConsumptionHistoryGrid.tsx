@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatNumberBR } from "@/lib/formatters";
 import type { MonthlyConsumptionItem } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 interface ConsumptionHistoryGridProps {
   history: MonthlyConsumptionItem[];
@@ -43,19 +44,17 @@ export function ConsumptionHistoryGrid({ history, onChange }: ConsumptionHistory
     <div className="space-y-4">
       {/* Cabeçalho resumo + preenchimento rápido por média */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-2">
-            <BarChart3 className="h-4 w-4 text-[#F59E0B]" />
-            <span className="text-xs font-semibold uppercase tracking-wide text-[#475569]">
-              Média Mensal:
-            </span>
-            <span className="font-mono text-sm font-bold text-[#0F172A] tabular-nums">
+            <BarChart3 className="h-4 w-4 text-[var(--amber-600)]" aria-hidden="true" />
+            <span className="text-xs font-semibold text-[var(--ink-muted)]">Média mensal:</span>
+            <span className="font-mono text-sm font-bold tabular-nums text-[var(--ink)]">
               {formatNumberBR(averageKwh, 0)} kWh/mês
             </span>
           </div>
-          <div className="hidden sm:flex items-center gap-1.5 text-xs text-[#64748B]">
+          <div className="hidden items-center gap-1.5 text-xs text-[var(--ink-muted)] sm:flex">
             <span>Total 12m:</span>
-            <span className="font-mono font-semibold text-[#334155] tabular-nums">
+            <span className="font-mono font-semibold tabular-nums text-[var(--ink)]">
               {formatNumberBR(annualTotalKwh, 0)} kWh
             </span>
           </div>
@@ -64,39 +63,40 @@ export function ConsumptionHistoryGrid({ history, onChange }: ConsumptionHistory
         <div className="flex items-center gap-2">
           <Input
             id="quick-avg-kwh"
+            aria-label="Média mensal em kWh para aplicar aos 12 meses"
             type="number"
             min={50}
             step={10}
             placeholder="Média kWh"
             value={quickAverage}
             onChange={(e) => setQuickAverage(e.target.value)}
-            className="h-8 w-28 text-xs font-mono"
+            className="h-10 w-28 font-mono text-xs tabular-nums"
           />
           <Button
             type="button"
             variant="outline"
             size="sm"
+            className="min-h-10"
             onClick={applyQuickAverage}
             disabled={!quickAverage}
           >
-            <Wand2 className="h-3.5 w-3.5 text-[#F59E0B]" />
+            <Wand2 className="h-3.5 w-3.5 text-[var(--amber-700)]" aria-hidden="true" />
             Aplicar nos 12 meses
           </Button>
         </div>
       </div>
 
-      {/* Gráfico de barras limpo em SVG (sazonalidade 12 meses) */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 pt-4 pb-3">
-        <div className="relative h-32 flex items-end gap-1.5 sm:gap-2">
-          {/* Linha tracejada de média */}
+      {/* Gráfico de barras limpo (sazonalidade 12 meses) */}
+      <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)]/65 px-4 pb-3 pt-4">
+        <div className="relative flex h-32 items-end gap-1.5 sm:gap-2">
           {averageKwh > 0 && (
             <div
-              className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[#10B981]"
+              className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[var(--success)]"
               style={{
                 bottom: `${Math.min((averageKwh / maxKwh) * 100, 96)}%`,
               }}
             >
-              <span className="absolute -top-4 right-0 rounded bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-semibold text-[#047857] font-mono">
+              <span className="absolute -top-4 right-0 rounded-[var(--radius-stamp)] border border-[var(--success-border)] bg-[var(--success-bg)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--success-text)]">
                 Média {Math.round(averageKwh)} kWh
               </span>
             </div>
@@ -106,15 +106,18 @@ export function ConsumptionHistoryGrid({ history, onChange }: ConsumptionHistory
             const pct = maxKwh > 0 ? Math.max((item.kwh / maxKwh) * 100, item.kwh > 0 ? 6 : 2) : 2;
             const isPeak = item.kwh === maxKwh && item.kwh > 0;
             return (
-              <div key={`${item.month}-${idx}`} className="flex-1 flex flex-col items-center h-full justify-end">
+              <div
+                key={`${item.month}-${idx}`}
+                className="flex h-full flex-1 flex-col items-center justify-end"
+              >
                 <div
                   title={`${item.month}: ${item.kwh} kWh`}
-                  className="w-full max-w-[34px] rounded-t-md transition-all duration-200"
-                  style={{
-                    height: `${pct}%`,
-                    backgroundColor: isPeak ? "#F59E0B" : "#0F172A",
-                    opacity: item.kwh > 0 ? 1 : 0.2,
-                  }}
+                  className={cn(
+                    "w-full max-w-[34px] rounded-t-[var(--radius-stamp)] transition-[height] duration-[var(--duration-fast)]",
+                    isPeak ? "bg-[var(--amber-500)]" : "bg-[var(--navy-950)]",
+                    item.kwh <= 0 && "opacity-20",
+                  )}
+                  style={{ height: `${pct}%` }}
                 />
               </div>
             );
@@ -124,7 +127,7 @@ export function ConsumptionHistoryGrid({ history, onChange }: ConsumptionHistory
           {history.map((item, idx) => (
             <div
               key={`lbl-${item.month}-${idx}`}
-              className="flex-1 text-center text-[10px] font-semibold text-[#64748B] truncate"
+              className="flex-1 truncate text-center text-[10.5px] font-semibold text-[var(--ink-muted)]"
             >
               {item.month.split("/")[0]}
             </div>
@@ -133,15 +136,15 @@ export function ConsumptionHistoryGrid({ history, onChange }: ConsumptionHistory
       </div>
 
       {/* Grade editável dos 12 meses */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
         {history.map((item, idx) => (
           <div
             key={`input-${item.month}-${idx}`}
-            className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-2 transition-colors focus-within:border-[#F59E0B]"
+            className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 transition-colors focus-within:border-[var(--ink)]"
           >
             <label
               htmlFor={`month-kwh-${idx}`}
-              className="block text-[11px] font-semibold text-[#64748B]"
+              className="block text-[11px] font-semibold text-[var(--ink-muted)]"
             >
               {item.month}
             </label>
@@ -153,9 +156,9 @@ export function ConsumptionHistoryGrid({ history, onChange }: ConsumptionHistory
                 step={1}
                 value={item.kwh}
                 onChange={(e) => handleMonthValueChange(idx, e.target.value)}
-                className="w-full bg-transparent font-mono text-sm font-semibold text-[#0F172A] tabular-nums focus:outline-none"
+                className="w-full bg-transparent font-mono text-sm font-semibold tabular-nums text-[var(--ink)] focus:outline-none"
               />
-              <span className="text-[11px] font-medium text-[#94A3B8]">kWh</span>
+              <span className="font-mono text-[11px] font-medium text-[var(--ink-subtle)]">kWh</span>
             </div>
           </div>
         ))}

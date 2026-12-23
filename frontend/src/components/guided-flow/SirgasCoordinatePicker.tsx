@@ -121,33 +121,33 @@ export function SirgasCoordinatePicker({
   }
 
   return (
-    <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-4">
+    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#11182B]">
-            <Compass className="h-4 w-4 text-[#F5A114]" />
+          <h3 className="flex items-center gap-1.5 text-sm font-bold text-[var(--ink)]">
+            <Compass className="h-4 w-4 text-[var(--amber-500)]" />
             Localização SIRGAS 2000 (Fonte única do projeto)
           </h3>
-          <p className="mt-0.5 text-xs text-[#64748B]">
-            Endereço da fatura: <strong className="text-[#334155]">{installationAddress || "—"}</strong>
+          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+            Endereço da fatura: <strong className="text-[var(--ink)]">{installationAddress || "—"}</strong>
           </p>
         </div>
         <span
           className={cn(
             "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold",
             confirmada && hasValidPair
-              ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
-              : "border-[#E2E8F0] bg-white text-[#475569]",
+              ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]"
+              : "border-[var(--border)] bg-white text-[var(--ink-muted)]",
           )}
         >
           {confirmada && hasValidPair ? (
             <>
-              <CheckCircle2 className="h-3.5 w-3.5 text-[#10B981]" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success-text)]" />
               Pino confirmado
             </>
           ) : (
             <>
-              <MapPin className="h-3.5 w-3.5 text-[#64748B]" />
+              <MapPin className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
               Aguardando confirmação do pino
             </>
           )}
@@ -157,7 +157,7 @@ export function SirgasCoordinatePicker({
       {/* Plano interativo de ajuste fino do pino SIRGAS 2000 */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <div className="relative overflow-hidden rounded-lg border border-[#CBD5E1] bg-white">
+          <div className="relative overflow-hidden rounded-lg border border-[var(--line)] bg-white">
             <svg
               role="application"
               aria-label="Grade interativa para posicionar pino SIRGAS 2000"
@@ -165,35 +165,35 @@ export function SirgasCoordinatePicker({
               onClick={handleMapClick}
               className="h-48 w-full cursor-crosshair select-none"
             >
-              <rect width="320" height="190" fill="#F1F5F9" />
+              <rect width="320" height="190" fill="var(--surface-subtle)" />
               {/* Grade métrica de referência */}
               {[40, 80, 120, 160, 200, 240, 280].map((x) => (
-                <line key={`vx-${x}`} x1={x} y1={0} x2={x} y2={190} stroke="#E2E8F0" strokeWidth="1" />
+                <line key={`vx-${x}`} x1={x} y1={0} x2={x} y2={190} stroke="var(--border)" strokeWidth="1" />
               ))}
               {[38, 76, 114, 152].map((y) => (
-                <line key={`hy-${y}`} x1={0} y1={y} x2={320} y2={y} stroke="#E2E8F0" strokeWidth="1" />
+                <line key={`hy-${y}`} x1={0} y1={y} x2={320} y2={y} stroke="var(--border)" strokeWidth="1" />
               ))}
               {/* Eixos centrais */}
-              <line x1={160} y1={0} x2={160} y2={190} stroke="#CBD5E1" strokeDasharray="4 4" />
-              <line x1={0} y1={95} x2={320} y2={95} stroke="#CBD5E1" strokeDasharray="4 4" />
+              <line x1={160} y1={0} x2={160} y2={190} stroke="var(--line)" strokeDasharray="4 4" />
+              <line x1={0} y1={95} x2={320} y2={95} stroke="var(--line)" strokeDasharray="4 4" />
               {/* Rosa dos ventos */}
               <g transform="translate(28, 28)">
-                <circle cx="0" cy="0" r="14" fill="#FFFFFF" stroke="#CBD5E1" />
-                <text x="0" y="3.5" textAnchor="middle" fontSize="10" fontWeight="bold" fill="#11182B">
+                <circle cx="0" cy="0" r="14" fill="var(--surface)" stroke="var(--line)" />
+                <text x="0" y="3.5" textAnchor="middle" fontSize="10" fontWeight="bold" fill="var(--navy-950)">
                   N
                 </text>
               </g>
               {/* Pino da UC */}
               <g transform="translate(160, 95)">
-                <circle cx="0" cy="0" r="18" fill={confirmada ? "#10B981" : "#F5A114"} opacity="0.2" />
-                <circle cx="0" cy="0" r="6" fill={confirmada ? "#047857" : "#D97706"} stroke="#FFFFFF" strokeWidth="2" />
+                <circle cx="0" cy="0" r="18" fill={confirmada ? "var(--success)" : "var(--amber-500)"} opacity="0.2" />
+                <circle cx="0" cy="0" r="6" fill={confirmada ? "var(--success-text)" : "var(--amber-700)"} stroke="var(--surface)" strokeWidth="2" />
               </g>
-              <text x="12" y="178" fontSize="9.5" fill="#475569" fontFamily="monospace">
+              <text x="12" y="178" fontSize="9.5" fill="var(--ink-muted)" fontFamily="monospace">
                 Clique no quadro para ajustar o pino (±0,02°) · SIRGAS 2000
               </text>
             </svg>
           </div>
-          <p className="mt-1.5 text-[11px] text-[#64748B]">
+          <p className="mt-1.5 text-[11px] text-[var(--ink-muted)]">
             Esta coordenada alimenta automaticamente Memorial, ART/TRT, anexos e conversões GMS/UTM.
           </p>
         </div>
@@ -201,7 +201,7 @@ export function SirgasCoordinatePicker({
         <div className="lg:col-span-7 space-y-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <Label htmlFor="field-latitude" className="text-xs font-semibold text-[#11182B]">
+              <Label htmlFor="field-latitude" className="text-xs font-semibold text-[var(--ink)]">
                 Latitude decimal (SIRGAS 2000)
               </Label>
               <Input
@@ -219,13 +219,13 @@ export function SirgasCoordinatePicker({
                 aria-invalid={Boolean(inlineFormatError)}
                 className={cn(
                   "mt-1 min-h-11 font-mono text-sm bg-white",
-                  inlineFormatError && "border-red-500 focus-visible:ring-red-500",
+                  inlineFormatError && "border-[var(--danger)] focus-visible:ring-[var(--danger)]",
                 )}
               />
             </div>
 
             <div>
-              <Label htmlFor="field-longitude" className="text-xs font-semibold text-[#11182B]">
+              <Label htmlFor="field-longitude" className="text-xs font-semibold text-[var(--ink)]">
                 Longitude decimal (SIRGAS 2000)
               </Label>
               <Input
@@ -243,41 +243,41 @@ export function SirgasCoordinatePicker({
                 aria-invalid={Boolean(inlineFormatError)}
                 className={cn(
                   "mt-1 min-h-11 font-mono text-sm bg-white",
-                  inlineFormatError && "border-red-500 focus-visible:ring-red-500",
+                  inlineFormatError && "border-[var(--danger)] focus-visible:ring-[var(--danger)]",
                 )}
               />
             </div>
           </div>
 
           {(inlineFormatError || displayedServerError) && (
-            <p role="alert" className="text-xs font-semibold text-red-700">
+            <p role="alert" className="text-xs font-semibold text-[var(--danger-text)]">
               {inlineFormatError || displayedServerError}
             </p>
           )}
 
           {/* Saídas automáticas Decimal / GMS / UTM */}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <div className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Decimal</p>
-              <p className="mt-0.5 font-mono text-xs font-semibold text-[#11182B] tabular-nums">
+            <div className="rounded-lg border border-[var(--border)] bg-white px-3 py-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Decimal</p>
+              <p className="mt-0.5 font-mono text-xs font-semibold text-[var(--ink)] tabular-nums">
                 {preview?.decimal
                   ? `${preview.decimal.latitude.toFixed(6)}, ${preview.decimal.longitude.toFixed(6)}`
                   : "—"}
               </p>
             </div>
-            <div className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">GMS</p>
-              <p className="mt-0.5 font-mono text-[11px] font-semibold text-[#11182B] tabular-nums">
+            <div className="rounded-lg border border-[var(--border)] bg-white px-3 py-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">GMS</p>
+              <p className="mt-0.5 font-mono text-[11px] font-semibold text-[var(--ink)] tabular-nums">
                 {preview?.gms ? `${preview.gms.latitude} · ${preview.gms.longitude}` : "—"}
               </p>
             </div>
-            <div className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+            <div className="rounded-lg border border-[var(--border)] bg-white px-3 py-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                 UTM SIRGAS 2000
               </p>
-              <p className="mt-0.5 font-mono text-[11px] font-semibold text-[#11182B] tabular-nums">
+              <p className="mt-0.5 font-mono text-[11px] font-semibold text-[var(--ink)] tabular-nums">
                 {converting ? (
-                  <span className="inline-flex items-center gap-1 text-[#64748B]">
+                  <span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
                     <Loader2 className="h-3 w-3 animate-spin" /> Calculando…
                   </span>
                 ) : preview?.utm ? (
@@ -306,7 +306,7 @@ export function SirgasCoordinatePicker({
               }
               className="min-h-11"
             >
-              <Crosshair className="h-4 w-4 text-[#F5A114]" />
+              <Crosshair className="h-4 w-4 text-[var(--amber-500)]" />
               {confirmada && hasValidPair
                 ? "Localização SIRGAS 2000 confirmada"
                 : "Confirmar pino SIRGAS 2000"}

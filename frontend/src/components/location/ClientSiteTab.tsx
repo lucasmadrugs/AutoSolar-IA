@@ -71,12 +71,12 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
     }
   }
   return (
-    <div id="cliente-uc" className="space-y-4 text-sm text-slate-800">
-      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+    <div id="cliente-uc" className="space-y-4 text-sm text-[var(--ink)]">
+      <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-white p-4 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-lg font-bold">Cliente e unidade consumidora</h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-[var(--ink-muted)]">
               {project.utility_company || "Distribuidora pendente"} ·{" "}
               {String(project.homologation_config?.consumer_class || "B1 — Residencial")} ·{" "}
               {invoices.length ? invoices.length + " fatura(s) vinculada(s)" : "Sem fatura"}
@@ -88,7 +88,7 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
           </Button>
         </div>
         {showUpload && (
-          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4">
             <label className="flex items-start gap-2 text-xs">
               <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
               Tenho autorização para tratar estes dados e realizar a leitura automática local da fatura.
@@ -107,7 +107,7 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
           </div>
         )}
         {upload && (
-          <div className="space-y-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">
+          <div className="space-y-2 rounded-lg bg-[var(--warning-bg)] p-3 text-xs text-[var(--warning-text)]">
             <p className="flex items-center gap-2 break-all">
               <FileText size={16} /> {upload.attachment.original_filename} · anexar ao salvar
             </p>
@@ -141,7 +141,7 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
             </div>
           </div>
         )}
-        <details className="rounded-xl border border-slate-200 px-3 py-2.5">
+        <details className="rounded-xl border border-[var(--border)] px-3 py-2.5">
           <summary className="cursor-pointer text-sm font-semibold">Titular e contatos · {name}</summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label>
@@ -190,20 +190,20 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
           </Button>
         </div>
         {changed && (
-          <p className="text-xs text-amber-800">
+          <p className="text-xs text-[var(--warning-text)]">
             Ao salvar uma alteração de endereço ou UC, confirme novamente os pontos afetados.
           </p>
         )}
       </div>
-      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+      <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-white p-4 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 font-display text-lg font-bold">
-            <MapPinned size={19} className="text-amber-600" />
+            <MapPinned size={19} className="text-[var(--amber-700)]" />
             Mapa da instalação
           </h2>
           <select
             aria-label="Finalidade do ponto"
-            className="max-w-full rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs font-semibold"
+            className="max-w-full rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2 text-xs font-semibold"
             value={role}
             onChange={(e) => setRole(e.target.value as PointRole)}
           >
@@ -212,7 +212,7 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
           </select>
         </div>
         {project.utility_company.includes("Energisa") && project.inverter_power_kw > 10 && (
-          <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+          <p className="rounded-lg bg-[var(--warning-bg)] p-3 text-xs text-[var(--warning-text)]">
             NDU 013 §7.2.6 · informe também o centroide da área de geração na planta UTM.{" "}
             {site.points.centroide && !changed ? "Centroide registrado." : "Centroide pendente."}
           </p>
@@ -229,7 +229,7 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
         {saved && (
           <button
             type="button"
-            className="text-xs font-semibold text-red-800 hover:underline"
+            className="text-xs font-semibold text-[var(--danger-text)] hover:underline"
             disabled={working}
             onClick={() => save(null)}
           >
@@ -239,7 +239,7 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
       </div>
       {working && <p role="status">Processando…</p>}
       {error && (
-        <p role="alert" className="sticky bottom-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className="sticky bottom-3 rounded-lg bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger-text)]">
           {error}
         </p>
       )}

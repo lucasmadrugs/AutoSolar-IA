@@ -7,9 +7,9 @@ import { useParams, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowRightLeft,
-  CheckCircle2,
   ExternalLink,
+  FileCheck2,
+  FolderCog,
   Loader2,
   MapPin,
   Scale,
@@ -40,6 +40,8 @@ import { UtilitySearchCombobox } from "@/components/utilities/UtilitySearchCombo
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton";
+import { StatusAlert } from "@/components/ui/status-alert";
 import {
   anonymizeClienteLgpd,
   getDocumentSignedDownloadUrl,
@@ -91,6 +93,7 @@ function ProjectDetailContent() {
   const [project, setProject] = useState<Project | null>(null);
   const [flow, setFlow] = useState<GuidedFlowResponse | null>(null);
   const [activeEtapa, setActiveEtapa] = useState<EtapaFluxoId>("visao_geral");
+  const [etapa4View, setEtapa4View] = useState<"documentos" | "avancado">("documentos");
   const [focusSubetapa, setFocusSubetapa] = useState<string | null>(null);
   const [focusField, setFocusField] = useState<string | null>(null);
   const [siteNotice, setSiteNotice] = useState("");
@@ -223,6 +226,9 @@ function ProjectDetailContent() {
     campo?: string | null,
   ) {
     if (!project || !flow) return;
+    if (etapa === "documentos_concessionaria") {
+      setEtapa4View("documentos");
+    }
     setFocusSubetapa(subetapa ?? null);
     setFocusField(campo ?? null);
     setActiveEtapa(etapa);
@@ -328,25 +334,40 @@ function ProjectDetailContent() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20 text-sm text-[#64748B] gap-2">
-        <Loader2 className="h-5 w-5 animate-spin text-[#F59E0B]" />
-        Carregando fluxo guiado do projeto...
-      </div>
+      <SkeletonGroup label="Carregando fluxo guiado do projeto…" className="space-y-5">
+        <div className="surface-sheet space-y-3 p-5">
+          <div className="flex gap-2">
+            <Skeleton className="h-5 w-28" />
+            <Skeleton className="h-5 w-20" />
+          </div>
+          <Skeleton className="h-8 w-72 max-w-full" />
+          <Skeleton className="h-4 w-96 max-w-full" />
+        </div>
+        <div className="surface-sheet flex gap-2 p-2.5 overflow-hidden">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-12 w-36 shrink-0" />
+          ))}
+        </div>
+        <div className="surface-sheet h-64 w-full" />
+      </SkeletonGroup>
     );
   }
 
   if (error || !project || !flow) {
     return (
       <div className="space-y-4">
-        <Button asChild variant="outline" size="sm">
+        <Button asChild variant="outline" size="sm" className="min-h-11">
           <Link href="/projetos">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Voltar para Meus Projetos
           </Link>
         </Button>
-        <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
-          {error || "Projeto não encontrado."}
-        </div>
+        <StatusAlert
+          severity="blocking"
+          severityLabel="Erro"
+          title="Não foi possível abrir o projeto"
+          description={error || "Projeto não encontrado."}
+        />
       </div>
     );
   }
@@ -369,104 +390,104 @@ function ProjectDetailContent() {
     <>
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button asChild variant="outline" size="sm" className="min-h-10">
+          <Button asChild variant="outline" size="sm" className="min-h-11">
             <Link href="/projetos">
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               Meus Projetos
             </Link>
           </Button>
-          <Badge variant="outline" className="bg-white font-mono text-[11px]">
+          <Badge variant="outline" className="font-mono text-[11.5px]">
             {flow.manifesto.identidade.grupo} · {flow.manifesto.identidade.normas[0]?.codigo || "ABNT"}
           </Badge>
         </div>
 
         {justCreated && (
-          <div
+          <StatusAlert
             id="project-created-banner"
-            className="flex items-center gap-2.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3 text-sm font-semibold text-[#047857]"
-          >
-            <CheckCircle2 className="h-5 w-5 shrink-0 text-[#10B981]" />
-            Projeto {project.code} criado com sucesso! Siga o fluxo guiado a partir da Etapa 1.
-          </div>
+            severity="success"
+            severityLabel="Criado"
+            title={`Projeto ${project.code} criado com sucesso`}
+            description="Siga o fluxo guiado a partir da Etapa 1."
+          />
         )}
 
-        {/* Aviso imediato de ação do usuário ao trocar concessionária (não é warning de falta) */}
+        {/* Aviso imediato de ação do usuário ao trocar concessionária */}
         {flow.aviso_troca_concessionaria && (
-          <div
+          <StatusAlert
             id="utility-switch-notice-banner"
-            role="status"
-            className="flex items-start justify-between gap-3 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-xs text-[#92400E]"
-          >
-            <div className="flex items-start gap-2.5">
-              <ArrowRightLeft className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
-              <div>
-                <p className="font-bold text-[#11182B]">
-                  Concessionária alterada: {flow.aviso_troca_concessionaria.anterior} →{" "}
-                  {flow.aviso_troca_concessionaria.atual}
-                </p>
-                <p className="mt-0.5">{flow.aviso_troca_concessionaria.mensagem}</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              aria-label="Dispensar aviso de troca de concessionária"
-              onClick={handleDismissUtilitySwitchNotice}
-              className="rounded-md p-1 text-[#92400E] hover:bg-amber-100 cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
+            severity="warning"
+            severityLabel="Concessionária alterada"
+            title={`${flow.aviso_troca_concessionaria.anterior} → ${flow.aviso_troca_concessionaria.atual}`}
+            description={flow.aviso_troca_concessionaria.mensagem}
+            action={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Dispensar aviso de troca de concessionária"
+                onClick={handleDismissUtilitySwitchNotice}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            }
+          />
         )}
 
         {feedback && (
-          <div
+          <StatusAlert
             id="project-feedback-banner"
-            className={cn(
-              "flex items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs font-semibold",
-              feedback.type === "success"
-                ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
-                : "border-red-200 bg-red-50 text-red-700",
-            )}
-          >
-            <span>{feedback.text}</span>
-            <button
-              type="button"
-              onClick={() => setFeedback(null)}
-              className="text-[11px] opacity-70 hover:opacity-100 cursor-pointer"
-            >
-              Fechar
-            </button>
-          </div>
+            severity={feedback.type === "success" ? "success" : "blocking"}
+            severityLabel={feedback.type === "success" ? "Atualizado" : "Erro"}
+            title={feedback.text}
+            action={
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="min-h-11"
+                onClick={() => setFeedback(null)}
+              >
+                Fechar
+              </Button>
+            }
+          />
         )}
 
-        {/* Cabeçalho do Projeto + Distribuidora */}
-        <div className="flex flex-col gap-3.5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex flex-col gap-1 min-w-0">
+        {/* Cabeçalho do Projeto como folha técnica + Distribuidora */}
+        <section className="surface-sheet flex flex-col gap-4 p-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex min-w-0 flex-col gap-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="navy" className="font-mono">
                 {project.code}
               </Badge>
-              <Badge variant="outline" className="bg-white">
-                {project.connection_type}
-              </Badge>
-              <span className="text-xs text-[#64748B]">
+              <Badge variant="outline">{project.connection_type}</Badge>
+              <span className="text-xs text-[var(--ink-muted)]">
                 Criado em {formatDateBR(project.created_at)}
               </span>
             </div>
-            <h1 className="font-display text-2xl sm:text-[26px] font-extrabold tracking-tight text-[#11182B]">
+            <h1 className="font-sans text-2xl font-bold tracking-[-0.025em] text-[var(--ink)] sm:text-[26px]">
               {project.client_name}
             </h1>
-            <button type="button" onClick={() => handleSelectEtapa("cliente_uc")} className="flex max-w-full items-center gap-1.5 text-left text-xs text-[#64748B] hover:underline sm:text-sm">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" />
+            <button
+              type="button"
+              onClick={() => handleSelectEtapa("cliente_uc")}
+              className="app-focus flex max-w-full cursor-pointer items-center gap-1.5 rounded-[var(--radius-stamp)] text-left text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] hover:underline sm:text-sm"
+            >
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--ink-subtle)]" aria-hidden="true" />
               <span className="truncate">
                 {project.installation_address}
-                {project.client_document ? ` · ${project.client_document}` : ""}
+                {project.client_document ? (
+                  <>
+                    {" · "}
+                    <span className="font-mono">{project.client_document}</span>
+                  </>
+                ) : null}
               </span>
             </button>
           </div>
 
-          <div className="w-full sm:w-64 shrink-0 space-y-1.5">
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+          <div className="w-full shrink-0 space-y-1.5 sm:w-72">
+            <span className="block text-xs font-semibold text-[var(--ink-muted)]">
               Concessionária
             </span>
             <UtilitySearchCombobox
@@ -476,20 +497,22 @@ function ProjectDetailContent() {
               compact
               onChange={(nextKey) => handleChangeUtility(nextKey)}
             />
-            <button
+            <Button
               disabled={project.revisao_distribuidora_pendente}
               id="btn-project-view-utility-normas"
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setNormasDrawerOpen(true)}
-              className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-semibold text-[#11182B] hover:border-[#F5A114] hover:bg-[#FFFBEB] transition-colors cursor-pointer"
+              className="min-h-11 w-full justify-center text-xs"
             >
-              <Scale className="h-3 w-3 shrink-0 text-[#D97706]" />
+              <Scale className="h-3.5 w-3.5 shrink-0 text-[var(--amber-700)]" aria-hidden="true" />
               <span className="truncate">
                 Normas e modelos ({project.utility_company})
               </span>
-            </button>
+            </Button>
           </div>
-        </div>
+        </section>
 
         {/* Stepper Universal do Fluxo Guiado (Visão geral + Etapas 1–7 + Proposta opcional) */}
         <GuidedFlowStepper
@@ -537,9 +560,11 @@ function ProjectDetailContent() {
         {activeEtapa === "cliente_uc" && (
           <div className="space-y-5">
             {siteNotice && (
-              <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
-                {siteNotice}
-              </p>
+              <StatusAlert
+                severity="success"
+                severityLabel="Salvo"
+                title={siteNotice}
+              />
             )}
             <ClientSiteTab
               key={project.updated_at}
@@ -583,27 +608,24 @@ function ProjectDetailContent() {
               }}
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-xs">
+            <div className="surface-sheet flex flex-wrap items-center justify-between gap-3 p-4">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => handleSelectEtapa("cliente_uc")}
-                className="min-h-11"
               >
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Voltar (Cliente e UC)
               </Button>
               <Button
                 id="btn-step2-continue"
                 type="button"
                 variant="navy"
-                disabled={advancingStep}
+                loading={advancingStep}
                 onClick={() => handleContinueFromStep("equipamentos")}
-                className="min-h-11"
               >
-                {advancingStep ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 Continuar para RT e ART/TRT
-                <ArrowRight className="h-4 w-4 text-[#F5A114]" />
+                <ArrowRight className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
               </Button>
             </div>
           </div>
@@ -612,14 +634,13 @@ function ProjectDetailContent() {
         {/* ==================== ETAPA 3: RT E ART/TRT ==================== */}
         {activeEtapa === "rt_art" && (
           <div className="space-y-5">
-            {/* Cartão neutro de acesso ao Perfil do RT + Upload de ART/TRT assinada */}
-            <Card className="border-[#E2E8F0] shadow-xs">
-              <CardContent className="p-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="text-xs">
-                  <p className="font-bold text-[#11182B]">
-                    Responsável Técnico &amp; Anexo de ART/TRT assinada
+            <Card>
+              <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <div className="min-w-0 text-xs">
+                  <p className="font-bold text-[var(--ink)]">
+                    Responsável Técnico e Anexo de ART/TRT assinada
                   </p>
-                  <p className="text-[#64748B] mt-0.5">
+                  <p className="mt-0.5 text-[var(--ink-muted)]">
                     {artUpload?.enviado
                       ? `ART/TRT assinada anexada: ${artUpload.original_filename}`
                       : "Gere o espelho abaixo, emita no CREA/CFT e anexe aqui o PDF assinado quando disponível."}
@@ -628,18 +649,18 @@ function ProjectDetailContent() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Button asChild variant="outline" size="sm" className="min-h-11 text-xs">
                     <Link href="/perfil">
-                      <ExternalLink className="h-3.5 w-3.5" />
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       Dados do RT (/perfil)
                     </Link>
                   </Button>
                   <label
                     htmlFor="field-art_assinada"
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#11182B] hover:border-[#F5A114] cursor-pointer"
+                    className="app-focus inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--ink)] transition-colors duration-[var(--duration-quick)] hover:border-[var(--ink-muted)] hover:bg-[var(--surface-subtle)]"
                   >
                     {uploadingArt ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                     ) : (
-                      <Upload className="h-3.5 w-3.5 text-[#D97706]" />
+                      <Upload className="h-3.5 w-3.5 text-[var(--amber-700)]" aria-hidden="true" />
                     )}
                     {artUpload?.enviado ? "Substituir ART/TRT" : "Anexar ART/TRT assinada"}
                     <input
@@ -664,27 +685,24 @@ function ProjectDetailContent() {
               }}
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-xs">
+            <div className="surface-sheet flex flex-wrap items-center justify-between gap-3 p-4">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => handleSelectEtapa("equipamentos")}
-                className="min-h-11"
               >
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Voltar (Equipamentos)
               </Button>
               <Button
                 id="btn-step3-continue"
                 type="button"
                 variant="navy"
-                disabled={advancingStep}
+                loading={advancingStep}
                 onClick={() => handleContinueFromStep("rt_art")}
-                className="min-h-11"
               >
-                {advancingStep ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 Continuar para Documentos da concessionária
-                <ArrowRight className="h-4 w-4 text-[#F5A114]" />
+                <ArrowRight className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
               </Button>
             </div>
           </div>
@@ -693,63 +711,122 @@ function ProjectDetailContent() {
         {/* ==================== ETAPA 4: DOCUMENTOS DA CONCESSIONÁRIA ==================== */}
         {activeEtapa === "documentos_concessionaria" && (
           <div className="space-y-5">
-            <UtilityDocumentsStep
-            key={`${project.id}-${flow.manifesto.identidade.id}`}
-            project={project}
-            flow={flow}
-            focusSubetapa={focusSubetapa}
-            focusField={focusField}
-            onNavigateEtapa={handleSelectEtapa}
-            onFlowUpdated={(nextFlow) => {
-              setFlow(nextFlow);
-              if (nextFlow.etapa_atual !== activeEtapa) {
-                setActiveEtapa(nextFlow.etapa_atual);
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }
-              }}
-            />
-            <HomologationDossierTab
-              key={`${project.id}-${project.utility_company}-${project.updated_at}`}
-              project={project}
-              onConfigUpdated={() => {
-                void refreshFlow(project.id);
-                refreshSavedProject();
-              }}
-            />
+            <div
+              role="tablist"
+              aria-label="Seções de documentos da concessionária"
+              className="surface-sheet inline-flex w-full flex-wrap gap-1.5 p-1.5 sm:w-auto"
+            >
+              <button
+                id="tab-etapa4-documentos"
+                role="tab"
+                type="button"
+                aria-selected={etapa4View === "documentos"}
+                onClick={() => setEtapa4View("documentos")}
+                className={cn(
+                  "app-focus inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 text-xs font-semibold transition-colors duration-[var(--duration-quick)] sm:flex-none",
+                  etapa4View === "documentos"
+                    ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                    : "text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]",
+                )}
+              >
+                <FileCheck2
+                  className={cn(
+                    "h-4 w-4",
+                    etapa4View === "documentos"
+                      ? "text-[var(--amber-500)]"
+                      : "text-[var(--ink-muted)]",
+                  )}
+                  aria-hidden="true"
+                />
+                Documentos da concessionária
+              </button>
+              <button
+                id="tab-etapa4-avancado"
+                role="tab"
+                type="button"
+                aria-selected={etapa4View === "avancado"}
+                onClick={() => setEtapa4View("avancado")}
+                className={cn(
+                  "app-focus inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 text-xs font-semibold transition-colors duration-[var(--duration-quick)] sm:flex-none",
+                  etapa4View === "avancado"
+                    ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                    : "text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]",
+                )}
+              >
+                <FolderCog
+                  className={cn(
+                    "h-4 w-4",
+                    etapa4View === "avancado"
+                      ? "text-[var(--amber-500)]"
+                      : "text-[var(--ink-muted)]",
+                  )}
+                  aria-hidden="true"
+                />
+                Conferência avançada e anexos
+              </button>
+            </div>
+
+            {etapa4View === "documentos" ? (
+              <UtilityDocumentsStep
+                key={`${project.id}-${flow.manifesto.identidade.id}`}
+                project={project}
+                flow={flow}
+                focusSubetapa={focusSubetapa}
+                focusField={focusField}
+                onNavigateEtapa={handleSelectEtapa}
+                onFlowUpdated={(nextFlow) => {
+                  setFlow(nextFlow);
+                  if (nextFlow.etapa_atual !== activeEtapa) {
+                    setActiveEtapa(nextFlow.etapa_atual);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }
+                }}
+              />
+            ) : (
+              <HomologationDossierTab
+                key={`${project.id}-${project.utility_company}-${project.updated_at}`}
+                project={project}
+                onConfigUpdated={() => {
+                  void refreshFlow(project.id);
+                  refreshSavedProject();
+                }}
+              />
+            )}
           </div>
         )}
 
         {/* ==================== ETAPA 5: DIAGRAMAS ==================== */}
         {activeEtapa === "diagramas" && (
           <div className="space-y-5">
-            {/* Requisitos gráficos vindos do manifesto da concessionária (informativo neutro) */}
-            <Card className="border-[#E2E8F0] shadow-xs">
-              <CardContent className="p-4 grid grid-cols-1 gap-3 md:grid-cols-3 text-xs">
+            <Card>
+              <CardContent className="grid grid-cols-1 gap-4 p-4 text-xs md:grid-cols-3 md:divide-x md:divide-[var(--border)]">
                 <div>
-                  <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#64748B]">
+                  <p className="font-semibold text-[var(--ink-muted)]">
                     Diagramas exigidos ({flow.manifesto.identidade.grupo})
                   </p>
-                  <p className="mt-1 font-semibold text-[#11182B]">
+                  <p className="mt-1 font-semibold text-[var(--ink)]">
                     {flow.manifesto.diagramas.tipos_exigidos.join(" · ")}
                   </p>
                 </div>
-                <div>
-                  <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#64748B]">
-                    Placa de advertência
-                  </p>
-                  <p className="mt-1 text-[#334155]">
-                    {flow.manifesto.diagramas.placa_advertencia.dimensoes_mm
-                      ? `${flow.manifesto.diagramas.placa_advertencia.dimensoes_mm} · `
-                      : ""}
+                <div className="md:pl-4">
+                  <p className="font-semibold text-[var(--ink-muted)]">Placa de advertência</p>
+                  <p className="mt-1 text-[var(--ink)]">
+                    {flow.manifesto.diagramas.placa_advertencia.dimensoes_mm ? (
+                      <span className="font-mono">
+                        {flow.manifesto.diagramas.placa_advertencia.dimensoes_mm}
+                      </span>
+                    ) : null}
+                    {flow.manifesto.diagramas.placa_advertencia.dimensoes_mm ? " · " : ""}
                     {flow.manifesto.diagramas.placa_advertencia.texto} (
-                    {flow.manifesto.diagramas.placa_advertencia.norma_ref})
+                    <span className="font-mono">
+                      {flow.manifesto.diagramas.placa_advertencia.norma_ref}
+                    </span>
+                    )
                   </p>
                 </div>
-                <div>
-                  <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#64748B]">
-                    Regras gráficas
-                  </p>
-                  <p className="mt-1 text-[#334155]">
+                <div className="md:pl-4">
+                  <p className="font-semibold text-[var(--ink-muted)]">Regras gráficas</p>
+                  <p className="mt-1 text-[var(--ink)]">
                     {flow.manifesto.diagramas.regras_graficas[0] ||
                       "Padrão técnico conforme norma da distribuidora."}
                   </p>
@@ -766,33 +843,30 @@ function ProjectDetailContent() {
               }}
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-xs">
+            <div className="surface-sheet flex flex-wrap items-center justify-between gap-3 p-4">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => handleSelectEtapa("documentos_concessionaria")}
-                className="min-h-11"
               >
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Voltar (Documentos da concessionária)
               </Button>
               <Button
                 id="btn-step5-continue"
                 type="button"
                 variant="navy"
-                disabled={advancingStep}
+                loading={advancingStep}
                 onClick={() => handleContinueFromStep("diagramas")}
-                className="min-h-11"
               >
-                {advancingStep ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 Continuar para Revisão final
-                <ArrowRight className="h-4 w-4 text-[#F5A114]" />
+                <ArrowRight className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
               </Button>
             </div>
           </div>
         )}
 
-        {/* ==================== ETAPA 6: REVISÃO FINAL (ÚNICO LUGAR DE PENDÊNCIAS) ==================== */}
+        {/* ==================== ETAPA 6: REVISÃO FINAL ==================== */}
         {activeEtapa === "revisao_final" && (
           <FinalReviewStep
             projectId={project.id}
@@ -822,21 +896,24 @@ function ProjectDetailContent() {
         {/* ==================== TRILHA PARALELA OPCIONAL: PROPOSTA ==================== */}
         {activeEtapa === "proposta" && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-xs text-[#475569]">
-              <span>
-                <strong>Trilha comercial paralela (opcional):</strong> a Proposta Comercial não
-                bloqueia o fluxo de homologação.
-              </span>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleContinueWhereLeftOff}
-                className="min-h-9 text-xs"
-              >
-                Voltar ao fluxo de homologação →
-              </Button>
-            </div>
+            <StatusAlert
+              severity="info"
+              severityLabel="Opcional"
+              title="Trilha comercial paralela"
+              description="A Proposta Comercial não bloqueia o fluxo de homologação."
+              action={
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleContinueWhereLeftOff}
+                  className="min-h-11 text-xs"
+                >
+                  Voltar ao fluxo de homologação
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+              }
+            />
             <CommercialProposalTab
               onSaved={refreshSavedProject}
               key={`${project.id}-${project.utility_company}-${project.updated_at}`}
@@ -863,9 +940,12 @@ export default function ProjectDetailPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex items-center justify-center py-20 text-sm text-[#64748B] gap-2">
-          <Loader2 className="h-5 w-5 animate-spin text-[#F59E0B]" />
-          Carregando fluxo guiado do projeto...
+        <div
+          role="status"
+          className="flex items-center justify-center gap-2 py-20 text-sm text-[var(--ink-muted)]"
+        >
+          <Loader2 className="h-5 w-5 animate-spin text-[var(--amber-600)]" aria-hidden="true" />
+          Carregando fluxo guiado do projeto…
         </div>
       }
     >

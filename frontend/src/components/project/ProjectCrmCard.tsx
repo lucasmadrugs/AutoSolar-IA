@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { CalendarDays, Check, ListChecks, Loader2 } from "lucide-react";
+import { CalendarDays, Check, ListChecks } from "lucide-react";
 
 import { CrmBadge } from "@/components/project/CrmBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { StatusAlert } from "@/components/ui/status-alert";
 import { Textarea } from "@/components/ui/textarea";
 import { getProjectCrm, saveProjectCrm } from "@/lib/api";
 import { formatDateBR } from "@/lib/formatters";
@@ -46,7 +49,9 @@ function toForm(crm: ProjectCrm): CrmUpdate {
 }
 
 function maskDate(value: string) {
-  return value.replace(/\D/g, "").slice(0, 8)
+  return value
+    .replace(/\D/g, "")
+    .slice(0, 8)
     .replace(/^(\d{2})(\d)/, "$1/$2")
     .replace(/^(\d{2}\/\d{2})(\d)/, "$1/$2");
 }
@@ -66,7 +71,8 @@ function currentStage(form: CrmUpdate): CrmStage {
   let stage: CrmStage = "Dimensionado";
   for (const step of milestones) {
     if (completed(form, step)) stage = step.label;
-    else if (step.flag === "instalado" && isoDate(form.data_instalacao)) stage = "Instalação Agendada";
+    else if (step.flag === "instalado" && isoDate(form.data_instalacao))
+      stage = "Instalação Agendada";
   }
   return stage;
 }
@@ -80,11 +86,16 @@ export function ProjectCrmCard({ projectId }: { projectId: string }) {
   useEffect(() => {
     let active = true;
     getProjectCrm(projectId)
-      .then((data) => { if (active) setForm(toForm(data)); })
+      .then((data) => {
+        if (active) setForm(toForm(data));
+      })
       .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : "Erro ao carregar acompanhamento.");
+        if (active)
+          setError(err instanceof Error ? err.message : "Erro ao carregar acompanhamento.");
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [projectId]);
 
   function edit(changes: Partial<CrmUpdate>) {
@@ -135,53 +146,84 @@ export function ProjectCrmCard({ projectId }: { projectId: string }) {
   const stage = form && currentStage(form);
   return (
     <Card className="@container">
-      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
-        <CardTitle className="flex items-center gap-2 text-[#0F172A]">
-          <ListChecks className="h-5 w-5 text-[#F59E0B]" />
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0 border-b border-[var(--border)] pb-4">
+        <CardTitle className="flex items-center gap-2 font-sans text-[var(--ink)]">
+          <ListChecks className="h-5 w-5 text-[var(--amber-600)]" aria-hidden="true" />
           Acompanhamento do Cliente
         </CardTitle>
         {stage && <CrmBadge stage={stage} />}
       </CardHeader>
-      <CardContent>
+      <CardContent className="pt-5">
         {!form ? (
-          <p role="status" className={error ? "text-sm text-red-700" : "text-sm text-[#64748B]"}>
-            {error || "Carregando acompanhamento..."}
-          </p>
+          error ? (
+            <StatusAlert
+              severity="blocking"
+              severityLabel="Erro"
+              title="Não foi possível carregar o acompanhamento"
+              description={error}
+            />
+          ) : (
+            <p role="status" className="text-sm text-[var(--ink-muted)]">
+              Carregando acompanhamento…
+            </p>
+          )
         ) : (
           <form onSubmit={save} className="space-y-4">
             <ol aria-label="Etapas do projeto" className="grid grid-cols-6 gap-1.5">
               {milestones.map((step) => {
                 const done = completed(form, step);
-                const current = stage === step.label || (step.flag === "instalado" && stage === "Instalação Agendada");
+                const current =
+                  stage === step.label ||
+                  (step.flag === "instalado" && stage === "Instalação Agendada");
                 return (
-                  <li key={step.date} aria-current={current ? "step" : undefined} aria-label={step.label}>
-                    <div className={cn("h-1.5 rounded-full", current ? "bg-[#F59E0B]" : done ? "bg-[#10B981]" : "bg-slate-200")} />
-                    <span className={cn(
-                      "mt-1.5 hidden items-center justify-center gap-1 text-[11px] font-semibold @[500px]:flex",
-                      current ? "text-[#0F172A]" : done ? "text-[#047857]" : "text-[#64748B]",
-                    )}>
-                      {done && <Check className="h-3 w-3 text-[#059669]" />}
+                  <li
+                    key={step.date}
+                    aria-current={current ? "step" : undefined}
+                    aria-label={step.label}
+                  >
+                    <div
+                      className={cn(
+                        "h-1.5 rounded-[var(--radius-pill)]",
+                        current
+                          ? "bg-[var(--amber-500)]"
+                          : done
+                            ? "bg-[var(--success)]"
+                            : "bg-[var(--border)]",
+                      )}
+                    />
+                    <span
+                      className={cn(
+                        "mt-1.5 hidden items-center justify-center gap-1 text-[11px] font-semibold @[500px]:flex",
+                        current
+                          ? "text-[var(--ink)]"
+                          : done
+                            ? "text-[var(--success-text)]"
+                            : "text-[var(--ink-muted)]",
+                      )}
+                    >
+                      {done && <Check className="h-3 w-3 text-[var(--success)]" aria-hidden="true" />}
                       {step.flag === "instalado" ? "Instalação" : step.label}
                     </span>
                   </li>
                 );
               })}
             </ol>
-            <fieldset disabled={saving} className="grid min-w-0 gap-3 @[320px]:grid-cols-2 @[540px]:grid-cols-3">
+
+            <fieldset
+              disabled={saving}
+              className="grid min-w-0 gap-3 @[320px]:grid-cols-2 @[540px]:grid-cols-3"
+            >
               {milestones.map((step) => {
                 const name = step.flag === "instalado" ? "instalação" : step.label.toLowerCase();
                 const value = form[step.date];
                 return (
                   <div key={step.date} className="min-w-0 space-y-1.5">
-                    <label className="flex w-fit cursor-pointer items-center gap-2 text-xs font-semibold text-[#334155]">
-                      <input
-                        type="checkbox"
-                        checked={completed(form, step)}
-                        onChange={(event) => toggle(step, event.target.checked)}
-                        className="h-4 w-4 cursor-pointer accent-[#047857]"
-                      />
-                      {step.label}
-                    </label>
+                    <Checkbox
+                      checked={completed(form, step)}
+                      onChange={(event) => toggle(step, event.target.checked)}
+                      label={<span className="text-xs font-semibold text-[var(--ink)]">{step.label}</span>}
+                      className="min-h-9 py-0.5"
+                    />
                     <div className="relative">
                       <Input
                         aria-label={`Data de ${name}`}
@@ -190,16 +232,21 @@ export function ProjectCrmCard({ projectId }: { projectId: string }) {
                         inputMode="numeric"
                         value={value ?? ""}
                         onChange={(event) => changeDate(step, maskDate(event.target.value))}
-                        className="h-9 pl-2.5 pr-8 text-[13px] tabular-nums"
+                        className="h-10 pl-3 pr-10 font-mono text-[13px] tabular-nums"
                       />
-                      <label className="absolute inset-y-0 right-0 grid w-9 place-items-center rounded-lg text-[#64748B] focus-within:ring-2 focus-within:ring-amber-400">
-                        <CalendarDays className="h-4 w-4" />
+                      <label className="app-focus absolute inset-y-0 right-0 grid w-10 cursor-pointer place-items-center rounded-[var(--radius-control)] text-[var(--ink-muted)] hover:text-[var(--ink)]">
+                        <CalendarDays className="h-4 w-4" aria-hidden="true" />
                         <input
                           type="date"
                           aria-label={`Calendário de ${name}`}
                           value={isoDate(value) ?? ""}
                           onClick={(event) => event.currentTarget.showPicker?.()}
-                          onChange={(event) => changeDate(step, event.target.value ? formatDateBR(event.target.value) : "")}
+                          onChange={(event) =>
+                            changeDate(
+                              step,
+                              event.target.value ? formatDateBR(event.target.value) : "",
+                            )
+                          }
                           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                         />
                       </label>
@@ -208,24 +255,37 @@ export function ProjectCrmCard({ projectId }: { projectId: string }) {
                 );
               })}
             </fieldset>
-            <div>
-              <label htmlFor="crm-notes" className="text-xs font-semibold text-[#334155]">Observações</label>
+
+            <div className="space-y-2">
+              <Label htmlFor="crm-notes">Observações</Label>
               <Textarea
                 id="crm-notes"
                 rows={2}
                 maxLength={500}
                 placeholder="Anotação opcional"
                 disabled={saving}
-                className="mt-1.5 min-h-16 resize-y"
+                className="min-h-16 resize-y"
                 value={form.observacoes ?? ""}
                 onChange={(event) => edit({ observacoes: event.target.value })}
               />
             </div>
+
+            {error && (
+              <StatusAlert
+                severity="blocking"
+                severityLabel="Atenção"
+                title="Erro ao salvar acompanhamento"
+                description={error}
+              />
+            )}
+
             <div className="flex flex-wrap items-center justify-end gap-3">
-              {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
-              {saved && <p role="status" className="text-xs text-[#047857]">Acompanhamento salvo.</p>}
-              <Button type="submit" variant="navy" disabled={saving} className="bg-[#0F172A]">
-                {saving && <Loader2 className="animate-spin" />}
+              {saved && (
+                <p role="status" className="text-xs font-semibold text-[var(--success-text)]">
+                  Acompanhamento salvo.
+                </p>
+              )}
+              <Button type="submit" variant="navy" loading={saving}>
                 Salvar acompanhamento
               </Button>
             </div>

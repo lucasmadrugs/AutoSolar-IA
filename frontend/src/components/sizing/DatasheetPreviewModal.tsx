@@ -14,6 +14,8 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import { StatusAlert } from "@/components/ui/status-alert";
 import { resolveAssetUrl } from "@/lib/api";
 import { formatNumberBR } from "@/lib/formatters";
 import type { EquipmentDocument, EquipmentSpecs } from "@/lib/types";
@@ -85,14 +87,18 @@ function DatasheetFrame({ href, title }: { href: string; title: string }) {
   }, [href, local]);
 
   if (!src) {
-    return <p role="status" className="p-4 text-sm">{src === null ? "Não foi possível exibir o PDF." : "Carregando PDF…"}</p>;
+    return (
+      <p role="status" className="p-5 text-sm text-[var(--ink-muted)]">
+        {src === null ? "Não foi possível exibir o PDF." : "Carregando PDF…"}
+      </p>
+    );
   }
   return (
     <iframe
       id="datasheet-pdf-iframe"
       title={`Prévia PDF - ${title}`}
       src={src}
-      className="h-[60vh] min-h-[380px] w-full border-0 bg-white"
+      className="h-[60vh] min-h-[380px] w-full border-0 bg-[var(--surface)]"
     />
   );
 }
@@ -117,15 +123,6 @@ export function DatasheetPreviewModal({
     setTabOverride({ key: targetKey, doc });
   };
 
-  useEffect(() => {
-    if (!target) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [target, onClose]);
-
   if (!target) return null;
 
   const datasheetHref = resolveAssetUrl(target.datasheetUrl);
@@ -144,43 +141,50 @@ export function DatasheetPreviewModal({
   const isModule = target.category === "module";
 
   return (
-    <div
-      id="datasheet-preview-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-3 sm:p-5 backdrop-blur-xs"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+    <Dialog
+      open={Boolean(target)}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
       }}
+      labelledBy="datasheet-preview-modal-title"
+      className="w-[min(1024px,95vw)] overflow-hidden p-0"
     >
-      <div className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-2xl">
+      <div id="datasheet-preview-modal" className="flex max-h-[92dvh] flex-col overflow-hidden">
         {/* Cabeçalho */}
-        <div className="flex flex-wrap items-start justify-between gap-3 bg-[#0F172A] px-5 py-4 text-white">
+        <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-[var(--amber-500)] bg-[var(--navy-950)] px-5 py-4 text-[var(--surface)]">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <Badge
                 variant={target.sourceType === "official_pdf" ? "emerald" : "amber"}
-                className="text-[11px] whitespace-nowrap"
+                className="whitespace-nowrap text-[11px]"
               >
-                <FileCheck2 className="h-3 w-3" />
+                <FileCheck2 className="h-3 w-3" aria-hidden="true" />
                 {sourceLabel}
               </Badge>
               {target.powerLabel && (
-                <Badge variant="outline" className="border-white/20 bg-white/10 text-white font-mono">
+                <Badge
+                  variant="outline"
+                  className="border-[var(--surface)]/25 bg-transparent font-mono text-[var(--surface)]"
+                >
                   {target.powerLabel}
                 </Badge>
               )}
               {target.inmetroRegistry && (
-                <span className="font-mono text-[11px] text-slate-300">
+                <span className="font-mono text-[11.5px] text-[var(--surface)]/75">
                   {target.inmetroRegistry}
                 </span>
               )}
             </div>
-            <h3 className="font-display text-lg font-extrabold tracking-tight text-white truncate">
+            <h2
+              id="datasheet-preview-modal-title"
+              className="truncate font-sans text-lg font-bold tracking-[-0.02em] text-[var(--surface)]"
+            >
               {target.title}
-            </h3>
+            </h2>
             {target.suppliers && target.suppliers.length > 0 && (
-              <p className="text-[11px] text-slate-300">
+              <p className="text-xs text-[var(--surface)]/75">
                 Fornecedores no Brasil:{" "}
-                <span className="font-semibold text-[#F59E0B]">
+                <span className="font-semibold text-[var(--amber-400)]">
                   {target.suppliers.join(" · ")}
                 </span>
               </p>
@@ -191,18 +195,25 @@ export function DatasheetPreviewModal({
             id="btn-close-datasheet-modal"
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
+            className="app-focus-dark flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] text-[var(--surface)]/80 transition-colors hover:bg-[var(--navy-800)] hover:text-[var(--surface)]"
             aria-label="Fechar prévia do datasheet"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
         {activeDoc === "inmetro" && target.inmetroUrl?.startsWith("/equipment-assets/") && (
-          <p className="bg-amber-50 px-5 py-2 text-xs text-amber-900">Referência do catálogo. Verifique o registro no INMETRO e anexe o documento oficial aplicável.</p>
+          <div className="shrink-0 px-5 pt-3">
+            <StatusAlert
+              severity="warning"
+              severityLabel="Referência"
+              title="Verifique o registro no INMETRO e anexe o documento oficial aplicável."
+            />
+          </div>
         )}
+
         {/* Faixa de especificações técnicas + seletor Datasheet / INMETRO */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-2.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-subtle)] px-5 py-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               id="btn-modal-tab-datasheet"
@@ -210,14 +221,14 @@ export function DatasheetPreviewModal({
               disabled={!datasheetHref}
               onClick={() => setActiveDoc("datasheet")}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer",
+                "app-focus inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border px-3 text-xs font-semibold transition-colors",
                 activeDoc === "datasheet"
-                  ? "bg-[#0F172A] text-white shadow-xs"
-                  : "bg-white text-[#475569] border border-[#CBD5E1] hover:text-[#0F172A]",
-                !datasheetHref && "opacity-50 cursor-not-allowed",
+                  ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
+                  : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]",
+                !datasheetHref && "cursor-not-allowed opacity-50",
               )}
             >
-              <FileText className="h-3.5 w-3.5 text-[#F59E0B]" />
+              <FileText className="h-3.5 w-3.5 text-[var(--amber-500)]" aria-hidden="true" />
               Datasheet Técnico (PDF)
             </button>
             <button
@@ -226,37 +237,51 @@ export function DatasheetPreviewModal({
               disabled={!inmetroHref}
               onClick={() => setActiveDoc("inmetro")}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer",
+                "app-focus inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border px-3 text-xs font-semibold transition-colors",
                 activeDoc === "inmetro"
-                  ? "bg-[#047857] text-white shadow-xs"
-                  : "bg-white text-[#475569] border border-[#CBD5E1] hover:text-[#0F172A]",
-                !inmetroHref && "opacity-50 cursor-not-allowed",
+                  ? "border-[var(--success)] bg-[var(--success)] text-[var(--surface)]"
+                  : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]",
+                !inmetroHref && "cursor-not-allowed opacity-50",
               )}
             >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              {target.inmetroUrl?.startsWith("/equipment-assets/") ? "INMETRO · referência" : "Documento INMETRO"}
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              {target.inmetroUrl?.startsWith("/equipment-assets/")
+                ? "INMETRO · referência"
+                : "Documento INMETRO"}
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#334155]">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[var(--ink-muted)]">
             {isModule && (specs.voc_v ?? specs.voc) ? (
               <>
-                <span className="rounded bg-white border border-[#E2E8F0] px-2 py-0.5">
-                  Voc: <strong>{formatNumberBR(Number(specs.voc_v ?? specs.voc), 2)} V</strong>
+                <span className="rounded-[var(--radius-stamp)] border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5">
+                  Voc:{" "}
+                  <strong className="text-[var(--ink)]">
+                    {formatNumberBR(Number(specs.voc_v ?? specs.voc), 2)} V
+                  </strong>
                 </span>
                 {(specs.vmpp_v ?? specs.vmpp) && (
-                  <span className="rounded bg-white border border-[#E2E8F0] px-2 py-0.5">
-                    Vmpp: <strong>{formatNumberBR(Number(specs.vmpp_v ?? specs.vmpp), 2)} V</strong>
+                  <span className="rounded-[var(--radius-stamp)] border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5">
+                    Vmpp:{" "}
+                    <strong className="text-[var(--ink)]">
+                      {formatNumberBR(Number(specs.vmpp_v ?? specs.vmpp), 2)} V
+                    </strong>
                   </span>
                 )}
                 {(specs.isc_a ?? specs.isc) && (
-                  <span className="rounded bg-white border border-[#E2E8F0] px-2 py-0.5">
-                    Isc: <strong>{formatNumberBR(Number(specs.isc_a ?? specs.isc), 2)} A</strong>
+                  <span className="rounded-[var(--radius-stamp)] border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5">
+                    Isc:{" "}
+                    <strong className="text-[var(--ink)]">
+                      {formatNumberBR(Number(specs.isc_a ?? specs.isc), 2)} A
+                    </strong>
                   </span>
                 )}
                 {specs.efficiency_pct && (
-                  <span className="rounded bg-white border border-[#E2E8F0] px-2 py-0.5">
-                    Ef.: <strong>{formatNumberBR(Number(specs.efficiency_pct), 1)}%</strong>
+                  <span className="rounded-[var(--radius-stamp)] border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5">
+                    Ef.:{" "}
+                    <strong className="text-[var(--ink)]">
+                      {formatNumberBR(Number(specs.efficiency_pct), 1)}%
+                    </strong>
                   </span>
                 )}
               </>
@@ -264,22 +289,26 @@ export function DatasheetPreviewModal({
 
             {!isModule && specs.power_kw ? (
               <>
-                <span className="rounded bg-white border border-[#E2E8F0] px-2 py-0.5">
-                  Saída: <strong>{formatNumberBR(specs.power_kw, 1)} kW</strong>
+                <span className="rounded-[var(--radius-stamp)] border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5">
+                  Saída:{" "}
+                  <strong className="text-[var(--ink)]">
+                    {formatNumberBR(specs.power_kw, 1)} kW
+                  </strong>
                 </span>
                 {specs.phase && (
-                  <span className="rounded bg-white border border-[#E2E8F0] px-2 py-0.5">
+                  <span className="rounded-[var(--radius-stamp)] border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5">
                     {specs.phase}
                   </span>
                 )}
                 {specs.mppt_count && (
-                  <span className="rounded bg-white border border-[#E2E8F0] px-2 py-0.5">
-                    <strong>{specs.mppt_count} MPPT</strong>
+                  <span className="rounded-[var(--radius-stamp)] border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5">
+                    <strong className="text-[var(--ink)]">{specs.mppt_count} MPPT</strong>
                   </span>
                 )}
                 {specs.max_dc_voltage_v && (
-                  <span className="rounded bg-white border border-[#E2E8F0] px-2 py-0.5">
-                    Máx CC: <strong>{specs.max_dc_voltage_v} V</strong>
+                  <span className="rounded-[var(--radius-stamp)] border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5">
+                    Máx CC:{" "}
+                    <strong className="text-[var(--ink)]">{specs.max_dc_voltage_v} V</strong>
                   </span>
                 )}
               </>
@@ -288,21 +317,21 @@ export function DatasheetPreviewModal({
         </div>
 
         {/* Visualizador PDF */}
-        <div className="flex-1 overflow-hidden bg-slate-100">
+        <div className="min-h-0 flex-1 overflow-auto bg-[var(--surface-subtle)]">
           {currentHref ? (
             <DatasheetFrame key={currentHref} href={currentHref} title={target.title} />
           ) : (
-            <div className="flex h-80 flex-col items-center justify-center gap-2 p-6 text-center text-sm text-[#64748B]">
-              <Award className="h-8 w-8 text-[#94A3B8]" />
+            <div className="flex h-80 flex-col items-center justify-center gap-2 p-6 text-center text-sm text-[var(--ink-muted)]">
+              <Award className="h-8 w-8 text-[var(--ink-subtle)]" aria-hidden="true" />
               <p>PDF não disponível para visualização direta.</p>
             </div>
           )}
         </div>
 
         {/* Rodapé */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] bg-white px-5 py-3">
-          <div className="flex items-center gap-2 text-xs text-[#047857] font-medium">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#10B981]" />
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--surface)] px-5 py-3">
+          <div className="flex items-center gap-2 text-xs font-medium text-[var(--success-text)]">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success)]" aria-hidden="true" />
             <span>
               Incluído automaticamente no Dossiê de Homologação (
               <code className="font-mono text-[11px]">05_Datasheets_e_Inmetro.pdf</code>) ao
@@ -313,15 +342,15 @@ export function DatasheetPreviewModal({
           <div className="flex items-center gap-2">
             {currentHref && (
               <>
-                <Button asChild variant="outline" size="sm">
+                <Button asChild variant="outline" size="sm" className="min-h-10">
                   <a href={currentHref} download>
-                    <Download className="h-3.5 w-3.5" />
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     Baixar PDF
                   </a>
                 </Button>
-                <Button asChild variant="navy" size="sm">
+                <Button asChild variant="navy" size="sm" className="min-h-10">
                   <a href={currentHref} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink className="h-3.5 w-3.5" />
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     Abrir em Nova Aba
                   </a>
                 </Button>
@@ -330,6 +359,6 @@ export function DatasheetPreviewModal({
           </div>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

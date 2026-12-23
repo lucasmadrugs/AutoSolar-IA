@@ -261,8 +261,8 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
 
   if (loading || !draft) {
     return (
-      <div className="flex items-center justify-center py-16 text-sm text-[#64748B] gap-2">
-        <Loader2 className="h-5 w-5 animate-spin text-[#F59E0B]" />
+      <div className="flex items-center justify-center py-16 text-sm text-[var(--ink-muted)] gap-2">
+        <Loader2 className="h-5 w-5 animate-spin text-[var(--amber-600)]" />
         Preparando rascunho automático de ART/TRT com dados do Perfil Técnico e do Projeto...
       </div>
     );
@@ -278,14 +278,14 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
     <div className="space-y-5">
       {/* Alerta se Perfil Técnico estiver incompleto (suprimido no modo guiado — pendências só aparecem na Revisão final) */}
       {!guidedMode && !draft.responsible.profile_complete && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3.5">
-          <div className="flex items-start gap-2.5 text-xs sm:text-sm text-[#92400E]">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#D97706]" />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-[var(--amber-border)] bg-[var(--amber-bg)] px-4 py-3.5">
+          <div className="flex items-start gap-2.5 text-xs sm:text-sm text-[var(--warning-text)]">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--amber-700)]" />
             <div>
-              <p className="font-bold text-[#11182B]">
+              <p className="font-bold text-[var(--ink)]">
                 Perfil Técnico incompleto — dados do Responsável Técnico pendentes
               </p>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[var(--ink-muted)]">
                 Preencha CREA/CFT, RNP, empresa e assinatura PNG transparente em Meu Perfil Técnico para autopreenchimento completo da ART.
               </p>
             </div>
@@ -302,30 +302,30 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
           className={cn(
             "flex items-center gap-2.5 rounded-xl border px-4 py-3 text-xs sm:text-sm font-medium",
             feedback.type === "success"
-              ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
-              : "border-red-200 bg-red-50 text-red-700",
+              ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]"
+              : "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]",
           )}
         >
           {feedback.type === "success" ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#10B981]" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success-text)]" />
           ) : (
-            <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+            <AlertCircle className="h-4 w-4 shrink-0 text-[var(--danger)]" />
           )}
           <span>{feedback.text}</span>
         </div>
       )}
 
       {/* 1. Cabeçalho Executivo + Quantificação Técnica */}
-      <Card className="border-[#E2E8F0] shadow-xs">
+      <Card className="border-[var(--border)] shadow-xs">
         <CardContent className="p-4 sm:p-5 space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3 min-w-0">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#11182B] text-[#F5A114]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--navy-950)] text-[var(--amber-500)]">
                 <FileSignature className="h-5 w-5" />
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display text-base sm:text-lg font-extrabold text-[#11182B]">
+                  <h2 className="font-display text-base sm:text-lg font-extrabold text-[var(--ink)]">
                     Espelho {draft.document_type} Automático
                   </h2>
                   <Badge variant="navy" className="font-mono text-[10px]">
@@ -338,7 +338,7 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                     </Badge>
                   )}
                 </div>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[var(--ink-muted)]">
                   Autopreenchido com Perfil Técnico e Projeto — pronto para cópia rápida no portal {draft.council_name} e PDF.
                 </p>
               </div>
@@ -362,12 +362,12 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
               >
                 {copiedKey === "structured" ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                    <Check className="h-3.5 w-3.5 text-[var(--success-text)]" />
                     Copiado!
                   </>
                 ) : (
                   <>
-                    <ClipboardCopy className="h-3.5 w-3.5 text-[#F5A114]" />
+                    <ClipboardCopy className="h-3.5 w-3.5 text-[var(--amber-500)]" />
                     Copiar p/ Portal
                   </>
                 )}
@@ -410,69 +410,69 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
 
           {/* 4 KPIs de Quantificação Técnica */}
           <div className="grid grid-cols-2 gap-3 2xl:grid-cols-4">
-            <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB]/60 p-3.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#92400E]">
+            <div className="rounded-xl border border-[var(--amber-border)] bg-[var(--amber-bg)]/60 p-3.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--warning-text)]">
                 Potência CC
               </span>
               <p
                 id="art-quant-kwp"
-                className="mt-1 font-mono text-lg font-extrabold text-[#11182B]"
+                className="mt-1 font-mono text-lg font-extrabold text-[var(--ink)]"
               >
                 {formatNumberBR(draft.quantification.system_power_kwp, 2)} kWp
               </p>
-              <p className="text-[11px] text-[#78350F]">
+              <p className="text-[11px] text-[var(--warning-text)]">
                 {draft.quantification.module_count} mód. × {draft.quantification.module_power_wp} Wp
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB]/60 p-3.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#92400E]">
+            <div className="rounded-xl border border-[var(--amber-border)] bg-[var(--amber-bg)]/60 p-3.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--warning-text)]">
                 Potência Inversor (CA)
               </span>
               <p
                 id="art-quant-kw"
-                className="mt-1 font-mono text-lg font-extrabold text-[#11182B]"
+                className="mt-1 font-mono text-lg font-extrabold text-[var(--ink)]"
               >
                 {formatNumberBR(draft.quantification.inverter_power_kw, 2)} kW
               </p>
-              <p className="text-[11px] text-[#78350F] truncate">
+              <p className="text-[11px] text-[var(--warning-text)] truncate">
                 {draft.quantification.inverter_model}
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                 Tensão &amp; Padrão
               </span>
               <p
                 id="art-quant-voltage"
-                className="mt-1 font-mono text-sm sm:text-base font-extrabold text-[#11182B]"
+                className="mt-1 font-mono text-sm sm:text-base font-extrabold text-[var(--ink)]"
               >
                 {voltageLevel} · {draft.quantification.connection_type}
               </p>
-              <p className="text-[11px] text-[#64748B] truncate">
+              <p className="text-[11px] text-[var(--ink-muted)] truncate">
                 {draft.client_site.utility_company} · {draft.quantification.breaker_specification.split("—")[0].trim()}
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5]/60 p-3.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#047857]">
+            <div className="rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)]/60 p-3.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--success-text)]">
                 Valor do Contrato
               </span>
               <p
                 id="art-quant-contract"
-                className="mt-1 font-mono text-lg font-extrabold text-[#047857]"
+                className="mt-1 font-mono text-lg font-extrabold text-[var(--success-text)]"
               >
                 {formatCurrencyBRL(draft.contract_value_brl)}
               </p>
-              <p className="text-[11px] text-[#065F46]">Sincronizado c/ Proposta</p>
+              <p className="text-[11px] text-[var(--success-text)]">Sincronizado c/ Proposta</p>
             </div>
           </div>
         </CardContent>
       </Card>
 
       {/* 2. Navegação em 2 Etapas Claras */}
-      <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F1F5F9] p-1">
+      <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-1">
         <button
           id="subtab-art-form"
           type="button"
@@ -480,11 +480,11 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
           className={cn(
             "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer",
             activeSection === "form"
-              ? "bg-[#11182B] text-white shadow-xs"
-              : "text-[#475569] hover:text-[#11182B]",
+              ? "bg-[var(--navy-950)] text-white shadow-xs"
+              : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
           )}
         >
-          <FileSignature className={cn("h-3.5 w-3.5", activeSection === "form" && "text-[#F5A114]")} />
+          <FileSignature className={cn("h-3.5 w-3.5", activeSection === "form" && "text-[var(--amber-500)]")} />
           1. Escopo &amp; Dados Oficiais
         </button>
         <button
@@ -494,11 +494,11 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
           className={cn(
             "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer",
             activeSection === "signature"
-              ? "bg-[#11182B] text-white shadow-xs"
-              : "text-[#475569] hover:text-[#11182B]",
+              ? "bg-[var(--navy-950)] text-white shadow-xs"
+              : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
           )}
         >
-          <PenTool className={cn("h-3.5 w-3.5", activeSection === "signature" && "text-[#F5A114]")} />
+          <PenTool className={cn("h-3.5 w-3.5", activeSection === "signature" && "text-[var(--amber-500)]")} />
           2. Assinatura, Conferência &amp; Portal
         </button>
       </div>
@@ -507,8 +507,8 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
       {activeSection === "form" && (
         <div className="space-y-5">
           {/* Seleção 1-Clique de Tipo de Serviço */}
-          <Card className="border-[#E2E8F0] shadow-xs">
-            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+          <Card className="border-[var(--border)] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="text-base">Escopo Técnico Pré-Moldado (1 Clique)</CardTitle>
               <CardDescription className="text-xs">
                 Preenche automaticamente as atividades e observações normativas para o conselho.
@@ -527,8 +527,8 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                       className={cn(
                         "rounded-xl border p-3.5 text-left transition-all cursor-pointer",
                         selected
-                          ? "border-[#11182B] bg-[#11182B] text-white shadow-xs"
-                          : "border-[#E2E8F0] bg-[#F8FAFC] text-[#11182B] hover:border-[#F5A114] hover:bg-white",
+                          ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-white shadow-xs"
+                          : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--amber-600)] hover:bg-white",
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -536,7 +536,7 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                           {preset.short_label}
                         </span>
                         {selected && (
-                          <span className="rounded bg-[#F5A114] px-1.5 py-0.5 text-[10px] font-extrabold text-[#11182B]">
+                          <span className="rounded bg-[var(--amber-500)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--ink)]">
                             ATIVO
                           </span>
                         )}
@@ -544,7 +544,7 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                       <p
                         className={cn(
                           "mt-1 text-xs leading-snug",
-                          selected ? "text-slate-300" : "text-[#64748B]",
+                          selected ? "text-[var(--surface)]/75" : "text-[var(--ink-muted)]",
                         )}
                       >
                         {preset.full_title}
@@ -557,8 +557,8 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
           </Card>
 
           {/* Dados Oficiais organizados em 2 blocos limpos */}
-          <Card className="border-[#E2E8F0] shadow-xs">
-            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+          <Card className="border-[var(--border)] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="text-base">Dados Oficiais da {draft.document_type}</CardTitle>
               <CardDescription className="text-xs">
                 Campos sincronizados com o espelho PDF e com a exportação para o portal {draft.council_name}.
@@ -567,7 +567,7 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
             <CardContent className="p-5 space-y-5">
               {/* Grupo A: Conselho & Contrato */}
               <div className="space-y-3">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                   Conselho &amp; Contrato
                 </p>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -632,7 +632,7 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
 
               {/* Grupo B: Obra, Tensão & Cronograma */}
               <div className="space-y-3">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                   Obra, Tensão &amp; Cronograma
                 </p>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -669,7 +669,7 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                         readOnly
                       />
                     </div>
-                    <p className="text-[10px] text-[#64748B]">
+                    <p className="text-[10px] text-[var(--ink-muted)]">
                       {draft.client_site.coordinates_source === "confirmada" ? "SIRGAS 2000 · padrão confirmado em Cliente e UC" :
                         "Referência não confirmada · ajuste em Cliente e UC. O PDF mantém a pendência."}
                     </p>
@@ -716,7 +716,7 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                   >
                     {copiedKey === "obs" ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                        <Check className="h-3.5 w-3.5 text-[var(--success-text)]" />
                         Observações copiadas
                       </>
                     ) : (
@@ -746,10 +746,10 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
       {activeSection === "signature" && (
         <div className="space-y-5">
           {/* Modo de Assinatura */}
-          <Card className="border-[#E2E8F0] shadow-xs">
-            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+          <Card className="border-[var(--border)] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="flex items-center gap-2 text-base">
-                <PenTool className="h-4 w-4 text-[#F5A114]" />
+                <PenTool className="h-4 w-4 text-[var(--amber-500)]" />
                 Modo de Assinatura no Espelho PDF
               </CardTitle>
               <CardDescription className="text-xs">
@@ -765,23 +765,23 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                   className={cn(
                     "rounded-xl border p-4 text-left transition-all cursor-pointer flex flex-col justify-between gap-3",
                     signatureMode === "digitalized"
-                      ? "border-[#10B981] bg-[#ECFDF5]/65 ring-2 ring-[#10B981]/20"
-                      : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1]",
+                      ? "border-[var(--success)] bg-[var(--success-bg)]/65 ring-2 ring-[var(--success)]/20"
+                      : "border-[var(--border)] bg-white hover:border-[var(--line)]",
                   )}
                 >
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-extrabold uppercase tracking-wide text-[#11182B]">
+                      <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--ink)]">
                         A · Assinatura Digitalizada
                       </span>
                       {signatureMode === "digitalized" && <Badge variant="emerald">Ativo</Badge>}
                     </div>
-                    <p className="text-xs text-[#475569]">
+                    <p className="text-xs text-[var(--ink-muted)]">
                       Insere automaticamente o PNG transparente salvo em Meu Perfil Técnico acima do carimbo do RT.
                     </p>
                   </div>
 
-                  <div className="rounded-lg border border-[#E2E8F0] bg-white p-2.5 h-16 flex items-center justify-center transparency-checkerboard">
+                  <div className="rounded-lg border border-[var(--border)] bg-white p-2.5 h-16 flex items-center justify-center transparency-checkerboard">
                     {resolvedSignature ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -790,7 +790,7 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                         className="max-h-12 max-w-full object-contain"
                       />
                     ) : (
-                      <span className="text-[11px] italic text-[#94A3B8]">
+                      <span className="text-[11px] italic text-[var(--ink-subtle)]">
                         Nenhuma assinatura PNG cadastrada
                       </span>
                     )}
@@ -804,25 +804,25 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                   className={cn(
                     "rounded-xl border p-4 text-left transition-all cursor-pointer flex flex-col justify-between gap-3",
                     signatureMode === "icp_brasil"
-                      ? "border-[#11182B] bg-[#F8FAFC] ring-2 ring-[#11182B]/15"
-                      : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1]",
+                      ? "border-[var(--navy-950)] bg-[var(--surface-subtle)] ring-2 ring-[var(--navy-950)]/15"
+                      : "border-[var(--border)] bg-white hover:border-[var(--line)]",
                   )}
                 >
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-extrabold uppercase tracking-wide text-[#11182B]">
+                      <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--ink)]">
                         {draft.status_assinatura ? "ICP-Brasil" : "B · Gov.br / ICP-Brasil"}
                       </span>
                       {signatureMode === "icp_brasil" && <Badge variant="navy">Ativo</Badge>}
                     </div>
-                    <p className="text-xs text-[#475569]">
+                    <p className="text-xs text-[var(--ink-muted)]">
                       Reserva espaço no PDF para o responsável técnico assinar com seu certificado.
                     </p>
                   </div>
 
-                  <div className="rounded-lg border border-dashed border-blue-400 bg-blue-50/50 p-2.5 h-16 flex flex-col items-center justify-center text-center">
-                    <ShieldCheck className="h-4 w-4 text-blue-700" />
-                    <span className="mt-1 text-[10px] font-bold text-blue-800">
+                  <div className="flex h-16 flex-col items-center justify-center rounded-[var(--radius-control)] border border-dashed border-[var(--line)] bg-[var(--surface-subtle)] p-2.5 text-center">
+                    <ShieldCheck className="h-4 w-4 text-[var(--navy-950)]" aria-hidden="true" />
+                    <span className="mt-1 text-[10.5px] font-bold text-[var(--navy-950)]">
                       {draft.status_assinatura ? "Área reservada ICP-Brasil" : "Área reservada ICP-Brasil / Gov.br"}
                     </span>
                   </div>
@@ -830,11 +830,11 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
               </div>
 
               {/* Exportação Estruturada */}
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-3">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Code2 className="h-4 w-4 text-[#11182B]" />
-                    <span className="text-xs font-bold uppercase tracking-wide text-[#11182B]">
+                    <Code2 className="h-4 w-4 text-[var(--ink)]" />
+                    <span className="text-xs font-bold uppercase tracking-wide text-[var(--ink)]">
                       Exportação Estruturada ({draft.council_name})
                     </span>
                   </div>
@@ -847,8 +847,8 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                       className={cn(
                         "rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
                         copyFormat === "text"
-                          ? "bg-[#11182B] text-white"
-                          : "bg-white border border-[#E2E8F0] text-[#475569]",
+                          ? "bg-[var(--navy-950)] text-white"
+                          : "bg-white border border-[var(--border)] text-[var(--ink-muted)]",
                       )}
                     >
                       Texto Limpo
@@ -860,8 +860,8 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                       className={cn(
                         "rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
                         copyFormat === "json"
-                          ? "bg-[#11182B] text-white"
-                          : "bg-white border border-[#E2E8F0] text-[#475569]",
+                          ? "bg-[var(--navy-950)] text-white"
+                          : "bg-white border border-[var(--border)] text-[var(--ink-muted)]",
                       )}
                     >
                       JSON
@@ -882,7 +882,7 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
                 {showStructuredPreview && (
                   <pre
                     id="art-structured-preview"
-                    className="max-h-72 overflow-auto rounded-lg border border-[#CBD5E1] bg-[#11182B] p-3.5 font-mono text-[11px] leading-relaxed text-slate-100 whitespace-pre-wrap"
+                    className="max-h-72 overflow-auto rounded-lg border border-[var(--line)] bg-[var(--navy-950)] p-3.5 font-mono text-[11px] leading-relaxed text-[var(--surface)] whitespace-pre-wrap"
                   >
                     {structuredPayloadText}
                   </pre>
@@ -892,10 +892,10 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
           </Card>
 
           {/* Conferência dos Dados Puxados Automaticamente */}
-          <Card className="border-[#E2E8F0] shadow-xs">
-            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+          <Card className="border-[var(--border)] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="flex items-center gap-2 text-base">
-                <BadgeCheck className="h-4 w-4 text-[#10B981]" />
+                <BadgeCheck className="h-4 w-4 text-[var(--success-text)]" />
                 Conferência dos Dados Autopreenchidos
               </CardTitle>
               <CardDescription className="text-xs">
@@ -904,61 +904,61 @@ export function ArtGeneratorTab({ project, guidedMode = false, onDataChanged }: 
             </CardHeader>
             <CardContent className="p-5 space-y-4 text-xs">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                    <UserCheck className="h-3.5 w-3.5 text-[#F5A114]" />
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                    <UserCheck className="h-3.5 w-3.5 text-[var(--amber-500)]" />
                     Responsável Técnico &amp; Contratada
                   </div>
-                  <p className="font-bold text-sm text-[#11182B]">
+                  <p className="font-bold text-sm text-[var(--ink)]">
                     {draft.responsible.engineer_name || "Não preenchido"}
                   </p>
-                  <p className="text-[#475569]">
+                  <p className="text-[var(--ink-muted)]">
                     {draft.responsible.professional_title} ·{" "}
-                    <span className="font-mono font-semibold text-[#11182B]">
+                    <span className="font-mono font-semibold text-[var(--ink)]">
                       {draft.responsible.registration_number || "CREA/CFT pendente"}
                     </span>
                   </p>
                   {draft.responsible.rnp && (
-                    <p className="font-mono text-[#64748B]">RNP: {draft.responsible.rnp}</p>
+                    <p className="font-mono text-[var(--ink-muted)]">RNP: {draft.responsible.rnp}</p>
                   )}
                   <Separator className="my-1.5" />
-                  <p className="font-semibold text-[#11182B]">
+                  <p className="font-semibold text-[var(--ink)]">
                     {draft.responsible.company_name || "Empresa não cadastrada"}
                   </p>
-                  <p className="font-mono text-[#64748B]">
+                  <p className="font-mono text-[var(--ink-muted)]">
                     CNPJ: {draft.responsible.company_cnpj || "N/A"}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                    <MapPin className="h-3.5 w-3.5 text-[#F5A114]" />
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                    <MapPin className="h-3.5 w-3.5 text-[var(--amber-500)]" />
                     Contratante &amp; Local da Obra
                   </div>
-                  <p className="font-bold text-sm text-[#11182B]">{draft.client_site.client_name}</p>
-                  <p className="font-mono text-[#475569]">
+                  <p className="font-bold text-sm text-[var(--ink)]">{draft.client_site.client_name}</p>
+                  <p className="font-mono text-[var(--ink-muted)]">
                     CPF/CNPJ: {draft.client_site.client_document || "Não informado"}
                   </p>
-                  <p className="text-[#475569] leading-snug">
+                  <p className="text-[var(--ink-muted)] leading-snug">
                     {draft.client_site.installation_address}
                   </p>
-                  <p className="font-mono text-[11px] text-[#64748B]">
+                  <p className="font-mono text-[11px] text-[var(--ink-muted)]">
                     {draft.client_site.coordinates_source === "confirmada" ? `SIRGAS 2000 · ${latitude}, ${longitude}` : "Coordenadas pendentes"}
                   </p>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5 space-y-1.5">
-                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                  <Zap className="h-3.5 w-3.5 text-[#F5A114]" />
+              <div className="rounded-xl border border-[var(--border)] bg-white p-3.5 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                  <Zap className="h-3.5 w-3.5 text-[var(--amber-500)]" />
                   Atividades Inclusas na {draft.document_type}
                 </div>
-                <ul className="space-y-1 pl-4 list-disc text-[#334155]">
+                <ul className="space-y-1 pl-4 list-disc text-[var(--ink)]">
                   {draft.quantification.activities.map((act, idx) => (
                     <li key={idx}>{act}</li>
                   ))}
                 </ul>
-                <p className="pt-1 font-mono text-[10px] text-[#64748B]">
+                <p className="pt-1 font-mono text-[10px] text-[var(--ink-muted)]">
                   {draft.quantification.tos_reference}
                 </p>
               </div>
