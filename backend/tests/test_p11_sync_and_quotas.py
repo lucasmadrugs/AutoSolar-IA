@@ -271,3 +271,41 @@ def test_resource_limit_change_and_same_tenant(monkeypatch):
             with pytest.raises(HTTPException):
                 with guarded_operation("pdf", tenant="third", timeout=0):
                     pass
+
+
+def test_physical_inventory_includes_orphans_and_draft_promotion(env, monkeypatch):
+    from app.services.storage_service import put_private_bytes, promote_draft_storage_key, tenant_storage_totals
+    sessions, client = env
+    tenant = _register(client, "inventory@solar.test")["integrador_id"]
+    objects = ["perfil/logo/a", "perfil/signature/b", "perfil/equipamento_datasheet/c",
+               "projetos/p/identificacao_titular/d", "normas/nacional/e", "projetos/rascunho/invoice/f"]
+    monkeypatch.setattr(settings, "quota_free_max_files", len(objects))
+    with sessions.begin() as db:
+        for key in objects:
+            put_private_bytes(db=db, storage_key=f"tenants/{tenant}/{key}", raw_bytes=b"test")
+        totals = tenant_storage_totals(tenant)
+        assert totals[0] == len(objects) and totals[1] > len(objects) * 4
+        promote_draft_storage_key(db=db, current_key=f"tenants/{tenant}/{objects[-1]}",
+                                  integrador_id=tenant, projeto_id="p", tipo_documento="invoice", stored_filename="f")
+        assert tenant_storage_totals(tenant) == totals
+    with sessions() as db, pytest.raises(HTTPException) as exc:
+        put_private_bytes(db=db, storage_key=f"tenants/{tenant}/perfil/logo/g", raw_bytes=b"test")
+    assert exc.value.status_code == 429
+
+
+def test_supabase_inventory_paginates_and_rejects_incomplete_sizes(monkeypatch):
+    import httpx
+    from app.services import storage_service as storage
+
+    monkeypatch.setattr(settings, "storage_backend", "supabase")
+    folder = {"name": "perfil", "metadata": None, "id": None}
+    pages = iter([[folder] + [{"id": str(i), "metadata": {"size": 10}} for i in range(99)],
+                  [{"id": "last", "metadata": {"size": 4}}], [{"id": "logo", "metadata": {"size": 6}}],
+                  [{"id": "incomplete", "metadata": {}}]])
+    def request(method, url, **kwargs):
+        return httpx.Response(200, json=next(pages), request=httpx.Request(method, "https://testserver"))
+    monkeypatch.setattr(storage, "_supabase_request", request)
+    assert storage.tenant_storage_totals("one") == (101, 1000)
+    with pytest.raises(HTTPException) as exc:
+        storage.tenant_storage_totals("one")
+    assert exc.value.status_code == 503

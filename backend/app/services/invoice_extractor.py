@@ -331,8 +331,8 @@ import anyio
 from app.core.resource_guards import guarded_operation
 
 
-def _run_guarded_extraction(fn, raw_bytes: bytes) -> str:
-    with guarded_operation("ocr"):
+def _run_guarded_extraction(fn, raw_bytes: bytes, tenant: str | None) -> str:
+    with guarded_operation("ocr", tenant=tenant):
         return fn(raw_bytes)
 
 
@@ -341,6 +341,7 @@ async def extract_invoice_data(
     filename: str,
     content_type: str,
     local_only: bool = True,
+    tenant: str | None = None,
 ) -> tuple[ExtractedInvoiceData, str, str, int, list[str], str]:
     """
     Executa extração inteligente de fatura (PDF nativo / OCR imagem / IA opcional)
@@ -351,11 +352,11 @@ async def extract_invoice_data(
     raw_text = ""
 
     if ext == "pdf" or "pdf" in content_type.lower():
-        raw_text = await anyio.to_thread.run_sync(_run_guarded_extraction, _extract_text_from_pdf, raw_bytes)
+        raw_text = await anyio.to_thread.run_sync(_run_guarded_extraction, _extract_text_from_pdf, raw_bytes, tenant)
         if raw_text:
             method = "pdf_text"
     elif ext in {"jpg", "jpeg", "png"} or "image" in content_type.lower():
-        raw_text = await anyio.to_thread.run_sync(_run_guarded_extraction, _extract_text_from_image, raw_bytes)
+        raw_text = await anyio.to_thread.run_sync(_run_guarded_extraction, _extract_text_from_image, raw_bytes, tenant)
         if raw_text:
             method = "ocr_tesseract"
 

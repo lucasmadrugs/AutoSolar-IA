@@ -35,9 +35,6 @@ async def extract_invoice_endpoint(
     import time
     from app.services.quota_service import enforce_operation_quota, record_usage_event
 
-    attempt_id = enforce_operation_quota(
-        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="ocr"
-    )
     record_audit_log(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id,
         acao="CLIENT_DATA_DECLARATION", entidade="rascunho",
@@ -54,7 +51,13 @@ async def extract_invoice_endpoint(
     raw_bytes = saved["raw_bytes"]
     assert isinstance(raw_bytes, bytes)
 
+    # O rascunho já consta no inventário. Libere a trava de storage antes do OCR.
+    db.commit()
+    attempt_id = enforce_operation_quota(
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="ocr"
+    )
     extracted, status, method, confidence, warnings, preview = await extract_invoice_data(
+        tenant=ctx.integrador_id,
         raw_bytes=raw_bytes,
         local_only=True,  # O piloto não delega a ativação de serviços pagos ao cliente.
         filename=str(saved["original_filename"]),
