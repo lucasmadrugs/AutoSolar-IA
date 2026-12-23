@@ -57,7 +57,7 @@ async def extract_invoice_endpoint(
         QuickSizingRequest(
             installation_address=extracted.installation_address,
             utility_company=extracted.utility_company or "UNIVERSAL_ABNT",
-            connection_type=extracted.connection_type,
+            connection_type=extracted.connection_type or "Bifásico",
             tariff_brl_kwh=extracted.tariff_brl_kwh,
             consumption_history=extracted.consumption_history,
             average_consumption_kwh=extracted.average_consumption_kwh,
@@ -121,7 +121,7 @@ async def upload_complementary_attachment(
 
 @router.get("/sample-invoice")
 def download_sample_invoice(
-    profile: Literal["cpfl_residencial", "cemig_comercial"] = "cpfl_residencial",
+    profile: Literal["cpfl_residencial", "cemig_comercial", "energisa_ess_bifasico"] = "cpfl_residencial",
 ) -> Response:
     """Gera e devolve um PDF real de fatura brasileira para demonstração do upload e extração."""
     pdf_bytes, filename = generate_sample_invoice_pdf(profile=profile)

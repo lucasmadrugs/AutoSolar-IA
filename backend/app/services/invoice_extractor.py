@@ -21,6 +21,16 @@ from app.services.concessionarias_rules import (
     get_concessionaria_rule,
     resolve_utility_key,
 )
+from app.services.invoice_parser import (
+    detect_class_and_subgroup,
+    detect_consumption_history_with_origins,
+    detect_nominal_voltage,
+    detect_reference_month,
+    detect_tariff_with_type,
+    detect_uc_number,
+    extract_text_from_scanned_pdf,
+    parse_structured_address,
+)
 
 try:
     import pytesseract
@@ -51,8 +61,11 @@ DEFAULT_UTILITY_TARIFFS: dict[str, float] = {
 }
 
 
-def build_default_12_months(default_kwh: float = 0.0) -> list[MonthlyConsumptionItem]:
-    """Gera a sequência dos últimos 12 meses no formato MMM/AA."""
+def build_default_12_months(
+    default_kwh: float = 0.0,
+    origin: str = "estimado",
+) -> list[MonthlyConsumptionItem]:
+    """Gera a sequência dos últimos 12 meses no formato MMM/AA marcando a origem."""
     now = datetime.now()
     year = now.year
     month = now.month
@@ -64,7 +77,7 @@ def build_default_12_months(default_kwh: float = 0.0) -> list[MonthlyConsumption
             m += 12
             y -= 1
         label = f"{MONTH_LABELS_PT[m - 1]}/{str(y)[-2:]}"
-        months.append(MonthlyConsumptionItem(month=label, kwh=default_kwh))
+        months.append(MonthlyConsumptionItem(month=label, kwh=default_kwh, origin=origin))  # type: ignore[arg-type]
     return months
 
 
@@ -316,8 +329,8 @@ async def extract_invoice_data(
     local_only: bool = True,
 ) -> tuple[ExtractedInvoiceData, str, str, int, list[str], str]:
     """
-    Executa extração inteligente de fatura (PDF nativo / OCR imagem / IA opcional)
-    com fallback determinístico seguro para edição manual rápida.
+    Executa extração inteligente de fatura (PDF nativo / OCR em PDF escaneado ou imagem / IA opcional)
+    marcando origem e sem mascarar estimativas como dados lidos.
     """
     ext = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
     method = "manual_fallback"
@@ -327,6 +340,10 @@ async def extract_invoice_data(
         raw_text = _extract_text_from_pdf(raw_bytes)
         if raw_text:
             method = "pdf_text"
+        else:
+            raw_text = extract_text_from_scanned_pdf(raw_bytes)
+            if raw_text:
+                method = "ocr_tesseract"
     elif ext in {"jpg", "jpeg", "png"} or "image" in content_type.lower():
         raw_text = _extract_text_from_image(raw_bytes)
         if raw_text:
@@ -351,84 +368,136 @@ async def extract_invoice_data(
         utility = ""
         warnings.append("Concessionária não identificada automaticamente — confirme no campo de pesquisa.")
 
-    # Tipo de Ligação
+    # UC (normalizada e validada por distribuidora)
+    uc_number, uc_valid_raw, uc_err = detect_uc_number(raw_text, utility) if raw_text else ("", False, None)
+    uc_valid: bool | None = None
+    if uc_number:
+        uc_valid = uc_valid_raw
+        score += 6 if uc_valid else 2
+        if uc_err:
+            warnings.append(uc_err)
+    elif raw_text:
+        warnings.append("Número da UC não localizado — preencha manualmente.")
+
+    # Classe, subgrupo, tensão nominal e referência (nunca presumir Residencial/B1/tensão)
+    consumer_class, subgroup = detect_class_and_subgroup(raw_text) if raw_text else ("", "")
+    nominal_voltage = detect_nominal_voltage(raw_text) if raw_text else ""
+    reference_month = detect_reference_month(raw_text) if raw_text else ""
+    if consumer_class or subgroup:
+        score += 4
+    elif raw_text:
+        warnings.append("Classe/subgrupo tarifário não localizado na fatura — informe manualmente.")
+    if nominal_voltage:
+        score += 4
+
+    # Tipo de Ligação (nunca assumir Bifásico como fato lido)
     conn_type, conn_found = _detect_connection_type(raw_text)
     if not conn_type and ai_payload and ai_payload.get("connection_type") in ("Monofásico", "Bifásico", "Trifásico"):
         conn_type = ai_payload["connection_type"]
         conn_found = True
+    connection_type_is_default = not (conn_found and conn_type)
     if conn_found and conn_type:
-        score += 14
+        score += 12
     else:
-        conn_type = "Bifásico"
+        conn_type = None
         warnings.append("Tipo de ligação não encontrado na fatura — confira Monofásico, Bifásico ou Trifásico.")
 
     # Nome do cliente
     client_name = _detect_client_name(raw_text) or (ai_payload or {}).get("client_name", "")
     if client_name:
-        score += 16
+        score += 14
     else:
         warnings.append("Nome do cliente não localizado — preencha manualmente.")
 
     # CPF/CNPJ
     client_document = _detect_document(raw_text) or (ai_payload or {}).get("client_document", "")
     if client_document:
-        score += 14
+        score += 12
     else:
         warnings.append("CPF/CNPJ do titular não localizado — informe para o memorial técnico.")
 
-    # Endereço
-    installation_address = _detect_address(raw_text) or (ai_payload or {}).get("installation_address", "")
-    _, mailing_address = _labeled_addresses(raw_text)
+    # Endereços (instalação e correspondência separados e estruturados)
+    site_labeled, mailing_address = _labeled_addresses(raw_text)
+    installation_address = site_labeled or _detect_address(raw_text) or (ai_payload or {}).get("installation_address", "")
+    installation_structured = parse_structured_address(installation_address) if installation_address else None
+    mailing_structured = parse_structured_address(mailing_address) if mailing_address else None
     if mailing_address and mailing_address.casefold() != installation_address.casefold():
         warnings.append("Correspondência diferente da instalação. Confira os dois endereços.")
     if installation_address:
-        score += 14
+        score += 12
     else:
         warnings.append("Endereço da instalação não identificado — revise o campo de endereço.")
 
-    # Tarifa
-    tariff, tariff_found = _detect_tariff(raw_text)
-    if not tariff and ai_payload and isinstance(ai_payload.get("tariff_brl_kwh"), (int, float)):
+    # Tarifa com tipo explícito (lida | calculada | padrao)
+    tariff, tariff_type = detect_tariff_with_type(raw_text) if raw_text else (None, "padrao")
+    if tariff is None and ai_payload and isinstance(ai_payload.get("tariff_brl_kwh"), (int, float)):
         val = float(ai_payload["tariff_brl_kwh"])
         if 0.35 <= val <= 2.50:
             tariff = round(val, 3)
-            tariff_found = True
-    if tariff_found and tariff:
-        score += 10
+            tariff_type = "lida"
+    if tariff is not None and tariff_type in ("lida", "calculada"):
+        score += 8 if tariff_type == "lida" else 4
+        if tariff_type == "calculada":
+            warnings.append(f"Tarifa calculada por total/kWh (R$ {tariff:.3f}/kWh) — confirme na fatura.")
     else:
+        tariff_type = "padrao"
         tariff = DEFAULT_UTILITY_TARIFFS.get(utility, get_concessionaria_rule(utility).default_tariff_brl_kwh)
-        warnings.append(f"Tarifa estimada em R$ {tariff:.2f}/kWh ({utility}) — ajuste conforme a fatura.")
+        warnings.append(f"Tarifa padrão estimada em R$ {tariff:.2f}/kWh — não usar como dado lido sem conferência.")
 
-    # Histórico de 12 meses
-    history = _detect_consumption_history(raw_text)
-    if not history and ai_payload and isinstance(ai_payload.get("consumption_history"), list):
+    # Histórico de 12 meses com origem por mês
+    read_history, history_found = detect_consumption_history_with_origins(raw_text) if raw_text else ([], False)
+    if not read_history and ai_payload and isinstance(ai_payload.get("consumption_history"), list):
         try:
-            history = [
-                MonthlyConsumptionItem(month=str(item["month"]), kwh=float(item["kwh"]))
+            read_history = [
+                MonthlyConsumptionItem(month=str(item["month"]), kwh=float(item["kwh"]), origin="lido")
                 for item in ai_payload["consumption_history"][:12]
             ]
+            history_found = bool(read_history)
         except Exception:
-            history = []
+            read_history = []
+            history_found = False
 
-    if history:
-        score += 14
+    if history_found and read_history:
+        score += 10
+        if len(read_history) < 12:
+            avg_val = round(sum(item.kwh for item in read_history) / len(read_history), 1)
+            defaults = build_default_12_months(default_kwh=avg_val, origin="estimado")
+            existing_map = {item.month: item for item in read_history}
+            matched_count = sum(1 for slot in defaults if slot.month in existing_map)
+            if matched_count >= len(read_history) // 2:
+                history = [existing_map[slot.month] if slot.month in existing_map else slot for slot in defaults]
+            else:
+                padded = list(read_history)
+                for slot in defaults:
+                    if len(padded) >= 12:
+                        break
+                    if slot.month not in existing_map:
+                        padded.append(slot)
+                history = padded[:12]
+            warnings.append(
+                f"Histórico parcial ({len(read_history)}/12 meses lidos); meses restantes marcados como estimados."
+            )
+        else:
+            history = read_history[:12]
     else:
-        history = build_default_12_months(default_kwh=450.0)
+        history = build_default_12_months(default_kwh=450.0, origin="estimado")
         warnings.append(
-            "Histórico de 12 meses preenchido com referência inicial (450 kWh/mês) para edição manual rápida."
+            "Histórico de 12 meses preenchido com estimativa inicial (450 kWh/mês) apenas para prévia — não é dado lido."
         )
 
-    valid_vals = [item.kwh for item in history if item.kwh > 0]
+    read_vals = [item.kwh for item in history if item.origin == "lido" and item.kwh > 0]
+    valid_vals = read_vals or [item.kwh for item in history if item.kwh > 0]
     avg_consumption = round(sum(valid_vals) / len(valid_vals), 1) if valid_vals else 0.0
 
-    if not raw_text:
+    manual_reading_required = not bool(raw_text)
+    if manual_reading_required:
         status = "fallback"
         method = "manual_fallback"
         score = min(score, 25)
         warnings.insert(
             0,
-            "Não foi possível ler texto diretamente do arquivo (imagem de baixa nitidez ou PDF protegido). "
-            "Modo de edição manual rápida ativado — seus anexos foram preservados.",
+            "Leitura manual necessária: não foi possível extrair texto legível do arquivo (PDF escaneado sem texto/imagem ilegível). "
+            "Nenhum campo foi inventado — os anexos foram preservados.",
         )
     elif score >= 75:
         status = "success"
@@ -438,13 +507,26 @@ async def extract_invoice_data(
     extracted = ExtractedInvoiceData(
         client_name=client_name,
         client_document=client_document,
+        uc_number=uc_number,
+        uc_valid=uc_valid,
+        uc_validation_error=uc_err,
+        consumer_class=consumer_class,
+        subgroup=subgroup,
+        nominal_voltage=nominal_voltage,
+        reference_month=reference_month,
         installation_address=installation_address,
         mailing_address=mailing_address,
+        installation_address_structured=installation_structured,
+        mailing_address_structured=mailing_structured,
         utility_company=utility,
         connection_type=conn_type,
+        connection_type_is_default=connection_type_is_default,
         tariff_brl_kwh=tariff,
+        tariff_type=tariff_type,
         consumption_history=history,
         average_consumption_kwh=avg_consumption,
+        manual_reading_required=manual_reading_required,
+        extractor_version="invoice_parser_v2",
     )
 
     preview = raw_text[:600] if raw_text else ""
@@ -460,7 +542,42 @@ def generate_sample_invoice_pdf(profile: str = "cpfl_residencial") -> tuple[byte
     pdf = canvas.Canvas(buffer, pagesize=A4)
     width, height = A4
 
-    if profile == "cemig_comercial":
+    mailing_line: str | None = None
+    ref_line: str | None = None
+    voltage_line: str | None = None
+    class_line = "CLASSE: B1 RESIDENCIAL / COMERCIAL BAIXA TENSAO"
+    subgroup_line: str | None = None
+    uc_line = "UNIDADE CONSUMIDORA (UC): 4008912745"
+
+    if profile == "energisa_ess_bifasico":
+        utility_header = "ENERGISA SUL-SUDESTE — CONTA DE ENERGIA ELETRICA"
+        client_name = "MARIANA OLIVEIRA SANTOS"
+        client_doc = "390.533.447-05"
+        address = "Av. Washington Luiz, 1234 - Centro, Presidente Prudente - SP, CEP 19010-090"
+        mailing_line = "ENDERECO DE CORRESPONDENCIA: Rua XV de Novembro, 420 - Vila Euclides, Presidente Prudente - SP, CEP 19015-000"
+        connection = "BIFASICO (127/220V)"
+        voltage_line = "TENSAO NOMINAL: 127/220 V"
+        class_line = "CLASSE: B1 RESIDENCIAL"
+        subgroup_line = "SUBGRUPO: B1"
+        ref_line = "MES DE REFERENCIA: 12/2026"
+        uc_line = "UNIDADE CONSUMIDORA (UC): 102938475"
+        tariff = "0,94"
+        filename = "fatura_energisa_ess_exemplo.pdf"
+        history = [
+            ("JAN/26", 510),
+            ("FEV/26", 540),
+            ("MAR/26", 495),
+            ("ABR/26", 460),
+            ("MAI/26", 420),
+            ("JUN/26", 390),
+            ("JUL/26", 405),
+            ("AGO/26", 445),
+            ("SET/26", 480),
+            ("OUT/26", 525),
+            ("NOV/26", 550),
+            ("DEZ/26", 585),
+        ]
+    elif profile == "cemig_comercial":
         utility_header = "CEMIG DISTRIBUICAO S.A. — FATURA DE ENERGIA ELETRICA"
         client_name = "PADARIA E CONFEITARIA BELA VISTA LTDA"
         client_doc = "27.481.920/0001-64"
@@ -518,11 +635,21 @@ def generate_sample_invoice_pdf(profile: str = "cpfl_residencial") -> tuple[byte
         f"NOME DO CLIENTE: {client_name}",
         f"CPF/CNPJ: {client_doc}",
         f"ENDERECO DA INSTALACAO: {address}",
-        f"TIPO DE LIGACAO: {connection}",
-        "CLASSE: B1 RESIDENCIAL / COMERCIAL BAIXA TENSAO",
-        f"TARIFA APLICADA: R$ {tariff}/kWh",
-        "UNIDADE CONSUMIDORA (UC): 4008912745",
     ]
+    if mailing_line:
+        lines.append(mailing_line)
+    lines.append(f"TIPO DE LIGACAO: {connection}")
+    if voltage_line:
+        lines.append(voltage_line)
+    lines.append(class_line)
+    if subgroup_line:
+        lines.append(subgroup_line)
+    if ref_line:
+        lines.append(ref_line)
+    lines.extend([
+        f"TARIFA APLICADA: R$ {tariff}/kWh",
+        uc_line,
+    ])
     for line in lines:
         pdf.drawString(45, y, line)
         y -= 20

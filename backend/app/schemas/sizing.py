@@ -12,6 +12,7 @@ ConnectionType = Literal["Monofásico", "Bifásico", "Trifásico"]
 class MonthlyConsumptionItem(BaseModel):
     month: str = Field(..., min_length=2, max_length=20, description="Mês/Ano ex: JAN/26")
     kwh: float = Field(..., ge=0, le=500000, description="Consumo mensal em kWh")
+    origin: Literal["lido", "estimado", "ausente"] = "lido"
 
 
 class QuickSizingRequest(BaseModel):
