@@ -59,6 +59,16 @@
   --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: ease-in-out;
 
+  /* Transitions.dev — Tabs sliding (16-tabs-sliding) & Button press (39-button-press-and-hover) */
+  --tabs-dur: var(--duration-fast);
+  --tabs-ease: var(--ease-smooth-out);
+  --press-hover-in: 120ms;
+  --press-hover-out: 200ms;
+  --press-dur: var(--duration-micro);
+  --press-release: var(--duration-quick);
+  --press-scale: 0.985;
+  --press-ease: var(--ease-smooth-out);
+
   /* Raios: chrome flutuante / landing (sem colidir com rounded-sm/md/lg/xl C1 do Tailwind v4) + escala de prancha */
   --radius-chrome-sm: 14px;
   --radius-chrome-md: 20px;
