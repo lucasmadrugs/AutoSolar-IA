@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import {
-  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   ClipboardCheck,
@@ -11,13 +10,22 @@ import {
   FileArchive,
   FileText,
   Loader2,
-  ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
+import { Stamp } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { StatusAlert } from "@/components/ui/status-alert";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   downloadHomologationDocument,
   downloadHomologationUnifiedPdf,
@@ -31,7 +39,6 @@ import type {
   HomologationDossier,
   Project,
 } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 interface DossierExportStepProps {
   project: Project;
@@ -137,108 +144,97 @@ export function DossierExportStep({
   return (
     <div className="space-y-5">
       {feedback && (
-        <div
-          role={feedback.type === "error" ? "alert" : "status"}
-          className={cn(
-            "rounded-xl border px-4 py-3 text-xs font-semibold",
-            feedback.type === "success"
-              ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
-              : "border-red-200 bg-red-50 text-red-700",
-          )}
-        >
-          {feedback.text}
-        </div>
+        <StatusAlert
+          severity={feedback.type === "error" ? "blocking" : "success"}
+          severityLabel={feedback.type === "error" ? "Erro" : "Concluído"}
+          title={feedback.type === "error" ? "Atenção na exportação" : "Pacote gerado"}
+          description={feedback.text}
+        />
       )}
 
       {/* Barreira de Revisão Final / Erro Grave */}
       {mustReturnToReview && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5 text-xs text-amber-950">
-            {rev.bloqueado_exportacao_estudo ? (
-              <ShieldAlert className="h-5 w-5 shrink-0 text-red-600 mt-0.5" />
-            ) : (
-              <AlertTriangle className="h-5 w-5 shrink-0 text-amber-700 mt-0.5" />
-            )}
-            <div>
-              <p className="font-bold">
-                {rev.bloqueado_exportacao_estudo
-                  ? "Exportação bloqueada por erro grave de norma"
-                  : rev.artefatos_desatualizados.length > 0
-                    ? "Há artefatos desatualizados após alteração em dados-base"
-                    : "Passe pela Revisão final antes de exportar"}
-              </p>
-              <p className="mt-0.5">
-                Qualquer tentativa de exportação levará você à Revisão final para conferir pendências, erros graves ou regerar artefatos desatualizados.
-              </p>
-            </div>
-          </div>
-          <Button
-            id="btn-dossier-goto-review"
-            type="button"
-            variant="navy"
-            size="sm"
-            onClick={() => onNavigateEtapa("revisao_final")}
-            className="min-h-11"
-          >
-            <ClipboardCheck className="h-4 w-4 text-[#F5A114]" />
-            Abrir Revisão final
-          </Button>
-        </div>
+        <StatusAlert
+          severity={rev.bloqueado_exportacao_estudo ? "blocking" : "warning"}
+          severityLabel={rev.bloqueado_exportacao_estudo ? "Bloqueia exportação" : "Revisão pendente"}
+          title={
+            rev.bloqueado_exportacao_estudo
+              ? "Exportação bloqueada por erro grave de norma"
+              : rev.artefatos_desatualizados.length > 0
+                ? "Há artefatos desatualizados após alteração em dados-base"
+                : "Passe pela Revisão final antes de exportar"
+          }
+          description="Qualquer tentativa de exportação levará você à Revisão final para conferir pendências, erros graves ou regerar artefatos desatualizados."
+          action={
+            <Button
+              id="btn-dossier-goto-review"
+              type="button"
+              variant="navy"
+              onClick={() => onNavigateEtapa("revisao_final")}
+            >
+              <ClipboardCheck className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
+              Abrir Revisão final
+            </Button>
+          }
+        />
       )}
 
-      {/* Capa declarativa do Dossiê */}
-      <Card className="border-[#E2E8F0] shadow-xs">
-        <CardHeader className="border-b border-[#F1F5F9] pb-3">
+      {/* Folha de Conferência e Capa Declarativa do Dossiê */}
+      <Card marks>
+        <CardHeader className="relative z-10 border-b border-[var(--border)] pb-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <FileArchive className="h-4 w-4 text-[#F5A114]" />
+              <CardTitle className="flex items-center gap-2 font-sans text-base">
+                <FileArchive className="h-4 w-4 text-[var(--amber-600)]" aria-hidden="true" />
                 Dossiê de Homologação — {flow.utility_company}
               </CardTitle>
               <CardDescription className="mt-0.5 text-xs">
-                Capa declara norma/revisão, escopo suportado, modelos não oficiais e itens não aplicáveis.
+                Folha de conferência declarando norma/revisão, escopo suportado, modelos não oficiais e itens não aplicáveis.
               </CardDescription>
             </div>
-            <Badge variant={rev.apto_para_protocolo ? "emerald" : "amber"}>
-              {rev.apto_para_protocolo ? "Apto para protocolo" : "Pacote de estudo / conferência"}
-            </Badge>
+            <Stamp
+              status={rev.apto_para_protocolo ? "pronto" : "em_revisao"}
+              label={rev.apto_para_protocolo ? "Apto para protocolo" : "Pacote de estudo / conferência"}
+            />
           </div>
         </CardHeader>
 
-        <CardContent className="p-5 space-y-4">
+        <CardContent className="relative z-10 space-y-5 p-5">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-xs space-y-1.5">
-              <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#64748B]">
-                Norma, Revisão e Escopo Declarado
+            <div className="space-y-1.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)]/70 p-4 text-xs">
+              <p className="font-semibold text-[var(--ink-muted)]">
+                Norma, revisão e escopo declarado
               </p>
-              <p className="font-semibold text-[#11182B]">
+              <p className="font-mono font-semibold text-[var(--ink)]">
                 {flow.manifesto.identidade.normas
                   .map((n) => `${n.codigo} (${n.revisao})`)
                   .join(" · ")}
               </p>
-              <p className="text-[#475569]">
+              <p className="text-[var(--ink-muted)]">
                 Ligações: {flow.manifesto.escopo.ligacoes_suportadas.join(", ")} · Potência até{" "}
-                {flow.manifesto.escopo.potencia_max_kw} kW
+                <span className="font-mono font-medium text-[var(--ink)]">
+                  {flow.manifesto.escopo.potencia_max_kw} kW
+                </span>
               </p>
-              <p className="text-[#475569]">{flow.manifesto.identidade.promessa_honesta}</p>
+              <p className="text-[var(--ink-muted)]">{flow.manifesto.identidade.promessa_honesta}</p>
             </div>
 
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-xs space-y-1.5">
-              <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#64748B]">
-                Transparência dos Modelos e Aplicabilidade
+            <div className="space-y-1.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)]/70 p-4 text-xs">
+              <p className="font-semibold text-[var(--ink-muted)]">
+                Transparência dos modelos e aplicabilidade
               </p>
               {nonOfficialDocs.length > 0 ? (
-                <p className="text-amber-900">
+                <p className="text-[var(--warning-text)]">
                   <strong>Sem modelo oficial gerado pela plataforma:</strong>{" "}
                   {nonOfficialDocs.map((d) => d.nome_oficial).join("; ")}.
                 </p>
               ) : (
-                <p className="text-[#047857] font-semibold">
+                <p className="font-semibold text-[var(--success-text)]">
                   Todos os modelos aplicáveis são oficiais e validados.
                 </p>
               )}
               {nonApplicableSubs.length > 0 && (
-                <p className="text-[#475569]">
+                <p className="text-[var(--ink-muted)]">
                   <strong>Não aplicáveis neste projeto:</strong>{" "}
                   {nonApplicableSubs
                     .map((s) => `${s.titulo} (${s.motivo_nao_aplicavel || "não aplicável"})`)
@@ -250,37 +246,34 @@ export function DossierExportStep({
           </div>
 
           {/* Confirmação do RT e Botões de Exportação */}
-          <div className="rounded-xl border border-[#CBD5E1] bg-white p-4 space-y-3">
-            <label className="flex items-start gap-2.5 text-xs text-[#11182B] cursor-pointer">
-              <input
-                id="chk-dossier-tech-review"
-                type="checkbox"
-                checked={techReviewConfirmed}
-                onChange={(e) => setTechReviewConfirmed(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#11182B]"
-              />
-              <span>
-                Declaro, como integrador/RT, que conferi os dados técnicos, modelos aplicáveis e
-                assinaturas exigidas antes de gerar o pacote para revisão e protocolo próprio na
-                concessionária.
-              </span>
-            </label>
+          <div className="space-y-3 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-4">
+            <Checkbox
+              id="chk-dossier-tech-review"
+              checked={techReviewConfirmed}
+              onChange={(e) => setTechReviewConfirmed(e.target.checked)}
+              label={
+                <span className="text-xs leading-relaxed text-[var(--ink)]">
+                  Declaro, como integrador/RT, que conferi os dados técnicos, modelos aplicáveis e
+                  assinaturas exigidas antes de gerar o pacote para revisão e protocolo próprio na
+                  concessionária.
+                </span>
+              }
+            />
 
-            <div className="flex flex-wrap gap-2.5 pt-1">
+            <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap">
               {!rev.bloqueado_exportacao_pronto && (
                 <>
                   <Button
                     id="btn-export-pronto-zip"
                     type="button"
                     variant="navy"
+                    loading={exporting === "zip-pronto"}
                     disabled={Boolean(exporting)}
                     onClick={() => handleExport("zip", "pronto")}
-                    className="min-h-11"
+                    className="h-auto w-full max-w-full whitespace-normal text-center sm:w-auto sm:whitespace-nowrap"
                   >
-                    {exporting === "zip-pronto" ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <ShieldCheck className="h-4 w-4 text-[#10B981]" />
+                    {exporting !== "zip-pronto" && (
+                      <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--amber-500)]" aria-hidden="true" />
                     )}
                     Exportar Dossiê Pronto (.ZIP)
                   </Button>
@@ -288,11 +281,14 @@ export function DossierExportStep({
                     id="btn-export-pronto-pdf"
                     type="button"
                     variant="outline"
+                    loading={exporting === "unified-pronto"}
                     disabled={Boolean(exporting)}
                     onClick={() => handleExport("unified", "pronto")}
-                    className="min-h-11"
+                    className="h-auto w-full max-w-full whitespace-normal text-center sm:w-auto sm:whitespace-nowrap"
                   >
-                    <FileText className="h-4 w-4" />
+                    {exporting !== "unified-pronto" && (
+                      <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    )}
                     Exportar Dossiê Pronto (PDF Único)
                   </Button>
                 </>
@@ -302,14 +298,13 @@ export function DossierExportStep({
                 id="btn-export-estudo-zip"
                 type="button"
                 variant={rev.bloqueado_exportacao_pronto ? "navy" : "outline"}
+                loading={exporting === "zip-estudo"}
                 disabled={Boolean(exporting)}
                 onClick={() => handleExport("zip", "estudo")}
-                className="min-h-11"
+                className="h-auto w-full max-w-full whitespace-normal text-center sm:w-auto sm:whitespace-nowrap"
               >
-                {exporting === "zip-estudo" ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Download className="h-4 w-4 text-[#F5A114]" />
+                {exporting !== "zip-estudo" && (
+                  <Download className="h-4 w-4 shrink-0 text-[var(--amber-600)]" aria-hidden="true" />
                 )}
                 Baixar Pacote de Estudo (.ZIP)
               </Button>
@@ -318,53 +313,94 @@ export function DossierExportStep({
                 id="btn-export-estudo-pdf"
                 type="button"
                 variant="outline"
+                loading={exporting === "unified-estudo"}
                 disabled={Boolean(exporting)}
                 onClick={() => handleExport("unified", "estudo")}
-                className="min-h-11"
+                className="h-auto w-full max-w-full whitespace-normal text-center sm:w-auto sm:whitespace-nowrap"
               >
-                {exporting === "unified-estudo" ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <FileText className="h-4 w-4 text-[#D97706]" />
+                {exporting !== "unified-estudo" && (
+                  <FileText className="h-4 w-4 shrink-0 text-[var(--amber-700)]" aria-hidden="true" />
                 )}
                 Baixar Dossiê Unificado de Estudo (PDF)
               </Button>
             </div>
           </div>
 
-          {/* Lista de arquivos do pacote */}
+          {/* Lista de arquivos do pacote: Tabela no desktop + lista empilhada no mobile */}
           {loading ? (
-            <div className="flex items-center gap-2 py-4 text-xs text-[#64748B]">
-              <Loader2 className="h-4 w-4 animate-spin text-[#F5A114]" />
-              Carregando composição do pacote...
+            <div
+              role="status"
+              className="flex items-center gap-2 py-4 text-xs text-[var(--ink-muted)]"
+            >
+              <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-600)]" aria-hidden="true" />
+              Carregando composição do pacote…
             </div>
           ) : (
             dossier && (
-              <div className="space-y-2">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+              <div className="space-y-3">
+                <h3 className="text-xs font-semibold text-[var(--ink-muted)]">
                   Arquivos do pacote ({dossier.package_files.length} arquivos)
-                </h4>
-                <div className="divide-y divide-[#F1F5F9] rounded-xl border border-[#E2E8F0] bg-white">
-                  {dossier.package_files.map((item) => (
-                    <div
-                      key={item.filename}
-                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-mono font-bold text-[#11182B]">{item.filename}</p>
-                        <p className="text-[11px] text-[#64748B]">
-                          {item.title} · {item.note}
-                        </p>
-                      </div>
-                      <Badge variant={item.status === "ready" ? "emerald" : "amber"}>
-                        {item.file_type}
-                      </Badge>
-                    </div>
-                  ))}
+                </h3>
+
+                {/* Desktop */}
+                <div className="hidden md:block">
+                  <Table regionLabel="Arquivos do pacote de homologação">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Arquivo</TableHead>
+                        <TableHead>Documento</TableHead>
+                        <TableHead>Tipo</TableHead>
+                        <TableHead numeric>Estado</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {dossier.package_files.map((item) => (
+                        <TableRow key={item.filename}>
+                          <TableCell technical className="font-semibold">
+                            {item.filename}
+                          </TableCell>
+                          <TableCell>
+                            <p className="text-xs font-semibold text-[var(--ink)]">{item.title}</p>
+                            <p className="text-[11.5px] text-[var(--ink-muted)]">{item.note}</p>
+                          </TableCell>
+                          <TableCell technical className="whitespace-nowrap">
+                            {item.file_type}
+                          </TableCell>
+                          <TableCell numeric>
+                            <Stamp
+                              status={item.status === "ready" ? "pronto" : "pendencia"}
+                              label={item.status === "ready" ? "Pronto" : "Conferir"}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
                 </div>
 
+                {/* Mobile */}
+                <ul className="divide-y divide-[var(--border)] rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] md:hidden">
+                  {dossier.package_files.map((item) => (
+                    <li key={item.filename} className="space-y-1.5 p-3.5 text-xs">
+                      <div className="flex flex-col items-start gap-1.5">
+                        <Stamp
+                          status={item.status === "ready" ? "pronto" : "pendencia"}
+                          label={item.status === "ready" ? "Pronto" : "Conferir"}
+                        />
+                        <p className="w-full min-w-0 font-mono text-[12px] font-semibold [overflow-wrap:anywhere] text-[var(--ink)]">
+                          {item.filename}
+                        </p>
+                      </div>
+                      <p className="font-medium text-[var(--ink)]">{item.title}</p>
+                      <p className="text-[11.5px] text-[var(--ink-muted)]">
+                        <span className="font-mono">{item.file_type}</span> · {item.note}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+
                 {/* Downloads avulsos rápidos */}
-                <div className="flex flex-wrap gap-2 pt-2">
+                <div className="flex flex-wrap gap-2 pt-1">
                   {(
                     [
                       ["access_form", "Formulário (PDF)"],
@@ -379,11 +415,14 @@ export function DossierExportStep({
                       type="button"
                       size="sm"
                       variant="outline"
+                      loading={exporting === key}
                       disabled={Boolean(exporting)}
                       onClick={() => handleIndividualDoc(key)}
-                      className="min-h-10 text-xs"
+                      className="min-h-11 text-xs"
                     >
-                      <Download className="h-3.5 w-3.5 text-[#64748B]" />
+                      {exporting !== key && (
+                        <Download className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
+                      )}
                       {label}
                     </Button>
                   ))}
@@ -395,11 +434,11 @@ export function DossierExportStep({
       </Card>
 
       {/* Instruções de Protocolo no Portal da Concessionária */}
-      <Card className="border-[#E2E8F0] shadow-xs">
-        <CardHeader className="border-b border-[#F1F5F9] pb-3">
+      <Card>
+        <CardHeader className="border-b border-[var(--border)] pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle className="text-base">
+              <CardTitle className="font-sans text-base">
                 Instruções de Protocolo — {flow.manifesto.protocolo.canal_portal}
               </CardTitle>
               <CardDescription className="text-xs">
@@ -407,54 +446,54 @@ export function DossierExportStep({
               </CardDescription>
             </div>
             {flow.manifesto.protocolo.portal_url && (
-              <Button asChild variant="outline" size="sm" className="min-h-10 text-xs">
+              <Button asChild variant="outline" size="sm" className="min-h-11 text-xs">
                 <a
                   href={flow.manifesto.protocolo.portal_url}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <ExternalLink className="h-3.5 w-3.5 text-[#D97706]" />
+                  <ExternalLink className="h-3.5 w-3.5 text-[var(--amber-700)]" aria-hidden="true" />
                   Acessar portal
                 </a>
               </Button>
             )}
           </div>
         </CardHeader>
-        <CardContent className="p-5 grid grid-cols-1 gap-4 md:grid-cols-2 text-xs">
+        <CardContent className="grid grid-cols-1 gap-5 p-5 text-xs md:grid-cols-2">
           <div className="space-y-1.5">
-            <p className="font-bold text-[#11182B]">Ordem recomendada de upload</p>
-            <ol className="list-decimal pl-4 space-y-1 text-[#334155]">
+            <p className="font-semibold text-[var(--ink)]">Ordem recomendada de upload</p>
+            <ol className="list-decimal space-y-1 pl-4 text-[var(--ink-muted)]">
               {flow.manifesto.protocolo.ordem_upload.map((step, i) => (
                 <li key={i}>{step}</li>
               ))}
             </ol>
           </div>
           <div className="space-y-1.5">
-            <p className="font-bold text-[#11182B]">Passos externos do integrador / RT</p>
-            <ul className="list-disc pl-4 space-y-1 text-[#334155]">
+            <p className="font-semibold text-[var(--ink)]">Passos externos do integrador / RT</p>
+            <ul className="list-disc space-y-1 pl-4 text-[var(--ink-muted)]">
               {flow.manifesto.protocolo.passos_externos_integrador.map((step, i) => (
                 <li key={i}>{step}</li>
               ))}
             </ul>
-            <p className="pt-1.5 text-[11px] text-[#64748B]">
-              <strong>Procuração:</strong> {flow.manifesto.protocolo.procuracao_regra}
+            <p className="pt-1.5 text-[11.5px] text-[var(--ink-muted)]">
+              <strong className="text-[var(--ink)]">Procuração:</strong>{" "}
+              {flow.manifesto.protocolo.procuracao_regra}
             </p>
           </div>
         </CardContent>
       </Card>
 
-      <div className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-xs">
+      <div className="surface-sheet flex flex-wrap items-center justify-between gap-3 p-4">
         <Button
           type="button"
           variant="outline"
           onClick={() => onNavigateEtapa("revisao_final")}
-          className="min-h-11"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Voltar (Revisão final)
         </Button>
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#047857]">
-          <CheckCircle2 className="h-4 w-4" />
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--success-text)]">
+          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
           Etapa 7 de 7 · Dossiê
         </span>
       </div>

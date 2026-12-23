@@ -307,8 +307,8 @@ export function UtilityDocumentsStep({
           className={cn(
             "rounded-xl border px-4 py-3 text-xs font-semibold",
             feedback.type === "success"
-              ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
-              : "border-red-200 bg-red-50 text-red-700",
+              ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]"
+              : "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]",
           )}
         >
           {feedback.text}
@@ -316,13 +316,13 @@ export function UtilityDocumentsStep({
       )}
 
       {/* Cabeçalho declarativo do módulo da concessionária (100% vindo do manifesto) */}
-      <Card className="border-[#E2E8F0] shadow-xs">
-        <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+      <Card className="border-[var(--border)] shadow-xs">
+        <CardHeader className="pb-3 border-b border-[var(--border)]">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <FileCheck2 className="h-4 w-4 text-[#F5A114]" />
+                  <FileCheck2 className="h-4 w-4 text-[var(--amber-500)]" />
                   Documentos da Concessionária — {flow.manifesto.identidade.grupo}
                 </CardTitle>
                 <Badge variant={modStatus.variant}>{modStatus.label}</Badge>
@@ -333,8 +333,8 @@ export function UtilityDocumentsStep({
                   .join(" · ")}
               </CardDescription>
             </div>
-            <div className="text-right text-[11px] text-[#64748B]">
-              <p className="font-semibold text-[#11182B]">
+            <div className="text-right text-[11px] text-[var(--ink-muted)]">
+              <p className="font-semibold text-[var(--ink)]">
                 Escopo: {flow.manifesto.escopo.ligacoes_suportadas.join(", ")} · até{" "}
                 {flow.manifesto.escopo.potencia_max_kw} kW
               </p>
@@ -344,42 +344,42 @@ export function UtilityDocumentsStep({
         </CardHeader>
 
         <CardContent className="p-4 space-y-4">
-          <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#334155] flex items-start gap-2">
-            <Info className="h-4 w-4 shrink-0 text-[#11182B] mt-0.5" />
+          <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs text-[var(--ink)] flex items-start gap-2">
+            <Info className="h-4 w-4 shrink-0 text-[var(--ink)] mt-0.5" />
             <span>{flow.manifesto.identidade.promessa_honesta}</span>
           </div>
 
           {/* Condições de aplicabilidade das subetapas */}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#11182B] cursor-pointer">
+            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
               <input
                 id="field-applicant_is_holder"
                 type="checkbox"
                 checked={!applicantIsHolder}
                 onChange={(e) => setApplicantIsHolder(!e.target.checked)}
-                className="h-4 w-4 accent-[#11182B]"
+                className="h-4 w-4 accent-[var(--navy-950)]"
               />
               <span>Solicitante diferente do titular (exige procuração)</span>
             </label>
 
-            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#11182B] cursor-pointer">
+            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
               <input
                 id="field-remote_self_consumption"
                 type="checkbox"
                 checked={remoteSelfConsumption}
                 onChange={(e) => setRemoteSelfConsumption(e.target.checked)}
-                className="h-4 w-4 accent-[#11182B]"
+                className="h-4 w-4 accent-[var(--navy-950)]"
               />
               <span>Possui UCs beneficiárias / rateio de créditos</span>
             </label>
 
-            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#11182B] cursor-pointer">
+            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
               <input
                 id="field-credit_change_requested"
                 type="checkbox"
                 checked={creditChangeRequested}
                 onChange={(e) => setCreditChangeRequested(e.target.checked)}
-                className="h-4 w-4 accent-[#11182B]"
+                className="h-4 w-4 accent-[var(--navy-950)]"
               />
               <span>Alteração / descadastramento de compensação</span>
             </label>
@@ -387,19 +387,19 @@ export function UtilityDocumentsStep({
 
           {/* Tabela de Beneficiárias (quando aplicável) com validação inline de % */}
           {remoteSelfConsumption && (
-            <div className="rounded-xl border border-[#CBD5E1] bg-white p-4 space-y-3">
+            <div className="rounded-xl border border-[var(--line)] bg-white p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-bold text-[#11182B]">
+                  <p className="text-xs font-bold text-[var(--ink)]">
                     Unidades Consumidoras Beneficiárias (Rateio de Créditos)
                   </p>
-                  <p className="text-[11px] text-[#64748B]">
+                  <p className="text-[11px] text-[var(--ink-muted)]">
                     Soma atual:{" "}
-                    <strong className="font-mono text-[#11182B]">
+                    <strong className="font-mono text-[var(--ink)]">
                       {allocationSum.toFixed(1)}%
                     </strong>{" "}
                     · Resíduo na geradora:{" "}
-                    <strong className="font-mono text-[#047857]">
+                    <strong className="font-mono text-[var(--success-text)]">
                       {Math.max(0, 100 - allocationSum).toFixed(1)}%
                     </strong>
                   </p>
@@ -423,7 +423,7 @@ export function UtilityDocumentsStep({
               </div>
 
               {allocationInlineError && (
-                <p role="alert" className="text-xs font-semibold text-red-700">
+                <p role="alert" className="text-xs font-semibold text-[var(--danger-text)]">
                   {allocationInlineError}
                 </p>
               )}
@@ -433,7 +433,7 @@ export function UtilityDocumentsStep({
                   {creditAllocations.map((row, idx) => (
                     <div
                       key={idx}
-                      className="grid grid-cols-1 gap-2 sm:grid-cols-12 items-center rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5"
+                      className="grid grid-cols-1 gap-2 sm:grid-cols-12 items-center rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5"
                     >
                       <Input
                         placeholder="Nº UC beneficiária"
@@ -488,7 +488,7 @@ export function UtilityDocumentsStep({
                         onClick={() =>
                           setCreditAllocations((prev) => prev.filter((_, i) => i !== idx))
                         }
-                        className="sm:col-span-1 min-h-10 px-2 text-red-600 hover:text-red-700"
+                        className="sm:col-span-1 min-h-10 px-2 text-[var(--danger)] hover:text-[var(--danger-text)]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -526,10 +526,10 @@ export function UtilityDocumentsStep({
                   onClick={() => setActiveSubId(sub.id)}
                   className={cn(
                     "min-h-11 rounded-lg border px-3.5 py-2 text-left text-xs font-bold transition-all cursor-pointer",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A114]",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-500)]",
                     selected
-                      ? "border-[#11182B] bg-[#11182B] text-white"
-                      : "border-[#E2E8F0] bg-white text-[#11182B] hover:border-[#F5A114]",
+                      ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-white"
+                      : "border-[var(--border)] bg-white text-[var(--ink)] hover:border-[var(--amber-600)]",
                   )}
                 >
                   <span className="font-mono text-[10px] opacity-80 mr-1.5">{sub.codigo}</span>
@@ -540,12 +540,12 @@ export function UtilityDocumentsStep({
           </div>
 
           {nonApplicableSubsteps.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#64748B]">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--ink-muted)]">
               <span className="font-semibold">Não aplicáveis neste projeto:</span>
               {nonApplicableSubsteps.map((sub) => (
                 <span
                   key={sub.id}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-0.5"
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-0.5"
                 >
                   <span className="font-mono">{sub.codigo}</span> {sub.titulo}
                   {sub.motivo_nao_aplicavel ? ` (${sub.motivo_nao_aplicavel})` : ""}
@@ -558,17 +558,17 @@ export function UtilityDocumentsStep({
 
       {/* Conteúdo da Subetapa Ativa */}
       {activeSub && (
-        <Card className="border-[#E2E8F0] shadow-xs">
-          <CardHeader className="border-b border-[#F1F5F9] pb-3">
+        <Card className="border-[var(--border)] shadow-xs">
+          <CardHeader className="border-b border-[var(--border)] pb-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <CardTitle className="text-base">
-                  <span className="font-mono text-[#D97706] mr-2">{activeSub.codigo}</span>
+                  <span className="font-mono text-[var(--amber-700)] mr-2">{activeSub.codigo}</span>
                   {activeSub.titulo}
                 </CardTitle>
                 <CardDescription className="mt-1 text-xs">{activeSub.descricao}</CardDescription>
               </div>
-              <Badge variant="outline" className="bg-[#F8FAFC] text-[11px]">
+              <Badge variant="outline" className="bg-[var(--surface-subtle)] text-[11px]">
                 Aplicável: {activeSub.quando_se_aplica}
               </Badge>
             </div>
@@ -578,7 +578,7 @@ export function UtilityDocumentsStep({
             {/* Campos da subetapa (pré-preenchidos + extras do manifesto) */}
             {activeSub.campos.length > 0 && (
               <div className="space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                   Dados desta subetapa
                 </h4>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -591,21 +591,21 @@ export function UtilityDocumentsStep({
                     return (
                       <div
                         key={campo.id}
-                        className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/70 p-3.5 space-y-1.5"
+                        className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]/70 p-3.5 space-y-1.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <Label htmlFor={`field-${campo.id}`} className="text-xs font-bold text-[#11182B]">
+                          <Label htmlFor={`field-${campo.id}`} className="text-xs font-bold text-[var(--ink)]">
                             {campo.rotulo}
                           </Label>
                           <div className="flex items-center gap-1">
-                            <span className="rounded bg-white border border-[#E2E8F0] px-1.5 py-0.5 text-[10px] font-semibold text-[#475569]">
+                            <span className="rounded bg-white border border-[var(--border)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ink-muted)]">
                               {ORIGIN_LABELS[campo.origem] || campo.origem}
                             </span>
                             {campo.canonico && !campo.editavel && (
                               <button
                                 type="button"
                                 onClick={() => onNavigateEtapa(campo.etapa_origem)}
-                                className="text-[10px] font-bold text-[#D97706] hover:underline cursor-pointer"
+                                className="text-[10px] font-bold text-[var(--amber-700)] hover:underline cursor-pointer"
                               >
                                 Editar na origem →
                               </button>
@@ -617,7 +617,7 @@ export function UtilityDocumentsStep({
                           <div
                             id={`field-${campo.id}`}
                             tabIndex={0}
-                            className="min-h-10 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-mono text-[#11182B]"
+                            className="min-h-10 rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-xs font-mono text-[var(--ink)]"
                           >
                             {currentVal === null || currentVal === undefined || currentVal === ""
                               ? "—"
@@ -646,7 +646,7 @@ export function UtilityDocumentsStep({
                             ))}
                           </Select>
                         ) : campo.tipo === "boolean" ? (
-                          <label className="flex min-h-11 items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#11182B] cursor-pointer">
+                          <label className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border)] bg-white px-3 text-xs font-semibold text-[var(--ink)] cursor-pointer">
                             <input
                               id={`field-${campo.id}`}
                               type="checkbox"
@@ -657,7 +657,7 @@ export function UtilityDocumentsStep({
                                   [campo.id]: e.target.checked,
                                 }))
                               }
-                              className="h-4 w-4 accent-[#11182B]"
+                              className="h-4 w-4 accent-[var(--navy-950)]"
                             />
                             <span>Confirmado</span>
                           </label>
@@ -681,17 +681,17 @@ export function UtilityDocumentsStep({
                             aria-invalid={Boolean(err)}
                             className={cn(
                               "min-h-11 bg-white text-xs font-mono",
-                              err && "border-red-500 focus-visible:ring-red-500",
+                              err && "border-[var(--danger)] focus-visible:ring-[var(--danger)]",
                             )}
                           />
                         )}
 
                         {err && (
-                          <p role="alert" className="text-[11px] font-semibold text-red-700">
+                          <p role="alert" className="text-[11px] font-semibold text-[var(--danger-text)]">
                             {err}
                           </p>
                         )}
-                        <p className="text-[10.5px] text-[#64748B]">
+                        <p className="text-[10.5px] text-[var(--ink-muted)]">
                           {campo.dica ? `${campo.dica} · ` : ""}
                           <span className="font-mono">{campo.norma_ref}</span>
                         </p>
@@ -705,20 +705,20 @@ export function UtilityDocumentsStep({
             {/* Documentos desta subetapa + declaração honesta de template oficial/ausência */}
             {activeSub.documentos.length > 0 && (
               <div className="space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                   Documentos gerados / esperados nesta subetapa
                 </h4>
                 <div className="space-y-3">
                   {activeSub.documentos.map(({ documento, aplicavel, motivo_nao_aplicavel, pode_gerar_previa }) => (
                     <div
                       key={documento.id}
-                      className="rounded-xl border border-[#E2E8F0] bg-white p-4 space-y-2.5"
+                      className="rounded-xl border border-[var(--border)] bg-white p-4 space-y-2.5"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <FileText className="h-4 w-4 text-[#11182B]" />
-                            <p className="text-sm font-bold text-[#11182B]">{documento.nome_oficial}</p>
+                            <FileText className="h-4 w-4 text-[var(--ink)]" />
+                            <p className="text-sm font-bold text-[var(--ink)]">{documento.nome_oficial}</p>
                             <Badge
                               variant={
                                 documento.status_template === "oficial_preenchido"
@@ -735,18 +735,18 @@ export function UtilityDocumentsStep({
                                   : "Conferência / Estudo"}
                             </Badge>
                           </div>
-                          <p className="text-xs text-[#64748B]">
+                          <p className="text-xs text-[var(--ink-muted)]">
                             Saída esperada:{" "}
-                            <strong className="font-mono text-[#11182B]">
+                            <strong className="font-mono text-[var(--ink)]">
                               {documento.nome_arquivo_saida}
                             </strong>{" "}
                             · {documento.norma_ref}
                           </p>
-                          <p className="text-[11px] text-[#475569]">
+                          <p className="text-[11px] text-[var(--ink-muted)]">
                             <strong>Assinatura:</strong> {documento.assinatura_exigida}
                           </p>
                           {documento.nao_substitui.length > 0 && (
-                            <p className="text-[11px] text-[#64748B]">
+                            <p className="text-[11px] text-[var(--ink-muted)]">
                               Não substitui: {documento.nao_substitui.join(", ")}.
                             </p>
                           )}
@@ -767,7 +767,7 @@ export function UtilityDocumentsStep({
                             {downloadingDoc === documento.id ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
                             ) : (
-                              <Download className="h-3.5 w-3.5 text-[#D97706]" />
+                              <Download className="h-3.5 w-3.5 text-[var(--amber-700)]" />
                             )}
                             {documento.status_template === "oficial_preenchido"
                               ? "Baixar prévia"
@@ -777,13 +777,13 @@ export function UtilityDocumentsStep({
                       </div>
 
                       {documento.declaracao_ausencia && (
-                        <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-950">
+                        <div className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)]/70 px-3 py-2 text-[11px] text-[var(--warning-text)]">
                           {documento.declaracao_ausencia}
                         </div>
                       )}
 
                       {!aplicavel && motivo_nao_aplicavel && (
-                        <p className="text-[11px] text-[#64748B]">
+                        <p className="text-[11px] text-[var(--ink-muted)]">
                           Não aplicável neste projeto: {motivo_nao_aplicavel}.
                         </p>
                       )}
@@ -796,18 +796,18 @@ export function UtilityDocumentsStep({
             {/* Uploads exigidos na subetapa */}
             {activeSub.uploads.length > 0 && (
               <div className="space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                   Anexos assinados / complementares desta subetapa
                 </h4>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {activeSub.uploads.map((up) => (
                     <div
                       key={up.doc_kind}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-[#11182B]">{up.rotulo}</p>
-                        <p className="mt-0.5 truncate text-[11px] text-[#64748B]">
+                        <p className="text-xs font-bold text-[var(--ink)]">{up.rotulo}</p>
+                        <p className="mt-0.5 truncate text-[11px] text-[var(--ink-muted)]">
                           {up.enviado
                             ? `Anexado: ${up.original_filename}`
                             : "PDF, JPG, PNG ou WEBP."}
@@ -815,12 +815,12 @@ export function UtilityDocumentsStep({
                       </div>
                       <label
                         htmlFor={`field-${up.doc_kind}`}
-                        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#11182B] hover:border-[#F5A114] cursor-pointer"
+                        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-white px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
                       >
                         {uploadingKind === up.doc_kind ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : up.enviado ? (
-                          <CheckCircle2 className="h-3.5 w-3.5 text-[#10B981]" />
+                          <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success-text)]" />
                         ) : (
                           <Upload className="h-3.5 w-3.5" />
                         )}
@@ -841,11 +841,11 @@ export function UtilityDocumentsStep({
 
             {/* Notas técnicas da norma */}
             {activeSub.observacoes_norma.length > 0 && (
-              <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-1">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+              <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 space-y-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                   Observações da norma ({flow.manifesto.identidade.grupo})
                 </p>
-                <ul className="list-disc pl-4 space-y-1 text-xs text-[#334155]">
+                <ul className="list-disc pl-4 space-y-1 text-xs text-[var(--ink)]">
                   {activeSub.observacoes_norma.map((obs, idx) => (
                     <li key={idx}>{obs}</li>
                   ))}
@@ -855,7 +855,7 @@ export function UtilityDocumentsStep({
                     href={flow.manifesto.protocolo.portal_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 pt-1 text-xs font-bold text-[#11182B] hover:text-[#D97706]"
+                    className="inline-flex items-center gap-1 pt-1 text-xs font-bold text-[var(--ink)] hover:text-[var(--amber-700)]"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     Abrir portal da distribuidora
@@ -868,7 +868,7 @@ export function UtilityDocumentsStep({
       )}
 
       {/* Barra de navegação da Etapa 4 */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-white p-4 shadow-xs">
         <Button
           type="button"
           variant="outline"
@@ -900,7 +900,7 @@ export function UtilityDocumentsStep({
             className="min-h-11"
           >
             Salvar e Continuar para Diagramas
-            <ArrowRight className="h-4 w-4 text-[#F5A114]" />
+            <ArrowRight className="h-4 w-4 text-[var(--amber-500)]" />
           </Button>
         </div>
       </div>

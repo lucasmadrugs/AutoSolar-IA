@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, Loader2 } from "lucide-react";
+
 import { KitPicker } from "@/components/library/KitPicker";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import type { SolarKit, KitSelection } from "@/lib/bom";
-import type { KitSite } from "@/lib/types";
+import { StatusAlert } from "@/components/ui/status-alert";
 import { kitApi } from "@/lib/api";
+import type { KitSelection, SolarKit } from "@/lib/bom";
 import { formatKwpBR } from "@/lib/formatters";
+import type { KitSite } from "@/lib/types";
 
 type Query = { connection: string; target?: number };
 type Request = { selection: KitSelection; site: KitSite };
@@ -113,71 +115,60 @@ export function NewProjectKits({
   state: ReturnType<typeof useNewProjectKits>;
   editSite: () => void;
 }) {
-  const { kit, kits, prices, setPrices, choose, error, target, connection } =
-    state;
+  const { kit, kits, prices, setPrices, choose, error, target, connection } = state;
   return (
     <div className="space-y-3 text-xs [overflow-wrap:anywhere]">
       {error && (
-        <div
-          role="alert"
-          className="space-y-2 rounded-lg bg-red-50 p-3 text-red-800"
-        >
-          <p>{error}</p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={state.reload}
-          >
-            Atualizar lista
-          </Button>
-        </div>
+        <StatusAlert
+          severity="blocking"
+          severityLabel="Erro"
+          title="Não foi possível carregar os kits"
+          description={error}
+          action={
+            <Button type="button" variant="outline" size="sm" className="min-h-10" onClick={state.reload}>
+              Atualizar lista
+            </Button>
+          }
+        />
       )}
       {!kits && !error && (
         <Loader2
           aria-label="Carregando kits"
-          className="mx-auto my-6 size-6 animate-spin text-amber-500"
+          className="mx-auto my-6 size-6 animate-spin text-[var(--amber-600)]"
         />
       )}
       {kit ? (
         <>
-          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-slate-600">
+          <div className="space-y-2 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)]/65 p-4 text-[var(--ink-muted)]">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <strong className="text-sm text-slate-900">{kit.nome}</strong>
-              <Button
-                variant="outline"
-                type="button"
-                size="sm"
-                onClick={() => choose()}
-              >
-                <ArrowLeftRight />
+              <strong className="text-sm text-[var(--ink)]">{kit.nome}</strong>
+              <Button variant="outline" type="button" size="sm" className="min-h-10" onClick={() => choose()}>
+                <ArrowLeftRight aria-hidden="true" />
                 Trocar kit
               </Button>
             </div>
             {kit.descricao && <p>{kit.descricao}</p>}
-            <p className="font-semibold text-slate-900">
-              {formatKwpBR(kit.resumo.kwp)} kWp · {kit.resumo.tensao} V ·{" "}
-              {kit.resumo.estrutura}
+            <p className="font-semibold text-[var(--ink)]">
+              <span className="font-mono">{formatKwpBR(kit.resumo.kwp)} kWp</span> ·{" "}
+              <span className="font-mono">{kit.resumo.tensao} V</span> · {kit.resumo.estrutura}
               {kit.resumo.bateria && " · Bateria"}
             </p>
             {target && (
               <p>
-                Estimativa pelo consumo · {formatKwpBR(target)} kWp ·{" "}
+                Estimativa pelo consumo · <span className="font-mono">{formatKwpBR(target)} kWp</span> ·{" "}
                 {connection}
               </p>
             )}
             {kit.alerta_ligacao && (
-              <p className="font-medium text-amber-800">{kit.alerta_ligacao}</p>
+              <p className="font-medium text-[var(--warning-text)]">{kit.alerta_ligacao}</p>
             )}
           </div>
-          <label className="block space-y-1.5 font-semibold">
+          <label className="block space-y-2 font-semibold text-[var(--ink)]">
             <span>Preços do projeto</span>
             <Select
               className="text-xs"
               value={prices}
-              onChange={(e) =>
-                setPrices(e.target.value === "catalogo" ? "catalogo" : "kit")
-              }
+              onChange={(e) => setPrices(e.target.value === "catalogo" ? "catalogo" : "kit")}
             >
               <option value="kit">Manter os preços do kit</option>
               <option value="catalogo">Usar a tabela atual da empresa</option>
@@ -187,17 +178,17 @@ export function NewProjectKits({
             <button
               type="button"
               onClick={editSite}
-              className="font-semibold text-amber-900 underline"
+              className="app-focus rounded-[var(--radius-stamp)] font-semibold text-[var(--amber-700)] underline underline-offset-4"
             >
               Informe o endereço na etapa 1 para calcular a prévia.
             </button>
           )}
-          <p className="leading-relaxed text-slate-600">
-            Revise a geração e os alertas. Ao criar o projeto, você poderá
-            ajustar as distâncias, a estrutura e os materiais em Equipamentos.
+          <p className="leading-relaxed text-[var(--ink-muted)]">
+            Revise a geração e os alertas. Ao criar o projeto, você poderá ajustar as distâncias, a
+            estrutura e os materiais em Equipamentos.
           </p>
           <a
-            className="block text-center font-semibold text-slate-900 underline underline-offset-4 lg:hidden"
+            className="app-focus block rounded-[var(--radius-stamp)] text-center font-semibold text-[var(--ink)] underline underline-offset-4 lg:hidden"
             href="#card-system-summary"
           >
             Ver resumo do sistema ↓
@@ -205,12 +196,7 @@ export function NewProjectKits({
         </>
       ) : (
         kits && (
-          <KitPicker
-            kits={kits}
-            target={target}
-            connection={connection}
-            onSelect={choose}
-          />
+          <KitPicker kits={kits} target={target} connection={connection} onSelect={choose} />
         )
       )}
     </div>

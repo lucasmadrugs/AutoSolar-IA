@@ -5,18 +5,17 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
   ClipboardCheck,
   ExternalLink,
-  Loader2,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
+import { Badge, Stamp } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusAlert } from "@/components/ui/status-alert";
 import { updateProjectGuidedFlow } from "@/lib/api";
 import type {
   EstadoProntidao,
@@ -38,49 +37,56 @@ interface FinalReviewStepProps {
 const READINESS_STYLES: Record<
   EstadoProntidao,
   {
-    bg: string;
-    border: string;
-    text: string;
-    icon: React.ComponentType<{ className?: string }>;
+    container: string;
+    iconClass: string;
+    stampStatus: "bloqueado" | "pendencia" | "em_revisao" | "pronto";
+    stampLabel: string;
+    icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
     description: string;
   }
 > = {
   bloqueado_erro_grave: {
-    bg: "bg-red-50",
-    border: "border-red-300",
-    text: "text-red-900",
+    container:
+      "border-[var(--danger)] border-dashed bg-[var(--danger-bg)] text-[var(--danger-text)]",
+    iconClass: "text-[var(--danger)]",
+    stampStatus: "bloqueado",
+    stampLabel: "Bloqueia exportação",
     icon: ShieldAlert,
     description:
       "Há violação objetiva da norma técnica da concessionária. A exportação permanece bloqueada até a correção dos erros graves abaixo.",
   },
   fora_do_escopo: {
-    bg: "bg-amber-50",
-    border: "border-amber-300",
-    text: "text-amber-950",
+    container: "border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)]",
+    iconClass: "text-[var(--warning)]",
+    stampStatus: "pendencia",
+    stampLabel: "Fora do escopo",
     icon: AlertTriangle,
     description:
       "Esta configuração está fora do escopo automático declarado pelo módulo da concessionária. Revise as limitações antes de gerar material de estudo.",
   },
   estudo_com_pendencias: {
-    bg: "bg-amber-50",
-    border: "border-amber-300",
-    text: "text-amber-950",
+    container: "border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)]",
+    iconClass: "text-[var(--warning)]",
+    stampStatus: "pendencia",
+    stampLabel: "Aviso / estudo",
     icon: ClipboardCheck,
     description:
       "O pacote atual é de estudo/conferência. Resolva as pendências listadas abaixo ou substitua os modelos ausentes antes de protocolar.",
   },
   pendente_revisao: {
-    bg: "bg-[#F8FAFC]",
-    border: "border-[#CBD5E1]",
-    text: "text-[#11182B]",
+    container: "border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--ink)]",
+    iconClass: "text-[var(--navy-800)]",
+    stampStatus: "em_revisao",
+    stampLabel: "Aguarda revisão do RT",
     icon: ClipboardCheck,
     description:
       "Nenhuma pendência aberta na conferência automática. Confirme a revisão técnica do RT para prosseguir ao Dossiê.",
   },
   apto_para_protocolo: {
-    bg: "bg-[#ECFDF5]",
-    border: "border-[#A7F3D0]",
-    text: "text-[#047857]",
+    container: "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]",
+    iconClass: "text-[var(--success)]",
+    stampStatus: "pronto",
+    stampLabel: "Apto para protocolo",
     icon: ShieldCheck,
     description:
       "Todos os requisitos do escopo declarado foram validados. Confira as assinaturas do RT e do titular antes de protocolar.",
@@ -129,77 +135,87 @@ export function FinalReviewStep({
   return (
     <div className="space-y-5">
       {error && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
-          {error}
-        </div>
+        <StatusAlert
+          severity="blocking"
+          severityLabel="Erro"
+          title="Não foi possível avançar para o Dossiê"
+          description={error}
+        />
       )}
 
-      {/* Estado de Prontidão Honesto */}
-      <div className={cn("rounded-xl border p-5 space-y-3", style.bg, style.border, style.text)}>
+      {/* Folha de Estado de Prontidão Honesto */}
+      <section className={cn("space-y-3 rounded-[var(--radius-sheet)] border p-5", style.container)}>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <StatusIcon className="h-6 w-6 shrink-0 mt-0.5" />
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider opacity-80">
-                Revisão final — Estado real do projeto ({flow.utility_company})
-              </p>
-              <h2 className="font-display text-lg font-extrabold tracking-tight mt-0.5">
+          <div className="flex min-w-0 items-start gap-3">
+            <StatusIcon className={cn("mt-0.5 h-6 w-6 shrink-0", style.iconClass)} aria-hidden={true} />
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Stamp status={style.stampStatus} label={style.stampLabel} />
+                <span className="text-xs font-medium opacity-85">
+                  Revisão final · {flow.utility_company}
+                </span>
+              </div>
+              <h2 className="font-sans text-lg font-bold tracking-[-0.02em] text-[var(--ink)]">
                 {rev.rotulo_prontidao}
               </h2>
-              <p className="mt-1 text-xs leading-relaxed opacity-90">{style.description}</p>
+              <p className="text-xs leading-relaxed text-[var(--ink)]/85">{style.description}</p>
             </div>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Badge variant={rev.total_erros_graves > 0 ? "outline" : "emerald"} className={cn(rev.total_erros_graves > 0 && "border-red-400 bg-red-100 text-red-900")}>
+            <Badge
+              variant={rev.total_erros_graves > 0 ? "destructive" : "emerald"}
+              className="tabular-nums"
+            >
               {rev.total_erros_graves} erro(s) grave(s)
             </Badge>
-            <Badge variant={rev.total_pendencias > 0 ? "amber" : "emerald"}>
+            <Badge
+              variant={rev.total_pendencias > 0 ? "amber" : "emerald"}
+              className="tabular-nums"
+            >
               {rev.total_pendencias} pendência(s)
             </Badge>
           </div>
         </div>
 
-        <p className="text-[11px] border-t border-current/15 pt-2.5 opacity-90">
+        <p className="border-t border-current/15 pt-2.5 text-xs text-[var(--ink)]/85">
           <strong>Escopo e promessa do módulo:</strong> {flow.manifesto.identidade.promessa_honesta}
         </p>
-      </div>
+      </section>
 
       {/* Artefatos desatualizados (stale) */}
       {rev.artefatos_desatualizados.length > 0 && (
-        <Card className="border-orange-300 bg-orange-50/70 shadow-xs">
-          <CardContent className="p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5 text-xs text-orange-950">
-              <RefreshCw className="h-4 w-4 shrink-0 mt-0.5 text-orange-700" />
-              <div>
-                <p className="font-bold">
-                  Artefatos desatualizados após alteração em dados-base:{" "}
-                  <span className="font-mono">{rev.artefatos_desatualizados.join(", ")}</span>
-                </p>
-                <p className="mt-0.5">
-                  Regere os diagramas/dossiê antes da exportação final para não misturar dados novos com documentos antigos.
-                </p>
-              </div>
-            </div>
-            {rev.artefatos_desatualizados.includes("diagramas") && (
+        <StatusAlert
+          severity="warning"
+          severityLabel="Desatualizado"
+          title="Artefatos desatualizados após alteração em dados-base"
+          description={
+            <span>
+              Regere os documentos antes da exportação final para não misturar dados novos com versões antigas:{" "}
+              <strong className="font-mono">{rev.artefatos_desatualizados.join(", ")}</strong>.
+            </span>
+          }
+          action={
+            rev.artefatos_desatualizados.includes("diagramas") ? (
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                className="min-h-10 bg-white text-xs"
+                className="min-h-11 bg-[var(--surface)]"
                 onClick={() => onNavigateEtapa("diagramas")}
               >
-                Regerar Diagramas →
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Regerar Diagramas
               </Button>
-            )}
-          </CardContent>
-        </Card>
+            ) : undefined
+          }
+        />
       )}
 
       {/* Lista Única de Pendências e Erros Graves Agrupados por Etapa */}
-      <Card className="border-[#E2E8F0] shadow-xs">
-        <CardHeader className="border-b border-[#F1F5F9] pb-3">
-          <CardTitle className="text-base">
+      <Card>
+        <CardHeader className="border-b border-[var(--border)] pb-3">
+          <CardTitle className="font-sans text-base">
             Lista completa de pendências e verificações normativas
           </CardTitle>
           <CardDescription className="text-xs">
@@ -207,18 +223,20 @@ export function FinalReviewStep({
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="p-5 space-y-5">
+        <CardContent className="space-y-5 p-5">
           {rev.pendencias.length === 0 ? (
-            <div className="flex items-center gap-2.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-4 text-sm font-semibold text-[#047857]">
-              <CheckCircle2 className="h-5 w-5 shrink-0 text-[#10B981]" />
-              Nenhuma pendência encontrada na conferência automática!
-            </div>
+            <StatusAlert
+              severity="success"
+              severityLabel="Conferido"
+              title="Nenhuma pendência encontrada na conferência automática"
+              description="Confirme a revisão técnica abaixo para seguir ao Dossiê."
+            />
           ) : (
             Object.entries(grouped).map(([groupTitle, items]) => (
               <div key={groupTitle} className="space-y-2.5">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#64748B] flex items-center gap-2">
+                <h3 className="flex items-center gap-2 border-b border-[var(--border)] pb-1.5 text-xs font-semibold text-[var(--ink-muted)]">
                   <span>{groupTitle}</span>
-                  <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 font-mono text-[10px] text-[#334155]">
+                  <span className="rounded-[var(--radius-stamp)] border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums text-[var(--ink)]">
                     {items.length}
                   </span>
                 </h3>
@@ -230,41 +248,27 @@ export function FinalReviewStep({
                       <div
                         key={`${item.codigo}-${item.o_que_falta.slice(0, 24)}`}
                         className={cn(
-                          "rounded-xl border p-3.5 flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between",
+                          "flex flex-col gap-3 rounded-[var(--radius-sheet)] border p-3.5 sm:flex-row sm:items-start sm:justify-between",
                           isSevere
-                            ? "border-red-200 bg-red-50/50"
-                            : "border-[#E2E8F0] bg-[#F8FAFC]",
+                            ? "border-[var(--danger)] border-dashed bg-[var(--danger-bg)]"
+                            : "border-[var(--warning-border)] bg-[var(--surface-subtle)]/55",
                         )}
                       >
-                        <div className="space-y-1 min-w-0">
+                        <div className="min-w-0 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className={cn(
-                                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase",
-                                isSevere
-                                  ? "bg-red-100 text-red-800 border border-red-300"
-                                  : "bg-amber-100 text-amber-900 border border-amber-300",
-                              )}
-                            >
-                              {isSevere ? (
-                                <>
-                                  <ShieldAlert className="h-3 w-3" /> Erro grave
-                                </>
-                              ) : (
-                                <>
-                                  <AlertTriangle className="h-3 w-3" /> Pendência
-                                </>
-                              )}
-                            </span>
-                            <p className="text-xs font-bold text-[#11182B]">{item.titulo}</p>
+                            <Stamp
+                              status={isSevere ? "bloqueado" : "pendencia"}
+                              label={isSevere ? "Erro grave · Bloqueia exportação" : "Aviso · Pendência"}
+                            />
+                            <p className="text-xs font-bold text-[var(--ink)]">{item.titulo}</p>
                           </div>
 
-                          <p className="text-xs text-[#334155] leading-relaxed">
-                            <strong>O que falta / corrigir:</strong> {item.o_que_falta}
+                          <p className="text-xs leading-relaxed text-[var(--ink)]/90">
+                            <strong>O que corrigir:</strong> {item.o_que_falta}
                           </p>
-                          <p className="text-[11px] text-[#64748B]">
-                            <strong>Por que é exigido:</strong> {item.por_que_exigido} ·{" "}
-                            <span className="font-mono font-semibold text-[#334155]">
+                          <p className="text-[11.5px] text-[var(--ink-muted)]">
+                            <strong>Regra / norma:</strong> {item.por_que_exigido} ·{" "}
+                            <span className="font-mono font-semibold text-[var(--ink)]">
                               {item.norma_ref}
                             </span>
                           </p>
@@ -283,10 +287,10 @@ export function FinalReviewStep({
                                 item.campo_destino,
                               )
                             }
-                            className="min-h-11 shrink-0 text-xs self-start"
+                            className="min-h-11 shrink-0 self-start text-xs"
                           >
                             Corrigir
-                            <ExternalLink className="h-3.5 w-3.5" />
+                            <ExternalLink className="h-3.5 w-3.5" aria-hidden={true} />
                           </Button>
                         )}
                       </div>
@@ -300,14 +304,13 @@ export function FinalReviewStep({
       </Card>
 
       {/* Navegação da Etapa 6 */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-xs">
+      <div className="surface-sheet flex flex-wrap items-center justify-between gap-3 p-4">
         <Button
           type="button"
           variant="outline"
           onClick={() => onNavigateEtapa("diagramas")}
-          className="min-h-11"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4" aria-hidden={true} />
           Voltar (Diagramas)
         </Button>
 
@@ -315,15 +318,13 @@ export function FinalReviewStep({
           id="btn-step6-confirm-to-dossier"
           type="button"
           variant="navy"
-          disabled={confirming}
+          loading={confirming}
           onClick={handleConfirmAndProceed}
-          className="min-h-11"
         >
-          {confirming ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           {rev.bloqueado_exportacao_estudo
             ? "Ver resumo no Dossiê (exportação bloqueada)"
             : "Confirmar Revisão e Ir para o Dossiê"}
-          <ArrowRight className="h-4 w-4 text-[#F5A114]" />
+          <ArrowRight className="h-4 w-4 text-[var(--amber-500)]" aria-hidden={true} />
         </Button>
       </div>
     </div>

@@ -74,30 +74,30 @@ export function BomSummary({ s }: { s: QuickSizingResponse }) {
         {stats.map(([title, value, hint, status]) => (
           <div
             key={title}
-            className={`min-w-0 rounded-lg border px-3 py-2.5 ${status === "error" ? "border-red-200 bg-red-50 text-red-800" : status === "warning" ? "border-amber-200 bg-amber-50/60 text-amber-900" : status === "ok" ? "border-emerald-100 bg-emerald-50/70 text-emerald-800" : "border-slate-200 bg-slate-50 text-slate-900"}`}
+            className={`min-w-0 rounded-lg border px-3 py-2.5 ${status === "error" ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]" : status === "warning" ? "border-[var(--warning-border)] bg-[var(--warning-bg)]/60 text-[var(--warning-text)]" : status === "ok" ? "border-[var(--success-border)] bg-[var(--success-bg)]/70 text-[var(--success-text)]" : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)]"}`}
           >
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
               {title}
             </p>
             <p className="mt-1 text-[13px] font-bold leading-snug">{value}</p>
-            <p className="mt-1 text-[11px] leading-snug text-slate-600">
+            <p className="mt-1 text-[11px] leading-snug text-[var(--ink-muted)]">
               {hint}
             </p>
           </div>
         ))}
       </div>
-      <details className="group rounded-xl border border-slate-200">
+      <details className="group rounded-xl border border-[var(--border)]">
         <summary className="flex cursor-pointer items-center gap-2 p-3 text-xs font-bold">
-          <Wallet className="size-4 shrink-0 text-amber-500" />
+          <Wallet className="size-4 shrink-0 text-[var(--amber-600)]" />
           <div className="flex flex-1 flex-wrap items-center gap-x-4 gap-y-1">
             Impacto no custo
-            <span className="font-medium text-slate-600">
+            <span className="font-medium text-[var(--ink-muted)]">
               {t.delta === null
                 ? "Sem BOM anterior"
                 : `Variação ${t.delta > 0 ? "+" : ""}${money(t.delta)}`}
             </span>
             {t.unpriced > 0 && (
-              <span className="text-amber-800">{t.unpriced} sem preço</span>
+              <span className="text-[var(--warning-text)]">{t.unpriced} sem preço</span>
             )}
             <span className="sm:ml-auto">
               {t.unpriced ? "Proposta parcial" : "Valor final"} ·{" "}
@@ -106,14 +106,14 @@ export function BomSummary({ s }: { s: QuickSizingResponse }) {
           </div>
           <ChevronDown className="size-4 shrink-0 group-open:rotate-180" />
         </summary>
-        <div className="grid gap-x-8 gap-y-2 border-t border-slate-100 p-3 text-xs sm:grid-cols-2">
+        <div className="grid gap-x-8 gap-y-2 border-t border-[var(--border)] p-3 text-xs sm:grid-cols-2">
           {Object.entries(t.categories).map(([name, value]) => {
             const lines = bom.items.filter(
               (i) => i.categoria === name && i.incluir_na_proposta,
             );
             return (
               <div key={name} className="flex justify-between gap-2">
-                <span className="text-slate-600">{name}</span>
+                <span className="text-[var(--ink-muted)]">{name}</span>
                 <b className="text-right">
                   {!lines.length
                     ? "—"
@@ -124,7 +124,7 @@ export function BomSummary({ s }: { s: QuickSizingResponse }) {
               </div>
             );
           })}
-          <p className="text-slate-600">
+          <p className="text-[var(--ink-muted)]">
             BDI {v.bdi}% · Margem {v.margin}% · Impostos {v.taxes}% · Desconto{" "}
             {v.discount}%
           </p>
@@ -133,7 +133,7 @@ export function BomSummary({ s }: { s: QuickSizingResponse }) {
       <details
         key={critical.length}
         open={critical.length > 0}
-        className={`group rounded-lg p-3 text-xs ${critical.length ? "bg-red-50 text-red-800" : warnings.length ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-800"}`}
+        className={`group rounded-lg p-3 text-xs ${critical.length ? "bg-[var(--danger-bg)] text-[var(--danger-text)]" : warnings.length ? "bg-[var(--warning-bg)] text-[var(--warning-text)]" : "bg-[var(--success-bg)] text-[var(--success-text)]"}`}
       >
         <summary className="flex cursor-pointer items-center gap-2 font-semibold">
           {alerts.length ? (
@@ -149,7 +149,7 @@ export function BomSummary({ s }: { s: QuickSizingResponse }) {
         {[...critical, ...warnings].map((a) => (
           <p
             key={a.code}
-            className={`mt-2 leading-relaxed ${a.level === "error" ? "font-semibold text-red-800" : "text-amber-900"}`}
+            className={`mt-2 leading-relaxed ${a.level === "error" ? "font-semibold text-[var(--danger-text)]" : "text-[var(--warning-text)]"}`}
           >
             {a.message}
           </p>

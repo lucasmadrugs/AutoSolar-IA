@@ -264,8 +264,8 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
 
   if (loading || !analysis) {
     return (
-      <div className="flex items-center justify-center py-16 text-sm text-[#64748B] gap-2">
-        <Loader2 className="h-5 w-5 animate-spin text-[#F59E0B]" />
+      <div className="flex items-center justify-center py-16 text-sm text-[var(--ink-muted)] gap-2">
+        <Loader2 className="h-5 w-5 animate-spin text-[var(--amber-600)]" />
         Calculando engenharia financeira (Lei 14.300, TIR, VPL e Fluxo de 25 anos)...
       </div>
     );
@@ -315,30 +315,30 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
           className={cn(
             "flex items-center gap-2.5 rounded-xl border px-4 py-3 text-xs sm:text-sm font-medium",
             feedback.type === "success"
-              ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
-              : "border-red-200 bg-red-50 text-red-700",
+              ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]"
+              : "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]",
           )}
         >
           {feedback.type === "success" ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#10B981]" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success-text)]" />
           ) : (
-            <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+            <AlertCircle className="h-4 w-4 shrink-0 text-[var(--danger)]" />
           )}
           <span>{feedback.text}</span>
         </div>
       )}
 
       {/* 1. Cabeçalho Executivo + Ações Principais */}
-      <Card className="border-[#E2E8F0] shadow-xs">
+      <Card className="border-[var(--border)] shadow-xs">
         <CardContent className="p-4 sm:p-5 space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3 min-w-0">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#11182B] text-[#F5A114]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--navy-950)] text-[var(--amber-500)]">
                 <FileText className="h-5 w-5" />
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display text-base sm:text-lg font-extrabold text-[#11182B]">
+                  <h2 className="font-display text-base sm:text-lg font-extrabold text-[var(--ink)]">
                     Proposta Comercial PDF
                   </h2>
                   {previewing && (
@@ -348,7 +348,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                     </Badge>
                   )}
                 </div>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[var(--ink-muted)]">
                   Configure preço, formato e financiamento e exporte o PDF A4 com a marca da sua integradora.
                 </p>
               </div>
@@ -393,63 +393,63 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
 
           {/* 4 KPIs de Fechamento sempre visíveis */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
-            <div className="rounded-xl bg-[#11182B] p-4 text-white">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="rounded-xl bg-[var(--navy-950)] p-4 text-white">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-subtle)]">
                 Investimento Total
               </span>
               <p
                 id="proposal-kpi-price"
-                className="mt-1.5 font-mono text-xl font-extrabold text-[#F5A114] tabular-nums"
+                className="mt-1.5 font-sans text-xl font-bold text-[var(--amber-500)] tabular-nums"
               >
                 {formatCurrencyBRL(analysis.final_price_brl)}
               </p>
-              <p className="mt-1 text-[11px] font-mono text-slate-300">
+              <p className="mt-1 text-[11px] font-sans text-[var(--surface)]/75 tabular-nums">
                 À vista: {formatCurrencyBRL(analysis.cash_price_brl)} (-{formatNumberBR(analysis.cash_discount_percent, 1)}%)
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB]/65 p-4">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#92400E]">
+            <div className="rounded-xl border border-[var(--amber-border)] bg-[var(--amber-bg)]/65 p-4">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--warning-text)]">
                 Payback Estimado
               </span>
               <p
                 id="proposal-kpi-payback"
-                className="mt-1.5 font-display text-xl font-extrabold text-[#11182B]"
+                className="mt-1.5 font-display text-xl font-extrabold text-[var(--ink)]"
               >
                 {analysis.simple_payback_label}
               </p>
-              <p className="mt-1 text-[11px] text-[#78350F]">
+              <p className="mt-1 text-[11px] text-[var(--warning-text)]">
                 Descontado (TMA {formatNumberBR(analysis.discount_rate_annual_pct, 0)}%):{" "}
                 <strong>{analysis.discounted_payback_label}</strong>
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5]/65 p-4">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#047857]">
+            <div className="rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)]/65 p-4">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--success-text)]">
                 Economia no 1º Ano
               </span>
               <p
                 id="proposal-kpi-year1-savings"
-                className="mt-1.5 font-mono text-xl font-extrabold text-[#047857] tabular-nums"
+                className="mt-1.5 font-sans text-xl font-bold text-[var(--success-text)] tabular-nums"
               >
                 {formatCurrencyBRL(analysis.annual_savings_year1_brl)}
               </p>
-              <p className="mt-1 text-[11px] font-mono text-[#065F46]">
+              <p className="mt-1 text-[11px] font-sans text-[var(--success-text)] tabular-nums">
                 Média {formatCurrencyBRL(analysis.avg_monthly_savings_brl)}/mês
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5]/65 p-4">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#047857]">
+            <div className="rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)]/65 p-4">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--success-text)]">
                 Redução na Fatura
               </span>
               <p
                 id="proposal-kpi-reduction"
-                className="mt-1.5 font-mono text-xl font-extrabold text-[#10B981] tabular-nums"
+                className="mt-1.5 font-sans text-xl font-bold text-[var(--success-text)] tabular-nums"
               >
                 {formatNumberBR(analysis.bill_reduction_pct, 1)}%
               </p>
-              <p className="mt-1 text-[11px] font-mono text-[#065F46]">
+              <p className="mt-1 text-[11px] font-sans text-[var(--success-text)] tabular-nums">
                 {formatCurrencyBRL(analysis.avg_bill_without_solar_brl)} →{" "}
                 {formatCurrencyBRL(analysis.avg_bill_with_solar_brl)}/mês
               </p>
@@ -457,38 +457,38 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
           </div>
 
           {/* Faixa enxuta de telemetria financeira & Lei 14.300 */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs">
             <span className="inline-flex items-center gap-1.5">
-              <Percent className="h-3.5 w-3.5 text-[#10B981]" />
-              <span className="text-[#64748B]">TIR:</span>
-              <strong id="proposal-kpi-irr" className="font-mono text-[#047857]">
+              <Percent className="h-3.5 w-3.5 text-[var(--success-text)]" />
+              <span className="text-[var(--ink-muted)]">TIR:</span>
+              <strong id="proposal-kpi-irr" className="font-mono text-[var(--success-text)]">
                 {analysis.irr_annual_pct == null ? "Pendente" : formatNumberBR(analysis.irr_annual_pct, 1) + "% a.a."}
               </strong>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <TrendingUp className="h-3.5 w-3.5 text-[#10B981]" />
-              <span className="text-[#64748B]">VPL 25a:</span>
-              <strong id="proposal-kpi-npv" className="font-mono text-[#047857]">
+              <TrendingUp className="h-3.5 w-3.5 text-[var(--success-text)]" />
+              <span className="text-[var(--ink-muted)]">VPL 25a:</span>
+              <strong id="proposal-kpi-npv" className="font-sans font-bold text-[var(--success-text)] tabular-nums">
                 {analysis.npv_brl == null ? "Pendente" : formatCurrencyBRL(analysis.npv_brl)}
               </strong>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="text-[#64748B]">Lucro 25a:</span>
-              <strong className="font-mono text-[#11182B]">
+              <span className="text-[var(--ink-muted)]">Lucro 25a:</span>
+              <strong className="font-sans font-bold text-[var(--ink)] tabular-nums">
                 {analysis.net_profit_25y_brl == null ? "Pendente" : formatCurrencyBRL(analysis.net_profit_25y_brl)}
               </strong>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <MapPin className="h-3.5 w-3.5 text-[#F5A114]" />
-              <strong className="font-mono text-[#11182B]">
+              <MapPin className="h-3.5 w-3.5 text-[var(--amber-500)]" />
+              <strong className="font-mono text-[var(--ink)]">
                 HSP {formatNumberBR(analysis.hsp_annual_avg, 2)}
               </strong>
-              <span className="text-[#64748B]">({analysis.detected_location} · {analysis.irradiation_detail ?? analysis.irradiation_source})</span>
+              <span className="text-[var(--ink-muted)]">({analysis.detected_location} · {analysis.irradiation_detail ?? analysis.irradiation_source})</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#11182B]" />
-              <span className="text-[#64748B]">Lei 14.300:</span>
-              <strong className="font-mono text-[#11182B]">
+              <ShieldCheck className="h-3.5 w-3.5 text-[var(--ink)]" />
+              <span className="text-[var(--ink-muted)]">Lei 14.300:</span>
+              <strong className="font-mono text-[var(--ink)]">
                 {analysis.zero_export ? "Grid Zero · sem compensação" : "Fio B " + analysis.fio_b_year1_transition_pct + "%"}
               </strong>
             </span>
@@ -497,7 +497,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
       </Card>
 
       {/* 2. Alternador de Visão Limpa (2 modos objetivos) */}
-      <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F1F5F9] p-1">
+      <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-1">
         <button
           id="subtab-proposal-config"
           type="button"
@@ -505,11 +505,11 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
           className={cn(
             "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer",
             activeSection === "config"
-              ? "bg-[#11182B] text-white shadow-xs"
-              : "text-[#475569] hover:text-[#11182B]",
+              ? "bg-[var(--navy-950)] text-white shadow-xs"
+              : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
           )}
         >
-          <CreditCard className={cn("h-3.5 w-3.5", activeSection === "config" && "text-[#F5A114]")} />
+          <CreditCard className={cn("h-3.5 w-3.5", activeSection === "config" && "text-[var(--amber-500)]")} />
           1. Precificação, Formato &amp; Pagamento
         </button>
         <button
@@ -519,11 +519,11 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
           className={cn(
             "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer",
             activeSection === "analysis"
-              ? "bg-[#11182B] text-white shadow-xs"
-              : "text-[#475569] hover:text-[#11182B]",
+              ? "bg-[var(--navy-950)] text-white shadow-xs"
+              : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
           )}
         >
-          <BarChart3 className={cn("h-3.5 w-3.5", activeSection === "analysis" && "text-[#F5A114]")} />
+          <BarChart3 className={cn("h-3.5 w-3.5", activeSection === "analysis" && "text-[var(--amber-500)]")} />
           2. Gráficos, Fluxo 25 Anos &amp; Escopo
         </button>
       </div>
@@ -532,12 +532,12 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
       {activeSection === "config" && (
         <div className="space-y-5">
           {/* Card de Precificação */}
-          <Card className="border-[#E2E8F0] shadow-xs">
-            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+          <Card className="border-[var(--border)] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="text-base">Precificação &amp; Condições Comerciais</CardTitle>
               <CardDescription className="text-xs">
                 {bom?"Custo, margem, perdas, simultaneidade e valor final vêm de Equipamentos.":"Altere custo, margem ou preço final para recalcular os indicadores e parcelas."}
-                {bom?.totals.unpriced?<strong className="block text-amber-800">Orçamento parcial · {bom.totals.unpriced} itens sem preço. Revise antes de enviar.</strong>:null}
+                {bom?.totals.unpriced?<strong className="block text-[var(--warning-text)]">Orçamento parcial · {bom.totals.unpriced} itens sem preço. Revise antes de enviar.</strong>:null}
               </CardDescription>
             </CardHeader>
             <CardContent className="p-5 space-y-4">
@@ -585,8 +585,8 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         className={cn(
                           "rounded px-2 py-0.5 text-[10px] font-mono font-bold transition-colors cursor-pointer",
                           Number(marginPct) === preset
-                            ? "bg-[#11182B] text-white"
-                            : "bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]",
+                            ? "bg-[var(--navy-950)] text-white"
+                            : "bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:bg-[var(--border)]",
                         )}
                       >
                         {preset}%
@@ -602,14 +602,14 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                     type="number"
                     step="100"
                     min="1000"
-                    className="font-mono font-bold border-[#F5A114] bg-[#FFFBEB]/40"
+                    className="font-mono font-bold border-[var(--amber-500)] bg-[var(--amber-bg)]/40"
                     value={finalPrice}
                     onChange={(e) => {
                       setPricingDriver("price");
                       setFinalPrice(e.target.value);
                     }}
                   />
-                  <p className="text-[11px] font-mono text-[#64748B]">
+                  <p className="text-[11px] font-sans text-[var(--ink-muted)] tabular-nums">
                     {formatCurrencyBRL(analysis.price_per_wp_brl)}/Wp instalado
                   </p>
                 </div>
@@ -626,7 +626,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                     value={cashDiscount}
                     onChange={(e) => setCashDiscount(e.target.value)}
                   />
-                  <p className="text-[11px] font-mono text-[#047857] font-semibold">
+                  <p className="text-[11px] font-sans text-[var(--success-text)] font-semibold tabular-nums">
                     À vista: {formatCurrencyBRL(analysis.cash_price_brl)}
                   </p>
                 </div>
@@ -642,7 +642,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                     value={validityDays}
                     onChange={(e) => setValidityDays(e.target.value)}
                   />
-                  <p className="text-[11px] text-[#64748B]">Válida até {analysis.valid_until_br}</p>
+                  <p className="text-[11px] text-[var(--ink-muted)]">Válida até {analysis.valid_until_br}</p>
                 </div>
 
                 <div className="space-y-1.5">
@@ -657,19 +657,19 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                     value={financingRate}
                     onChange={(e) => setFinancingRate(e.target.value)}
                   />
-                  <p className="text-[11px] text-[#64748B]">Usada na tabela de parcelas abaixo</p>
+                  <p className="text-[11px] text-[var(--ink-muted)]">Usada na tabela de parcelas abaixo</p>
                 </div>
               </div>
 
               {/* Premissas Avançadas retráteis */}
-              <div className="pt-2 border-t border-[#F1F5F9]">
+              <div className="pt-2 border-t border-[var(--border)]">
                 <button
                   id="btn-toggle-advanced-assumptions"
                   type="button"
                   onClick={() => setShowAdvanced((v) => !v)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#11182B] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
                 >
-                  <SlidersHorizontal className="h-3.5 w-3.5 text-[#F5A114]" />
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--amber-500)]" />
                   {showAdvanced
                     ? "Ocultar premissas financeiras e texto da capa"
                     : "Premissas avançadas (CIP, Inflação, Simultaneidade, Perdas, TMA e Texto)"}
@@ -677,7 +677,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
               </div>
 
               {showAdvanced && (
-                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-4">
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 space-y-4">
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <div className="space-y-1">
                       <Label htmlFor="proposal-cip">CIP (R$/mês)</Label>
@@ -784,8 +784,8 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
           </Card>
 
           {/* Formato do PDF + Identidade Visual */}
-          <Card className="border-[#E2E8F0] shadow-xs">
-            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+          <Card className="border-[var(--border)] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="text-base">Formato do Documento &amp; Identidade Visual</CardTitle>
               <CardDescription className="text-xs">
                 Escolha o nível de detalhamento do PDF. Cores e logotipo seguem seu Perfil Técnico.
@@ -822,8 +822,8 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                       className={cn(
                         "flex flex-col items-start rounded-xl border p-3.5 text-left transition-all cursor-pointer",
                         active
-                          ? "border-[#11182B] bg-[#F8FAFC] ring-2 ring-[#F5A114]/45"
-                          : "border-[#E2E8F0] bg-white hover:border-[#94A3B8]",
+                          ? "border-[var(--navy-950)] bg-[var(--surface-subtle)] ring-2 ring-[var(--amber-500)]/45"
+                          : "border-[var(--border)] bg-white hover:border-[var(--line)]",
                       )}
                     >
                       <div className="flex w-full items-center justify-between gap-2">
@@ -831,12 +831,12 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                           <span
                             className={cn(
                               "flex h-7 w-7 items-center justify-center rounded-lg",
-                              active ? "bg-[#11182B] text-[#F5A114]" : "bg-[#F1F5F9] text-[#475569]",
+                              active ? "bg-[var(--navy-950)] text-[var(--amber-500)]" : "bg-[var(--surface-subtle)] text-[var(--ink-muted)]",
                             )}
                           >
                             <Icon className="h-4 w-4" />
                           </span>
-                          <span className="text-sm font-bold text-[#11182B]">{item.title}</span>
+                          <span className="text-sm font-bold text-[var(--ink)]">{item.title}</span>
                         </div>
                         <Badge
                           variant={active ? "amber" : "outline"}
@@ -845,18 +845,18 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                           {item.pages}
                         </Badge>
                       </div>
-                      <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">{item.desc}</p>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-muted)]">{item.desc}</p>
                     </button>
                   );
                 })}
               </div>
 
-              <div className="flex flex-col gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#475569] sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs text-[var(--ink-muted)] sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Palette className="h-3.5 w-3.5 shrink-0 text-[#F5A114]" />
+                  <Palette className="h-3.5 w-3.5 shrink-0 text-[var(--amber-500)]" />
                   <span>
                     Identidade:{" "}
-                    <strong className="text-[#11182B]">
+                    <strong className="text-[var(--ink)]">
                       {DESIGN_TEMPLATE_LABELS[branding.design_template] || branding.design_template}
                     </strong>
                   </span>
@@ -884,13 +884,13 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                   <Link
                     id="link-proposal-edit-branding"
                     href="/perfil"
-                    className="font-semibold text-[#11182B] underline underline-offset-2 hover:text-[#D97706]"
+                    className="font-semibold text-[var(--ink)] underline underline-offset-2 hover:text-[var(--amber-700)]"
                   >
                     Personalizar no Perfil Técnico →
                   </Link>
                   <Link
                     href="/politica-de-dados?secao=conformidade"
-                    className="inline-flex items-center gap-1 font-medium text-[#64748B] hover:text-[#11182B]"
+                    className="inline-flex items-center gap-1 font-medium text-[var(--ink-muted)] hover:text-[var(--ink)]"
                   >
                     <Scale className="h-3 w-3" />
                     Normas
@@ -901,19 +901,19 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
           </Card>
 
           {!analysis.partial_budget && (
-          <Card className="border-[#E2E8F0] shadow-xs">
-            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+          <Card className="border-[var(--border)] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[var(--border)]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <CardTitle className="flex items-center gap-2 text-base">
-                    <CreditCard className="h-4 w-4 text-[#F5A114]" />
+                    <CreditCard className="h-4 w-4 text-[var(--amber-500)]" />
                     Pagamento &amp; Simulação de Financiamento
                   </CardTitle>
                   <CardDescription className="text-xs">
                     Comparativo entre parcela mensal e economia estimada ({formatCurrencyBRL(analysis.avg_monthly_savings_brl)}/mês).
                   </CardDescription>
                 </div>
-                <Badge variant="emerald" className="font-mono text-xs">
+                <Badge variant="emerald" className="font-sans text-xs tabular-nums">
                   À vista: {formatCurrencyBRL(analysis.cash_price_brl)}
                 </Badge>
               </div>
@@ -922,28 +922,28 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
-                    <tr className="border-b border-[#E2E8F0] text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                    <tr className="border-b border-[var(--border)] text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                       <th className="py-2 pr-3">Prazo / Taxa</th>
                       <th className="py-2 px-3 text-right">Parcela Estimada</th>
                       <th className="py-2 pl-3 text-right">Saldo Mensal vs. Economia</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F1F5F9] font-mono tabular-nums">
+                  <tbody className="divide-y divide-[var(--border)] font-mono tabular-nums">
                     {analysis.financing_options.map((opt) => (
-                      <tr key={opt.months} className="hover:bg-[#F8FAFC]">
-                        <td className="py-2.5 pr-3 font-sans font-bold text-[#11182B]">
+                      <tr key={opt.months} className="hover:bg-[var(--surface-subtle)]">
+                        <td className="py-2.5 pr-3 font-sans font-bold text-[var(--ink)]">
                           {opt.months}x{" "}
-                          <span className="font-mono font-normal text-[#64748B]">
+                          <span className="font-mono font-normal text-[var(--ink-muted)]">
                             ({formatNumberBR(opt.monthly_rate_pct, 2)}% a.m.)
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 text-right font-bold text-[#11182B]">
+                        <td className="py-2.5 px-3 text-right font-bold text-[var(--ink)]">
                           {formatCurrencyBRL(opt.installment_brl)}
                         </td>
                         <td
                           className={cn(
                             "py-2.5 pl-3 text-right font-bold",
-                            opt.monthly_net_delta_brl >= 0 ? "text-[#047857]" : "text-[#64748B]",
+                            opt.monthly_net_delta_brl >= 0 ? "text-[var(--success-text)]" : "text-[var(--ink-muted)]",
                           )}
                         >
                           {opt.monthly_net_delta_brl >= 0 ? "+" : ""}
@@ -957,12 +957,12 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
 
               <Separator />
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#475569]">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[#047857]">
-                  <Leaf className="h-4 w-4 text-[#10B981]" />
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--success-text)]">
+                  <Leaf className="h-4 w-4 text-[var(--success-text)]" />
                   Impacto ambiental em 25 anos
                 </span>
-                <span className="font-mono font-bold text-[#11182B]">
+                <span className="font-mono font-bold text-[var(--ink)]">
                   {formatNumberBR(analysis.co2_avoided_25y_tons, 1)} tCO₂ evitadas ·{" "}
                   {analysis.trees_equivalent_25y} árvores
                 </span>
@@ -976,12 +976,12 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
       {activeSection === "analysis" && (
         <div className="space-y-5">
           {/* Gráfico 1: Consumo vs Geração Mensal (Largura Total) */}
-          <Card className="border-[#E2E8F0] shadow-xs">
-            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+          <Card className="border-[var(--border)] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[var(--border)]">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <CardTitle className="flex items-center gap-2 text-base">
-                    <BarChart3 className="h-4 w-4 text-[#F5A114] shrink-0" />
+                    <BarChart3 className="h-4 w-4 text-[var(--amber-500)] shrink-0" />
                     Consumo vs. Geração Estimada (12 Meses)
                   </CardTitle>
                   <CardDescription className="text-xs">
@@ -989,24 +989,24 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                     {formatNumberBR(analysis.avg_monthly_generation_kwh, 0)} kWh/mês
                   </CardDescription>
                 </div>
-                <Badge variant="outline" className="font-mono text-xs whitespace-nowrap shrink-0 bg-[#F8FAFC]">
+                <Badge variant="outline" className="font-mono text-xs whitespace-nowrap shrink-0 bg-[var(--surface-subtle)]">
                   {formatNumberBR(analysis.annual_generation_year1_kwh, 0)} kWh/ano
                 </Badge>
               </div>
             </CardHeader>
             <CardContent className="p-5 space-y-3">
-              <div className="flex items-center gap-4 text-xs text-[#475569]">
+              <div className="flex items-center gap-4 text-xs text-[var(--ink-muted)]">
                 <span className="inline-flex items-center gap-1.5 font-semibold">
-                  <span className="h-2.5 w-2.5 rounded-xs bg-[#11182B]" />
+                  <span className="h-2.5 w-2.5 rounded-xs bg-[var(--navy-950)]" />
                   Consumo (kWh)
                 </span>
                 <span className="inline-flex items-center gap-1.5 font-semibold">
-                  <span className="h-2.5 w-2.5 rounded-xs bg-[#F5A114]" />
+                  <span className="h-2.5 w-2.5 rounded-xs bg-[var(--amber-500)]" />
                   Geração Estimada (kWh)
                 </span>
               </div>
 
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4">
                 <div className="h-44 flex items-end gap-2">
                   {analysis.monthly_comparison.map((m, idx) => {
                     const consPct = Math.max((m.consumption_kwh / maxEnergy) * 100, 4);
@@ -1019,12 +1019,12 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         <div className="w-full h-full flex items-end justify-center gap-1">
                           <div
                             title={`${m.month} — Consumo: ${m.consumption_kwh} kWh`}
-                            className="flex-1 max-w-[16px] rounded-t-sm bg-[#11182B] transition-all"
+                            className="flex-1 max-w-[16px] rounded-t-sm bg-[var(--navy-950)] transition-all"
                             style={{ height: `${consPct}%` }}
                           />
                           <div
                             title={`${m.month} — Geração: ${m.generation_kwh} kWh`}
-                            className="flex-1 max-w-[16px] rounded-t-sm bg-[#F5A114] transition-all"
+                            className="flex-1 max-w-[16px] rounded-t-sm bg-[var(--amber-500)] transition-all"
                             style={{ height: `${genPct}%` }}
                           />
                         </div>
@@ -1036,7 +1036,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                   {analysis.monthly_comparison.map((m, idx) => (
                     <div
                       key={`lbl-${m.month}-${idx}`}
-                      className="flex-1 text-center text-[10px] font-bold text-[#64748B]"
+                      className="flex-1 text-center text-[10px] font-bold text-[var(--ink-muted)]"
                     >
                       {m.month.split("/")[0]}
                     </div>
@@ -1047,16 +1047,16 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
           </Card>
 
           {analysis.partial_budget ? (
-            <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <p className="rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] p-4 text-sm text-[var(--warning-text)]">
               Complete os preços em Equipamentos para calcular o retorno e o fluxo de caixa.
             </p>
           ) : (<>
-          <Card className="border-[#E2E8F0] shadow-xs">
-            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+          <Card className="border-[var(--border)] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[var(--border)]">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <CardTitle className="flex items-center gap-2 text-base">
-                    <TrendingUp className="h-4 w-4 text-[#10B981] shrink-0" />
+                    <TrendingUp className="h-4 w-4 text-[var(--success-text)] shrink-0" />
                     Curva de Retorno Acumulado (25 Anos)
                   </CardTitle>
                   <CardDescription className="text-xs">
@@ -1069,28 +1069,28 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
               </div>
             </CardHeader>
             <CardContent className="p-5 space-y-3">
-              <div className="flex items-center gap-4 text-xs text-[#475569]">
+              <div className="flex items-center gap-4 text-xs text-[var(--ink-muted)]">
                 <span className="inline-flex items-center gap-1.5 font-semibold">
-                  <span className="h-0.5 w-4 bg-[#10B981]" />
+                  <span className="h-0.5 w-4 bg-[var(--success)]" />
                   Acumulado Simples
                 </span>
                 <span className="inline-flex items-center gap-1.5 font-semibold">
-                  <span className="h-0.5 w-4 border-t-2 border-dashed border-[#11182B]" />
+                  <span className="h-0.5 w-4 border-t-2 border-dashed border-[var(--navy-950)]" />
                   Acumulado Descontado
                 </span>
               </div>
 
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
                 <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-48 overflow-visible">
                   <line
                     x1={padL}
                     y1={toY(maxCf / 2)}
                     x2={svgW - padR}
                     y2={toY(maxCf / 2)}
-                    stroke="#E2E8F0"
+                    stroke="var(--border)"
                     strokeWidth="1"
                   />
-                  <text x={padL - 8} y={toY(maxCf / 2) + 3} textAnchor="end" fontSize="10" fill="#94A3B8">
+                  <text x={padL - 8} y={toY(maxCf / 2) + 3} textAnchor="end" fontSize="10" fill="var(--ink-subtle)">
                     {`R$ ${Math.round(maxCf / 2000)}k`}
                   </text>
 
@@ -1099,24 +1099,24 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                     y1={zeroY}
                     x2={svgW - padR}
                     y2={zeroY}
-                    stroke="#94A3B8"
+                    stroke="var(--line)"
                     strokeWidth="1"
                     strokeDasharray="4 3"
                   />
-                  <text x={padL - 8} y={zeroY + 3} textAnchor="end" fontSize="10" fontWeight="600" fill="#475569">
+                  <text x={padL - 8} y={zeroY + 3} textAnchor="end" fontSize="10" fontWeight="600" fill="var(--ink-muted)">
                     R$ 0
                   </text>
-                  <text x={padL - 8} y={padT + 8} textAnchor="end" fontSize="10" fontWeight="600" fill="#047857">
+                  <text x={padL - 8} y={padT + 8} textAnchor="end" fontSize="10" fontWeight="600" fill="var(--success-text)">
                     {`R$ ${Math.round(maxCf / 1000)}k`}
                   </text>
                   {svgH - padB - zeroY > 14 && (
-                    <text x={padL - 8} y={svgH - padB + 4} textAnchor="end" fontSize="10" fill="#B91C1C">
+                    <text x={padL - 8} y={svgH - padB + 4} textAnchor="end" fontSize="10" fill="var(--danger-text)">
                       {`-R$ ${Math.round(Math.abs(minCf) / 1000)}k`}
                     </text>
                   )}
 
-                  <path d={discPath} fill="none" stroke="#11182B" strokeWidth="1.8" strokeDasharray="5 4" />
-                  <path d={simplePath} fill="none" stroke="#10B981" strokeWidth="2.8" />
+                  <path d={discPath} fill="none" stroke="var(--navy-950)" strokeWidth="1.8" strokeDasharray="5 4" />
+                  <path d={simplePath} fill="none" stroke="var(--success)" strokeWidth="2.8" />
 
                   {analysis.simple_payback_years != null && analysis.simple_payback_years > 0 && analysis.simple_payback_years < 25 && (
                     <g>
@@ -1124,8 +1124,8 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         cx={toX(analysis.simple_payback_years)}
                         cy={zeroY}
                         r="5"
-                        fill="#F5A114"
-                        stroke="#11182B"
+                        fill="var(--amber-500)"
+                        stroke="var(--navy-950)"
                         strokeWidth="1.5"
                       />
                     </g>
@@ -1138,7 +1138,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                       y={svgH - 6}
                       textAnchor="middle"
                       fontSize="10"
-                      fill="#64748B"
+                      fill="var(--ink-muted)"
                     >
                       Ano {yr}
                     </text>
@@ -1149,8 +1149,8 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
           </Card>
 
           {/* Tabela Resumida de Fluxo de Caixa (25 anos) */}
-          <Card className="border-[#E2E8F0] shadow-xs">
-            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+          <Card className="border-[var(--border)] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="text-base">Fluxo de Caixa Projetado — 25 Anos (Lei 14.300)</CardTitle>
               <CardDescription className="text-xs">
                 {analysis.zero_export ? "Grid Zero sem injeção ou créditos" : "Escalonamento Fio B (" + analysis.fio_b_share_pct + "% da tarifa)"}, degradação 0,55%/ano, O&amp;M 0,4%/ano e inflação energética de {formatNumberBR(analysis.energy_inflation_annual_pct, 1)}% a.a.
@@ -1160,7 +1160,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-[#E2E8F0] text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                    <tr className="border-b border-[var(--border)] text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                       <th className="py-2 pr-3">Período</th>
                       <th className="py-2 px-2 text-center">Fio B</th>
                       <th className="py-2 px-2 text-right">Geração</th>
@@ -1170,38 +1170,38 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                       <th className="py-2 pl-2 text-right">Acum. Desc.</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F1F5F9] font-mono tabular-nums">
+                  <tbody className="divide-y divide-[var(--border)] font-mono tabular-nums">
                     {analysis.cash_flow_25y
                       .filter((row) => MILESTONE_YEARS.has(row.year_index))
                       .map((row) => (
                         <tr
                           key={row.year_index}
                           className={cn(
-                            row.year_index === 25 ? "bg-[#ECFDF5]/60 font-bold" : "hover:bg-[#F8FAFC]",
+                            row.year_index === 25 ? "bg-[var(--success-bg)]/60 font-bold" : "hover:bg-[var(--surface-subtle)]",
                           )}
                         >
-                          <td className="py-2.5 pr-3 font-sans font-semibold text-[#11182B] whitespace-nowrap">
+                          <td className="py-2.5 pr-3 font-sans font-semibold text-[var(--ink)] whitespace-nowrap">
                             Ano {row.year_index}{" "}
-                            <span className="text-[11px] font-normal text-[#64748B]">
+                            <span className="text-[11px] font-normal text-[var(--ink-muted)]">
                               ({row.calendar_year})
                             </span>
                           </td>
-                          <td className="py-2.5 px-2 text-center text-[#475569]">
+                          <td className="py-2.5 px-2 text-center text-[var(--ink-muted)]">
                             {row.fio_b_transition_pct}%
                           </td>
-                          <td className="py-2.5 px-2 text-right text-[#334155]">
+                          <td className="py-2.5 px-2 text-right text-[var(--ink)]">
                             {formatNumberBR(row.generation_kwh, 0)}
                           </td>
-                          <td className="py-2.5 px-2 text-right text-[#334155]">
+                          <td className="py-2.5 px-2 text-right text-[var(--ink)]">
                             {formatCurrencyBRL(row.tariff_brl_kwh)}
                           </td>
-                          <td className="py-2.5 px-2 text-right font-semibold text-[#047857]">
+                          <td className="py-2.5 px-2 text-right font-semibold text-[var(--success-text)]">
                             {formatCurrencyBRL(row.annual_savings_brl)}
                           </td>
                           <td
                             className={cn(
                               "py-2.5 px-2 text-right font-bold",
-                              row.cumulative_simple_brl >= 0 ? "text-[#047857]" : "text-red-600",
+                              row.cumulative_simple_brl >= 0 ? "text-[var(--success-text)]" : "text-[var(--danger)]",
                             )}
                           >
                             {formatCurrencyBRL(row.cumulative_simple_brl)}
@@ -1210,8 +1210,8 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                             className={cn(
                               "py-2.5 pl-2 text-right",
                               row.cumulative_discounted_brl >= 0
-                                ? "text-[#047857] font-semibold"
-                                : "text-[#64748B]",
+                                ? "text-[var(--success-text)] font-semibold"
+                                : "text-[var(--ink-muted)]",
                             )}
                           >
                             {formatCurrencyBRL(row.cumulative_discounted_brl)}
@@ -1226,8 +1226,8 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
 
           </>)}
           {/* Escopo Técnico da Proposta */}
-          <Card className="border-[#E2E8F0] shadow-xs">
-            <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+          <Card className="border-[var(--border)] shadow-xs">
+            <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="text-base">Escopo Técnico, Equipamentos e Garantias</CardTitle>
               <CardDescription className="text-xs">
                 Itens exibidos diretamente na Proposta Comercial PDF.
@@ -1237,26 +1237,26 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-[#E2E8F0] text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                    <tr className="border-b border-[var(--border)] text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                       <th className="py-2 pr-3">Item</th>
                       <th className="py-2 px-2">Marca / Modelo</th>
                       <th className="py-2 px-2 text-center">Qtd.</th>
                       <th className="py-2 pl-2">Garantia</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F1F5F9]">
+                  <tbody className="divide-y divide-[var(--border)]">
                     {analysis.equipment_scope.map((eq, idx) => (
-                      <tr key={idx} className="hover:bg-[#F8FAFC]">
-                        <td className="py-2.5 pr-3 font-semibold text-[#11182B] whitespace-nowrap">
+                      <tr key={idx} className="hover:bg-[var(--surface-subtle)]">
+                        <td className="py-2.5 pr-3 font-semibold text-[var(--ink)] whitespace-nowrap">
                           {eq.category}
                         </td>
-                        <td className="py-2.5 px-2 text-[#334155]">
-                          <span className="font-semibold text-[#11182B]">{eq.brand}</span> — {eq.model}
+                        <td className="py-2.5 px-2 text-[var(--ink)]">
+                          <span className="font-semibold text-[var(--ink)]">{eq.brand}</span> — {eq.model}
                         </td>
-                        <td className="py-2.5 px-2 text-center font-mono font-semibold text-[#11182B] whitespace-nowrap">
+                        <td className="py-2.5 px-2 text-center font-mono font-semibold text-[var(--ink)] whitespace-nowrap">
                           {eq.quantity}
                         </td>
-                        <td className="py-2.5 pl-2 font-medium text-[#047857]">{eq.warranty}</td>
+                        <td className="py-2.5 pl-2 font-medium text-[var(--success-text)]">{eq.warranty}</td>
                       </tr>
                     ))}
                   </tbody>

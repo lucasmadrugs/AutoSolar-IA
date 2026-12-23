@@ -17,7 +17,7 @@ import type {
 
 const LocationMap = dynamic(() => import("./LocationMap"), {
   ssr: false,
-  loading: () => <div className="h-72 animate-pulse rounded-xl bg-slate-100" />,
+  loading: () => <div className="h-72 animate-pulse rounded-xl bg-[var(--surface-subtle)]" />,
 });
 const origins = {
   fatura: "CEP da fatura",
@@ -49,11 +49,11 @@ export function MailingAddress({
   address: string;
 }) {
   return (
-    <div className="space-y-2 text-sm text-slate-700">
+    <div className="space-y-2 text-sm text-[var(--ink)]">
       <label className="flex cursor-pointer items-center gap-2">
         <input
           type="checkbox"
-          className="size-4 accent-slate-900"
+          className="size-4 accent-[var(--navy-950)]"
           checked={value === null}
           onChange={(e) => onChange(e.target.checked ? null : address)}
         />
@@ -77,10 +77,10 @@ export function MailingAddress({
 function Formats({ info }: { info: PointDetails }) {
   const u = info.utm;
   return (
-    <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs break-words">
-      <div className="font-semibold text-slate-700">{info.city || "Município não identificado"}</div>
+    <div className="space-y-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs break-words">
+      <div className="font-semibold text-[var(--ink)]">{info.city || "Município não identificado"}</div>
       <p className="font-mono select-all">{info.dms}</p>
-      <p className="font-semibold text-slate-600">
+      <p className="font-semibold text-[var(--ink-muted)]">
         UTM {u.fuso}
         {u.hemisferio[0]} · EPSG {u.epsg}
       </p>
@@ -88,7 +88,7 @@ function Formats({ info }: { info: PointDetails }) {
         E {u.easting.toFixed(6)} m<br />N {u.northing.toFixed(6)} m
       </p>
       {info.distance !== null && (
-        <p className="text-slate-600">{info.distance.toLocaleString("pt-BR")} m do centro do CEP</p>
+        <p className="text-[var(--ink-muted)]">{info.distance.toLocaleString("pt-BR")} m do centro do CEP</p>
       )}
     </div>
   );
@@ -253,16 +253,16 @@ export function LocationPicker({
   return (
     <section className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-          <MapPin size={17} className="text-amber-600" />
+        <h3 className="flex items-center gap-2 text-sm font-bold text-[var(--ink)]">
+          <MapPin size={17} className="text-[var(--amber-700)]" />
           {label}
         </h3>
         <span
           className={
             "rounded-md border px-2.5 py-1 text-xs font-semibold " +
             (isSaved
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-amber-200 bg-amber-50 text-amber-900")
+              ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]"
+              : "border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)]")
           }
         >
           {isSaved ? (wizard ? "Conferido · salvar com projeto" : "Confirmado") : "A confirmar"}
@@ -297,13 +297,13 @@ export function LocationPicker({
           </div>
           {results && !selected && !point && (
             <div className="max-h-40 space-y-1 overflow-y-auto text-xs">
-              <p className="font-semibold text-slate-600">
+              <p className="font-semibold text-[var(--ink-muted)]">
                 {results.matches.length
                   ? "Escolha a referência da instalação"
                   : "Sem resultado local. Tente o CEP ou posicione manualmente."}
               </p>
               {results.warnings.map((msg) => (
-                <p className="text-amber-800" key={msg}>
+                <p className="text-[var(--warning-text)]" key={msg}>
                   {msg}
                 </p>
               ))}
@@ -311,7 +311,7 @@ export function LocationPicker({
                 <button
                   key={m.title}
                   type="button"
-                  className="w-full cursor-pointer rounded-lg border border-slate-200 p-2 text-left hover:bg-slate-50"
+                  className="w-full cursor-pointer rounded-lg border border-[var(--border)] p-2 text-left hover:bg-[var(--surface-subtle)]"
                   onClick={() =>
                     place({ lat: m.lat, lon: m.lon, source: "busca" }, m.source === "municipio", m.title)
                   }
@@ -323,10 +323,10 @@ export function LocationPicker({
           )}
           <LocationMap point={point} cityOnly={cityOnly} onMove={(p) => place(p)} />
         </div>
-        <div className="min-w-0 space-y-3 text-slate-700">
+        <div className="min-w-0 space-y-3 text-[var(--ink)]">
           <div className="text-xs leading-relaxed">
-            <div className="mb-1 flex items-center gap-1.5 font-bold text-slate-900">
-              <ShieldCheck size={16} className="text-emerald-700" />
+            <div className="mb-1 flex items-center gap-1.5 font-bold text-[var(--ink)]">
+              <ShieldCheck size={16} className="text-[var(--success-text)]" />
               SIRGAS 2000 · EPSG 4674
             </div>
             {point && (
@@ -371,7 +371,7 @@ export function LocationPicker({
           <button
             type="button"
             onClick={locate}
-            className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 hover:underline"
+            className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)] hover:underline"
           >
             <LocateFixed size={15} />
             Usar GPS no local
@@ -381,12 +381,12 @@ export function LocationPicker({
             <p className="text-xs">Precisão do aparelho ± {Math.ceil(info.accuracy_m)} m</p>
           )}
           {warning && (
-            <p role="alert" className="text-xs text-red-700">
+            <p role="alert" className="text-xs text-[var(--danger-text)]">
               {warning}
             </p>
           )}
           {!cityOnly && !!info?.warnings.length && (
-            <div className="space-y-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+            <div className="space-y-2 rounded-lg bg-[var(--warning-bg)] p-3 text-xs text-[var(--warning-text)]">
               {info.warnings.map((s) => (
                 <div key={s}>{s}</div>
               ))}
