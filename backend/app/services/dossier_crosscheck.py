@@ -1,0 +1,266 @@
+"""Conferência cruzada automática entre dossiê, EngineeringResult, ART/TRT, proposta, DXF e anexos oficiais."""
+from __future__ import annotations
+
+import io
+import re
+from typing import Any
+
+import ezdxf
+from pydantic import BaseModel, Field
+
+
+class CrossCheckDivergence(BaseModel):
+    field: str
+    source_a: str
+    value_a: str
+    source_b: str
+    value_b: str
+    detail: str
+
+
+class CrossCheckReport(BaseModel):
+    passed: bool
+    checked_fields_count: int
+    checked_fields: list[str] = Field(default_factory=list)
+    divergences: list[CrossCheckDivergence] = Field(default_factory=list)
+
+
+def _norm(value: Any) -> str:
+    return " ".join(str(value or "").strip().lower().split())
+
+
+def _digits(value: Any) -> str:
+    return re.sub(r"\D", "", str(value or ""))
+
+
+def _extract_dxf_text_blob(dxf_bytes: bytes | None) -> str:
+    if not dxf_bytes:
+        return ""
+    try:
+        doc = ezdxf.read(io.StringIO(dxf_bytes.decode("utf-8", errors="ignore")))
+        chunks: list[str] = []
+        for entity in doc.modelspace():
+            dxftype = entity.dxftype()
+            if dxftype == "TEXT":
+                chunks.append(str(entity.dxf.text or ""))
+            elif dxftype == "MTEXT":
+                chunks.append(str(entity.plain_text() or ""))
+        return "\n".join(chunks)
+    except Exception:
+        return ""
+
+
+def _fmt_coord_pair(lat: Any, lon: Any) -> str:
+    try:
+        return f"{float(str(lat).replace(',', '.')):.6f}, {float(str(lon).replace(',', '.')):.6f}"
+    except (TypeError, ValueError):
+        return ""
+
+
+def run_dossier_crosscheck(
+    project: Any,
+    dossier: Any,
+    eng: Any,
+    art_draft: Any,
+    proposal: Any,
+    *,
+    dxf_bytes: bytes | None = None,
+    xlsm_cells: dict[int, dict[str, Any]] | None = None,
+    overrides: dict[str, dict[str, Any]] | None = None,
+) -> CrossCheckReport:
+    """Compara automaticamente os 16 conceitos críticos entre fontes/documentos do dossiê."""
+    ov = overrides or {}
+    art_ov = ov.get("art") or {}
+    dxf_ov = ov.get("dxf") or {}
+    prop_ov = ov.get("proposal") or {}
+    anexo_ov = ov.get("anexo_iii") or {}
+    md_ov = ov.get("md_solar") or {}
+
+    checked: list[str] = []
+    divergences: list[CrossCheckDivergence] = []
+
+    def add_div(field: str, sa: str, va: Any, sb: str, vb: Any, detail: str) -> None:
+        divergences.append(
+            CrossCheckDivergence(
+                field=field,
+                source_a=sa,
+                value_a=str(va),
+                source_b=sb,
+                value_b=str(vb),
+                detail=detail,
+            )
+        )
+
+    # 1. Titular
+    checked.append("client_name")
+    canon_name = str(getattr(project, "client_name", "") or "").strip()
+    art_name = str(art_ov.get("client_name", getattr(art_draft.client_site, "client_name", "")) or "").strip()
+    if canon_name and art_name and _norm(canon_name) != _norm(art_name):
+        add_div("client_name", "Projeto", canon_name, "ART/TRT", art_name, "Nome do titular diverge entre projeto e ART/TRT.")
+
+    # 2. CPF/CNPJ
+    checked.append("client_document")
+    canon_doc = _digits(getattr(project, "client_document", ""))
+    art_doc = _digits(art_ov.get("client_document", getattr(art_draft.client_site, "client_document", "")))
+    if canon_doc and art_doc and canon_doc != art_doc:
+        add_div("client_document", "Projeto", "***divergente***", "ART/TRT", "***divergente***", "CPF/CNPJ do titular diverge entre projeto e ART/TRT.")
+
+    # 3. UC (Dossiê vs DXF / XLSM)
+    checked.append("uc_number")
+    uc_dossier = str(getattr(dossier, "uc_number", "") or "").strip()
+    dxf_uc = dxf_ov.get("uc_number")
+    if dxf_uc is not None and _digits(uc_dossier) and _digits(dxf_uc) != _digits(uc_dossier):
+        add_div("uc_number", "Dossiê/Projeto", uc_dossier, "DXF Unifilar", dxf_uc, "Número da UC no DXF diverge da UC canônica.")
+    elif dxf_bytes and uc_dossier:
+        blob = _extract_dxf_text_blob(dxf_bytes)
+        # Se houver campo UC explícito no DXF com dígitos distintos, acusa divergência
+        if blob and _digits(uc_dossier):
+            m = re.search(r"\bUC[:\s#]*([0-9]{5,20})\b", blob, re.IGNORECASE)
+            if m and _digits(m.group(1)) != _digits(uc_dossier):
+                add_div("uc_number", "Dossiê/Projeto", uc_dossier, "DXF Unifilar", m.group(1), "Número da UC no DXF diverge da UC canônica.")
+
+    if xlsm_cells and 6 in xlsm_cells and xlsm_cells[6].get("C7"):
+        xlsm_uc = str(xlsm_cells[6]["C7"]).strip()
+        if uc_dossier and _digits(uc_dossier) != _digits(xlsm_uc):
+            add_div("uc_number", "Dossiê/Projeto", uc_dossier, "XLSM SOLICITACAO!C7", xlsm_uc, "UC na planilha oficial diverge do dossiê.")
+
+    # 4. Endereço
+    checked.append("installation_address")
+    addr_proj = str(getattr(project, "installation_address", "") or "").strip()
+    addr_art = str(art_ov.get("installation_address", getattr(art_draft.client_site, "installation_address", "")) or "").strip()
+    if addr_proj and addr_art and _norm(addr_proj) != _norm(addr_art):
+        add_div("installation_address", "Projeto", addr_proj, "ART/TRT", addr_art, "Endereço da instalação diverge entre projeto e ART/TRT.")
+
+    # 5. Distribuidora
+    checked.append("utility_company")
+    util_proj = str(getattr(project, "utility_company", "") or "").strip()
+    util_art = str(art_ov.get("utility_company", getattr(art_draft.client_site, "utility_company", "")) or "").strip()
+    if util_proj and util_art and _norm(util_proj) != _norm(util_art):
+        add_div("utility_company", "Projeto", util_proj, "ART/TRT", util_art, "Distribuidora diverge entre projeto e ART/TRT.")
+
+    # 6. Tensão
+    checked.append("grid_voltage")
+    if xlsm_cells and 6 in xlsm_cells and xlsm_cells[6].get("J15"):
+        xlsm_v = str(xlsm_cells[6]["J15"]).strip()
+        proj_v = str(getattr(dossier, "grid_voltage", "") or "").strip()
+        if proj_v and xlsm_v and _norm(proj_v) != _norm(xlsm_v):
+            add_div("grid_voltage", "Dossiê/Projeto", proj_v, "XLSM SOLICITACAO!J15", xlsm_v, "Tensão da rede diverge.")
+
+    # 7. Ligação e fases
+    checked.append("connection_type_and_phases")
+    conn_proj = str(getattr(project, "connection_type", "") or "").strip()
+    conn_art = str(art_ov.get("connection_type", getattr(art_draft.quantification, "connection_type", "")) or "").strip()
+    if conn_proj and conn_art and _norm(conn_proj) != _norm(conn_art):
+        add_div("connection_type_and_phases", "Projeto", conn_proj, "ART/TRT", conn_art, "Tipo de ligação diverge entre projeto e ART/TRT.")
+
+    # 8. Disjuntores
+    checked.append("breakers")
+    brk_eng = int(getattr(eng.ac_circuit, "ac_breaker_rating_a", 0) or 0)
+    dos_calcs = getattr(dossier, "calculations", None)
+    brk_dos = int(getattr(dos_calcs, "ac_breaker_rating_a", 0) or 0)
+    if brk_eng > 0 and brk_dos > 0 and brk_eng != brk_dos:
+        add_div("breakers", "EngineeringResult", f"{brk_eng} A", "Dossiê/Memorial", f"{brk_dos} A", "Disjuntor CA diverge entre cálculo único e memorial.")
+
+    # 9. Potência CC (kWp)
+    checked.append("system_power_kwp")
+    kwp_eng = round(float(getattr(eng, "system_power_kwp", 0.0) or 0.0), 2)
+    kwp_art = round(float(art_ov.get("system_power_kwp", getattr(art_draft.quantification, "system_power_kwp", 0.0)) or 0.0), 2)
+    if abs(kwp_eng - kwp_art) > 0.01:
+        add_div(
+            "system_power_kwp",
+            "EngineeringResult",
+            f"{kwp_eng:.2f} kWp",
+            "ART/TRT",
+            f"{kwp_art:.2f} kWp",
+            "Potência instalada CC diverge entre EngineeringResult e ART/TRT.",
+        )
+
+    # 10. Potência CA (kW)
+    checked.append("inverter_power_kw")
+    kw_eng = round(float(getattr(eng, "inverter_power_kw", 0.0) or 0.0), 2)
+    kw_art = round(float(art_ov.get("inverter_power_kw", getattr(art_draft.quantification, "inverter_power_kw", 0.0)) or 0.0), 2)
+    if abs(kw_eng - kw_art) > 0.01:
+        add_div(
+            "inverter_power_kw",
+            "EngineeringResult",
+            f"{kw_eng:.2f} kW",
+            "ART/TRT",
+            f"{kw_art:.2f} kW",
+            "Potência nominal CA diverge entre EngineeringResult e ART/TRT.",
+        )
+
+    # 11. Equipamentos (modelos)
+    checked.append("equipment_models")
+    inv_eng = str(getattr(eng.equipment, "inverter_model", "") or "")
+    inv_art = str(art_ov.get("inverter_model", getattr(art_draft.quantification, "inverter_model", "")) or "")
+    if inv_eng and inv_art and _norm(inv_eng) != _norm(inv_art):
+        add_div("equipment_models", "EngineeringResult", inv_eng, "ART/TRT", inv_art, "Modelo de inversor diverge entre EngineeringResult e ART/TRT.")
+
+    # 12. Strings
+    checked.append("strings")
+    total_mod_eng = int(getattr(eng.equipment, "module_count", 0) or 0)
+    sum_strings = sum(int(s.modules_in_series) for s in (getattr(eng, "strings", None) or []))
+    if total_mod_eng > 0 and sum_strings > 0 and sum_strings != total_mod_eng:
+        add_div("strings", "EngineeringResult.equipment", total_mod_eng, "EngineeringResult.strings", sum_strings, "Soma de módulos nas strings diverge do total do projeto.")
+
+    # 13. ART / RT
+    checked.append("art_rt")
+    rt_name = str(getattr(art_draft.responsible, "engineer_name", "") or "").strip()
+    if "engineer_name" in art_ov and _norm(art_ov["engineer_name"]) != _norm(rt_name):
+        add_div("art_rt", "Perfil Técnico", rt_name, "ART/TRT", art_ov["engineer_name"], "Responsável técnico diverge entre perfil e ART/TRT.")
+
+    # 14. Coordenadas (Canônico vs MD-SOLAR / ART)
+    checked.append("coordinates")
+    canon_coord = _fmt_coord_pair(getattr(dossier, "latitude", ""), getattr(dossier, "longitude", ""))
+    md_coord = str(md_ov.get("coordinates") or "").strip()
+    if canon_coord and md_coord and _norm(canon_coord) != _norm(md_coord):
+        add_div("coordinates", "Coordenada Canônica/Dossiê", canon_coord, "MD-SOLAR", md_coord, "Coordenadas do MD-SOLAR divergem da coordenada canônica confirmada.")
+
+    # 15. Beneficiárias e percentuais
+    checked.append("beneficiaries")
+    dos_sum = round(float(getattr(dossier, "credit_allocation_sum_pct", 0.0) or 0.0), 2)
+    if "allocations_sum_pct" in anexo_ov:
+        anexo_sum = round(float(anexo_ov["allocations_sum_pct"]), 2)
+        if abs(dos_sum - anexo_sum) > 0.01:
+            add_div(
+                "beneficiaries",
+                "Dossiê/Rateio Canônico",
+                f"{dos_sum:.2f}%",
+                "Anexo III",
+                f"{anexo_sum:.2f}%",
+                "Soma percentual das beneficiárias diverge entre rateio canônico e Anexo III.",
+            )
+
+    # 16. Valor contratual (Proposta vs ART)
+    checked.append("contract_value_brl")
+    art_val = art_ov.get("contract_value_brl")
+    prop_val = prop_ov.get("contract_value_brl")
+    if art_val is not None and prop_val is not None:
+        if abs(float(art_val) - float(prop_val)) > 0.05:
+            add_div(
+                "contract_value_brl",
+                "Proposta Comercial",
+                f"{float(prop_val):.2f}",
+                "ART/TRT",
+                f"{float(art_val):.2f}",
+                "Valor contratual diverge entre proposta comercial e ART/TRT.",
+            )
+    elif art_val is None and prop_val is None:
+        eng_val = getattr(eng.commercial, "contract_value_brl", None)
+        art_c = getattr(art_draft, "contract_value_brl", None)
+        if eng_val is not None and art_c is not None and float(art_c) > 0 and abs(float(eng_val) - float(art_c)) > 0.05:
+            add_div(
+                "contract_value_brl",
+                "EngineeringResult/Proposta",
+                f"{float(eng_val):.2f}",
+                "ART/TRT",
+                f"{float(art_c):.2f}",
+                "Valor contratual diverge entre EngineeringResult e ART/TRT.",
+            )
+
+    return CrossCheckReport(
+        passed=len(divergences) == 0,
+        checked_fields_count=len(checked),
+        checked_fields=checked,
+        divergences=divergences,
+    )

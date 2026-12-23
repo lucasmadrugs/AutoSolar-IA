@@ -264,7 +264,7 @@ def test_annex_names_survive_zip(monkeypatch):
     monkeypatch.setattr(hom, "_build_all_dossier_artifacts", lambda *a, **kw: (p, files))
     raw, _ = hom.generate_homologation_zip(None, p, None)
     with ZipFile(io.BytesIO(raw)) as z:
-        assert z.namelist() == list(names)
+        assert z.namelist() == [*names, "00_Manifesto_Dossie.json"]
     with pytest.raises(ValueError):
         documents.insert_memorial({}, ("../a.pdf", b""), ("a.xlsx", b""))
 

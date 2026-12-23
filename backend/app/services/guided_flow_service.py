@@ -683,6 +683,21 @@ def build_guided_flow_response(
                     severidade="pendencia",
                     etapa_destino="equipamentos",
                 )
+            from app.services.dossier_crosscheck import run_dossier_crosscheck
+            from app.services.financial_engine import build_commercial_proposal_analysis
+
+            proposal_cc = build_commercial_proposal_analysis(project)
+            crosscheck = run_dossier_crosscheck(project, dossier, eng_findings, art_draft, proposal_cc)
+            for div in crosscheck.divergences:
+                add_pendencia(
+                    codigo=f"CROSSCHECK_{div.field.upper()}",
+                    titulo=f"Divergência cruzada: {div.field}",
+                    o_que_falta=f"{div.source_a}={div.value_a} vs {div.source_b}={div.value_b}. {div.detail}",
+                    por_que_exigido="Todos os documentos do dossiê devem refletir a mesma fonte canônica e EngineeringResult.",
+                    norma_ref="Consistência documental AutoSolar",
+                    severidade="erro_grave",
+                    etapa_destino="revisao_final",
+                )
 
     # 7. Artefatos desatualizados (stale)
     for stale_key in stale_keys:

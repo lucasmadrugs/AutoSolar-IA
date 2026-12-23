@@ -1,0 +1,109 @@
+"""Construtor do manifesto verificável do dossiê (00_Manifesto_Dossie.json)."""
+from __future__ import annotations
+
+import hashlib
+from datetime import datetime, timezone
+from typing import Any
+
+from app.core.config import settings
+from app.services.dossier_crosscheck import CrossCheckReport
+from app.services.engineering_validations import NORMATIVE_SOURCES
+
+MANIFEST_VERSION = "dossier_manifest_v1"
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def build_dossier_manifest(
+    project: Any,
+    profile: Any,
+    dossier: Any,
+    eng: Any,
+    crosscheck: CrossCheckReport,
+    *,
+    files_bytes: dict[str, bytes] | None = None,
+    export_mode: str = "estudo",
+    approved_by: str | None = None,
+    declaration: str | None = None,
+) -> dict[str, Any]:
+    """Gera o manifesto estruturado com versões, hashes de templates/saídas, equipamentos, alertas e conferência cruzada."""
+    templates: dict[str, Any] = {}
+    if "energisa" in str(getattr(project, "utility_company", "") or "").lower():
+        try:
+            from app.services.utility_modules.energisa_anexos import MANIFEST as ENERGISA_MANIFEST
+
+            templates = {
+                "xlsm": ENERGISA_MANIFEST.get("xlsm"),
+                "pdf": ENERGISA_MANIFEST.get("pdf"),
+                "listas_sha256": ENERGISA_MANIFEST.get("listas_sha256"),
+            }
+        except Exception:
+            templates = {}
+
+    uncertainties = [
+        {"rule": key, "uncertainty": meta["uncertainty"], "norm_ref": meta["norm_ref"]}
+        for key, meta in NORMATIVE_SOURCES.items()
+        if meta.get("uncertainty")
+    ]
+
+    files_index = [
+        {
+            "filename": fname,
+            "sha256": _sha256_bytes(raw),
+            "size_bytes": len(raw),
+        }
+        for fname, raw in sorted((files_bytes or {}).items())
+        if fname != "00_Manifesto_Dossie.json"
+    ]
+
+    eq = eng.equipment
+    return {
+        "manifest_version": MANIFEST_VERSION,
+        "platform_version": settings.app_version,
+        "engineering_schema_version": eng.schema_version,
+        "engineering_rules_version": eng.rules_version,
+        "input_fingerprint": eng.input_fingerprint,
+        "project_code": getattr(project, "code", ""),
+        "utility_company": getattr(project, "utility_company", ""),
+        "export_mode": export_mode,
+        "apto_para_protocolo": bool(getattr(dossier, "apto_para_protocolo", False)),
+        "norm": {
+            "code": getattr(dossier, "norm_code", eng.norm_ref),
+            "revision": getattr(dossier, "modulo_normativo", None) or eng.norm_ref,
+            "uncertainties": uncertainties,
+        },
+        "templates": templates,
+        "equipment": {
+            "module": {
+                "model": eq.module_model,
+                "doc_id": eq.module_doc_id,
+                "has_datasheet": eq.module_has_datasheet,
+                "has_inmetro": eq.module_has_inmetro,
+                "inmetro_registry": eq.module_inmetro_registry,
+                "inmetro_status": eq.module_inmetro_status,
+            },
+            "inverter": {
+                "model": eq.inverter_model,
+                "doc_id": eq.inverter_doc_id,
+                "has_datasheet": eq.inverter_has_datasheet,
+                "has_inmetro": eq.inverter_has_inmetro,
+                "inmetro_registry": eq.inverter_inmetro_registry,
+                "inmetro_status": eq.inverter_inmetro_status,
+            },
+        },
+        "alerts": [f.model_dump() for f in (eng.alerts or [])],
+        "blockers": {
+            "hard_blockers": [f.model_dump() for f in (eng.blockers or [])],
+            "pronto_blockers": [f.model_dump() for f in (eng.pronto_blockers or [])],
+            "export_blockers": list(getattr(dossier, "bloqueios_exportacao", []) or []),
+        },
+        "crosscheck": crosscheck.model_dump(),
+        "approval": {
+            "approved_by": approved_by or (getattr(profile, "engineer_name", None) if profile else None) or "",
+            "declaration": declaration or "",
+            "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        },
+        "files": files_index,
+    }

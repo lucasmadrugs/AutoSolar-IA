@@ -1690,12 +1690,57 @@ def generate_homologation_zip(
     project: Project,
     profile: TechnicalProfile | None,
     config_override: HomologationConfigInput | None = None,
+    *,
+    export_mode: str = "estudo",
+    approved_by: str | None = None,
+    declaration: str | None = None,
+    crosscheck_overrides: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[bytes, str]:
-    """Empacota todo o dossiê de homologação em um arquivo .ZIP padronizado."""
+    """Empacota todo o dossiê de homologação em um arquivo .ZIP padronizado com manifesto verificável."""
+    import json
+    from app.services.dossier_crosscheck import run_dossier_crosscheck
+    from app.services.dossier_manifest import build_dossier_manifest
+
     dossier, files = _build_all_dossier_artifacts(db, project, profile, config_override, include_dxf=True)
-    zip_materials(project,files)
+    zip_materials(project, files)
     if drawing := location_dxf(project):
         files["Localizacao_SIRGAS2000_Estudo.dxf"] = drawing
+
+    eng = compute_engineering_result(project, db=db, config_override=config_override.model_dump() if config_override else None)
+    art_draft = build_art_draft(project, profile)
+    proposal = build_commercial_proposal_analysis(project)
+    crosscheck = run_dossier_crosscheck(
+        project,
+        dossier,
+        eng,
+        art_draft,
+        proposal,
+        dxf_bytes=files.get("03_Diagrama_Unifilar.dxf"),
+        overrides=crosscheck_overrides,
+    )
+    if export_mode == "pronto" and not crosscheck.passed:
+        summary = "; ".join(
+            f"{d.field}: {d.source_a}={d.value_a} vs {d.source_b}={d.value_b}"
+            for d in crosscheck.divergences
+        )
+        raise HTTPException(
+            status_code=422,
+            detail=f"Exportação como 'pronto para protocolo' bloqueada por divergência cruzada: {summary}",
+        )
+
+    manifest = build_dossier_manifest(
+        project,
+        profile,
+        dossier,
+        eng,
+        crosscheck,
+        files_bytes=files,
+        export_mode=export_mode,
+        approved_by=approved_by,
+        declaration=declaration,
+    )
+    files["00_Manifesto_Dossie.json"] = json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8")
+
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
         for fname, content in files.items():
