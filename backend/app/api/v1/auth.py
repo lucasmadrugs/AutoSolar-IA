@@ -498,8 +498,19 @@ def change_password(
 ) -> AuthSessionResponse:
     """Altera a senha do usuário autenticado, revoga TODAS as sessões anteriores e inicia uma sessão nova."""
     import time
-    from app.schemas.security import ChangePasswordRequest as _ChangePwdReq  # noqa: F401
     from app.services.session_service import create_session_and_issue_cookies, revoke_all_user_sessions
+
+    # Os contadores são exclusivos do serviço e sobrevivem à rejeição da senha.
+    with Session(db.get_bind()) as limiter, limiter.begin():
+        decisions = [
+            consume_fixed_window(limiter, scope=f"change_password:{key}", limit=limit,
+                                 window_seconds=settings.auth_rate_limit_window_seconds)
+            for key, limit in ((f"user:{ctx.usuario_id}", 5), (f"ip:{ctx.client_ip}", 30))
+        ]
+    for decision in decisions:
+        if not decision.allowed:
+            raise HTTPException(status_code=429, detail="Aguarde antes de tentar novamente.",
+                                headers={"Retry-After": str(decision.retry_after)})
 
     usuario = db.execute(select(Usuario).where(Usuario.id == ctx.usuario_id)).scalar_one_or_none()
     if usuario is None or not verify_password_constant_time(payload.current_password, usuario.password_hash):

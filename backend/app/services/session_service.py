@@ -67,7 +67,7 @@ def create_session_and_issue_cookies(
         user_agent_summary=_summarize_user_agent(request),
         created_at=now,
         last_used_at=now,
-        expires_at=now + refresh_delta,
+        expires_at=now + min(refresh_delta, timedelta(days=settings.session_max_days)),
     )
     db.add(session)
     db.flush()
@@ -195,15 +195,23 @@ def rotate_refresh_session(
     # Limpa registros expirados de tokens usados para evitar crescimento infinito
     db.execute(delete(UsedRefreshToken).where(UsedRefreshToken.expires_at <= now))
 
-    already_used = db.execute(
-        select(UsedRefreshToken).where(UsedRefreshToken.jti_hash == jti_digest)
-    ).scalar_one_or_none()
-    session = db.execute(select(UserSession).where(UserSession.id == sid)).scalar_one_or_none()
-
-    # Detecção de reuso de refresh token: revoga imediatamente toda a família de sessão!
-    if already_used is not None or (
+    session = db.scalar(select(UserSession).where(UserSession.id == sid)
+                        .with_for_update().execution_options(populate_existing=True))
+    now = _utcnow()
+    already_used = db.get(UsedRefreshToken, jti_digest)
+    # Derivação autenticada permite reemitir só o sucessor imediato, sem guardar JWT em claro.
+    new_refresh_jti = hash_security_identifier("refresh-successor", f"{sid}:{jti}")
+    same_rotation = (
+        already_used is not None and session is not None
+        and already_used.session_id == sid and already_used.family_id == fid
+        and session.current_refresh_jti_hash == hash_jti(new_refresh_jti)
+        and session.ip_hash == hash_security_identifier("ip", client_ip)
+        and session.user_agent_summary == _summarize_user_agent(request)
+        and timedelta(0) <= now - _as_aware_utc(already_used.used_at) <= timedelta(seconds=5)
+    )
+    if not same_rotation and (already_used is not None or (
         session is not None and session.current_refresh_jti_hash != jti_digest
-    ):
+    )):
         target_family = (
             already_used.family_id
             if already_used is not None
@@ -231,6 +239,7 @@ def rotate_refresh_session(
         or session.usuario_id != sub
         or session.family_id != fid
         or session.revoked_at is not None
+        or _as_aware_utc(session.created_at) + timedelta(days=settings.session_max_days) <= now
         or (session_expires is not None and session_expires <= now)
     ):
         clear_auth_cookies(response)
@@ -258,21 +267,22 @@ def rotate_refresh_session(
 
     # Consome o refresh token atual e emite novo JTI na mesma família
     refresh_delta = timedelta(days=settings.jwt_refresh_token_days)
-    db.add(
-        UsedRefreshToken(
-            jti_hash=jti_digest,
-            session_id=session.id,
-            family_id=session.family_id,
-            used_at=now,
-            expires_at=session_expires or (now + refresh_delta),
+    if not same_rotation:
+        db.add(
+            UsedRefreshToken(
+                jti_hash=jti_digest,
+                session_id=session.id,
+                family_id=session.family_id,
+                used_at=now,
+                expires_at=session_expires or (now + refresh_delta),
+            )
         )
-    )
-    new_refresh_jti = secrets.token_urlsafe(24)
-    session.current_refresh_jti_hash = hash_jti(new_refresh_jti)
-    session.last_used_at = now
-    session.expires_at = now + refresh_delta
-    session.ip_hash = hash_security_identifier("ip", client_ip)
-    session.user_agent_summary = _summarize_user_agent(request)
+        session.current_refresh_jti_hash = hash_jti(new_refresh_jti)
+        session.last_used_at = now
+        absolute = _as_aware_utc(session.created_at) + timedelta(days=settings.session_max_days)
+        session.expires_at = min(now + refresh_delta, absolute)
+        session.ip_hash = hash_security_identifier("ip", client_ip)
+        session.user_agent_summary = _summarize_user_agent(request)
     db.commit()
 
     issue_auth_cookies(

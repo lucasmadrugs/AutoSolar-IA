@@ -280,3 +280,29 @@ def test_p12_production_settings_enforce_secure_cookie_and_exact_cors_origins():
     assert prod.cookie_secure is True
     assert prod.cookie_samesite == "lax"
     assert prod.cors_origins_list == ["https://app.autosolar.com.br"]
+
+
+def test_two_tabs_share_one_rotation(env):
+    from concurrent.futures import ThreadPoolExecutor
+
+    clients = [TestClient(app, client=("198.51.100.72", 53100 + i)) for i in range(2)]
+    assert clients[0].post("/api/v1/auth/register", headers={"X-Declaracao": "privacidade-v1"},
+                           json=_register_and_login_payload("tabs@solar.test")).status_code == 201
+    clients[1].cookies.update(clients[0].cookies)
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(lambda c: c.post("/api/v1/auth/refresh"), clients))
+    assert [r.status_code for r in results] == [200, 200]
+    from app.core.auth import decode_token_payload
+    assert len({decode_token_payload(c.cookies.get(REFRESH_COOKIE_NAME), expected_type="refresh")["jti"] for c in clients}) == 1
+    assert clients[0].get("/api/v1/auth/me").status_code == 200
+
+
+def test_session_absolute_deadline(env):
+    from datetime import datetime, timedelta, timezone
+
+    client = TestClient(app)
+    assert client.post("/api/v1/auth/register", headers={"X-Declaracao": "privacidade-v1"},
+                       json=_register_and_login_payload("deadline@solar.test")).status_code == 201
+    with env.begin() as db:
+        db.scalar(select(UserSession)).created_at = datetime.now(timezone.utc) - timedelta(days=31)
+    assert client.post("/api/v1/auth/refresh").status_code == 401

@@ -301,3 +301,37 @@ def test_p02_register_and_recovery_do_not_confirm_email_existence_and_password_p
             json={"token": token, "password": "nova frase solar segura"},
         )
         assert ok_reset.status_code == 200
+
+
+def test_account_pressure_does_not_lock_another_ip(tmp_path, monkeypatch):
+    from app.services.rate_limit_service import record_login_failure
+
+    sessions, override = _make_db(tmp_path, "account.db")
+    monkeypatch.setitem(app.dependency_overrides, get_db, override)
+    client = TestClient(app, client=("198.51.100.10", 50100))
+    data = _register_payload("login@solar.test")
+    assert client.post("/api/v1/auth/register", headers={"X-Declaracao": "privacidade-v1"}, json=data).status_code == 201
+    with sessions.begin() as db:
+        for _ in range(8):
+            record_login_failure(db, client_ip="198.51.100.11", normalized_email=data["email"])
+    assert client.post("/api/v1/auth/login", json={k: data[k] for k in ("email", "password")}).status_code == 200
+
+
+def test_incomplete_captcha_config_rejected():
+    from app.core.config import Settings
+
+    with pytest.raises(ValueError, match="CAPTCHA"):
+        Settings(app_env="production", auth_captcha_provider="turnstile", auth_captcha_secret="",
+                 jwt_secret_key=settings.jwt_secret_key, cookie_secure=True)
+
+
+def test_change_password_limit(tmp_path, monkeypatch):
+    _, override = _make_db(tmp_path, "password.db")
+    monkeypatch.setitem(app.dependency_overrides, get_db, override)
+    client = TestClient(app)
+    assert client.post("/api/v1/auth/register", headers={"X-Declaracao": "privacidade-v1"},
+                       json=_register_payload("change@solar.test")).status_code == 201
+    payload = {"current_password": "IncorrectCurrent", "new_password": "NovaSenhaDeTesteLonga"}
+    for _ in range(5):
+        assert client.post("/api/v1/auth/change-password", json=payload).status_code == 401
+    assert client.post("/api/v1/auth/change-password", json=payload).status_code == 429

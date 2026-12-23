@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     public_web_url: str = ""
     jwt_access_token_minutes: int = 30
     jwt_refresh_token_days: int = 14
+    session_max_days: int = Field(default=30, ge=1)
     cookie_secure: bool = False
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
     # Descontinuado na P1.2 (fallback JWT Supabase removido por segurança; mantido apenas para evitar vazamento se definido no ambiente)
@@ -141,6 +142,8 @@ class Settings(BaseSettings):
         from urllib.parse import urlsplit
 
         if self.app_env == "production":
+            if (self.auth_captcha_provider != "none") != bool(self.auth_captcha_secret.strip()):
+                raise ValueError("AUTH_CAPTCHA_PROVIDER e AUTH_CAPTCHA_SECRET devem ser configurados juntos.")
             explicit_cookie_secure = (
                 "cookie_secure" in self.model_fields_set or bool(os.environ.get("COOKIE_SECURE"))
             )

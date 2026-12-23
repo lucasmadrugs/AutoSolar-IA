@@ -153,8 +153,10 @@ def verify_captcha_token(token: str | None, client_ip: str) -> bool:
     """Valida token anti-bot opcional (Cloudflare Turnstile ou hCaptcha) quando configurado."""
     provider = settings.auth_captcha_provider
     secret = (settings.auth_captcha_secret or "").strip()
-    if provider == "none" or not secret:
-        return True
+    if provider == "none":
+        return not secret
+    if not secret:
+        return False
     if not token or not token.strip():
         return False
 
@@ -202,9 +204,10 @@ def check_login_guard(
             challenge_required=True,
         )
 
-    acct_hits, acct_lock = _read_failure_state(db, f"login_fail_acct:{normalized_email}", now)
+    acct_hits, _ = _read_failure_state(db, f"login_fail_acct:{normalized_email}", now)
     pair_hits, pair_lock = _read_failure_state(db, f"login_fail_pair:{client_ip}:{normalized_email}", now)
-    max_lock = max(acct_lock, pair_lock)
+    # A pressão global aumenta o atraso de pares com falhas, nunca bloqueia um IP novo.
+    max_lock = pair_lock
     max_hits = max(acct_hits, pair_hits)
 
     if max_lock > 0:
@@ -215,22 +218,10 @@ def check_login_guard(
             challenge_required=max_hits >= settings.auth_login_challenge_threshold,
         )
 
-    if max_hits >= settings.auth_login_account_max_failures:
-        if settings.auth_captcha_provider != "none" and settings.auth_captcha_secret:
-            if not verify_captcha_token(captcha_token, client_ip):
-                return RateLimitDecision(
-                    allowed=False,
-                    hits=max_hits,
-                    retry_after=30,
-                    challenge_required=True,
-                )
-        else:
-            return RateLimitDecision(
-                allowed=False,
-                hits=max_hits,
-                retry_after=30,
-                challenge_required=True,
-            )
+    if (max_hits >= settings.auth_login_account_max_failures
+            and settings.auth_captcha_provider != "none"
+            and not verify_captcha_token(captcha_token, client_ip)):
+        return RateLimitDecision(allowed=False, hits=max_hits, retry_after=30, challenge_required=True)
 
     return RateLimitDecision(allowed=True, hits=max_hits)
 
@@ -283,7 +274,8 @@ def record_login_failure(
             {"bucket": bucket, "expires": now + window, "now": now},
         ).first()
         hits = int(row[0]) if row else 1
-        lock_seconds = _backoff_for_hits(hits, steps=steps)
+        # Herda o backoff da conta somente no par que acabou de errar.
+        lock_seconds = max(applied_lock, _backoff_for_hits(hits, steps=steps))
         if lock_seconds > 0:
             db.execute(
                 text(
