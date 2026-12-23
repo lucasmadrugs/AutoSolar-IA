@@ -14,6 +14,7 @@ import httpx
 import jwt
 from fastapi import HTTPException, UploadFile
 from PIL import Image
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.file_security import (
@@ -198,8 +199,60 @@ def ensure_supabase_storage_bucket(
     )
 
 
+def _object_sizes(prefix: str):
+    """Inventário físico inclui rascunhos, órfãos e o custo da criptografia."""
+    if settings.storage_backend == "local_private":
+        for path in _resolve_local_private_path(prefix).rglob("*"):
+            if path.is_file():
+                yield path.stat().st_size
+        return
+    if settings.storage_backend == "s3":
+        pages = _get_s3_client().get_paginator("list_objects_v2")
+        for page in pages.paginate(Bucket=settings.s3_bucket_name, Prefix=prefix + "/"):
+            for entry in page.get("Contents", []):
+                yield int(entry["Size"])
+        return
+    url = f"{settings.supabase_base_url}/storage/v1/object/list/{settings.supabase_storage_bucket}"
+    folders = [prefix]
+    while folders:
+        folder = folders.pop()
+        offset = 0
+        while True:
+            response = _supabase_request("POST", url, json={
+                "prefix": folder + "/", "limit": 100, "offset": offset,
+                "sortBy": {"column": "name", "order": "asc"},
+            }, timeout=10)
+            response.raise_for_status()
+            entries = response.json()
+            if not isinstance(entries, list):
+                raise ValueError("Inventário inválido")
+            for entry in entries:
+                if entry.get("id") is None and entry.get("metadata") is None:
+                    name = entry["name"]
+                    if not name or name in (".", "..") or "/" in name:
+                        raise ValueError("Pasta inválida")
+                    folders.append(f"{folder}/{name}")
+                else:
+                    yield int(entry["metadata"]["size"])
+            if len(entries) < 100:
+                break
+            offset += len(entries)
+
+
+def tenant_storage_totals(tenant: str) -> tuple[int, int]:
+    count = size = 0
+    try:
+        for length in _object_sizes(f"tenants/{tenant}"):
+            count += 1
+            size += length
+    except Exception as exc:
+        raise HTTPException(503, "Não foi possível confirmar a cota de armazenamento.") from exc
+    return count, size
+
+
 def put_private_bytes(
     *,
+    db: Session | None = None,
     storage_key: str,
     raw_bytes: bytes,
     content_type: str = "application/octet-stream",
@@ -207,8 +260,17 @@ def put_private_bytes(
     """Armazena bytes em bucket 100% privado (local_private gratuito, S3/Cloudflare R2 ou Supabase Storage)."""
     backend = settings.storage_backend
     if storage_key.startswith("tenants/"):
+        from app.models.integrador import Integrador
+        from app.services.quota_service import enforce_storage_quota
+
+        tenant = storage_key.split("/")[1]
+        validate_tenant_storage_key(storage_key, tenant)
+        if db is None or not (company := db.get(Integrador, tenant)):
+            raise HTTPException(403, "Tenant necessário para reservar armazenamento.")
         raw_bytes = FILE_PREFIX + get_fernet().encrypt(raw_bytes)
         content_type = "application/octet-stream"
+        enforce_storage_quota(db, integrador_id=tenant, plano=company.plano,
+                              incoming_bytes=len(raw_bytes))
 
     if backend == "s3" and settings.s3_bucket_name and settings.s3_access_key_id:
         client = _get_s3_client()
@@ -395,6 +457,7 @@ def delete_private_file(storage_key_or_ref: str | None, *, missing_ok: bool = Fa
 
 def promote_draft_storage_key(
     *,
+    db: Session,
     current_key: str,
     integrador_id: str,
     projeto_id: str,
@@ -418,10 +481,28 @@ def promote_draft_storage_key(
     # Garante estritamente que o rascunho pertence ao mesmo integrador (sem `..` nem prefixo alheio)
     safe_current = validate_tenant_storage_key(current_key, integrador_id)
 
-    raw = read_private_file_bytes(safe_current)
-    if raw is not None:
-        put_private_bytes(storage_key=target_key, raw_bytes=raw, content_type=content_type)
-        delete_private_file(safe_current)
+    # Uma promoção não cria um segundo arquivo faturável. Serialize com uploads.
+    from app.services.quota_service import lock_budget
+    lock_budget(db, integrador_id, "storage")
+    if settings.storage_backend == "local_private":
+        source = _resolve_local_private_path(safe_current)
+        if source.is_file():
+            target = _resolve_local_private_path(target_key)
+            target.parent.mkdir(exist_ok=True, parents=True)
+            source.replace(target)
+    elif settings.storage_backend == "supabase":
+        result = _supabase_request("POST", f"{settings.supabase_base_url}/storage/v1/object/move",
+                                   json={"bucketId": settings.supabase_storage_bucket,
+                                         "sourceKey": safe_current, "destinationKey": target_key})
+        if not result.is_success:
+            raise HTTPException(502, "Não foi possível promover o rascunho.")
+    else:
+        bucket = settings.s3_bucket_name
+        _get_s3_client().copy_object(Bucket=bucket, CopySource={"Bucket": bucket, "Key": safe_current},
+                                     Key=target_key)
+        if not delete_private_file(safe_current):
+            delete_private_file(target_key)
+            raise HTTPException(502, "Falha ao mover o rascunho.")
     return target_key
 
 
@@ -508,6 +589,7 @@ async def save_uploaded_file(
     upload: UploadFile,
     category: str,
     *,
+    db: Session,
     integrador_id: str,
     projeto_id: str | None = None,
 ) -> dict[str, Any]:
@@ -575,6 +657,7 @@ async def save_uploaded_file(
     # Nunca confiar no MIME declarado pelo cliente; gravar sempre o MIME derivado da validação.
     content_type = verified_mime
     provider = put_private_bytes(
+        db=db,
         storage_key=storage_key,
         raw_bytes=raw_bytes,
         content_type=content_type,
@@ -712,6 +795,7 @@ def build_norma_storage_key(
 async def save_norma_uploaded_file(
     upload: UploadFile,
     *,
+    db: Session,
     scope: str,
     tenant_id: str | None,
     concessionaria_slug: str,
@@ -747,6 +831,7 @@ async def save_norma_uploaded_file(
     )
 
     provider = put_private_bytes(
+        db=db,
         storage_key=storage_key,
         raw_bytes=raw_bytes,
         content_type=resolved_mime,

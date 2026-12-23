@@ -14,9 +14,7 @@ from sqlalchemy import func, select, update, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models.attachment import ProjectAttachment
 from app.models.integrador import OperationLock, TenantUsageEvent
-from app.models.normas import NormaConcessionariaDocumento
 from app.models.project import Project
 
 logger = logging.getLogger("autosolar.quotas")
@@ -115,18 +113,27 @@ def record_usage_event(
     duration_ms: int = 0,
     event_status: str = "ok",
     commit: bool = True,
+    attempt_id: str | None = None,
 ) -> TenantUsageEvent:
     """Registra consumo operacional por tenant para controle de custo e abuso (zero conteúdo pessoal)."""
-    event = TenantUsageEvent(
-        integrador_id=integrador_id,
-        usuario_id=usuario_id,
-        operation=operation[:48],
-        units=max(1, int(units)),
-        bytes_processed=max(0, int(bytes_processed)),
-        duration_ms=max(0, int(duration_ms)),
-        status=event_status[:24],
-    )
-    db.add(event)
+    if attempt_id:
+        event = db.get(TenantUsageEvent, attempt_id)
+        if not event or (event.integrador_id, event.operation, event.status) != (integrador_id, operation, "attempt"):
+            raise ValueError("Reserva de operação inválida")
+        event.status = event_status
+        event.bytes_processed = max(0, bytes_processed)
+        event.duration_ms = max(0, duration_ms)
+    else:
+        event = TenantUsageEvent(
+            integrador_id=integrador_id,
+            usuario_id=usuario_id,
+            operation=operation[:48],
+            units=max(1, int(units)),
+            bytes_processed=max(0, int(bytes_processed)),
+            duration_ms=max(0, int(duration_ms)),
+            status=event_status[:24],
+        )
+        db.add(event)
     if commit:
         db.commit()
     logger.info(
@@ -140,37 +147,40 @@ def record_usage_event(
     return event
 
 
+def lock_budget(db: Session, tenant: str, kind: str) -> None:
+    """Mantém a reserva até o commit/rollback do chamador."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+                   {"key": f"quota:{tenant}:{kind}"})
+    else:
+        # SQLite serializa escritores, inclusive para um UPDATE sem linhas.
+        db.execute(text("UPDATE tenant_usage_events SET units=units WHERE false"))
+
+
+def sample_denial(db: Session, tenant: str, user: str | None, operation: str) -> None:
+    recent = db.scalar(select(TenantUsageEvent.id).where(
+        TenantUsageEvent.integrador_id == tenant, TenantUsageEvent.status == "quota_exceeded",
+        TenantUsageEvent.operation == operation,
+        TenantUsageEvent.created_at >= datetime.now(timezone.utc) - timedelta(minutes=5)
+    ).limit(1))
+    if not recent:
+        record_usage_event(db, integrador_id=tenant, usuario_id=user, operation=operation,
+                           event_status="quota_exceeded", commit=False)
+
+
 def _tenant_storage_totals(db: Session, integrador_id: str) -> tuple[int, int]:
-    att_count, att_bytes = db.execute(
-        select(
-            func.count(ProjectAttachment.id),
-            func.coalesce(func.sum(ProjectAttachment.file_size), 0),
-        ).where(ProjectAttachment.integrador_id == integrador_id)
-    ).one()
-    norma_count, norma_bytes = db.execute(
-        select(
-            func.count(NormaConcessionariaDocumento.id),
-            func.coalesce(func.sum(NormaConcessionariaDocumento.file_size), 0),
-        ).where(NormaConcessionariaDocumento.tenant_id == integrador_id)
-    ).one()
-    return int(att_count or 0) + int(norma_count or 0), int(att_bytes or 0) + int(norma_bytes or 0)
+    from app.services.storage_service import tenant_storage_totals
+    return tenant_storage_totals(integrador_id)
 
 
 def enforce_project_quota(db: Session, *, integrador_id: str, usuario_id: str, plano: str) -> None:
     """Impede criação acima da cota do plano sem apagar nem bloquear leitura dos projetos existentes."""
     quota = get_plan_quota(plano)
+    lock_budget(db, integrador_id, "projects")
     current_projects = int(
         db.scalar(select(func.count(Project.id)).where(Project.integrador_id == integrador_id)) or 0
     )
     if current_projects >= quota.max_projects:
-        record_usage_event(
-            db,
-            integrador_id=integrador_id,
-            usuario_id=usuario_id,
-            operation="project_create",
-            event_status="quota_exceeded",
-            commit=True,
-        )
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail=(
@@ -184,23 +194,14 @@ def enforce_storage_quota(
     db: Session,
     *,
     integrador_id: str,
-    usuario_id: str,
     plano: str,
-    incoming_bytes: int = 0,
+    incoming_bytes: int,
 ) -> None:
     """Impede novos uploads acima da cota de arquivos ou armazenamento sem afetar arquivos existentes."""
     quota = get_plan_quota(plano)
+    lock_budget(db, integrador_id, "storage")
     total_files, total_bytes = _tenant_storage_totals(db, integrador_id)
     if total_files + 1 > quota.max_files:
-        record_usage_event(
-            db,
-            integrador_id=integrador_id,
-            usuario_id=usuario_id,
-            operation="upload",
-            bytes_processed=incoming_bytes,
-            event_status="quota_exceeded",
-            commit=True,
-        )
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail=(
@@ -210,15 +211,6 @@ def enforce_storage_quota(
         )
     if total_bytes + max(0, incoming_bytes) > quota.max_storage_bytes:
         limit_mb = round(quota.max_storage_bytes / (1024 * 1024), 1)
-        record_usage_event(
-            db,
-            integrador_id=integrador_id,
-            usuario_id=usuario_id,
-            operation="upload",
-            bytes_processed=incoming_bytes,
-            event_status="quota_exceeded",
-            commit=True,
-        )
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail=(
@@ -228,7 +220,7 @@ def enforce_storage_quota(
         )
 
 
-def enforce_operation_quota(
+def _check_operation_quota(
     db: Session,
     *,
     integrador_id: str,
@@ -249,21 +241,13 @@ def enforce_operation_quota(
                 select(func.coalesce(func.sum(TenantUsageEvent.units), 0)).where(
                     TenantUsageEvent.integrador_id == integrador_id,
                     TenantUsageEvent.operation == operation,
-                    TenantUsageEvent.status == "ok",
+                    TenantUsageEvent.status.in_(("ok", "attempt")),
                     TenantUsageEvent.created_at >= day_since,
                 )
             )
             or 0
         )
         if used_day >= daily_limit:
-            record_usage_event(
-                db,
-                integrador_id=integrador_id,
-                usuario_id=usuario_id,
-                operation=operation,
-                event_status="quota_exceeded",
-                commit=True,
-            )
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail=(
@@ -282,21 +266,13 @@ def enforce_operation_quota(
                 TenantUsageEvent.integrador_id == integrador_id,
                 TenantUsageEvent.usuario_id == usuario_id,
                 TenantUsageEvent.operation == operation,
-                TenantUsageEvent.status == "ok",
+                TenantUsageEvent.status.in_(("ok", "attempt")),
                 TenantUsageEvent.created_at >= hour_since,
             )
         )
         or 0
     )
     if used_user_hour >= quota.user_hourly_limit:
-        record_usage_event(
-            db,
-            integrador_id=integrador_id,
-            usuario_id=usuario_id,
-            operation=operation,
-            event_status="quota_exceeded",
-            commit=True,
-        )
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail=(
@@ -305,6 +281,31 @@ def enforce_operation_quota(
             ),
             headers={"Retry-After": "600"},
         )
+
+
+def enforce_operation_quota(db: Session, *, integrador_id: str, usuario_id: str | None,
+                            plano: str, operation: str) -> str:
+    """Cobra a tentativa antes do trabalho. Falha ou crash não devolve CPU já consumida."""
+    from app.core.database import apply_postgres_rls_context
+    denied = None
+    with Session(db.get_bind()) as ledger, ledger.begin():
+        if scope := db.info.get("autosolar_scope"):
+            apply_postgres_rls_context(ledger, *scope)
+        lock_budget(ledger, integrador_id, operation)
+        try:
+            _check_operation_quota(ledger, integrador_id=integrador_id, usuario_id=usuario_id,
+                                   plano=plano, operation=operation)
+        except HTTPException as exc:
+            denied = exc
+            sample_denial(ledger, integrador_id, usuario_id, operation)
+        else:
+            attempt = record_usage_event(ledger, integrador_id=integrador_id, usuario_id=usuario_id,
+                                         operation=operation, event_status="attempt", commit=False)
+            ledger.flush()
+            attempt_id = attempt.id
+    if denied:
+        raise denied
+    return attempt_id
 
 
 def get_tenant_quota_status(db: Session, *, integrador_id: str, plano: str) -> dict[str, Any]:
@@ -319,7 +320,7 @@ def get_tenant_quota_status(db: Session, *, integrador_id: str, plano: str) -> d
         select(TenantUsageEvent.operation, func.coalesce(func.sum(TenantUsageEvent.units), 0))
         .where(
             TenantUsageEvent.integrador_id == integrador_id,
-            TenantUsageEvent.status == "ok",
+            TenantUsageEvent.status.in_(("ok", "attempt")),
             TenantUsageEvent.created_at >= day_since,
         )
         .group_by(TenantUsageEvent.operation)

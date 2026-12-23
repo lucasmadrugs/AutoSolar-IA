@@ -48,15 +48,16 @@ def preview_unifilar_cad(
     from app.services.quota_service import enforce_operation_quota, record_usage_event
 
     project = get_owned_project_or_403(db, project_id, ctx)
-    enforce_operation_quota(
+    attempt_id = enforce_operation_quota(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=getattr(ctx, "plano", "free_dev"), operation="cad"
     )
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     started = time.monotonic()
-    with guarded_operation("cad"):
+    with guarded_operation("cad", tenant=ctx.integrador_id):
         _, preview = generate_unifilar_bundle(project=project, profile=profile, req=payload or UnifilarRequest())
     record_usage_event(
         db,
+        attempt_id=attempt_id,
         integrador_id=ctx.integrador_id,
         usuario_id=ctx.usuario_id,
         operation="cad",
@@ -79,12 +80,12 @@ def download_unifilar_dxf(
     from app.services.quota_service import enforce_operation_quota, record_usage_event
 
     project = get_owned_project_or_403(db, project_id, ctx)
-    enforce_operation_quota(
+    attempt_id = enforce_operation_quota(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=getattr(ctx, "plano", "free_dev"), operation="cad"
     )
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     started = time.monotonic()
-    with guarded_operation("cad"):
+    with guarded_operation("cad", tenant=ctx.integrador_id):
         dxf_bytes, preview = generate_unifilar_bundle(project=project, profile=profile, req=payload or UnifilarRequest())
 
     require_export(preview)
@@ -93,6 +94,7 @@ def download_unifilar_dxf(
     record_artifact_generation(project, profile, "diagramas")
     record_usage_event(
         db,
+        attempt_id=attempt_id,
         integrador_id=ctx.integrador_id,
         usuario_id=ctx.usuario_id,
         operation="cad",
@@ -137,12 +139,12 @@ def download_unifilar_svg(
     from app.services.quota_service import enforce_operation_quota, record_usage_event
 
     project = get_owned_project_or_403(db, project_id, ctx)
-    enforce_operation_quota(
+    attempt_id = enforce_operation_quota(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=getattr(ctx, "plano", "free_dev"), operation="cad"
     )
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     started = time.monotonic()
-    with guarded_operation("cad"):
+    with guarded_operation("cad", tenant=ctx.integrador_id):
         _, preview = generate_unifilar_bundle(project=project, profile=profile, req=payload or UnifilarRequest())
     require_export(preview)
     from app.services.guided_flow_service import record_artifact_generation
@@ -151,6 +153,7 @@ def download_unifilar_svg(
     svg_bytes = preview.svg_preview.encode("utf-8")
     record_usage_event(
         db,
+        attempt_id=attempt_id,
         integrador_id=ctx.integrador_id,
         usuario_id=ctx.usuario_id,
         operation="cad",

@@ -136,6 +136,7 @@ async def upload_guided_flow_document(
     project = get_owned_project_or_403(db, project_id, ctx)
     saved = await save_uploaded_file(
         file,
+        db=db,
         category=doc_kind,
         integrador_id=ctx.integrador_id,
         projeto_id=project.id,

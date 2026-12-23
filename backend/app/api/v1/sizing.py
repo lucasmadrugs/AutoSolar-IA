@@ -46,7 +46,7 @@ def solar_history(
 
     if bool(payload.cep) == bool(payload.project_id):
         raise HTTPException(422, "Informe um CEP ou um projeto.")
-    enforce_operation_quota(
+    attempt_id = enforce_operation_quota(
         db,
         integrador_id=ctx.integrador_id,
         usuario_id=ctx.usuario_id,
@@ -58,10 +58,11 @@ def solar_history(
         base = irradiation.reference(payload.cep, "UNIVERSAL_ABNT")
         if base["origin"] != "cep":
             raise HTTPException(404, "CEP ausente da base local.")
-        with guarded_operation("external_nasa"):
+        with guarded_operation("external_nasa", tenant=ctx.integrador_id):
             res = irradiation.history(base, {}, base)
         record_usage_event(
             db,
+            attempt_id=attempt_id,
             integrador_id=ctx.integrador_id,
             usuario_id=ctx.usuario_id,
             operation="external_nasa",
@@ -72,7 +73,7 @@ def solar_history(
     if project.anonimizado_lgpd:
         raise HTTPException(422, "Projeto anonimizado.")
     values = (project.sizing_details or {}).get("bom", {}).get("values", {})
-    with guarded_operation("external_nasa"):
+    with guarded_operation("external_nasa", tenant=ctx.integrador_id):
         res = irradiation.history(
             irradiation.project_reference(project),
             values,
@@ -80,6 +81,7 @@ def solar_history(
         )
     record_usage_event(
         db,
+        attempt_id=attempt_id,
         integrador_id=ctx.integrador_id,
         usuario_id=ctx.usuario_id,
         operation="external_nasa",

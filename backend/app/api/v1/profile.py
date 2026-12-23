@@ -164,6 +164,7 @@ async def upload_profile_asset(
     """Faz upload privado do logotipo ou assinatura PNG transparente sob tenants/{integrador_id}/perfil/."""
     saved = await save_uploaded_file(
         file,
+        db=db,
         category=asset_type,
         integrador_id=ctx.integrador_id,
     )

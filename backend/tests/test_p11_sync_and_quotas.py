@@ -223,3 +223,51 @@ def test_sync_owner_renewal_and_failure_cooldown(env, monkeypatch):
         with pytest.raises(HTTPException) as exc:
             quotas.acquire_global_sync_lock(db, actor_id="actor")
         assert exc.value.status_code == 429
+
+
+@pytest.mark.parametrize("kind", ["project", "storage", "cad"])
+def test_concurrent_budget(env, monkeypatch, kind):
+    from app.services.quota_service import enforce_operation_quota
+    from app.services.storage_service import put_private_bytes
+    sessions, client = env
+    user = _register(client, f"{kind}@solar.test")
+    monkeypatch.setattr(settings, "quota_free_max_projects", 1)
+    monkeypatch.setattr(settings, "quota_free_max_storage_bytes", 1024)
+    monkeypatch.setattr(settings, "quota_free_cad_daily", 1)
+    tenant = user["integrador_id"]
+    barrier = threading.Barrier(4)
+
+    def attempt(index):
+        with sessions() as db:
+            barrier.wait(timeout=5)
+            try:
+                if kind == "project":
+                    tab = TestClient(app)
+                    tab.cookies.update(client.cookies)
+                    return _create_project(tab).status_code
+                if kind == "storage":
+                    put_private_bytes(db=db, storage_key=f"tenants/{tenant}/perfil/logo/{index}", raw_bytes=b"A"*510)
+                    db.commit()
+                else:
+                    enforce_operation_quota(db, integrador_id=tenant, usuario_id=user["usuario_id"],
+                                            operation="cad", plano="free_dev")
+                    db.rollback()  # falha posterior ao início da operação
+                return 201
+            except HTTPException as exc:
+                return exc.status_code
+
+    with ThreadPoolExecutor(4) as pool:
+        assert sorted(pool.map(attempt, range(4))) == [201, 429, 429, 429]
+
+
+def test_resource_limit_change_and_same_tenant(monkeypatch):
+    monkeypatch.setattr(settings, "guard_max_concurrency_pdf", 2)
+    with guarded_operation("pdf", tenant="first"):
+        with pytest.raises(HTTPException):
+            with guarded_operation("pdf", tenant="first", timeout=0):
+                pass
+        with guarded_operation("pdf", tenant="second"):
+            monkeypatch.setattr(settings, "guard_max_concurrency_pdf", 1)
+            with pytest.raises(HTTPException):
+                with guarded_operation("pdf", tenant="third", timeout=0):
+                    pass

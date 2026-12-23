@@ -121,7 +121,7 @@ def render(data, pages=PRINTED, cells=None):
         from app.core.resource_guards import guarded_operation
 
         try:
-            with guarded_operation("libreoffice"):
+            with guarded_operation("libreoffice", nested=True):
                 subprocess.run(
                     cmd,
                     check=True,

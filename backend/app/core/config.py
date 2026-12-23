@@ -99,7 +99,7 @@ class Settings(BaseSettings):
     guard_max_concurrency_zip: int = 2
     guard_max_concurrency_cad: int = 4
     guard_max_concurrency_external: int = 4
-    guard_acquire_timeout_seconds: float = 10.0
+    guard_acquire_timeout_seconds: float = 1.0
     guard_libreoffice_timeout_seconds: int = 60
     global_sync_cooldown_seconds: int = 300
     global_sync_lock_ttl_seconds: int = 300

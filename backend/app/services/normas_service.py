@@ -712,6 +712,7 @@ async def create_norma_documento(
     if arquivo is not None and (arquivo.filename or "").strip():
         upload_meta = await save_norma_uploaded_file(
             arquivo,
+            db=db,
             scope=clean_scope,
             tenant_id=tenant_id,
             concessionaria_slug=conc_slug,
@@ -866,6 +867,7 @@ async def update_norma_documento(
         scope = "global" if doc.tenant_id is None else "privado"
         upload_meta = await save_norma_uploaded_file(
             arquivo,
+            db=db,
             scope=scope,
             tenant_id=doc.tenant_id,
             concessionaria_slug=doc.concessionaria_id or "nacional",

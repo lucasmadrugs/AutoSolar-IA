@@ -214,11 +214,13 @@ async def create_equipment_document(
     """Cadastra equipamento customizado exclusivo do integrador autenticado com upload privado."""
     ds_name, ds_url = await save_equipment_pdf(
         datasheet_file,
+        db=db,
         prefix="datasheet",
         integrador_id=ctx.integrador_id,
     )
     inm_name, inm_url = await save_equipment_pdf(
         inmetro_file,
+        db=db,
         prefix="inmetro",
         integrador_id=ctx.integrador_id,
     )
@@ -398,12 +400,12 @@ async def upload_homologation_photo(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> dict[str, str]:
     """Faz upload privado da foto do Padrão de Entrada ou Disjuntor Geral sob tenants/{tid}/projetos/{pid}/."""
-    from app.services.quota_service import enforce_storage_quota, record_usage_event
+    from app.services.quota_service import record_usage_event
 
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
-    enforce_storage_quota(db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano)
     saved = await save_uploaded_file(
         file,
+        db=db,
         category=photo_type,
         integrador_id=ctx.integrador_id,
         projeto_id=project.id,
@@ -458,14 +460,17 @@ def download_individual_homologation_pdf(
     from app.services.quota_service import enforce_operation_quota, record_usage_event
 
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
-    op_kind = "cad" if doc_key.endswith("_dxf") else ("libreoffice" if doc_key == "official_print" else "pdf")
-    enforce_operation_quota(
+    is_print = doc_key == "official_print" or (
+        doc_key in ("access_form", "memorial") and module_for(project.utility_company) is not None
+    )
+    op_kind = "cad" if doc_key.startswith(("cad_", "site_", "tri_")) else ("libreoffice" if is_print else "pdf")
+    attempt_id = enforce_operation_quota(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation=op_kind
     )
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     started = time.monotonic()
     try:
-        with guarded_operation("cad" if op_kind == "cad" else "pdf"):
+        with guarded_operation(op_kind, tenant=ctx.integrador_id):
             dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
             require_export(dossier)
             safe_code = project.code.replace("/", "-")
@@ -533,6 +538,7 @@ def download_individual_homologation_pdf(
 
     record_usage_event(
         db,
+        attempt_id=attempt_id,
         integrador_id=ctx.integrador_id,
         usuario_id=ctx.usuario_id,
         operation=op_kind,
@@ -577,7 +583,7 @@ def download_homologation_zip(
     from app.services.quota_service import enforce_operation_quota, record_usage_event
 
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
-    enforce_operation_quota(
+    attempt_id = enforce_operation_quota(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="zip"
     )
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
@@ -596,7 +602,7 @@ def download_homologation_zip(
             )
     started = time.monotonic()
     try:
-        with guarded_operation("zip"):
+        with guarded_operation("zip", tenant=ctx.integrador_id):
             zip_bytes, zip_name = generate_homologation_zip(db, project, profile, config_override=payload)
     except HTTPException:
         raise
@@ -610,6 +616,7 @@ def download_homologation_zip(
     record_artifact_generation(project, profile, "dossie")
     record_usage_event(
         db,
+        attempt_id=attempt_id,
         integrador_id=ctx.integrador_id,
         usuario_id=ctx.usuario_id,
         operation="zip",

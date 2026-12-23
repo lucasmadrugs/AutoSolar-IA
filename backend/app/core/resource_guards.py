@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import threading
+from collections import Counter
+from contextvars import ContextVar
 from contextlib import contextmanager
 from typing import Iterator
 
@@ -8,8 +10,10 @@ from fastapi import HTTPException, status
 
 from app.core.config import settings
 
-_SEMAPHORE_LOCK = threading.Lock()
-_SEMAPHORES: dict[str, tuple[int, threading.Semaphore]] = {}
+_queue = threading.Condition()
+_active = Counter()
+_per_tenant = Counter()
+_held = ContextVar("held_guards", default=())
 
 _OPERATION_LABELS: dict[str, str] = {
     "libreoffice": "conversão LibreOffice",
@@ -33,39 +37,37 @@ def _configured_limit(kind: str) -> int:
     return max(1, int(mapping.get(kind, 2)))
 
 
-def _get_semaphore(kind: str) -> threading.Semaphore:
-    desired = _configured_limit(kind)
-    with _SEMAPHORE_LOCK:
-        current = _SEMAPHORES.get(kind)
-        if current is None or current[0] != desired:
-            sem = threading.Semaphore(desired)
-            _SEMAPHORES[kind] = (desired, sem)
-            return sem
-        return current[1]
-
-
 @contextmanager
-def guarded_operation(kind: str, *, timeout: float | None = None) -> Iterator[None]:
-    """
-    Controla concorrência máxima e timeout de espera para operações pesadas
-    (LibreOffice, OCR, PDF, ZIP, CAD, chamadas externas), retornando HTTP 503 limpo
-    sem derrubar a aplicação em picos de carga.
-    """
-    sem = _get_semaphore(kind)
-    wait_timeout = (
-        float(timeout)
-        if timeout is not None
-        else max(0.05, float(settings.guard_acquire_timeout_seconds))
-    )
-    acquired = sem.acquire(timeout=wait_timeout)
-    if not acquired:
-        label = _OPERATION_LABELS.get(kind, kind)
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Servidor temporariamente ocupado em {label}. Tente novamente em alguns segundos.",
-            headers={"Retry-After": "5"},
-        )
+def guarded_operation(kind: str, *, tenant: str | None = None, timeout: float | None = None,
+                      nested: bool = False) -> Iterator[None]:
+    """Fila curta por processo. Mudanças de limite preservam os detentores atuais."""
+    held = _held.get()
+    if nested and kind in held:
+        yield
+        return
+    wait = min(2.0, settings.guard_acquire_timeout_seconds if timeout is None else timeout)
+    key = (kind, tenant)
+
+    def available():
+        limit = _configured_limit(kind)
+        return _active[kind] < limit and (not tenant or _per_tenant[key] < max(1, limit // 2))
+
+    with _queue:
+        if not _queue.wait_for(available, timeout=max(0, wait)):
+            label = _OPERATION_LABELS.get(kind, kind)
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                                detail=f"Servidor ocupado em {label}. Tente novamente.",
+                                headers={"Retry-After": "5"})
+        _active[kind] += 1
+        _per_tenant[key] += 1
+    token = _held.set((*held, kind))
     try:
         yield
     finally:
-        sem.release()
+        _held.reset(token)
+        with _queue:
+            _active[kind] -= 1
+            _per_tenant[key] -= 1
+            if not _per_tenant[key]:
+                del _per_tenant[key]
+            _queue.notify_all()

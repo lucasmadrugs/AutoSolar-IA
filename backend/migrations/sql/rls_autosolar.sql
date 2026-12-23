@@ -73,7 +73,10 @@ BEGIN
             END IF;
         ELSIF tbl = 'user_sessions' THEN
             GRANT SELECT, UPDATE ON public.user_sessions TO autosolar_tenant;
-        ELSIF tbl IN ('audit_logs', 'tenant_usage_events') THEN
+        ELSIF tbl = 'tenant_usage_events' THEN
+            GRANT SELECT, INSERT, UPDATE (status, bytes_processed, duration_ms)
+                ON public.tenant_usage_events TO autosolar_tenant;
+        ELSIF tbl = 'audit_logs' THEN
             EXECUTE format('GRANT SELECT, INSERT ON public.%I TO autosolar_tenant', tbl);
         ELSIF tbl = 'operation_locks' THEN
             GRANT SELECT, INSERT, UPDATE, DELETE ON public.operation_locks TO autosolar_tenant;

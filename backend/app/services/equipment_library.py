@@ -405,6 +405,7 @@ async def save_equipment_pdf(
     upload: UploadFile | None,
     prefix: str,
     *,
+    db: Session,
     integrador_id: str | None = None,
 ) -> tuple[str | None, str | None]:
     if upload is None or not upload.filename:
@@ -429,7 +430,7 @@ async def save_equipment_pdf(
             tipo_documento=f"equipamento_{prefix}",
             stored_filename=stored,
         )
-        put_private_bytes(storage_key=storage_key, raw_bytes=raw, content_type="application/pdf")
+        put_private_bytes(db=db, storage_key=storage_key, raw_bytes=raw, content_type="application/pdf")
         return stored, f"/api/v1/storage/asset?key={quote(storage_key, safe='')}"
 
     target = settings.equipment_assets_path / stored

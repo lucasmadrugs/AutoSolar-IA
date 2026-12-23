@@ -33,10 +33,9 @@ async def extract_invoice_endpoint(
     e retorna os dados estruturados + dimensionamento rápido imediato.
     """
     import time
-    from app.services.quota_service import enforce_operation_quota, enforce_storage_quota, record_usage_event
+    from app.services.quota_service import enforce_operation_quota, record_usage_event
 
-    enforce_storage_quota(db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano)
-    enforce_operation_quota(
+    attempt_id = enforce_operation_quota(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="ocr"
     )
     record_audit_log(
@@ -47,6 +46,7 @@ async def extract_invoice_endpoint(
     started = time.monotonic()
     saved = await save_uploaded_file(
         file,
+        db=db,
         category="invoice",
         integrador_id=ctx.integrador_id,
         projeto_id="rascunho",
@@ -62,6 +62,7 @@ async def extract_invoice_endpoint(
     )
     record_usage_event(
         db,
+        attempt_id=attempt_id,
         integrador_id=ctx.integrador_id,
         usuario_id=ctx.usuario_id,
         operation="ocr",
@@ -112,9 +113,8 @@ async def upload_complementary_attachment(
     x_declaracao: Literal["dados-cliente-v1"] = Header(...),
 ) -> UploadedFileRef:
     """Faz upload privado de documentos complementares sob o prefixo do integrador autenticado."""
-    from app.services.quota_service import enforce_storage_quota, record_usage_event
+    from app.services.quota_service import record_usage_event
 
-    enforce_storage_quota(db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano)
     record_audit_log(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id,
         acao="CLIENT_DATA_DECLARATION", entidade="rascunho",
@@ -122,6 +122,7 @@ async def upload_complementary_attachment(
     )
     saved = await save_uploaded_file(
         file,
+        db=db,
         category="complementary",
         integrador_id=ctx.integrador_id,
         projeto_id="rascunho",

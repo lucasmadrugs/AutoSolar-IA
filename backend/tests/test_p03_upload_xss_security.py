@@ -18,7 +18,7 @@ from app.core.file_security import validate_safe_zip_bytes
 from app.core.pdf_security import safe_weasyprint_url_fetcher
 from app.core.svg_sanitizer import sanitize_svg_markup
 from app.main import app
-from app.services.storage_service import put_private_bytes
+
 
 
 def _make_valid_pdf(pages: int = 1) -> bytes:
@@ -134,7 +134,9 @@ def test_p03_svg_with_script_is_blocked_on_upload_and_inert_if_legacy_asset(env)
 
     # Mesmo se um SVG legado existir no bucket privado, `/storage/asset` serve como anexo inerte + CSP sandbox
     legacy_key = f"tenants/{user_a['integrador_id']}/perfil/logo/legacy.svg"
-    put_private_bytes(storage_key=legacy_key, raw_bytes=malicious_svg, content_type="image/svg+xml")
+    legacy = settings.private_storage_path / legacy_key
+    legacy.parent.mkdir(parents=True, exist_ok=True)
+    legacy.write_bytes(malicious_svg)
     asset_res = client_a.get("/api/v1/storage/asset", params={"key": legacy_key})
     assert asset_res.status_code == 200
     assert asset_res.headers["content-type"].startswith("application/octet-stream")

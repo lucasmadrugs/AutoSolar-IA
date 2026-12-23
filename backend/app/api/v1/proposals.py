@@ -146,13 +146,13 @@ def generate_project_proposal_pdf_post(
 
     project = get_owned_project_or_403(db, project_id, ctx)
     require_utility(project)
-    enforce_operation_quota(
+    attempt_id = enforce_operation_quota(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="pdf"
     )
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     started = time.monotonic()
     try:
-        with guarded_operation("pdf"):
+        with guarded_operation("pdf", tenant=ctx.integrador_id):
             analysis = build_commercial_proposal_analysis(project, config_override=payload, profile=profile)
             pdf_bytes = generate_commercial_proposal_pdf(project=project, profile=profile, analysis=analysis)
     except HTTPException:
@@ -166,6 +166,7 @@ def generate_project_proposal_pdf_post(
 
     record_usage_event(
         db,
+        attempt_id=attempt_id,
         integrador_id=ctx.integrador_id,
         usuario_id=ctx.usuario_id,
         operation="pdf",
