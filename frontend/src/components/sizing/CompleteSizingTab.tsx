@@ -1,5 +1,7 @@
 "use client";
 
+import { inmetroLabel, isRegistryQuery } from "@/lib/inmetro";
+
 import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -779,10 +781,8 @@ export function CompleteSizingTab({
                   className="h-auto min-h-7 max-w-full whitespace-normal py-1 text-left text-[11px] text-[var(--success-text)]"
                 >
                   <ShieldCheck className="h-3 w-3" />
-                  {liveSizing.module_inmetro_url?.startsWith(
-                    "/equipment-assets/",
-                  )
-                    ? "INMETRO · referência"
+                  {(liveSizing.module_inmetro_url || activeModuleDoc?.inmetro_url)
+                    ? inmetroLabel(liveSizing.module_inmetro_url || activeModuleDoc?.inmetro_url)
                     : liveSizing.module_inmetro_registry
                       ? "INMETRO"
                       : "INMETRO a verificar"}
@@ -847,7 +847,9 @@ export function CompleteSizingTab({
                   className="h-auto min-h-7 max-w-full whitespace-normal py-1 text-left text-[11px] text-[var(--success-text)]"
                 >
                   <ShieldCheck className="h-3 w-3" />
-                  {bom?.values.inmetro || "INMETRO"}
+                  {isRegistryQuery(liveSizing.inverter_inmetro_url || activeInverterDoc?.inmetro_url)
+                    ? "Consulta INMETRO"
+                    : bom?.values.inmetro || "INMETRO"}
                 </Button>
               </div>
             </div>

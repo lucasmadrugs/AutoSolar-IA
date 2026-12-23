@@ -1,5 +1,7 @@
 "use client";
 
+import { inmetroLabel, isRegistryQuery } from "@/lib/inmetro";
+
 import React, { useEffect, useState } from "react";
 import {
   Award,
@@ -159,7 +161,7 @@ export function DatasheetPreviewModal({
                 className="whitespace-nowrap text-[11px]"
               >
                 <FileCheck2 className="h-3 w-3" aria-hidden="true" />
-                {sourceLabel}
+                {activeDoc === "inmetro" ? inmetroLabel(target.inmetroUrl) : sourceLabel}
               </Badge>
               {target.powerLabel && (
                 <Badge
@@ -202,12 +204,21 @@ export function DatasheetPreviewModal({
           </button>
         </div>
 
-        {activeDoc === "inmetro" && target.inmetroUrl?.startsWith("/equipment-assets/") && (
+        {activeDoc === "inmetro" && isRegistryQuery(target.inmetroUrl) && (
+          <div className="shrink-0 px-5 pt-3">
+            <StatusAlert
+              severity="info"
+              severityLabel="Consulta oficial"
+              title="Consulta oficial do registro na data da conferência. Este PDF não é um certificado."
+            />
+          </div>
+        )}
+        {activeDoc === "inmetro" && target.inmetroUrl?.startsWith("/equipment-assets/") && !isRegistryQuery(target.inmetroUrl) && (
           <div className="shrink-0 px-5 pt-3">
             <StatusAlert
               severity="warning"
               severityLabel="Referência"
-              title="Verifique o registro no INMETRO e anexe o documento oficial aplicável."
+              title="Referência do catálogo. Verifique o registro no INMETRO e anexe o documento oficial aplicável."
             />
           </div>
         )}
@@ -245,9 +256,7 @@ export function DatasheetPreviewModal({
               )}
             >
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              {target.inmetroUrl?.startsWith("/equipment-assets/")
-                ? "INMETRO · referência"
-                : "Documento INMETRO"}
+              {inmetroLabel(target.inmetroUrl)}
             </button>
           </div>
 

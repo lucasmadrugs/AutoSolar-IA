@@ -1,5 +1,7 @@
 "use client";
 
+import { inmetroLabel } from "@/lib/inmetro";
+
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
@@ -1716,7 +1718,7 @@ export default function BibliotecaPage() {
                         Documentação e Registros INMETRO ({filteredInmetroDocs.length})
                       </h2>
                       <p className="text-xs text-[var(--ink-muted)]">
-                        Certificados de conformidade PBE Fotovoltaico / Portaria INMETRO nº 140/2022 prontos para conferência e anexo no dossiê.
+                        Consulte os registros e os documentos anexados. As referências do catálogo não comprovam registro.
                       </p>
                     </div>
                   </div>
@@ -1823,7 +1825,7 @@ export default function BibliotecaPage() {
                               {inmetroHref ? (
                                 <Badge variant="emerald" className="text-[10px]">
                                   <ShieldCheck className="h-3 w-3" />
-                                  Certificado PDF
+                                  {inmetroLabel(doc.inmetro_url)}
                                 </Badge>
                               ) : (
                                 <Badge variant="outline" className="text-[10px] text-[var(--ink-muted)]">
