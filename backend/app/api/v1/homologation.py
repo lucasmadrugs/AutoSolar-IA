@@ -354,6 +354,9 @@ def save_project_homologation_config(
             },
         },
     )
+    from app.services.engineering_engine import sync_project_engineering_result
+
+    sync_project_engineering_result(project, db=db)
     db.commit()
     db.refresh(project)
     return dossier

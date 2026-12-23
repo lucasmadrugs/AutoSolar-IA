@@ -64,83 +64,56 @@ def _rgb_to_hex(rgb: tuple[int, int, int]) -> str:
 
 
 def _compute_strings(project: Project) -> list[UnifilarStringDetail]:
-    """Divide os módulos deterministicamente em strings por MPPT respeitando limites CC reais (NBR 16690)."""
+    """Lê as strings a partir do EngineeringResult único (sem recálculo divergente)."""
     sizing = project.sizing_details or {}
-    v = sizing.get("bom", {}).get("values", {})
-    mppt_count = max(1, int(sizing.get("inverter_mppt_count") or 2))
-    is_three_phase = "Trifásico" in str(sizing.get("inverter_phase") or project.connection_type)
-    inv_type = str(sizing.get("inverter_type") or "string")
-    max_dc_v = int(sizing.get("inverter_max_dc_v") or (1000 if is_three_phase else 600))
     dc_mm2 = project.dc_cable_section_mm2
     if dc_mm2 is None:
-        # Antes da persistência, a seção calculada pode existir apenas na saída da engine.
         dc_mm2 = sizing.get("dc_cable_section_mm2")
     if dc_mm2 is None or dc_mm2 <= 0:
         raise ValueError("Projeto sem dimensionamento do cabo CC")
-
-    if sizing.get("module_vmpp_v") and sizing.get("module_voc_v") and sizing.get("module_imp_a"):
-        vmpp_mod = float(sizing["module_vmpp_v"])
-        voc_mod = float(sizing["module_voc_v"])
-        imp_mod = float(sizing["module_imp_a"])
-    else:
-        # Projetos legados sem ficha STC usam o catálogo da própria engine.
-        module = _select_module_spec(project.module_power_wp)
-        vmpp_mod, voc_mod, imp_mod = module["vmpp"], module["voc"], module["imp"]
 
     total_modules = int(project.module_count)
     if total_modules <= 0:
         raise ValueError("Projeto sem dimensionamento dos módulos")
 
-    if v:
-        fuse = v["fuse"] if v["fuse"] == "Sem fusível" else f"Fusível gPV {v['fuse_a']:g}A/{v['dc_v']}V · {v['fuse']}"
-        return [UnifilarStringDetail(string_index=index,mppt_index=mppt,modules_in_series=n,
-                    estimated_vmpp_v=round(n*vmpp_mod,1), estimated_voc_v=round(n*voc_mod,1),
-                    estimated_imp_a=imp_mod,dc_cable_spec=sizing["dc_cable_specification"],fuse_spec=fuse)
-                for index,(n,mppt) in enumerate(sizing["bom"]["strings"],1)]
-    if inv_type == "micro":
-        # Topologia MLPE: 1 módulo por canal MPPT (ou 2 em série para DS3D >=100V)
-        mods_per_channel = 2 if max_dc_v >= 100 and total_modules >= 2 else 1
-        channels = max(1, math.ceil(total_modules / mods_per_channel))
-        base = total_modules // channels
-        rem = total_modules % channels
-        details: list[UnifilarStringDetail] = []
-        for idx in range(channels):
-            mods = base + (1 if idx < rem else 0)
-            details.append(
+    from app.services.engineering_engine import compute_engineering_result
+
+    persisted = getattr(project, "engineering_result", None)
+    if isinstance(persisted, dict) and isinstance(persisted.get("strings"), list) and persisted["strings"]:
+        fi = persisted.get("frozen_inputs") or {}
+        if (
+            int(fi.get("module_count", -1)) == total_modules
+            and str(fi.get("inverter_model", "")) == str(project.inverter_model or "")
+            and float(fi.get("dc_cable_section_mm2", -1.0)) == float(dc_mm2)
+        ):
+            return [
                 UnifilarStringDetail(
-                    string_index=idx + 1,
-                    mppt_index=(idx % mppt_count) + 1,
-                    modules_in_series=mods,
-                    estimated_vmpp_v=round(mods * vmpp_mod, 1),
-                    estimated_voc_v=round(mods * voc_mod, 1),
-                    estimated_imp_a=imp_mod,
-                    dc_cable_spec=f"MC4 Solar {dc_mm2:g}mm² (MLPE)",
-                    fuse_spec="Entrada independente Microinversor (MLPE)",
+                    string_index=int(s["string_index"]),
+                    mppt_index=int(s["mppt_index"]),
+                    modules_in_series=int(s["modules_in_series"]),
+                    estimated_vmpp_v=float(s["vmpp_stc_v"]),
+                    estimated_voc_v=float(s["voc_stc_v"]),
+                    estimated_imp_a=float(s["imp_a"]),
+                    dc_cable_spec=str(s["dc_cable_spec"]),
+                    fuse_spec=str(s["fuse_spec"]),
                 )
-            )
-        return details
+                for s in persisted["strings"]
+            ]
 
-    beta_voc = float(sizing.get("module_beta_voc") or -0.25)
-    min_temp = float(sizing.get("min_ambient_temp_c", 5.0))
-    voc_cold = corrected_module_voc(voc_mod, beta_voc, min_temp)
-    plan = plan_dc_strings(total_modules, mppt_count, max_dc_v, voc_cold)
-    needs_fuse = len(plan) > mppt_count
-
-    details = []
-    for idx, (mods, mppt) in enumerate(plan):
-        details.append(
-            UnifilarStringDetail(
-                string_index=idx + 1,
-                mppt_index=mppt,
-                modules_in_series=mods,
-                estimated_vmpp_v=round(mods * vmpp_mod, 1),
-                estimated_voc_v=round(mods * voc_mod, 1),
-                estimated_imp_a=imp_mod,
-                dc_cable_spec=f"2x(1x{dc_mm2:g}mm²) Solar 1,8kV CC",
-                fuse_spec="Fusível gPV — verificar dimensionamento" if needs_fuse else "Proteção integrada MPPT (1 string/MPPT)",
-            )
+    eng = compute_engineering_result(project)
+    return [
+        UnifilarStringDetail(
+            string_index=s.string_index,
+            mppt_index=s.mppt_index,
+            modules_in_series=s.modules_in_series,
+            estimated_vmpp_v=s.vmpp_stc_v,
+            estimated_voc_v=s.voc_stc_v,
+            estimated_imp_a=s.imp_a,
+            dc_cable_spec=s.dc_cable_spec,
+            fuse_spec=s.fuse_spec,
         )
-    return details
+        for s in eng.strings
+    ]
 
 
 def _conduit_diameter_mm(ac_cable_mm2: float, is_three_phase: bool) -> int:

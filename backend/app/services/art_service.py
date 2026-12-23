@@ -256,13 +256,19 @@ def build_art_draft(
         else "Termo de Responsabilidade Técnica (TRT)"
     )
 
+    from app.services.engineering_engine import compute_engineering_result
+
+    eng = compute_engineering_result(project)
     preset = ART_SERVICE_PRESETS[cfg.service_preset]
     voltage_level: ArtVoltageOption = cfg.voltage_level or _detect_default_voltage(project)
-    contract_value = (
-        round(cfg.contract_value_brl, 2)
-        if cfg.contract_value_brl is not None
-        else _detect_default_contract_value(project)
-    )
+    if cfg.contract_value_brl is not None:
+        contract_value = round(cfg.contract_value_brl, 2)
+    elif eng.commercial.contract_value_brl is not None:
+        contract_value = round(eng.commercial.contract_value_brl, 2)
+    elif module:
+        contract_value = 0.0
+    else:
+        contract_value = _detect_default_contract_value(project)
 
     now = datetime.now(timezone.utc)
     start_date = cfg.start_date or now.strftime("%Y-%m-%d")
@@ -362,12 +368,12 @@ def build_art_draft(
         service_title=preset.full_title,
         activities=preset.activities,
         tos_reference=preset.tos_reference,
-        system_power_kwp=project.system_power_kwp,
-        inverter_power_kw=project.inverter_power_kw,
-        module_count=project.module_count,
-        module_power_wp=project.module_power_wp,
+        system_power_kwp=eng.system_power_kwp,
+        inverter_power_kw=eng.inverter_power_kw,
+        module_count=eng.equipment.module_count,
+        module_power_wp=eng.equipment.module_power_wp,
         module_model=module_model,
-        inverter_model=project.inverter_model,
+        inverter_model=eng.equipment.inverter_model,
         voltage_level=voltage_level,
         connection_type=project.connection_type,
         breaker_specification=breaker_spec,

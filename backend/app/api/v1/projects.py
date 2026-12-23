@@ -443,6 +443,9 @@ def create_project(
         },
     )
     refresh_energy(project)
+    from app.services.engineering_engine import sync_project_engineering_result
+
+    sync_project_engineering_result(project, db=db)
     for att in payload.attachments:
         _attach(project, ctx, att)
 
@@ -727,6 +730,9 @@ def update_project(
     if payload.utility_company is not None and old_utility != (project.utility_company or ""):
         handle_utility_switch(project, old_utility, project.utility_company or "")
 
+    from app.services.engineering_engine import sync_project_engineering_result
+
+    sync_project_engineering_result(project, db=db)
     db.flush()
     response = _serialize_project(project)
     record_audit_log(

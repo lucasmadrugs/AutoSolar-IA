@@ -135,9 +135,16 @@ def compute_base_fingerprint(project: Project, profile: TechnicalProfile | None)
         "rt_rnp": profile.rnp if profile else "",
         "applicant_is_holder": bool(state.get("applicant_is_holder", True)),
         "module_fields": state.get("module_fields") or {},
+        "engineering_fingerprint": _safe_engineering_fingerprint(project),
     }
     raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def _safe_engineering_fingerprint(project: Project) -> str:
+    from app.services.engineering_engine import compute_engineering_result
+
+    return compute_engineering_result(project).input_fingerprint
 
 
 def record_artifact_generation(
