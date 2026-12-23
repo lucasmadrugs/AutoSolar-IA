@@ -216,15 +216,15 @@ export function RegisterEquipmentForm({
       {createdDoc && (
         <div
           id="library-register-success-banner"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3.5 text-sm text-emerald-900"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-3.5 text-sm text-[var(--success-text)]"
         >
           <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--success)]" />
             <div>
               <p className="font-bold">
                 Equipamento cadastrado na sua Biblioteca: {createdDoc.brand} {createdDoc.model_name}
               </p>
-              <p className="text-xs text-emerald-800">
+              <p className="text-xs text-[var(--success-text)]">
                 Já disponível para dimensionamento nos projetos, visualização na aba Datasheets e inclusão automática no Dossiê.
               </p>
             </div>
@@ -235,7 +235,7 @@ export function RegisterEquipmentForm({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="bg-white"
+                className="bg-[var(--surface)]"
                 onClick={() =>
                   onPreviewDoc(createdDoc, createdDoc.datasheet_url ? "datasheet" : "inmetro")
                 }
@@ -252,8 +252,8 @@ export function RegisterEquipmentForm({
       )}
 
       {errorMsg && (
-        <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
-          <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+        <div className="flex items-center gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm font-medium text-[var(--danger-text)]">
+          <AlertCircle className="h-4 w-4 shrink-0 text-[var(--danger)]" />
           <span>{errorMsg}</span>
         </div>
       )}
@@ -261,12 +261,12 @@ export function RegisterEquipmentForm({
       <form id="library-register-equipment-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         {/* Coluna esquerda: Identificação + Especificações Técnicas */}
         <div className="space-y-6 xl:col-span-7">
-          <Card className="border-[#E2E8F0] shadow-xs">
+          <Card className="border-[var(--border)]">
             <CardHeader className="pb-4">
-              <CardTitle className="text-base font-bold text-[#11182B]">
+              <CardTitle className="text-base font-bold text-[var(--ink)]">
                 1. Tipo e Identificação do Equipamento
               </CardTitle>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[var(--ink-muted)]">
                 Equipamentos cadastrados ficam disponíveis exclusivamente para sua integradora em todos os projetos e dossiês.
               </p>
             </CardHeader>
@@ -280,14 +280,14 @@ export function RegisterEquipmentForm({
                   className={cn(
                     "flex items-center gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer",
                     category === "module"
-                      ? "border-[#11182B] bg-[#11182B] text-white shadow-xs"
-                      : "border-[#E2E8F0] bg-white text-[#334155] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]",
+                      ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
+                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--line)] hover:bg-[var(--surface-subtle)]",
                   )}
                 >
                   <div
                     className={cn(
                       "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
-                      category === "module" ? "bg-[#F5A114] text-[#11182B]" : "bg-[#FEF3C7] text-[#B45309]",
+                      category === "module" ? "bg-[var(--amber-500)] text-[var(--ink)]" : "bg-[var(--amber-bg)] text-[var(--amber-700)]",
                     )}
                   >
                     <Sun className="h-5 w-5" />
@@ -297,7 +297,7 @@ export function RegisterEquipmentForm({
                     <p
                       className={cn(
                         "text-[11px]",
-                        category === "module" ? "text-slate-300" : "text-[#64748B]",
+                        category === "module" ? "text-[var(--surface)]/75" : "text-[var(--ink-muted)]",
                       )}
                     >
                       Painéis mono, bifacial, TOPCon, PERC
@@ -312,14 +312,14 @@ export function RegisterEquipmentForm({
                   className={cn(
                     "flex items-center gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer",
                     category === "inverter"
-                      ? "border-[#11182B] bg-[#11182B] text-white shadow-xs"
-                      : "border-[#E2E8F0] bg-white text-[#334155] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]",
+                      ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
+                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--line)] hover:bg-[var(--surface-subtle)]",
                   )}
                 >
                   <div
                     className={cn(
                       "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
-                      category === "inverter" ? "bg-[#F5A114] text-[#11182B]" : "bg-[#E0F2FE] text-[#0369A1]",
+                      category === "inverter" ? "bg-[var(--amber-500)] text-[var(--ink)]" : "bg-[var(--surface-subtle)] text-[var(--navy-800)]",
                     )}
                   >
                     <Cpu className="h-5 w-5" />
@@ -329,7 +329,7 @@ export function RegisterEquipmentForm({
                     <p
                       className={cn(
                         "text-[11px]",
-                        category === "inverter" ? "text-slate-300" : "text-[#64748B]",
+                        category === "inverter" ? "text-[var(--surface)]/75" : "text-[var(--ink-muted)]",
                       )}
                     >
                       String On-Grid, MLPE ou Híbrido
@@ -341,7 +341,7 @@ export function RegisterEquipmentForm({
               {/* Campos obrigatórios */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="reg-eq-brand" className="text-xs font-semibold text-[#334155]">
+                  <Label htmlFor="reg-eq-brand" className="text-xs font-semibold text-[var(--ink)]">
                     Fabricante *
                   </Label>
                   <Input
@@ -354,7 +354,7 @@ export function RegisterEquipmentForm({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="reg-eq-power" className="text-xs font-semibold text-[#334155]">
+                  <Label htmlFor="reg-eq-power" className="text-xs font-semibold text-[var(--ink)]">
                     {category === "module" ? "Potência Nominal (Wp) *" : "Potência Nominal CA (kW) *"}
                   </Label>
                   <Input
@@ -369,7 +369,7 @@ export function RegisterEquipmentForm({
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="reg-eq-model" className="text-xs font-semibold text-[#334155]">
+                  <Label htmlFor="reg-eq-model" className="text-xs font-semibold text-[var(--ink)]">
                     Modelo Completo *
                   </Label>
                   <Input
@@ -386,7 +386,7 @@ export function RegisterEquipmentForm({
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="reg-eq-inmetro" className="text-xs font-semibold text-[#334155]">
+                  <Label htmlFor="reg-eq-inmetro" className="text-xs font-semibold text-[var(--ink)]">
                     Nº Registro INMETRO (Portaria nº 140/2022)
                   </Label>
                   <Input
@@ -401,12 +401,12 @@ export function RegisterEquipmentForm({
           </Card>
 
           {/* Especificações Elétricas */}
-          <Card className="border-[#E2E8F0] shadow-xs">
+          <Card className="border-[var(--border)]">
             <CardHeader className="pb-3">
-              <CardTitle className="text-base font-bold text-[#11182B]">
+              <CardTitle className="text-base font-bold text-[var(--ink)]">
                 2. Especificações Técnicas (Opcional)
               </CardTitle>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[var(--ink-muted)]">
                 Usadas automaticamente no dimensionamento elétrico de strings, proteções e memorial descritivo.
               </p>
             </CardHeader>
@@ -414,7 +414,7 @@ export function RegisterEquipmentForm({
               {category === "module" ? (
                 <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3">
                   <div className="space-y-1">
-                    <Label htmlFor="reg-mod-voc" className="text-xs text-[#475569]">Voc (V)</Label>
+                    <Label htmlFor="reg-mod-voc" className="text-xs text-[var(--ink-muted)]">Voc (V)</Label>
                     <Input
                       id="reg-mod-voc"
                       value={voc}
@@ -424,7 +424,7 @@ export function RegisterEquipmentForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="reg-mod-vmpp" className="text-xs text-[#475569]">Vmpp (V)</Label>
+                    <Label htmlFor="reg-mod-vmpp" className="text-xs text-[var(--ink-muted)]">Vmpp (V)</Label>
                     <Input
                       id="reg-mod-vmpp"
                       value={vmpp}
@@ -434,7 +434,7 @@ export function RegisterEquipmentForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="reg-mod-isc" className="text-xs text-[#475569]">Isc (A)</Label>
+                    <Label htmlFor="reg-mod-isc" className="text-xs text-[var(--ink-muted)]">Isc (A)</Label>
                     <Input
                       id="reg-mod-isc"
                       value={isc}
@@ -444,7 +444,7 @@ export function RegisterEquipmentForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="reg-mod-imp" className="text-xs text-[#475569]">Imp (A)</Label>
+                    <Label htmlFor="reg-mod-imp" className="text-xs text-[var(--ink-muted)]">Imp (A)</Label>
                     <Input
                       id="reg-mod-imp"
                       value={imp}
@@ -454,7 +454,7 @@ export function RegisterEquipmentForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="reg-mod-eff" className="text-xs text-[#475569]">Eficiência (%)</Label>
+                    <Label htmlFor="reg-mod-eff" className="text-xs text-[var(--ink-muted)]">Eficiência (%)</Label>
                     <Input
                       id="reg-mod-eff"
                       value={modEfficiency}
@@ -464,7 +464,7 @@ export function RegisterEquipmentForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="reg-mod-area" className="text-xs text-[#475569]">Área (m²)</Label>
+                    <Label htmlFor="reg-mod-area" className="text-xs text-[var(--ink-muted)]">Área (m²)</Label>
                     <Input
                       id="reg-mod-area"
                       value={areaM2}
@@ -474,7 +474,7 @@ export function RegisterEquipmentForm({
                     />
                   </div>
                   <div className="col-span-2 space-y-1 sm:col-span-3">
-                    <Label htmlFor="reg-mod-tech" className="text-xs text-[#475569]">Tecnologia da Célula</Label>
+                    <Label htmlFor="reg-mod-tech" className="text-xs text-[var(--ink-muted)]">Tecnologia da Célula</Label>
                     <Input
                       id="reg-mod-tech"
                       value={technology}
@@ -486,12 +486,12 @@ export function RegisterEquipmentForm({
               ) : (
                 <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3">
                   <div className="space-y-1">
-                    <Label htmlFor="reg-inv-type" className="text-xs text-[#475569]">Topologia</Label>
+                    <Label htmlFor="reg-inv-type" className="text-xs text-[var(--ink-muted)]">Topologia</Label>
                     <select
                       id="reg-inv-type"
                       value={inverterType}
                       onChange={(e) => setInverterType(e.target.value as "string" | "micro" | "hybrid")}
-                      className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#F5A114]/40"
+                      className="h-9 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 text-sm text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--amber-500)]/40"
                     >
                       <option value="string">String On-Grid</option>
                       <option value="micro">Microinversor MLPE</option>
@@ -499,12 +499,12 @@ export function RegisterEquipmentForm({
                     </select>
                   </div>
                   <div className="col-span-2 space-y-1 sm:col-span-2">
-                    <Label htmlFor="reg-inv-phase" className="text-xs text-[#475569]">Conexão / Fase CA</Label>
+                    <Label htmlFor="reg-inv-phase" className="text-xs text-[var(--ink-muted)]">Conexão / Fase CA</Label>
                     <select
                       id="reg-inv-phase"
                       value={phase}
                       onChange={(e) => setPhase(e.target.value)}
-                      className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#F5A114]/40"
+                      className="h-9 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 text-sm text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--amber-500)]/40"
                     >
                       <option value="Monofásico/Bifásico 220V">Monofásico / Bifásico 220V</option>
                       <option value="Monofásico 127V">Monofásico 127V</option>
@@ -513,7 +513,7 @@ export function RegisterEquipmentForm({
                     </select>
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="reg-inv-mppt" className="text-xs text-[#475569]">Qtd. MPPT</Label>
+                    <Label htmlFor="reg-inv-mppt" className="text-xs text-[var(--ink-muted)]">Qtd. MPPT</Label>
                     <Input
                       id="reg-inv-mppt"
                       type="number"
@@ -524,7 +524,7 @@ export function RegisterEquipmentForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="reg-inv-maxdc" className="text-xs text-[#475569]">Tensão Máx. CC (V)</Label>
+                    <Label htmlFor="reg-inv-maxdc" className="text-xs text-[var(--ink-muted)]">Tensão Máx. CC (V)</Label>
                     <Input
                       id="reg-inv-maxdc"
                       type="number"
@@ -533,7 +533,7 @@ export function RegisterEquipmentForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="reg-inv-maxkwp" className="text-xs text-[#475569]">Máx. Entrada CC (kWp)</Label>
+                    <Label htmlFor="reg-inv-maxkwp" className="text-xs text-[var(--ink-muted)]">Máx. Entrada CC (kWp)</Label>
                     <Input
                       id="reg-inv-maxkwp"
                       value={maxDcKwp}
@@ -543,7 +543,7 @@ export function RegisterEquipmentForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="reg-inv-eff" className="text-xs text-[#475569]">Eficiência (%)</Label>
+                    <Label htmlFor="reg-inv-eff" className="text-xs text-[var(--ink-muted)]">Eficiência (%)</Label>
                     <Input
                       id="reg-inv-eff"
                       value={invEfficiency}
@@ -561,19 +561,19 @@ export function RegisterEquipmentForm({
         {/* Coluna direita: Fornecedores + Upload de PDFs (Datasheet e INMETRO) */}
         <div className="space-y-6 xl:col-span-5">
           {/* Upload de Documentos PDF */}
-          <Card className="border-[#E2E8F0] shadow-xs">
+          <Card className="border-[var(--border)]">
             <CardHeader className="pb-3">
-              <CardTitle className="text-base font-bold text-[#11182B]">
+              <CardTitle className="text-base font-bold text-[var(--ink)]">
                 3. Upload de Datasheet e Documentação INMETRO
               </CardTitle>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[var(--ink-muted)]">
                 Envie os arquivos em formato PDF. Eles ficam prontos para averiguação e são anexados automaticamente ao Dossiê.
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
               {/* Upload Datasheet PDF */}
               <div>
-                <Label className="mb-1.5 block text-xs font-semibold text-[#334155]">
+                <Label className="mb-1.5 block text-xs font-semibold text-[var(--ink)]">
                   Datasheet Técnico (PDF)
                 </Label>
                 <input
@@ -587,14 +587,14 @@ export function RegisterEquipmentForm({
                   }
                 />
                 {datasheetFile ? (
-                  <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-3">
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)]/70 px-3.5 py-3">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <FileText className="h-5 w-5 shrink-0 text-emerald-700" />
+                      <FileText className="h-5 w-5 shrink-0 text-[var(--success-text)]" />
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-bold text-emerald-950">
+                        <p className="truncate text-xs font-bold text-[var(--success-text)]">
                           {datasheetFile.name}
                         </p>
-                        <p className="text-[11px] text-emerald-700">
+                        <p className="text-[11px] text-[var(--success-text)]">
                           {formatFileSize(datasheetFile.size)} · Pronto para envio
                         </p>
                       </div>
@@ -605,7 +605,7 @@ export function RegisterEquipmentForm({
                         setDatasheetFile(null);
                         if (datasheetInputRef.current) datasheetInputRef.current.value = "";
                       }}
-                      className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                      className="rounded-lg p-1 text-[var(--success-text)] hover:bg-[var(--success-bg)] cursor-pointer"
                       aria-label="Remover arquivo datasheet"
                     >
                       <X className="h-4 w-4" />
@@ -615,16 +615,16 @@ export function RegisterEquipmentForm({
                   <button
                     type="button"
                     onClick={() => datasheetInputRef.current?.click()}
-                    className="flex w-full items-center gap-3 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-4 text-left transition-colors hover:border-[#F5A114] hover:bg-[#FFFBEB]/50 cursor-pointer"
+                    className="flex w-full items-center gap-3 rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-subtle)] px-4 py-4 text-left transition-colors hover:border-[var(--amber-500)] hover:bg-[var(--amber-bg)]/50 cursor-pointer"
                   >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white border border-[#E2E8F0] text-[#475569]">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--surface)] border border-[var(--border)] text-[var(--ink-muted)]">
                       <FileUp className="h-5 w-5" />
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-[#11182B]">
+                      <p className="text-xs font-bold text-[var(--ink)]">
                         Selecionar PDF do Datasheet
                       </p>
-                      <p className="text-[11px] text-[#64748B]">
+                      <p className="text-[11px] text-[var(--ink-muted)]">
                         Formato aceito: .pdf (ficha técnica do fabricante)
                       </p>
                     </div>
@@ -634,7 +634,7 @@ export function RegisterEquipmentForm({
 
               {/* Upload Documentação INMETRO PDF */}
               <div>
-                <Label className="mb-1.5 block text-xs font-semibold text-[#334155]">
+                <Label className="mb-1.5 block text-xs font-semibold text-[var(--ink)]">
                   Documentação / Certificado INMETRO (PDF)
                 </Label>
                 <input
@@ -648,14 +648,14 @@ export function RegisterEquipmentForm({
                   }
                 />
                 {inmetroFile ? (
-                  <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-3">
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)]/70 px-3.5 py-3">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-700" />
+                      <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--success-text)]" />
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-bold text-emerald-950">
+                        <p className="truncate text-xs font-bold text-[var(--success-text)]">
                           {inmetroFile.name}
                         </p>
-                        <p className="text-[11px] text-emerald-700">
+                        <p className="text-[11px] text-[var(--success-text)]">
                           {formatFileSize(inmetroFile.size)} · Pronto para envio
                         </p>
                       </div>
@@ -666,7 +666,7 @@ export function RegisterEquipmentForm({
                         setInmetroFile(null);
                         if (inmetroInputRef.current) inmetroInputRef.current.value = "";
                       }}
-                      className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                      className="rounded-lg p-1 text-[var(--success-text)] hover:bg-[var(--success-bg)] cursor-pointer"
                       aria-label="Remover arquivo INMETRO"
                     >
                       <X className="h-4 w-4" />
@@ -676,16 +676,16 @@ export function RegisterEquipmentForm({
                   <button
                     type="button"
                     onClick={() => inmetroInputRef.current?.click()}
-                    className="flex w-full items-center gap-3 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-4 text-left transition-colors hover:border-emerald-500 hover:bg-emerald-50/40 cursor-pointer"
+                    className="flex w-full items-center gap-3 rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-subtle)] px-4 py-4 text-left transition-colors hover:border-[var(--success)] hover:bg-[var(--success-bg)]/40 cursor-pointer"
                   >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white border border-[#E2E8F0] text-emerald-700">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--surface)] border border-[var(--border)] text-[var(--success-text)]">
                       <ShieldCheck className="h-5 w-5" />
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-[#11182B]">
+                      <p className="text-xs font-bold text-[var(--ink)]">
                         Selecionar PDF da Certificação INMETRO
                       </p>
-                      <p className="text-[11px] text-[#64748B]">
+                      <p className="text-[11px] text-[var(--ink-muted)]">
                         Registro PBE / Portaria INMETRO nº 140/2022 (.pdf)
                       </p>
                     </div>
@@ -696,12 +696,12 @@ export function RegisterEquipmentForm({
           </Card>
 
           {/* Fornecedores Vinculados */}
-          <Card className="border-[#E2E8F0] shadow-xs">
+          <Card className="border-[var(--border)]">
             <CardHeader className="pb-3">
-              <CardTitle className="text-base font-bold text-[#11182B]">
+              <CardTitle className="text-base font-bold text-[var(--ink)]">
                 4. Vincular a Fornecedor (Opcional)
               </CardTitle>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[var(--ink-muted)]">
                 Selecione em quais distribuidores você adquire este equipamento para encontrá-lo por fornecedor.
               </p>
             </CardHeader>
@@ -717,8 +717,8 @@ export function RegisterEquipmentForm({
                       className={cn(
                         "rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer",
                         active
-                          ? "bg-[#11182B] text-white"
-                          : "border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#CBD5E1] hover:text-[#11182B]",
+                          ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                          : "border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:border-[var(--line)] hover:text-[var(--ink)]",
                       )}
                     >
                       {sup.name}
@@ -727,7 +727,7 @@ export function RegisterEquipmentForm({
                 })}
               </div>
               <div className="space-y-1">
-                <Label htmlFor="reg-custom-supplier" className="text-xs text-[#475569]">
+                <Label htmlFor="reg-custom-supplier" className="text-xs text-[var(--ink-muted)]">
                   Ou informe outro fornecedor
                 </Label>
                 <Input
@@ -745,7 +745,7 @@ export function RegisterEquipmentForm({
             type="submit"
             variant="default"
             size="lg"
-            className="w-full font-bold shadow-sm"
+            className="w-full font-bold"
             disabled={submitting}
           >
             {submitting ? (
@@ -759,14 +759,14 @@ export function RegisterEquipmentForm({
       </form>
 
       {/* Lista de equipamentos cadastrados pelo próprio integrador */}
-      <Card className="border-[#E2E8F0] shadow-xs">
+      <Card className="border-[var(--border)]">
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle className="text-base font-bold text-[#11182B]">
+              <CardTitle className="text-base font-bold text-[var(--ink)]">
                 Meus Equipamentos Cadastrados ({customDocs.length})
               </CardTitle>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[var(--ink-muted)]">
                 Módulos e inversores enviados manualmente pela sua empresa.
               </p>
             </div>
@@ -774,22 +774,22 @@ export function RegisterEquipmentForm({
         </CardHeader>
         <CardContent>
           {customDocs.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-8 text-center text-xs text-[#64748B]">
+            <div className="rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-subtle)] px-4 py-8 text-center text-xs text-[var(--ink-muted)]">
               Você ainda não cadastrou equipamentos próprios. Preencha o formulário acima para incluir seus módulos e inversores com datasheet e certificado INMETRO.
             </div>
           ) : (
-            <div className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0]">
+            <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)]">
               {customDocs.map((doc) => (
                 <div
                   key={doc.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 bg-white first:rounded-t-xl last:rounded-b-xl"
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 bg-[var(--surface)] first:rounded-t-xl last:rounded-b-xl"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={doc.category === "module" ? "amber" : "navy"} className="text-[10px]">
                         {doc.category === "module" ? "Módulo FV" : "Inversor"}
                       </Badge>
-                      <span className="font-mono text-xs font-bold text-[#11182B]">
+                      <span className="font-mono text-xs font-bold text-[var(--ink)]">
                         {doc.power_label}
                       </span>
                       {doc.datasheet_url && (
@@ -803,10 +803,10 @@ export function RegisterEquipmentForm({
                         </Badge>
                       )}
                     </div>
-                    <p className="text-sm font-bold text-[#0F172A]">
+                    <p className="text-sm font-bold text-[var(--ink)]">
                       {doc.brand} — {doc.model_name}
                     </p>
-                    <p className="text-xs text-[#64748B]">
+                    <p className="text-xs text-[var(--ink-muted)]">
                       {doc.inmetro_registry || "Registro INMETRO não informado"}
                       {doc.suppliers_json && doc.suppliers_json.length > 0
                         ? ` · ${doc.suppliers_json.join(", ")}`
@@ -832,7 +832,7 @@ export function RegisterEquipmentForm({
                       disabled={!doc.inmetro_url}
                       onClick={() => onPreviewDoc(doc, "inmetro")}
                     >
-                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
+                      <ShieldCheck className="h-3.5 w-3.5 text-[var(--success-text)]" />
                       INMETRO
                     </Button>
                     <Button
@@ -841,7 +841,7 @@ export function RegisterEquipmentForm({
                       variant="outline"
                       size="sm"
                       disabled={deletingId === doc.id}
-                      className="text-rose-700 hover:bg-rose-50 hover:text-rose-800 border-rose-200"
+                      className="text-[var(--danger-text)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger-text)] border-[var(--danger-border)]"
                       onClick={() => handleDelete(doc.id)}
                     >
                       {deletingId === doc.id ? (

@@ -14,6 +14,8 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import { StatusAlert } from "@/components/ui/status-alert";
 import { listNormasConcessionarias } from "@/lib/api";
 import { NormaDownloadButton } from "./NormaDownloadButton";
 import type { ConcessionariaNormasSummary, NormaDocumento } from "@/lib/types";
@@ -63,31 +65,35 @@ export function UtilityNormasDrawer({ open, utilityKey, onClose }: UtilityNormas
     };
   }, [open, utilityKey]);
 
-  if (!open) return null;
-
   const r = conc?.regras_projeto;
 
   return (
-    <div
-      id="drawer-utility-normas"
-      className="fixed inset-0 z-50 flex justify-end bg-[#0F172A]/50 backdrop-blur-[2px]"
-      onClick={onClose}
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
+      }}
+      labelledBy="utility-normas-drawer-title"
+      className="ml-auto mr-0 my-0 h-dvh max-h-dvh w-[min(576px,100vw)] rounded-none border-l border-[var(--border)] p-0"
     >
       <aside
-        className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl border-l border-[#E2E8F0]"
-        onClick={(e) => e.stopPropagation()}
+        id="drawer-utility-normas"
+        className="flex min-h-0 flex-1 flex-col bg-[var(--surface)]"
       >
         {/* Cabeçalho */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] bg-[#11182B] px-5 py-4 text-white">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] bg-[var(--navy-950)] px-5 py-4 text-[var(--surface)]">
           <div className="min-w-0 space-y-1">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-[#F5A114]">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[var(--amber-500)]">
               Exigências &amp; Modelos da Concessionária
             </p>
-            <h2 className="font-display text-base sm:text-lg font-extrabold truncate">
+            <h2
+              id="utility-normas-drawer-title"
+              className="truncate font-sans text-base font-extrabold sm:text-lg"
+            >
               {conc ? `${conc.sigla} — ${conc.ufs.join("/")}` : utilityKey}
             </h2>
             {conc && (
-              <p className="truncate text-xs text-slate-300">
+              <p className="truncate text-xs text-[var(--surface)]/75">
                 {conc.nome_oficial} · {conc.grupo_economico}
               </p>
             )}
@@ -96,44 +102,42 @@ export function UtilityNormasDrawer({ open, utilityKey, onClose }: UtilityNormas
             type="button"
             onClick={onClose}
             aria-label="Fechar painel de exigências"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-slate-200 hover:bg-white/20 cursor-pointer"
+            className="app-focus-dark -mr-1.5 -mt-1 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-[var(--surface)]/10 text-[var(--surface)]/85 transition-colors hover:bg-[var(--surface)]/20 hover:text-[var(--surface)]"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Corpo */}
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {loading ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-16 text-xs text-[#64748B]">
-              <Loader2 className="h-5 w-5 animate-spin text-[#F5A114]" />
+            <div className="flex flex-col items-center justify-center gap-2 py-16 text-xs text-[var(--ink-muted)]">
+              <Loader2 className="h-5 w-5 animate-spin text-[var(--amber-600)] motion-reduce:animate-none" />
               Carregando normas, modelos e pegadinhas de {utilityKey}...
             </div>
           ) : errorMsg ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">
-              {errorMsg}
-            </div>
+            <StatusAlert severity="blocking" title={errorMsg} />
           ) : !conc ? (
-            <div className="rounded-xl border border-dashed border-[#CBD5E1] p-6 text-center text-xs text-[#64748B]">
+            <div className="rounded-[var(--radius-sheet)] border border-dashed border-[var(--line)] p-6 text-center text-xs text-[var(--ink-muted)]">
               Concessionária não localizada no acervo de normas.
             </div>
           ) : (
             <>
               {/* Resumo rápido + Portal Oficial */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <Badge variant="outline" className="bg-white font-mono text-[11px]">
+                  <Badge variant="outline" className="bg-[var(--surface)] font-mono text-[11px]">
                     {conc.categorias_cobertas}/{conc.total_categorias} categorias
                   </Badge>
-                  <span className="text-[#475569]">
-                    <strong className="text-[#11182B]">{conc.verificados_count}</strong> verificados ·{" "}
-                    <strong className="text-[#11182B]">{conc.links_oficiais_count}</strong> links oficiais
+                  <span className="text-[var(--ink-muted)]">
+                    <strong className="text-[var(--ink)]">{conc.verificados_count}</strong> verificados ·{" "}
+                    <strong className="text-[var(--ink)]">{conc.links_oficiais_count}</strong> links oficiais
                   </span>
                 </div>
                 {conc.url_portal_gd && (
                   <Button asChild variant="navy" size="sm" className="h-7 text-[11px]">
                     <a href={conc.url_portal_gd} target="_blank" rel="noopener noreferrer">
-                      <Globe className="h-3 w-3 text-[#F5A114]" />
+                      <Globe className="h-3 w-3 text-[var(--amber-500)]" />
                       Portal GD
                     </a>
                   </Button>
@@ -142,63 +146,63 @@ export function UtilityNormasDrawer({ open, utilityKey, onClose }: UtilityNormas
 
               {/* Checklist & Pegadinhas */}
               {r && (
-                <div className="rounded-xl border border-amber-200/90 bg-[#FFFDF7] p-4 space-y-3">
+                <div className="rounded-xl border border-[var(--amber-border)] bg-[var(--surface)] p-4 space-y-3">
                   <div className="flex items-center gap-2">
-                    <ShieldCheck className="h-4 w-4 text-[#D97706]" />
-                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#11182B]">
+                    <ShieldCheck className="h-4 w-4 text-[var(--amber-700)]" />
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink)]">
                       Requisitos de Projeto &amp; Protocolo
                     </h3>
                   </div>
 
                   <div className="flex flex-wrap gap-1.5 text-[11px]">
-                    <span className="rounded-md border border-[#E2E8F0] bg-white px-2 py-0.5 font-semibold text-[#1E293B]">
+                    <span className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-semibold text-[var(--ink)]">
                       Formatos: <span className="font-mono">{(r.formatos_aceitos || ["PDF"]).join(" / ")}</span>
                     </span>
                     {r.assinatura_aceita && (
-                      <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-900">
+                      <span className="rounded-md border border-[var(--success-border)] bg-[var(--success-bg)] px-2 py-0.5 font-semibold text-[var(--success-text)]">
                         {r.assinatura_aceita}
                       </span>
                     )}
                     {r.exige_modelo_procuracao_proprio && (
-                      <span className="rounded-md border border-pink-200 bg-pink-50 px-2 py-0.5 font-semibold text-pink-900">
+                      <span className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 py-0.5 font-semibold text-[var(--ink)]">
                         Procuração modelo próprio
                       </span>
                     )}
                     {r.exige_modelo_memorial_proprio && (
-                      <span className="rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 font-semibold text-violet-900">
+                      <span className="rounded-md border border-[var(--line)] bg-[var(--surface-subtle)] px-2 py-0.5 font-semibold text-[var(--ink)]">
                         Memorial modelo próprio
                       </span>
                     )}
                     {r.exige_dwg_dxf && (
-                      <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-900">
+                      <span className="rounded-md border border-[var(--navy-950)]/25 bg-[var(--surface-subtle)] px-2 py-0.5 font-semibold text-[var(--navy-950)]">
                         Exige DWG/DXF
                       </span>
                     )}
                     {r.exige_dsv_ca && (
-                      <span className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 font-semibold text-rose-900">
+                      <span className="rounded-md border border-[var(--danger-border)] bg-[var(--danger-bg)] px-2 py-0.5 font-semibold text-[var(--danger-text)]">
                         Exige DSV CA
                       </span>
                     )}
                     {r.atencao_inversao_fluxo && (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-100/80 px-2 py-0.5 font-bold text-amber-950">
-                        <AlertTriangle className="h-3 w-3 text-amber-700" />
+                      <span className="inline-flex items-center gap-1 rounded-md border border-[var(--amber-border)] bg-[var(--amber-bg)] px-2 py-0.5 font-bold text-[var(--warning-text)]">
+                        <AlertTriangle className="h-3 w-3 text-[var(--amber-700)]" />
                         Inversão de Fluxo
                       </span>
                     )}
                   </div>
 
                   {r.obs_padrao_entrada && (
-                    <p className="text-xs text-[#334155]">
-                      <strong className="text-[#11182B]">Padrão de Entrada:</strong> {r.obs_padrao_entrada}
+                    <p className="text-xs text-[var(--ink)]">
+                      <strong className="text-[var(--ink)]">Padrão de Entrada:</strong> {r.obs_padrao_entrada}
                     </p>
                   )}
 
                   {r.pegadinhas_reprovacao && r.pegadinhas_reprovacao.length > 0 && (
-                    <div className="rounded-lg border border-amber-200 bg-white p-3">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                    <div className="rounded-lg border border-[var(--amber-border)] bg-[var(--surface)] p-3">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--amber-700)]">
                         Pegadinhas frequentes de reprovação
                       </p>
-                      <ul className="mt-1 space-y-1 text-xs text-[#334155] list-disc pl-4">
+                      <ul className="mt-1 space-y-1 text-xs text-[var(--ink)] list-disc pl-4">
                         {r.pegadinhas_reprovacao.map((p, idx) => (
                           <li key={idx}>{p}</li>
                         ))}
@@ -207,7 +211,7 @@ export function UtilityNormasDrawer({ open, utilityKey, onClose }: UtilityNormas
                   )}
 
                   {r.notas_personalizadas && (
-                    <p className="rounded-lg border border-violet-200 bg-violet-50/70 px-3 py-2 text-xs text-violet-950">
+                    <p className="rounded-lg border border-[var(--line)] bg-[var(--surface-subtle)] px-3 py-2 text-xs text-[var(--ink)]">
                       <strong>Nota do seu escritório:</strong> {r.notas_personalizadas}
                     </p>
                   )}
@@ -216,7 +220,7 @@ export function UtilityNormasDrawer({ open, utilityKey, onClose }: UtilityNormas
 
               {/* Lista de Documentos & Modelos */}
               <div className="space-y-2.5">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#64748B]">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink-muted)]">
                   Normas, Memorial, Procuração &amp; Formulários ({conc.documentos.length})
                 </h3>
                 <div className="space-y-2.5">
@@ -226,7 +230,7 @@ export function UtilityNormasDrawer({ open, utilityKey, onClose }: UtilityNormas
                     return (
                       <div
                         key={doc.id}
-                        className="rounded-xl border border-[#E2E8F0] bg-white p-3.5 space-y-2"
+                        className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5 space-y-2"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -238,11 +242,11 @@ export function UtilityNormasDrawer({ open, utilityKey, onClose }: UtilityNormas
                             >
                               {catMeta?.shortBadge || doc.categoria_label}
                             </span>
-                            <span className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#11182B]">
+                            <span className="rounded bg-[var(--surface-subtle)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--ink)]">
                               {doc.formato}
                             </span>
                             {doc.codigo_norma && (
-                              <span className="font-mono text-[11px] font-bold text-[#11182B]">
+                              <span className="font-mono text-[11px] font-bold text-[var(--ink)]">
                                 {doc.codigo_norma}
                               </span>
                             )}
@@ -258,9 +262,9 @@ export function UtilityNormasDrawer({ open, utilityKey, onClose }: UtilityNormas
                           </span>
                         </div>
 
-                        <p className="text-xs font-bold text-[#0F172A]">{doc.titulo}</p>
+                        <p className="text-xs font-bold text-[var(--ink)]">{doc.titulo}</p>
                         {doc.resumo_exigencias && (
-                          <p className="text-[11px] leading-relaxed text-[#475569]">
+                          <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">
                             {doc.resumo_exigencias}
                           </p>
                         )}
@@ -280,7 +284,7 @@ export function UtilityNormasDrawer({ open, utilityKey, onClose }: UtilityNormas
                             </Button>
                           )}
                           {!doc.has_uploaded_file && !doc.url_oficial && doc.observacao_verificacao && (
-                            <span className="text-[11px] text-amber-800">
+                            <span className="text-[11px] text-[var(--amber-700)]">
                               {doc.observacao_verificacao}
                             </span>
                           )}
@@ -293,8 +297,8 @@ export function UtilityNormasDrawer({ open, utilityKey, onClose }: UtilityNormas
 
               {/* Base Nacional compacta */}
               {baseNacional.length > 0 && (
-                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 space-y-2">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                     Base Regulatória Nacional Aplicável
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -305,15 +309,15 @@ export function UtilityNormasDrawer({ open, utilityKey, onClose }: UtilityNormas
                           href={nd.url_oficial}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-white px-2 py-1 text-[11px] font-semibold text-[#11182B] hover:border-[#F5A114]"
+                          className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[11px] font-semibold text-[var(--ink)] hover:border-[var(--amber-500)]"
                         >
                           {nd.codigo_norma || nd.titulo}
-                          <ExternalLink className="h-2.5 w-2.5 text-[#64748B]" />
+                          <ExternalLink className="h-2.5 w-2.5 text-[var(--ink-muted)]" />
                         </a>
                       ) : (
                         <span
                           key={nd.id}
-                          className="inline-flex items-center rounded-md border border-[#E2E8F0] bg-white px-2 py-1 text-[11px] font-semibold text-[#475569]"
+                          className="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[11px] font-semibold text-[var(--ink-muted)]"
                         >
                           {nd.codigo_norma || nd.titulo}
                         </span>
@@ -327,10 +331,10 @@ export function UtilityNormasDrawer({ open, utilityKey, onClose }: UtilityNormas
         </div>
 
         {/* Rodapé */}
-        <div className="flex items-center justify-between gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3">
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--surface-subtle)] px-5 py-3">
           <Button asChild variant="outline" size="sm" className="text-xs">
             <Link href="/biblioteca?tab=normas">
-              <BookOpen className="h-3.5 w-3.5 text-[#D97706]" />
+              <BookOpen className="h-3.5 w-3.5 text-[var(--amber-700)]" />
               Abrir na Biblioteca Completa
             </Link>
           </Button>
@@ -339,6 +343,6 @@ export function UtilityNormasDrawer({ open, utilityKey, onClose }: UtilityNormas
           </Button>
         </div>
       </aside>
-    </div>
+    </Dialog>
   );
 }
