@@ -15,7 +15,6 @@ from app.schemas.sizing import QuickSizingRequest, QuickSizingResponse
 from app.services.concessionarias_rules import get_concessionaria_rule
 from app.services.irradiation import reference
 from app.services.equipment_library import (
-    ensure_default_equipment_library,
     get_accessible_equipment_doc,
 )
 
@@ -248,7 +247,6 @@ def _find_matching_library_doc(
 ) -> EquipmentDocument | None:
     if db is None:
         return None
-    ensure_default_equipment_library(db)
     stmt = (
         select(EquipmentDocument)
         .where(EquipmentDocument.category == category)

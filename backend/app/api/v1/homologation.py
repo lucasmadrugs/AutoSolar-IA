@@ -33,7 +33,6 @@ from app.services.audit_service import record_audit_log
 from app.services.equipment_catalog import MAJOR_BRAZILIAN_SUPPLIERS
 from app.services.equipment_library import (
     build_datasheets_and_inmetro_bundle_pdf,
-    ensure_default_equipment_library,
     match_project_equipment_docs,
     save_equipment_pdf,
     sync_suppliers_equipment_library,
@@ -92,6 +91,7 @@ def sync_equipment_library_with_suppliers(
     import time
     from app.services.quota_service import (
         acquire_global_sync_lock,
+        sync_heartbeat,
         record_usage_event,
         release_global_sync_lock,
     )
@@ -101,13 +101,15 @@ def sync_equipment_library_with_suppliers(
     run_status = "error"
     summary: dict = {}
     try:
-        result = sync_suppliers_equipment_library(db)
+        with sync_heartbeat(db, owner_id):
+            result = sync_suppliers_equipment_library(db)
         run_status = "ok"
         summary = {
             "total_synced": result["total_synced"],
             "official_datasheets_count": result["official_datasheets_count"],
         }
     finally:
+        db.rollback()
         release_global_sync_lock(db, owner_id=owner_id, run_status=run_status, summary=summary)
 
     record_usage_event(
@@ -146,7 +148,6 @@ def list_equipment_library(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> list[EquipmentDocumentResponse]:
     """Lista o catálogo sincronizado dos grandes fornecedores + equipamentos customizados do integrador."""
-    ensure_default_equipment_library(db)
     stmt = (
         select(EquipmentDocument)
         .where(
@@ -162,6 +163,10 @@ def list_equipment_library(
     if popular_only:
         stmt = stmt.where(EquipmentDocument.is_popular.is_(True))
     docs = db.execute(stmt).scalars().all()
+
+    if not any(d.integrador_id is None and d.specs_json for d in docs):
+        import logging
+        logging.getLogger(__name__).warning("Catálogo incompleto. Solicite sincronização à plataforma.")
 
     if brand and brand != "ALL":
         brand_l = brand.strip().lower()

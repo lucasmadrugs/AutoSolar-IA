@@ -192,3 +192,34 @@ def test_p11_resource_guard_limits_concurrency_cleanly(monkeypatch):
                 pass
         assert exc.value.status_code == 503
         assert exc.value.headers.get("Retry-After") == "5"
+
+
+def test_tenant_sizing_and_dossier_only_read_catalog(env, monkeypatch):
+    from app.services import equipment_library as catalog
+    sessions, client = env
+    _register(client, "legacy@solar.test")
+    with sessions.begin() as db:
+        db.add(catalog.EquipmentDocument(id="legacy", category="module", brand="Old", model_name="Legacy"))
+    monkeypatch.setattr(catalog, "sync_suppliers_equipment_library", lambda db: pytest.fail("sync global"))
+    assert client.get("/api/v1/equipment-library").status_code == 200
+    project = _create_project(client)
+    assert project.status_code == 201
+    with sessions() as db:
+        catalog.match_project_equipment_docs(db, db.get(catalog.Project, project.json()["id"]))
+        assert db.get(catalog.EquipmentDocument, "legacy") is not None
+        assert not db.deleted and not db.new and not db.dirty
+
+
+def test_sync_owner_renewal_and_failure_cooldown(env, monkeypatch):
+    from app.services import quota_service as quotas
+    sessions, _ = env
+    monkeypatch.setattr(settings, "global_sync_cooldown_seconds", 60)
+    with sessions() as db:
+        owner = quotas.acquire_global_sync_lock(db, actor_id="actor")
+        quotas.release_global_sync_lock(db, owner_id="other", run_status="ok")
+        assert not quotas.renew_global_sync_lock(db, "other")
+        assert quotas.renew_global_sync_lock(db, owner)
+        quotas.release_global_sync_lock(db, owner_id=owner, run_status="error")
+        with pytest.raises(HTTPException) as exc:
+            quotas.acquire_global_sync_lock(db, actor_id="actor")
+        assert exc.value.status_code == 429

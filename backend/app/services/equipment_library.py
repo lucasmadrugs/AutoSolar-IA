@@ -348,6 +348,11 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
         if key not in synced_keys and not (doc.specs_json or {}):
             db.delete(doc)
 
+    # Confirme a posse sob lock até o commit, mesmo após atraso no heartbeat.
+    if owner := db.info.get("sync_owner"):
+        from app.services.quota_service import renew_global_sync_lock
+        if not renew_global_sync_lock(db, owner):
+            raise HTTPException(409, "Posse da sincronização expirada. Tente novamente.")
     db.commit()
 
     total_modules = sum(1 for x in catalog if x["category"] == "module")
@@ -366,7 +371,7 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
 
 
 def ensure_default_equipment_library(db: Session) -> None:
-    """Garante que a biblioteca global sincronizada com grandes fornecedores esteja populada e atualizada."""
+    """Somente inicialização/CLI. Garante que a biblioteca global sincronizada com grandes fornecedores esteja populada e atualizada."""
     existing_globals = (
         db.execute(select(EquipmentDocument).where(EquipmentDocument.integrador_id.is_(None)))
         .scalars()
@@ -459,7 +464,6 @@ def get_accessible_equipment_doc(
     """Retorna um equipamento da biblioteca global ou do integrador autenticado."""
     if not doc_id:
         return None
-    ensure_default_equipment_library(db)
     stmt = select(EquipmentDocument).where(EquipmentDocument.id == doc_id)
     if integrador_id:
         stmt = stmt.where(
@@ -482,7 +486,6 @@ def match_project_equipment_docs(
     inverter_doc_id: str | None = None,
 ) -> tuple[EquipmentDocument | None, EquipmentDocument | None]:
     """Vincula automaticamente Datasheet e INMETRO priorizando a seleção do Dimensionamento Completo."""
-    ensure_default_equipment_library(db)
 
     stmt = (
         select(EquipmentDocument)

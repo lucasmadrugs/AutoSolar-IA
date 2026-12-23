@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from contextlib import contextmanager
 import time
 import uuid
 from dataclasses import dataclass
@@ -9,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -21,7 +22,7 @@ from app.models.project import Project
 logger = logging.getLogger("autosolar.quotas")
 
 GLOBAL_SYNC_LOCK_KEY = "global_catalog_sync"
-_LOCAL_SYNC_LOCK = threading.Lock()
+
 
 
 @dataclass(frozen=True)
@@ -338,87 +339,82 @@ def get_tenant_quota_status(db: Session, *, integrador_id: str, plano: str) -> d
     }
 
 
+def _clock(db: Session) -> int:
+    if db.get_bind().dialect.name == "postgresql":
+        return int(db.scalar(text("SELECT extract(epoch FROM clock_timestamp())")))
+    return int(time.time())
+
+
 def acquire_global_sync_lock(db: Session, *, actor_id: str) -> str:
-    """
-    Adquire trava exclusiva de concorrência + valida janela mínima (cooldown)
-    para sincronização global do catálogo de equipamentos.
-    """
-    if not _LOCAL_SYNC_LOCK.acquire(blocking=False):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Sincronização global do catálogo já está em andamento. Aguarde a conclusão.",
-        )
+    owner = str(uuid.uuid4())
+    now = _clock(db)
+    cooldown = max(0, settings.global_sync_cooldown_seconds)
+    acquired = db.scalar(text("""
+        INSERT INTO operation_locks
+            (lock_key, owner_id, locked_until, last_actor_id, last_status, last_summary, last_run_at)
+        VALUES (:key, :owner, :expiry, :actor, 'running', '{}', 0)
+        ON CONFLICT (lock_key) DO UPDATE SET
+            owner_id = excluded.owner_id, locked_until = excluded.locked_until,
+            last_actor_id = excluded.last_actor_id, last_status = 'running'
+        WHERE operation_locks.locked_until <= :now AND operation_locks.last_run_at <= :cutoff
+        RETURNING owner_id
+    """), dict(key=GLOBAL_SYNC_LOCK_KEY, owner=owner, expiry=now + max(30, settings.global_sync_lock_ttl_seconds),
+               actor=actor_id, now=now, cutoff=now - cooldown))
+    if not acquired:
+        row = db.get(OperationLock, GLOBAL_SYNC_LOCK_KEY, populate_existing=True)
+        if row and not row.owner_id and row.last_run_at + cooldown > now:
+            raise HTTPException(429, "Sincronização executada recentemente.",
+                                headers={"Retry-After": str(row.last_run_at + cooldown - now)})
+        raise HTTPException(409, "Sincronização global já em andamento.")
+    db.commit()
+    return owner
 
-    owner_id = str(uuid.uuid4())
-    now = int(time.time())
-    ttl = max(30, int(settings.global_sync_lock_ttl_seconds))
-    cooldown = max(0, int(settings.global_sync_cooldown_seconds))
 
+def _owned_lock(owner: str):
+    if not owner:
+        raise ValueError("Token de posse ausente.")
+    return update(OperationLock).where(OperationLock.lock_key == GLOBAL_SYNC_LOCK_KEY,
+                                       OperationLock.owner_id == owner)
+
+
+def renew_global_sync_lock(db: Session, owner: str) -> bool:
+    now = _clock(db)
+    return db.execute(_owned_lock(owner).where(OperationLock.locked_until > now)
+                      .values(locked_until=now + max(30, settings.global_sync_lock_ttl_seconds))).rowcount == 1
+
+
+@contextmanager
+def sync_heartbeat(db: Session, owner: str):
+    from app.core.database import apply_postgres_rls_context
+    stop = threading.Event()
+    engine = db.get_bind()
+    scope = db.info.get("autosolar_scope")
+
+    def heartbeat():
+        while not stop.wait(max(30, settings.global_sync_lock_ttl_seconds) / 3):
+            try:
+                with Session(engine) as worker, worker.begin():
+                    if scope:
+                        apply_postgres_rls_context(worker, *scope)
+                    if not renew_global_sync_lock(worker, owner):
+                        return
+            except Exception:
+                logger.exception("Falha ao renovar trava do catálogo")
+                return
+
+    thread = threading.Thread(target=heartbeat, daemon=True)
+    db.info["sync_owner"] = owner
+    thread.start()
     try:
-        row = db.execute(
-            select(OperationLock).where(OperationLock.lock_key == GLOBAL_SYNC_LOCK_KEY)
-        ).scalar_one_or_none()
-
-        if row is not None:
-            if row.locked_until > now:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Sincronização global do catálogo já está em andamento. Aguarde a conclusão.",
-                )
-            if cooldown > 0 and row.last_run_at > 0 and (now - row.last_run_at) < cooldown:
-                retry_after = max(1, cooldown - (now - row.last_run_at))
-                raise HTTPException(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    detail=(
-                        "Sincronização global executada recentemente. "
-                        f"Aguarde {retry_after}s antes de executar novamente."
-                    ),
-                    headers={"Retry-After": str(retry_after)},
-                )
-            row.owner_id = owner_id
-            row.locked_until = now + ttl
-            row.last_actor_id = actor_id
-            row.last_status = "running"
-        else:
-            row = OperationLock(
-                lock_key=GLOBAL_SYNC_LOCK_KEY,
-                owner_id=owner_id,
-                locked_until=now + ttl,
-                last_run_at=0,
-                last_actor_id=actor_id,
-                last_status="running",
-                last_summary={},
-            )
-            db.add(row)
-
-        db.commit()
-        return owner_id
-    except Exception:
-        db.rollback()
-        _LOCAL_SYNC_LOCK.release()
-        raise
-
-
-def release_global_sync_lock(
-    db: Session,
-    *,
-    owner_id: str,
-    run_status: str,
-    summary: dict[str, Any] | None = None,
-) -> None:
-    """Libera trava da sincronização global e registra metadados da execução (sem PII)."""
-    now = int(time.time())
-    try:
-        row = db.execute(
-            select(OperationLock).where(OperationLock.lock_key == GLOBAL_SYNC_LOCK_KEY)
-        ).scalar_one_or_none()
-        if row is not None and row.owner_id == owner_id:
-            row.locked_until = 0
-            if run_status == "ok":
-                row.last_run_at = now
-            row.last_status = run_status[:32]
-            row.last_summary = summary or {}
-            db.commit()
+        yield
     finally:
-        if _LOCAL_SYNC_LOCK.locked():
-            _LOCAL_SYNC_LOCK.release()
+        stop.set()
+        thread.join(timeout=2)
+        db.info.pop("sync_owner", None)
+
+
+def release_global_sync_lock(db: Session, *, owner_id: str, run_status: str,
+                             summary: dict[str, Any] | None = None) -> None:
+    db.execute(_owned_lock(owner_id).values(owner_id="", locked_until=0, last_run_at=_clock(db),
+                                            last_status=run_status[:32], last_summary=summary or {}))
+    db.commit()
