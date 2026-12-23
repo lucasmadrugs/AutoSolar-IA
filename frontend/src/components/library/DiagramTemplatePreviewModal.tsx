@@ -213,7 +213,7 @@ export function DiagramTemplatePreviewModal({
                 type="button"
                 onClick={() => updateControls({ mode: opt.id })}
                 className={cn(
-                  "rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer",
+                  "rounded-lg px-3 py-1.5 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                   activeMode === opt.id
                     ? "bg-[var(--navy-950)] text-[var(--surface)]"
                     : "bg-[var(--surface)] text-[var(--ink-muted)] border border-[var(--line)] hover:text-[var(--ink)]",
@@ -284,7 +284,7 @@ export function DiagramTemplatePreviewModal({
               <div className="overflow-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
                 <div
                   id="library-diagram-svg-canvas"
-                  className="mx-auto transition-all duration-150 [&_svg]:h-auto [&_svg]:w-full"
+                  className="mx-auto transition-[width] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)] motion-reduce:transition-none [&_svg]:h-auto [&_svg]:w-full"
                   style={{ width: `${zoom}%`, minWidth: "640px" }}
                   dangerouslySetInnerHTML={{ __html: preview.svg_preview }}
                 />

@@ -351,7 +351,7 @@ export function UtilityDocumentsStep({
 
           {/* Condições de aplicabilidade das subetapas */}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
+            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
               <input
                 id="field-applicant_is_holder"
                 type="checkbox"
@@ -362,7 +362,7 @@ export function UtilityDocumentsStep({
               <span>Solicitante diferente do titular (exige procuração)</span>
             </label>
 
-            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
+            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
               <input
                 id="field-remote_self_consumption"
                 type="checkbox"
@@ -373,7 +373,7 @@ export function UtilityDocumentsStep({
               <span>Possui UCs beneficiárias / rateio de créditos</span>
             </label>
 
-            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
+            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
               <input
                 id="field-credit_change_requested"
                 type="checkbox"
@@ -387,7 +387,7 @@ export function UtilityDocumentsStep({
 
           {/* Tabela de Beneficiárias (quando aplicável) com validação inline de % */}
           {remoteSelfConsumption && (
-            <div className="rounded-xl border border-[var(--line)] bg-white p-4 space-y-3">
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-bold text-[var(--ink)]">
@@ -443,7 +443,7 @@ export function UtilityDocumentsStep({
                           next[idx] = { ...next[idx], uc_number: e.target.value };
                           setCreditAllocations(next);
                         }}
-                        className="sm:col-span-3 min-h-10 font-mono text-xs bg-white"
+                        className="sm:col-span-3 min-h-10 font-mono text-xs bg-[var(--surface)]"
                       />
                       <Input
                         placeholder="Titular"
@@ -453,7 +453,7 @@ export function UtilityDocumentsStep({
                           next[idx] = { ...next[idx], holder_name: e.target.value };
                           setCreditAllocations(next);
                         }}
-                        className="sm:col-span-3 min-h-10 text-xs bg-white"
+                        className="sm:col-span-3 min-h-10 text-xs bg-[var(--surface)]"
                       />
                       <Input
                         placeholder="Endereço"
@@ -463,7 +463,7 @@ export function UtilityDocumentsStep({
                           next[idx] = { ...next[idx], address: e.target.value };
                           setCreditAllocations(next);
                         }}
-                        className="sm:col-span-3 min-h-10 text-xs bg-white"
+                        className="sm:col-span-3 min-h-10 text-xs bg-[var(--surface)]"
                       />
                       <Input
                         id={idx === 0 ? "field-credit_allocations" : undefined}
@@ -478,7 +478,7 @@ export function UtilityDocumentsStep({
                           next[idx] = { ...next[idx], percentage: Number(e.target.value) };
                           setCreditAllocations(next);
                         }}
-                        className="sm:col-span-2 min-h-10 font-mono text-xs bg-white"
+                        className="sm:col-span-2 min-h-10 font-mono text-xs bg-[var(--surface)]"
                       />
                       <Button
                         type="button"
@@ -525,11 +525,11 @@ export function UtilityDocumentsStep({
                   aria-selected={selected}
                   onClick={() => setActiveSubId(sub.id)}
                   className={cn(
-                    "min-h-11 rounded-lg border px-3.5 py-2 text-left text-xs font-bold transition-all cursor-pointer",
+                    "min-h-11 rounded-lg border px-3.5 py-2 text-left text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-500)]",
                     selected
-                      ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-white"
-                      : "border-[var(--border)] bg-white text-[var(--ink)] hover:border-[var(--amber-600)]",
+                      ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
+                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--amber-600)]",
                   )}
                 >
                   <span className="font-mono text-[10px] opacity-80 mr-1.5">{sub.codigo}</span>
@@ -598,7 +598,7 @@ export function UtilityDocumentsStep({
                             {campo.rotulo}
                           </Label>
                           <div className="flex items-center gap-1">
-                            <span className="rounded bg-white border border-[var(--border)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ink-muted)]">
+                            <span className="rounded bg-[var(--surface)] border border-[var(--border)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ink-muted)]">
                               {ORIGIN_LABELS[campo.origem] || campo.origem}
                             </span>
                             {campo.canonico && !campo.editavel && (
@@ -617,7 +617,7 @@ export function UtilityDocumentsStep({
                           <div
                             id={`field-${campo.id}`}
                             tabIndex={0}
-                            className="min-h-10 rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-xs font-mono text-[var(--ink)]"
+                            className="min-h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-mono text-[var(--ink)]"
                           >
                             {currentVal === null || currentVal === undefined || currentVal === ""
                               ? "—"
@@ -636,7 +636,7 @@ export function UtilityDocumentsStep({
                             onChange={(e) =>
                               setModuleFields((prev) => ({ ...prev, [campo.id]: e.target.value }))
                             }
-                            className="min-h-11 bg-white text-xs"
+                            className="min-h-11 bg-[var(--surface)] text-xs"
                           >
                             <option value="">Selecione...</option>
                             {campo.opcoes.map((opt) => (
@@ -646,7 +646,7 @@ export function UtilityDocumentsStep({
                             ))}
                           </Select>
                         ) : campo.tipo === "boolean" ? (
-                          <label className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border)] bg-white px-3 text-xs font-semibold text-[var(--ink)] cursor-pointer">
+                          <label className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] cursor-pointer">
                             <input
                               id={`field-${campo.id}`}
                               type="checkbox"
@@ -669,7 +669,7 @@ export function UtilityDocumentsStep({
                             onChange={(e) =>
                               setModuleFields((prev) => ({ ...prev, [campo.id]: e.target.value }))
                             }
-                            className="bg-white text-xs"
+                            className="bg-[var(--surface)] text-xs"
                           />
                         ) : (
                           <Input
@@ -680,7 +680,7 @@ export function UtilityDocumentsStep({
                             }
                             aria-invalid={Boolean(err)}
                             className={cn(
-                              "min-h-11 bg-white text-xs font-mono",
+                              "min-h-11 bg-[var(--surface)] text-xs font-mono",
                               err && "border-[var(--danger)] focus-visible:ring-[var(--danger)]",
                             )}
                           />
@@ -712,7 +712,7 @@ export function UtilityDocumentsStep({
                   {activeSub.documentos.map(({ documento, aplicavel, motivo_nao_aplicavel, pode_gerar_previa }) => (
                     <div
                       key={documento.id}
-                      className="rounded-xl border border-[var(--border)] bg-white p-4 space-y-2.5"
+                      className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2.5"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-1 min-w-0">
@@ -815,7 +815,7 @@ export function UtilityDocumentsStep({
                       </div>
                       <label
                         htmlFor={`field-${up.doc_kind}`}
-                        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-white px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
+                        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
                       >
                         {uploadingKind === up.doc_kind ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -868,7 +868,7 @@ export function UtilityDocumentsStep({
       )}
 
       {/* Barra de navegação da Etapa 4 */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-white p-4 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs">
         <Button
           type="button"
           variant="outline"

@@ -278,7 +278,7 @@ export function RegisterEquipmentForm({
                   type="button"
                   onClick={() => setCategory("module")}
                   className={cn(
-                    "flex items-center gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer",
+                    "flex items-center gap-3 rounded-xl border p-3.5 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
                     category === "module"
                       ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
                       : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--line)] hover:bg-[var(--surface-subtle)]",
@@ -310,7 +310,7 @@ export function RegisterEquipmentForm({
                   type="button"
                   onClick={() => setCategory("inverter")}
                   className={cn(
-                    "flex items-center gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer",
+                    "flex items-center gap-3 rounded-xl border p-3.5 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
                     category === "inverter"
                       ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
                       : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--line)] hover:bg-[var(--surface-subtle)]",
@@ -715,7 +715,7 @@ export function RegisterEquipmentForm({
                       type="button"
                       onClick={() => toggleSupplier(sup.name)}
                       className={cn(
-                        "rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer",
+                        "rounded-full px-3 py-1 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                         active
                           ? "bg-[var(--navy-950)] text-[var(--surface)]"
                           : "border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:border-[var(--line)] hover:text-[var(--ink)]",

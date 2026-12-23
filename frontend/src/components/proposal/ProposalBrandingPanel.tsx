@@ -285,7 +285,7 @@ export function ProposalBrandingPanel({
                       type="button"
                       onClick={() => updateField("proposal_type", item.id)}
                       className={cn(
-                        "flex flex-col items-start rounded-xl border p-3.5 text-left transition-all cursor-pointer",
+                        "flex flex-col items-start rounded-xl border p-3.5 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
                         active
                           ? "border-[var(--navy-950)] bg-[var(--surface-subtle)] ring-2 ring-[var(--amber-500)]/40"
                           : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--ink-muted)]",
@@ -329,7 +329,7 @@ export function ProposalBrandingPanel({
                       type="button"
                       onClick={() => updateField("design_template", tpl.id)}
                       className={cn(
-                        "group relative flex flex-col rounded-xl border p-2.5 text-left transition-all cursor-pointer",
+                        "group relative flex flex-col rounded-xl border p-2.5 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
                         active
                           ? "border-[var(--navy-950)] bg-[var(--surface-subtle)] ring-2 ring-[var(--amber-500)]/40"
                           : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--ink-muted)]",
@@ -482,7 +482,7 @@ export function ProposalBrandingPanel({
                         })
                       }
                       className={cn(
-                        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer",
+                        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                         isCurrent
                           ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
                           : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink-muted)]",

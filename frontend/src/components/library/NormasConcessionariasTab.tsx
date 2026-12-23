@@ -533,7 +533,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                   });
                 }}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                  "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                   onlyInVault
                     ? "border-[var(--success)] bg-[var(--success-bg)] text-[var(--success-text)]"
                     : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--success)] hover:text-[var(--success-text)]",
@@ -557,7 +557,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                   });
                 }}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                  "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                   onlyPending
                     ? "border-[var(--amber-500)] bg-[var(--amber-bg)] text-[var(--amber-700)]"
                     : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--line)]",
@@ -611,7 +611,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                 type="button"
                 onClick={() => setSelectedGroup("ALL")}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                   selectedGroup === "ALL"
                     ? "bg-[var(--navy-950)] text-[var(--surface)]"
                     : "border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:border-[var(--line)] hover:text-[var(--ink)]",
@@ -633,7 +633,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                     type="button"
                     onClick={() => setSelectedGroup(chip)}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                      "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                       active
                         ? "bg-[var(--navy-950)] text-[var(--surface)]"
                         : "border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--line)] hover:bg-[var(--surface-subtle)]",
@@ -659,7 +659,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                 type="button"
                 onClick={() => setSelectedCategory("ALL")}
                 className={cn(
-                  "rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer",
+                  "rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                   selectedCategory === "ALL"
                     ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
                     : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--line)]",
@@ -675,7 +675,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                     type="button"
                     onClick={() => setSelectedCategory(cat.id)}
                     className={cn(
-                      "rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer",
+                      "rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                       active
                         ? "border-[var(--amber-500)] bg-[var(--amber-bg)] text-[var(--amber-700)] font-bold"
                         : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--line)] hover:text-[var(--ink)]",

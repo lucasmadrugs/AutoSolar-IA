@@ -88,10 +88,10 @@ function Sheet({ model, selected, select, insert, zoom, showSlots, busy }: {
           {showSlots && model.insert_slots.map(slot => (
             <button type="button" key={slot.slot_id} title={slot.label} aria-label={slot.label}
               disabled={busy} onClick={() => insert(slot.zone_type)}
-              className="group absolute flex size-5 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--success)] bg-[var(--success-bg)] text-[var(--success-text)] shadow-sm hover:bg-[var(--success-text)] hover:text-white focus-visible:ring-2 disabled:opacity-50"
+              className="group absolute flex size-5 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--success)] bg-[var(--success-bg)] text-[var(--success-text)] shadow-sm hover:bg-[var(--success-text)] hover:text-[var(--surface)] focus-visible:ring-2 disabled:opacity-50"
               style={{ left: `${slot.anchor.x * 100}%`, top: `${slot.anchor.y * 100}%`, zIndex: model.zones.length + 1 }}>
               <Plus size={14} />
-              <span className="pointer-events-none absolute bottom-full mb-1 hidden w-max rounded bg-[var(--navy-950)] px-2 py-1 text-xs text-white group-hover:block group-focus-visible:block">
+              <span className="pointer-events-none absolute bottom-full mb-1 hidden w-max rounded bg-[var(--navy-950)] px-2 py-1 text-xs text-[var(--surface)] group-hover:block group-focus-visible:block">
                 {slot.label}
               </span>
             </button>
@@ -332,7 +332,7 @@ export function DiagramBoard({ projectId, filename, options, onClose, onSaved }:
   return (
     <dialog ref={dialog} aria-label="Editar Diagrama" onCancel={e => { e.preventDefault(); close(); }}
       className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none bg-white p-0 text-[var(--ink)] backdrop:bg-[var(--navy-950)]/60 open:flex open:flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-2 bg-[var(--navy-950)] px-4 py-3 text-white">
+      <header className="flex flex-wrap items-center justify-between gap-2 bg-[var(--navy-950)] px-4 py-3 text-[var(--surface)]">
         <div className="flex min-w-0 items-center gap-3">
           <PencilRuler className="shrink-0 text-[var(--amber-400)]" />
           <div className="min-w-0">
@@ -344,7 +344,7 @@ export function DiagramBoard({ projectId, filename, options, onClose, onSaved }:
           {initial && (initial.revisao > 1 ? (
             <select aria-label="Restaurar revisão" value="" disabled={saving || restoring || pending}
               onChange={e => restore(Number(e.target.value))}
-              className="max-w-36 rounded-md bg-[var(--navy-800)] px-2 py-1.5 text-xs text-white">
+              className="max-w-36 rounded-md bg-[var(--navy-800)] px-2 py-1.5 text-xs text-[var(--surface)]">
               <option value="" disabled>R{initial.revisao}{dirty ? " · Rascunho" : " · Histórico"}</option>
               {Array.from({ length: initial.revisao-1 }, (_, i) => initial.revisao-i-1).map(revision => (
                 <option key={revision} value={revision}>Restaurar R{revision}</option>
@@ -354,7 +354,7 @@ export function DiagramBoard({ projectId, filename, options, onClose, onSaved }:
           <Button type="button" size="sm" disabled={!dirty || pending || saving || restoring} onClick={save}>
             {saving ? <Loader2 className="animate-spin" /> : <Save />} Salvar revisão
           </Button>
-          <Button type="button" size="icon" variant="ghost" className="text-white hover:bg-white/10"
+          <Button type="button" size="icon" variant="ghost" className="text-[var(--surface)] hover:bg-[var(--surface)]/10"
             aria-label="Fechar editor" disabled={saving} onClick={close}><X /></Button>
         </div>
       </header>
@@ -395,7 +395,7 @@ export function DiagramBoard({ projectId, filename, options, onClose, onSaved }:
                 : <span>{origins[model.origem_layout]}</span>}
             </footer>
           </section>
-          <aside className="flex min-h-0 flex-col border-l bg-white">
+          <aside className="flex min-h-0 flex-col border-l bg-[var(--surface)]">
             <div key={zone?.zone_id} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
               {zone ? <Inspector zone={zone} edit={edits[selected]} update={edit => update(selected, edit)} back={() => setSelected("")} />
                 : <RegionList model={model} select={setSelected} insert={insert} busy={pending || saving} />}

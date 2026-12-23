@@ -810,7 +810,7 @@ export default function BibliotecaPage() {
                             type="button"
                             onClick={() => setDsCategory(cat.id)}
                             className={cn(
-                              "rounded-md px-3 py-1.5 transition-all cursor-pointer",
+                              "rounded-md px-3 py-1.5 transition-colors duration-[var(--duration-quick)] cursor-pointer",
                               dsCategory === cat.id
                                 ? "bg-[var(--surface)] text-[var(--ink)] font-bold "
                                 : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
@@ -825,7 +825,7 @@ export default function BibliotecaPage() {
                         type="button"
                         onClick={() => setDsPopularOnly((v) => !v)}
                         className={cn(
-                          "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                          "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                           dsPopularOnly
                             ? "border-[var(--amber-500)] bg-[var(--amber-bg)] text-[var(--amber-700)]"
                             : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--line)]",
@@ -860,7 +860,7 @@ export default function BibliotecaPage() {
                         type="button"
                         onClick={() => setSelectedSupplier("ALL")}
                         className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                          "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                           selectedSupplier === "ALL"
                             ? "bg-[var(--navy-950)] text-[var(--surface)]"
                             : "border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:border-[var(--line)] hover:text-[var(--ink)]",
@@ -878,7 +878,7 @@ export default function BibliotecaPage() {
                           type="button"
                           onClick={() => setSelectedSupplier(CUSTOM_SUPPLIER_KEY)}
                           className={cn(
-                            "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                            "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                             selectedSupplier === CUSTOM_SUPPLIER_KEY
                               ? "bg-[var(--amber-500)] text-[var(--ink)] font-bold"
                               : "border border-[var(--amber-500)]/40 bg-[var(--amber-bg)] text-[var(--amber-700)] hover:bg-[var(--amber-bg)]",
@@ -898,7 +898,7 @@ export default function BibliotecaPage() {
                             type="button"
                             onClick={() => setSelectedSupplier(sup.name)}
                             className={cn(
-                              "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                              "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                               active
                                 ? "bg-[var(--navy-950)] text-[var(--surface)]"
                                 : "border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--line)] hover:bg-[var(--surface-subtle)]",
@@ -1345,7 +1345,7 @@ export default function BibliotecaPage() {
                         type="button"
                         onClick={() => setDiagOfficialFilter("ALL")}
                         className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer",
+                          "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                           diagOfficialFilter === "ALL"
                             ? "bg-[var(--navy-950)] text-[var(--surface)]"
                             : "border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:border-[var(--line)]",
@@ -1379,7 +1379,7 @@ export default function BibliotecaPage() {
                           )
                         }
                         className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer",
+                          "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                           diagOfficialFilter === "with_official"
                             ? "bg-[var(--success-text)] text-[var(--surface)] "
                             : "border border-[var(--success-border)] bg-[var(--success-bg)]/70 text-[var(--success-text)] hover:bg-[var(--success-bg)]",
@@ -1397,7 +1397,7 @@ export default function BibliotecaPage() {
                           )
                         }
                         className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer",
+                          "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                           diagOfficialFilter === "direct_template"
                             ? "bg-[var(--amber-700)] text-[var(--surface)] "
                             : "border border-[var(--amber-border)] bg-[var(--amber-bg)]/80 text-[var(--warning-text)] hover:bg-[var(--amber-bg)]",

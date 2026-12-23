@@ -338,7 +338,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display text-base sm:text-lg font-extrabold text-[var(--ink)]">
+                  <h2 className="font-sans text-base sm:text-lg font-extrabold text-[var(--ink)]">
                     Proposta Comercial PDF
                   </h2>
                   {previewing && (
@@ -393,7 +393,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
 
           {/* 4 KPIs de Fechamento sempre visíveis */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
-            <div className="rounded-xl bg-[var(--navy-950)] p-4 text-white">
+            <div className="rounded-xl bg-[var(--navy-950)] p-4 text-[var(--surface)]">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-subtle)]">
                 Investimento Total
               </span>
@@ -414,7 +414,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
               </span>
               <p
                 id="proposal-kpi-payback"
-                className="mt-1.5 font-display text-xl font-extrabold text-[var(--ink)]"
+                className="mt-1.5 font-sans text-xl font-extrabold text-[var(--ink)]"
               >
                 {analysis.simple_payback_label}
               </p>
@@ -503,9 +503,9 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
           type="button"
           onClick={() => setActiveSection("config")}
           className={cn(
-            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer",
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
             activeSection === "config"
-              ? "bg-[var(--navy-950)] text-white shadow-xs"
+              ? "bg-[var(--navy-950)] text-[var(--surface)] shadow-xs"
               : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
           )}
         >
@@ -517,9 +517,9 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
           type="button"
           onClick={() => setActiveSection("analysis")}
           className={cn(
-            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer",
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
             activeSection === "analysis"
-              ? "bg-[var(--navy-950)] text-white shadow-xs"
+              ? "bg-[var(--navy-950)] text-[var(--surface)] shadow-xs"
               : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
           )}
         >
@@ -585,7 +585,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         className={cn(
                           "rounded px-2 py-0.5 text-[10px] font-mono font-bold transition-colors cursor-pointer",
                           Number(marginPct) === preset
-                            ? "bg-[var(--navy-950)] text-white"
+                            ? "bg-[var(--navy-950)] text-[var(--surface)]"
                             : "bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:bg-[var(--border)]",
                         )}
                       >
@@ -686,7 +686,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         type="number"
                         step="1"
                         min="0"
-                        className="font-mono h-9 text-xs bg-white"
+                        className="font-mono h-9 text-xs bg-[var(--surface)]"
                         value={cipMonthly}
                         onChange={(e) => setCipMonthly(e.target.value)}
                       />
@@ -699,7 +699,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         step="0.5"
                         min="0"
                         max="25"
-                        className="font-mono h-9 text-xs bg-white"
+                        className="font-mono h-9 text-xs bg-[var(--surface)]"
                         value={energyInflation}
                         onChange={(e) => setEnergyInflation(e.target.value)}
                       />
@@ -712,7 +712,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         step="0.5"
                         min="1"
                         max="30"
-                        className="font-mono h-9 text-xs bg-white"
+                        className="font-mono h-9 text-xs bg-[var(--surface)]"
                         value={discountRate}
                         onChange={(e) => setDiscountRate(e.target.value)}
                       />
@@ -725,7 +725,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         step="5"
                         min="5"
                         max="85"
-                        className="font-mono h-9 text-xs bg-white"
+                        className="font-mono h-9 text-xs bg-[var(--surface)]"
                         value={simultaneity}
                         onChange={(e) => setSimultaneity(e.target.value)}
                       />
@@ -738,7 +738,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         step="0.5"
                         min="12"
                         max="30"
-                        className="font-mono h-9 text-xs bg-white"
+                        className="font-mono h-9 text-xs bg-[var(--surface)]"
                         value={systemLosses}
                         onChange={(e) => setSystemLosses(e.target.value)}
                       />
@@ -751,7 +751,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         step="0.05"
                         min="0.2"
                         max="5"
-                        className="font-mono h-9 text-xs bg-white"
+                        className="font-mono h-9 text-xs bg-[var(--surface)]"
                         value={financingRate}
                         onChange={(e) => setFinancingRate(e.target.value)}
                       />
@@ -763,7 +763,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                       <Label htmlFor="proposal-title-input">Título na Capa da Proposta</Label>
                       <Input
                         id="proposal-title-input"
-                        className="bg-white"
+                        className="bg-[var(--surface)]"
                         value={proposalTitle}
                         onChange={(e) => setProposalTitle(e.target.value)}
                       />
@@ -772,7 +772,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                       <Label htmlFor="proposal-notes-input">Observações Comerciais (Aceite)</Label>
                       <Textarea
                         id="proposal-notes-input"
-                        className="min-h-[60px] text-xs bg-white"
+                        className="min-h-[60px] text-xs bg-[var(--surface)]"
                         value={commercialNotes}
                         onChange={(e) => setCommercialNotes(e.target.value)}
                       />
@@ -820,10 +820,10 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                       type="button"
                       onClick={() => setBranding((prev) => ({ ...prev, proposal_type: item.id }))}
                       className={cn(
-                        "flex flex-col items-start rounded-xl border p-3.5 text-left transition-all cursor-pointer",
+                        "flex flex-col items-start rounded-xl border p-3.5 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
                         active
                           ? "border-[var(--navy-950)] bg-[var(--surface-subtle)] ring-2 ring-[var(--amber-500)]/45"
-                          : "border-[var(--border)] bg-white hover:border-[var(--line)]",
+                          : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--line)]",
                       )}
                     >
                       <div className="flex w-full items-center justify-between gap-2">
@@ -862,15 +862,15 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                   </span>
                   <span className="inline-flex items-center -space-x-1" aria-label="Paleta ativa">
                     <span
-                      className="h-3.5 w-3.5 rounded-full border border-white shadow-xs"
+                      className="h-3.5 w-3.5 rounded-full border border-[var(--surface)] shadow-xs"
                       style={{ backgroundColor: branding.primary_color }}
                     />
                     <span
-                      className="h-3.5 w-3.5 rounded-full border border-white shadow-xs"
+                      className="h-3.5 w-3.5 rounded-full border border-[var(--surface)] shadow-xs"
                       style={{ backgroundColor: branding.accent_color }}
                     />
                     <span
-                      className="h-3.5 w-3.5 rounded-full border border-white shadow-xs"
+                      className="h-3.5 w-3.5 rounded-full border border-[var(--surface)] shadow-xs"
                       style={{ backgroundColor: branding.highlight_color }}
                     />
                   </span>
@@ -1019,12 +1019,12 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         <div className="w-full h-full flex items-end justify-center gap-1">
                           <div
                             title={`${m.month} — Consumo: ${m.consumption_kwh} kWh`}
-                            className="flex-1 max-w-[16px] rounded-t-sm bg-[var(--navy-950)] transition-all"
+                            className="flex-1 max-w-[16px] rounded-t-sm bg-[var(--navy-950)] transition-[height] duration-[var(--duration-fast)] ease-[var(--ease-smooth-out)] motion-reduce:transition-none"
                             style={{ height: `${consPct}%` }}
                           />
                           <div
                             title={`${m.month} — Geração: ${m.generation_kwh} kWh`}
-                            className="flex-1 max-w-[16px] rounded-t-sm bg-[var(--amber-500)] transition-all"
+                            className="flex-1 max-w-[16px] rounded-t-sm bg-[var(--amber-500)] transition-[height] duration-[var(--duration-fast)] ease-[var(--ease-smooth-out)] motion-reduce:transition-none"
                             style={{ height: `${genPct}%` }}
                           />
                         </div>

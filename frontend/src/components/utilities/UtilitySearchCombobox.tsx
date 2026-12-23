@@ -361,7 +361,7 @@ export function UtilitySearchCombobox({
                                   className={cn(
                                     "rounded-[var(--radius-stamp)] px-1.5 py-0.5 text-[10px] font-medium",
                                     isSelected
-                                      ? "bg-white/15 text-white/85"
+                                      ? "bg-[var(--surface)]/15 text-[var(--surface)]/85"
                                       : "bg-[var(--surface-subtle)] text-[var(--ink-muted)]",
                                   )}
                                 >
@@ -372,7 +372,7 @@ export function UtilitySearchCombobox({
                             <p
                               className={cn(
                                 "mt-0.5 truncate text-[11px]",
-                                isSelected ? "text-white/75" : "text-[var(--ink-muted)]",
+                                isSelected ? "text-[var(--surface)]/75" : "text-[var(--ink-muted)]",
                               )}
                             >
                               {item.display_name}
@@ -390,7 +390,7 @@ export function UtilitySearchCombobox({
                               <span
                                 className={cn(
                                   "font-mono",
-                                  isSelected ? "text-white/75" : "text-[var(--ink-muted)]",
+                                  isSelected ? "text-[var(--surface)]/75" : "text-[var(--ink-muted)]",
                                 )}
                               >
                                 · {item.norm_code.split("/")[0].trim()}

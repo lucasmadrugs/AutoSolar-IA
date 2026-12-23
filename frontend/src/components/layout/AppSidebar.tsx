@@ -110,7 +110,7 @@ export function AppSidebar() {
   const navContent = (isMobileDrawer: boolean) => (
     <div className="flex h-full flex-col overflow-y-auto bg-[var(--navy-950)] text-[var(--surface)]">
       {/* Marca Oficial AUTOSOLAR IA */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-5 py-5">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--surface)]/10 px-5 py-5">
         <Link
           href={onboardingLocked ? "/perfil?onboarding=1" : "/dashboard"}
           className="app-focus-dark flex min-h-11 items-center rounded-[var(--radius-stamp)] transition-opacity duration-[var(--duration-quick)] hover:opacity-90"
@@ -125,7 +125,7 @@ export function AppSidebar() {
             type="button"
             aria-label="Fechar menu"
             onClick={() => setMobileOpen(false)}
-            className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-white/75 transition-colors hover:bg-white/10 hover:text-[var(--surface)]"
+            className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-[var(--surface)]/75 transition-colors hover:bg-[var(--surface)]/10 hover:text-[var(--surface)]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -138,10 +138,10 @@ export function AppSidebar() {
           {onboardingLocked && (
             <div
               id="sidebar-onboarding-notice"
-              className="mb-3 rounded-[var(--radius-control)] border border-[var(--amber-500)]/40 bg-[var(--amber-500)]/12 px-3.5 py-3 text-xs leading-snug text-[#fde68a]"
+              className="mb-3 rounded-[var(--radius-control)] border border-[var(--amber-500)]/40 bg-[var(--amber-500)]/12 px-3.5 py-3 text-xs leading-snug text-[var(--amber-bg)]"
             >
               <p className="font-semibold text-[var(--amber-400)]">Configuração inicial</p>
-              <p className="mt-1 text-white/85">
+              <p className="mt-1 text-[var(--surface)]/85">
                 Finalize o <strong>Meu Perfil Técnico</strong> para liberar o Dashboard e criar projetos.
               </p>
             </div>
@@ -161,13 +161,13 @@ export function AppSidebar() {
                   id={item.id}
                   aria-disabled="true"
                   title="Conclua e salve seu Perfil Técnico primeiro para liberar esta aba"
-                  className="flex min-h-11 items-center justify-between rounded-[var(--radius-control)] bg-white/[0.03] px-3.5 py-2.5 text-sm font-medium text-white/45 cursor-not-allowed select-none"
+                  className="flex min-h-11 items-center justify-between rounded-[var(--radius-control)] bg-[var(--surface)]/[0.03] px-3.5 py-2.5 text-sm font-medium text-[var(--surface)]/45 cursor-not-allowed select-none"
                 >
                   <span className="flex items-center gap-3">
-                    <Icon className="h-[18px] w-[18px] shrink-0 text-white/40" aria-hidden={true} />
+                    <Icon className="h-[18px] w-[18px] shrink-0 text-[var(--surface)]/40" aria-hidden={true} />
                     <span>{item.label}</span>
                   </span>
-                  <Lock className="h-3.5 w-3.5 shrink-0 text-white/40" aria-hidden="true" />
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--surface)]/40" aria-hidden="true" />
                 </div>
               );
             }
@@ -186,8 +186,8 @@ export function AppSidebar() {
                   active
                     ? "bg-[var(--amber-500)] text-[var(--ink)]"
                     : isWizard
-                      ? "text-[#fde68a] hover:bg-[var(--navy-800)] hover:text-[var(--amber-400)]"
-                      : "text-white/80 hover:bg-[var(--navy-800)] hover:text-[var(--surface)]",
+                      ? "text-[var(--amber-bg)] hover:bg-[var(--navy-800)] hover:text-[var(--amber-400)]"
+                      : "text-[var(--surface)]/80 hover:bg-[var(--navy-800)] hover:text-[var(--surface)]",
                 )}
               >
                 <span className="flex items-center gap-3">
@@ -199,7 +199,7 @@ export function AppSidebar() {
                         ? "text-[var(--ink)]"
                         : isWizard
                           ? "text-[var(--amber-500)]"
-                          : "text-white/60",
+                          : "text-[var(--surface)]/60",
                     )}
                   />
                   <span>{item.label}</span>
@@ -222,7 +222,7 @@ export function AppSidebar() {
         </div>
 
         {/* Política de Dados no final da coluna de opções */}
-        <div className="mt-4 border-t border-white/10 pt-3">
+        <div className="mt-4 border-t border-[var(--surface)]/10 pt-3">
           {(() => {
             const PolicyIcon = POLICY_NAV_ITEM.icon;
             const active = POLICY_NAV_ITEM.match(pathname);
@@ -236,14 +236,14 @@ export function AppSidebar() {
                   "app-focus-dark flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold transition-[color,background-color] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)]",
                   active
                     ? "bg-[var(--amber-500)] text-[var(--ink)]"
-                    : "text-white/70 hover:bg-[var(--navy-800)] hover:text-[var(--surface)]",
+                    : "text-[var(--surface)]/70 hover:bg-[var(--navy-800)] hover:text-[var(--surface)]",
                 )}
               >
                 <PolicyIcon
                   aria-hidden={true}
                   className={cn(
                     "h-4 w-4 shrink-0",
-                    active ? "text-[var(--ink)]" : "text-[#4cc3a0]",
+                    active ? "text-[var(--ink)]" : "text-[var(--success-border)]",
                   )}
                 />
                 <span>{POLICY_NAV_ITEM.label}</span>
@@ -254,15 +254,15 @@ export function AppSidebar() {
       </nav>
 
       {/* Rodapé com Conta Conectada + Sair */}
-      <div className="border-t border-white/10 p-4 pb-6">
+      <div className="border-t border-[var(--surface)]/10 p-4 pb-6">
         {user && (
-          <div className="space-y-2.5 rounded-[var(--radius-control)] border border-white/10 bg-[var(--navy-800)]/70 px-3.5 py-3">
+          <div className="space-y-2.5 rounded-[var(--radius-control)] border border-[var(--surface)]/10 bg-[var(--navy-800)]/70 px-3.5 py-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-white/70">
+              <span className="text-[11px] font-semibold text-[var(--surface)]/70">
                 Conta conectada
               </span>
               <span
-                className="inline-flex h-2 w-2 rounded-full bg-[#4cc3a0]"
+                className="inline-flex h-2 w-2 rounded-full bg-[var(--success-border)]"
                 aria-hidden="true"
               />
             </div>
@@ -274,7 +274,7 @@ export function AppSidebar() {
               >
                 {user.nome_empresa}
               </p>
-              <p className="truncate text-[11px] text-white/70" title={user.email}>
+              <p className="truncate text-[11px] text-[var(--surface)]/70" title={user.email}>
                 {user.email}
               </p>
             </div>
@@ -282,7 +282,7 @@ export function AppSidebar() {
               id="btn-logout"
               type="button"
               onClick={() => logout()}
-              className="app-focus-dark flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] border border-white/15 bg-white/5 px-3 text-xs font-semibold text-[var(--surface)] transition-colors duration-[var(--duration-quick)] hover:border-[#eab3b0]/60 hover:bg-[var(--danger)]/25 hover:text-[#fde8e7]"
+              className="app-focus-dark flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--surface)]/15 bg-[var(--surface)]/5 px-3 text-xs font-semibold text-[var(--surface)] transition-colors duration-[var(--duration-quick)] hover:border-[var(--danger-border)]/60 hover:bg-[var(--danger)]/25 hover:text-[var(--danger-bg)]"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
               Sair da Conta
@@ -296,7 +296,7 @@ export function AppSidebar() {
   return (
     <>
       {/* Top bar mobile (chrome em navy com contexto compacto do projeto) */}
-      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-white/10 bg-[var(--navy-950)] px-3 text-[var(--surface)] lg:hidden">
+      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-[var(--surface)]/10 bg-[var(--navy-950)] px-3 text-[var(--surface)] lg:hidden">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link
             href={onboardingLocked ? "/perfil?onboarding=1" : "/dashboard"}
@@ -306,7 +306,7 @@ export function AppSidebar() {
             <AutoSolarLogo variant="dark" className="h-[22px] w-auto" />
           </Link>
           {projectContext && (
-            <span className="truncate border-l border-white/15 pl-2.5 font-mono text-[11px] font-medium text-white/80">
+            <span className="truncate border-l border-[var(--surface)]/15 pl-2.5 font-mono text-[11px] font-medium text-[var(--surface)]/80">
               {projectContext.code}
             </span>
           )}
@@ -318,7 +318,7 @@ export function AppSidebar() {
           aria-expanded={mobileOpen}
           aria-controls="mobile-platform-nav"
           onClick={() => setMobileOpen(true)}
-          className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-white/85 transition-colors hover:bg-white/10 hover:text-[var(--surface)]"
+          className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-[var(--surface)]/85 transition-colors hover:bg-[var(--surface)]/10 hover:text-[var(--surface)]"
         >
           <Menu className="h-5 w-5" aria-hidden="true" />
         </button>
