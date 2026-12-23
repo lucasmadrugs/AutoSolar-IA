@@ -486,8 +486,8 @@ def _render_art_mirror_html(
     draft: ArtDraftResponse,
     profile: TechnicalProfile | None,
 ) -> str:
-    logo_uri = _load_upload_as_data_uri(profile.logo_url if profile else None)
-    sig_uri = None if draft.status_assinatura else _load_upload_as_data_uri(profile.signature_url if profile else None)
+    logo_uri = (_load_upload_as_data_uri(profile.logo_url, profile.integrador_id) if profile else None)
+    sig_uri = None if draft.status_assinatura else (_load_upload_as_data_uri(profile.signature_url, profile.integrador_id) if profile else None)
 
     doc_hash = hashlib.sha256(
         f"{draft.project_code}|{draft.protocol_number}|{draft.client_site.client_document}|{draft.quantification.system_power_kwp}".encode(

@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, quote, urlparse
 import boto3
 import httpx
 import jwt
+from cryptography.fernet import InvalidToken
 from fastapi import HTTPException, UploadFile
 from PIL import Image
 from sqlalchemy.orm import Session
@@ -518,13 +519,17 @@ def generate_signed_download_url(
     Gera uma Signed URL temporária (padrão: 10 minutos / 600s) para download seguro
     a partir do bucket privado (S3/R2, Supabase Storage ou Cofre Privado Local HMAC).
     """
-    ttl = expires_in_seconds or settings.signed_url_ttl_seconds
+    validate_tenant_storage_key(storage_key, integrador_id)
+    ttl = max(1, min(expires_in_seconds or 600, settings.signed_url_ttl_seconds, 600))
     expires_at = datetime.now(timezone.utc) + timedelta(seconds=ttl)
     # Todos os provedores entregam anexos pelo backend para decifrar o conteúdo.
     token = jwt.encode(
         {
             "type": "signed_download",
-            "key": storage_key,
+            "iss": settings.jwt_issuer,
+            "aud": "autosolar-download",
+            "jti": uuid.uuid4().hex,
+            "key": get_fernet().encrypt(storage_key.encode()).decode(),
             "integrador_id": integrador_id,
             "filename": get_fernet().encrypt(original_filename.encode()).decode(),
             "encrypted_filename": True,
@@ -540,14 +545,16 @@ def generate_signed_download_url(
 def verify_signed_download_token(token: str) -> dict[str, str]:
     """Valida a assinatura HMAC e expiração de uma Signed URL do cofre privado local."""
     try:
-        payload = jwt.decode(token, settings.jwt_secret_key, algorithms=["HS256"])
+        payload = jwt.decode(token, settings.jwt_secret_key, algorithms=["HS256"],
+                             issuer=settings.jwt_issuer, audience="autosolar-download",
+                             options={"require": ["exp", "iss", "aud", "jti", "integrador_id", "key"]})
         if payload.get("type") != "signed_download" or not payload.get("key"):
             raise HTTPException(status_code=403, detail="URL assinada inválida.")
         filename = str(payload.get("filename") or "documento")
         if payload.get("encrypted_filename"):
             filename = get_fernet().decrypt(filename.encode()).decode()
         return {
-            "key": str(payload["key"]),
+            "key": get_fernet().decrypt(payload["key"].encode()).decode(),
             "integrador_id": str(payload.get("integrador_id") or ""),
             "filename": filename,
             "content_type": str(payload.get("content_type") or "application/octet-stream"),
@@ -557,25 +564,26 @@ def verify_signed_download_token(token: str) -> dict[str, str]:
             status_code=403,
             detail="URL assinada expirada (validade de 10 minutos). Solicite um novo link.",
         ) from exc
-    except jwt.PyJWTError as exc:
+    except (jwt.PyJWTError, InvalidToken, UnicodeError) as exc:
         raise HTTPException(status_code=403, detail="Assinatura da URL inválida.") from exc
 
 
 def load_private_asset_as_data_uri(
     file_ref: str | None,
     *,
-    expected_integrador_id: str | None = None,
+    expected_integrador_id: str,
 ) -> str | None:
     """
     Converte uma imagem raster validada armazenada no cofre privado em Data URI base64
-    para embutir em PDFs. Recusa SVG/HTML e valida posse de tenant quando informado.
+    para embutir em PDFs. Recusa SVG/HTML e valida posse de tenant antes da leitura.
     """
     if not file_ref:
         return None
     key = extract_storage_key_from_ref(file_ref)
-    if expected_integrador_id and key:
-        validate_tenant_storage_key(key, expected_integrador_id)
-    raw = read_private_file_bytes(file_ref)
+    if not key:
+        return None
+    validate_tenant_storage_key(key, expected_integrador_id)
+    raw = read_private_file_bytes(key)
     if not raw:
         return None
     verified_mime = sniff_safe_inline_mime(raw)

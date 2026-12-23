@@ -73,8 +73,14 @@ def _is_safe_href(value: str) -> bool:
     return bool(re.fullmatch(r"#[A-Za-z0-9_.:-]+", cleaned))
 
 
+def _unsafe_url(value: str) -> bool:
+    # Permita apenas referências locais completas, inclusive em atributos de apresentação.
+    rest = re.sub(r"url\(#[A-Za-z0-9_.:-]+\)", "", value, flags=re.IGNORECASE)
+    return "\\" in rest or "/*" in rest or bool(re.search(r"url\s*\(", rest, re.IGNORECASE))
+
+
 def _sanitize_css_text(css_text: str) -> str:
-    if not css_text:
+    if not css_text or _unsafe_url(css_text):
         return ""
     # Remove qualquer regra CSS que tente carregar recursos externos ou executar código
     if _DANGEROUS_CSS_RE.search(css_text):
@@ -93,7 +99,7 @@ def _sanitize_element(elem: ET.Element) -> None:
     for attr_name in list(elem.attrib.keys()):
         local = _local_name(attr_name)
         val = elem.attrib.get(attr_name, "")
-        if local.startswith("on") or local in _FORBIDDEN_ATTRS:
+        if local.startswith("on") or local in _FORBIDDEN_ATTRS or _unsafe_url(val):
             del elem.attrib[attr_name]
             continue
         if local in {"href", "src"}:
@@ -126,7 +132,7 @@ def sanitize_svg_markup(svg_markup: str) -> str:
     Sanitiza marcação SVG gerada pelo motor CAD garantindo que nenhum `<script>`,
     `<foreignObject>`, handler `on*`, `javascript:` ou URL externa sobreviva no SVG.
     """
-    if not svg_markup or not svg_markup.strip():
+    if not svg_markup or len(svg_markup) > 4 * 1024**2 or len(svg_markup.encode()) > 4 * 1024**2 or not svg_markup.strip():
         return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"></svg>'
 
     has_xml_decl = svg_markup.lstrip().startswith("<?xml ")

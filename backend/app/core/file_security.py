@@ -12,6 +12,8 @@ from urllib.parse import parse_qs, quote, urlparse
 from fastapi import HTTPException, UploadFile
 from PIL import Image
 from pypdf import PdfReader
+from pypdf.generic import IndirectObject
+from xml.etree import ElementTree
 
 MAX_IMAGE_PIXELS = 25_000_000  # 25 megapixels (previne decompression bomb)
 MAX_IMAGE_DIMENSION = 8_000
@@ -136,11 +138,14 @@ def validate_tenant_asset_ref(ref: str | None, integrador_id: str) -> str | None
 
 
 def sniff_safe_inline_mime(raw: bytes) -> str | None:
-    """Identifica MIME seguro para visualização inline exclusivamente a partir dos magic bytes reais."""
+    """Identifica MIME seguro para visualização inline com validação estrutural dos PDFs."""
     if not raw or len(raw) < 8:
         return None
     if raw.startswith(b"%PDF-") and b"%%EOF" in raw[-2048:]:
-        return "application/pdf"
+        try:
+            return validate_pdf_bytes(raw, max_pages=MAX_PDF_PAGES_NORMA)
+        except HTTPException:
+            return None
     if raw.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
     if raw.startswith(b"\xff\xd8\xff"):
@@ -148,6 +153,30 @@ def sniff_safe_inline_mime(raw: bytes) -> str | None:
     if len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
         return "image/webp"
     return None
+
+
+def _check_passive_pdf(reader: PdfReader) -> None:
+    # Percorre objetos alcançáveis, inclusive referências indiretas e dicionários de ações.
+    pending = [reader.root_object]
+    seen = set()
+    while pending:
+        value = pending.pop()
+        if isinstance(value, IndirectObject):
+            key = (value.idnum, value.generation)
+            if key in seen:
+                continue
+            seen.add(key)
+            if len(seen) > 50000:
+                raise ValueError("PDF complexo demais")
+            value = value.get_object()
+        if isinstance(value, dict):
+            if value.keys() & {"/JS", "/JavaScript", "/AA", "/EmbeddedFiles", "/RichMediaContent", "/XFA"}:
+                raise ValueError("Conteúdo ativo no PDF")
+            if value.get("/S") in ("/JavaScript", "/Launch", "/GoToR", "/SubmitForm", "/ImportData", "/Rendition"):
+                raise ValueError("Ação não permitida no PDF")
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
 
 
 def validate_pdf_bytes(raw: bytes, *, max_pages: int = MAX_PDF_PAGES_STANDARD) -> str:
@@ -164,8 +193,14 @@ def validate_pdf_bytes(raw: bytes, *, max_pages: int = MAX_PDF_PAGES_STANDARD) -
             detail="Arquivo inválido: conteúdo HTML/script mascarado como PDF foi recusado.",
         )
     try:
-        reader = PdfReader(io.BytesIO(raw))
+        if not raw.rstrip().endswith(b"%%EOF"):
+            raise ValueError("PDF truncado")
+        reader = PdfReader(io.BytesIO(raw), strict=True)
+        if reader.is_encrypted:
+            raise ValueError("PDF protegido")
         page_count = len(reader.pages)
+        if 0 < page_count <= max_pages:
+            _check_passive_pdf(reader)
     except Exception as exc:
         raise HTTPException(
             status_code=400,
@@ -376,6 +411,26 @@ def safe_extract_zip_bytes(
     return extracted
 
 
+def _check_office_parts(raw: bytes) -> None:
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        for part in archive.infolist():
+            name = part.filename.lower()
+            if "vbaproject" in name or "/externallinks/" in name or "/activex/" in name:
+                raise HTTPException(400, "Macros e vínculos externos não são permitidos.")
+            if name.endswith(".rels") or name == "[content_types].xml":
+                xml = archive.read(part)
+                if b"<!DOCTYPE" in xml or b"<!ENTITY" in xml:
+                    raise HTTPException(400, "Metadados Office inválidos.")
+                try:
+                    elements = ElementTree.fromstring(xml)
+                except ElementTree.ParseError as exc:
+                    raise HTTPException(400, "Metadados Office inválidos.") from exc
+                for item in elements.iter():
+                    if (item.get("TargetMode", "").lower() == "external"
+                            or "macroenabled" in item.get("ContentType", "").lower()):
+                        raise HTTPException(400, "Macros e vínculos externos não são permitidos.")
+
+
 def validate_uploaded_file_content(
     ext: str,
     raw: bytes,
@@ -397,13 +452,15 @@ def validate_uploaded_file_content(
         return validate_image_bytes(raw, allowed_formats={"WEBP"})
     if ext_norm == ".docx":
         validate_safe_zip_bytes(raw, required_entries={"[Content_Types].xml", "word/document.xml"})
+        _check_office_parts(raw)
         return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     if ext_norm == ".xlsx":
         validate_safe_zip_bytes(raw, required_entries={"[Content_Types].xml", "xl/workbook.xml"})
+        _check_office_parts(raw)
         return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     if ext_norm == ".xlsm":
         validate_safe_zip_bytes(raw, required_entries={"[Content_Types].xml", "xl/workbook.xml"})
-        return "application/vnd.ms-excel.sheet.macroenabled.12"
+        raise HTTPException(400, "Não envie planilhas com macros. Use XLSX.")
     if ext_norm == ".odt":
         validate_safe_zip_bytes(raw, required_entries={"mimetype", "content.xml"})
         return "application/vnd.oasis.opendocument.text"

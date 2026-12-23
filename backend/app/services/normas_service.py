@@ -1087,9 +1087,11 @@ def get_norma_file_download(
     if not raw_bytes or (doc.file_size and len(raw_bytes) != doc.file_size):
         raise HTTPException(502, "O arquivo está vazio ou incompleto. Verifique o anexo.")
     if content_type == "application/pdf" or filename.lower().endswith(".pdf"):
-        if not raw_bytes.startswith(b"%PDF-"):
-            raise HTTPException(502, "O anexo recebido não é um PDF válido.")
-        content_type = "application/pdf"
+        from app.core.file_security import validate_pdf_bytes, MAX_PDF_PAGES_NORMA
+        try:
+            content_type = validate_pdf_bytes(raw_bytes, max_pages=MAX_PDF_PAGES_NORMA)
+        except HTTPException as exc:
+            raise HTTPException(502, "O anexo recebido não é um PDF válido para exibição.") from exc
 
     record_audit_log(
         db,

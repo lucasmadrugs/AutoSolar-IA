@@ -144,11 +144,11 @@ def _esc(value: str | None) -> str:
     return html.escape(value or "")
 
 
-def _load_upload_as_data_uri(file_url: str | None) -> str | None:
-    """Lê imagem do storage privado (local_private / S3 / Supabase) ou legado /uploads e devolve Data URI base64."""
+def _load_upload_as_data_uri(file_url: str | None, tenant: str) -> str | None:
+    """Lê imagem do storage privado (local_private / S3 / Supabase) e devolve Data URI base64."""
     from app.services.storage_service import load_private_asset_as_data_uri
 
-    return load_private_asset_as_data_uri(file_url)
+    return load_private_asset_as_data_uri(file_url, expected_integrador_id=tenant)
 
 
 def _resolve_proposal_logo_uri(
@@ -159,7 +159,7 @@ def _resolve_proposal_logo_uri(
     if not branding.show_company_logo:
         return None
     if profile and profile.logo_url:
-        custom = _load_upload_as_data_uri(profile.logo_url)
+        custom = _load_upload_as_data_uri(profile.logo_url, profile.integrador_id)
         if custom:
             return custom
     if not profile or not (profile.company_name or "").strip():
@@ -1256,7 +1256,7 @@ def _render_simple_proposal_html(
     registration_number = (profile.registration_number if profile and profile.registration_number else "CREA / CFT")
 
     logo_uri = _resolve_proposal_logo_uri(profile, branding)
-    signature_uri = _load_upload_as_data_uri(profile.signature_url if profile else None)
+    signature_uri = (_load_upload_as_data_uri(profile.signature_url, profile.integrador_id) if profile else None)
     chart_energy_svg = _build_consumption_vs_generation_svg(analysis, palette, compact=True)
 
     logo_block = (
@@ -1513,7 +1513,7 @@ def _render_detailed_proposal_html(
     engineer_rnp = (profile.rnp if profile and profile.rnp else "")
 
     logo_uri = _resolve_proposal_logo_uri(profile, branding)
-    signature_uri = _load_upload_as_data_uri(profile.signature_url if profile else None)
+    signature_uri = (_load_upload_as_data_uri(profile.signature_url, profile.integrador_id) if profile else None)
 
     chart_energy_svg = _build_consumption_vs_generation_svg(analysis, palette, compact=False)
     chart_payback_svg = _build_payback_curve_svg(analysis, palette)

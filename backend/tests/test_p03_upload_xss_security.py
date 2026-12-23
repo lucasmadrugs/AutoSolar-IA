@@ -349,3 +349,57 @@ def test_p03_zip_slip_symlink_nested_zip_and_weasyprint_ssrf_blocked():
     for blocked_url in ("http://169.254.169.254/latest/meta-data/", "https://evil.test/x.png", "file:///etc/passwd"):
         with pytest.raises(ValueError):
             safe_weasyprint_url_fetcher(blocked_url)
+
+
+def test_signed_claims_and_tenant_asset_boundary(monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+    import jwt
+    from app.services import storage_service as storage
+
+    key = "tenants/one/perfil/logo/image.png"
+    url, ttl, _ = storage.generate_signed_download_url(storage_key=key, integrador_id="one",
+                                                        original_filename="image.png", expires_in_seconds=900)
+    token = parse_qs(urlsplit(url).query)["token"][0]
+    assert ttl <= 600
+    claims = jwt.decode(token, settings.jwt_secret_key, algorithms=["HS256"], issuer=settings.jwt_issuer,
+                        audience="autosolar-download", options={"require": ["iss", "aud", "jti"]})
+    assert key not in str(claims)
+    assert storage.verify_signed_download_token(token)["key"] == key
+    monkeypatch.setattr(storage, "read_private_file_bytes", lambda ref: pytest.fail("leitura indevida"))
+    with pytest.raises(TypeError):
+        storage.load_private_asset_as_data_uri(key)
+    with pytest.raises(HTTPException):
+        storage.load_private_asset_as_data_uri(key, expected_integrador_id="two")
+    assert storage.load_private_asset_as_data_uri("/uploads/image.png", expected_integrador_id="one") is None
+
+
+def test_inline_requires_valid_passive_pdf():
+    from app.core.file_security import sniff_safe_inline_mime
+    assert sniff_safe_inline_mime(b"%PDF-1.7\n%%EOF") is None
+    writer = PdfWriter()
+    writer.add_blank_page(width=100, height=100)
+    from pypdf.actions import JavaScript
+    writer.add_open_action(JavaScript("void(0)"))
+    out = io.BytesIO()
+    writer.write(out)
+    assert sniff_safe_inline_mime(out.getvalue()) is None
+    assert sniff_safe_inline_mime(_make_valid_pdf()) == "application/pdf"
+
+
+@pytest.mark.parametrize("part", ["word/vbaProject.bin", "xl/externalLinks/externalLink1.xml",
+                                  "word/_rels/document.xml.rels"])
+def test_office_active_parts_rejected(part):
+    from app.core.file_security import validate_uploaded_file_content
+    buf = io.BytesIO(_make_valid_docx())
+    with zipfile.ZipFile(buf, "a") as zf:
+        zf.writestr(part, '<Relationships><Relationship TargetMode="External"/></Relationships>')
+    with pytest.raises(HTTPException):
+        validate_uploaded_file_content(".docx", buf.getvalue())
+
+
+def test_svg_all_url_attributes_and_size(monkeypatch):
+    svg = '<svg><path fill="URL(https://example.org)" stroke="url(#ok)" mask="url(#x) url(data:test)"/></svg>'
+    result = sanitize_svg_markup(svg)
+    assert "url(#ok)" in result and "example.org" not in result and "data:" not in result
+    monkeypatch.setattr("app.core.svg_sanitizer.ET.fromstring", lambda _: pytest.fail("parse excessivo"))
+    sanitize_svg_markup("<svg>" + "a" * (5 * 1024**2) + "</svg>")
