@@ -349,11 +349,15 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
         setMailing(ext.mailing_address && ext.mailing_address !== ext.installation_address ? ext.mailing_address : null);
       }
       setUtilityCompany(ext.utility_company);
-      setConnectionType(ext.connection_type);
-      setTariffBrlKwh(String(ext.tariff_brl_kwh));
-      if (ext.consumption_history.length > 0) {
+      if (ext.connection_type && !ext.connection_type_is_default) {
+        setConnectionType(ext.connection_type);
+      }
+      if (ext.tariff_type !== "padrao") {
+        setTariffBrlKwh(String(ext.tariff_brl_kwh));
+      }
+      if (ext.consumption_history.some((m) => m.origin !== "estimado")) {
         setConsumptionHistory(ext.consumption_history);
-        setAvgKwhInput(String(Math.round(ext.average_consumption_kwh || 550)));
+        setAvgKwhInput(String(Math.round(ext.average_consumption_kwh || 0)));
       }
     } catch (err) {
       setExtractionError(

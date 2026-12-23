@@ -76,6 +76,14 @@ async def extract_invoice_endpoint(
         storage_key=str(saved["storage_key"]),
     )
 
+    from app.services.invoice_merge import build_extraction_provenance
+
+    field_provenance = build_extraction_provenance(
+        extracted,
+        method=method,
+        attachment_id=attachment_ref.storage_key or None,
+    )
+
     return InvoiceExtractionResponse(
         extraction_status=status,  # type: ignore[arg-type]
         extraction_method=method,  # type: ignore[arg-type]
@@ -84,6 +92,7 @@ async def extract_invoice_endpoint(
         raw_text_preview=preview,
         attachment=attachment_ref,
         extracted=extracted,
+        field_provenance=field_provenance,
         quick_sizing=sizing,
     )
 

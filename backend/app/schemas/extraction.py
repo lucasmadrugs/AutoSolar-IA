@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.field_provenance import FieldProvenance
 from app.schemas.sizing import ConnectionType, MonthlyConsumptionItem, QuickSizingResponse
 from app.services.invoice_parser import StructuredAddress
 
@@ -52,4 +53,5 @@ class InvoiceExtractionResponse(BaseModel):
     raw_text_preview: str | None = None
     attachment: UploadedFileRef
     extracted: ExtractedInvoiceData
+    field_provenance: dict[str, FieldProvenance] = Field(default_factory=dict)
     quick_sizing: QuickSizingResponse

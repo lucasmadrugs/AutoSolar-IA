@@ -26,6 +26,9 @@ import type {
   HomologationDocumentKey,
   HomologationDossier,
   InvoiceExtractionResponse,
+  InvoiceMergeApplyRequest,
+  InvoiceMergeApplyResponse,
+  InvoiceMergePreviewResponse,
   LoginInput,
   NormaCategoria,
   NormaDocumento,
@@ -299,7 +302,7 @@ export async function uploadComplementaryAttachment(confirmed: boolean, file: Fi
 }
 
 export async function fetchSampleInvoiceFile(
-  profile: "cpfl_residencial" | "cemig_comercial",
+  profile: "cpfl_residencial" | "cemig_comercial" | "energisa_ess_bifasico",
 ): Promise<File> {
   const res = await apiFetch(`/api/v1/extraction/sample-invoice?profile=${profile}`);
   if (!res.ok) {
@@ -309,8 +312,37 @@ export async function fetchSampleInvoiceFile(
   const filename =
     profile === "cemig_comercial"
       ? "fatura_cemig_comercial_exemplo.pdf"
-      : "fatura_cpfl_exemplo.pdf";
+      : profile === "energisa_ess_bifasico"
+        ? "fatura_energisa_ess_exemplo.pdf"
+        : "fatura_cpfl_exemplo.pdf";
   return new File([blob], filename, { type: "application/pdf" });
+}
+
+export async function previewInvoiceMerge(
+  projectId: string,
+  confirmed: boolean,
+  file: File,
+): Promise<InvoiceMergePreviewResponse> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await apiFetch(`/api/v1/projects/${projectId}/invoice/preview-merge`, {
+    method: "POST",
+    headers: declaration(confirmed, "dados-cliente-v1+leitura-automatica-v1"),
+    body: form,
+  });
+  return handleResponse<InvoiceMergePreviewResponse>(res);
+}
+
+export async function applyInvoiceMerge(
+  projectId: string,
+  payload: InvoiceMergeApplyRequest,
+): Promise<InvoiceMergeApplyResponse> {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/invoice/apply-merge`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<InvoiceMergeApplyResponse>(res);
 }
 
 export async function getSolarHistory(projectId: string) {

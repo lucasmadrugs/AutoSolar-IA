@@ -100,6 +100,7 @@ export interface AssetUploadResponse {
 export interface MonthlyConsumptionItem {
   month: string;
   kwh: number;
+  origin?: "lido" | "estimado" | "ausente";
 }
 
 export interface UploadedFileRef {
@@ -213,16 +214,56 @@ export interface QuickSizingResponse {
   engineering_notes: string[];
 }
 
+export interface StructuredAddress {
+  street: string;
+  number: string;
+  complement: string;
+  district: string;
+  city: string;
+  state: string;
+  postal_code: string;
+}
+
+export type FieldOrigin = "fatura" | "manual" | "cliente_existente" | "calculo" | "padrao" | "importacao";
+export type FieldState = "candidato" | "confirmado" | "estimado" | "divergente" | "bloqueado";
+
+export interface FieldProvenance {
+  valor: unknown;
+  origem: FieldOrigin;
+  estado: FieldState;
+  confianca: number;
+  anexo_id?: string | null;
+  evidencia?: string | null;
+  versao_extrator?: string | null;
+  extraido_em?: string | null;
+  confirmado_por?: string | null;
+  confirmado_em?: string | null;
+  valor_anterior?: unknown;
+}
+
 export interface ExtractedInvoiceData {
   mailing_address?: string;
   client_name: string;
   client_document: string;
+  uc_number?: string;
+  uc_valid?: boolean | null;
+  uc_validation_error?: string | null;
+  consumer_class?: string;
+  subgroup?: string;
+  nominal_voltage?: string;
+  reference_month?: string;
   installation_address: string;
+  installation_address_structured?: StructuredAddress | null;
+  mailing_address_structured?: StructuredAddress | null;
   utility_company: UtilityCompany;
-  connection_type: ConnectionType;
+  connection_type: ConnectionType | null;
+  connection_type_is_default?: boolean;
   tariff_brl_kwh: number;
+  tariff_type?: "lida" | "calculada" | "padrao";
   consumption_history: MonthlyConsumptionItem[];
   average_consumption_kwh: number;
+  manual_reading_required?: boolean;
+  extractor_version?: string;
 }
 
 export interface InvoiceExtractionResponse {
@@ -233,7 +274,68 @@ export interface InvoiceExtractionResponse {
   raw_text_preview?: string | null;
   attachment: UploadedFileRef;
   extracted: ExtractedInvoiceData;
+  field_provenance?: Record<string, FieldProvenance>;
   quick_sizing: QuickSizingResponse;
+}
+
+export interface FieldDiffItem {
+  campo: string;
+  rotulo: string;
+  valor_atual: unknown;
+  origem_atual?: FieldOrigin | null;
+  estado_atual?: FieldState | null;
+  valor_lido: unknown;
+  confianca_lida: number;
+  acao_sugerida:
+    | "preencher_candidato"
+    | "sugerir_baixa_confianca"
+    | "manter_atual_confirmado"
+    | "exigir_escolha"
+    | "ignorar_estimativa";
+  motivo: string;
+  bloqueante: boolean;
+}
+
+export interface WrongBillAlert {
+  codigo: "UC_DIVERGENTE" | "DOCUMENTO_DIVERGENTE" | "DISTRIBUIDORA_DIVERGENTE";
+  severidade: "critico";
+  campo: string;
+  valor_atual: string;
+  valor_lido: string;
+  mensagem: string;
+}
+
+export interface InvoiceMergePreviewResponse {
+  project_id: string;
+  attachment?: UploadedFileRef | null;
+  extracted: ExtractedInvoiceData;
+  field_provenance: Record<string, FieldProvenance>;
+  diffs: FieldDiffItem[];
+  wrong_bill_alerts: WrongBillAlert[];
+  auto_fillable_fields: string[];
+  requires_confirmation: boolean;
+}
+
+export interface InvoiceMergeDecision {
+  campo: string;
+  escolha: "usar_lido" | "manter_atual" | "confirmar_candidato";
+}
+
+export interface InvoiceMergeApplyRequest {
+  extracted: ExtractedInvoiceData;
+  field_provenance: Record<string, FieldProvenance>;
+  attachment?: UploadedFileRef | null;
+  decisions: InvoiceMergeDecision[];
+  confirmar_fatura_divergente: boolean;
+}
+
+export interface InvoiceMergeApplyResponse {
+  project_id: string;
+  updated_fields: string[];
+  kept_fields: string[];
+  pending_divergences: string[];
+  wrong_bill_alerts: WrongBillAlert[];
+  field_provenance: Record<string, FieldProvenance>;
 }
 
 export interface ProjectAttachment {

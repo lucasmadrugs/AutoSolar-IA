@@ -1,11 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { FileText, MapPinned, Save, Upload } from "lucide-react";
+import { MapPinned, Save, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { extractInvoice, updateProject } from "@/lib/api";
-import type { InvoiceExtractionResponse, Project, PointRole, VerifiedPoint } from "@/lib/types";
+import { InvoiceMergeDiffPanel } from "@/components/wizard/InvoiceMergeDiffPanel";
+import { applyInvoiceMerge, getProject, previewInvoiceMerge, updateProject } from "@/lib/api";
+import type {
+  InvoiceMergeDecision,
+  InvoiceMergePreviewResponse,
+  Project,
+  PointRole,
+  VerifiedPoint,
+} from "@/lib/types";
 import { LocationPicker, MailingAddress } from "./LocationPicker";
 
 export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved: (p: Project) => void }) {
@@ -18,7 +25,7 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
   const [mailing, setMailing] = useState(site.mailing);
   const [uc, setUc] = useState(site.uc);
   const [role, setRole] = useState<PointRole>("entrada");
-  const [upload, setUpload] = useState<InvoiceExtractionResponse | null>(null);
+  const [mergePreview, setMergePreview] = useState<InvoiceMergePreviewResponse | null>(null);
   const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
@@ -31,16 +38,47 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
   async function read(file: File) {
     setWorking(true);
     setError("");
-    setUpload(null);
+    setMergePreview(null);
     try {
-      const result = await extractInvoice(accepted, file, project.module_power_wp);
-      setUpload(result);
+      const result = await previewInvoiceMerge(project.id, accepted, file);
+      setMergePreview(result);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível ler a fatura.");
     } finally {
       setWorking(false);
     }
   }
+
+  async function handleApplyMerge(decisions: InvoiceMergeDecision[], confirmWrongBill: boolean) {
+    if (!mergePreview) return;
+    setWorking(true);
+    setError("");
+    try {
+      await applyInvoiceMerge(project.id, {
+        extracted: mergePreview.extracted,
+        field_provenance: mergePreview.field_provenance,
+        attachment: mergePreview.attachment ?? null,
+        decisions,
+        confirmar_fatura_divergente: confirmWrongBill,
+      });
+      const updated = await getProject(project.id);
+      setName(updated.client_name);
+      setDocument(updated.client_document);
+      setPhone(updated.client_phone ?? "");
+      setEmail(updated.client_email ?? "");
+      setAddress(updated.installation_address);
+      setMailing(updated.location.mailing);
+      setUc(updated.location.uc);
+      setMergePreview(null);
+      setShowUpload(false);
+      onSaved(updated);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível aplicar as escolhas da fatura.");
+    } finally {
+      setWorking(false);
+    }
+  }
+
   async function save(point?: VerifiedPoint | null) {
     setError("");
     if (address.trim().length < 5 || (mailing !== null && mailing.trim().length < 5)) {
@@ -55,7 +93,6 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
         client_phone: phone,
         client_email: email,
         installation_address: address.trim(),
-        invoice: upload?.attachment,
         location: {
           version: site.version,
           mailing,
@@ -78,7 +115,7 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
             <h2 className="font-sans text-lg font-bold">Cliente e unidade consumidora</h2>
             <p className="mt-1 text-xs text-[var(--ink-muted)]">
               {project.utility_company || "Distribuidora pendente"} ·{" "}
-              {String(project.homologation_config?.consumer_class || "B1 — Residencial")} ·{" "}
+              {String(project.homologation_config?.consumer_class || "Classe pendente")} ·{" "}
               {invoices.length ? invoices.length + " fatura(s) vinculada(s)" : "Sem fatura"}
             </p>
           </div>
@@ -106,40 +143,13 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
             />
           </div>
         )}
-        {upload && (
-          <div className="space-y-2 rounded-lg bg-[var(--warning-bg)] p-3 text-xs text-[var(--warning-text)]">
-            <p className="flex items-center gap-2 break-all">
-              <FileText size={16} /> {upload.attachment.original_filename} · anexar ao salvar
-            </p>
-            <p>
-              {upload.extracted.client_name} · {upload.extracted.utility_company}
-            </p>
-            <p>
-              {upload.extracted.installation_address || "Endereço não reconhecido. Preencha manualmente."}
-            </p>
-            {upload.extracted.mailing_address && (
-              <p>Correspondência · {upload.extracted.mailing_address}</p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              {upload.extracted.installation_address && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    const a = upload.extracted.installation_address,
-                      m = upload.extracted.mailing_address;
-                    setAddress(a);
-                    if (m && m !== a) setMailing(m);
-                  }}
-                >
-                  Usar endereço lido
-                </Button>
-              )}
-              <Button type="button" variant="outline" onClick={() => setUpload(null)}>
-                Descartar
-              </Button>
-            </div>
-          </div>
+        {mergePreview && (
+          <InvoiceMergeDiffPanel
+            preview={mergePreview}
+            busy={working}
+            onApply={handleApplyMerge}
+            onDiscard={() => setMergePreview(null)}
+          />
         )}
         <details className="rounded-xl border border-[var(--border)] px-3 py-2.5">
           <summary className="cursor-pointer text-sm font-semibold">Titular e contatos · {name}</summary>
@@ -222,7 +232,7 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
           address={address}
           saved={saved}
           role={role}
-          invoice={!!upload && address === upload.extracted.installation_address}
+          invoice={!!mergePreview && address === mergePreview.extracted.installation_address}
           pending={working}
           onConfirm={save}
         />
