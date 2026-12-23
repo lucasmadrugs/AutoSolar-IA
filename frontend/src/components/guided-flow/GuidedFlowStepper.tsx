@@ -314,7 +314,7 @@ export function GuidedFlowStepper({
                 : "Voltar visualização das etapas"
             }
             className={cn(
-              "surface-glass app-focus absolute top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-[var(--line)] text-[var(--ink)] transition-colors duration-[var(--duration-quick)] hover:border-[var(--navy-950)] hover:bg-[var(--surface)]",
+              "surface-liquid-glass app-focus absolute top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] text-[var(--ink)] active:scale-95 motion-reduce:active:scale-100",
               navSide === "right" ? "right-2.5" : "left-2.5",
             )}
           >
