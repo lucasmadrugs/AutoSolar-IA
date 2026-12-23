@@ -1,7 +1,7 @@
 # Dependências de produção do AutoSolar IA (sem ferramentas de teste).
 # Para atualizar o lockfile reproduzível com hashes SHA-256:
 #   uv pip compile --generate-hashes --python-version 3.12 --python-platform x86_64-unknown-linux-gnu backend/requirements.txt -o backend/requirements.lock
-fastapi>=0.115.0,<1
+fastapi>=0.168.3,<1
 uvicorn[standard]>=0.32.0,<1
 sqlalchemy>=2.0.35,<3
 alembic>=1.14.0,<2
