@@ -2,7 +2,6 @@
 
 import React, { useRef, useState } from "react";
 import {
-  AlertCircle,
   CheckCircle2,
   FileSpreadsheet,
   FileText,
@@ -15,6 +14,7 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { StatusAlert } from "@/components/ui/status-alert";
 import { formatFileSize } from "@/lib/formatters";
 import type { InvoiceExtractionResponse, UploadedFileRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -61,16 +61,31 @@ export function InvoiceDropzone({
 
   return (
     <div className="space-y-4">
-      <p className="text-sm leading-6 text-slate-600">
+      <p className="text-sm leading-6 text-[var(--ink-muted)]">
         A leitura da fatura e a busca por CEP são feitas no servidor do AutoSolar. Você também pode
         preencher os dados manualmente. As camadas online do mapa consultam a região exibida.{" "}
-        <a className="font-semibold underline" href="/politica-de-dados" target="_blank" rel="noopener noreferrer">
+        <a
+          className="app-focus rounded-[var(--radius-stamp)] font-semibold text-[var(--ink)] underline decoration-[var(--amber-600)] underline-offset-4 hover:text-[var(--amber-700)]"
+          href="/politica-de-dados"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           Consulte a política de privacidade
-        </a>.
+        </a>
+        .
       </p>
 
       {/* Zona principal Drag-and-Drop da Fatura */}
       <div
+        role="button"
+        tabIndex={extracting ? -1 : 0}
+        aria-label="Selecionar ou arrastar fatura de energia"
+        onKeyDown={(e) => {
+          if ((e.key === "Enter" || e.key === " ") && !extracting) {
+            e.preventDefault();
+            invoiceInputRef.current?.click();
+          }
+        }}
         onDragOver={(e) => {
           e.preventDefault();
           setDragActive(true);
@@ -84,12 +99,12 @@ export function InvoiceDropzone({
         }}
         onClick={() => !extracting && invoiceInputRef.current?.click()}
         className={cn(
-          "relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 sm:p-8 text-center transition-all cursor-pointer",
+          "app-focus relative flex cursor-pointer flex-col items-center justify-center rounded-[var(--radius-sheet)] border-2 border-dashed p-6 text-center transition-colors duration-[var(--duration-quick)] sm:p-8",
           dragActive
-            ? "border-[#F59E0B] bg-[#FEF3C7]/45"
+            ? "border-[var(--amber-600)] bg-[var(--amber-bg)]"
             : invoiceAttachment
-              ? "border-[#10B981]/50 bg-[#ECFDF5]/40 hover:bg-[#ECFDF5]/70"
-              : "border-[#CBD5E1] bg-[#F8FAFC] hover:border-[#F59E0B] hover:bg-white",
+              ? "border-[var(--success-border)] bg-[var(--success-bg)]/55 hover:bg-[var(--success-bg)]/80"
+              : "border-[var(--line)] bg-[var(--surface-subtle)]/60 hover:border-[var(--amber-600)] hover:bg-[var(--surface)]",
           extracting && "pointer-events-none opacity-80",
         )}
       >
@@ -108,14 +123,12 @@ export function InvoiceDropzone({
 
         {extracting ? (
           <div className="flex flex-col items-center gap-3 py-2">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FEF3C7] text-[#D97706]">
-              <Loader2 className="h-6 w-6 animate-spin" />
+            <div className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-control)] border border-[var(--amber-border)] bg-[var(--amber-bg)] text-[var(--amber-700)]">
+              <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
             </div>
             <div>
-              <p className="text-sm font-bold text-[#0F172A]">
-                Lendo fatura de energia…
-              </p>
-              <p className="mt-1 text-xs text-[#64748B]">
+              <p className="text-sm font-bold text-[var(--ink)]">Lendo fatura de energia…</p>
+              <p className="mt-1 text-xs text-[var(--ink-muted)]">
                 Identificando titular, concessionária, ligação, tarifa e histórico de 12 meses
               </p>
             </div>
@@ -124,29 +137,29 @@ export function InvoiceDropzone({
           <div className="flex flex-col items-center gap-3">
             <div
               className={cn(
-                "flex h-12 w-12 items-center justify-center rounded-2xl border shadow-xs",
+                "flex h-12 w-12 items-center justify-center rounded-[var(--radius-control)] border",
                 invoiceAttachment
-                  ? "border-[#A7F3D0] bg-white text-[#10B981]"
-                  : "border-[#E2E8F0] bg-white text-[#F59E0B]",
+                  ? "border-[var(--success-border)] bg-[var(--surface)] text-[var(--success)]"
+                  : "border-[var(--border)] bg-[var(--surface)] text-[var(--amber-600)]",
               )}
             >
               {invoiceAttachment ? (
-                <CheckCircle2 className="h-6 w-6" />
+                <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
               ) : (
-                <UploadCloud className="h-6 w-6" />
+                <UploadCloud className="h-6 w-6" aria-hidden="true" />
               )}
             </div>
 
             <div className="space-y-1">
-              <p className="text-sm font-bold text-[#0F172A]">
+              <p className="text-sm font-bold text-[var(--ink)]">
                 {invoiceAttachment
                   ? `Fatura anexada: ${invoiceAttachment.original_filename}`
                   : "Arraste a Fatura de Energia do Cliente aqui"}
               </p>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[var(--ink-muted)]">
                 {invoiceAttachment
-                  ? `${formatFileSize(invoiceAttachment.file_size)} • Clique ou arraste outro arquivo para substituir`
-                  : "Aceita PDF, JPG ou PNG (até 15 MB) • Preenchimento automático instantâneo"}
+                  ? `${formatFileSize(invoiceAttachment.file_size)} · Clique ou arraste outro arquivo para substituir`
+                  : "Aceita PDF, JPG ou PNG (até 15 MB) · Preenchimento automático"}
               </p>
             </div>
 
@@ -155,9 +168,9 @@ export function InvoiceDropzone({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="mt-1 pointer-events-none"
+                className="pointer-events-none mt-1 min-h-11"
               >
-                <FileText className="h-4 w-4 text-[#F59E0B]" />
+                <FileText className="h-4 w-4 text-[var(--amber-700)]" aria-hidden="true" />
                 Selecionar fatura do computador
               </Button>
             )}
@@ -169,15 +182,16 @@ export function InvoiceDropzone({
       {showQuickSample && (
         <div
           id="quick-sample-invoice-bar"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)]/70 px-3.5 py-2.5"
         >
-          <div className="flex items-center gap-2 text-xs text-[#475569]">
-            <Sparkles className="h-4 w-4 text-[#F59E0B] shrink-0" />
+          <div className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
+            <Sparkles className="h-4 w-4 shrink-0 text-[var(--amber-600)]" aria-hidden="true" />
             <span className="font-medium">
               Teste rápido com PDF de exemplo
               {typeof remainingQuickSamples === "number" && (
-                <span className="ml-1.5 text-[11px] text-[#94A3B8]">
-                  ({remainingQuickSamples} {remainingQuickSamples === 1 ? "uso restante" : "usos restantes"})
+                <span className="ml-1.5 text-[11px] text-[var(--ink-subtle)]">
+                  ({remainingQuickSamples}{" "}
+                  {remainingQuickSamples === 1 ? "uso restante" : "usos restantes"})
                 </span>
               )}
               :
@@ -189,6 +203,7 @@ export function InvoiceDropzone({
               type="button"
               variant="outline"
               size="sm"
+              className="min-h-11"
               disabled={extracting}
               onClick={() => onSampleInvoice("cpfl_residencial")}
             >
@@ -199,6 +214,7 @@ export function InvoiceDropzone({
               type="button"
               variant="outline"
               size="sm"
+              className="min-h-11"
               disabled={extracting}
               onClick={() => onSampleInvoice("cemig_comercial")}
             >
@@ -210,22 +226,22 @@ export function InvoiceDropzone({
 
       {/* Feedback da extração inteligente */}
       {extractionError && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <div>
-            <p className="font-semibold">Erro ao processar fatura</p>
-            <p className="mt-0.5">{extractionError}</p>
-          </div>
-        </div>
+        <StatusAlert
+          severity="blocking"
+          severityLabel="Erro"
+          title="Erro ao processar fatura"
+          description={extractionError}
+        />
       )}
 
       {extractionResult && (
         <div
+          role="status"
           className={cn(
-            "rounded-xl border p-3.5 space-y-2",
+            "space-y-2 rounded-[var(--radius-control)] border p-3.5",
             extractionResult.extraction_status === "success"
-              ? "border-[#A7F3D0] bg-[#ECFDF5]/80"
-              : "border-[#FDE68A] bg-[#FFFBEB]",
+              ? "border-[var(--success-border)] bg-[var(--success-bg)]/80"
+              : "border-[var(--warning-border)] bg-[var(--warning-bg)]",
           )}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -234,23 +250,25 @@ export function InvoiceDropzone({
                 className={cn(
                   "h-4 w-4 shrink-0",
                   extractionResult.extraction_status === "success"
-                    ? "text-[#10B981]"
-                    : "text-[#D97706]",
+                    ? "text-[var(--success)]"
+                    : "text-[var(--warning)]",
                 )}
+                aria-hidden="true"
               />
-              <span className="text-xs font-bold text-[#0F172A]">
+              <span className="text-xs font-bold text-[var(--ink)]">
                 {METHOD_LABELS[extractionResult.extraction_method]}
               </span>
             </div>
             <Badge
               variant={extractionResult.extraction_status === "success" ? "emerald" : "amber"}
+              className="font-mono tabular-nums"
             >
               Confiança {extractionResult.confidence_score}%
             </Badge>
           </div>
 
           {extractionResult.warnings.length > 0 && (
-            <ul className="space-y-1 pl-6 text-xs text-[#475569] list-disc">
+            <ul className="list-disc space-y-1 pl-6 text-xs text-[var(--ink-muted)]">
               {extractionResult.warnings.map((warning, idx) => (
                 <li key={idx}>{warning}</li>
               ))}
@@ -260,13 +278,13 @@ export function InvoiceDropzone({
       )}
 
       {/* Documentos Complementares (compacto quando vazio) */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/70 px-3.5 py-2.5 space-y-2.5">
+      <div className="space-y-2.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)]/55 px-3.5 py-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs text-[#475569]">
-            <Paperclip className="h-3.5 w-3.5 text-[#64748B]" />
+          <div className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
+            <Paperclip className="h-3.5 w-3.5 text-[var(--ink-subtle)]" aria-hidden="true" />
             <span>
-              <strong className="text-[#0F172A]">Anexos extras</strong>{" "}
-              <span className="text-[#64748B]">(opcional: CNH/RG, procuração, foto do padrão)</span>
+              <strong className="text-[var(--ink)]">Anexos extras</strong>{" "}
+              <span>(opcional: CNH/RG, procuração, foto do padrão)</span>
             </span>
           </div>
 
@@ -275,15 +293,11 @@ export function InvoiceDropzone({
             type="button"
             variant="outline"
             size="sm"
-            disabled={uploadingComplementary}
+            loading={uploadingComplementary}
             onClick={() => compInputRef.current?.click()}
-            className="h-8 text-xs bg-white"
+            className="min-h-9 text-xs"
           >
-            {uploadingComplementary ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Paperclip className="h-3.5 w-3.5" />
-            )}
+            {!uploadingComplementary && <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />}
             Anexar
           </Button>
           <input
@@ -306,22 +320,28 @@ export function InvoiceDropzone({
             {complementaryAttachments.map((doc) => (
               <div
                 key={doc.stored_filename}
-                className="flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
+                className="flex items-center justify-between rounded-[var(--radius-stamp)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs"
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <FileSpreadsheet className="h-4 w-4 shrink-0 text-[#475569]" />
-                  <span className="truncate font-medium text-[#0F172A]">
+                <div className="flex min-w-0 items-center gap-2">
+                  <FileSpreadsheet
+                    className="h-4 w-4 shrink-0 text-[var(--ink-muted)]"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate font-medium text-[var(--ink)]">
                     {doc.original_filename}
                   </span>
-                  <span className="shrink-0 text-[#64748B]">({formatFileSize(doc.file_size)})</span>
+                  <span className="shrink-0 font-mono text-[var(--ink-muted)]">
+                    ({formatFileSize(doc.file_size)})
+                  </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => onRemoveComplementary(doc.stored_filename)}
-                  className="ml-2 rounded-md p-1 text-[#64748B] hover:bg-red-50 hover:text-red-600 transition-colors cursor-pointer"
+                  className="app-focus ml-2 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[var(--radius-stamp)] text-[var(--ink-muted)] transition-colors hover:bg-[var(--danger-bg)] hover:text-[var(--danger-text)]"
                   title="Remover anexo"
+                  aria-label={`Remover anexo ${doc.original_filename}`}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             ))}

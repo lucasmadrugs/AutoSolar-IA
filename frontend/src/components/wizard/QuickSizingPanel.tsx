@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { StatusAlert } from "@/components/ui/status-alert";
 import { formatCurrencyBRL, formatKwpBR, formatNumberBR } from "@/lib/formatters";
 import type { QuickSizingResponse } from "@/lib/types";
 
@@ -103,124 +104,157 @@ export function QuickSizingPanel({
 
   return (
     <>
-      <Card id="card-system-summary" className="scroll-mt-20 overflow-hidden border-[#CBD5E1] shadow-sm [overflow-wrap:anywhere]">
+      <Card
+        id="card-system-summary"
+        className="scroll-mt-20 overflow-hidden [overflow-wrap:anywhere]"
+      >
         {/* Cabeçalho enxuto */}
-        <CardHeader className="bg-[#0F172A] text-white py-4 px-5">
+        <CardHeader className="border-b border-[var(--amber-500)] bg-[var(--navy-950)] px-5 py-4 text-[var(--surface)]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F59E0B] text-[#0F172A]">
-                <Zap className="h-4 w-4 stroke-[2.5]" />
+              <div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-stamp)] bg-[var(--amber-500)] text-[var(--navy-950)]">
+                <Zap className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
               </div>
               <div>
-                <CardTitle className="text-white text-sm font-bold">Resumo do Sistema</CardTitle>
-                <p className="text-[11px] text-slate-400">Atualizado em tempo real</p>
+                <CardTitle className="font-sans text-sm font-bold text-[var(--surface)]">
+                  Resumo do Sistema
+                </CardTitle>
+                <p className="text-[11px] text-[var(--surface)]/70">Atualizado em tempo real</p>
               </div>
             </div>
-            {loading && <Loader2 className="h-4 w-4 animate-spin text-[#F59E0B]" />}
+            {loading && (
+              <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-500)]" aria-hidden="true" />
+            )}
           </div>
         </CardHeader>
 
-        <CardContent className="p-5 space-y-4">
+        <CardContent className="space-y-4 p-5">
           {!sizing ? (
-            <div className="space-y-3 text-xs text-slate-600" role="status">
+            <div className="space-y-3 text-xs text-[var(--ink-muted)]" role="status">
               {kitMode && reference && !loading && !sizingError && (
-                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <p className="font-semibold text-slate-900">Referência para comparar os kits</p>
+                <div className="space-y-2 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)]/65 p-3">
+                  <p className="font-semibold text-[var(--ink)]">Referência para comparar os kits</p>
                   <p className="flex flex-wrap justify-between gap-1">
-                    Consumo médio <strong>{formatNumberBR(reference.average_consumption_kwh, 0)} kWh/mês</strong>
+                    Consumo médio{" "}
+                    <strong className="font-mono text-[var(--ink)]">
+                      {formatNumberBR(reference.average_consumption_kwh, 0)} kWh/mês
+                    </strong>
                   </p>
                   <p className="flex flex-wrap justify-between gap-1">
-                    Potência estimada <strong>{formatKwpBR(reference.system_power_kwp)} kWp</strong>
+                    Potência estimada{" "}
+                    <strong className="font-mono text-[var(--ink)]">
+                      {formatKwpBR(reference.system_power_kwp)} kWp
+                    </strong>
                   </p>
                   <p className="flex flex-wrap justify-between gap-1">
-                    Ligação <strong>{reference.connection_type} · {reference.utility_company}</strong>
+                    Ligação{" "}
+                    <strong className="text-[var(--ink)]">
+                      {reference.connection_type} · {reference.utility_company}
+                    </strong>
                   </p>
                 </div>
               )}
               <p className="leading-relaxed">
-                {loading ? "Calculando dimensionamento…" : sizingError || (kitMode
-                  ? "Selecione um kit para ver a geração, os preços e os alertas. Confira a tensão disponível no local."
-                  : "Confira os dados de consumo para calcular o sistema.")}
+                {loading
+                  ? "Calculando dimensionamento…"
+                  : sizingError ||
+                    (kitMode
+                      ? "Selecione um kit para ver a geração, os preços e os alertas. Confira a tensão disponível no local."
+                      : "Confira os dados de consumo para calcular o sistema.")}
               </p>
             </div>
           ) : (
             <>
               {/* 2 KPIs principais */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                    Potência
-                  </p>
+              <div className="grid grid-cols-2 divide-x divide-[var(--border)] overflow-hidden rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)]/55">
+                <div className="p-3">
+                  <p className="text-[11px] font-semibold text-[var(--ink-muted)]">Potência</p>
                   <p
                     id="sizing-system-kwp"
-                    className="mt-1 font-mono text-2xl font-extrabold text-[#0F172A] tabular-nums"
+                    className="mt-1 font-mono text-2xl font-bold tabular-nums text-[var(--ink)]"
                   >
                     {formatKwpBR(sizing.system_power_kwp)}{" "}
-                    <span className="text-xs font-bold text-[#64748B]">kWp</span>
+                    <span className="text-xs font-medium text-[var(--ink-muted)]">kWp</span>
                   </p>
-                  <p id="sizing-module-count" className="mt-0.5 text-[11px] text-[#64748B]">
-                    {sizing.module_count} módulos × {sizing.module_power_wp} Wp
+                  <p id="sizing-module-count" className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
+                    {sizing.module_count} mód. × <span className="font-mono">{sizing.module_power_wp} Wp</span>
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                    Geração
-                  </p>
-                  <p className="mt-1 font-mono text-2xl font-extrabold text-[#0F172A] tabular-nums">
+                <div className="p-3">
+                  <p className="text-[11px] font-semibold text-[var(--ink-muted)]">Geração</p>
+                  <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[var(--ink)]">
                     {formatNumberBR(sizing.estimated_monthly_generation_kwh, 0)}{" "}
-                    <span className="text-xs font-bold text-[#64748B]">kWh</span>
+                    <span className="text-xs font-medium text-[var(--ink-muted)]">kWh</span>
                   </p>
-                  <p className="mt-0.5 text-[11px] text-[#64748B]">
-                    por mês · área ~{formatNumberBR(sizing.estimated_roof_area_m2, 0)} m²
+                  <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
+                    por mês · ~<span className="font-mono">{formatNumberBR(sizing.estimated_roof_area_m2, 0)} m²</span>
                   </p>
                 </div>
               </div>
 
-              {/* Economia destacada */}
-              <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#047857]">
-                    <TrendingUp className="h-3.5 w-3.5 text-[#10B981]" />
-                    Economia Estimada
+              {/* Economia destacada (R$ em Inter tabular-nums) */}
+              <div className="rounded-[var(--radius-control)] border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--success-text)]">
+                    <TrendingUp className="h-3.5 w-3.5 text-[var(--success)]" aria-hidden="true" />
+                    Economia estimada
                   </span>
-                  {!bom?.totals.unpriced && sizing.estimated_payback_years != null && sizing.estimated_payback_years > 0 && (
-                    <Badge variant="emerald" className="text-[10px]">
-                      Payback ~{formatNumberBR(sizing.estimated_payback_years, 1)} anos
-                    </Badge>
-                  )}
+                  {!bom?.totals.unpriced &&
+                    sizing.estimated_payback_years != null &&
+                    sizing.estimated_payback_years > 0 && (
+                      <Badge variant="emerald" className="text-[10.5px] tabular-nums">
+                        Retorno ~{formatNumberBR(sizing.estimated_payback_years, 1)} anos
+                      </Badge>
+                    )}
                 </div>
                 <p
                   id="sizing-monthly-savings"
-                  className="mt-1.5 font-mono text-2xl font-extrabold text-[#047857] tabular-nums"
+                  className="mt-1.5 font-sans text-2xl font-bold tabular-nums text-[var(--success-text)]"
                 >
                   {formatCurrencyBRL(sizing.estimated_monthly_savings_brl)}
-                  <span className="text-xs font-semibold text-[#059669]">/mês</span>
+                  <span className="text-xs font-medium text-[var(--success-text)]">/mês</span>
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#065F46] font-mono">
+                <p className="mt-0.5 font-sans text-[11.5px] tabular-nums text-[var(--success-text)]">
                   {formatCurrencyBRL(sizing.estimated_annual_savings_brl)}/ano
                 </p>
               </div>
 
               {bom && (
                 <div className="space-y-2 text-xs">
-                  <div className="rounded-xl border border-slate-200 p-3">
-                    <p className="flex flex-wrap items-center justify-between gap-1">
+                  <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-3">
+                    <p className="flex flex-wrap items-center justify-between gap-1 text-[var(--ink-muted)]">
                       <span>{bom.totals.unpriced ? "Valor parcial" : "Valor final"}</span>
-                      <strong className="font-mono text-sm">
-                        {bom.totals.unpriced === bom.items.length ? "Não precificado" : formatCurrencyBRL(bom.totals.final)}
+                      <strong className="font-sans text-sm font-bold tabular-nums text-[var(--ink)]">
+                        {bom.totals.unpriced === bom.items.length
+                          ? "Não precificado"
+                          : formatCurrencyBRL(bom.totals.final)}
                       </strong>
                     </p>
                     {bom.totals.unpriced > 0 && (
-                      <p className="mt-1 text-amber-800">{bom.totals.unpriced} de {bom.items.length} itens sem preço. Complete os valores antes da proposta.</p>
+                      <p className="mt-1 text-[var(--warning-text)]">
+                        {bom.totals.unpriced} de {bom.items.length} itens sem preço. Complete os
+                        valores antes da proposta.
+                      </p>
                     )}
                   </div>
-                  {critical.map(a => <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800" key={a.code}>{a.message}</p>)}
+                  {critical.map((a) => (
+                    <StatusAlert
+                      key={a.code}
+                      severity="blocking"
+                      severityLabel="Bloqueante"
+                      title={a.message}
+                    />
+                  ))}
                   {warnings.length > 0 && (
-                    <details className="rounded-lg bg-amber-50 px-3 py-2.5 text-amber-900">
-                      <summary className="cursor-pointer font-semibold">{warnings.length} avisos técnicos para revisar</summary>
+                    <details className="rounded-[var(--radius-control)] border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2.5 text-[var(--warning-text)]">
+                      <summary className="app-focus cursor-pointer rounded-[var(--radius-stamp)] font-semibold">
+                        {warnings.length} avisos técnicos para revisar
+                      </summary>
                       <ul className="mt-2 list-disc space-y-1.5 pl-4 leading-relaxed">
-                        {warnings.map(a => <li key={a.code}>{a.message}</li>)}
+                        {warnings.map((a) => (
+                          <li key={a.code}>{a.message}</li>
+                        ))}
                       </ul>
                     </details>
                   )}
@@ -229,18 +263,24 @@ export function QuickSizingPanel({
 
               {/* Equipamentos (compacto) */}
               <div className="space-y-2">
-                <span className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                  Equipamentos Selecionados
+                <span className="block text-xs font-semibold text-[var(--ink-muted)]">
+                  Equipamentos selecionados
                 </span>
 
-                <div className="rounded-xl border border-[#E2E8F0] bg-white divide-y divide-[#F1F5F9]">
+                <div className="divide-y divide-[var(--border)] overflow-hidden rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)]">
                   {/* Módulo */}
                   <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Grid2x2 className="h-4 w-4 shrink-0 text-[#64748B]" />
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Grid2x2
+                        className="h-4 w-4 shrink-0 text-[var(--ink-muted)]"
+                        aria-hidden="true"
+                      />
                       <div className="min-w-0">
-                        <p className="text-[10px] font-semibold text-[#64748B]">Módulo</p>
-                        <p className="text-xs font-bold text-[#0F172A]" title={sizing.module_model}>
+                        <p className="text-[10.5px] font-medium text-[var(--ink-muted)]">Módulo</p>
+                        <p
+                          className="text-xs font-semibold text-[var(--ink)]"
+                          title={sizing.module_model}
+                        >
                           {sizing.module_model}
                         </p>
                       </div>
@@ -249,9 +289,9 @@ export function QuickSizingPanel({
                       <button
                         type="button"
                         onClick={() => openPreview("module")}
-                        className="shrink-0 inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-[10px] font-bold text-[#0F172A] hover:border-[#F59E0B] cursor-pointer"
+                        className="app-focus inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-[var(--radius-stamp)] border border-[var(--line)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] hover:border-[var(--ink-muted)]"
                       >
-                        <Eye className="h-3 w-3 text-[#F59E0B]" />
+                        <Eye className="h-3 w-3 text-[var(--amber-700)]" aria-hidden="true" />
                         PDF
                       </button>
                     )}
@@ -259,18 +299,23 @@ export function QuickSizingPanel({
 
                   {/* Inversor */}
                   <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Cpu className="h-4 w-4 shrink-0 text-[#64748B]" />
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Cpu
+                        className="h-4 w-4 shrink-0 text-[var(--ink-muted)]"
+                        aria-hidden="true"
+                      />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] font-semibold text-[#64748B]">Inversor</span>
-                          <span className="font-mono text-[10px] font-semibold text-[#475569]">
+                          <span className="text-[10.5px] font-medium text-[var(--ink-muted)]">
+                            Inversor
+                          </span>
+                          <span className="font-mono text-[10.5px] font-semibold text-[var(--ink-muted)]">
                             · FDI {formatNumberBR(sizing.fdi_percent, 0)}%
                           </span>
                         </div>
                         <p
                           id="sizing-inverter-model"
-                          className="text-xs font-bold text-[#0F172A]"
+                          className="text-xs font-semibold text-[var(--ink)]"
                           title={sizing.inverter_model}
                         >
                           {sizing.inverter_model}
@@ -281,9 +326,9 @@ export function QuickSizingPanel({
                       <button
                         type="button"
                         onClick={() => openPreview("inverter")}
-                        className="shrink-0 inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-[10px] font-bold text-[#0F172A] hover:border-[#F59E0B] cursor-pointer"
+                        className="app-focus inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-[var(--radius-stamp)] border border-[var(--line)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] hover:border-[var(--ink-muted)]"
                       >
-                        <Eye className="h-3 w-3 text-[#F59E0B]" />
+                        <Eye className="h-3 w-3 text-[var(--amber-700)]" aria-hidden="true" />
                         PDF
                       </button>
                     )}
@@ -292,43 +337,46 @@ export function QuickSizingPanel({
               </div>
 
               {/* Detalhes elétricos recolhíveis */}
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
+              <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)]/65">
                 <button
                   id="btn-toggle-electrical-details"
                   type="button"
                   onClick={() => setShowElectrical((v) => !v)}
-                  className="flex w-full items-center justify-between px-3 py-2 text-xs font-semibold text-[#475569] hover:text-[#0F172A] cursor-pointer"
+                  className="app-focus flex min-h-11 w-full cursor-pointer items-center justify-between rounded-[var(--radius-control)] px-3 py-2 text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)]"
                 >
                   <span>Proteção elétrica e cabos</span>
                   {showElectrical ? (
-                    <ChevronUp className="h-3.5 w-3.5" />
+                    <ChevronUp className="h-4 w-4" aria-hidden="true" />
                   ) : (
-                    <ChevronDown className="h-3.5 w-3.5" />
+                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
                   )}
                 </button>
                 {showElectrical && (
-                  <div className="border-t border-[#E2E8F0] px-3 py-2.5 space-y-1.5 text-[11px] text-[#475569]">
+                  <div className="space-y-1.5 border-t border-[var(--border)] px-3 py-2.5 text-xs text-[var(--ink-muted)]">
                     <div className="flex justify-between gap-2">
                       <span>Disjuntor CA:</span>
-                      <strong id="sizing-breaker" className="text-[#0F172A] text-right">
+                      <strong
+                        id="sizing-breaker"
+                        className="text-right font-mono text-[var(--ink)]"
+                      >
                         {sizing.breaker_rating_a}A ({sizing.breaker_poles})
                       </strong>
                     </div>
                     <div className="flex justify-between gap-2">
                       <span>Cabos CA / CC:</span>
-                      <strong id="sizing-ac-cable" className="font-mono text-[#0F172A]">
+                      <strong id="sizing-ac-cable" className="font-mono text-[var(--ink)]">
                         {sizing.ac_cable_section_mm2} mm² / {sizing.dc_cable_section_mm2} mm²
                       </strong>
                     </div>
                     <div className="flex justify-between gap-2">
                       <span>Queda de tensão CA:</span>
-                      <strong className="font-mono text-[#047857]">
+                      <strong className="font-mono text-[var(--success-text)]">
                         {formatNumberBR(sizing.voltage_drop_percent, 2)}%
                       </strong>
                     </div>
                     <div className="flex justify-between gap-2">
                       <span>Arranjo:</span>
-                      <strong className="text-[#0F172A] text-right">
+                      <strong className="text-right text-[var(--ink)]">
                         {sizing.string_configuration}
                       </strong>
                     </div>
@@ -344,29 +392,25 @@ export function QuickSizingPanel({
                 type="button"
                 size="lg"
                 className="w-full"
-                disabled={!canSave || saving || loading || critical.length > 0 || (kitMode && !bom)}
+                loading={saving}
+                disabled={!canSave || loading || critical.length > 0 || (kitMode && !bom)}
                 onClick={onSaveProject}
               >
-                {saving ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Salvando projeto...
-                  </>
-                ) : (
-                  <>
-                    <Save className="h-4 w-4" />
-                    {kitMode ? "Criar projeto com kit" : "Salvar Projeto Fotovoltaico"}
-                  </>
-                )}
+                {!saving && <Save className="h-4 w-4" aria-hidden="true" />}
+                {saving
+                  ? "Salvando projeto…"
+                  : kitMode
+                    ? "Criar projeto com kit"
+                    : "Salvar Projeto Fotovoltaico"}
               </Button>
 
               {!canSave && (
-                <p className="text-center text-[11px] text-amber-700">
+                <p className="text-center text-xs text-[var(--warning-text)]">
                   Preencha o <strong>Nome do Cliente</strong> e o <strong>Endereço</strong> na{" "}
                   <button
                     type="button"
                     onClick={onGoToClientStep}
-                    className="underline font-bold cursor-pointer"
+                    className="app-focus cursor-pointer rounded-[var(--radius-stamp)] font-bold underline underline-offset-4"
                   >
                     Etapa 1
                   </button>{" "}

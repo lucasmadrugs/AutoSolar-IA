@@ -27,7 +27,9 @@ const buttonVariants = cva(
         outline:
           "border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink-muted)] hover:bg-[var(--surface-subtle)]",
         secondary:
-          "border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--line)] hover:bg-[#ede7d9]",
+          "border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--line)] hover:bg-[var(--surface-hover)]",
+        glass:
+          "surface-liquid-glass text-[var(--ink)] active:opacity-100 active:scale-[0.97] motion-reduce:active:scale-100",
         ghost:
           "text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]",
         destructive:

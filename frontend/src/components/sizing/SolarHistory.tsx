@@ -36,7 +36,7 @@ const origins = {
   municipio: "Referência municipal",
   uf: "Referência estadual",
 };
-const colors = { regional: "#1d4ed8", nasa: "#0f766e" };
+const colors = { regional: "var(--navy-950)", nasa: "var(--success)" };
 const sources: SolarSource[] = ["regional", "nasa"];
 
 const nasaLabels = {
@@ -61,28 +61,28 @@ function DataSources({
   return (
     <section
       aria-labelledby="solar-sources"
-      className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs leading-5 sm:px-4"
+      className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-xs leading-5 sm:px-4"
     >
       <h3
         id="solar-sources"
         className="mb-1 flex items-center gap-1.5 text-sm font-bold"
       >
-        <Database size={15} className="text-slate-500" /> Fontes dos dados
+        <Database size={15} className="text-[var(--ink-muted)]" /> Fontes dos dados
       </h3>
-      <div className="grid gap-x-3 gap-y-1.5 text-slate-600 sm:grid-cols-[auto_1fr]">
-        <strong className="text-blue-700">AutoSolar</strong>
+      <div className="grid gap-x-3 gap-y-1.5 text-[var(--ink-muted)] sm:grid-cols-[auto_1fr]">
+        <strong className="text-[var(--navy-950)]">AutoSolar</strong>
         <p>
           Média {data.regional_scope} de <strong>{data.regional_area}</strong> (
           {num(data.regional.hsp, 2)} kWh/m²/dia) com perfil mensal do{" "}
           {data.region}.
-          <span className="block text-slate-500">
+          <span className="block text-[var(--ink-muted)]">
             A base interna não informa a publicação de origem nem o período da
             média.
           </span>
         </p>
         {data.nasa_url ? (
           <a
-            className="inline-flex w-fit items-center gap-1 font-bold text-teal-700 hover:underline"
+            className="inline-flex w-fit items-center gap-1 font-bold text-[var(--success-text)] hover:underline"
             href={data.nasa_url}
             target="_blank"
             rel="noopener noreferrer"
@@ -91,7 +91,7 @@ function DataSources({
             NASA POWER <ExternalLink size={12} />
           </a>
         ) : (
-          <strong className="text-teal-700">NASA POWER</strong>
+          <strong className="text-[var(--success-text)]">NASA POWER</strong>
         )}
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <div className="min-w-0">
@@ -104,7 +104,7 @@ function DataSources({
               </p>
             )}
             {data.nasa_issue && (
-              <p className="text-amber-800" role="status">
+              <p className="text-[var(--warning-text)]" role="status">
                 {data.nasa_issue}
               </p>
             )}
@@ -115,7 +115,7 @@ function DataSources({
               type="button"
               disabled={busy}
               onClick={onRetry}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2 py-1 font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] px-2 py-1 font-semibold text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-60"
             >
               <RefreshCw size={13} className={busy ? "animate-spin" : ""} />{" "}
               {busy ? "Consultando…" : "Tentar novamente"}
@@ -152,7 +152,7 @@ function ProfileChart({
             x2="426"
             y1={168 - i * 37}
             y2={168 - i * 37}
-            stroke="#dbe4ef"
+            stroke="var(--border)"
             strokeDasharray="3 4"
           />
           <text
@@ -160,7 +160,7 @@ function ProfileChart({
             y={172 - i * 37}
             textAnchor="end"
             className="text-[15px] sm:text-[11px]"
-            fill="#64748b"
+            fill="var(--ink-muted)"
           >
             {num((scale * i) / 4, 1)}
           </text>
@@ -173,7 +173,7 @@ function ProfileChart({
           y="189"
           className="text-[15px] sm:text-[12px]"
           textAnchor="middle"
-          fill="#475569"
+          fill="var(--ink)"
         >
           {m}
         </text>
@@ -280,18 +280,18 @@ export function SolarHistory({
   const low = values.indexOf(Math.min(...values));
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
-        <span className="rounded-xl bg-amber-50 p-2 text-amber-600">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-xs">
+        <span className="rounded-xl bg-[var(--warning-bg)] p-2 text-[var(--amber-700)]">
           <Sun size={20} />
         </span>
         <div className="min-w-0 flex-1 basis-44">
-          <p className="text-sm font-bold text-slate-900">
+          <p className="text-sm font-bold text-[var(--ink)]">
             Irradiação solar{" "}
             {sizing?.hsp_kwh_m2_day
               ? "· " + num(sizing.hsp_kwh_m2_day, 2) + " kWh/m²/dia"
               : ""}
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-[var(--ink-muted)]">
             {sizing?.irradiation_detail ??
               (sizing?.irradiation_source === names.regional
                 ? "AutoSolar · estimativa regional"
@@ -303,7 +303,7 @@ export function SolarHistory({
           type="button"
           onClick={() => loadHistory()}
           disabled={busy}
-          className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+          className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
         >
           <ChartNoAxesCombined size={16} /> Histórico solar
         </button>
@@ -314,15 +314,15 @@ export function SolarHistory({
         onCancel={(e) => {
           if (saving) e.preventDefault();
         }}
-        className="fixed inset-0 m-auto max-h-[92dvh] w-[min(970px,95vw)] overflow-y-auto rounded-2xl bg-slate-50 text-slate-900 shadow-2xl backdrop:bg-slate-950/55"
+        className="t-dialog surface-glass-dialog max-h-[92dvh] w-[min(970px,95vw)] max-w-none overflow-y-auto p-0 text-[var(--ink)]"
       >
-        <header className="flex items-center gap-3 bg-slate-900 px-5 py-4 text-white">
-          <Sun className="shrink-0 text-amber-400" />
+        <header className="flex items-center gap-3 bg-[var(--navy-950)] px-5 py-4 text-[var(--surface)]">
+          <Sun className="shrink-0 text-[var(--amber-400)]" />
           <div className="flex-1">
             <h2 id="solar-title" className="font-bold">
               Histórico solar {data && "· " + data.city + "/" + data.state}
             </h2>
-            <p className="text-xs leading-5 text-slate-300">
+            <p className="text-xs leading-5 text-[var(--surface)]/75">
               {data && origins[data.origin]}
               {data?.cep && " " + data.cep}
               {data?.lat != null && data.lon != null && (
@@ -337,10 +337,10 @@ export function SolarHistory({
             type="button"
             disabled={saving}
             aria-label="Fechar histórico"
-            className="rounded-full bg-white/10 p-2"
+            className="app-focus-dark flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-[var(--surface)]/10 text-[var(--surface)]/85 transition-colors hover:bg-[var(--surface)]/20 hover:text-[var(--surface)]"
             onClick={() => modal.current?.close()}
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         </header>
         {busy && !data && (
@@ -355,7 +355,7 @@ export function SolarHistory({
         {error && (
           <p
             role="alert"
-            className="m-4 rounded-lg bg-red-50 p-3 text-sm text-red-800"
+            className="m-4 rounded-lg bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger-text)]"
           >
             {error}
           </p>
@@ -367,7 +367,7 @@ export function SolarHistory({
                 <strong className="text-sm">
                   Irradiação diária · kWh/m²/dia
                 </strong>
-                <div className="flex rounded-lg border border-slate-200 bg-white p-1 text-xs font-semibold">
+                <div className="flex rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 text-xs font-semibold">
                   {["Horizontal", "Inclinado · " + num(data.tilt, 0) + "°"].map(
                     (label, i) => (
                       <button
@@ -375,7 +375,7 @@ export function SolarHistory({
                         type="button"
                         onClick={() => setInclined(Boolean(i))}
                         aria-pressed={inclined === Boolean(i)}
-                        className="rounded-md px-3 py-2 text-slate-600 aria-pressed:bg-slate-900 aria-pressed:text-white"
+                        className="rounded-md px-3 py-2 text-[var(--ink-muted)] aria-pressed:bg-[var(--navy-950)] aria-pressed:text-[var(--surface)]"
                       >
                         {label}
                       </button>
@@ -384,7 +384,7 @@ export function SolarHistory({
                 </div>
               </div>
               {!current && (
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-[var(--ink-muted)]">
                   O projeto usa uma referência anterior. Selecione uma base para
                   atualizar a geração e a economia.
                 </p>
@@ -394,7 +394,7 @@ export function SolarHistory({
                 .map((w) => (
                   <p
                     key={w}
-                    className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                    className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-xs text-[var(--warning-text)]"
                   >
                     {w}
                   </p>
@@ -415,7 +415,7 @@ export function SolarHistory({
                         onClick={() => setSource(key)}
                         aria-pressed={source === key}
                         className={
-                          "rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left aria-pressed:border-amber-400 aria-pressed:ring-1 aria-pressed:ring-amber-400 " +
+                          "rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-left aria-pressed:border-[var(--amber-500)] aria-pressed:ring-1 aria-pressed:ring-[var(--amber-500)] " +
                           (data.nasa ? "" : "col-span-2 sm:col-span-1")
                         }
                       >
@@ -431,7 +431,7 @@ export function SolarHistory({
                         <strong className="mt-1 block text-xl tabular-nums">
                           {num(data[key][mean], 2)}
                         </strong>
-                        <span className="text-xs text-slate-500">
+                        <span className="text-xs text-[var(--ink-muted)]">
                           {current === key
                             ? "Em uso no projeto"
                             : source === key
@@ -444,21 +444,21 @@ export function SolarHistory({
                 {[peak, low].map((idx, i) => (
                   <div
                     key={i}
-                    className="rounded-xl border border-slate-200 bg-white p-3"
+                    className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3"
                   >
-                    <span className="text-xs font-bold text-slate-600">
+                    <span className="text-xs font-bold text-[var(--ink-muted)]">
                       {i ? "Menor irradiação" : "Maior irradiação"}
                     </span>
                     <strong
                       className={
                         i
-                          ? "mt-1 block text-xl text-amber-700"
-                          : "mt-1 block text-xl text-emerald-700"
+                          ? "mt-1 block text-xl text-[var(--amber-700)]"
+                          : "mt-1 block text-xl text-[var(--success-text)]"
                       }
                     >
                       {num(values[idx], 2)}
                     </strong>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-[var(--ink-muted)]">
                       {months[idx]}
                     </span>
                   </div>
@@ -470,7 +470,7 @@ export function SolarHistory({
                 onRetry={() => loadHistory(true)}
               />
               {data.nasa?.temperatures && (
-                <div className="flex flex-wrap justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs text-slate-600">
+                <div className="flex flex-wrap justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs text-[var(--ink-muted)]">
                   <strong>Temperatura média mensal · NASA POWER</strong>
                   <span>
                     Mais quente ·{" "}
@@ -497,7 +497,7 @@ export function SolarHistory({
                 </div>
               )}
               <div className="grid items-start gap-3 md:grid-cols-[1.3fr_1fr]">
-                <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
+                <section className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
                   <h3 className="mb-3 text-sm font-bold">
                     Irradiação ao longo do ano
                   </h3>
@@ -516,24 +516,24 @@ export function SolarHistory({
                         ),
                     )}
                   </div>
-                  <p className="mt-4 text-xs leading-5 text-slate-500">
+                  <p className="mt-4 text-xs leading-5 text-[var(--ink-muted)]">
                     {inclined
                       ? `Projeção geométrica do AutoSolar a partir da irradiação horizontal. Inclinação de ${num(data.tilt, 0)}° e azimute de ${num(data.azimuth, 0)}°.`
                       : "Os valores mostram a média diária de cada mês no plano horizontal. A média anual considera a duração de cada mês."}
                   </p>
                 </section>
-                <section className="rounded-xl border border-slate-200 bg-white p-3">
+                <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
                   <table className="w-full text-right text-xs tabular-nums">
                     <caption className="pb-3 text-left text-sm font-bold">
                       Índices mensais
                     </caption>
                     <thead>
-                      <tr className="text-slate-500">
+                      <tr className="text-[var(--ink-muted)]">
                         <th className="text-left">Mês</th>
-                        <th className="text-blue-700">AutoSolar</th>
+                        <th className="text-[var(--navy-950)]">AutoSolar</th>
                         {data.nasa && (
                           <>
-                            <th className="text-teal-700">NASA</th>
+                            <th className="text-[var(--success-text)]">NASA</th>
                             <th>Dif.</th>
                           </>
                         )}
@@ -549,11 +549,11 @@ export function SolarHistory({
                           <tr
                             key={m}
                             className={
-                              "border-t border-slate-100 " +
+                              "border-t border-[var(--border)] " +
                               (peak === i
-                                ? "bg-emerald-50 text-emerald-800"
+                                ? "bg-[var(--success-bg)] text-[var(--success-text)]"
                                 : low === i
-                                  ? "bg-amber-50 text-amber-800"
+                                  ? "bg-[var(--warning-bg)] text-[var(--warning-text)]"
                                   : "")
                             }
                           >
@@ -582,8 +582,8 @@ export function SolarHistory({
                 </section>
               </div>
             </div>
-            <footer className="sticky bottom-0 flex items-center justify-between gap-2 border-t border-slate-200 bg-white px-3 py-2.5 sm:px-5">
-              <p className="text-xs text-slate-600">
+            <footer className="sticky bottom-0 flex items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 sm:px-5">
+              <p className="text-xs text-[var(--ink-muted)]">
                 <span className="block sm:inline">
                   Fonte selecionada<span className="hidden sm:inline"> · </span>
                 </span>
@@ -598,7 +598,7 @@ export function SolarHistory({
                 type="button"
                 onClick={apply}
                 disabled={saving || busy}
-                className="shrink-0 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white sm:px-4"
+                className="shrink-0 rounded-lg bg-[var(--navy-950)] px-3 py-2 text-sm font-semibold text-[var(--surface)] sm:px-4"
               >
                 {saving
                   ? "Aplicando…"

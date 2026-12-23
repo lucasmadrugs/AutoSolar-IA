@@ -14,7 +14,7 @@ const measurements = [
 ] as const;
 
 const input =
-  "mt-1 block w-full rounded-md border border-slate-300 bg-white p-2 text-sm text-slate-900 focus:border-amber-500";
+  "mt-1 block w-full rounded-md border border-[var(--line)] bg-[var(--surface)] p-2 text-sm text-[var(--ink)] focus:border-[var(--ink)]";
 
 export function EnergisaSurvey({
   value,
@@ -38,8 +38,8 @@ export function EnergisaSurvey({
     value?.longitude === longitude;
   const update = (patch: SiteSurvey) => onChange({ ...value, ...patch });
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-700 shadow-xs">
-      <h3 className="font-semibold text-slate-900">
+    <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm text-[var(--ink)] shadow-xs">
+      <h3 className="font-semibold text-[var(--ink)]">
         Planta e vista frontal em A1 ·{" "}
         {required ? "exigidas acima de 10 kW" : "levantamento opcional"}
       </h3>
@@ -48,7 +48,7 @@ export function EnergisaSurvey({
         padrão real, o ramal e as divisas. A assinatura ICP-Brasil e a revisão
         são do responsável técnico.
       </p>
-      <p className="my-3 rounded-md bg-amber-50 p-3 text-amber-950">
+      <p className="my-3 rounded-md bg-[var(--warning-bg)] p-3 text-[var(--warning-text)]">
         O desenho cobre medição no poste auxiliar metálico com entrada e saída
         aéreas, ramal reto e entrega na divisa. Para muro, subterrâneo ou outra
         configuração, solicite ao RT uma prancha própria.
@@ -64,14 +64,14 @@ export function EnergisaSurvey({
       {value && (
         <div className="mt-4 space-y-4">
           {utm && generation_centroid && utm.hemisferio === "Sul" ? (
-            <div className="rounded-lg bg-slate-50 p-3">
+            <div className="rounded-lg bg-[var(--surface-subtle)] p-3">
               <p>
                 Centroide da geração · SIRGAS 2000 · {utm.fuso}S · E{" "}
                 {utm.easting.toFixed(6)} m · N {utm.northing.toFixed(6)} m
               </p>
               <button
                 type="button"
-                className="mt-2 rounded bg-slate-900 px-3 py-2 text-white disabled:opacity-60"
+                className="mt-2 rounded bg-[var(--navy-950)] px-3 py-2 text-[var(--surface)] disabled:opacity-60"
                 disabled={!uc.trim() || linked}
                 onClick={() => update({ uc: uc.trim(), latitude, longitude })}
               >
@@ -81,7 +81,7 @@ export function EnergisaSurvey({
               </button>
             </div>
           ) : (
-            <p className="font-medium text-amber-900">
+            <p className="font-medium text-[var(--warning-text)]">
               Informe a UC e salve o centroide medido em Cliente e UC. Volte aqui
               para vincular os dados.
             </p>

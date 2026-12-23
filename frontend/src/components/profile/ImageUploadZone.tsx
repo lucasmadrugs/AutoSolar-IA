@@ -42,13 +42,13 @@ export function ImageUploadZone({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wide text-[#334155]">{label}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-[var(--ink)]">{label}</span>
         {resolvedUrl && (
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
-            className="text-xs font-semibold text-[#D97706] hover:text-[#B45309] transition-colors cursor-pointer"
+            className="app-focus inline-flex min-h-9 cursor-pointer items-center rounded-[var(--radius-stamp)] px-2 text-xs font-semibold text-[var(--amber-700)] transition-colors hover:bg-[var(--amber-bg)] hover:text-[var(--ink)]"
           >
             Substituir imagem
           </button>
@@ -56,6 +56,15 @@ export function ImageUploadZone({
       </div>
 
       <div
+        role="button"
+        tabIndex={uploading ? -1 : 0}
+        aria-label={`Selecionar arquivo para ${label}`}
+        onKeyDown={(e) => {
+          if ((e.key === "Enter" || e.key === " ") && !uploading) {
+            e.preventDefault();
+            inputRef.current?.click();
+          }
+        }}
         onDragOver={(e) => {
           e.preventDefault();
           setDragActive(true);
@@ -68,10 +77,10 @@ export function ImageUploadZone({
         }}
         onClick={() => !uploading && inputRef.current?.click()}
         className={cn(
-          "relative flex min-h-[144px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-4 text-center transition-all",
+          "app-focus relative flex min-h-[144px] cursor-pointer flex-col items-center justify-center rounded-[var(--radius-sheet)] border-2 border-dashed p-4 text-center transition-colors duration-[var(--duration-quick)]",
           dragActive
-            ? "border-[#F59E0B] bg-[#FEF3C7]/40"
-            : "border-[#CBD5E1] bg-[#F8FAFC] hover:border-[#94A3B8] hover:bg-white",
+            ? "border-[var(--amber-600)] bg-[var(--amber-bg)]"
+            : "border-[var(--line)] bg-[var(--surface-subtle)]/60 hover:border-[var(--ink-muted)] hover:bg-[var(--surface)]",
           uploading && "pointer-events-none opacity-75",
         )}
       >
@@ -88,16 +97,16 @@ export function ImageUploadZone({
         />
 
         {uploading ? (
-          <div className="flex flex-col items-center gap-2 text-[#475569]">
-            <Loader2 className="h-6 w-6 animate-spin text-[#F59E0B]" />
-            <span className="text-xs font-medium">Enviando e validando imagem...</span>
+          <div className="flex flex-col items-center gap-2 text-[var(--ink-muted)]">
+            <Loader2 className="h-6 w-6 animate-spin text-[var(--amber-600)]" aria-hidden="true" />
+            <span className="text-xs font-medium">Enviando e validando imagem…</span>
           </div>
         ) : resolvedUrl ? (
           <div className="w-full space-y-2">
             <div
               className={cn(
-                "mx-auto flex h-24 w-full max-w-[260px] items-center justify-center rounded-lg border border-[#E2E8F0] p-2 overflow-hidden",
-                checkerboard ? "transparency-checkerboard" : "bg-white",
+                "mx-auto flex h-24 w-full max-w-[260px] items-center justify-center overflow-hidden rounded-[var(--radius-control)] border border-[var(--border)] p-2",
+                checkerboard ? "transparency-checkerboard" : "bg-[var(--surface)]",
               )}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -107,21 +116,24 @@ export function ImageUploadZone({
                 className="max-h-20 max-w-full object-contain"
               />
             </div>
-            <p className="text-xs text-[#64748B] flex items-center justify-center gap-1.5">
-              <Upload className="h-3.5 w-3.5" />
+            <p className="flex items-center justify-center gap-1.5 text-xs text-[var(--ink-muted)]">
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               Clique ou arraste outro arquivo para atualizar
             </p>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white border border-[#E2E8F0] text-[#475569] shadow-xs">
-              <ImagePlus className="h-5 w-5" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)]">
+              <ImagePlus className="h-5 w-5" aria-hidden="true" />
             </div>
             <div className="space-y-0.5">
-              <p className="text-sm font-semibold text-[#0F172A]">
-                Arraste o arquivo ou <span className="text-[#D97706]">clique para selecionar</span>
+              <p className="text-sm font-semibold text-[var(--ink)]">
+                Arraste o arquivo ou{" "}
+                <span className="text-[var(--amber-700)] underline decoration-[var(--amber-600)] underline-offset-4">
+                  clique para selecionar
+                </span>
               </p>
-              <p className="text-xs text-[#64748B]">{helperText}</p>
+              <p className="text-xs text-[var(--ink-muted)]">{helperText}</p>
             </div>
           </div>
         )}
@@ -129,17 +141,21 @@ export function ImageUploadZone({
 
       {statusMessage && (
         <div
+          role={statusMessage.type === "error" ? "alert" : "status"}
           className={cn(
-            "flex items-start gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed",
-            statusMessage.type === "success" && "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]",
-            statusMessage.type === "warning" && "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]",
-            statusMessage.type === "error" && "border-red-200 bg-red-50 text-red-700",
+            "flex items-start gap-2 rounded-[var(--radius-control)] border px-3 py-2 text-xs leading-relaxed",
+            statusMessage.type === "success" &&
+              "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]",
+            statusMessage.type === "warning" &&
+              "border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)]",
+            statusMessage.type === "error" &&
+              "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]",
           )}
         >
           {statusMessage.type === "success" ? (
-            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           ) : (
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           )}
           <span>{statusMessage.text}</span>
         </div>

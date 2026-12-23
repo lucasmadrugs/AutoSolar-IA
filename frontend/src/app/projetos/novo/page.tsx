@@ -3,7 +3,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Boxes,
@@ -37,10 +36,12 @@ import { UtilitySearchCombobox } from "@/components/utilities/UtilitySearchCombo
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { StatusAlert } from "@/components/ui/status-alert";
 import { Textarea } from "@/components/ui/textarea";
 import { ConsumptionHistoryGrid } from "@/components/wizard/ConsumptionHistoryGrid";
 import { LocationPicker, MailingAddress } from "@/components/location/LocationPicker";
@@ -111,7 +112,7 @@ const STEPS: { id: 1 | 2; title: string; subtitle: string }[] = [
 
 export default function NewProjectWizardPage() {
   return (
-    <React.Suspense fallback={<Loader2 aria-label="Abrindo novo projeto" className="mx-auto my-8 size-6 animate-spin text-amber-500" />}>
+    <React.Suspense fallback={<Loader2 aria-label="Abrindo novo projeto" className="mx-auto my-8 size-6 animate-spin text-[var(--amber-600)]" />}>
       <WizardRoute />
     </React.Suspense>
   );
@@ -490,10 +491,10 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
       {/* Cabeçalho limpo + Stepper de 2 etapas */}
       <div className="space-y-4">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
+          <h1 className="font-sans text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ink)]">
             Novo Projeto
           </h1>
-          <p className="mt-1 text-sm text-[#64748B]">
+          <p className="mt-1 text-sm text-[var(--ink-muted)]">
             Preencha os dados do cliente e a fatura, depois escolha os equipamentos para gerar o
             projeto.
           </p>
@@ -501,7 +502,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
 
         <div
           id="new-project-stepper"
-          className="grid grid-cols-1 gap-2 sm:grid-cols-2 rounded-2xl border border-[#E2E8F0] bg-white p-2"
+          className="surface-sheet grid grid-cols-1 gap-2 p-2 sm:grid-cols-2"
         >
           {STEPS.map((item) => {
             const isActive = step === item.id;
@@ -518,37 +519,37 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                   setStep(item.id);
                 }}
                 className={cn(
-                  "flex items-center gap-3 rounded-xl px-4 py-2.5 text-left transition-all cursor-pointer",
+                  "flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-4 py-2.5 text-left transition-colors cursor-pointer",
                   isActive
-                    ? "bg-[#0F172A] text-white shadow-xs"
-                    : "hover:bg-[#F8FAFC] text-[#475569]",
+                    ? "app-focus-dark bg-[var(--navy-950)] text-[var(--surface)]"
+                    : "app-focus text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)]",
                 )}
               >
                 <span
                   className={cn(
-                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold",
+                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-stamp)] font-mono text-xs font-bold tabular-nums",
                     isActive
-                      ? "bg-[#F59E0B] text-[#0F172A]"
+                      ? "bg-[var(--amber-500)] text-[var(--navy-950)]"
                       : isDone
-                        ? "bg-[#10B981] text-white"
-                        : "bg-[#F1F5F9] text-[#64748B]",
+                        ? "bg-[var(--success)] text-[var(--surface)]"
+                        : "border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-muted)]",
                   )}
                 >
-                  {isDone && !isActive ? <Check className="h-3.5 w-3.5" /> : item.id}
+                  {isDone && !isActive ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : item.id}
                 </span>
                 <div className="min-w-0">
                   <p
                     className={cn(
-                      "text-xs sm:text-sm font-bold truncate",
-                      isActive ? "text-white" : "text-[#0F172A]",
+                      "truncate text-xs font-bold sm:text-sm",
+                      isActive ? "text-[var(--surface)]" : "text-[var(--ink)]",
                     )}
                   >
                     {item.title}
                   </p>
                   <p
                     className={cn(
-                      "text-[11px] truncate",
-                      isActive ? "text-slate-300" : "text-[#64748B]",
+                      "truncate text-[11px]",
+                      isActive ? "text-[var(--surface)]/75" : "text-[var(--ink-muted)]",
                     )}
                   >
                     {item.subtitle}
@@ -561,13 +562,13 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
       </div>
 
       {formError && (
-        <div
+        <StatusAlert
           id="wizard-error-banner"
-          className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-        >
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
-          <span className="font-medium">{formError}</span>
-        </div>
+          severity="blocking"
+          severityLabel="Erro"
+          title="Não foi possível continuar"
+          description={formError}
+        />
       )}
 
       {/* ==================== ETAPA 1: DADOS DO CLIENTE + FATURA E CONSUMO (SEM RESUMO DO SISTEMA) ==================== */}
@@ -578,7 +579,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F172A] text-[#F59E0B]">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--navy-950)] text-[var(--amber-600)]">
                     <MapPin className="h-4 w-4" />
                   </div>
                   <div>
@@ -623,9 +624,9 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                   />
                   <MailingAddress address={installationAddress} value={mailing} onChange={m=>{setMailing(m);setManualAddress(true);}}/>
                   {manualAddress && extractionResult?.extracted.installation_address && installationAddress!==extractionResult.extracted.installation_address &&
-                    <p className="text-xs text-amber-800">Instalação manual preservada. Endereço lido · {extractionResult.extracted.installation_address}</p>}
-                  {installationAddress.trim().length>=5 && <details open={mapOpen} onToggle={event=>setMapOpen(event.currentTarget.open)} className="rounded-xl border border-slate-200 bg-white p-3">
-                    <summary className="cursor-pointer text-xs font-semibold text-slate-700">Mapa da instalação · {verified?"ponto conferido":"conferir localização"}</summary>
+                    <p className="text-xs text-[var(--warning-text)]">Instalação manual preservada. Endereço lido · {extractionResult.extracted.installation_address}</p>}
+                  {installationAddress.trim().length>=5 && <details open={mapOpen} onToggle={event=>setMapOpen(event.currentTarget.open)} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
+                    <summary className="cursor-pointer text-xs font-semibold text-[var(--ink)]">Mapa da instalação · {verified?"ponto conferido":"conferir localização"}</summary>
                     {mapOpen && <div className="mt-3"><LocationPicker key={installationAddress} wizard address={installationAddress} role="entrada" invoice={!!invoiceAttachment && !manualAddress}
                       saved={verified} onConfirm={setVerified} onDirty={()=>setVerified(null)}/></div>}
                   </details>}
@@ -646,15 +647,15 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                     {selectedUtilityMeta ? (
-                      <p className="text-[11px] text-[#64748B]">
+                      <p className="text-[11px] text-[var(--ink-muted)]">
                         Norma{" "}
-                        <span className="font-mono font-semibold text-[#11182B]">
+                        <span className="font-mono font-semibold text-[var(--ink)]">
                           {selectedUtilityMeta.norm_code}
                         </span>{" "}
                         · {selectedUtilityMeta.states.join("/")}
                       </p>
                     ) : (
-                      <span className="text-xs text-amber-800">{!utilityCompany && "Selecione a distribuidora para continuar."}</span>
+                      <span className="text-xs text-[var(--warning-text)]">{!utilityCompany && "Selecione a distribuidora para continuar."}</span>
                     )}
                     <button
                       hidden={!utilityCompany}
@@ -662,9 +663,9 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                       id="btn-wizard-view-utility-normas"
                       type="button"
                       onClick={() => setNormasDrawerOpen(true)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-semibold text-[#11182B] hover:border-[#F5A114] hover:bg-[#FFFBEB] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] hover:bg-[var(--amber-bg)] transition-colors cursor-pointer"
                     >
-                      <Scale className="h-3 w-3 text-[#D97706]" />
+                      <Scale className="h-3 w-3 text-[var(--amber-700)]" />
                       Ver exigências e modelos da {selectedUtilityMeta?.short_name || utilityCompany}
                     </button>
                   </div>
@@ -680,10 +681,10 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                         type="button"
                         onClick={() => setConnectionType(type)}
                         className={cn(
-                          "h-10 rounded-lg border text-xs font-semibold transition-all cursor-pointer",
+                          "h-10 rounded-lg border text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                           connectionType === type
-                            ? "border-[#0F172A] bg-[#0F172A] text-white shadow-xs"
-                            : "border-[#CBD5E1] bg-white text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]",
+                            ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)] shadow-xs"
+                            : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]",
                         )}
                       >
                         {type}
@@ -695,7 +696,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                 <div className="space-y-1.5">
                   <Label htmlFor="tariff-brl">Tarifa de Energia (R$/kWh) *</Label>
                   <div className="relative">
-                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#64748B]">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--ink-muted)]">
                       R$
                     </span>
                     <Input
@@ -713,12 +714,12 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
               </div>
 
               {/* Campos complementares recolhíveis */}
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]">
                 <button
                   id="btn-toggle-optional-client"
                   type="button"
                   onClick={() => setShowOptionalClient((v) => !v)}
-                  className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-[#475569] hover:text-[#0F172A] cursor-pointer"
+                  className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
                 >
                   <span>CPF/CNPJ, contatos e observações (opcional)</span>
                   {showOptionalClient ? (
@@ -729,7 +730,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                 </button>
 
                 {showOptionalClient && (
-                  <div className="border-t border-[#E2E8F0] bg-white p-4 grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-b-xl">
+                  <div className="border-t border-[var(--border)] bg-[var(--surface)] p-4 grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-b-xl">
                     <div className="space-y-1.5">
                       <Label htmlFor="client-document">CPF ou CNPJ</Label>
                       <Input
@@ -779,7 +780,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F172A] text-[#F59E0B]">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--navy-950)] text-[var(--amber-600)]">
                     <FileText className="h-4 w-4" />
                   </div>
                   <div>
@@ -790,18 +791,18 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                     </CardDescription>
                   </div>
                 </div>
-                <Badge variant="outline" className="font-mono text-xs">
+                <Badge variant="outline" className="shrink-0 whitespace-nowrap font-mono text-xs">
                   {formatNumberBR(avgConsumptionKwh, 0)} kWh/mês
                 </Badge>
               </div>
             </CardHeader>
 
             <CardContent className="space-y-5">
-              <label className="flex min-h-11 items-start gap-3 text-sm leading-6 text-slate-800">
-                <input type="checkbox" checked={declared} onChange={e => setDeclared(e.target.checked)}
-                  className="mt-1 size-4 shrink-0 accent-slate-900" />
-                Declaro que tenho base legal para usar e compartilhar os dados deste cliente neste projeto.
-              </label>
+              <Checkbox
+                checked={declared}
+                onChange={(e) => setDeclared(e.target.checked)}
+                label="Declaro que tenho base legal para usar e compartilhar os dados deste cliente neste projeto."
+              />
               {declared && <InvoiceDropzone
                 extracting={extracting}
                 extractionResult={extractionResult}
@@ -838,19 +839,19 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                     id="btn-toggle-detailed-months"
                     type="button"
                     onClick={() => setShowDetailedMonths((v) => !v)}
-                    className="flex h-10 items-center justify-between rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 text-xs font-semibold text-[#0F172A] hover:border-[#F59E0B] transition-colors cursor-pointer"
+                    className="flex h-10 items-center justify-between rounded-lg border border-[var(--line)] bg-[var(--surface-subtle)] px-3.5 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] transition-colors cursor-pointer"
                   >
                     <span>Detalhar mês a mês (12 meses)</span>
                     {showDetailedMonths ? (
-                      <ChevronUp className="h-4 w-4 text-[#64748B]" />
+                      <ChevronUp className="h-4 w-4 text-[var(--ink-muted)]" />
                     ) : (
-                      <ChevronDown className="h-4 w-4 text-[#64748B]" />
+                      <ChevronDown className="h-4 w-4 text-[var(--ink-muted)]" />
                     )}
                   </button>
                 </div>
 
                 {showDetailedMonths && (
-                  <div className="pt-2 border-t border-[#E2E8F0]">
+                  <div className="pt-2 border-t border-[var(--border)]">
                     <ConsumptionHistoryGrid
                       history={consumptionHistory}
                       onChange={(next) => {
@@ -897,7 +898,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
             <Card>
               <CardHeader className="pb-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F172A] text-[#F59E0B]">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--navy-950)] text-[var(--amber-600)]">
                     <Cpu className="h-4 w-4" />
                   </div>
                   <div>
@@ -909,7 +910,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                 </div>
               </CardHeader>
               <CardContent className="space-y-5">
-                <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                <div className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-1">
                   {([
                     ["auto", "quick", Zap, "Automático"],
                     ["kit", "kit", Boxes, "Kits da empresa"],
@@ -922,9 +923,9 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                       disabled={saving}
                       aria-pressed={equipmentMode === mode}
                       onClick={() => { setEquipmentMode(mode); setFormError(null); }}
-                      className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center text-[11px] font-bold text-slate-600 transition hover:bg-slate-100 aria-pressed:bg-slate-900 aria-pressed:text-white sm:flex-row sm:gap-2 sm:text-xs"
+                      className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center text-[11px] font-bold text-[var(--ink-muted)] transition hover:bg-[var(--surface-subtle)] aria-pressed:bg-[var(--navy-950)] aria-pressed:text-[var(--surface)] sm:flex-row sm:gap-2 sm:text-xs"
                     >
-                      <Icon className="size-4 shrink-0 text-amber-500" />
+                      <Icon className="size-4 shrink-0 text-[var(--amber-600)]" />
                       {label}
                     </button>
                   ))}
@@ -942,19 +943,19 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                           type="button"
                           onClick={() => setModulePowerWp(wp)}
                           className={cn(
-                            "rounded-xl border py-3 font-mono text-sm font-bold transition-all cursor-pointer",
+                            "rounded-xl border py-3 font-mono text-sm font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                             modulePowerWp === wp
-                              ? "border-[#0F172A] bg-[#0F172A] text-[#F59E0B] shadow-xs"
-                              : "border-[#CBD5E1] bg-white text-[#334155] hover:border-[#0F172A]",
+                              ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--amber-600)] shadow-xs"
+                              : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--navy-950)]",
                           )}
                         >
                           {wp} Wp
                         </button>
                       ))}
                     </div>
-                    <p className="text-xs text-[#64748B]">
+                    <p className="text-xs text-[var(--ink-muted)]">
                       Você poderá trocar os modelos ou ajustar strings depois na aba{" "}
-                      <strong className="text-[#0F172A]">Equipamentos</strong> do projeto.
+                      <strong className="text-[var(--ink)]">Equipamentos</strong> do projeto.
                     </p>
                   </div>
                 ) : (
@@ -966,16 +967,16 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                         type="button"
                         onClick={() => setPopularOnly((v) => !v)}
                         className={cn(
-                          "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                          "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                           popularOnly
-                            ? "border-[#F59E0B] bg-[#FEF3C7] text-[#92400E]"
-                            : "border-[#CBD5E1] bg-white text-[#475569] hover:border-[#F59E0B]",
+                            ? "border-[var(--amber-500)] bg-[var(--amber-bg)] text-[var(--warning-text)]"
+                            : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--amber-600)]",
                         )}
                       >
                         <Star
                           className={cn(
                             "h-3.5 w-3.5",
-                            popularOnly && "fill-[#F59E0B] text-[#F59E0B]",
+                            popularOnly && "fill-[var(--amber-500)] text-[var(--amber-600)]",
                           )}
                         />
                         Mais Usados BR
@@ -990,16 +991,16 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                         className="h-8 text-xs"
                       >
                         {syncingSuppliers ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F59E0B]" />
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--amber-600)]" />
                         ) : (
-                          <RefreshCw className="h-3.5 w-3.5 text-[#F59E0B]" />
+                          <RefreshCw className="h-3.5 w-3.5 text-[var(--amber-600)]" />
                         )}
                         Sincronizar Fornecedores
                       </Button>
                     </div>
 
                     {syncNotice && (
-                      <p className="rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-2 text-xs text-[#047857]">
+                      <p className="rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-3 py-2 text-xs text-[var(--success-text)]">
                         {syncNotice}
                       </p>
                     )}
@@ -1017,9 +1018,9 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                             onClick={() =>
                               setPreviewTarget(equipmentDocToPreviewTarget(selectedModuleDoc))
                             }
-                            className="inline-flex items-center gap-1 text-xs font-bold text-[#0F172A] hover:text-[#D97706] cursor-pointer"
+                            className="inline-flex items-center gap-1 text-xs font-bold text-[var(--ink)] hover:text-[var(--amber-700)] cursor-pointer"
                           >
-                            <Eye className="h-3.5 w-3.5 text-[#F59E0B]" />
+                            <Eye className="h-3.5 w-3.5 text-[var(--amber-600)]" />
                             Averiguar Datasheet
                           </button>
                         )}
@@ -1061,9 +1062,9 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                             onClick={() =>
                               setPreviewTarget(equipmentDocToPreviewTarget(selectedInverterDoc))
                             }
-                            className="inline-flex items-center gap-1 text-xs font-bold text-[#0F172A] hover:text-[#D97706] cursor-pointer"
+                            className="inline-flex items-center gap-1 text-xs font-bold text-[var(--ink)] hover:text-[var(--amber-700)] cursor-pointer"
                           >
-                            <Eye className="h-3.5 w-3.5 text-[#F59E0B]" />
+                            <Eye className="h-3.5 w-3.5 text-[var(--amber-600)]" />
                             Averiguar Datasheet
                           </button>
                         )}
@@ -1085,8 +1086,8 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                             className={cn(
                               "rounded-lg border py-1.5 text-xs font-semibold transition-colors cursor-pointer",
                               invTypeFilter === t.id
-                                ? "border-[#0F172A] bg-[#0F172A] text-white"
-                                : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#0F172A]",
+                                ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
+                                : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:border-[var(--navy-950)]",
                             )}
                           >
                             {t.label}
@@ -1130,7 +1131,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                                   moduleCountOverride: null,
                                 })
                               }
-                              className="text-[11px] font-semibold text-[#D97706] underline cursor-pointer"
+                              className="text-[11px] font-semibold text-[var(--amber-700)] underline cursor-pointer"
                             >
                               Voltar p/ Auto
                             </button>
@@ -1212,8 +1213,8 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                   </div>
                 )}
 
-                <div className="flex items-center gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5]/60 px-3.5 py-2.5 text-xs text-[#065F46]">
-                  <FileCheck2 className="h-4 w-4 shrink-0 text-[#10B981]" />
+                <div className="flex items-center gap-2 rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)]/60 px-3.5 py-2.5 text-xs text-[var(--success-text)]">
+                  <FileCheck2 className="h-4 w-4 shrink-0 text-[var(--success-text)]" />
                   <span>
                     O dossiê inclui as fichas disponíveis. Confira os registros INMETRO aplicáveis.
                   </span>

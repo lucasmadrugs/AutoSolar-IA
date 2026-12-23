@@ -598,7 +598,7 @@ export function CompleteSizingTab({
       {problem && (
         <p
           role="alert"
-          className="rounded-lg bg-red-50 p-3 text-sm text-red-800"
+          className="rounded-lg bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger-text)]"
         >
           {problem}
         </p>
@@ -609,15 +609,15 @@ export function CompleteSizingTab({
           className={cn(
             "flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-semibold",
             feedback.type === "success"
-              ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
-              : "border-red-200 bg-red-50 text-red-700",
+              ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]"
+              : "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]",
           )}
         >
           <div className="flex items-start gap-2">
             {feedback.type === "success" ? (
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--success-text)]" />
             ) : (
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--danger)]" />
             )}
             <span>{feedback.text}</span>
           </div>
@@ -634,9 +634,9 @@ export function CompleteSizingTab({
       {/* 1. Cartão Principal: Kit Selecionado + Saúde Técnica + Aplicar */}
       <Card
         id="card-complete-sizing-summary"
-        className="border-[#E2E8F0] shadow-xs"
+        className="border-[var(--border)] shadow-xs"
       >
-        <CardHeader className="pb-3 border-b border-[#F1F5F9]">
+        <CardHeader className="pb-3 border-b border-[var(--border)]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -644,7 +644,7 @@ export function CompleteSizingTab({
                   Kit Fotovoltaico Selecionado
                 </CardTitle>
                 {calculating && (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#F5A114]" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-500)]" />
                 )}
                 {hasUnsavedChanges ? (
                   <Badge variant="amber" className="text-[10px]">
@@ -657,13 +657,13 @@ export function CompleteSizingTab({
                 )}
               </div>
               <CardDescription className="text-xs mt-0.5">
-                <strong className="font-mono text-[#11182B]">
+                <strong className="font-mono text-[var(--ink)]">
                   {formatKwpBR(liveSizing.system_power_kwp)} kWp
                 </strong>{" "}
                 ·{" "}
                 {formatNumberBR(liveSizing.estimated_monthly_generation_kwh, 0)}{" "}
                 kWh/mês · Economia{" "}
-                <strong className="font-mono text-[#047857]">
+                <strong className="font-mono text-[var(--success-text)]">
                   {formatCurrencyBRL(liveSizing.estimated_monthly_savings_brl)}
                   /mês
                 </strong>
@@ -702,10 +702,10 @@ export function CompleteSizingTab({
                 disabled={saving || calculating || blocked}
                 onClick={handleSaveSizingToProject}
                 className={cn(
-                  "shrink-0 font-bold transition-all",
+                  "shrink-0 font-bold transition-colors duration-[var(--duration-quick)]",
                   hasUnsavedChanges
-                    ? "bg-[#F5A114] text-[#11182B] hover:bg-[#D98B08] shadow-xs"
-                    : "bg-[#11182B] text-white hover:bg-[#1E293B]",
+                    ? "bg-[var(--amber-500)] text-[var(--ink)] hover:bg-[var(--amber-600)] shadow-xs"
+                    : "bg-[var(--navy-950)] text-[var(--surface)] hover:bg-[var(--navy-800)]",
                 )}
               >
                 {saving ? (
@@ -714,7 +714,7 @@ export function CompleteSizingTab({
                   <Save
                     className={cn(
                       "h-3.5 w-3.5",
-                      !hasUnsavedChanges && "text-[#F5A114]",
+                      !hasUnsavedChanges && "text-[var(--amber-500)]",
                     )}
                   />
                 )}
@@ -728,28 +728,28 @@ export function CompleteSizingTab({
           {/* Equipamentos ativos lado a lado */}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {/* Módulo Ativo */}
-            <div className="flex flex-col justify-between gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+            <div className="flex flex-col justify-between gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                    <Grid2x2 className="h-3.5 w-3.5 text-[#F5A114]" />
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                    <Grid2x2 className="h-3.5 w-3.5 text-[var(--amber-500)]" />
                     Módulo ({liveSizing.module_count} un.)
                   </span>
                   <Badge
                     variant="outline"
-                    className="font-mono text-[10px] bg-white"
+                    className="font-mono text-[10px] bg-[var(--surface)]"
                   >
                     {liveSizing.module_power_wp} Wp
                   </Badge>
                 </div>
                 <p
                   id="selected-module-title"
-                  className="mt-1.5 text-sm font-bold text-[#11182B] leading-snug"
+                  className="mt-1.5 text-sm font-bold text-[var(--ink)] leading-snug"
                 >
                   {liveSizing.module_model}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E2E8F0]/70">
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border)]/70">
                 <Button
                   id="btn-inspect-selected-module-datasheet"
                   type="button"
@@ -762,9 +762,9 @@ export function CompleteSizingTab({
                   onClick={() =>
                     openSelectedSummaryPreview("module", "datasheet")
                   }
-                  className="h-7 text-[11px] bg-white"
+                  className="h-7 text-[11px] bg-[var(--surface)]"
                 >
-                  <Eye className="h-3 w-3 text-[#F5A114]" />
+                  <Eye className="h-3 w-3 text-[var(--amber-500)]" />
                   Datasheet PDF
                 </Button>
                 <Button
@@ -778,7 +778,7 @@ export function CompleteSizingTab({
                   onClick={() =>
                     openSelectedSummaryPreview("module", "inmetro")
                   }
-                  className="h-auto min-h-7 max-w-full whitespace-normal py-1 text-left text-[11px] text-[#047857]"
+                  className="h-auto min-h-7 max-w-full whitespace-normal py-1 text-left text-[11px] text-[var(--success-text)]"
                 >
                   <ShieldCheck className="h-3 w-3" />
                   {(liveSizing.module_inmetro_url || activeModuleDoc?.inmetro_url)
@@ -791,11 +791,11 @@ export function CompleteSizingTab({
             </div>
 
             {/* Inversor Ativo */}
-            <div className="flex flex-col justify-between gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+            <div className="flex flex-col justify-between gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                    <Cpu className="h-3.5 w-3.5 text-[#11182B]" />
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                    <Cpu className="h-3.5 w-3.5 text-[var(--ink)]" />
                     Inversor ({liveSizing.inverter_quantity || 1} un.)
                   </span>
                   <Badge
@@ -810,12 +810,12 @@ export function CompleteSizingTab({
                 </div>
                 <p
                   id="selected-inverter-title"
-                  className="mt-1.5 text-sm font-bold text-[#11182B] leading-snug"
+                  className="mt-1.5 text-sm font-bold text-[var(--ink)] leading-snug"
                 >
                   {liveSizing.inverter_model}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E2E8F0]/70">
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border)]/70">
                 <Button
                   id="btn-inspect-selected-inverter-datasheet"
                   type="button"
@@ -828,9 +828,9 @@ export function CompleteSizingTab({
                   onClick={() =>
                     openSelectedSummaryPreview("inverter", "datasheet")
                   }
-                  className="h-7 text-[11px] bg-white"
+                  className="h-7 text-[11px] bg-[var(--surface)]"
                 >
-                  <Eye className="h-3 w-3 text-[#F5A114]" />
+                  <Eye className="h-3 w-3 text-[var(--amber-500)]" />
                   Datasheet PDF
                 </Button>
                 <Button
@@ -844,7 +844,7 @@ export function CompleteSizingTab({
                   onClick={() =>
                     openSelectedSummaryPreview("inverter", "inmetro")
                   }
-                  className="h-auto min-h-7 max-w-full whitespace-normal py-1 text-left text-[11px] text-[#047857]"
+                  className="h-auto min-h-7 max-w-full whitespace-normal py-1 text-left text-[11px] text-[var(--success-text)]"
                 >
                   <ShieldCheck className="h-3 w-3" />
                   {isRegistryQuery(liveSizing.inverter_inmetro_url || activeInverterDoc?.inmetro_url)
@@ -857,7 +857,7 @@ export function CompleteSizingTab({
 
           <BomSummary s={liveSizing} />
           {onNavigateTab && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B] pt-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ink-muted)] pt-0.5">
               <span>
                 Fichas vinculadas e lista de materiais serão incluídas no
                 dossiê.
@@ -865,7 +865,7 @@ export function CompleteSizingTab({
               <button
                 type="button"
                 onClick={() => onNavigateTab("homologacao")}
-                className="inline-flex items-center gap-1 font-bold text-[#047857] hover:underline cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 font-bold text-[var(--success-text)] hover:underline cursor-pointer shrink-0"
               >
                 <FileCheck2 className="h-3.5 w-3.5" />
                 Ver no Dossiê →
@@ -875,8 +875,8 @@ export function CompleteSizingTab({
         </CardContent>
       </Card>
 
-      <Card className="min-w-0 border-[#E2E8F0] shadow-xs">
-        <CardHeader className="min-w-0 space-y-3 border-b border-slate-100 p-4">
+      <Card className="min-w-0 border-[var(--border)] shadow-xs">
+        <CardHeader className="min-w-0 space-y-3 border-b border-[var(--border)] p-4">
           <BomNav
             section={section}
             onChange={(next) => {
@@ -897,9 +897,9 @@ export function CompleteSizingTab({
                 title={`${officialPdfCount} datasheets oficiais de ${suppliers.length || 10} distribuidores`}
               >
                 {syncingSuppliers ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F5A114]" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--amber-500)]" />
                 ) : (
-                  <RefreshCw className="h-3.5 w-3.5 text-[#F5A114]" />
+                  <RefreshCw className="h-3.5 w-3.5 text-[var(--amber-500)]" />
                 )}
                 Sincronizar
               </Button>
@@ -928,7 +928,7 @@ export function CompleteSizingTab({
           {/* Formulário inline opcional para equipamento próprio */}
           {showCustomForm && section <= 2 && (
             <button
-              className="text-left text-xs font-bold text-emerald-700"
+              className="text-left text-xs font-bold text-[var(--success-text)]"
               onClick={() => setComponent(!component)}
             >
               {component
@@ -943,16 +943,16 @@ export function CompleteSizingTab({
             <form
               id="form-custom-equipment"
               onSubmit={handleCreateCustomEquipment}
-              className="rounded-xl border border-[#F59E0B]/50 bg-[#FFFBEB]/40 p-4 space-y-3"
+              className="rounded-xl border border-[var(--amber-500)]/50 bg-[var(--amber-bg)]/40 p-4 space-y-3"
             >
               <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-[#0F172A]">
+                <p className="text-xs font-bold text-[var(--ink)]">
                   Cadastrar Equipamento Próprio na Biblioteca
                 </p>
                 <button
                   type="button"
                   onClick={() => setShowCustomForm(false)}
-                  className="text-xs text-[#64748B] hover:text-[#0F172A] cursor-pointer"
+                  className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
                 >
                   Fechar
                 </button>
@@ -980,7 +980,7 @@ export function CompleteSizingTab({
                     value={customBrand}
                     onChange={(e) => setCustomBrand(e.target.value)}
                     placeholder="Ex: Astronergy / Sungrow"
-                    className="h-9 text-xs bg-white"
+                    className="h-9 text-xs bg-[var(--surface)]"
                   />
                 </div>
                 <div className="space-y-1">
@@ -989,7 +989,7 @@ export function CompleteSizingTab({
                     value={customModel}
                     onChange={(e) => setCustomModel(e.target.value)}
                     placeholder="Ex: Modelo 585W"
-                    className="h-9 text-xs bg-white"
+                    className="h-9 text-xs bg-[var(--surface)]"
                   />
                 </div>
                 <div className="space-y-1">
@@ -1008,7 +1008,7 @@ export function CompleteSizingTab({
                     onChange={(e) => {
                       setCustomPowerNumeric(e.target.value);
                     }}
-                    className="h-9 font-mono text-xs bg-white"
+                    className="h-9 font-mono text-xs bg-[var(--surface)]"
                   />
                 </div>
                 <div className="space-y-1">
@@ -1024,7 +1024,7 @@ export function CompleteSizingTab({
                     min="0.1"
                     value={customVocOrMaxDc}
                     onChange={(e) => setCustomVocOrMaxDc(e.target.value)}
-                    className="h-9 font-mono text-xs bg-white"
+                    className="h-9 font-mono text-xs bg-[var(--surface)]"
                   />
                 </div>
                 <label className="space-y-1 text-xs">
@@ -1115,7 +1115,7 @@ export function CompleteSizingTab({
                     value={customInmetro}
                     onChange={(e) => setCustomInmetro(e.target.value)}
                     placeholder="Somente registro documentado"
-                    className="h-9 font-mono text-xs bg-white"
+                    className="h-9 font-mono text-xs bg-[var(--surface)]"
                   />
                 </div>
               </div>
@@ -1128,7 +1128,7 @@ export function CompleteSizingTab({
                     onChange={(e) =>
                       setCustomDatasheetFile(e.target.files?.[0] || null)
                     }
-                    className="block w-full text-xs text-[#475569] file:mr-2 file:rounded-md file:border-0 file:bg-[#0F172A] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-white"
+                    className="block w-full text-xs text-[var(--ink-muted)] file:mr-2 file:rounded-md file:border-0 file:bg-[var(--navy-950)] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[var(--surface)]"
                   />
                 </div>
                 <div className="space-y-1">
@@ -1141,7 +1141,7 @@ export function CompleteSizingTab({
                     onChange={(e) =>
                       setCustomInmetroFile(e.target.files?.[0] || null)
                     }
-                    className="block w-full text-xs text-[#475569] file:mr-2 file:rounded-md file:border-0 file:bg-[#10B981] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-white"
+                    className="block w-full text-xs text-[var(--ink-muted)] file:mr-2 file:rounded-md file:border-0 file:bg-[var(--success)] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[var(--surface)]"
                   />
                 </div>
               </div>
@@ -1171,7 +1171,7 @@ export function CompleteSizingTab({
           {bom?.alerts.some((a) => a.level === "error") && (
             <div
               role="alert"
-              className="space-y-1 rounded-lg bg-red-50 p-3 text-xs text-red-800"
+              className="space-y-1 rounded-lg bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-text)]"
             >
               {bom.alerts
                 .filter((a) => a.level === "error")
@@ -1183,14 +1183,14 @@ export function CompleteSizingTab({
           {editor && (
             <BomEditor {...editor} s={liveSizing} inverters={allInverters} />
           )}
-          {problem && <p className="text-sm text-red-700">{problem}</p>}
+          {problem && <p className="text-sm text-[var(--danger-text)]">{problem}</p>}
           {feedback && (
             <p
               role="status"
               className={
                 feedback.type === "error"
-                  ? "text-xs text-red-700"
-                  : "text-xs text-emerald-700"
+                  ? "text-xs text-[var(--danger-text)]"
+                  : "text-xs text-[var(--success-text)]"
               }
             >
               {feedback.text}
@@ -1201,7 +1201,7 @@ export function CompleteSizingTab({
             <div id="section-select-module" className="space-y-4">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
                 <div className="relative sm:col-span-12 2xl:col-span-5">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#94A3B8]" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-subtle)]" />
                   <Input
                     id="search-module-input"
                     value={moduleSearch}
@@ -1247,16 +1247,16 @@ export function CompleteSizingTab({
                     type="button"
                     onClick={() => setModulePopularOnly((v) => !v)}
                     className={cn(
-                      "flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold transition-all cursor-pointer",
+                      "flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                       modulePopularOnly
-                        ? "border-[#F59E0B] bg-[#FEF3C7] text-[#92400E]"
-                        : "border-[#CBD5E1] bg-white text-[#475569] hover:border-[#F59E0B]",
+                        ? "border-[var(--amber-500)] bg-[var(--amber-bg)] text-[var(--warning-text)]"
+                        : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--amber-600)]",
                     )}
                   >
                     <Star
                       className={cn(
                         "h-3 w-3 shrink-0",
-                        modulePopularOnly && "fill-[#F59E0B] text-[#F59E0B]",
+                        modulePopularOnly && "fill-[var(--amber-500)] text-[var(--amber-600)]",
                       )}
                     />
                     Mais Usados
@@ -1265,12 +1265,12 @@ export function CompleteSizingTab({
               </div>
 
               {loadingLib ? (
-                <div className="flex items-center justify-center py-10 text-xs text-[#64748B] gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#F59E0B]" />
+                <div className="flex items-center justify-center py-10 text-xs text-[var(--ink-muted)] gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-600)]" />
                   Carregando módulos...
                 </div>
               ) : filteredModules.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-6 text-center text-xs text-[#64748B]">
+                <div className="rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-subtle)] p-6 text-center text-xs text-[var(--ink-muted)]">
                   Nenhum módulo encontrado.{" "}
                   <button
                     type="button"
@@ -1280,7 +1280,7 @@ export function CompleteSizingTab({
                       setModulePopularOnly(false);
                       setSelectedSupplier("ALL");
                     }}
-                    className="font-bold text-[#0F172A] underline cursor-pointer"
+                    className="font-bold text-[var(--ink)] underline cursor-pointer"
                   >
                     Limpar filtros
                   </button>
@@ -1304,10 +1304,10 @@ export function CompleteSizingTab({
                           }
                         }}
                         className={cn(
-                          "flex flex-col justify-between gap-2.5 rounded-xl border p-3.5 text-left transition-all cursor-pointer",
+                          "flex flex-col justify-between gap-2.5 rounded-xl border p-3.5 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
                           isSelected
-                            ? "border-[#0F172A] bg-[#FFFBEB]/70 ring-2 ring-[#F59E0B]/60"
-                            : "border-[#E2E8F0] bg-white hover:border-[#94A3B8]",
+                            ? "border-[var(--navy-950)] bg-[var(--amber-bg)]/70 ring-2 ring-[var(--amber-500)]/60"
+                            : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--line)]",
                         )}
                       >
                         <div className="space-y-1.5">
@@ -1334,17 +1334,17 @@ export function CompleteSizingTab({
                               )}
                             </div>
                             {isSelected && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-[#0F172A] px-2 py-0.5 text-[10px] font-bold text-[#F59E0B]">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--navy-950)] px-2 py-0.5 text-[10px] font-bold text-[var(--amber-600)]">
                                 <Check className="h-3 w-3" />
                                 Ativo
                               </span>
                             )}
                           </div>
 
-                          <p className="text-sm font-bold text-[#0F172A] leading-snug">
+                          <p className="text-sm font-bold text-[var(--ink)] leading-snug">
                             {doc.model_name}
                           </p>
-                          <p className="font-mono text-[11px] text-[#64748B]">
+                          <p className="font-mono text-[11px] text-[var(--ink-muted)]">
                             {doc.brand}
                             {specs.voc_v
                               ? ` · Voc ${formatNumberBR(specs.voc_v, 1)}V`
@@ -1355,7 +1355,7 @@ export function CompleteSizingTab({
                           </p>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 border-t border-[#F1F5F9] pt-2">
+                        <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2">
                           <div className="flex items-center gap-1.5">
                             {doc.datasheet_url && (
                               <button
@@ -1364,9 +1364,9 @@ export function CompleteSizingTab({
                                   e.stopPropagation();
                                   openEquipmentPreview(doc, "datasheet");
                                 }}
-                                className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2 py-1 text-[11px] font-semibold text-[#0F172A] hover:border-[#F59E0B] cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[11px] font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
                               >
-                                <FileText className="h-3 w-3 text-[#F59E0B]" />
+                                <FileText className="h-3 w-3 text-[var(--amber-600)]" />
                                 Datasheet
                               </button>
                             )}
@@ -1377,14 +1377,14 @@ export function CompleteSizingTab({
                                   e.stopPropagation();
                                   openEquipmentPreview(doc, "inmetro");
                                 }}
-                                className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2 py-1 text-[11px] font-semibold text-[#047857] hover:border-[#10B981] cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[11px] font-semibold text-[var(--success-text)] hover:border-[var(--success)] cursor-pointer"
                               >
                                 <ShieldCheck className="h-3 w-3" />
                                 INMETRO
                               </button>
                             )}
                           </div>
-                          <span className="text-[11px] font-bold text-[#0F172A]">
+                          <span className="text-[11px] font-bold text-[var(--ink)]">
                             {isSelected ? "Selecionado" : "Escolher →"}
                           </span>
                         </div>
@@ -1416,10 +1416,10 @@ export function CompleteSizingTab({
                       type="button"
                       onClick={() => setInverterTypeFilter(tab.id)}
                       className={cn(
-                        "rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer",
+                        "rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                         inverterTypeFilter === tab.id
-                          ? "border-[#0F172A] bg-[#0F172A] text-white"
-                          : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#0F172A]",
+                          ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
+                          : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:border-[var(--navy-950)]",
                       )}
                     >
                       {tab.label}
@@ -1444,7 +1444,7 @@ export function CompleteSizingTab({
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
                 <div className="relative sm:col-span-12 2xl:col-span-5">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#94A3B8]" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-subtle)]" />
                   <Input
                     id="search-inverter-input"
                     value={inverterSearch}
@@ -1489,16 +1489,16 @@ export function CompleteSizingTab({
                     type="button"
                     onClick={() => setInverterPopularOnly((v) => !v)}
                     className={cn(
-                      "flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold transition-all cursor-pointer",
+                      "flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                       inverterPopularOnly
-                        ? "border-[#F59E0B] bg-[#FEF3C7] text-[#92400E]"
-                        : "border-[#CBD5E1] bg-white text-[#475569] hover:border-[#F59E0B]",
+                        ? "border-[var(--amber-500)] bg-[var(--amber-bg)] text-[var(--warning-text)]"
+                        : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--amber-600)]",
                     )}
                   >
                     <Star
                       className={cn(
                         "h-3 w-3 shrink-0",
-                        inverterPopularOnly && "fill-[#F59E0B] text-[#F59E0B]",
+                        inverterPopularOnly && "fill-[var(--amber-500)] text-[var(--amber-600)]",
                       )}
                     />
                     Mais Usados
@@ -1507,12 +1507,12 @@ export function CompleteSizingTab({
               </div>
 
               {loadingLib ? (
-                <div className="flex items-center justify-center py-10 text-xs text-[#64748B] gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#F59E0B]" />
+                <div className="flex items-center justify-center py-10 text-xs text-[var(--ink-muted)] gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-600)]" />
                   Carregando inversores...
                 </div>
               ) : filteredInverters.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-6 text-center text-xs text-[#64748B]">
+                <div className="rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-subtle)] p-6 text-center text-xs text-[var(--ink-muted)]">
                   Nenhum inversor encontrado.{" "}
                   <button
                     type="button"
@@ -1523,7 +1523,7 @@ export function CompleteSizingTab({
                       setInverterPopularOnly(false);
                       setSelectedSupplier("ALL");
                     }}
-                    className="font-bold text-[#0F172A] underline cursor-pointer"
+                    className="font-bold text-[var(--ink)] underline cursor-pointer"
                   >
                     Limpar filtros
                   </button>
@@ -1555,10 +1555,10 @@ export function CompleteSizingTab({
                           }
                         }}
                         className={cn(
-                          "flex flex-col justify-between gap-2.5 rounded-xl border p-3.5 text-left transition-all cursor-pointer",
+                          "flex flex-col justify-between gap-2.5 rounded-xl border p-3.5 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
                           isSelected
-                            ? "border-[#0F172A] bg-[#FFFBEB]/70 ring-2 ring-[#F59E0B]/60"
-                            : "border-[#E2E8F0] bg-white hover:border-[#94A3B8]",
+                            ? "border-[var(--navy-950)] bg-[var(--amber-bg)]/70 ring-2 ring-[var(--amber-500)]/60"
+                            : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--line)]",
                         )}
                       >
                         <div className="space-y-1.5">
@@ -1588,17 +1588,17 @@ export function CompleteSizingTab({
                               )}
                             </div>
                             {isSelected && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-[#0F172A] px-2 py-0.5 text-[10px] font-bold text-[#F59E0B]">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--navy-950)] px-2 py-0.5 text-[10px] font-bold text-[var(--amber-600)]">
                                 <Check className="h-3 w-3" />
                                 Ativo
                               </span>
                             )}
                           </div>
 
-                          <p className="text-sm font-bold text-[#0F172A] leading-snug">
+                          <p className="text-sm font-bold text-[var(--ink)] leading-snug">
                             {doc.model_name}
                           </p>
-                          <p className="font-mono text-[11px] text-[#64748B]">
+                          <p className="font-mono text-[11px] text-[var(--ink-muted)]">
                             {specs.phase || "220V"}
                             {specs.mppt_count
                               ? ` · ${specs.mppt_count} MPPT`
@@ -1607,14 +1607,14 @@ export function CompleteSizingTab({
                               ? ` · Máx ${specs.max_dc_voltage_v}V CC`
                               : ""}
                             {!phaseOk && (
-                              <span className="ml-1 font-sans font-semibold text-amber-700">
+                              <span className="ml-1 font-sans font-semibold text-[var(--amber-700)]">
                                 (Trifásico)
                               </span>
                             )}
                           </p>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 border-t border-[#F1F5F9] pt-2">
+                        <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2">
                           <div className="flex items-center gap-1.5">
                             {doc.datasheet_url && (
                               <button
@@ -1623,9 +1623,9 @@ export function CompleteSizingTab({
                                   e.stopPropagation();
                                   openEquipmentPreview(doc, "datasheet");
                                 }}
-                                className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2 py-1 text-[11px] font-semibold text-[#0F172A] hover:border-[#F59E0B] cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[11px] font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
                               >
-                                <FileText className="h-3 w-3 text-[#F59E0B]" />
+                                <FileText className="h-3 w-3 text-[var(--amber-600)]" />
                                 Datasheet
                               </button>
                             )}
@@ -1636,14 +1636,14 @@ export function CompleteSizingTab({
                                   e.stopPropagation();
                                   openEquipmentPreview(doc, "inmetro");
                                 }}
-                                className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2 py-1 text-[11px] font-semibold text-[#047857] hover:border-[#10B981] cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[11px] font-semibold text-[var(--success-text)] hover:border-[var(--success)] cursor-pointer"
                               >
                                 <ShieldCheck className="h-3 w-3" />
                                 INMETRO
                               </button>
                             )}
                           </div>
-                          <span className="text-[11px] font-bold text-[#0F172A]">
+                          <span className="text-[11px] font-bold text-[var(--ink)]">
                             {isSelected ? "Selecionado" : "Escolher →"}
                           </span>
                         </div>
@@ -1657,8 +1657,8 @@ export function CompleteSizingTab({
 
           {/* Rodapé discreto de fornecedores */}
           {suppliers.length > 0 && (
-            <div className="flex items-center gap-2 pt-1 text-[11px] text-[#64748B]">
-              <Building2 className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" />
+            <div className="flex items-center gap-2 pt-1 text-[11px] text-[var(--ink-muted)]">
+              <Building2 className="h-3.5 w-3.5 shrink-0 text-[var(--ink-subtle)]" />
               <span className="min-w-0">
                 Catálogo sincronizado com {suppliers.length} grandes
                 distribuidores do Brasil ({officialPdfCount} datasheets oficiais

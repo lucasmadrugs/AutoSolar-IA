@@ -17,6 +17,7 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import {
   downloadLibraryDiagramTemplateDxf,
   previewLibraryDiagramTemplate,
@@ -114,17 +115,6 @@ export function DiagramTemplatePreviewModal({
     };
   }, [target, requestKey, activeMode, activeSheet]);
 
-  useEffect(() => {
-    if (!target) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [target, onClose]);
-
-  if (!target) return null;
-
   const loading = previewState.key !== requestKey;
   const preview = previewState.key === requestKey ? previewState.data : null;
   const error = previewState.key === requestKey ? previewState.error : null;
@@ -140,6 +130,7 @@ export function DiagramTemplatePreviewModal({
   };
 
   const handleDownloadDxf = async () => {
+    if (!target) return;
     setDownloading(true);
     setDownloadMsg(null);
     try {
@@ -158,54 +149,62 @@ export function DiagramTemplatePreviewModal({
   };
 
   return (
-    <div
-      id="diagram-template-preview-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-3 sm:p-5 backdrop-blur-xs"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+    <Dialog
+      open={Boolean(target)}
+      onOpenChange={(open) => {
+        if (!open) onClose();
       }}
+      labelledBy="diagram-modal-title"
+      className="w-[min(1152px,95vw)] max-h-[92dvh] p-0"
     >
-      <div className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-2xl">
-        {/* Cabeçalho */}
-        <div className="flex flex-wrap items-start justify-between gap-3 bg-[#11182B] px-5 py-4 text-white">
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge
-                variant={target.isUniversal ? "amber" : "emerald"}
-                className="text-[11px] whitespace-nowrap"
-              >
-                <Compass className="h-3 w-3" />
-                {target.isUniversal ? "Padrão Nacional Universal ABNT" : "Modelo Oficial Concessionária"}
-              </Badge>
-              {preview?.norm_code && (
-                <span className="font-mono text-[11px] text-slate-300">
-                  {preview.norm_code}
-                </span>
-              )}
-              {preview?.requires_visible_ac_disconnect && (
-                <Badge variant="amber" className="text-[10px]">
-                  Exige Seccionadora Visível CA
+      {target && (
+        <div
+          id="diagram-template-preview-modal"
+          className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--surface)]"
+        >
+          {/* Cabeçalho */}
+          <div className="flex flex-wrap items-start justify-between gap-3 bg-[var(--navy-950)] px-5 py-4 text-[var(--surface)]">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  variant={target.isUniversal ? "amber" : "emerald"}
+                  className="whitespace-nowrap text-[11px]"
+                >
+                  <Compass className="h-3 w-3" aria-hidden="true" />
+                  {target.isUniversal ? "Padrão Nacional Universal ABNT" : "Modelo Oficial Concessionária"}
                 </Badge>
-              )}
+                {preview?.norm_code && (
+                  <span className="font-mono text-[11px] text-[var(--surface)]/75">
+                    {preview.norm_code}
+                  </span>
+                )}
+                {preview?.requires_visible_ac_disconnect && (
+                  <Badge variant="amber" className="text-[10px]">
+                    Exige Seccionadora Visível CA
+                  </Badge>
+                )}
+              </div>
+              <h3
+                id="diagram-modal-title"
+                className="truncate font-sans text-lg font-extrabold tracking-tight text-[var(--surface)]"
+              >
+                {preview?.diagram_model_title || `${target.utilityName} — Prancha Técnica CAD`}
+              </h3>
             </div>
-            <h3 className="font-display text-lg font-extrabold tracking-tight text-white truncate">
-              {preview?.diagram_model_title || `${target.utilityName} — Prancha Técnica CAD`}
-            </h3>
+
+            <button
+              id="btn-close-diagram-modal"
+              type="button"
+              onClick={onClose}
+              className="app-focus-dark -mr-1.5 -mt-1 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-[var(--surface)]/10 text-[var(--surface)]/85 transition-colors hover:bg-[var(--surface)]/20 hover:text-[var(--surface)]"
+              aria-label="Fechar prévia do diagrama"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
 
-          <button
-            id="btn-close-diagram-modal"
-            type="button"
-            onClick={onClose}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
-            aria-label="Fechar prévia do diagrama"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
         {/* Barra de controles: Tipo de diagrama, folha A3/A4 e zoom */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-subtle)] px-5 py-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             {MODE_OPTIONS.map((opt) => (
               <button
@@ -214,10 +213,10 @@ export function DiagramTemplatePreviewModal({
                 type="button"
                 onClick={() => updateControls({ mode: opt.id })}
                 className={cn(
-                  "rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer",
+                  "rounded-lg px-3 py-1.5 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                   activeMode === opt.id
-                    ? "bg-[#11182B] text-white shadow-xs"
-                    : "bg-white text-[#475569] border border-[#CBD5E1] hover:text-[#11182B]",
+                    ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                    : "bg-[var(--surface)] text-[var(--ink-muted)] border border-[var(--line)] hover:text-[var(--ink)]",
                 )}
               >
                 {opt.short}
@@ -227,7 +226,7 @@ export function DiagramTemplatePreviewModal({
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Seletor A3 / A4 */}
-            <div className="inline-flex rounded-lg border border-[#CBD5E1] bg-white p-0.5 text-xs font-semibold">
+            <div className="inline-flex rounded-lg border border-[var(--line)] bg-[var(--surface)] p-0.5 text-xs font-semibold">
               {(["A1", "A3", "A4"] as SheetFormat[]).map((fmt) => (
                 <button
                   key={fmt}
@@ -236,8 +235,8 @@ export function DiagramTemplatePreviewModal({
                   className={cn(
                     "rounded-md px-2.5 py-1 transition-colors cursor-pointer",
                     activeSheet === fmt
-                      ? "bg-[#F5A114] text-[#11182B] font-bold"
-                      : "text-[#475569] hover:text-[#11182B]",
+                      ? "bg-[var(--amber-500)] text-[var(--ink)] font-bold"
+                      : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
                   )}
                 >
                   Folha {fmt}
@@ -246,12 +245,12 @@ export function DiagramTemplatePreviewModal({
             </div>
 
             {/* Controles de zoom */}
-            <div className="inline-flex items-center gap-1 rounded-lg border border-[#CBD5E1] bg-white px-2 py-1 text-xs font-mono text-[#334155]">
+            <div className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-xs font-mono text-[var(--ink)]">
               <button
                 type="button"
                 aria-label="Diminuir zoom"
                 onClick={() => updateControls({ zoom: Math.max(70, zoom - 20) })}
-                className="p-0.5 text-[#475569] hover:text-[#11182B] cursor-pointer"
+                className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
               >
                 <ZoomOut className="h-3.5 w-3.5" />
               </button>
@@ -260,7 +259,7 @@ export function DiagramTemplatePreviewModal({
                 type="button"
                 aria-label="Aumentar zoom"
                 onClick={() => updateControls({ zoom: Math.min(200, zoom + 20) })}
-                className="p-0.5 text-[#475569] hover:text-[#11182B] cursor-pointer"
+                className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
               >
                 <ZoomIn className="h-3.5 w-3.5" />
               </button>
@@ -269,23 +268,23 @@ export function DiagramTemplatePreviewModal({
         </div>
 
         {/* Canvas vetorial SVG */}
-        <div className="flex-1 overflow-auto bg-[#EEF2F6] p-4">
+        <div className="flex-1 overflow-auto bg-[var(--surface-subtle)] p-4">
           {loading ? (
-            <div className="flex min-h-[380px] flex-col items-center justify-center gap-3 text-sm text-[#475569]">
-              <Loader2 className="h-6 w-6 animate-spin text-[#F5A114]" />
+            <div className="flex min-h-[380px] flex-col items-center justify-center gap-3 text-sm text-[var(--ink-muted)]">
+              <Loader2 className="h-6 w-6 animate-spin text-[var(--amber-500)]" />
               <span>Gerando prancha vetorial ABNT ({activeSheet})...</span>
             </div>
           ) : error ? (
-            <div className="flex min-h-[320px] flex-col items-center justify-center gap-2 text-center text-sm text-rose-700">
+            <div className="flex min-h-[320px] flex-col items-center justify-center gap-2 text-center text-sm text-[var(--danger-text)]">
               <AlertCircle className="h-6 w-6" />
               <p className="font-semibold">{error}</p>
             </div>
           ) : preview ? (
             <div className="space-y-4">
-              <div className="overflow-auto rounded-xl border border-[#CBD5E1] bg-white p-3 shadow-xs">
+              <div className="overflow-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
                 <div
                   id="library-diagram-svg-canvas"
-                  className="mx-auto transition-all duration-150 [&_svg]:h-auto [&_svg]:w-full"
+                  className="mx-auto transition-[width] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)] motion-reduce:transition-none [&_svg]:h-auto [&_svg]:w-full"
                   style={{ width: `${zoom}%`, minWidth: "640px" }}
                   dangerouslySetInnerHTML={{ __html: preview.svg_preview }}
                 />
@@ -293,16 +292,16 @@ export function DiagramTemplatePreviewModal({
 
               {/* Faixa compacta de layers CAD e notas normativas */}
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5">
-                  <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#11182B]">
-                    <Layers className="h-3.5 w-3.5 text-[#F5A114]" />
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
+                  <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    <Layers className="h-3.5 w-3.5 text-[var(--amber-500)]" />
                     7 Layers CAD Normativos ({preview.dxf_entity_count} entidades vetoriais)
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {preview.layers.map((layer) => (
                       <span
                         key={layer.name}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-mono text-[#334155]"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-mono text-[var(--ink)]"
                         title={layer.description}
                       >
                         <span
@@ -315,11 +314,11 @@ export function DiagramTemplatePreviewModal({
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5">
-                  <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-[#11182B]">
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
+                  <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                     Carimbo e Notas Obrigatórias ({preview.title_block.stamp_layout})
                   </p>
-                  <ul className="space-y-1 text-[11px] leading-relaxed text-[#475569]">
+                  <ul className="space-y-1 text-[11px] leading-relaxed text-[var(--ink-muted)]">
                     {preview.mandatory_notes.slice(0, 3).map((note, idx) => (
                       <li key={idx} className="truncate" title={note}>
                         {note}
@@ -330,9 +329,9 @@ export function DiagramTemplatePreviewModal({
               </div>
 
               {target.officialDocuments && target.officialDocuments.length > 0 && (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
-                  <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-900">
-                    <FileCheck2 className="h-3.5 w-3.5 text-emerald-700" />
+                <div className="rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)]/50 p-3.5">
+                  <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--success-text)]">
+                    <FileCheck2 className="h-3.5 w-3.5 text-[var(--success-text)]" />
                     Modelos e Normas Oficiais Disponibilizados pela {target.utilityName} ({target.officialDocuments.length})
                   </p>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -342,25 +341,25 @@ export function DiagramTemplatePreviewModal({
                         href={doc.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-start justify-between gap-2 rounded-lg border border-emerald-200/80 bg-white px-3 py-2 text-left transition-colors hover:border-emerald-400 hover:bg-emerald-50/40"
+                        className="flex items-start justify-between gap-2 rounded-lg border border-[var(--success-border)] bg-[var(--surface)] px-3 py-2 text-left transition-colors hover:border-[var(--success)] hover:bg-[var(--success-bg)]/40"
                       >
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
+                            <span className="rounded bg-[var(--success-bg)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--success-text)]">
                               {doc.file_format}
                             </span>
-                            <span className="text-[10px] font-semibold text-[#64748B]">
+                            <span className="text-[10px] font-semibold text-[var(--ink-muted)]">
                               {doc.doc_type_label}
                             </span>
                           </div>
-                          <p className="mt-0.5 line-clamp-1 text-xs font-bold text-[#11182B]">
+                          <p className="mt-0.5 line-clamp-1 text-xs font-bold text-[var(--ink)]">
                             {doc.title}
                           </p>
-                          <p className="line-clamp-1 text-[11px] text-[#64748B]">
+                          <p className="line-clamp-1 text-[11px] text-[var(--ink-muted)]">
                             {doc.includes_drawings}
                           </p>
                         </div>
-                        <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                        <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 text-[var(--success-text)]" />
                       </a>
                     ))}
                   </div>
@@ -371,10 +370,10 @@ export function DiagramTemplatePreviewModal({
         </div>
 
         {/* Rodapé */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] bg-white px-5 py-3">
-          <div className="text-xs text-[#64748B]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--surface)] px-5 py-3">
+          <div className="text-xs text-[var(--ink-muted)]">
             {downloadMsg ? (
-              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--success-text)]">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 {downloadMsg}
               </span>
@@ -405,6 +404,7 @@ export function DiagramTemplatePreviewModal({
           </div>
         </div>
       </div>
-    </div>
+      )}
+    </Dialog>
   );
 }

@@ -159,45 +159,51 @@ export function UtilitySearchCombobox({
         aria-haspopup="listbox"
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          "flex w-full items-center justify-between gap-2 rounded-lg border border-[#CBD5E1] bg-white text-left transition-all cursor-pointer",
-          "hover:border-[#94A3B8] focus-visible:outline-none focus-visible:border-[#F5A114] focus-visible:ring-2 focus-visible:ring-[#F5A114]/25",
-          "disabled:cursor-not-allowed disabled:bg-[#F8FAFC] disabled:opacity-60",
-          compact ? "h-9 px-2.5 text-xs" : "min-h-10 px-3 py-1.5 text-sm",
-          open && "border-[#F5A114] ring-2 ring-[#F5A114]/25",
+          "app-focus flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] text-left transition-[border-color,background-color] duration-[var(--duration-quick)]",
+          "hover:border-[var(--ink-muted)]",
+          "disabled:cursor-not-allowed disabled:bg-[var(--surface-subtle)] disabled:opacity-65",
+          compact ? "min-h-10 px-2.5 text-xs" : "min-h-11 px-3.5 py-2 text-sm",
+          open && "border-[var(--ink)]",
         )}
       >
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <Search className="h-4 w-4 shrink-0 text-[#F5A114]" />
+          <Search className="h-4 w-4 shrink-0 text-[var(--amber-700)]" aria-hidden="true" />
           {value === "ALL" && allowAllOption ? (
-            <span className="truncate font-semibold text-[#11182B]">{allOptionLabel}</span>
+            <span className="truncate font-medium text-[var(--ink)]">{allOptionLabel}</span>
           ) : selectedItem ? (
             <div className="flex min-w-0 flex-1 items-center gap-1.5">
-              <span className="truncate font-semibold text-[#11182B]">
+              <span className="truncate font-semibold text-[var(--ink)]">
                 {selectedItem.short_name}
               </span>
-              <span className="hidden sm:inline-flex shrink-0 rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#475569]">
+              <span className="hidden shrink-0 rounded-[var(--radius-stamp)] border border-[var(--border)] bg-[var(--surface-subtle)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--ink-muted)] sm:inline-flex">
                 {selectedItem.states.slice(0, 2).join("/")}
                 {selectedItem.states.length > 2 ? "+" : ""}
               </span>
               {!compact && (
-                <span className="hidden 2xl:inline-flex max-w-[110px] truncate rounded bg-[#FEF3C7] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#92400E]">
+                <span className="hidden max-w-[110px] truncate rounded-[var(--radius-stamp)] border border-[var(--amber-border)] bg-[var(--amber-bg)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--amber-700)] 2xl:inline-flex">
                   {selectedItem.norm_code.split("/")[0].trim()}
                 </span>
               )}
             </div>
           ) : value ? (
-            <span className="truncate font-semibold text-[#11182B]">{value}</span>
+            <span className="truncate font-semibold text-[var(--ink)]">{value}</span>
           ) : (
-            <span className="truncate text-[#94A3B8]">{placeholder}</span>
+            <span className="truncate text-[var(--ink-subtle)]">{placeholder}</span>
           )}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#94A3B8]" />}
+          {loading && (
+            <Loader2
+              className="h-3.5 w-3.5 animate-spin text-[var(--ink-subtle)] motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+          )}
           <ChevronDown
+            aria-hidden="true"
             className={cn(
-              "h-4 w-4 text-[#64748B] transition-transform duration-150",
-              open && "rotate-180 text-[#11182B]",
+              "h-4 w-4 text-[var(--ink-muted)] transition-transform duration-[var(--duration-quick)]",
+              open && "rotate-180 text-[var(--ink)]",
             )}
           />
         </div>
@@ -208,30 +214,33 @@ export function UtilitySearchCombobox({
         <div
           id={`${id}-popover`}
           role="listbox"
-          className="absolute left-0 right-0 z-50 mt-1.5 min-w-[300px] sm:min-w-[380px] overflow-hidden rounded-xl border border-[#CBD5E1] bg-white shadow-[0_14px_38px_rgba(17,24,43,0.16)]"
+          className="surface-glass-dialog absolute left-0 right-0 z-50 mt-1.5 min-w-[min(300px,calc(100vw-2rem))] overflow-hidden rounded-[var(--radius-sheet)] sm:min-w-[380px]"
         >
           {/* Barra de pesquisa + filtro por UF */}
-          <div className="border-b border-[#E2E8F0] bg-[#F8FAFC] p-2.5 space-y-2">
-            <div className="flex items-center gap-1.5">
+          <div className="space-y-2 border-b border-[var(--border)] bg-[var(--surface-subtle)] p-2.5">
+            <div className="flex items-center gap-2">
               <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]" />
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
+                  aria-hidden="true"
+                />
                 <input
                   ref={inputRef}
                   id={`${id}-search-input`}
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Buscar concessionária, sigla, UF ou norma (ex: Light, MG, ND 5.30)..."
-                  className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white pl-8 pr-7 text-xs text-[#11182B] placeholder:text-[#94A3B8] focus:border-[#F5A114] focus:outline-none focus:ring-2 focus:ring-[#F5A114]/25"
+                  placeholder="Buscar sigla, UF ou norma (ex: Light, MG, ND 5.30)…"
+                  className="app-focus min-h-10 w-full rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] pl-9 pr-9 text-xs text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:border-[var(--ink)]"
                 />
                 {searchTerm && (
                   <button
                     type="button"
                     aria-label="Limpar busca"
                     onClick={() => setSearchTerm("")}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#94A3B8] hover:text-[#11182B] cursor-pointer"
+                    className="app-focus absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 cursor-pointer place-items-center rounded-[var(--radius-stamp)] text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -241,7 +250,7 @@ export function UtilitySearchCombobox({
                 aria-label="Filtrar por estado (UF)"
                 value={selectedUf}
                 onChange={(e) => setSelectedUf(e.target.value)}
-                className="h-9 rounded-lg border border-[#CBD5E1] bg-white px-2 font-mono text-xs font-bold text-[#11182B] focus:border-[#F5A114] focus:outline-none cursor-pointer"
+                className="app-focus min-h-10 cursor-pointer rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-2.5 font-mono text-xs font-semibold text-[var(--ink)] focus:border-[var(--ink)]"
               >
                 <option value="ALL">UF: Todas</option>
                 {states.map((uf) => (
@@ -252,16 +261,16 @@ export function UtilitySearchCombobox({
               </select>
             </div>
 
-            <div className="flex items-center justify-between text-[10px] font-medium text-[#64748B] px-0.5">
+            <div className="flex items-center justify-between px-0.5 text-[11px] font-medium text-[var(--ink-muted)]">
               <span className="inline-flex items-center gap-1">
-                <Building2 className="h-3 w-3 text-[#F5A114]" />
+                <Building2 className="h-3.5 w-3.5 text-[var(--amber-700)]" aria-hidden="true" />
                 {filteredItems.length} de {items.length} distribuidoras ANEEL ({states.length} UFs)
               </span>
               {selectedUf !== "ALL" && (
                 <button
                   type="button"
                   onClick={() => setSelectedUf("ALL")}
-                  className="font-bold text-[#11182B] hover:text-[#D98B08] cursor-pointer"
+                  className="app-focus cursor-pointer rounded-[var(--radius-stamp)] px-1 font-semibold text-[var(--ink)] underline underline-offset-2 hover:text-[var(--amber-700)]"
                 >
                   Limpar UF ({selectedUf})
                 </button>
@@ -270,39 +279,44 @@ export function UtilitySearchCombobox({
           </div>
 
           {/* Lista agrupada */}
-          <div className="max-h-72 overflow-y-auto p-1.5">
+          <div className="max-h-72 overflow-y-auto bg-[var(--surface)] p-1.5">
             {allowAllOption && (
               <button
                 type="button"
                 onClick={() => handleSelect("ALL")}
                 className={cn(
-                  "mb-1 flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition-colors cursor-pointer",
+                  "app-focus mb-1 flex min-h-10 w-full cursor-pointer items-center justify-between rounded-[var(--radius-stamp)] px-2.5 py-2 text-left text-xs font-semibold transition-colors",
                   value === "ALL"
-                    ? "bg-[#11182B] text-white"
-                    : "text-[#11182B] hover:bg-[#F1F5F9]",
+                    ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                    : "text-[var(--ink)] hover:bg-[var(--surface-subtle)]",
                 )}
               >
                 <span>{allOptionLabel}</span>
-                {value === "ALL" && <Check className="h-3.5 w-3.5 text-[#F5A114]" />}
+                {value === "ALL" && (
+                  <Check className="h-3.5 w-3.5 text-[var(--amber-500)]" aria-hidden="true" />
+                )}
               </button>
             )}
 
             {loading && items.length === 0 ? (
-              <div className="flex items-center justify-center gap-2 py-8 text-xs text-[#64748B]">
-                <Loader2 className="h-4 w-4 animate-spin text-[#F5A114]" />
-                Sincronizando concessionárias do Brasil...
+              <div className="flex items-center justify-center gap-2 py-8 text-xs text-[var(--ink-muted)]">
+                <Loader2
+                  className="h-4 w-4 animate-spin text-[var(--amber-600)] motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+                Sincronizando concessionárias do Brasil…
               </div>
             ) : groupedItems.length === 0 ? (
-              <div className="py-8 text-center text-xs text-[#64748B]">
+              <div className="py-8 text-center text-xs text-[var(--ink-muted)]">
                 Nenhuma concessionária encontrada para &ldquo;{searchTerm}&rdquo;.
               </div>
             ) : (
               groupedItems.map(([groupName, groupList]) => (
                 <div key={groupName} className="mb-2 last:mb-0">
-                  <div className="sticky top-0 z-10 bg-white/95 px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#64748B] backdrop-blur-xs">
+                  <div className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-1 text-[11px] font-semibold text-[var(--ink-muted)]">
                     {groupName} ({groupList.length})
                   </div>
-                  <div className="space-y-0.5">
+                  <div className="space-y-0.5 pt-0.5">
                     {groupList.map((item) => {
                       const isSelected = selectedItem?.utility_key === item.utility_key;
                       const isProjectMain =
@@ -318,34 +332,37 @@ export function UtilitySearchCombobox({
                           aria-selected={isSelected}
                           onClick={() => handleSelect(item.utility_key, item)}
                           className={cn(
-                            "flex w-full items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition-colors cursor-pointer",
+                            "app-focus flex w-full cursor-pointer items-start justify-between gap-2 rounded-[var(--radius-stamp)] px-2.5 py-2 text-left transition-colors",
                             isSelected
-                              ? "bg-[#11182B] text-white"
-                              : "text-[#11182B] hover:bg-[#F8FAFC]",
+                              ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                              : "text-[var(--ink)] hover:bg-[var(--surface-subtle)]",
                           )}
                         >
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-xs font-bold">{item.short_name}{item.sigla && " · " + item.sigla}</span>
+                              <span className="text-xs font-semibold">
+                                {item.short_name}
+                                {item.sigla && " · " + item.sigla}
+                              </span>
                               {isProjectMain && (
                                 <span
                                   className={cn(
-                                    "rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase",
+                                    "rounded-[var(--radius-stamp)] px-1.5 py-0.5 text-[10px] font-semibold",
                                     isSelected
-                                      ? "bg-[#F5A114] text-[#11182B]"
-                                      : "bg-[#FEF3C7] text-[#92400E]",
+                                      ? "bg-[var(--amber-500)] text-[var(--ink)]"
+                                      : "border border-[var(--amber-border)] bg-[var(--amber-bg)] text-[var(--amber-700)]",
                                   )}
                                 >
-                                  Do Projeto
+                                  Do projeto
                                 </span>
                               )}
                               {item.aneel_type === "Permissionária" && (
                                 <span
                                   className={cn(
-                                    "rounded px-1 py-0.5 text-[9px] font-semibold",
+                                    "rounded-[var(--radius-stamp)] px-1.5 py-0.5 text-[10px] font-medium",
                                     isSelected
-                                      ? "bg-white/15 text-slate-200"
-                                      : "bg-[#F1F5F9] text-[#64748B]",
+                                      ? "bg-[var(--surface)]/15 text-[var(--surface)]/85"
+                                      : "bg-[var(--surface-subtle)] text-[var(--ink-muted)]",
                                   )}
                                 >
                                   Coop.
@@ -355,25 +372,25 @@ export function UtilitySearchCombobox({
                             <p
                               className={cn(
                                 "mt-0.5 truncate text-[11px]",
-                                isSelected ? "text-slate-300" : "text-[#64748B]",
+                                isSelected ? "text-[var(--surface)]/75" : "text-[var(--ink-muted)]",
                               )}
                             >
                               {item.display_name}
                             </p>
-                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px]">
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
                               <span
                                 className={cn(
-                                  "inline-flex items-center gap-0.5 font-mono font-semibold",
-                                  isSelected ? "text-[#F5A114]" : "text-[#475569]",
+                                  "inline-flex items-center gap-0.5 font-mono font-medium",
+                                  isSelected ? "text-[var(--amber-400)]" : "text-[var(--ink-muted)]",
                                 )}
                               >
-                                <MapPin className="h-2.5 w-2.5" />
+                                <MapPin className="h-3 w-3" aria-hidden="true" />
                                 {item.states.join(", ")}
                               </span>
                               <span
                                 className={cn(
                                   "font-mono",
-                                  isSelected ? "text-slate-300" : "text-[#64748B]",
+                                  isSelected ? "text-[var(--surface)]/75" : "text-[var(--ink-muted)]",
                                 )}
                               >
                                 · {item.norm_code.split("/")[0].trim()}
@@ -381,27 +398,30 @@ export function UtilitySearchCombobox({
                               <span
                                 className={cn(
                                   "inline-flex items-center gap-0.5",
-                                  isSelected ? "text-emerald-300" : "text-[#047857]",
+                                  isSelected ? "text-[var(--success-border)]" : "text-[var(--success-text)]",
                                 )}
                               >
-                                · <FileCheck2 className="h-2.5 w-2.5" />
+                                · <FileCheck2 className="h-3 w-3" aria-hidden="true" />
                                 {item.mandatory_deliverables_count} obrig.
                               </span>
                               {item.requires_visible_ac_disconnect && (
                                 <span
                                   className={cn(
                                     "inline-flex items-center gap-0.5 font-semibold",
-                                    isSelected ? "text-amber-300" : "text-[#B45309]",
+                                    isSelected ? "text-[var(--amber-border)]" : "text-[var(--amber-700)]",
                                   )}
                                 >
-                                  · <ShieldAlert className="h-2.5 w-2.5" /> DSV
+                                  · <ShieldAlert className="h-3 w-3" aria-hidden="true" /> DSV
                                 </span>
                               )}
                             </div>
                           </div>
 
                           {isSelected && (
-                            <Check className="mt-1 h-4 w-4 shrink-0 text-[#F5A114]" />
+                            <Check
+                              className="mt-1 h-4 w-4 shrink-0 text-[var(--amber-500)]"
+                              aria-hidden="true"
+                            />
                           )}
                         </button>
                       );

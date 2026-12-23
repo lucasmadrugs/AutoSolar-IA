@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Circle,
   Clock,
   FileText,
@@ -23,38 +25,17 @@ interface GuidedFlowStepperProps {
 
 const STATUS_META: Record<
   EstadoEtapa,
-  { label: string; icon: React.ComponentType<{ className?: string }>; badgeClass: string }
+  {
+    label: string;
+    icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  }
 > = {
-  concluida: {
-    label: "Concluída",
-    icon: CheckCircle2,
-    badgeClass: "text-[#047857] bg-[#ECFDF5] border-[#A7F3D0]",
-  },
-  em_andamento: {
-    label: "Em andamento",
-    icon: Clock,
-    badgeClass: "text-[#92400E] bg-[#FEF3C7] border-[#FDE68A]",
-  },
-  incompleta: {
-    label: "Incompleta",
-    icon: Circle,
-    badgeClass: "text-[#475569] bg-[#F1F5F9] border-[#CBD5E1]",
-  },
-  desatualizada: {
-    label: "Desatualizada",
-    icon: RefreshCw,
-    badgeClass: "text-[#9A3412] bg-[#FFEDD5] border-[#FDBA74]",
-  },
-  disponivel: {
-    label: "Disponível",
-    icon: Circle,
-    badgeClass: "text-[#475569] bg-[#F8FAFC] border-[#E2E8F0]",
-  },
-  bloqueada: {
-    label: "Bloqueada",
-    icon: Lock,
-    badgeClass: "text-[#94A3B8] bg-[#F8FAFC] border-[#E2E8F0]",
-  },
+  concluida: { label: "Concluída", icon: CheckCircle2 },
+  em_andamento: { label: "Em andamento", icon: Clock },
+  incompleta: { label: "Incompleta", icon: Circle },
+  desatualizada: { label: "Desatualizada", icon: RefreshCw },
+  disponivel: { label: "Disponível", icon: Circle },
+  bloqueada: { label: "Bloqueada", icon: Lock },
 };
 
 export function GuidedFlowStepper({
@@ -63,16 +44,90 @@ export function GuidedFlowStepper({
   onSelectEtapa,
   disabled = false,
 }: GuidedFlowStepperProps) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [hasOverflow, setHasOverflow] = useState(false);
+  const [navSide, setNavSide] = useState<"right" | "left">("right");
 
-  const hubStep = etapas.find((e) => e.id === "visao_geral");
-  const numberedSteps = etapas.filter((e) => e.numero !== null);
-  const propostaStep = etapas.find((e) => e.id === "proposta");
-  const orderedAll = [
-    ...(hubStep ? [hubStep] : []),
-    ...numberedSteps,
-    ...(propostaStep ? [propostaStep] : []),
-  ];
+  const orderedAll = useMemo(() => {
+    const hubStep = etapas.find((e) => e.id === "visao_geral");
+    const numberedSteps = etapas.filter((e) => e.numero !== null);
+    const propostaStep = etapas.find((e) => e.id === "proposta");
+    return [
+      ...(hubStep ? [hubStep] : []),
+      ...numberedSteps,
+      ...(propostaStep ? [propostaStep] : []),
+    ];
+  }, [etapas]);
+
+  const syncScrollState = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    const overflow = maxScroll > 6;
+    const atStart = el.scrollLeft <= 6;
+    const atEnd = el.scrollLeft >= maxScroll - 6;
+
+    setHasOverflow(overflow);
+    if (overflow) {
+      if (atEnd && !atStart) {
+        setNavSide("left");
+      } else if (atStart) {
+        setNavSide("right");
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const rafId = window.requestAnimationFrame(syncScrollState);
+    el.addEventListener("scroll", syncScrollState, { passive: true });
+
+    const observer =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(syncScrollState) : null;
+    observer?.observe(el);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      el.removeEventListener("scroll", syncScrollState);
+      observer?.disconnect();
+    };
+  }, [syncScrollState, orderedAll.length]);
+
+  useEffect(() => {
+    const activeIndex = orderedAll.findIndex((item) => item.id === etapaAtual);
+    if (activeIndex < 0) return;
+    const activeBtn = buttonRefs.current[activeIndex];
+    if (!activeBtn) return;
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    activeBtn.scrollIntoView({
+      behavior: prefersReduced ? "auto" : "smooth",
+      inline: "nearest",
+      block: "nearest",
+    });
+
+    const rafId = window.requestAnimationFrame(syncScrollState);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [etapaAtual, orderedAll, syncScrollState]);
+
+  function handleFloatingScroll() {
+    const el = scrollRef.current;
+    if (!el) return;
+    const stepPx = Math.max(260, Math.round(el.clientWidth * 0.65));
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    el.scrollBy({
+      left: navSide === "right" ? stepPx : -stepPx,
+      behavior: prefersReduced ? "auto" : "smooth",
+    });
+  }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
     const unlockedIndices = orderedAll
@@ -98,22 +153,20 @@ export function GuidedFlowStepper({
     }
 
     if (targetIndex !== null) {
-      const btn = buttonRefs.current[targetIndex];
-      if (btn) {
-        btn.focus();
-      }
+      buttonRefs.current[targetIndex]?.focus();
     }
   }
 
   return (
     <nav
       aria-label="Fluxo guiado de homologação"
-      className="rounded-xl border border-[#E2E8F0] bg-white p-2.5 shadow-xs"
+      className="surface-sheet relative overflow-hidden p-2"
     >
       <div
+        ref={scrollRef}
         role="tablist"
         aria-orientation="horizontal"
-        className="flex items-stretch gap-1.5 overflow-x-auto pb-1 sm:pb-0 snap-x"
+        className="flex snap-x items-stretch gap-1.5 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
       >
         {orderedAll.map((etapa, index) => {
           const isActive = etapaAtual === etapa.id;
@@ -131,7 +184,7 @@ export function GuidedFlowStepper({
               {etapa.id === "proposta" && (
                 <div
                   aria-hidden="true"
-                  className="mx-1 my-1.5 hidden w-px shrink-0 bg-[#E2E8F0] sm:block"
+                  className="mx-1 my-1.5 hidden w-px shrink-0 bg-[var(--line)] sm:block"
                 />
               )}
               <button
@@ -157,60 +210,64 @@ export function GuidedFlowStepper({
                     : `${etapa.titulo} (${meta.label})`
                 }
                 className={cn(
-                  "snap-start flex min-h-11 shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-left transition-all",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A114] focus-visible:ring-offset-2",
+                  "flex min-h-11 shrink-0 snap-start items-center gap-2.5 rounded-[var(--radius-control)] border px-3 py-2 text-left transition-colors duration-[var(--duration-quick)]",
+                  isActive ? "app-focus-dark" : "app-focus",
                   isActive
-                    ? "border-[#11182B] bg-[#11182B] text-white shadow-xs"
+                    ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
                     : isLocked
-                      ? "cursor-not-allowed border-[#E2E8F0] bg-[#F8FAFC] text-[#94A3B8] opacity-75"
+                      ? "cursor-not-allowed border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-subtle)] opacity-75"
                       : etapa.opcional
-                        ? "cursor-pointer border-dashed border-[#CBD5E1] bg-[#F8FAFC] text-[#334155] hover:border-[#F5A114] hover:bg-[#FFFBEB]"
-                        : "cursor-pointer border-[#E2E8F0] bg-white text-[#11182B] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]",
+                        ? "cursor-pointer border-dashed border-[var(--line)] bg-[var(--surface-subtle)]/70 text-[var(--ink-muted)] hover:border-[var(--amber-600)] hover:bg-[var(--amber-bg)] hover:text-[var(--ink)]"
+                        : "cursor-pointer border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--line)] hover:bg-[var(--surface-subtle)]",
                 )}
               >
                 <span
                   className={cn(
-                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-extrabold",
+                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-stamp)] font-mono text-[11px] font-bold tabular-nums",
                     isActive
-                      ? "bg-[#F5A114] text-[#11182B]"
+                      ? "bg-[var(--amber-500)] text-[var(--navy-950)]"
                       : isLocked
-                        ? "bg-[#E2E8F0] text-[#94A3B8]"
+                        ? "border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-subtle)]"
                         : etapa.estado === "concluida"
-                          ? "bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]"
+                          ? "border border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]"
                           : etapa.estado === "desatualizada"
-                            ? "bg-[#FFEDD5] text-[#9A3412] border border-[#FDBA74]"
-                            : "bg-[#F1F5F9] text-[#334155]",
+                            ? "border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)]"
+                            : etapa.estado === "em_andamento"
+                              ? "border border-[var(--amber-border)] bg-[var(--amber-bg)] text-[var(--amber-700)]"
+                              : "border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-muted)]",
                   )}
                 >
                   {etapa.numero !== null ? (
                     etapa.estado === "concluida" && !isActive ? (
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden={true} />
                     ) : isLocked ? (
-                      <Lock className="h-3 w-3" aria-hidden="true" />
+                      <Lock className="h-3 w-3" aria-hidden={true} />
                     ) : (
                       etapa.numero
                     )
                   ) : (
-                    <StatusIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                    <StatusIcon className="h-3.5 w-3.5" aria-hidden={true} />
                   )}
                 </span>
 
-                <div className="flex flex-col min-w-0">
-                  <span className="text-xs font-bold leading-tight whitespace-nowrap">
+                <div className="flex min-w-0 flex-col">
+                  <span className="whitespace-nowrap font-sans text-xs font-semibold leading-tight">
                     {etapa.titulo}
                   </span>
                   <span
                     className={cn(
-                      "mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold leading-none whitespace-nowrap",
+                      "mt-0.5 inline-flex items-center gap-1 whitespace-nowrap text-[10.5px] font-medium leading-none",
                       isActive
-                        ? "text-[#FDE68A]"
+                        ? "text-[var(--amber-border)]"
                         : isLocked
-                          ? "text-[#94A3B8]"
+                          ? "text-[var(--ink-subtle)]"
                           : etapa.estado === "concluida"
-                            ? "text-[#047857]"
+                            ? "text-[var(--success-text)]"
                             : etapa.estado === "desatualizada"
-                              ? "text-[#9A3412]"
-                              : "text-[#64748B]",
+                              ? "text-[var(--warning-text)]"
+                              : etapa.estado === "em_andamento"
+                                ? "text-[var(--amber-700)]"
+                                : "text-[var(--ink-muted)]",
                     )}
                   >
                     {etapa.opcional ? (
@@ -219,7 +276,7 @@ export function GuidedFlowStepper({
                       "Hub"
                     ) : (
                       <>
-                        <StatusIcon className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                        <StatusIcon className="h-2.5 w-2.5 shrink-0" aria-hidden={true} />
                         <span>{meta.label}</span>
                       </>
                     )}
@@ -230,6 +287,45 @@ export function GuidedFlowStepper({
           );
         })}
       </div>
+
+      {hasOverflow && (
+        <>
+          <div
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute inset-y-1 z-10 w-16",
+              navSide === "right"
+                ? "right-1 bg-gradient-to-l from-[var(--surface)] via-[var(--surface)]/92 to-transparent"
+                : "left-1 bg-gradient-to-r from-[var(--surface)] via-[var(--surface)]/92 to-transparent",
+            )}
+          />
+          <button
+            id="btn-stepper-scroll-toggle"
+            type="button"
+            onClick={handleFloatingScroll}
+            aria-label={
+              navSide === "right"
+                ? "Ver próximas etapas do fluxo"
+                : "Voltar às etapas anteriores do fluxo"
+            }
+            title={
+              navSide === "right"
+                ? "Avançar visualização das etapas"
+                : "Voltar visualização das etapas"
+            }
+            className={cn(
+              "surface-liquid-glass app-focus absolute top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] text-[var(--ink)] active:scale-95 motion-reduce:active:scale-100",
+              navSide === "right" ? "right-2.5" : "left-2.5",
+            )}
+          >
+            {navSide === "right" ? (
+              <ChevronRight className="h-4 w-4" aria-hidden={true} />
+            ) : (
+              <ChevronLeft className="h-4 w-4" aria-hidden={true} />
+            )}
+          </button>
+        </>
+      )}
     </nav>
   );
 }

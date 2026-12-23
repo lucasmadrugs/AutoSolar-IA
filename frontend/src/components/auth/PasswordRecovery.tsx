@@ -3,11 +3,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { CheckCircle2, KeyRound, Mail } from "lucide-react";
+
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { StatusAlert } from "@/components/ui/status-alert";
 import { recoverPassword } from "@/lib/api";
 
 export function PasswordRecovery({ reset }: { reset: boolean }) {
@@ -38,15 +40,19 @@ export function PasswordRecovery({ reset }: { reset: boolean }) {
     setBusy(true);
     setError("");
     try {
-      const result = await recoverPassword(reset
-        ? { token: token.current, password }
-        : { email: String(form.get("email")).trim() });
+      const result = await recoverPassword(
+        reset
+          ? { token: token.current, password }
+          : { email: String(form.get("email")).trim() },
+      );
       token.current = "";
       setMessage(result.message);
     } catch (err) {
-      setError(err instanceof TypeError || !(err instanceof Error)
-        ? "Não foi possível conectar. Tente novamente."
-        : err.message);
+      setError(
+        err instanceof TypeError || !(err instanceof Error)
+          ? "Não foi possível conectar. Tente novamente."
+          : err.message,
+      );
     } finally {
       setBusy(false);
     }
@@ -54,51 +60,135 @@ export function PasswordRecovery({ reset }: { reset: boolean }) {
 
   const Icon = message ? CheckCircle2 : reset ? KeyRound : Mail;
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
-      <div className="w-full max-w-md space-y-7">
-        <AutoSolarLogo variant="light" className="mx-auto h-9 w-auto" />
-        <Card>
+    <main className="flex min-h-screen items-center justify-center bg-[var(--surface-subtle)] bg-[radial-gradient(ellipse_at_top,rgb(245_161_20_/_0.14)_0%,rgb(255_253_249_/_0)_58%),linear-gradient(180deg,var(--surface)_0%,var(--surface-subtle)_100%)] px-4 py-10">
+      <div className="w-full max-w-md space-y-6">
+        <div className="space-y-2.5 text-center">
+          <Link
+            href="/"
+            aria-label="AutoSolar IA — voltar à página inicial"
+            className="app-focus inline-flex min-h-11 items-center rounded-[var(--radius-stamp)] px-2"
+          >
+            <AutoSolarLogo variant="light" className="h-9 sm:h-10 w-auto" />
+          </Link>
+          <p className="text-xs sm:text-sm font-medium text-[var(--ink-muted)]">
+            Recuperação de acesso da integradora
+          </p>
+        </div>
+
+        <Card className="overflow-hidden shadow-[0_8px_30px_rgb(17_24_43_/_0.06)]">
+          <div className="flex h-1 w-full" aria-hidden="true">
+            <div className="w-3/4 bg-[var(--navy-950)]" />
+            <div className="w-1/4 bg-[var(--amber-500)]" />
+          </div>
           <CardHeader>
-            <Icon className="mb-3 size-6 text-amber-600" aria-hidden />
-            <CardTitle className="text-xl">
-              {message ? (reset ? "Senha atualizada" : "Confira seu e-mail")
-                : reset ? "Crie uma nova senha" : "Recuperar senha"}
-            </CardTitle>
-            <CardDescription role="status">
-              {message || (reset ? "Use de 8 a 128 caracteres. As sessões anteriores serão encerradas."
-                : "Informe o e-mail cadastrado. O link de recuperação vale por 30 minutos.")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
+            <h1 className="flex items-center gap-2 font-sans text-xl font-bold leading-snug tracking-[-0.025em] text-[var(--ink)]">
+              <Icon
+                className={
+                  message
+                    ? "h-5 w-5 shrink-0 text-[var(--success)]"
+                    : "h-5 w-5 shrink-0 text-[var(--amber-600)]"
+                }
+                aria-hidden="true"
+              />
+              {message
+                ? reset
+                  ? "Senha atualizada"
+                  : "Confira seu e-mail"
+                : reset
+                  ? "Crie uma nova senha"
+                  : "Recuperar senha"}
+            </h1>
             {!message && (
+              <CardDescription>
+                {reset
+                  ? "Use de 8 a 128 caracteres. As sessões anteriores serão encerradas."
+                  : "Informe o e-mail cadastrado. O link de recuperação vale por 30 minutos."}
+              </CardDescription>
+            )}
+          </CardHeader>
+          <CardContent className="relative z-10 space-y-4">
+            {message ? (
+              <StatusAlert
+                severity="success"
+                severityLabel={reset ? "Atualizado" : "Enviado"}
+                title={reset ? "Senha redefinida" : "Solicitação registrada"}
+                description={message}
+              />
+            ) : (
               <form onSubmit={submit} className="space-y-4">
                 {reset ? (
                   <>
                     <div className="space-y-2">
                       <Label htmlFor="password">Nova senha</Label>
-                      <Input id="password" name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required />
+                      <Input
+                        id="password"
+                        name="password"
+                        type="password"
+                        autoComplete="new-password"
+                        minLength={8}
+                        maxLength={128}
+                        required
+                      />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="confirmation">Confirme a nova senha</Label>
-                      <Input id="confirmation" name="confirmation" type="password" autoComplete="new-password" minLength={8} maxLength={128} required />
+                      <Input
+                        id="confirmation"
+                        name="confirmation"
+                        type="password"
+                        autoComplete="new-password"
+                        minLength={8}
+                        maxLength={128}
+                        required
+                      />
                     </div>
                   </>
                 ) : (
                   <div className="space-y-2">
                     <Label htmlFor="email">E-mail de acesso</Label>
-                    <Input id="email" name="email" type="email" autoComplete="email" maxLength={200} required />
+                    <Input
+                      id="email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      maxLength={200}
+                      required
+                    />
                   </div>
                 )}
-                {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
-                <Button type="submit" disabled={busy} className="min-h-11 w-full">
-                  {busy ? "Aguarde…" : reset ? "Salvar nova senha" : "Enviar link de recuperação"}
+                {error && (
+                  <StatusAlert
+                    severity="blocking"
+                    severityLabel="Atenção"
+                    title="Não foi possível concluir"
+                    description={error}
+                  />
+                )}
+                <Button type="submit" loading={busy} className="w-full">
+                  {busy
+                    ? "Aguarde…"
+                    : reset
+                      ? "Salvar nova senha"
+                      : "Enviar link de recuperação"}
                 </Button>
               </form>
             )}
-            {reset && error && <Link className="flex min-h-11 items-center justify-center text-sm underline" href="/esqueci-minha-senha">Solicitar novo link</Link>}
-            <Link href="/login" className="flex min-h-11 items-center justify-center text-sm font-semibold underline underline-offset-4">
-              Voltar ao login
-            </Link>
+            <div className="flex flex-col items-center gap-1 border-t border-[var(--border)] pt-3">
+              {reset && error && (
+                <Link
+                  className="app-focus inline-flex min-h-11 items-center rounded-[var(--radius-stamp)] px-2 text-sm font-medium text-[var(--ink-muted)] underline underline-offset-4 hover:text-[var(--ink)]"
+                  href="/esqueci-minha-senha"
+                >
+                  Solicitar novo link
+                </Link>
+              )}
+              <Link
+                href="/login"
+                className="app-focus inline-flex min-h-11 items-center rounded-[var(--radius-stamp)] px-2 text-sm font-semibold text-[var(--ink)] underline decoration-[var(--amber-600)] decoration-2 underline-offset-4 hover:text-[var(--amber-700)]"
+              >
+                Voltar ao login
+              </Link>
+            </div>
           </CardContent>
         </Card>
       </div>

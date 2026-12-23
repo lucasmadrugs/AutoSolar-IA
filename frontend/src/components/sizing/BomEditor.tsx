@@ -50,9 +50,9 @@ const icons = [
   BatteryCharging,
   Sliders,
 ];
-const input = "h-9 min-w-0 bg-white text-xs";
+const input = "h-9 min-w-0 bg-[var(--surface)] text-xs";
 const label =
-  "flex min-w-0 flex-col justify-end gap-1.5 text-xs font-medium text-slate-600";
+  "flex min-w-0 flex-col justify-end gap-1.5 text-xs font-medium text-[var(--ink-muted)]";
 const grid = "grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-3";
 
 export function BomNav({
@@ -65,7 +65,7 @@ export function BomNav({
   return (
     <nav
       aria-label="Etapas de equipamentos"
-      className="flex max-w-full scroll-mt-16 gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-slate-100 p-1 [scrollbar-width:thin] lg:grid lg:grid-cols-4"
+      className="flex max-w-full scroll-mt-16 gap-1 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-1 [scrollbar-width:thin] lg:grid lg:grid-cols-4"
     >
       {sections.map((title, i) => {
         const Icon = icons[i];
@@ -81,10 +81,10 @@ export function BomNav({
                 inline: "center",
               });
             }}
-            className={`flex min-h-9 scroll-mt-16 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold leading-snug ${section === i + 1 ? "bg-[#0F172A] text-white shadow-sm" : "text-slate-600 hover:bg-white"}`}
+            className={`flex min-h-9 scroll-mt-16 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold leading-snug ${section === i + 1 ? "bg-[var(--navy-950)] text-[var(--surface)] shadow-sm" : "text-[var(--ink-muted)] hover:bg-[var(--surface)]"}`}
           >
             <Icon
-              className={`size-4 shrink-0 ${section === i + 1 ? "text-[#F59E0B]" : ""}`}
+              className={`size-4 shrink-0 ${section === i + 1 ? "text-[var(--amber-600)]" : ""}`}
             />
             {i + 1}. {title}
           </button>
@@ -141,7 +141,7 @@ export function Presets({
   }
   return (
     <div className="space-y-4 text-sm">
-      <p className="text-xs leading-relaxed text-slate-600">
+      <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
         Reutilize preferências de estrutura, proteções, materiais e serviços. Os
         módulos, inversores e dados do local continuam os deste projeto.
       </p>
@@ -178,13 +178,13 @@ export function Presets({
             aria-label="Nome do padrão"
           />
           {replacing && (
-            <p className="text-xs text-amber-800">
+            <p className="text-xs text-[var(--warning-text)]">
               Já existe um padrão com este nome. Ao salvar, ele será
               substituído.
             </p>
           )}
           {error && (
-            <p role="alert" className="text-xs text-red-800">
+            <p role="alert" className="text-xs text-[var(--danger-text)]">
               {error}
             </p>
           )}
@@ -206,7 +206,7 @@ export function Presets({
       ) : (
         <>
           {library.presets.length ? (
-            <div className="space-y-3 rounded-xl border border-slate-200 p-3">
+            <div className="space-y-3 rounded-xl border border-[var(--border)] p-3">
               <Select
                 aria-label="Aplicar padrão da empresa"
                 value={selected}
@@ -218,7 +218,7 @@ export function Presets({
                 ))}
               </Select>
               {preset && (
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-[var(--ink-muted)]">
                   {String(
                     preset.preferencias.values?.roof ?? "Estrutura do projeto",
                   )}{" "}
@@ -239,7 +239,7 @@ export function Presets({
               </Button>
             </div>
           ) : (
-            <p className="rounded-lg bg-slate-50 p-4 text-xs text-slate-600">
+            <p className="rounded-lg bg-[var(--surface-subtle)] p-4 text-xs text-[var(--ink-muted)]">
               Nenhum padrão salvo. Guarde os ajustes atuais para reutilizá-los
               em outras obras.
             </p>
@@ -277,11 +277,11 @@ function Parameter({
   const id = "bom-" + name;
   if (field.kind === "check")
     return (
-      <label className="flex min-h-9 items-center gap-2 text-xs font-medium text-slate-700">
+      <label className="flex min-h-9 items-center gap-2 text-xs font-medium text-[var(--ink)]">
         <input
           id={id}
           type="checkbox"
-          className="size-4 shrink-0 accent-slate-900"
+          className="size-4 shrink-0 accent-[var(--navy-950)]"
           checked={!!(manual ?? value)}
           onChange={(e) => set(e.target.checked)}
         />
@@ -319,7 +319,7 @@ function Parameter({
         </Select>
       ) : (
         <Input
-          className={input + " placeholder:text-slate-600"}
+          className={input + " placeholder:text-[var(--ink-muted)]"}
           id={id}
           type={field.kind}
           min={field.low}
@@ -387,19 +387,19 @@ export function BomEditor(
     <div className="space-y-4" id="bom-section">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Icon className="size-4 shrink-0 text-amber-500" />
-          <h3 className="text-sm font-bold text-slate-900">
+          <Icon className="size-4 shrink-0 text-[var(--amber-600)]" />
+          <h3 className="text-sm font-bold text-[var(--ink)]">
             {sections[section - 1]}
           </h3>
         </div>
-        <div className="inline-flex rounded-lg bg-slate-100 p-1">
+        <div className="inline-flex rounded-lg bg-[var(--surface-subtle)] p-1">
           {["Modo rápido", "Modo completo"].map((mode, i) => (
             <button
               key={mode}
               aria-pressed={full === !!i}
               type="button"
               onClick={() => setFull(!!i)}
-              className={`cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold ${full === !!i ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}
+              className={`cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold ${full === !!i ? "bg-[var(--surface)] text-[var(--ink)] shadow-sm" : "text-[var(--ink-muted)]"}`}
             >
               {mode}
             </button>
@@ -410,14 +410,14 @@ export function BomEditor(
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <button
             type="button"
-            className={`cursor-pointer rounded-lg border px-3 py-2 ${!manual ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-200"}`}
+            className={`cursor-pointer rounded-lg border px-3 py-2 ${!manual ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]" : "border-[var(--border)]"}`}
             onClick={reset}
           >
             Recomendado automaticamente
           </button>
           <button
             type="button"
-            className={`cursor-pointer rounded-lg border px-3 py-2 ${manual ? "border-amber-200 bg-amber-50" : "border-slate-200"}`}
+            className={`cursor-pointer rounded-lg border px-3 py-2 ${manual ? "border-[var(--warning-border)] bg-[var(--warning-bg)]" : "border-[var(--border)]"}`}
             onClick={() => {
               setFull(true);
               update({
@@ -433,9 +433,9 @@ export function BomEditor(
       {[...groups.entries()].map(([title, pairs]) => (
         <fieldset
           key={title}
-          className="min-w-0 space-y-3 border-t border-slate-100 pt-2"
+          className="min-w-0 space-y-3 border-t border-[var(--border)] pt-2"
         >
-          <legend className="pr-3 text-xs font-bold text-slate-700">
+          <legend className="pr-3 text-xs font-bold text-[var(--ink)]">
             {title}
           </legend>
           <div className={grid}>
@@ -489,7 +489,7 @@ export function BomEditor(
           {fleet.map((f, i) => (
             <div
               key={f.doc_id}
-              className="flex flex-wrap items-end gap-2 rounded-lg bg-slate-50 p-3 text-xs"
+              className="flex flex-wrap items-end gap-2 rounded-lg bg-[var(--surface-subtle)] p-3 text-xs"
             >
               <strong className="w-full">
                 {inverters.find((x) => x.id === f.doc_id)?.model_name}
@@ -529,7 +529,7 @@ export function BomEditor(
           ))}
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--surface-subtle)] p-3 text-xs leading-relaxed text-[var(--ink-muted)]">
         <div className="min-w-0 flex-1 basis-56">
           {section === 1 && (
             <>
@@ -594,7 +594,7 @@ export function BomEditor(
         </div>
         <button
           type="button"
-          className="flex cursor-pointer items-center gap-1.5 text-left font-semibold text-slate-800 hover:underline"
+          className="flex cursor-pointer items-center gap-1.5 text-left font-semibold text-[var(--ink)] hover:underline"
           onClick={reset}
         >
           <RotateCcw className="size-3.5 shrink-0" />
@@ -659,7 +659,7 @@ function Materials({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-bold">
           Materiais e preços{" "}
-          <span className="font-normal text-slate-500">({lines.length})</span>
+          <span className="font-normal text-[var(--ink-muted)]">({lines.length})</span>
         </h4>
         <Button
           variant="outline"
@@ -671,11 +671,11 @@ function Materials({
           Salvar preços da seção na empresa
         </Button>
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-[var(--ink-muted)]">
         Preço de referência editável. Itens desmarcados ficam fora do valor da
         proposta.
       </p>
-      <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+      <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)]">
         {lines.map((l) => {
           const e = config.lines?.[l.chave] || {};
           const choices = library.catalog.filter(
@@ -698,12 +698,12 @@ function Materials({
                     onChange={(ev) =>
                       edit(l.chave, { incluir_na_proposta: ev.target.checked })
                     }
-                    className="size-4 shrink-0 accent-emerald-600"
+                    className="size-4 shrink-0 accent-[var(--success)]"
                   />
                   {l.descricao}
                 </label>
                 {l.fabricante && (
-                  <p className="ml-6 text-[11px] text-slate-500">
+                  <p className="ml-6 text-[11px] text-[var(--ink-muted)]">
                     {l.fabricante} {l.modelo !== l.descricao ? l.modelo : ""}
                   </p>
                 )}
@@ -711,7 +711,7 @@ function Materials({
                   <a
                     target="_blank"
                     rel="noreferrer"
-                    className="ml-6 text-emerald-700 underline"
+                    className="ml-6 text-[var(--success-text)] underline"
                     href={resolveAssetUrl(l.datasheet_url) || undefined}
                   >
                     Datasheet PDF
@@ -719,7 +719,7 @@ function Materials({
                 )}
                 {l.subcategoria === "extra" ? (
                   <button
-                    className="ml-2 text-red-700"
+                    className="ml-2 text-[var(--danger-text)]"
                     aria-label="Remover material"
                     onClick={() =>
                       update({
@@ -760,7 +760,7 @@ function Materials({
                   type="number"
                   min="0"
                   disabled={section < 3 && l.subcategoria !== "extra"}
-                  className={input + " placeholder:text-slate-700"}
+                  className={input + " placeholder:text-[var(--ink-muted)]"}
                   value={e.quantidade ?? ""}
                   placeholder={String(l.quantidade)}
                   onChange={(ev) =>
@@ -848,7 +848,7 @@ export function NewMaterial({
   const line = lines.find((l) => l.chave === target);
   return (
     <form
-      className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/40 p-4"
+      className="space-y-3 rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)]/45 p-4"
       onSubmit={async (e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);

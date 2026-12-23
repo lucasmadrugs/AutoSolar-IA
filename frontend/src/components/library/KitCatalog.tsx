@@ -51,22 +51,22 @@ type Choices = Awaited<ReturnType<typeof kitApi.projects>>;
 export function KitDetails({ kit }: { kit: SolarKit }) {
   const s = kit.resumo;
   return (
-    <div className="space-y-2 text-xs leading-relaxed text-slate-600">
+    <div className="space-y-2 text-xs leading-relaxed text-[var(--ink-muted)]">
       <div className="flex flex-wrap items-center gap-2 font-semibold">
-        <span className="rounded-md bg-[#0F172A] px-2 py-1 font-mono text-white">
+        <span className="rounded-md bg-[var(--navy-950)] px-2 py-1 font-mono text-[var(--surface)]">
           {formatKwpBR(s.kwp)} kWp
         </span>
         <span>
           {num(s.kw, 2)} kW CA · {s.tensao} V
         </span>
         {s.bateria && (
-          <span className="rounded-md bg-emerald-50 px-2 py-1 text-emerald-800">
+          <span className="rounded-md bg-[var(--success-bg)] px-2 py-1 text-[var(--success-text)]">
             Com bateria
           </span>
         )}
       </div>
       <div className="flex gap-2">
-        <Grid2x2 className="mt-0.5 size-4 shrink-0 text-amber-600" />
+        <Grid2x2 className="mt-0.5 size-4 shrink-0 text-[var(--amber-700)]" />
         {s.modulos} × {s.modulo}
       </div>
       {s.inversores.map((inv, i) => (
@@ -82,13 +82,13 @@ export function KitDetails({ kit }: { kit: SolarKit }) {
       <p>
         {s.arranjo} · {s.itens} itens
       </p>
-      <div className="flex flex-wrap items-center justify-between gap-1 rounded-lg bg-slate-50 px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-1 rounded-lg bg-[var(--surface-subtle)] px-3 py-2">
         <span>Custo salvo</span>
-        <strong className="text-[#0F172A]">
+        <strong className="font-sans tabular-nums text-[var(--ink)]">
           {s.sem_preco === s.itens ? "Não precificado" : money(s.custo)}
         </strong>
         {s.sem_preco > 0 && (
-          <span className="w-full text-amber-800">
+          <span className="w-full text-[var(--amber-700)]">
             {s.sem_preco} de {s.itens} itens sem preço
           </span>
         )}
@@ -180,17 +180,17 @@ export function KitCatalog({
   );
 
   return (
-    <div className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 text-[#0F172A] [overflow-wrap:anywhere] sm:p-5">
+    <div className="min-w-0 space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-[var(--ink)] [overflow-wrap:anywhere] sm:p-5">
       <div
         ref={top}
         className="flex flex-wrap items-start justify-between gap-3 scroll-mt-20"
       >
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-2 text-base font-bold">
-            <Boxes className="size-5 shrink-0 text-amber-600" />
+            <Boxes className="size-5 shrink-0 text-[var(--amber-700)]" />
             {draft ? "Configurações salvas" : "Catálogo de kits"}
           </h2>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">
             {draft
               ? "Carregue uma prévia e revise o resultado antes de aplicar."
               : "Equipamentos e dimensionamentos salvos pela sua empresa."}
@@ -220,13 +220,13 @@ export function KitCatalog({
         )}
       </div>
       {draft && !action && (
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-[var(--surface-subtle)] p-1">
           {["Kits", "Padrões da empresa"].map((label, i) => (
             <button
               key={label}
               type="button"
               aria-pressed={patterns === !!i}
-              className="cursor-pointer rounded-lg px-2 py-2.5 text-xs font-semibold text-slate-600 aria-pressed:bg-slate-900 aria-pressed:text-white"
+              className="cursor-pointer rounded-lg px-2 py-2.5 text-xs font-semibold text-[var(--ink-muted)] aria-pressed:bg-[var(--navy-950)] aria-pressed:text-[var(--surface)]"
               onClick={() => setPatterns(!!i)}
             >
               {label}
@@ -241,7 +241,7 @@ export function KitCatalog({
           {error && (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-800"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger-text)]"
             >
               {error}
               <Button
@@ -259,7 +259,7 @@ export function KitCatalog({
           {notice && (
             <p
               role="status"
-              className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800"
+              className="flex items-center gap-2 rounded-lg bg-[var(--success-bg)] p-3 text-sm text-[var(--success-text)]"
             >
               <CheckCircle2 className="size-4" />
               {notice}
@@ -268,7 +268,7 @@ export function KitCatalog({
           {!kits && !error && (
             <Loader2
               aria-label="Carregando kits"
-              className="mx-auto my-8 size-6 animate-spin text-amber-600"
+              className="mx-auto my-8 size-6 animate-spin text-[var(--amber-700)]"
             />
           )}
           {kits &&
@@ -336,10 +336,10 @@ export function KitCatalog({
                 </h3>
                 {kit && using && <KitDetails kit={kit} />}
                 {kit && using && kit.alerta_ligacao && (
-                  <p className="text-xs text-amber-800">{kit.alerta_ligacao}</p>
+                  <p className="text-xs text-[var(--amber-700)]">{kit.alerta_ligacao}</p>
                 )}
                 {deleting ? (
-                  <p className="rounded-lg bg-red-50 p-3 text-red-800">
+                  <p className="rounded-lg bg-[var(--danger-bg)] p-3 text-[var(--danger-text)]">
                     A exclusão é permanente. Os projetos já dimensionados mantêm
                     seus equipamentos e valores.
                   </p>
@@ -354,13 +354,13 @@ export function KitCatalog({
                         </option>
                       </Select>
                     </label>
-                    <p className="text-xs leading-relaxed text-slate-600">
+                    <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
                       Na tabela atual, itens sem preço ficam pendentes. Confira
                       as distâncias, a instalação e os alertas antes de aplicar
                       no projeto.
                     </p>
                     {draft.dirty && (
-                      <p className="rounded-lg bg-amber-50 p-3 text-amber-900">
+                      <p className="rounded-lg bg-[var(--amber-bg)] p-3 text-[var(--warning-text)]">
                         A prévia substituirá as alterações não aplicadas nesta
                         aba.
                       </p>
@@ -393,7 +393,7 @@ export function KitCatalog({
                           type="checkbox"
                           name="favorito"
                           defaultChecked={kit?.favorito}
-                          className="size-4 accent-amber-500"
+                          className="size-4 accent-[var(--amber-600)]"
                         />
                         Marcar como favorito
                       </label>
@@ -411,7 +411,7 @@ export function KitCatalog({
                         </label>
                       )}
                       {creating && (
-                        <p className="text-xs leading-relaxed text-slate-500">
+                        <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
                           O kit guarda os equipamentos, as quantidades e os
                           preços. Evite dados pessoais no nome ou na descrição.
                         </p>
@@ -439,7 +439,7 @@ export function KitCatalog({
                 {!draft && using && kit && (
                   <Link
                     href={`/projetos/novo?kit=${kit.id}`}
-                    className="block text-sm font-semibold text-emerald-700 hover:underline"
+                    className="block text-sm font-semibold text-[var(--success-text)] hover:underline"
                   >
                     Criar projeto com este kit →
                   </Link>
@@ -477,7 +477,7 @@ export function KitCatalog({
             ) : draft ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="max-w-sm text-xs text-slate-600">
+                  <p className="max-w-sm text-xs text-[var(--ink-muted)]">
                     O kit guarda modelos, quantidades, estrutura e preços.
                   </p>
                   <Button
@@ -490,7 +490,7 @@ export function KitCatalog({
                   </Button>
                 </div>
                 {draft.blocked && (
-                  <p className="text-xs text-amber-800">
+                  <p className="text-xs text-[var(--amber-700)]">
                     Resolva os erros de dimensionamento para salvar a seleção.
                   </p>
                 )}
@@ -505,7 +505,7 @@ export function KitCatalog({
                   href="/biblioteca?tab=kits"
                   target="_blank"
                   rel="noopener"
-                  className="inline-block text-xs font-semibold text-slate-700 underline underline-offset-4"
+                  className="inline-block text-xs font-semibold text-[var(--ink)] underline underline-offset-4"
                 >
                   Gerenciar kits na Biblioteca{" "}
                   <ExternalLink aria-hidden className="ml-1 inline size-3.5" />
@@ -515,7 +515,7 @@ export function KitCatalog({
               <>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="relative min-w-0 flex-1 basis-52">
-                    <Search className="absolute left-3 top-3 size-4 text-slate-400" />
+                    <Search className="absolute left-3 top-3 size-4 text-[var(--ink-muted)]" />
                     <Input
                       aria-label="Buscar kits"
                       value={search}
@@ -533,21 +533,21 @@ export function KitCatalog({
                   >
                     <Star
                       className={
-                        favorites ? "fill-amber-400 text-amber-400" : ""
+                        favorites ? "fill-[var(--amber-500)] text-[var(--amber-500)]" : ""
                       }
                     />
                     Favoritos
                   </Button>
                 </div>
                 {!matches.length ? (
-                  <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center">
-                    <Boxes className="mx-auto mb-2 size-7 text-slate-400" />
+                  <div className="rounded-xl border border-dashed border-[var(--line)] p-6 text-center">
+                    <Boxes className="mx-auto mb-2 size-7 text-[var(--ink-muted)]" />
                     <h3 className="font-semibold">
                       {kits.length
                         ? "Nenhum kit encontrado"
                         : "Seu catálogo está vazio"}
                     </h3>
-                    <p className="mt-1 text-sm text-slate-500">
+                    <p className="mt-1 text-sm text-[var(--ink-muted)]">
                       {kits.length
                         ? "Revise a busca ou o filtro de favoritos."
                         : "Crie um kit a partir de um projeto ou salve a seleção na aba Equipamentos."}
@@ -566,13 +566,13 @@ export function KitCatalog({
                     {matches.map((item) => (
                       <article
                         key={item.id}
-                        className="flex min-w-0 flex-col gap-3 rounded-xl border border-slate-200 p-4 shadow-xs"
+                        className="flex min-w-0 flex-col gap-3 rounded-xl border border-[var(--border)] p-4"
                       >
                         <div className="flex items-start justify-between gap-1">
                           <div className="min-w-0">
                             <h3 className="font-bold">{item.nome}</h3>
                             {item.descricao && (
-                              <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-muted)]">
                                 {item.descricao}
                               </p>
                             )}
@@ -598,18 +598,18 @@ export function KitCatalog({
                             <Star
                               className={
                                 item.favorito
-                                  ? "fill-amber-400 text-amber-500"
+                                  ? "fill-[var(--amber-500)] text-[var(--amber-600)]"
                                   : ""
                               }
                             />
                           </Button>
                         </div>
                         <KitDetails kit={item} />
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-[var(--ink-muted)]">
                           {item.projetos || 0}{" "}
                           {item.projetos === 1 ? "projeto" : "projetos"}
                         </p>
-                        <div className="mt-auto flex flex-wrap items-center gap-1 border-t border-slate-100 pt-3">
+                        <div className="mt-auto flex flex-wrap items-center gap-1 border-t border-[var(--border)] pt-3">
                           <Button
                             variant="ghost"
                             size="icon"
@@ -639,7 +639,7 @@ export function KitCatalog({
                             disabled={busy}
                             onClick={() => select({ mode: "use", kit: item })}
                           >
-                            Usar kit <ArrowRight className="text-amber-400" />
+                            Usar kit <ArrowRight className="text-[var(--amber-500)]" />
                           </Button>
                         </div>
                       </article>
@@ -688,7 +688,7 @@ export function SavedConfigurations(props: Draft) {
           ref={dialog}
           onCancel={close}
           aria-label="Configurações salvas"
-          className="fixed inset-0 m-auto max-h-[90dvh] w-[min(95vw,48rem)] max-w-none overflow-y-auto rounded-2xl bg-white shadow-2xl backdrop:bg-slate-950/50"
+          className="t-dialog surface-glass-dialog w-[min(95vw,48rem)] max-h-[90dvh] max-w-none overflow-y-auto"
         >
           <KitCatalog draft={props} close={close} />
         </dialog>

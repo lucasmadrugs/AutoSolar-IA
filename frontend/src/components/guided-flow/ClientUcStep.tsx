@@ -307,8 +307,8 @@ export function ClientUcStep({
           className={cn(
             "rounded-xl border px-4 py-3 text-xs font-semibold",
             feedback.type === "success"
-              ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
-              : "border-red-200 bg-red-50 text-red-700",
+              ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]"
+              : "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]",
           )}
         >
           {feedback.text}
@@ -316,10 +316,10 @@ export function ClientUcStep({
       )}
 
       {/* Bloco 1: Fatura & Identificação do Titular */}
-      <Card className="border-[#E2E8F0] shadow-xs">
-        <CardHeader className="border-b border-[#F1F5F9] pb-3">
+      <Card className="border-[var(--border)] shadow-xs">
+        <CardHeader className="border-b border-[var(--border)] pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
-            <User className="h-4 w-4 text-[#F5A114]" />
+            <User className="h-4 w-4 text-[var(--amber-500)]" />
             1. Titular, Fatura e Endereço da UC
           </CardTitle>
           <CardDescription className="text-xs">
@@ -328,8 +328,8 @@ export function ClientUcStep({
         </CardHeader>
         <CardContent className="p-5 space-y-4">
           {project.attachments.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                 Faturas e anexos:
               </span>
               {project.attachments.map((att) => (
@@ -337,11 +337,11 @@ export function ClientUcStep({
                   key={att.id}
                   type="button"
                   onClick={() => handleOpenAttachment(att.id)}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#11182B] hover:border-[#F5A114] cursor-pointer"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
                 >
-                  <ExternalLink className="h-3.5 w-3.5 text-[#D97706]" />
+                  <ExternalLink className="h-3.5 w-3.5 text-[var(--amber-700)]" />
                   <span>{att.original_filename}</span>
-                  <span className="font-mono text-[10px] text-[#64748B]">
+                  <span className="font-mono text-[10px] text-[var(--ink-muted)]">
                     ({formatFileSize(att.file_size)})
                   </span>
                 </button>
@@ -374,11 +374,11 @@ export function ClientUcStep({
                 aria-invalid={Boolean(docFormatError)}
                 className={cn(
                   "mt-1 min-h-11 font-mono",
-                  docFormatError && "border-red-500 focus-visible:ring-red-500",
+                  docFormatError && "border-[var(--danger)] focus-visible:ring-[var(--danger)]",
                 )}
               />
               {docFormatError && (
-                <p role="alert" className="mt-1 text-[11px] font-semibold text-red-700">
+                <p role="alert" className="mt-1 text-[11px] font-semibold text-[var(--danger-text)]">
                   {docFormatError}
                 </p>
               )}
@@ -452,10 +452,10 @@ export function ClientUcStep({
       </Card>
 
       {/* Bloco 2: Distribuidora & Padrão de Entrada */}
-      <Card className="border-[#E2E8F0] shadow-xs">
-        <CardHeader className="border-b border-[#F1F5F9] pb-3">
+      <Card className="border-[var(--border)] shadow-xs">
+        <CardHeader className="border-b border-[var(--border)] pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
-            <Zap className="h-4 w-4 text-[#F5A114]" />
+            <Zap className="h-4 w-4 text-[var(--amber-500)]" />
             2. Distribuidora e Padrão de Entrada
           </CardTitle>
           <CardDescription className="text-xs">
@@ -464,8 +464,8 @@ export function ClientUcStep({
         </CardHeader>
         <CardContent className="p-5 space-y-4">
           {loadingDossier ? (
-            <div className="flex items-center gap-2 py-4 text-xs text-[#64748B]">
-              <Loader2 className="h-4 w-4 animate-spin text-[#F5A114]" />
+            <div className="flex items-center gap-2 py-4 text-xs text-[var(--ink-muted)]">
+              <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-500)]" />
               Carregando configuração elétrica da UC...
             </div>
           ) : (
@@ -542,11 +542,11 @@ export function ClientUcStep({
                     aria-invalid={Boolean(breakerFormatError)}
                     className={cn(
                       "mt-1 min-h-11 font-mono",
-                      breakerFormatError && "border-red-500 focus-visible:ring-red-500",
+                      breakerFormatError && "border-[var(--danger)] focus-visible:ring-[var(--danger)]",
                     )}
                   />
                   {breakerFormatError && (
-                    <p role="alert" className="mt-1 text-[11px] font-semibold text-red-700">
+                    <p role="alert" className="mt-1 text-[11px] font-semibold text-[var(--danger-text)]">
                       {breakerFormatError}
                     </p>
                   )}
@@ -638,24 +638,24 @@ export function ClientUcStep({
 
               {/* Fotos do Padrão de Entrada e Disjuntor Geral */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-2">
-                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 flex items-center justify-between gap-3">
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 text-xs font-bold text-[#11182B]">
-                      <Camera className="h-3.5 w-3.5 text-[#F5A114]" />
+                    <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
+                      <Camera className="h-3.5 w-3.5 text-[var(--amber-500)]" />
                       Foto do padrão de entrada
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[#64748B]">
+                    <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
                       {entrancePhotoUrl ? "Foto vinculada ao projeto." : "JPG, PNG ou WEBP."}
                     </p>
                   </div>
                   <label
                     htmlFor="field-entrance_photo"
-                    className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#11182B] hover:border-[#F5A114] cursor-pointer"
+                    className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
                   >
                     {uploadingPhoto === "entrance_photo" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : entrancePhotoUrl ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#10B981]" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success-text)]" />
                     ) : (
                       <Upload className="h-3.5 w-3.5" />
                     )}
@@ -670,24 +670,24 @@ export function ClientUcStep({
                   </label>
                 </div>
 
-                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 flex items-center justify-between gap-3">
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 text-xs font-bold text-[#11182B]">
-                      <Camera className="h-3.5 w-3.5 text-[#F5A114]" />
+                    <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
+                      <Camera className="h-3.5 w-3.5 text-[var(--amber-500)]" />
                       Foto do disjuntor geral
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[#64748B]">
+                    <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
                       {breakerPhotoUrl ? "Foto vinculada ao projeto." : "Evidência da corrente nominal (A)."}
                     </p>
                   </div>
                   <label
                     htmlFor="field-breaker_photo"
-                    className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#11182B] hover:border-[#F5A114] cursor-pointer"
+                    className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
                   >
                     {uploadingPhoto === "breaker_photo" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : breakerPhotoUrl ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#10B981]" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success-text)]" />
                     ) : (
                       <Upload className="h-3.5 w-3.5" />
                     )}
@@ -708,8 +708,8 @@ export function ClientUcStep({
       </Card>
 
       {/* Barra de ações da etapa */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-xs">
-        <Badge variant="outline" className="bg-[#F8FAFC] text-xs font-semibold">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs">
+        <Badge variant="outline" className="bg-[var(--surface-subtle)] text-xs font-semibold">
           Etapa 1 de 7 · Cliente e UC
         </Badge>
         <div className="flex flex-wrap items-center gap-2">
@@ -734,7 +734,7 @@ export function ClientUcStep({
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             Salvar e Continuar
-            <ArrowRight className="h-4 w-4 text-[#F5A114]" />
+            <ArrowRight className="h-4 w-4 text-[var(--amber-500)]" />
           </Button>
         </div>
       </div>
