@@ -61,7 +61,7 @@ def test_rls_postgres(engine, monkeypatch):
             yield session
 
     monkeypatch.setitem(app.dependency_overrides, database.get_db, test_db)
-    client = TestClient(app, base_url="https://testserver")
+    client = TestClient(app, base_url="https://testserver", client=(f"2001:db8::{uuid4().hex[:4]}", 50000))
     ids = []
     for _ in range(2):
         email = f"{uuid4()}@example.org"
@@ -259,3 +259,60 @@ def test_boot_without_ddl(engine):
         conn.exec_driver_sql(f"SET LOCAL ROLE {role}")
         database.verify_postgres_runtime(conn)
         assert conn.scalar(text("SELECT current_user")) == "autosolar_tenant"
+
+
+@pytest.mark.parametrize("kind", ["project", "storage", "cad"])
+def test_postgres_quota_races(engine, monkeypatch, tmp_path, kind):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from app.core.config import settings
+    from app.services.storage_service import put_private_bytes
+    from app.services.quota_service import enforce_operation_quota
+    from fastapi import HTTPException
+
+    parallel = create_engine(engine.url, pool_size=8)
+    def test_db():
+        with Session(parallel) as db:
+            yield db
+    monkeypatch.setitem(app.dependency_overrides, database.get_db, test_db)
+    monkeypatch.setattr(settings, "private_storage_dir", str(tmp_path))
+    monkeypatch.setattr(settings, "storage_backend", "local_private")
+    monkeypatch.setattr(settings, "quota_free_max_projects", 1)
+    monkeypatch.setattr(settings, "quota_free_max_files", 1)
+    monkeypatch.setattr(settings, "quota_free_cad_daily", 1)
+    client = TestClient(app, client=(f"2001:db8::{uuid4().hex[:4]}", 50000))
+    res = client.post("/api/v1/auth/register", headers={"X-Declaracao": "privacidade-v1"},
+                      json={"nome_empresa": "Teste", "nome_usuario": "Teste", "email": f"{uuid4()}@example.org",
+                            "password": uuid4().hex})
+    assert res.status_code == 201
+    user = res.json()["user"]
+    tenant, uid = user["integrador_id"], user["usuario_id"]
+    barrier = Barrier(4)
+
+    def attempt(i):
+        with Session(parallel) as db:
+            database.apply_postgres_rls_context(db, tenant, user_id=uid)
+            barrier.wait(timeout=10)
+            try:
+                if kind == "project":
+                    with_client = TestClient(app)
+                    with_client.cookies.update(client.cookies)
+                    return with_client.post("/api/v1/projects", headers={"X-Declaracao": "dados-cliente-v1"},
+                                            json={"client_name": "Teste", "installation_address": "Rua Solar, 10",
+                                                  "utility_company": "CPFL", "consumption_history": [
+                                                      {"month": "JAN/26", "kwh": 500}]}).status_code
+                if kind == "storage":
+                    put_private_bytes(db=db, storage_key=f"tenants/{tenant}/perfil/logo/{i}", raw_bytes=b"data")
+                else:
+                    enforce_operation_quota(db, integrador_id=tenant, usuario_id=uid, plano="free_dev", operation="cad")
+                db.commit()
+                return 201
+            except HTTPException as exc:
+                return exc.status_code
+    try:
+        with ThreadPoolExecutor(4) as pool:
+            assert sorted(pool.map(attempt, range(4))) == [201, 429, 429, 429]
+    finally:
+        client.close()
+        parallel.dispose()

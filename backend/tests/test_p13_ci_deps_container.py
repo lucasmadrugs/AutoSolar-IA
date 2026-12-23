@@ -91,3 +91,9 @@ def test_ci_runs_image_and_preserves_runtime_secrets():
     env = {var["key"]: var for var in service["envVars"]}
     for key in ("DATABASE_URL", "JWT_SECRET_KEY", "LGPD_ENCRYPTION_KEY", "CORS_ORIGINS", "TRUSTED_PROXIES"):
         assert env[key] == {"key": key, "sync": False}
+
+
+def test_uvicorn_leaves_peer_ip_to_application():
+    entrypoint = (REPO_ROOT / "docker-entrypoint.sh").read_text()
+    assert "--no-proxy-headers" in entrypoint
+    assert "BACKEND_STARTUP_SECONDS:-150" in entrypoint

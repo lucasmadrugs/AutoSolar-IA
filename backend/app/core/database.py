@@ -207,6 +207,15 @@ def verify_postgres_runtime(connection) -> None:
     connection.exec_driver_sql("SELECT id FROM tenant_usage_events LIMIT 0")
     connection.exec_driver_sql("SELECT lock_key FROM operation_locks LIMIT 0")
     ready = connection.scalar(text("""
+        SELECT bool_and(relrowsecurity) AND count(*)=8 FROM pg_class
+        WHERE relnamespace='public'::regnamespace
+          AND relname IN ('user_sessions', 'used_refresh_tokens', 'auth_rate_limits', 'auth_security_events',
+                          'operation_locks', 'tenant_usage_events', 'equipment_documents',
+                          'normas_concessionaria_documentos')
+    """))
+    if not ready:
+        raise RuntimeError("Esquema incompleto ou RLS desativada. Revise as migrações antes do deploy.")
+    ready = connection.scalar(text("""
         SELECT count(*) = 2 FROM pg_policies
         WHERE schemaname = 'public' AND permissive = 'RESTRICTIVE'
           AND ((tablename = 'user_sessions' AND policyname = 'autosolar_scope'

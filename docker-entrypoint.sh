@@ -21,7 +21,7 @@ trap cleanup INT TERM EXIT
 echo "[AutoSolar IA] Subindo Backend FastAPI em http://127.0.0.1:8000 ..."
 (
   cd /app/backend
-  exec uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --timeout-keep-alive 120 --limit-concurrency 8
+  exec uvicorn app.main:app --no-proxy-headers --host 127.0.0.1 --port 8000 --workers 1 --timeout-keep-alive 120 --limit-concurrency 8
 ) &
 BACKEND_PID=$!
 
