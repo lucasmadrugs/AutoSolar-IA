@@ -330,6 +330,57 @@ textarea {
     background-color: var(--amber-500);
   }
 
+  /* Transitions.dev (16-tabs-sliding + 39-button-press-and-hover) para os blocos do fluxo guiado */
+  .t-stepper-list {
+    position: relative;
+  }
+
+  .t-stepper-pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    border-radius: var(--radius-control);
+    background: var(--navy-950);
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+    transition:
+      transform var(--tabs-dur) var(--tabs-ease),
+      width var(--tabs-dur) var(--tabs-ease),
+      height var(--tabs-dur) var(--tabs-ease),
+      opacity var(--duration-quick) var(--tabs-ease);
+    will-change: transform, width, height;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .t-stepper-tab {
+    position: relative;
+    z-index: 1;
+    transition:
+      color var(--tabs-dur) var(--tabs-ease),
+      border-color var(--tabs-dur) var(--tabs-ease),
+      background-color var(--press-hover-out) ease,
+      scale var(--press-release) var(--press-ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .t-stepper-tab:not([aria-selected="true"]):not(:disabled):hover {
+      transition-duration: var(--tabs-dur), var(--tabs-dur), var(--press-hover-in), var(--press-release);
+    }
+  }
+
+  .t-stepper-tab:not(:disabled):active {
+    scale: var(--press-scale);
+    transition-duration: var(--tabs-dur), var(--tabs-dur), var(--press-hover-in), var(--press-dur);
+  }
+
+  .t-stepper-list:not([data-sliding="true"]) .t-stepper-tab[aria-selected="true"] {
+    border-color: var(--navy-950);
+    background-color: var(--navy-950);
+  }
+
   @supports (corner-shape: squircle) {
     .surface-glass,
     .surface-glass-dialog,
@@ -408,11 +459,14 @@ textarea {
 
   .t-sidebar-pill,
   .t-sidebar-tab,
-  .t-sidebar-tab svg {
+  .t-sidebar-tab svg,
+  .t-stepper-pill,
+  .t-stepper-tab {
     transition: none !important;
   }
 
-  .t-sidebar-tab:active {
+  .t-sidebar-tab:active,
+  .t-stepper-tab:active {
     scale: none;
   }
 
@@ -480,7 +534,8 @@ textarea {
     display: none;
   }
 
-  .t-sidebar-pill {
+  .t-sidebar-pill,
+  .t-stepper-pill {
     border: 2px solid Highlight;
   }
 
