@@ -394,6 +394,30 @@ def evaluate_homologation_dossier(
     if bom:
         for alert in bom["alerts"]:
             checklist.append(ComplianceCheckItem(code="BOM_"+alert["code"], title="Equipamentos", status=alert["level"], detail=alert["message"]))
+    if module and getattr(module, "STRICT_STUDY_BLOCKING", False):
+        existing_codes = {item.code for item in checklist}
+        skip_codes = {
+            "DISJUNTOR_GERAL_AUSENTE",
+            "POTENCIA_DISPONIVEL_EXCEDIDA",
+            "VOC_EXCEDE_LIMITE",
+            "QUEDA_TENSAO_CC_EXCEDIDA",
+            "QUEDA_TENSAO_CA_EXCEDIDA",
+            "COORDENACAO_CA_VIOLADA",
+            "LIMITE_TABELA5_ESS",
+        }
+        for finding in eng.blockers:
+            eng_code = f"ENG_{finding.code}"
+            if finding.code in skip_codes or eng_code in existing_codes:
+                continue
+            checklist.append(
+                ComplianceCheckItem(
+                    code=eng_code,
+                    title=finding.title,
+                    status="error",
+                    detail=f"{finding.detail} ({finding.norm_ref})",
+                    recommendation=finding.uncertainty or "Corrija o parâmetro técnico antes de exportar.",
+                )
+            )
     # 5. Datasheets e Certificados INMETRO (Portaria 140/2022)
     inmetro_ok = all(equipment_documents_linked(project, mod_doc, inv_doc))
     inmetro_detail = (

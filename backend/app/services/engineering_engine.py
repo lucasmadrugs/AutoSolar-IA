@@ -631,6 +631,18 @@ def compute_engineering_result(
             "bom_reconciled": "sim" if bom else "nao",
         },
     )
+    if module and getattr(module, "STRICT_STUDY_BLOCKING", False):
+        from app.services.engineering_validations import evaluate_electrical_validations
+
+        hard_v, pronto_v, alerts_v = evaluate_electrical_validations(
+            project, result, cfg_dict, mod_doc=mod_doc, inv_doc=inv_doc
+        )
+        seen_b = {f.code for f in result.blockers}
+        seen_p = {f.code for f in result.pronto_blockers}
+        seen_a = {f.code for f in result.alerts}
+        result.blockers.extend(f for f in hard_v if f.code not in seen_b)
+        result.pronto_blockers.extend(f for f in pronto_v if f.code not in seen_p)
+        result.alerts.extend(f for f in alerts_v if f.code not in seen_a)
     return result
 
 

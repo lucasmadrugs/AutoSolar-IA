@@ -669,6 +669,20 @@ def build_guided_flow_response(
                 entry_obj = None
         for item in module.evaluate_findings(project, code, hom_cfg, art_draft.client_site, extra_fields, entry_obj, dossier.checklist):
             add_pendencia(**item)
+        if getattr(module, "STRICT_STUDY_BLOCKING", False):
+            from app.services.engineering_engine import compute_engineering_result
+
+            eng_findings = compute_engineering_result(project, db=db)
+            for pf in eng_findings.pronto_blockers:
+                add_pendencia(
+                    codigo=f"ENG_{pf.code}",
+                    titulo=pf.title,
+                    o_que_falta=pf.detail,
+                    por_que_exigido=pf.uncertainty or "Requisito necessário para exportação 'pronto para protocolo'.",
+                    norma_ref=pf.norm_ref,
+                    severidade="pendencia",
+                    etapa_destino="equipamentos",
+                )
 
     # 7. Artefatos desatualizados (stale)
     for stale_key in stale_keys:
