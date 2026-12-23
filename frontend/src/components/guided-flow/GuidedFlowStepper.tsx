@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Circle,
   Clock,
   FileText,
@@ -42,16 +44,90 @@ export function GuidedFlowStepper({
   onSelectEtapa,
   disabled = false,
 }: GuidedFlowStepperProps) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [hasOverflow, setHasOverflow] = useState(false);
+  const [navSide, setNavSide] = useState<"right" | "left">("right");
 
-  const hubStep = etapas.find((e) => e.id === "visao_geral");
-  const numberedSteps = etapas.filter((e) => e.numero !== null);
-  const propostaStep = etapas.find((e) => e.id === "proposta");
-  const orderedAll = [
-    ...(hubStep ? [hubStep] : []),
-    ...numberedSteps,
-    ...(propostaStep ? [propostaStep] : []),
-  ];
+  const orderedAll = useMemo(() => {
+    const hubStep = etapas.find((e) => e.id === "visao_geral");
+    const numberedSteps = etapas.filter((e) => e.numero !== null);
+    const propostaStep = etapas.find((e) => e.id === "proposta");
+    return [
+      ...(hubStep ? [hubStep] : []),
+      ...numberedSteps,
+      ...(propostaStep ? [propostaStep] : []),
+    ];
+  }, [etapas]);
+
+  const syncScrollState = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    const overflow = maxScroll > 6;
+    const atStart = el.scrollLeft <= 6;
+    const atEnd = el.scrollLeft >= maxScroll - 6;
+
+    setHasOverflow(overflow);
+    if (overflow) {
+      if (atEnd && !atStart) {
+        setNavSide("left");
+      } else if (atStart) {
+        setNavSide("right");
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const rafId = window.requestAnimationFrame(syncScrollState);
+    el.addEventListener("scroll", syncScrollState, { passive: true });
+
+    const observer =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(syncScrollState) : null;
+    observer?.observe(el);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      el.removeEventListener("scroll", syncScrollState);
+      observer?.disconnect();
+    };
+  }, [syncScrollState, orderedAll.length]);
+
+  useEffect(() => {
+    const activeIndex = orderedAll.findIndex((item) => item.id === etapaAtual);
+    if (activeIndex < 0) return;
+    const activeBtn = buttonRefs.current[activeIndex];
+    if (!activeBtn) return;
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    activeBtn.scrollIntoView({
+      behavior: prefersReduced ? "auto" : "smooth",
+      inline: "nearest",
+      block: "nearest",
+    });
+
+    const rafId = window.requestAnimationFrame(syncScrollState);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [etapaAtual, orderedAll, syncScrollState]);
+
+  function handleFloatingScroll() {
+    const el = scrollRef.current;
+    if (!el) return;
+    const stepPx = Math.max(260, Math.round(el.clientWidth * 0.65));
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    el.scrollBy({
+      left: navSide === "right" ? stepPx : -stepPx,
+      behavior: prefersReduced ? "auto" : "smooth",
+    });
+  }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
     const unlockedIndices = orderedAll
@@ -84,12 +160,13 @@ export function GuidedFlowStepper({
   return (
     <nav
       aria-label="Fluxo guiado de homologação"
-      className="surface-sheet p-2"
+      className="surface-sheet relative overflow-hidden p-2"
     >
       <div
+        ref={scrollRef}
         role="tablist"
         aria-orientation="horizontal"
-        className="flex snap-x items-stretch gap-1.5 overflow-x-auto pb-1 sm:pb-0"
+        className="flex snap-x items-stretch gap-1.5 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
       >
         {orderedAll.map((etapa, index) => {
           const isActive = etapaAtual === etapa.id;
@@ -210,6 +287,45 @@ export function GuidedFlowStepper({
           );
         })}
       </div>
+
+      {hasOverflow && (
+        <>
+          <div
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute inset-y-1 z-10 w-16",
+              navSide === "right"
+                ? "right-1 bg-gradient-to-l from-[var(--surface)] via-[var(--surface)]/92 to-transparent"
+                : "left-1 bg-gradient-to-r from-[var(--surface)] via-[var(--surface)]/92 to-transparent",
+            )}
+          />
+          <button
+            id="btn-stepper-scroll-toggle"
+            type="button"
+            onClick={handleFloatingScroll}
+            aria-label={
+              navSide === "right"
+                ? "Ver próximas etapas do fluxo"
+                : "Voltar às etapas anteriores do fluxo"
+            }
+            title={
+              navSide === "right"
+                ? "Avançar visualização das etapas"
+                : "Voltar visualização das etapas"
+            }
+            className={cn(
+              "surface-glass app-focus absolute top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-[var(--line)] text-[var(--ink)] transition-colors duration-[var(--duration-quick)] hover:border-[var(--navy-950)] hover:bg-[var(--surface)]",
+              navSide === "right" ? "right-2.5" : "left-2.5",
+            )}
+          >
+            {navSide === "right" ? (
+              <ChevronRight className="h-4 w-4" aria-hidden={true} />
+            ) : (
+              <ChevronLeft className="h-4 w-4" aria-hidden={true} />
+            )}
+          </button>
+        </>
+      )}
     </nav>
   );
 }
