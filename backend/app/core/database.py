@@ -193,3 +193,26 @@ def init_db() -> None:
             conn.execute(text(policy.read_text(encoding="utf-8")))
             conn.execute(text((policy.parents[1] / "add_projeto_bom_detalhado.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parents[1] / "add_projeto_diagrama_overrides.sql").read_text(encoding="utf-8")))
+
+
+def verify_postgres_runtime(connection) -> None:
+    """Pré-voo sem DDL. O papel de serviço precisa poder assumir autosolar_tenant."""
+    from app.core.security_crypto import get_fernet
+
+    get_fernet()
+    connection.exec_driver_sql("SELECT platform_role FROM usuarios LIMIT 0")
+    connection.exec_driver_sql("SELECT id FROM user_sessions LIMIT 0")
+    connection.exec_driver_sql("SELECT bucket FROM auth_rate_limits LIMIT 0")
+    connection.exec_driver_sql("SET LOCAL ROLE autosolar_tenant")
+    connection.exec_driver_sql("SELECT id FROM tenant_usage_events LIMIT 0")
+    connection.exec_driver_sql("SELECT lock_key FROM operation_locks LIMIT 0")
+    ready = connection.scalar(text("""
+        SELECT count(*) = 2 FROM pg_policies
+        WHERE schemaname = 'public' AND permissive = 'RESTRICTIVE'
+          AND ((tablename = 'user_sessions' AND policyname = 'autosolar_scope'
+                AND qual LIKE '%app.current_user_id%')
+            OR (tablename = 'normas_concessionaria_documentos' AND policyname = 'autosolar_delete'
+                AND qual LIKE '%platform_admin%' AND qual NOT LIKE '%platform_editor%'))
+    """))
+    if not ready:
+        raise RuntimeError("Políticas RLS desatualizadas. Aplique 004–007 e rls_autosolar.sql antes do deploy.")

@@ -247,3 +247,15 @@ def test_postgres_racing_sync_and_admin_cli(engine, monkeypatch):
         with factory.begin() as db:
             db.execute(text("UPDATE usuarios SET platform_role=NULL WHERE integrador_id=:tid"), {"tid": tenant})
         parallel.dispose()
+
+
+def test_boot_without_ddl(engine):
+    # Simula papel sem privilégios de migração. Tudo é revertido ao sair.
+    role = "runtime_" + uuid4().hex
+    with engine.connect() as conn:
+        conn.exec_driver_sql(f"CREATE ROLE {role} NOLOGIN NOSUPERUSER NOCREATEROLE NOINHERIT")
+        conn.exec_driver_sql(f"GRANT autosolar_tenant TO {role}")
+        conn.exec_driver_sql(f"GRANT SELECT ON usuarios, user_sessions, auth_rate_limits TO {role}")
+        conn.exec_driver_sql(f"SET LOCAL ROLE {role}")
+        database.verify_postgres_runtime(conn)
+        assert conn.scalar(text("SELECT current_user")) == "autosolar_tenant"

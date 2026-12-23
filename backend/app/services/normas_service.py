@@ -35,7 +35,7 @@ from app.schemas.normas import (
 )
 from app.services.audit_service import record_audit_log
 from app.services.concessionarias_rules import CONCESSIONARIAS_CAD_RULES
-from app.services.normas_seed import VERIFIED_DATE_STR, ensure_normas_concessionarias_seeded
+from app.services.normas_seed import VERIFIED_DATE_STR
 from app.services.storage_service import (
     delete_private_file,
     read_norma_file_bytes,
@@ -128,7 +128,7 @@ def _active_utilities():
 def _ensure_seeded_if_empty(db: Session) -> None:
     count = db.execute(select(Concessionaria.id).limit(1)).scalar_one_or_none()
     if count is None:
-        ensure_normas_concessionarias_seeded(db)
+        raise HTTPException(503, "Biblioteca em preparação. Solicite a inicialização à plataforma.")
 
 
 def resolve_concessionaria(db: Session, ref: str) -> Concessionaria | None:

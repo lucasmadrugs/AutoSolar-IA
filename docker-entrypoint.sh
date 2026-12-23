@@ -32,13 +32,17 @@ unset OPENAI_API_KEY GEMINI_API_KEY RESEND_API_KEY AUTH_CAPTCHA_SECRET AWS_ACCES
 
 # Aguarda o backend ficar saudável antes de expor o frontend
 BACKEND_READY=0
-for i in $(seq 1 40); do
-  if curl -fsS http://127.0.0.1:8000/health >/dev/null 2>&1; then
+for ((i=0; i<${BACKEND_STARTUP_SECONDS:-150}; i++)); do
+  if ! kill -0 "$BACKEND_PID" 2>/dev/null; then
+    echo "[AutoSolar IA] Backend encerrou no boot. Confira o erro acima e as migrações SQL." >&2
+    exit 1
+  fi
+  if curl --max-time 2 -fsS http://127.0.0.1:8000/health >/dev/null 2>&1; then
     echo "[AutoSolar IA] Backend FastAPI pronto!"
     BACKEND_READY=1
     break
   fi
-  sleep 0.5
+  sleep 1
 done
 
 if [[ "$BACKEND_READY" -ne 1 ]]; then

@@ -10,7 +10,7 @@ from starlette.types import ASGIApp
 from app.api.v1 import crm, diagram_editor, normas_biblioteca, security_lgpd
 from app.api.v1.router import api_router
 from app.core.config import settings
-from app.core.database import SessionLocal, init_db
+from app.core.database import SessionLocal, engine, init_db, verify_postgres_runtime
 from app.core.security_headers import SecurityHeaders, receive_csp_report
 from app.services.equipment_library import ensure_default_equipment_library
 from app.services.normas_seed import ensure_normas_concessionarias_seeded
@@ -18,15 +18,16 @@ from app.services.normas_seed import ensure_normas_concessionarias_seeded
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    init_db()
     settings.private_storage_path.mkdir(parents=True, exist_ok=True)
     settings.equipment_assets_path.mkdir(parents=True, exist_ok=True)
-    db = SessionLocal()
-    try:
-        ensure_default_equipment_library(db)
-        ensure_normas_concessionarias_seeded(db)
-    finally:
-        db.close()
+    if engine.dialect.name == "postgresql":
+        with engine.connect() as connection:
+            verify_postgres_runtime(connection)
+    else:
+        init_db()
+        with SessionLocal() as db:
+            ensure_default_equipment_library(db)
+            ensure_normas_concessionarias_seeded(db)
     yield
 
 

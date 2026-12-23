@@ -151,11 +151,17 @@ class Settings(BaseSettings):
                 self.cookie_secure = True
             if not self.cookie_secure:
                 raise ValueError("APP_ENV=production exige COOKIE_SECURE=true.")
+            if not self.cors_origins_list:
+                raise ValueError("CORS_ORIGINS deve incluir a origem HTTPS da aplicação.")
             for origin in self.cors_origins_list:
                 if origin == "*" or "*" in origin:
                     raise ValueError("CORS_ORIGINS em produção não permite wildcard '*'; informe origens exatas.")
                 parsed = urlsplit(origin)
-                if parsed.scheme not in ("http", "https") or not parsed.netloc or parsed.path not in ("", "/"):
+                if (parsed.scheme != "https" or not parsed.hostname or parsed.username is not None
+                        or parsed.password is not None or parsed.path or parsed.query or parsed.fragment
+                        or any(c.isspace() for c in origin) or origin != f"https://{parsed.netloc}"):
+                    raise ValueError("CORS_ORIGINS exige uma origem HTTPS exata.")
+                if parsed.port == 0:
                     raise ValueError(f"Origem CORS inválida em produção: {origin}")
         if self.cookie_samesite == "none" and not self.cookie_secure:
             raise ValueError("COOKIE_SAMESITE=none exige COOKIE_SECURE=true.")

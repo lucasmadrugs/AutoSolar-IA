@@ -306,3 +306,10 @@ def test_session_absolute_deadline(env):
     with env.begin() as db:
         db.scalar(select(UserSession)).created_at = datetime.now(timezone.utc) - timedelta(days=31)
     assert client.post("/api/v1/auth/refresh").status_code == 401
+
+
+@pytest.mark.parametrize("origin", ["http://testserver", "https://testserver/path", "https://testserver?x", ""])
+def test_production_requires_exact_https_origin(origin):
+    with pytest.raises(ValueError, match="CORS_ORIGINS"):
+        Settings(_env_file=None, app_env="production", jwt_secret_key=settings.jwt_secret_key,
+                 cookie_secure=True, cors_origins=origin)
