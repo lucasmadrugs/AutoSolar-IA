@@ -21,23 +21,34 @@ trap cleanup INT TERM EXIT
 echo "[AutoSolar IA] Subindo Backend FastAPI em http://127.0.0.1:8000 ..."
 (
   cd /app/backend
-  exec uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --timeout-keep-alive 120 --limit-concurrency 8
+  exec uvicorn app.main:app --no-proxy-headers --host 127.0.0.1 --port 8000 --workers 1 --timeout-keep-alive 120 --limit-concurrency 8
 ) &
 BACKEND_PID=$!
 
 # O FastAPI já recebeu as credenciais. Não as repasse ao Next.js nem ao healthcheck.
 unset DATABASE_URL JWT_SECRET_KEY SUPABASE_JWT_SECRET LGPD_ENCRYPTION_KEY
 unset SUPABASE_SERVICE_ROLE_KEY S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY
-unset OPENAI_API_KEY GEMINI_API_KEY RESEND_API_KEY AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+unset OPENAI_API_KEY GEMINI_API_KEY RESEND_API_KEY AUTH_CAPTCHA_SECRET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
 
 # Aguarda o backend ficar saudável antes de expor o frontend
-for i in $(seq 1 40); do
-  if curl -fsS http://127.0.0.1:8000/health >/dev/null 2>&1; then
+BACKEND_READY=0
+for ((i=0; i<${BACKEND_STARTUP_SECONDS:-150}; i++)); do
+  if ! kill -0 "$BACKEND_PID" 2>/dev/null; then
+    echo "[AutoSolar IA] Backend encerrou no boot. Confira o erro acima e as migrações SQL." >&2
+    exit 1
+  fi
+  if curl --max-time 2 -fsS http://127.0.0.1:8000/health >/dev/null 2>&1; then
     echo "[AutoSolar IA] Backend FastAPI pronto!"
+    BACKEND_READY=1
     break
   fi
-  sleep 0.5
+  sleep 1
 done
+
+if [[ "$BACKEND_READY" -ne 1 ]]; then
+  echo "[AutoSolar IA] ERRO: Backend FastAPI não ficou saudável dentro do tempo limite." >&2
+  exit 1
+fi
 
 echo "[AutoSolar IA] Subindo Frontend Next.js em 0.0.0.0:${PORT} ..."
 cd /app/frontend

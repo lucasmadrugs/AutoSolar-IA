@@ -52,6 +52,11 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
     settings.private_storage_dir = str(tmp_path / "private_storage")
     settings.equipment_assets_dir = str(tmp_path / "equipamentos")
 
+    # O lifespan usa a fábrica da aplicação. Prepare também o banco isolado da dependência.
+    from app.services.equipment_library import ensure_default_equipment_library
+    with TestingSessionLocal() as setup:
+        ensure_default_equipment_library(setup)
+
     def override_get_db():
         db = TestingSessionLocal()
         try:

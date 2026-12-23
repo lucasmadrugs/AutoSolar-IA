@@ -348,6 +348,11 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
         if key not in synced_keys and not (doc.specs_json or {}):
             db.delete(doc)
 
+    # Confirme a posse sob lock até o commit, mesmo após atraso no heartbeat.
+    if owner := db.info.get("sync_owner"):
+        from app.services.quota_service import renew_global_sync_lock
+        if not renew_global_sync_lock(db, owner):
+            raise HTTPException(409, "Posse da sincronização expirada. Tente novamente.")
     db.commit()
 
     total_modules = sum(1 for x in catalog if x["category"] == "module")
@@ -366,7 +371,7 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
 
 
 def ensure_default_equipment_library(db: Session) -> None:
-    """Garante que a biblioteca global sincronizada com grandes fornecedores esteja populada e atualizada."""
+    """Somente inicialização/CLI. Garante que a biblioteca global sincronizada com grandes fornecedores esteja populada e atualizada."""
     existing_globals = (
         db.execute(select(EquipmentDocument).where(EquipmentDocument.integrador_id.is_(None)))
         .scalars()
@@ -392,26 +397,29 @@ def ensure_default_equipment_library(db: Session) -> None:
         sync_suppliers_equipment_library(db)
 
 
+MAX_EQUIPMENT_PDF_BYTES = 20 * 1024 * 1024  # 20 MB
+MAX_EQUIPMENT_PDF_PAGES = 150
+
+
 async def save_equipment_pdf(
     upload: UploadFile | None,
     prefix: str,
     *,
+    db: Session,
     integrador_id: str | None = None,
 ) -> tuple[str | None, str | None]:
     if upload is None or not upload.filename:
         return None, None
+    from app.core.file_security import read_upload_limited, validate_pdf_bytes
+
     original = Path(upload.filename).name
     if not original.lower().endswith(".pdf"):
         raise HTTPException(
             status_code=400,
             detail=f"O arquivo '{original}' deve estar no formato PDF (.pdf).",
         )
-    raw = await upload.read()
-    if not raw or not raw.startswith(b"%PDF-"):
-        raise HTTPException(
-            status_code=400,
-            detail=f"O arquivo '{original}' não é um documento PDF válido.",
-        )
+    raw = await read_upload_limited(upload, MAX_EQUIPMENT_PDF_BYTES)
+    validate_pdf_bytes(raw, max_pages=MAX_EQUIPMENT_PDF_PAGES)
     stored = f"{prefix}_{uuid.uuid4().hex[:10]}_{_slugify(Path(original).stem)}.pdf"
     if integrador_id:
         from urllib.parse import quote
@@ -422,7 +430,7 @@ async def save_equipment_pdf(
             tipo_documento=f"equipamento_{prefix}",
             stored_filename=stored,
         )
-        put_private_bytes(storage_key=storage_key, raw_bytes=raw, content_type="application/pdf")
+        put_private_bytes(db=db, storage_key=storage_key, raw_bytes=raw, content_type="application/pdf")
         return stored, f"/api/v1/storage/asset?key={quote(storage_key, safe='')}"
 
     target = settings.equipment_assets_path / stored
@@ -457,7 +465,6 @@ def get_accessible_equipment_doc(
     """Retorna um equipamento da biblioteca global ou do integrador autenticado."""
     if not doc_id:
         return None
-    ensure_default_equipment_library(db)
     stmt = select(EquipmentDocument).where(EquipmentDocument.id == doc_id)
     if integrador_id:
         stmt = stmt.where(
@@ -480,7 +487,6 @@ def match_project_equipment_docs(
     inverter_doc_id: str | None = None,
 ) -> tuple[EquipmentDocument | None, EquipmentDocument | None]:
     """Vincula automaticamente Datasheet e INMETRO priorizando a seleção do Dimensionamento Completo."""
-    ensure_default_equipment_library(db)
 
     stmt = (
         select(EquipmentDocument)
@@ -608,8 +614,11 @@ def build_datasheets_and_inmetro_bundle_pdf(
     for page in PdfReader(io.BytesIO(cover_bytes)).pages:
         writer.add_page(page)
 
+    max_pages_per_doc = 60
+    max_total_pages = 200
+    total_pages = len(writer.pages)
     for doc in (module_doc, inverter_doc):
-        if doc is None:
+        if doc is None or total_pages >= max_total_pages:
             continue
         for asset_url in (doc.datasheet_url, doc.inmetro_url):
             if (
@@ -617,12 +626,17 @@ def build_datasheets_and_inmetro_bundle_pdf(
                 and not (asset_url or "").startswith("/equipment-assets/inmetro_consulta_")
             ):
                 continue
+            if total_pages >= max_total_pages:
+                break
             raw_pdf = _read_equipment_asset_bytes(asset_url)
             if raw_pdf:
                 try:
                     reader = PdfReader(io.BytesIO(raw_pdf))
-                    for pg in reader.pages:
+                    for pg in reader.pages[:max_pages_per_doc]:
+                        if total_pages >= max_total_pages:
+                            break
                         writer.add_page(pg)
+                        total_pages += 1
                 except Exception:
                     continue
 

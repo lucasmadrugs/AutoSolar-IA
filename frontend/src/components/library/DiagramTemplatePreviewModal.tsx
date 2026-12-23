@@ -284,10 +284,17 @@ export function DiagramTemplatePreviewModal({
               <div className="overflow-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
                 <div
                   id="library-diagram-svg-canvas"
-                  className="mx-auto transition-[width] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)] motion-reduce:transition-none [&_svg]:h-auto [&_svg]:w-full"
+                  className="mx-auto transition-[width] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)] motion-reduce:transition-none [&_img]:h-auto [&_img]:w-full"
                   style={{ width: `${zoom}%`, minWidth: "640px" }}
-                  dangerouslySetInnerHTML={{ __html: preview.svg_preview }}
-                />
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.svg_preview)}`}
+                    alt={`Prévia do modelo ${preview.diagram_model_title}`}
+                    className="block h-auto w-full select-none"
+                    draggable={false}
+                  />
+                </div>
               </div>
 
               {/* Faixa compacta de layers CAD e notas normativas */}

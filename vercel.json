@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "integracao/pr29-seguranca-main": false
+    }
+  }
+}

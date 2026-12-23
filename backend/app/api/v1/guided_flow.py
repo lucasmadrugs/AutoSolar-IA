@@ -22,6 +22,7 @@ from app.schemas.guided_flow import (
     GuidedFlowResponse,
     GuidedFlowStateUpdate,
 )
+from app.services.quota_service import metered_operation
 from app.services.audit_service import record_audit_log
 from app.services.guided_flow_service import (
     UPLOAD_LABELS,
@@ -136,6 +137,7 @@ async def upload_guided_flow_document(
     project = get_owned_project_or_403(db, project_id, ctx)
     saved = await save_uploaded_file(
         file,
+        db=db,
         category=doc_kind,
         integrador_id=ctx.integrador_id,
         projeto_id=project.id,
@@ -191,7 +193,8 @@ def download_module_conference_pdf(
     dossier = evaluate_homologation_dossier(db, project, profile)
     require_export(dossier)
     flow = build_guided_flow_response(db, project, profile)
-    pdf_bytes, filename = generate_module_conference_pdf(project, profile, flow, doc_id)
+    with metered_operation(db, ctx, "pdf"):
+        pdf_bytes, filename = generate_module_conference_pdf(project, profile, flow, doc_id)
 
     record_audit_log(
         db,

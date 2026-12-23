@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from weasyprint import HTML
 from weasyprint.text.fonts import FontConfiguration
 
+from app.core.pdf_security import safe_weasyprint_url_fetcher
 from app.api.v1.profile import _is_profile_complete
 from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
@@ -981,7 +982,7 @@ def generate_warning_plaque_pdf(
   <img src="data:image/svg+xml;base64,{plaque_b64}" alt="Placa de advertência" />
   <div class="spec">{_esc(instructions)}</div>
 </body></html>"""
-    pdf_bytes = HTML(string=html_doc).write_pdf(font_config=font_config)
+    pdf_bytes = HTML(string=html_doc, url_fetcher=safe_weasyprint_url_fetcher).write_pdf(font_config=font_config)
     assert pdf_bytes is not None
     return pdf_bytes
 
@@ -1013,10 +1014,10 @@ def generate_technical_memorial_pdf(
     mod = module_for(project.utility_company)
     forces_icp = bool(mod and getattr(mod, "FORCES_ICP_ART", False))
     show_study = bool(mod and getattr(mod, "SHOW_STUDY_BANNER", False))
-    logo_uri = _load_upload_as_data_uri(profile.logo_url if profile else None)
-    sig_uri = None if forces_icp else _load_upload_as_data_uri(profile.signature_url if profile else None)
-    entrance_uri = _load_upload_as_data_uri(dossier.entrance_photo_url)
-    breaker_uri = _load_upload_as_data_uri(dossier.breaker_photo_url)
+    logo_uri = (_load_upload_as_data_uri(profile.logo_url, profile.integrador_id) if profile else None)
+    sig_uri = None if forces_icp else (_load_upload_as_data_uri(profile.signature_url, profile.integrador_id) if profile else None)
+    entrance_uri = _load_upload_as_data_uri(dossier.entrance_photo_url, project.integrador_id)
+    breaker_uri = _load_upload_as_data_uri(dossier.breaker_photo_url, project.integrador_id)
 
     map_img = _build_static_location_map_svg(project, dossier)
     gen_chart = _build_generation_bar_svg(project, proposal.monthly_comparison, calc.avg_monthly_generation_kwh)
@@ -1317,7 +1318,7 @@ def generate_technical_memorial_pdf(
 
 {appendix(project, technical=True)}
 </body></html>"""
-    pdf_bytes = HTML(string=html_doc).write_pdf(font_config=font_config)
+    pdf_bytes = HTML(string=html_doc, url_fetcher=safe_weasyprint_url_fetcher).write_pdf(font_config=font_config)
     assert pdf_bytes is not None
     return pdf_bytes
 
@@ -1341,7 +1342,7 @@ def generate_access_form_pdf(
     mod = module_for(project.utility_company)
     forces_icp = bool(mod and getattr(mod, "FORCES_ICP_ART", False))
     show_study = bool(mod and getattr(mod, "SHOW_STUDY_BANNER", False))
-    sig_uri = None if forces_icp else _load_upload_as_data_uri(profile.signature_url if profile else None)
+    sig_uri = None if forces_icp else (_load_upload_as_data_uri(profile.signature_url, profile.integrador_id) if profile else None)
 
     rateio_section = ""
     if dossier.remote_self_consumption and dossier.credit_allocations:
@@ -1484,7 +1485,7 @@ def generate_access_form_pdf(
     </div>
   </div>
 </body></html>"""
-    pdf_bytes = HTML(string=html_doc).write_pdf(font_config=font_config)
+    pdf_bytes = HTML(string=html_doc, url_fetcher=safe_weasyprint_url_fetcher).write_pdf(font_config=font_config)
     assert pdf_bytes is not None
     return pdf_bytes
 
@@ -1558,7 +1559,7 @@ def generate_power_of_attorney_pdf(
     </div>
   </div>
 </body></html>"""
-    pdf_bytes = HTML(string=html_doc).write_pdf(font_config=font_config)
+    pdf_bytes = HTML(string=html_doc, url_fetcher=safe_weasyprint_url_fetcher).write_pdf(font_config=font_config)
     assert pdf_bytes is not None
     return pdf_bytes
 
@@ -1590,7 +1591,7 @@ def generate_unifilar_pdf(
         f'<body><img src="data:image/svg+xml;base64,{svg_b64}" alt="Diagrama Unifilar"/></body></html>'
     )
     del svg_b64
-    pdf_bytes = HTML(string=html_doc).write_pdf(font_config=font_config)
+    pdf_bytes = HTML(string=html_doc, url_fetcher=safe_weasyprint_url_fetcher).write_pdf(font_config=font_config)
     del html_doc
     assert pdf_bytes is not None
     return dxf_bytes, pdf_bytes
@@ -1763,7 +1764,7 @@ def generate_unified_dossier_pdf(
     company_name = profile.company_name if profile and profile.company_name else "AutoSolar IA Engenharia"
     engineer_name = profile.engineer_name if profile and profile.engineer_name else "Responsável Técnico"
     reg_num = profile.registration_number if profile and profile.registration_number else "CREA / CFT"
-    logo_uri = _load_upload_as_data_uri(profile.logo_url if profile else None)
+    logo_uri = (_load_upload_as_data_uri(profile.logo_url, profile.integrador_id) if profile else None)
     now_br = datetime.now(timezone.utc).strftime("%d/%m/%Y")
 
     ordered_specs: list[tuple[str, str, str]] = [
@@ -1939,7 +1940,7 @@ def generate_unified_dossier_pdf(
   </div>
 </body></html>"""
 
-    cover_pdf_bytes = HTML(string=cover_html).write_pdf(font_config=fc)
+    cover_pdf_bytes = HTML(string=cover_html, url_fetcher=safe_weasyprint_url_fetcher).write_pdf(font_config=fc)
     assert cover_pdf_bytes is not None
 
     writer = PdfWriter()

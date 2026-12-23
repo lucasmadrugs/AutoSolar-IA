@@ -5,6 +5,8 @@ backend/.venv
 backend/__pycache__
 backend/**/__pycache__
 backend/.pytest_cache
+backend/tests
+backend/requirements-dev.txt
 backend/*.db
 backend/*.sqlite3
 backend/uploads
@@ -15,9 +17,8 @@ frontend/out
 frontend/tsconfig.tsbuildinfo
 *.log
 .DS_Store
+docs/
 storage/normas_brutas/
-docs/auditoria_unifilar/candidatas/
-docs/auditoria_unifilar/previews/
 
 # Credenciais locais e de produção
 **/.env

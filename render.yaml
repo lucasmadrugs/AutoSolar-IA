@@ -6,12 +6,20 @@ services:
     plan: free
     healthCheckPath: /health
     envVars:
+      - key: APP_ENV
+        value: production
       - key: BACKEND_INTERNAL_URL
         value: http://127.0.0.1:8000
       - key: NEXT_TELEMETRY_DISABLED
         value: "1"
       - key: COOKIE_SECURE
         value: "true"
+      - key: COOKIE_SAMESITE
+        value: lax
+      - key: CORS_ORIGINS
+        sync: false
+      - key: TRUSTED_PROXIES
+        sync: false
       - key: STORAGE_BACKEND
         value: supabase
       - key: SUPABASE_URL
@@ -22,7 +30,9 @@ services:
         value: autosolar-private
       - key: SIGNED_URL_TTL_SECONDS
         value: "600"
+      - key: DATABASE_URL
+        sync: false
       - key: JWT_SECRET_KEY
-        generateValue: true
+        sync: false
       - key: LGPD_ENCRYPTION_KEY
-        generateValue: true
+        sync: false

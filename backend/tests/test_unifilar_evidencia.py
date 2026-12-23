@@ -105,16 +105,30 @@ def test_universal_e_contadores():
         assert not ezdxf.read(io.StringIO(data.decode())).audit().errors
 
 
-def test_metadados_no_download_da_biblioteca():
+@pytest.fixture
+def library_db(tmp_path):
+    from sqlalchemy import create_engine, select
+    from sqlalchemy.orm import Session
+    from app.core.database import Base
+    from app.models.integrador import TenantUsageEvent
+
+    engine = create_engine(f"sqlite:///{tmp_path}/library.db")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        yield db
+        usage = db.scalars(select(TenantUsageEvent)).one()
+        assert (usage.operation, usage.status) == ("cad", "ok")
+    engine.dispose()
+
+
+def test_metadados_no_download_da_biblioteca(library_db):
     from unittest.mock import Mock
 
     from app.api.v1.concessionarias import download_diagram_library_template_dxf
 
-    db = Mock()
-    db.execute.return_value.scalar_one_or_none.return_value = None
     response = download_diagram_library_template_dxf(
         utility="Cemig-D", mode="complete", sheet_format="A2", include_string_box=True,
-        db=db, ctx=Mock(integrador_id="auditoria-local"),
+        db=library_db, ctx=Mock(integrador_id="auditoria-local", plano="free_dev", usuario_id=None),
     )
     assert response.headers["X-Cad-Evidence"] == "pendente_documento"
     assert response.headers["X-Cad-Utility-Slug"] == "cemig-d"
@@ -149,16 +163,14 @@ def test_selo_e_evidencia_dependem_dos_dados_e_da_fonte(monkeypatch, tmp_path):
                                  "Enel SP", "Enel RJ", "Enel CE", "Light", "EDP SP", "EDP ES",
                                  "Equatorial GO", "Equatorial PA", "Equatorial MA", "Equatorial PI",
                                  "Equatorial AL", "CEEE Equatorial", "Equatorial AP"])
-def test_biblioteca_entrega_prancha_do_lote(key):
+def test_biblioteca_entrega_prancha_do_lote(key, library_db):
     from unittest.mock import Mock
 
     from app.api.v1.concessionarias import download_diagram_library_template_dxf
 
-    db = Mock()
-    db.execute.return_value.scalar_one_or_none.return_value = None
     result = download_diagram_library_template_dxf(
         utility=key, mode="complete", sheet_format="A3", include_string_box=True,
-        db=db, ctx=Mock(integrador_id="auditoria-local"),
+        db=library_db, ctx=Mock(integrador_id="auditoria-local", plano="free_dev", usuario_id=None),
     )
     assert result.headers["X-Cad-Evidence"] == "conforme_texto_norma"
     assert result.headers["X-Cad-Utility-Slug"] == key.lower().replace(" ", "-").replace("í", "i")

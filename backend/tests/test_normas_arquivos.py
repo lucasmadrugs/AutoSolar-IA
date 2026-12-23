@@ -1,5 +1,7 @@
 """A Biblioteca deve verificar o acesso e devolver somente anexos válidos."""
+import io
 from unittest.mock import Mock
+from pypdf import PdfWriter
 
 import httpx
 import pytest
@@ -16,7 +18,11 @@ from app.services import storage_service as storage
 
 ROUTE = "/api/biblioteca/normas/arquivos/lei"
 KEY = "global/normas/nacional/Lei 14.300.pdf"
-PDF = b"%PDF-1.7\n%%EOF"
+writer = PdfWriter()
+writer.add_blank_page(width=100, height=100)
+out = io.BytesIO()
+writer.write(out)
+PDF = out.getvalue()
 
 
 @pytest.fixture

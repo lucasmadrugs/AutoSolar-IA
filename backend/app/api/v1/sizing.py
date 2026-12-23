@@ -40,19 +40,51 @@ def solar_history(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ):
     """Histórico mensal para um CEP ou para a instalação do projeto autenticado."""
+    import time
+    from app.core.resource_guards import guarded_operation
+    from app.services.quota_service import enforce_operation_quota, record_usage_event
+
     if bool(payload.cep) == bool(payload.project_id):
         raise HTTPException(422, "Informe um CEP ou um projeto.")
+    attempt_id = enforce_operation_quota(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        plano=ctx.plano,
+        operation="external_nasa",
+    )
+    started = time.monotonic()
     if payload.cep:
         base = irradiation.reference(payload.cep, "UNIVERSAL_ABNT")
         if base["origin"] != "cep":
             raise HTTPException(404, "CEP ausente da base local.")
-        return irradiation.history(base, {}, base)
+        with guarded_operation("external_nasa", tenant=ctx.integrador_id):
+            res = irradiation.history(base, {}, base)
+        record_usage_event(
+            db,
+            attempt_id=attempt_id,
+            integrador_id=ctx.integrador_id,
+            usuario_id=ctx.usuario_id,
+            operation="external_nasa",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+        return res
     project = get_owned_project_or_403(db, payload.project_id, ctx)
     if project.anonimizado_lgpd:
         raise HTTPException(422, "Projeto anonimizado.")
     values = (project.sizing_details or {}).get("bom", {}).get("values", {})
-    return irradiation.history(
-        irradiation.project_reference(project),
-        values,
-        irradiation.project_profile(project),
+    with guarded_operation("external_nasa", tenant=ctx.integrador_id):
+        res = irradiation.history(
+            irradiation.project_reference(project),
+            values,
+            irradiation.project_profile(project),
+        )
+    record_usage_event(
+        db,
+        attempt_id=attempt_id,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        operation="external_nasa",
+        duration_ms=int((time.monotonic() - started) * 1000),
     )
+    return res

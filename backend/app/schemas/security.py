@@ -16,12 +16,14 @@ class RegisterIntegradorRequest(BaseModel):
     cnpj: str = Field(default="", max_length=24)
     nome_usuario: str = Field(..., min_length=2, max_length=200)
     email: str = Field(..., min_length=5, max_length=200)
-    password: str = Field(..., min_length=6, max_length=128)
+    password: str = Field(..., min_length=8, max_length=128)
+    captcha_token: str | None = Field(default=None, max_length=4096)
 
 
 class LoginRequest(BaseModel):
     email: str = Field(..., min_length=5, max_length=200)
     password: str = Field(..., min_length=1, max_length=128)
+    captcha_token: str | None = Field(default=None, max_length=4096)
 
 
 class AuthUserInfo(BaseModel):
@@ -29,6 +31,8 @@ class AuthUserInfo(BaseModel):
     nome: str
     email: str
     role: str
+    platform_role: str | None = None
+    platform_permissions: list[str] = Field(default_factory=list)
     integrador_id: str
     nome_empresa: str
     cnpj: str
@@ -36,11 +40,35 @@ class AuthUserInfo(BaseModel):
     profile_complete: bool = False
 
 
+class PlatformRoleUpdateRequest(BaseModel):
+    platform_role: str | None = Field(default=None, max_length=32)
+
+
+class PlatformRoleUpdateResponse(BaseModel):
+    usuario_id: str
+    integrador_id: str
+    old_platform_role: str | None
+    new_platform_role: str | None
+    platform_permissions: list[str] = Field(default_factory=list)
+
+
 class AuthSessionResponse(BaseModel):
     authenticated: bool = True
-    access_token: str | None = None
-    token_type: str = "bearer"
     user: AuthUserInfo
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
+class ActiveSessionResponse(BaseModel):
+    session_id: str
+    created_at: datetime
+    last_used_at: datetime
+    expires_at: datetime
+    user_agent: str
+    is_current: bool = False
 
 
 class ClienteResponse(BaseModel):

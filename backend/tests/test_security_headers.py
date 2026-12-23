@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 @pytest.mark.parametrize("production", [False, True])
 def test_security_headers_and_schema(monkeypatch, production):
     monkeypatch.setenv("APP_ENV", "production" if production else "development")
+    monkeypatch.setenv("CORS_ORIGINS", "https://testserver")
     monkeypatch.setattr("app.core.config.settings", Settings())
     # Inicializar as rotas sem recarregar o app compartilhado pela suíte.
     app = runpy.run_path(str(Path(__file__).parents[1] / "app/main.py"))["app"]

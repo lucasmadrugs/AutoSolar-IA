@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
 from app.core.database import apply_postgres_rls_context, get_db
+from app.core.permissions import permissions_for_platform_role
 from app.models.attachment import ProjectAttachment
 from app.models.cliente import Cliente
 from app.core.security_crypto import email_lookup
@@ -39,15 +40,15 @@ class CurrentIntegradorContext:
     usuario_email: str
     role: str
     client_ip: str
+    platform_role: str | None = None
+    platform_permissions: frozenset[str] = frozenset()
+    session_id: str | None = None
+
+    def has_platform_permission(self, permission: str) -> bool:
+        return permission in self.platform_permissions
 
 
-def extract_client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()[:64]
-    if request.client and request.client.host:
-        return str(request.client.host)[:64]
-    return "127.0.0.1"
+from app.core.client_ip import extract_client_ip  # noqa: F401
 
 
 def hash_password(password: str) -> str:
@@ -55,6 +56,9 @@ def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
     dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), PBKDF2_ITERATIONS)
     return f"pbkdf2_sha256${PBKDF2_ITERATIONS}${salt}${dk.hex()}"
+
+
+_DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(32))
 
 
 def verify_password(password: str, stored_hash: str) -> bool:
@@ -69,6 +73,14 @@ def verify_password(password: str, stored_hash: str) -> bool:
         return False
 
 
+def verify_password_constant_time(password: str, stored_hash: str | None) -> bool:
+    """Executa sempre PBKDF2 com o mesmo custo mesmo quando o e-mail não existe."""
+    if not stored_hash:
+        verify_password(password, _DUMMY_PASSWORD_HASH)
+        return False
+    return verify_password(password, stored_hash)
+
+
 def create_jwt_token(
     *,
     usuario_id: str,
@@ -77,6 +89,9 @@ def create_jwt_token(
     password_changed_at: int,
     token_type: str,
     expires_delta: timedelta,
+    session_id: str,
+    family_id: str,
+    jti: str | None = None,
 ) -> str:
     now = datetime.now(timezone.utc)
     payload: dict[str, Any] = {
@@ -85,6 +100,11 @@ def create_jwt_token(
         "role": role,
         "pwd": password_changed_at,
         "type": token_type,
+        "sid": session_id,
+        "fid": family_id,
+        "jti": jti or secrets.token_urlsafe(24),
+        "iss": settings.jwt_issuer,
+        "aud": settings.jwt_audience,
         "iat": int(now.timestamp()),
         "exp": int((now + expires_delta).timestamp()),
     }
@@ -95,8 +115,11 @@ def issue_auth_cookies(
     response: Response,
     *,
     usuario: Usuario,
+    session_id: str,
+    family_id: str,
+    refresh_jti: str,
 ) -> tuple[str, str]:
-    """Emite Access Token e Refresh Token JWT em cookies HttpOnly seguros."""
+    """Emite Access Token e Refresh Token JWT exclusivamente em cookies HttpOnly seguros."""
     access_delta = timedelta(minutes=settings.jwt_access_token_minutes)
     refresh_delta = timedelta(days=settings.jwt_refresh_token_days)
 
@@ -107,6 +130,8 @@ def issue_auth_cookies(
         password_changed_at=usuario.password_changed_at,
         token_type="access",
         expires_delta=access_delta,
+        session_id=session_id,
+        family_id=family_id,
     )
     refresh_token = create_jwt_token(
         usuario_id=usuario.id,
@@ -115,12 +140,15 @@ def issue_auth_cookies(
         password_changed_at=usuario.password_changed_at,
         token_type="refresh",
         expires_delta=refresh_delta,
+        session_id=session_id,
+        family_id=family_id,
+        jti=refresh_jti,
     )
 
     cookie_kwargs: dict[str, Any] = {
         "httponly": True,
         "secure": settings.cookie_secure,
-        "samesite": "lax",
+        "samesite": settings.cookie_samesite,
         "path": "/",
     }
     response.set_cookie(
@@ -139,17 +167,30 @@ def issue_auth_cookies(
 
 
 def clear_auth_cookies(response: Response) -> None:
-    response.delete_cookie(ACCESS_COOKIE_NAME, path="/")
-    response.delete_cookie(REFRESH_COOKIE_NAME, path="/")
+    cookie_kwargs: dict[str, Any] = {
+        "httponly": True,
+        "secure": settings.cookie_secure,
+        "samesite": settings.cookie_samesite,
+        "path": "/",
+    }
+    response.delete_cookie(ACCESS_COOKIE_NAME, **cookie_kwargs)
+    response.delete_cookie(REFRESH_COOKIE_NAME, **cookie_kwargs)
 
 
 def decode_token_payload(token: str, expected_type: str = "access") -> dict[str, Any]:
     """
-    Decodifica JWT emitido pelo AutoSolar IA ou opcionalmente pelo Supabase Auth
-    (quando SUPABASE_JWT_SECRET estiver configurado).
+    Decodifica JWT emitido exclusivamente pelo AutoSolar IA validando assinatura HS256,
+    emissor (`iss`), audiência (`aud`), expiração (`exp`) e claims de sessão (`sid`, `jti`).
     """
     try:
-        payload = jwt.decode(token, settings.jwt_secret_key, algorithms=["HS256"])
+        payload = jwt.decode(
+            token,
+            settings.jwt_secret_key,
+            algorithms=["HS256"],
+            audience=settings.jwt_audience,
+            issuer=settings.jwt_issuer,
+            options={"require": ["sub", "exp", "iat", "iss", "aud", "type", "sid", "jti"]},
+        )
         if payload.get("type") != expected_type:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -161,41 +202,20 @@ def decode_token_payload(token: str, expected_type: str = "access") -> dict[str,
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Sessão expirada. Faça login novamente ou atualize o token.",
         ) from exc
-    except jwt.PyJWTError:
-        # Fallback opcional: aceita token JWT emitido pelo Supabase Auth quando configurado
-        if expected_type == "access" and settings.supabase_jwt_secret:
-            try:
-                sb_payload = jwt.decode(
-                    token,
-                    settings.supabase_jwt_secret,
-                    algorithms=["HS256"],
-                    options={"verify_aud": False},
-                )
-                return {
-                    "sub": sb_payload.get("sub"),
-                    "email": sb_payload.get("email", ""),
-                    "integrador_id": (sb_payload.get("app_metadata") or {}).get("integrador_id")
-                    or (sb_payload.get("user_metadata") or {}).get("integrador_id"),
-                    "type": "access",
-                    "provider": "supabase",
-                    "iat": sb_payload.get("iat", 0),
-                }
-            except jwt.PyJWTError:
-                pass
-
+    except jwt.PyJWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token de autenticação inválido.",
-        )
+        ) from exc
 
 
 def _extract_raw_access_token(request: Request) -> str | None:
-    auth_header = request.headers.get("authorization") or ""
-    if auth_header.lower().startswith("bearer "):
-        return auth_header[7:].strip()
     cookie_token = request.cookies.get(ACCESS_COOKIE_NAME)
     if cookie_token:
         return cookie_token.strip()
+    auth_header = request.headers.get("authorization") or ""
+    if auth_header.lower().startswith("bearer "):
+        return auth_header[7:].strip()
     return None
 
 
@@ -205,9 +225,11 @@ def get_current_integrador(
 ) -> CurrentIntegradorContext:
     """
     Dependency obrigatória de isolamento Multi-Tenant no FastAPI.
-    Valida o token JWT (cookie HttpOnly ou Bearer), carrega o integrador_id do usuário
-    e aplica o contexto RLS no PostgreSQL.
+    Valida o token JWT (cookie HttpOnly), verifica sessão ativa no banco,
+    carrega o integrador_id do usuário e aplica o contexto RLS no PostgreSQL.
     """
+    from app.models.integrador import UserSession
+
     raw_token = _extract_raw_access_token(request)
     if not raw_token:
         raise HTTPException(
@@ -217,31 +239,33 @@ def get_current_integrador(
 
     payload = decode_token_payload(raw_token, expected_type="access")
     sub = str(payload.get("sub") or "")
-    provider = payload.get("provider")
+    sid = str(payload.get("sid") or "")
 
-    if provider == "supabase":
-        usuario = db.execute(
-            select(Usuario).where(Usuario.supabase_user_id == sub)
-        ).scalar_one_or_none()
-        if usuario is None and payload.get("email"):
-            usuario = db.execute(
-                select(Usuario).where(Usuario.email_hash == email_lookup(str(payload["email"]).lower()))
-            ).scalar_one_or_none()
-    else:
-        usuario = db.execute(select(Usuario).where(Usuario.id == sub)).scalar_one_or_none()
-
+    usuario = db.execute(select(Usuario).where(Usuario.id == sub)).scalar_one_or_none()
     if usuario is None or not usuario.ativo:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuário não encontrado ou desativado.",
         )
 
-    if provider == "supabase":
-        stale = usuario.password_changed_at and int(payload.get("iat") or 0) <= usuario.password_changed_at
-    else:
-        stale = payload.get("pwd", 0) != usuario.password_changed_at
-    if stale:
+    if payload.get("pwd", 0) != usuario.password_changed_at:
         raise HTTPException(status_code=401, detail="Sessão encerrada. Entre novamente.")
+
+    session_row = db.execute(
+        select(UserSession).where(
+            UserSession.id == sid,
+            UserSession.usuario_id == usuario.id,
+        )
+    ).scalar_one_or_none()
+    now = datetime.now(timezone.utc)
+    expires_at = session_row.expires_at if session_row is not None else None
+    if expires_at is not None and expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if session_row is None or session_row.revoked_at is not None or (expires_at is not None and expires_at <= now):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sessão encerrada ou revogada. Entre novamente.",
+        )
 
     integrador = db.execute(
         select(Integrador).where(Integrador.id == usuario.integrador_id)
@@ -253,7 +277,13 @@ def get_current_integrador(
         )
 
     # Garante isolamento também na camada PostgreSQL RLS
-    apply_postgres_rls_context(db, integrador.id, user_role=usuario.role)
+    apply_postgres_rls_context(
+        db,
+        integrador.id,
+        user_id=usuario.id,
+        user_role=usuario.role,
+        platform_role=usuario.platform_role,
+    )
 
     return CurrentIntegradorContext(
         integrador_id=integrador.id,
@@ -265,7 +295,26 @@ def get_current_integrador(
         usuario_email=usuario.email,
         role=usuario.role,
         client_ip=extract_client_ip(request),
+        platform_role=usuario.platform_role,
+        platform_permissions=permissions_for_platform_role(usuario.platform_role),
+        session_id=session_row.id,
     )
+
+
+def require_platform_permission(permission: str):
+    """Dependency FastAPI que exige permissão específica de plataforma (nunca papel do tenant)."""
+
+    def _dependency(
+        ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    ) -> CurrentIntegradorContext:
+        if not ctx.has_platform_permission(permission):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permissão de plataforma insuficiente para executar esta ação global.",
+            )
+        return ctx
+
+    return _dependency
 
 
 def get_owned_project_or_403(

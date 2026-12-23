@@ -56,12 +56,14 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
-def _set_tenant(connection, tenant: str, role: str) -> None:
+def _set_tenant(connection, tenant: str, role: str, platform_role: str = "", user_id: str = "") -> None:
     connection.exec_driver_sql("SET LOCAL ROLE autosolar_tenant")
     connection.execute(text(
         "SELECT set_config('app.current_integrador_id', :tenant, true), "
-        "set_config('app.current_user_role', :role, true)"
-    ), {"tenant": tenant, "role": role})
+        "set_config('app.current_user_role', :role, true), "
+        "set_config('app.current_user_id', :user_id, true), "
+        "set_config('app.current_platform_role', :platform_role, true)"
+    ), {"tenant": tenant, "role": role, "user_id": user_id, "platform_role": platform_role or ""})
 
 
 def _restore_tenant(db, transaction, connection) -> None:
@@ -69,18 +71,25 @@ def _restore_tenant(db, transaction, connection) -> None:
         _set_tenant(connection, *db.info["autosolar_scope"])
 
 
-def apply_postgres_rls_context(db: Session, integrador_id: str, user_role: str = "") -> None:
+def apply_postgres_rls_context(
+    db: Session,
+    integrador_id: str,
+    user_role: str = "",
+    platform_role: str | None = None,
+    user_id: str = "",
+) -> None:
     """Reaplica o contexto após commit/rollback sem deixar estado no pool."""
     if db.get_bind().dialect.name != "postgresql":
         return
     if not integrador_id:
         raise ValueError("Integrador obrigatório")
+    scope = (integrador_id, user_role, platform_role or "", user_id)
     if "autosolar_scope" not in db.info:
-        db.info["autosolar_scope"] = (integrador_id, user_role)
+        db.info["autosolar_scope"] = scope
         event.listen(db, "after_begin", _restore_tenant)
         if db.in_transaction():
-            _set_tenant(db.connection(), integrador_id, user_role)
-    elif db.info["autosolar_scope"] != (integrador_id, user_role):
+            _set_tenant(db.connection(), *scope)
+    elif db.info["autosolar_scope"] != scope:
         raise ValueError("Contexto de integradora não pode mudar na mesma sessão")
 
 
@@ -121,6 +130,7 @@ def init_db() -> None:
                 ("reset_digest", "VARCHAR(64)"),
                 ("reset_expiry", "INTEGER"),
                 ("password_changed_at", "INTEGER NOT NULL DEFAULT 0"),
+                ("platform_role", "VARCHAR(32)"),
             ):
                 if name not in columns:
                     conn.execute(text(f"ALTER TABLE usuarios ADD COLUMN {name} {definition}"))
@@ -183,3 +193,35 @@ def init_db() -> None:
             conn.execute(text(policy.read_text(encoding="utf-8")))
             conn.execute(text((policy.parents[1] / "add_projeto_bom_detalhado.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parents[1] / "add_projeto_diagrama_overrides.sql").read_text(encoding="utf-8")))
+
+
+def verify_postgres_runtime(connection) -> None:
+    """Pré-voo sem DDL. O papel de serviço precisa poder assumir autosolar_tenant."""
+    from app.core.security_crypto import get_fernet
+
+    get_fernet()
+    connection.exec_driver_sql("SELECT platform_role FROM usuarios LIMIT 0")
+    connection.exec_driver_sql("SELECT id FROM user_sessions LIMIT 0")
+    connection.exec_driver_sql("SELECT bucket FROM auth_rate_limits LIMIT 0")
+    connection.exec_driver_sql("SET LOCAL ROLE autosolar_tenant")
+    connection.exec_driver_sql("SELECT id FROM tenant_usage_events LIMIT 0")
+    connection.exec_driver_sql("SELECT lock_key FROM operation_locks LIMIT 0")
+    ready = connection.scalar(text("""
+        SELECT bool_and(relrowsecurity) AND count(*)=8 FROM pg_class
+        WHERE relnamespace='public'::regnamespace
+          AND relname IN ('user_sessions', 'used_refresh_tokens', 'auth_rate_limits', 'auth_security_events',
+                          'operation_locks', 'tenant_usage_events', 'equipment_documents',
+                          'normas_concessionaria_documentos')
+    """))
+    if not ready:
+        raise RuntimeError("Esquema incompleto ou RLS desativada. Revise as migrações antes do deploy.")
+    ready = connection.scalar(text("""
+        SELECT count(*) = 2 FROM pg_policies
+        WHERE schemaname = 'public' AND permissive = 'RESTRICTIVE'
+          AND ((tablename = 'user_sessions' AND policyname = 'autosolar_scope'
+                AND qual LIKE '%app.current_user_id%')
+            OR (tablename = 'normas_concessionaria_documentos' AND policyname = 'autosolar_delete'
+                AND qual LIKE '%platform_admin%' AND qual NOT LIKE '%platform_editor%'))
+    """))
+    if not ready:
+        raise RuntimeError("Políticas RLS desatualizadas. Aplique 004–007 e rls_autosolar.sql antes do deploy.")

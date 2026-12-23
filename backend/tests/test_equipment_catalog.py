@@ -2,6 +2,8 @@ import hashlib
 import io
 import json
 import shutil
+import subprocess
+from functools import cache
 import re
 import unicodedata
 from copy import deepcopy
@@ -126,6 +128,33 @@ ASSETS = Path(__file__).resolve().parents[1] / "assets/equipamentos"
 ALDO = [item for item in ALL_SYNCED_EQUIPMENT if "provenance" in item]
 
 
+# Cabeçalhos da página 2 em coordenadas relativas à altura de 1240 px.
+# Growatt grava os caracteres como curvas e a GoodWe divide códigos entre linhas.
+# O hash do arquivo é conferido antes da leitura. Cada célula deve conter o código inteiro.
+_HEADER_CELLS = {
+    "official_growatt_min_7300_10500tl_x2.pdf": [(356, 73, 117, 35), (481, 73, 117, 35), (731, 73, 118, 35)],
+    "official_growatt_min_5000_6000tl_x2.pdf": [(311, 74, 128, 29), (632, 73, 124, 30)],
+    "official_growatt_mic_3000tl_x2.pdf": [(478, 62, 110, 32)],
+    "official_goodwe_sdt_g3.pdf": [(507, 134, 74, 36), (681, 134, 74, 36)],
+}
+
+
+@cache
+def _read_model_cells(path):
+    models = set()
+    for x, y, width, height in _HEADER_CELLS[path.name]:
+        pixels = subprocess.check_output([
+            "pdftoppm", "-f", "2", "-singlefile", "-scale-to", "4960", "-gray",
+            "-x", str(4*x), "-y", str(4*y), "-W", str(4*width), "-H", str(4*height), str(path),
+        ], timeout=15)
+        label = subprocess.check_output([
+            "tesseract", "stdin", "stdout", "-l", "eng", "--psm", "6",
+            "-c", "tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-",
+        ], input=pixels, timeout=15)
+        models.add("".join(label.decode().split()))
+    return models
+
+
 def test_aldo_manifest_and_pdfs():
     rows = json.loads((ASSETS / "manifest.json").read_text(encoding="utf-8"))["equipamentos"]
     assert len(rows) == len({row["sku"] for row in rows}) == 98
@@ -153,8 +182,12 @@ def test_aldo_manifest_and_pdfs():
         assert row["inmetro"]["status"] == "Ativo"
         assert row["modelo"] == row["inmetro"]["modelo"]
         assert row["modelo"] in row["inmetro"]["linha"]
-        sheet = PdfReader(ASSETS / row["datasheet"]["arquivo"])
-        assert row["modelo"] in " ".join(page.extract_text() for page in sheet.pages)
+        path = ASSETS / row["datasheet"]["arquivo"]
+        if path.name in _HEADER_CELLS:
+            assert "".join(row["modelo"].split()) in _read_model_cells(path), (path, row["modelo"])
+        else:
+            sheet = PdfReader(path)
+            assert row["modelo"] in " ".join(page.extract_text() for page in sheet.pages)
         matches = [item for item in ALDO if item["provenance"]["modelo"] == row["modelo"]]
         assert len(matches) == 1
         assert matches[0]["specs"] == row["specs"]

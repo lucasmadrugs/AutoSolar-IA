@@ -71,7 +71,7 @@ async def attach_pdf(key: str, file: UploadFile, db: DB, ctx: Tenant):
     row = db.scalar(select(CatalogItem).filter_by(tenant_id=ctx.integrador_id, chave=key))
     if not row:
         raise HTTPException(404, "Item indisponível.")
-    _, url = await save_equipment_pdf(file, "datasheet", integrador_id=ctx.integrador_id)
+    _, url = await save_equipment_pdf(file, "datasheet", db=db, integrador_id=ctx.integrador_id)
     row.datasheet_url = url
     db.commit()
     return {"datasheet_url": url}
