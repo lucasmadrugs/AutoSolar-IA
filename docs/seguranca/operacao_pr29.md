@@ -43,3 +43,10 @@ pip-audit -r backend/requirements.lock --no-deps --disable-pip
 ```
 
 Reexecutar os testes com PostgreSQL descartável, o build e o smoke. Investigar os alertas sem desativar o scan. Reavaliar as exceções por fingerprint do Gitleaks se os commits mudarem.
+
+## Exceção temporária do Pillow 13.0.0
+
+- [ ] **Sócios — revisar até 2027-01-09 UTC** no [PR #30](https://github.com/lucasmadrugs/AutoSolar-IA/pull/30). O CI deixa de ignorar [CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) nessa data ou se mudar o pin. Qualquer extensão exige decisão explícita registrada. O comando local acima mantém a auditoria integral.
+- O Pillow 13.0.0 continua vulnerável a encerramento do processo em operações inteiras de divisão ou módulo de `ImageMath`. Em 2026-12-23, a [correção upstream](https://github.com/python-pillow/Pillow/pull/10641) já estava integrada, prevista para 13.1.0, ainda ausente do PyPI.
+- `git grep -inE 'imagemath|_imagingmath' ad3746b -- .` não encontrou referências. Nos fontes Python dos 68 pacotes do lock, só houve referência na própria implementação `PIL/ImageMath.py`. A trava offline [test_p13_ci_deps_container.py](../../backend/tests/test_p13_ci_deps_container.py) detecta referências literais inclusive em imports com alias e scripts. Análise estática não exclui chamadas dinâmicas ou mudanças transitivas futuras.
+- Assim que houver versão corrigida, confirmar a correção publicada, subir o mínimo de Pillow em `backend/requirements.txt` e executar o bloco acima com `--upgrade-package pillow` no comando do uv. Conferir versão e hashes. No mesmo PR, retirar a condicional e `--ignore-vuln` do CI, restaurar o comando integral, remover o teste de ImageMath, restaurar a proibição total de exceções e encerrar esta pendência. Repetir auditoria, pytest e CI completo.

@@ -113,7 +113,17 @@ jobs:
       - name: Auditar dependências Python bloqueadas (pip-audit)
         run: |
           pip install --no-cache-dir pip-audit==2.10.1
-          pip-audit -r backend/requirements.lock --no-deps --disable-pip
+          # CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9 — sem correção no PyPI em 2026-12-23, prevista na 13.1.0.
+          # Aplicação sem ImageMath, vigiada por test_p13_ci_deps_container.py.
+          # Em 2027-01-09 UTC volta o scan integral. Qualquer prorrogação exige revisão explícita dos sócios.
+          # Atualizar Pillow, regenerar requirements.lock com hashes, retirar --ignore-vuln e a trava,
+          # repetir auditoria e testes.
+          exception=()
+          if [[ $(date -u +%F) < 2027-01-09 ]] && grep -q '^pillow==13\.0\.0 ' backend/requirements.lock; then
+            echo "::warning::Pillow 13.0.0 continua vulnerável. Exceção CVE-2026-137940 até 2027-01-09 UTC."
+            exception=(--ignore-vuln CVE-2026-137940)
+          fi
+          pip-audit -r backend/requirements.lock --no-deps --disable-pip "${exception[@]}"
 
       - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
         if: always()
