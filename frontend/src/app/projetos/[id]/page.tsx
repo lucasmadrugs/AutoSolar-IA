@@ -23,6 +23,7 @@ import { UnifilarCadTab } from "@/components/cad/UnifilarCadTab";
 import { ClientUcStep } from "@/components/guided-flow/ClientUcStep";
 import { DossierExportStep } from "@/components/guided-flow/DossierExportStep";
 import { FinalReviewStep } from "@/components/guided-flow/FinalReviewStep";
+import { GuidedFlowStatusBar } from "@/components/guided-flow/GuidedFlowStatusBar";
 import { GuidedFlowStepper } from "@/components/guided-flow/GuidedFlowStepper";
 import { ProjectOverviewHub } from "@/components/guided-flow/ProjectOverviewHub";
 import { UtilityDocumentsStep } from "@/components/guided-flow/UtilityDocumentsStep";
@@ -521,6 +522,15 @@ function ProjectDetailContent() {
           onSelectEtapa={handleSelectEtapa}
           disabled={advancingStep || updatingUtility}
         />
+        <GuidedFlowStatusBar
+          flow={flow}
+          activeEtapa={activeEtapa}
+          onJumpTo={(etapa, subetapa, campo) => {
+            if (campo) setFocusField(campo);
+            if (subetapa) setFocusSubetapa(subetapa);
+            handleSelectEtapa(etapa);
+          }}
+        />
 
         {/* CRM preservado na Visão geral */}
         <div hidden={activeEtapa !== "visao_geral"}>
@@ -580,6 +590,7 @@ function ProjectDetailContent() {
               project={project}
               flow={flow}
               focusField={focusField}
+              compactEntryOnly
               onUtilityChanged={handleChangeUtility}
               onSaved={(updatedProj, updatedFlow) => {
                 setProject(updatedProj);

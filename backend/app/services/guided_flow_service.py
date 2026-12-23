@@ -19,11 +19,13 @@ from app.schemas.guided_flow import (
     CampoResolvido,
     CoordenadasSirgasPayload,
     DocumentoAvaliado,
+    EstadoFluxo,
     EtapaResumo,
     GuidedFlowResponse,
     GuidedFlowStateUpdate,
     InvalidationStatus,
     PendenciaItem,
+    ProximaAcaoPayload,
     RevisaoFinalPayload,
     SubetapaAvaliada,
     UploadStatusItem,
@@ -775,6 +777,82 @@ def build_guided_flow_response(
     notice_raw = state.get("utility_switch_notice")
     aviso_troca = AvisoTrocaConcessionaria(**notice_raw) if isinstance(notice_raw, dict) else None
 
+    pendencias_por_etapa: dict[str, list[PendenciaItem]] = {}
+    for p in pendencias:
+        pendencias_por_etapa.setdefault(p.etapa_destino, []).append(p)
+
+    apto_final = bool(dossier.apto_para_protocolo and not stale_keys)
+    has_uc_or_entry = bool(
+        str(getattr(project, "uc_number", None) or hom_cfg.get("uc_number") or "").strip()
+        or hom_cfg.get("entrance_breaker_a")
+        or hom_cfg.get("grid_voltage")
+    )
+    if generated_fps.get("dossie") == base_fp and not stale_keys and apto_final:
+        estado_fluxo: EstadoFluxo = "exportado_assinatura_protocolo"
+        rotulo_estado_fluxo = "Exportado para assinatura e protocolo"
+        consequencia_estado = (
+            "Dossiê conferido foi exportado. Assine externamente (ICP-Brasil/ART/procuração) e protocole na distribuidora."
+        )
+    elif revisao_concluida and apto_final and not fora_do_escopo and total_erros_graves == 0:
+        estado_fluxo = "conferido_escopo_validado"
+        rotulo_estado_fluxo = "Conferido no escopo validado"
+        consequencia_estado = (
+            "Escopo validado sem erros bloqueantes. Pronto para gerar os arquivos finais de assinatura e protocolo."
+        )
+    elif total_erros_graves == 0 and not fora_do_escopo and total_pendencias == 0:
+        estado_fluxo = "pronto_para_conferencia"
+        rotulo_estado_fluxo = "Pronto para conferência"
+        consequencia_estado = (
+            "Dados obrigatórios preenchidos sem erros elétricos graves. Revise e confirme na Revisão final."
+        )
+    elif has_uc_or_entry or total_erros_graves > 0 or fora_do_escopo or total_pendencias > 0:
+        estado_fluxo = "estudo_com_pendencias"
+        rotulo_estado_fluxo = "Estudo com pendências"
+        consequencia_estado = (
+            "Exportação oficial 'pronto para protocolo' permanece bloqueada até resolver erros graves, escopo e pendências."
+        )
+    else:
+        estado_fluxo = "rascunho"
+        rotulo_estado_fluxo = "Rascunho"
+        consequencia_estado = (
+            "Envie a fatura ou preencha a UC e o padrão de entrada para iniciar a validação técnica."
+        )
+
+    first_blocker = next((p for p in pendencias if p.severidade == "erro_grave"), None)
+    first_item = first_blocker or (pendencias[0] if pendencias else None)
+    if estado_fluxo == "exportado_assinatura_protocolo":
+        proxima_acao = ProximaAcaoPayload(
+            titulo="Concluir assinaturas e protocolo externo",
+            descricao="Abra o dossiê exportado, assine via ICP-Brasil/CREA-CFT e envie no portal da concessionária.",
+            etapa_destino="dossie",
+        )
+    elif estado_fluxo == "conferido_escopo_validado":
+        proxima_acao = ProximaAcaoPayload(
+            titulo="Exportar pacote final",
+            descricao="Gere o ZIP/PDF unificado para assinatura externa e protocolo.",
+            etapa_destino="dossie",
+        )
+    elif estado_fluxo == "pronto_para_conferencia":
+        proxima_acao = ProximaAcaoPayload(
+            titulo="Concluir Revisão final",
+            descricao="Revise o checklist completo e confirme a conferência técnica.",
+            etapa_destino="revisao_final",
+        )
+    elif first_item:
+        proxima_acao = ProximaAcaoPayload(
+            titulo=first_item.titulo,
+            descricao=first_item.o_que_falta,
+            etapa_destino=first_item.etapa_destino,
+            subetapa_destino=first_item.subetapa_destino,
+            campo_destino=first_item.campo_destino,
+        )
+    else:
+        proxima_acao = ProximaAcaoPayload(
+            titulo="Completar dados do Cliente e UC",
+            descricao="Informe UC, tensão e disjuntor geral na Etapa 1.",
+            etapa_destino="cliente_uc",
+        )
+
     return GuidedFlowResponse(
         project_id=project.id,
         project_code=project.code,
@@ -800,7 +878,7 @@ def build_guided_flow_response(
         revisao_final=RevisaoFinalPayload(
             estado_prontidao=estado_prontidao,  # type: ignore[arg-type]
             rotulo_prontidao=rotulo_prontidao,
-            apto_para_protocolo=bool(dossier.apto_para_protocolo and not stale_keys),
+            apto_para_protocolo=apto_final,
             fora_do_escopo=fora_do_escopo,
             bloqueado_exportacao_estudo=bloqueado_estudo,
             bloqueado_exportacao_pronto=bloqueado_pronto,
@@ -811,6 +889,11 @@ def build_guided_flow_response(
             artefatos_desatualizados=stale_keys,
             revisao_concluida=revisao_concluida,
         ),
+        estado_fluxo=estado_fluxo,
+        rotulo_estado_fluxo=rotulo_estado_fluxo,
+        proxima_acao=proxima_acao,
+        consequencia_estado=consequencia_estado,
+        pendencias_por_etapa=pendencias_por_etapa,
     )
 
 

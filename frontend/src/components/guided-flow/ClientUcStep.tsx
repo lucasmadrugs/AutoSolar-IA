@@ -44,6 +44,7 @@ interface ClientUcStepProps {
   project: Project;
   flow: GuidedFlowResponse;
   focusField?: string | null;
+  compactEntryOnly?: boolean;
   onUtilityChanged: (nextUtility: string) => Promise<void>;
   onSaved: (updatedProject: Project, updatedFlow: GuidedFlowResponse) => void;
 }
@@ -87,6 +88,7 @@ export function ClientUcStep({
   project,
   flow,
   focusField,
+  compactEntryOnly = false,
   onUtilityChanged,
   onSaved,
 }: ClientUcStepProps) {
@@ -326,7 +328,8 @@ export function ClientUcStep({
         </div>
       )}
 
-      {/* Bloco 1: Fatura & Identificação do Titular */}
+      {/* Bloco 1: Fatura & Identificação do Titular (ocultado quando ClientSiteTab já exibe a fonte única) */}
+      {!compactEntryOnly && (
       <Card className="border-[var(--border)] shadow-xs">
         <CardHeader className="border-b border-[var(--border)] pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
@@ -461,6 +464,7 @@ export function ClientUcStep({
           />
         </CardContent>
       </Card>
+      )}
 
       {/* Bloco 2: Distribuidora & Padrão de Entrada */}
       <Card className="border-[var(--border)] shadow-xs">

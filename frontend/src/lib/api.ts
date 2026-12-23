@@ -4,6 +4,7 @@ import type {
   AssetUploadResponse,
   AuditLogEntry,
   AuthSessionResponse,
+  BeneficiaryFromInvoiceCandidate,
   ClienteAnonymizeResponse,
   ConcessionariaDetail,
   ConcessionariaNormasSummary,
@@ -343,6 +344,21 @@ export async function applyInvoiceMerge(
     body: JSON.stringify(payload),
   });
   return handleResponse<InvoiceMergeApplyResponse>(res);
+}
+
+export async function extractBeneficiaryFromInvoice(
+  projectId: string,
+  confirmed: boolean,
+  file: File,
+): Promise<BeneficiaryFromInvoiceCandidate> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await apiFetch(`/api/v1/projects/${projectId}/beneficiaries/from-invoice`, {
+    method: "POST",
+    headers: declaration(confirmed, "dados-cliente-v1+leitura-automatica-v1"),
+    body: form,
+  });
+  return handleResponse<BeneficiaryFromInvoiceCandidate>(res);
 }
 
 export async function getSolarHistory(projectId: string) {

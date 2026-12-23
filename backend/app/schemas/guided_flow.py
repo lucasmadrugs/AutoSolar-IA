@@ -21,6 +21,21 @@ EstadoProntidao = Literal[
     "estudo_com_pendencias",
     "apto_para_protocolo",
 ]
+EstadoFluxo = Literal[
+    "rascunho",
+    "estudo_com_pendencias",
+    "pronto_para_conferencia",
+    "conferido_escopo_validado",
+    "exportado_assinatura_protocolo",
+]
+
+
+class ProximaAcaoPayload(BaseModel):
+    titulo: str
+    descricao: str
+    etapa_destino: EtapaFluxoId
+    subetapa_destino: str | None = None
+    campo_destino: str | None = None
 
 
 class EtapaResumo(BaseModel):
@@ -160,6 +175,11 @@ class GuidedFlowResponse(BaseModel):
     invalidation: InvalidationStatus
     aviso_troca_concessionaria: AvisoTrocaConcessionaria | None = None
     revisao_final: RevisaoFinalPayload
+    estado_fluxo: EstadoFluxo = "estudo_com_pendencias"
+    rotulo_estado_fluxo: str = "Estudo com pendências"
+    proxima_acao: ProximaAcaoPayload | None = None
+    consequencia_estado: str = ""
+    pendencias_por_etapa: dict[str, list[PendenciaItem]] = Field(default_factory=dict)
 
 
 class GuidedFlowStateUpdate(BaseModel):

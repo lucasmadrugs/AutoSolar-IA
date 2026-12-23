@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { EnergisaGuidedFormsPanel } from "./EnergisaGuidedFormsPanel";
 import {
   downloadHomologationDocument,
   downloadModuleConferencePdf,
@@ -39,7 +40,9 @@ import type {
   GuidedFlowResponse,
   GuidedUploadKind,
   HomologationDossier,
+  OfficialForms,
   Project,
+  SiteSurvey,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -124,6 +127,10 @@ export function UtilityDocumentsStep({
   const [dossier, setDossier] = useState<HomologationDossier | null>(null);
   const [remoteSelfConsumption, setRemoteSelfConsumption] = useState<boolean>(false);
   const [creditAllocations, setCreditAllocations] = useState<CreditAllocationItem[]>([]);
+  const [officialForms, setOfficialForms] = useState<OfficialForms | null>(null);
+  const [siteSurvey, setSiteSurvey] = useState<SiteSurvey | null>(null);
+  const [acSpdSide, setAcSpdSide] = useState<"rede" | "inversor" | null>(null);
+  const [includeTrifilar, setIncludeTrifilar] = useState<boolean>(false);
 
   const [uploadingKind, setUploadingKind] = useState<string | null>(null);
   const [downloadingDoc, setDownloadingDoc] = useState<string | null>(null);
@@ -139,6 +146,10 @@ export function UtilityDocumentsStep({
       setDossier(d);
       setRemoteSelfConsumption(d.remote_self_consumption);
       setCreditAllocations(d.credit_allocations || []);
+      setOfficialForms(d.official_forms ?? null);
+      setSiteSurvey(d.site_survey ?? null);
+      setAcSpdSide(d.ac_spd_side ?? null);
+      setIncludeTrifilar(Boolean(d.include_trifilar));
     });
     return () => {
       mounted = false;
@@ -224,6 +235,10 @@ export function UtilityDocumentsStep({
           breaker_photo_url: dossier.breaker_photo_url,
           module_doc_id: dossier.linked_module_doc?.id ?? null,
           inverter_doc_id: dossier.linked_inverter_doc?.id ?? null,
+          official_forms: officialForms,
+          site_survey: siteSurvey,
+          ac_spd_side: acSpdSide,
+          include_trifilar: includeTrifilar,
         });
       }
 
@@ -865,6 +880,26 @@ export function UtilityDocumentsStep({
             )}
           </CardContent>
         </Card>
+      )}
+
+      {dossier?.form_options && (
+        <EnergisaGuidedFormsPanel
+          projectId={project.id}
+          dossier={dossier}
+          officialForms={officialForms}
+          onOfficialFormsChange={setOfficialForms}
+          siteSurvey={siteSurvey}
+          onSiteSurveyChange={setSiteSurvey}
+          acSpdSide={acSpdSide}
+          onAcSpdSideChange={setAcSpdSide}
+          includeTrifilar={includeTrifilar}
+          onIncludeTrifilarChange={setIncludeTrifilar}
+          hasAllocations={remoteSelfConsumption}
+          onBeneficiaryImported={(candidate) => {
+            setRemoteSelfConsumption(true);
+            setCreditAllocations((prev) => [...prev, candidate]);
+          }}
+        />
       )}
 
       {/* Barra de navegação da Etapa 4 */}

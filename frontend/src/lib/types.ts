@@ -1848,6 +1848,32 @@ export interface CoordenadasSirgasPayload {
   erro: string | null;
 }
 
+export type EstadoFluxo =
+  | "rascunho"
+  | "estudo_com_pendencias"
+  | "pronto_para_conferencia"
+  | "conferido_escopo_validado"
+  | "exportado_assinatura_protocolo";
+
+export interface ProximaAcaoPayload {
+  titulo: string;
+  descricao: string;
+  etapa_destino: EtapaFluxoId;
+  subetapa_destino?: string | null;
+  campo_destino?: string | null;
+}
+
+export interface BeneficiaryFromInvoiceCandidate {
+  uc_number: string;
+  holder_name: string;
+  document: string;
+  address: string;
+  percentage: number | null;
+  extraction_method: string;
+  manual_reading_required: boolean;
+  warnings: string[];
+}
+
 export interface GuidedFlowResponse {
   project_id: string;
   project_code: string;
@@ -1867,6 +1893,11 @@ export interface GuidedFlowResponse {
   invalidation: InvalidationStatus;
   aviso_troca_concessionaria: AvisoTrocaConcessionaria | null;
   revisao_final: RevisaoFinalPayload;
+  estado_fluxo?: EstadoFluxo;
+  rotulo_estado_fluxo?: string;
+  proxima_acao?: ProximaAcaoPayload | null;
+  consequencia_estado?: string;
+  pendencias_por_etapa?: Record<string, PendenciaItem[]>;
 }
 
 export interface GuidedFlowStateUpdate {
