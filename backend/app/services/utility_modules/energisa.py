@@ -2,7 +2,14 @@
 
 import re
 from dataclasses import replace
-from .energisa_anexos import service as forms, survey
+from .energisa_anexos import (
+    COMPENSATION as COMPENSATION_FILE,
+    MANIFEST as OFFICIAL_MANIFEST,
+    PRINT as PRINT_FILE,
+    SHEET,
+    service as forms,
+    survey,
+)
 
 ID = "energisa/NDU013-v9"
 ENTRY_REFERENCE = "NDU 013 v9.0 §8.2"
@@ -461,23 +468,39 @@ def evaluate_findings(project, code, cfg: dict, site, extra_fields: dict, entry,
             "campo_destino": "entrance_environment",
         })
     if project.inverter_power_kw > 10:
-        findings.append({
-            "codigo": "ENERGISA_GT10_PRANCHAS",
-            "titulo": "Planta UTM 013.11 e Vista Frontal 013.13 (> 10 kW)",
-            "o_que_falta": "Acima de 10 kW exige planta de situação UTM (013.11) com limites/logradouros/derivação/ramal e vista frontal real (013.13) em A1 + PDF com ICP-Brasil.",
-            "por_que_exigido": "O centroide SIRGAS 2000 isolado não substitui o levantamento real exigido acima de 10 kW.",
-            "norma_ref": "NDU 013 v9.0 §7.2.6(a),(c) e Notas I–III",
-            "severidade": "erro_grave",
-            "etapa_destino": "diagramas",
-            "subetapa_destino": None,
-            "campo_destino": None,
-        })
+        has_valid_gt10 = False
+        if cfg.get("site_survey"):
+            from app.schemas.homologation import HomologationConfigInput
+            from app.services.location import confirmed as _confirmed_pt
+
+            centroid_pt = _confirmed_pt(project, "centroide")
+            if centroid_pt and not centroid_pt.get("warnings") and (centroid_pt.get("utm") or {}).get("hemisferio") == "Sul":
+                try:
+                    parsed_cfg = HomologationConfigInput(**{k: v for k, v in cfg.items() if k in HomologationConfigInput.model_fields})
+                    survey_status: dict = {"utm": centroid_pt["utm"]}
+                    has_valid_gt10 = len(survey.errors(project, parsed_cfg, survey_status)) == 0
+                except Exception:
+                    has_valid_gt10 = False
+        if not has_valid_gt10:
+            findings.append({
+                "codigo": "ENERGISA_GT10_PRANCHAS",
+                "titulo": "Planta UTM 013.11 e Vista Frontal 013.13 (> 10 kW)",
+                "o_que_falta": "Acima de 10 kW exige planta de situação UTM (013.11) com limites/logradouros/derivação/ramal e vista frontal real (013.13) em A1 + PDF com ICP-Brasil.",
+                "por_que_exigido": "O centroide SIRGAS 2000 isolado não substitui o levantamento real exigido acima de 10 kW.",
+                "norma_ref": "NDU 013 v9.0 §7.2.6(a),(c) e Notas I–III",
+                "severidade": "erro_grave",
+                "etapa_destino": "diagramas",
+                "subetapa_destino": None,
+                "campo_destino": None,
+            })
     allocations = cfg.get("credit_allocations") or []
-    if len(allocations) > 7:
+    if len(allocations) > 6:
         findings.append({
             "codigo": "ENERGISA_ANEXO_III_CONTINUACAO",
-            "titulo": "Continuação do Anexo III acima de 7 UCs beneficiárias",
-            "o_que_falta": f"Projeto possui {len(allocations)} UCs beneficiárias (acima de 7 linhas padrão do Anexo III).",
+            "titulo": "Continuação do Anexo III acima de 6 UCs beneficiárias (PDF oficial)",
+            "o_que_falta": (
+                f"Projeto possui {len(allocations)} UCs beneficiárias (PDF oficial tem 6 linhas úteis e a planilha XLSM tem 10 vagas)."
+            ),
             "por_que_exigido": "Folha complementar gerada sem perder UCs, porém a aceitação da continuação ainda depende de confirmação junto à Energisa.",
             "norma_ref": "NDU 013 v9.0 · Anexo III (confirmação pendente)",
             "severidade": "pendencia",
@@ -485,17 +508,21 @@ def evaluate_findings(project, code, cfg: dict, site, extra_fields: dict, entry,
             "subetapa_destino": "energisa_anexo_iii",
             "campo_destino": "credit_allocations",
         })
-    findings.append({
-        "codigo": "ENERGISA_TEMPLATES_OFICIAIS",
-        "titulo": "Modelos oficiais NDU 013 v9 (.xlsm / Anexo III PDF) ausentes no repositório",
-        "o_que_falta": "Substituir os Anexos I, II e III de estudo pelos modelos editáveis oficiais da Energisa e assinar com ICP-Brasil antes do protocolo.",
-        "por_que_exigido": "O pacote gerado é de estudo/revisão (`apto_para_protocolo = false`); nenhuma macro é executada no servidor.",
-        "norma_ref": "NDU 013 v9.0 · §7.2.6",
-        "severidade": "pendencia",
-        "etapa_destino": "documentos_concessionaria",
-        "subetapa_destino": "energisa_anexo_i",
-        "campo_destino": None,
-    })
+    if not cfg.get("official_forms"):
+        findings.append({
+            "codigo": "ENERGISA_TEMPLATES_OFICIAIS",
+            "titulo": "Projeto em modo estudo genérico (modelos oficiais Energisa disponíveis)",
+            "o_que_falta": (
+                "Os templates oficiais .xlsm (NDU 013 v9 / 015 v8) e Anexo III PDF já estão disponíveis no sistema. "
+                "Ative 'Modelos oficiais para revisão' e complete o levantamento para preencher os anexos oficiais sem executar macros."
+            ),
+            "por_que_exigido": "Enquanto o projeto estiver no modo estudo genérico, os Anexos I, II e III são minutas simplificadas (`apto_para_protocolo = false`).",
+            "norma_ref": "NDU 013 v9.0 · §7.2.6",
+            "severidade": "pendencia",
+            "etapa_destino": "documentos_concessionaria",
+            "subetapa_destino": "energisa_anexo_i",
+            "campo_destino": None,
+        })
     return findings
 
 
@@ -514,6 +541,7 @@ def get_manifest():
         PlacaAdvertenciaSpec,
         RequisitosDiagrama,
         SubetapaDocumento,
+        TemplateOficialMeta,
         ValidacaoManifesto,
     )
 
@@ -564,8 +592,10 @@ def get_manifest():
             status_modulo="referencia",
             promessa_honesta=(
                 "Módulo de referência NDU 013 v9.0 (estudo técnico com bloqueios normativos). "
-                "Templates oficiais .xlsm e Anexo III PDF ainda não estão versionados no repositório; "
-                "apto_para_protocolo permanece falso até substituição pelos arquivos oficiais e assinatura ICP-Brasil pelo RT."
+                "Templates oficiais .xlsm e Anexo III PDF estão disponíveis no repositório e são preenchidos "
+                "por patch OOXML/overlay sem execução de macros no servidor; conferência do RT, assinatura "
+                "ICP-Brasil externa, ART/TRT e procuração (quando aplicável) continuam obrigatórios, e a "
+                "plataforma não promete aprovação automática."
             ),
             divergencias_registradas=dict(ALERTS),
         ),
@@ -621,7 +651,7 @@ def get_manifest():
                 campos_ids=["entrance_environment", "observacoes_memorial_energisa"],
                 documentos_ids=["energisa_anexo_ii_memorial"],
                 observacoes_norma=[
-                    "A página 98 da NDU 013 v9 exibe apenas referência visual; preservar nomes originais ao substituir pelo .xlsm oficial.",
+                    "A página 98 da NDU 013 v9 exibe apenas referência visual; o preenchimento usa o .xlsm oficial preservando fórmulas e nomes.",
                     "A aba DU-SOLAR da planilha não substitui a prancha CAD A1.",
                 ],
             ),
@@ -640,7 +670,7 @@ def get_manifest():
                 documentos_ids=["energisa_anexo_iii_pdf"],
                 observacoes_norma=[
                     "Sem beneficiárias ou alteração, esta subetapa não se aplica e o dossiê registra Anexo III como 'não aplicável'.",
-                    "Acima de 7 UCs beneficiárias, nenhuma UC é descartada, mas a folha de continuação exige confirmação com a Energisa.",
+                    "O PDF oficial tem 6 linhas úteis (planilha XLSM tem 10 vagas); acima de 6 UCs, folha complementar é gerada sem perder UCs, sujeita a confirmação com a Energisa.",
                 ],
             ),
             SubetapaDocumento(
@@ -794,16 +824,18 @@ def get_manifest():
                 nome_oficial="Anexo I — Formulário de Orçamento de Conexão (v9.0)",
                 anexo_correspondente="Anexo I (.xlsm aba FORMULARIO + PDF)",
                 aplicabilidade="sempre",
-                status_template="generico_estudo",
-                declaracao_ausencia=(
-                    "Template oficial .xlsm da Energisa NDU 013 v9 não está versionado no repositório. "
-                    "Gerada minuta de estudo (PDF + XLSX genérico); substituir pelo .xlsm oficial preservando o nome original."
+                status_template="oficial_preenchido",
+                template_oficial=TemplateOficialMeta(
+                    arquivo=SHEET,
+                    versao=str(OFFICIAL_MANIFEST["xlsm"]["versao_informada"]),
+                    hash_sha256=str(OFFICIAL_MANIFEST["xlsm"]["sha256"]),
+                    origem=str(OFFICIAL_MANIFEST["origem"]),
                 ),
-                adapter_gerador="access_form",
-                nome_arquivo_saida="01_Formulario_Solicitacao_Acesso.pdf",
+                adapter_gerador="official_sheet",
+                nome_arquivo_saida=SHEET,
                 preservar_nome_oficial=True,
                 assinatura_exigida=ICP,
-                nao_substitui=["Planilha oficial .xlsm da Energisa NDU 013 v9.0"],
+                nao_substitui=["Revisão técnica e assinatura ICP-Brasil do RT", "Macros permanecem desabilitadas"],
                 norma_ref="NDU 013 v9.0 · Anexo I",
             ),
             DocumentoManifesto(
@@ -811,16 +843,18 @@ def get_manifest():
                 nome_oficial="Anexo II — Memorial Descritivo (MD-SOLAR)",
                 anexo_correspondente="Anexo II (mesmo .xlsm do Anexo I + PDF)",
                 aplicabilidade="sempre",
-                status_template="generico_estudo",
-                declaracao_ausencia=(
-                    "No fluxo oficial Energisa, Anexo II integra o mesmo .xlsm (aba MD-SOLAR) do Anexo I. "
-                    "Sem template .xlsm versionado, o sistema gera Memorial de estudo PDF + 02_Memorial_Generico.xlsx."
+                status_template="oficial_preenchido",
+                template_oficial=TemplateOficialMeta(
+                    arquivo=SHEET,
+                    versao=str(OFFICIAL_MANIFEST["xlsm"]["versao_informada"]),
+                    hash_sha256=str(OFFICIAL_MANIFEST["xlsm"]["sha256"]),
+                    origem=str(OFFICIAL_MANIFEST["origem"]),
                 ),
-                adapter_gerador="memorial",
-                nome_arquivo_saida="02_Memorial_Descritivo_Tecnico.pdf",
+                adapter_gerador="official_print",
+                nome_arquivo_saida=PRINT_FILE,
                 preservar_nome_oficial=True,
                 assinatura_exigida=ICP,
-                nao_substitui=["Aba MD-SOLAR do .xlsm oficial da Energisa", "Prancha CAD A1 (DU-SOLAR não substitui prancha)"],
+                nao_substitui=["Prancha CAD A1 (DU-SOLAR não substitui prancha)"],
                 norma_ref="NDU 013 v9.0 · Anexo II (p. 98)",
             ),
             DocumentoManifesto(
@@ -828,16 +862,18 @@ def get_manifest():
                 nome_oficial="Anexo III — Formulário de Sistema de Compensação",
                 anexo_correspondente="Anexo III (PDF oficial)",
                 aplicabilidade="tem_beneficiarias_ou_rateio",
-                status_template="generico_estudo",
-                declaracao_ausencia=(
-                    "Modelo PDF oficial do Anexo III não está versionado no repositório; gerada minuta de estudo. "
-                    "Quando não há beneficiárias, este documento é registrado como 'não aplicável'."
+                status_template="oficial_preenchido",
+                template_oficial=TemplateOficialMeta(
+                    arquivo=COMPENSATION_FILE,
+                    versao=str(OFFICIAL_MANIFEST["pdf"]["revisao"] or "sem-revisao-declarada"),
+                    hash_sha256=str(OFFICIAL_MANIFEST["pdf"]["sha256"]),
+                    origem=str(OFFICIAL_MANIFEST["origem"]),
                 ),
-                adapter_gerador="energisa_anexo_iii",
-                nome_arquivo_saida="08_Anexo_III_Compensacao_Generico.pdf",
+                adapter_gerador="official_compensation",
+                nome_arquivo_saida=COMPENSATION_FILE,
                 preservar_nome_oficial=True,
                 assinatura_exigida="Titular ou procurador (" + PROXY + ")",
-                nao_substitui=["PDF oficial preenchível do Anexo III da Energisa"],
+                nao_substitui=["Assinatura do titular ou procurador e confirmação da folha de continuação > 6 UCs"],
                 norma_ref="NDU 013 v9.0 · Anexo III",
             ),
             DocumentoManifesto(
