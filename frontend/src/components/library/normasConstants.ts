@@ -10,49 +10,49 @@ export const NORMA_CATEGORIAS: {
     id: "norma_mmgd",
     label: "Norma MMGD",
     shortBadge: "NORMA MMGD",
-    badgeClass: "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]",
+    badgeClass: "bg-[var(--amber-bg)] text-[var(--amber-700)] border-[var(--amber-border)]",
   },
   {
     id: "padrao_entrada",
     label: "Padrão de Entrada",
     shortBadge: "PADRÃO DE ENTRADA",
-    badgeClass: "bg-[#E0F2FE] text-[#075985] border-[#BAE6FD]",
+    badgeClass: "bg-[var(--surface-subtle)] text-[var(--navy-950)] border-[var(--line)]",
   },
   {
     id: "memorial",
     label: "Memorial",
     shortBadge: "MEMORIAL",
-    badgeClass: "bg-[#EDE9FE] text-[#5B21B6] border-[#DDD6FE]",
+    badgeClass: "bg-[var(--surface-subtle)] text-[var(--ink)] border-[var(--border)]",
   },
   {
     id: "procuracao",
     label: "Procuração",
     shortBadge: "PROCURAÇÃO",
-    badgeClass: "bg-[#FCE7F3] text-[#9D174D] border-[#FBCFE8]",
+    badgeClass: "bg-[var(--surface)] text-[var(--ink)] border-[var(--line)]",
   },
   {
     id: "formularios",
     label: "Formulários",
     shortBadge: "FORMULÁRIO",
-    badgeClass: "bg-[#CCFBF1] text-[#115E59] border-[#99F6E4]",
+    badgeClass: "bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)]",
   },
   {
     id: "cad_unifilar",
     label: "CAD / Unifilar",
     shortBadge: "CAD / UNIFILAR",
-    badgeClass: "bg-[#E0E7FF] text-[#3730A3] border-[#C7D2FE]",
+    badgeClass: "bg-[var(--navy-950)] text-[var(--surface)] border-[var(--navy-950)]",
   },
   {
     id: "termos_vistoria",
     label: "Termos & Vistoria",
     shortBadge: "TERMOS / VISTORIA",
-    badgeClass: "bg-[#FFEDD5] text-[#9A3412] border-[#FED7AA]",
+    badgeClass: "bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)]",
   },
   {
     id: "portal_canal",
     label: "Portal & Canal",
     shortBadge: "PORTAL / CANAL",
-    badgeClass: "bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]",
+    badgeClass: "bg-[var(--surface-subtle)] text-[var(--ink-muted)] border-[var(--border)]",
   },
 ];
 
@@ -69,28 +69,28 @@ export const NORMA_STATUS_META: Record<
 > = {
   oficial_verificado: {
     label: "Oficial Verificado",
-    pillClass: "bg-emerald-50 text-emerald-800 border-emerald-200",
-    dotClass: "bg-emerald-500",
+    pillClass: "bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)]",
+    dotClass: "bg-[var(--success)]",
   },
   link_portal_sem_pdf: {
     label: "Link Oficial",
-    pillClass: "bg-sky-50 text-sky-800 border-sky-200",
-    dotClass: "bg-sky-500",
+    pillClass: "bg-[var(--surface-subtle)] text-[var(--navy-950)] border-[var(--line)]",
+    dotClass: "bg-[var(--navy-800)]",
   },
   pendente_upload_manual: {
     label: "Pendente Upload",
-    pillClass: "bg-amber-50 text-amber-800 border-amber-200",
-    dotClass: "bg-amber-500",
+    pillClass: "bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)]",
+    dotClass: "bg-[var(--warning)]",
   },
   arquivo_proprio: {
     label: "Arquivo Próprio",
-    pillClass: "bg-violet-50 text-violet-800 border-violet-200",
-    dotClass: "bg-violet-500",
+    pillClass: "bg-[var(--surface)] text-[var(--ink)] border-[var(--navy-800)]",
+    dotClass: "bg-[var(--navy-950)]",
   },
   revisao_antiga: {
     label: "Revisão Antiga",
-    pillClass: "bg-rose-50 text-rose-800 border-rose-200",
-    dotClass: "bg-rose-500",
+    pillClass: "bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]",
+    dotClass: "bg-[var(--danger)]",
   },
 };
 

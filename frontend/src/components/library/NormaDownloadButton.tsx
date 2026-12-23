@@ -34,7 +34,7 @@ export function NormaDownloadButton({ doc, children, ...props }: Props) {
         {pending ? <Loader2 className="animate-spin" /> : <Download />}
         {children}
       </Button>
-      {error && <span role="alert" className="basis-full text-xs text-red-700">{error}</span>}
+      {error && <span role="alert" className="basis-full text-xs text-[var(--danger-text)]">{error}</span>}
     </>
   );
 }

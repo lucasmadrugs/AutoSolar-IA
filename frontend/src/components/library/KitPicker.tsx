@@ -59,10 +59,10 @@ export function KitPicker({
 
   if (!kits.length)
     return (
-      <div className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center">
-        <Boxes className="mx-auto mb-2 size-6 text-slate-400" />
+      <div className="rounded-xl border border-dashed border-[var(--line)] px-4 py-6 text-center">
+        <Boxes className="mx-auto mb-2 size-6 text-[var(--ink-muted)]" />
         <p className="text-sm font-bold">Sua empresa ainda não tem kits</p>
-        <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-slate-600">
+        <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-[var(--ink-muted)]">
           {inProject
             ? "Salve a seleção atual para usá-la em outras obras."
             : "Comece no modo automático ou manual. Depois, em Equipamentos, abra Configurações salvas para guardar seu primeiro kit."}
@@ -91,11 +91,11 @@ export function KitPicker({
     (item) => !item.alerta_ligacao && item.distancia_kwp != null,
   );
   return (
-    <div className="min-w-0 space-y-3 text-xs text-slate-600 [overflow-wrap:anywhere]">
+    <div className="min-w-0 space-y-3 text-xs text-[var(--ink-muted)] [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-center justify-between gap-1">
         <span>
           {inProject ? "Projeto" : "Estimativa pelo consumo"} ·{" "}
-          <strong className="text-slate-900">
+          <strong className="text-[var(--ink)]">
             {target ? formatKwpBR(target) + " kWp · " : ""}
             {connection}
           </strong>
@@ -106,7 +106,7 @@ export function KitPicker({
       </div>
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
-          <Search className="absolute left-3 top-3 size-4 text-slate-400" />
+          <Search className="absolute left-3 top-3 size-4 text-[var(--ink-muted)]" />
           <Input
             type="search"
             aria-label="Buscar kits"
@@ -164,7 +164,7 @@ export function KitPicker({
             setRoof("");
             setVoltage("");
           }}
-          className="text-left font-medium text-amber-800"
+          className="text-left font-medium text-[var(--amber-700)]"
         >
           {[roof, voltage && voltage + " V"].filter(Boolean).join(" · ")} ·
           Limpar ×
@@ -181,15 +181,15 @@ export function KitPicker({
             type="button"
             aria-pressed={key === order}
             onClick={() => setOrder(key)}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-2 font-semibold hover:bg-slate-100 aria-pressed:bg-slate-900 aria-pressed:text-white"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-2 font-semibold hover:bg-[var(--surface-subtle)] aria-pressed:bg-[var(--navy-950)] aria-pressed:text-[var(--surface)]"
           >
-            {key === "stars" && <Star className="size-3.5 text-amber-500" />}
+            {key === "stars" && <Star className="size-3.5 text-[var(--amber-600)]" />}
             {title}
           </button>
         ))}
       </div>
       {!matches.length && (
-        <p className="rounded-lg bg-slate-50 p-4">
+        <p className="rounded-lg bg-[var(--surface-subtle)] p-4">
           Nenhum kit encontrado.{" "}
           <button
             type="button"
@@ -214,26 +214,26 @@ export function KitPicker({
               key={item.id}
               onClick={() => onSelect(item)}
               aria-label={`Revisar kit · ${item.nome}`}
-              className="block w-full cursor-pointer space-y-1.5 rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-amber-500 hover:bg-amber-50/30 focus-visible:outline-amber-500"
+              className="block w-full cursor-pointer space-y-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-left transition hover:border-[var(--amber-500)] hover:bg-[var(--amber-bg)]/30 focus-visible:outline-[var(--amber-500)]"
             >
               <span className="flex items-center gap-2">
-                <strong className="rounded-md bg-slate-900 px-2 py-1 font-mono text-white">
+                <strong className="rounded-md bg-[var(--navy-950)] px-2 py-1 font-mono text-[var(--surface)]">
                   {formatKwpBR(s.kwp)} kWp
                 </strong>
                 {item.favorito && (
                   <Star
                     aria-label="Favorito"
-                    className="size-4 shrink-0 fill-amber-400 text-amber-500"
+                    className="size-4 shrink-0 fill-[var(--amber-500)] text-[var(--amber-600)]"
                   />
                 )}
                 {item === closest && order !== "popular" && (
-                  <span className="rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-800">
+                  <span className="rounded-md bg-[var(--success-bg)] px-2 py-1 text-[11px] font-semibold text-[var(--success-text)]">
                     Potência mais próxima
                   </span>
                 )}
-                <ArrowRight className="ml-auto size-4 shrink-0 text-slate-500" />
+                <ArrowRight className="ml-auto size-4 shrink-0 text-[var(--ink-muted)]" />
               </span>
-              <strong className="block text-sm text-slate-900">
+              <strong className="block text-sm text-[var(--ink)]">
                 {item.nome}
               </strong>
               <span className="block">
@@ -246,12 +246,12 @@ export function KitPicker({
                   .join(" + ")}
               </span>
               {item.alerta_ligacao && (
-                <span className="block font-semibold text-amber-800">
+                <span className="block font-semibold text-[var(--amber-700)]">
                   {item.alerta_ligacao}
                 </span>
               )}
-              <span className="flex flex-wrap justify-between gap-1 border-t border-slate-100 pt-1.5 text-[11px]">
-                <span>
+              <span className="flex flex-wrap justify-between gap-1 border-t border-[var(--border)] pt-1.5 text-[11px]">
+                <span className="font-sans tabular-nums">
                   {s.sem_preco === s.itens
                     ? "Não precificado"
                     : (s.sem_preco ? "Custo parcial " : "Custo ") +

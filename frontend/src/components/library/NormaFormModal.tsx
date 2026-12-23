@@ -2,7 +2,6 @@
 
 import React, { useRef, useState } from "react";
 import {
-  AlertCircle,
   CheckCircle2,
   FileUp,
   Globe,
@@ -15,9 +14,11 @@ import {
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { StatusAlert } from "@/components/ui/status-alert";
 import { Textarea } from "@/components/ui/textarea";
 import { createNormaDocumento, deleteNormaDocumento, updateNormaDocumento } from "@/lib/api";
 import { formatFileSize } from "@/lib/formatters";
@@ -56,15 +57,25 @@ export function NormaFormModal({
   onClose,
   onSaved,
 }: NormaFormModalProps) {
-  if (!initial) return null;
   return (
-    <NormaFormModalInner
-      key={initial.doc?.id ?? `new-${initial.defaultConcessionariaId ?? "nac"}-${initial.defaultCategoria ?? "norma_mmgd"}`}
-      initial={initial}
-      concessionarias={concessionarias}
-      onClose={onClose}
-      onSaved={onSaved}
-    />
+    <Dialog
+      open={Boolean(initial)}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      labelledBy="norma-form-modal-title"
+      className="w-[min(680px,94vw)] max-h-[92dvh] p-0"
+    >
+      {initial && (
+        <NormaFormModalInner
+          key={initial.doc?.id ?? `new-${initial.defaultConcessionariaId ?? "nac"}-${initial.defaultCategoria ?? "norma_mmgd"}`}
+          initial={initial}
+          concessionarias={concessionarias}
+          onClose={onClose}
+          onSaved={onSaved}
+        />
+      )}
+    </Dialog>
   );
 }
 
@@ -226,50 +237,45 @@ function NormaFormModalInner({
   return (
     <div
       id="modal-norma-form"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/60 p-4 backdrop-blur-[2px]"
-      onClick={onClose}
+      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--surface)]"
     >
-      <div
-        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Cabeçalho */}
-        <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#11182B] px-5 py-4 text-white">
-          <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-[#F5A114]">
-              Curadoria Normativa &amp; Modelos
-            </p>
-            <h2 className="font-display text-base sm:text-lg font-extrabold truncate">
-              {canEditExistingDirectly
-                ? "Atualizar Norma / Anexar Arquivo"
-                : isEdit
-                  ? "Anexar Versão no Meu Acervo Privado"
-                  : "Adicionar Norma / Modelo"}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fechar modal"
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-slate-200 hover:bg-white/20 cursor-pointer"
+      {/* Cabeçalho */}
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--navy-950)] px-5 py-4 text-[var(--surface)]">
+        <div className="min-w-0">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[var(--amber-500)]">
+            Curadoria Normativa &amp; Modelos
+          </p>
+          <h2
+            id="norma-form-modal-title"
+            className="truncate font-sans text-base font-extrabold sm:text-lg"
           >
-            <X className="h-4 w-4" />
-          </button>
+            {canEditExistingDirectly
+              ? "Atualizar Norma / Anexar Arquivo"
+              : isEdit
+                ? "Anexar Versão no Meu Acervo Privado"
+                : "Adicionar Norma / Modelo"}
+          </h2>
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Fechar modal"
+          className="app-focus-dark -mr-1.5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-[var(--surface)]/10 text-[var(--surface)]/85 transition-colors hover:bg-[var(--surface)]/20 hover:text-[var(--surface)]"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
 
-        {/* Formulário */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4">
-          {errorMsg && (
-            <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
+      {/* Formulário */}
+      <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4">
+        {errorMsg && (
+          <StatusAlert severity="blocking" title={errorMsg} />
+        )}
 
           {/* Toggle de Escopo (somente na criação ou quando criando versão privada) */}
           {!canEditExistingDirectly && (
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                 Escopo de Visibilidade (Multi-Tenant)
               </p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -279,14 +285,14 @@ function NormaFormModalInner({
                   className={cn(
                     "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer",
                     escopo === "privado"
-                      ? "border-[#11182B] bg-[#11182B] text-white"
-                      : "border-[#E2E8F0] bg-white text-[#334155] hover:border-[#CBD5E1]",
+                      ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
+                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--line)]",
                   )}
                 >
-                  <Lock className={cn("h-4 w-4 shrink-0", escopo === "privado" ? "text-[#F5A114]" : "text-[#64748B]")} />
+                  <Lock className={cn("h-4 w-4 shrink-0", escopo === "privado" ? "text-[var(--amber-500)]" : "text-[var(--ink-muted)]")} />
                   <div>
                     <p className="text-xs font-bold">Meu Acervo / Nota do Integrador</p>
-                    <p className={cn("text-[10px]", escopo === "privado" ? "text-slate-300" : "text-[#64748B]")}>
+                    <p className={cn("text-[10px]", escopo === "privado" ? "text-[var(--surface)]/75" : "text-[var(--ink-muted)]")}>
                       Privado da sua empresa (isolado por tenant)
                     </p>
                   </div>
@@ -301,14 +307,14 @@ function NormaFormModalInner({
                     !isAdmin && "opacity-50 cursor-not-allowed",
                     isAdmin && "cursor-pointer",
                     escopo === "global"
-                      ? "border-[#F5A114] bg-[#FFFBEB] text-[#11182B]"
-                      : "border-[#E2E8F0] bg-white text-[#334155] hover:border-[#CBD5E1]",
+                      ? "border-[var(--amber-500)] bg-[var(--amber-bg)] text-[var(--ink)]"
+                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--line)]",
                   )}
                 >
-                  <Globe className={cn("h-4 w-4 shrink-0", escopo === "global" ? "text-[#D97706]" : "text-[#64748B]")} />
+                  <Globe className={cn("h-4 w-4 shrink-0", escopo === "global" ? "text-[var(--amber-700)]" : "text-[var(--ink-muted)]")} />
                   <div>
                     <p className="text-xs font-bold">Global do Sistema</p>
-                    <p className="text-[10px] text-[#64748B]">
+                    <p className="text-[10px] text-[var(--ink-muted)]">
                       {isAdmin ? "Visível para todos os integradores (Admin)" : "Exclusivo perfil administrador"}
                     </p>
                   </div>
@@ -426,6 +432,9 @@ function NormaFormModalInner({
           <div className="space-y-1.5">
             <Label>Anexar Arquivo (PDF, DOCX, ODT, XLSX, DWG, DXF ou ZIP · máx. 25 MB)</Label>
             <div
+              role="button"
+              tabIndex={0}
+              aria-label="Selecionar ou arrastar arquivo da norma"
               onDragOver={(e) => {
                 e.preventDefault();
                 setDragActive(true);
@@ -433,13 +442,19 @@ function NormaFormModalInner({
               onDragLeave={() => setDragActive(false)}
               onDrop={handleDrop}
               onClick={() => fileInputRef.current?.click()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
               className={cn(
-                "flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-4 py-5 text-center transition-colors cursor-pointer",
+                "app-focus flex flex-col items-center justify-center gap-1.5 rounded-[var(--radius-sheet)] border-2 border-dashed px-4 py-5 text-center transition-colors cursor-pointer",
                 dragActive
-                  ? "border-[#F5A114] bg-[#FFFBEB]"
+                  ? "border-[var(--amber-500)] bg-[var(--amber-bg)]"
                   : selectedFile
-                    ? "border-emerald-300 bg-emerald-50/60"
-                    : "border-[#CBD5E1] bg-[#F8FAFC] hover:border-[#94A3B8]",
+                    ? "border-[var(--success-border)] bg-[var(--success-bg)]/60"
+                    : "border-[var(--line)] bg-[var(--surface-subtle)] hover:border-[var(--ink-muted)]",
               )}
             >
               <input
@@ -452,19 +467,19 @@ function NormaFormModalInner({
               />
               {selectedFile ? (
                 <>
-                  <CheckCircle2 className="h-6 w-6 text-emerald-600" />
-                  <p className="text-xs font-bold text-emerald-900">{selectedFile.name}</p>
-                  <p className="text-[11px] text-emerald-700">
+                  <CheckCircle2 className="h-6 w-6 text-[var(--success)]" />
+                  <p className="text-xs font-bold text-[var(--success-text)]">{selectedFile.name}</p>
+                  <p className="text-[11px] text-[var(--success-text)]">
                     {formatFileSize(selectedFile.size)} · Clique para substituir
                   </p>
                 </>
               ) : (
                 <>
-                  <FileUp className="h-6 w-6 text-[#64748B]" />
-                  <p className="text-xs font-bold text-[#11182B]">
+                  <FileUp className="h-6 w-6 text-[var(--ink-muted)]" />
+                  <p className="text-xs font-bold text-[var(--ink)]">
                     Arraste o arquivo aqui ou clique para selecionar
                   </p>
-                  <p className="text-[11px] text-[#64748B]">
+                  <p className="text-[11px] text-[var(--ink-muted)]">
                     {existingDoc?.has_uploaded_file
                       ? `Arquivo atual no cofre: ${existingDoc.original_filename || "anexado"} (enviar novo substitui o atual)`
                       : "Armazenado em cofre privado com validação de extensão e assinatura binária"}
@@ -473,7 +488,7 @@ function NormaFormModalInner({
               )}
             </div>
             {fileError && (
-              <p className="text-xs font-semibold text-rose-700">{fileError}</p>
+              <p className="text-xs font-semibold text-[var(--danger-text)]">{fileError}</p>
             )}
           </div>
 
@@ -501,7 +516,7 @@ function NormaFormModalInner({
           </div>
 
           {/* Rodapé */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4">
             <div>
               {canEditExistingDirectly && existingDoc?.pode_excluir && existingDoc.escopo === "privado" && (
                 <Button
@@ -510,9 +525,9 @@ function NormaFormModalInner({
                   size="sm"
                   onClick={handleDelete}
                   disabled={deleting || saving}
-                  className="text-rose-600 border-rose-200 hover:bg-rose-50"
+                  className="text-[var(--danger-text)] border-[var(--danger-border)] hover:bg-[var(--danger-bg)]"
                 >
-                  {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                  {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Trash2 className="h-3.5 w-3.5" />}
                   Excluir
                 </Button>
               )}
@@ -523,16 +538,15 @@ function NormaFormModalInner({
               </Button>
               <Button id="btn-submit-norma-form" type="submit" variant="navy" size="sm" disabled={saving}>
                 {saving ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
                 ) : (
-                  <Upload className="h-3.5 w-3.5 text-[#F5A114]" />
+                  <Upload className="h-3.5 w-3.5 text-[var(--amber-500)]" />
                 )}
                 {canEditExistingDirectly ? "Salvar Alterações" : "Cadastrar na Biblioteca"}
               </Button>
             </div>
           </div>
-        </form>
-      </div>
+      </form>
     </div>
   );
 }

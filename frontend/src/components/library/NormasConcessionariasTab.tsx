@@ -250,10 +250,10 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
       <div
         key={doc.id}
         className={cn(
-          "flex flex-col justify-between rounded-xl border bg-white p-4 transition-colors",
+          "flex flex-col justify-between rounded-xl border bg-[var(--surface)] p-4 transition-colors",
           isPendingOrOld
-            ? "border-amber-200/90 hover:border-amber-300"
-            : "border-[#E2E8F0] hover:border-[#CBD5E1]",
+            ? "border-[var(--amber-border)] hover:border-[var(--amber-500)]"
+            : "border-[var(--border)] hover:border-[var(--line)]",
         )}
       >
         <div className="space-y-2.5">
@@ -263,18 +263,18 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
               <span
                 className={cn(
                   "inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
-                  catMeta?.badgeClass || "bg-slate-100 text-slate-700 border-slate-200",
+                  catMeta?.badgeClass || "bg-[var(--surface-subtle)] text-[var(--ink)] border-[var(--border)]",
                 )}
               >
                 {catMeta?.shortBadge || doc.categoria_label}
               </span>
-              <span className="rounded-md bg-[#F1F5F9] px-2 py-0.5 font-mono text-[10px] font-bold text-[#11182B]">
+              <span className="rounded-md bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink)]">
                 {doc.formato || "PDF"}
               </span>
             </div>
 
             {doc.escopo === "privado" && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-violet-50 border border-violet-200 px-1.5 py-0.5 text-[10px] font-bold text-violet-800">
+              <span className="inline-flex items-center gap-1 rounded-md bg-[var(--surface-subtle)] border border-[var(--line)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--navy-800)]">
                 <Lock className="h-2.5 w-2.5" />
                 Meu Acervo
               </span>
@@ -284,21 +284,21 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
           {/* Código & Revisão */}
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
             {doc.codigo_norma && (
-              <span className="font-mono font-bold text-[#0F172A]">{doc.codigo_norma}</span>
+              <span className="font-mono font-bold text-[var(--ink)]">{doc.codigo_norma}</span>
             )}
-            {doc.codigo_norma && <span className="text-[#CBD5E1]">·</span>}
-            <span className="text-[#64748B]">
+            {doc.codigo_norma && <span className="text-[var(--line)]">·</span>}
+            <span className="text-[var(--ink-muted)]">
               {doc.revisao ? doc.revisao : "Revisão não informada"}
             </span>
           </div>
 
           {/* Título + Resumo prático */}
           <div>
-            <h3 className="line-clamp-2 text-sm font-bold leading-snug text-[#0F172A]">
+            <h3 className="line-clamp-2 text-sm font-bold leading-snug text-[var(--ink)]">
               {doc.titulo}
             </h3>
             {doc.resumo_exigencias && (
-              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#475569]">
+              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--ink-muted)]">
                 {doc.resumo_exigencias}
               </p>
             )}
@@ -306,18 +306,18 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
 
           {/* Nota de pendência ou nota do integrador */}
           {doc.notas_praticas ? (
-            <p className="line-clamp-2 rounded-lg border border-violet-200/70 bg-violet-50/50 px-2.5 py-1.5 text-[11px] text-violet-900">
+            <p className="line-clamp-2 rounded-lg border border-[var(--line)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-[11px] text-[var(--ink)]">
               <strong>Nota:</strong> {doc.notas_praticas}
             </p>
           ) : isPendingOrOld && doc.observacao_verificacao ? (
-            <p className="line-clamp-2 rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-1.5 text-[11px] text-amber-900">
+            <p className="line-clamp-2 rounded-lg border border-[var(--amber-border)] bg-[var(--amber-bg)]/70 px-2.5 py-1.5 text-[11px] text-[var(--warning-text)]">
               {doc.observacao_verificacao}
             </p>
           ) : null}
         </div>
 
         {/* Rodapé: Selo de status + Ações */}
-        <div className="mt-4 space-y-2.5 border-t border-[#F1F5F9] pt-3">
+        <div className="mt-4 space-y-2.5 border-t border-[var(--border)] pt-3">
           <div className="flex items-center justify-between gap-2">
             <span
               className={cn(
@@ -330,7 +330,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
             </span>
             {doc.has_uploaded_file && (
               <span
-                className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-emerald-800"
+                className="inline-flex items-center gap-1 rounded-md border border-[var(--success-border)] bg-[var(--success-bg)] px-1.5 py-0.5 text-[10px] font-mono font-bold text-[var(--success-text)]"
                 title={doc.original_filename || "Anexo cadastrado"}
               >
                 <FileCheck2 className="h-2.5 w-2.5 shrink-0" />
@@ -347,7 +347,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
               className="h-7 flex-1 px-2 text-[11px]"
               onClick={() => setPreviewDoc(doc)}
             >
-              <Eye className={cn("h-3 w-3", doc.has_uploaded_file ? "text-[#F5A114]" : "text-[#11182B]")} />
+              <Eye className={cn("h-3 w-3", doc.has_uploaded_file ? "text-[var(--amber-500)]" : "text-[var(--ink)]")} />
               Visualizar
             </Button>
 
@@ -358,7 +358,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
             ) : doc.url_oficial ? (
               <Button asChild variant="outline" size="sm" className="h-7 flex-1 px-2 text-[11px]">
                 <a href={doc.url_oficial} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="h-3 w-3 text-[#0284C7]" />
+                  <ExternalLink className="h-3 w-3 text-[var(--amber-700)]" />
                   Abrir Fonte
                 </a>
               </Button>
@@ -369,7 +369,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                 asChild
                 variant="ghost"
                 size="sm"
-                className="h-7 w-7 p-0 border border-[#E2E8F0] text-[#475569] hover:text-[#0284C7]"
+                className="h-7 w-7 p-0 border border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--amber-700)]"
                 title="Abrir fonte oficial original"
               >
                 <a href={doc.url_oficial} target="_blank" rel="noopener noreferrer" aria-label="Abrir fonte oficial">
@@ -385,7 +385,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
               className={cn(
                 "h-7 px-2 text-[11px]",
                 !(isPendingOrOld && !doc.has_uploaded_file) &&
-                  "border border-[#E2E8F0] text-[#475569] hover:text-[#11182B]",
+                  "border border-[var(--border)] text-[var(--ink-muted)] hover:text-[var(--ink)]",
               )}
               title="Anexar ou atualizar arquivo PDF / modelo editável"
               onClick={() =>
@@ -408,9 +408,9 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
 
   if (!data) {
     return (
-      <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white px-6 py-12 text-center">
-        <AlertCircle className="mx-auto h-8 w-8 text-[#94A3B8]" />
-        <p className="mt-2 text-sm font-bold text-[#11182B]">
+      <div className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface)] px-6 py-12 text-center">
+        <AlertCircle className="mx-auto h-8 w-8 text-[var(--ink-muted)]" />
+        <p className="mt-2 text-sm font-bold text-[var(--ink)]">
           Não foi possível carregar o acervo de Normas &amp; Concessionárias.
         </p>
       </div>
@@ -421,15 +421,15 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
     <div className="space-y-5">
       {/* Feedback de curadoria */}
       {feedback && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs sm:text-sm font-medium text-emerald-900">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-3 text-xs sm:text-sm font-medium text-[var(--success-text)]">
           <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success)]" />
             {feedback}
           </span>
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
+            className="text-xs font-bold text-[var(--success-text)] hover:underline cursor-pointer"
           >
             Fechar
           </button>
@@ -439,27 +439,27 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
       {/* 1. Card de Destaque no Topo — Base Regulatória Nacional */}
       <section
         id="card-base-regulatoria-nacional"
-        className="overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-xs"
+        className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#11182B] px-4 py-3.5 sm:px-5 text-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--navy-950)] px-4 py-3.5 sm:px-5 text-[var(--surface)]">
           <button
             type="button"
             onClick={() => setNationalExpanded((v) => !v)}
             className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F5A114]/15 border border-[#F5A114]/40 text-[#F5A114]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--amber-500)]/15 border border-[var(--amber-500)]/40 text-[var(--amber-500)]">
               <Landmark className="h-4 w-4" />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-sm sm:text-base font-extrabold text-white">
-                  Base Regulatória Nacional (Obrigatória para todas as 64 concessionárias)
+                <h2 className="font-sans text-sm sm:text-base font-extrabold text-[var(--surface)]">
+                  Base Regulatória Nacional (Obrigatória para todas as {data?.kpis.total_concessionarias ?? 66} concessionárias)
                 </h2>
-                <span className="rounded-md bg-white/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[#F5A114]">
+                <span className="rounded-md bg-[var(--surface)]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--amber-500)]">
                   {filteredNational.length} normas federais &amp; ABNT
                 </span>
               </div>
-              <p className="truncate text-xs text-slate-300">
+              <p className="truncate text-xs text-[var(--surface)]/75">
                 Lei 14.300 · ANEEL REN 1.000/1.059 · PRODIST Módulo 3 · ABNT NBR 16690 &amp; NBR 5410 · Portaria INMETRO nº 140/2022
               </p>
             </div>
@@ -470,7 +470,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 border-white/20 bg-white/10 text-xs text-white hover:bg-white/20 hover:text-white"
+              className="h-8 border-[var(--surface)]/20 bg-[var(--surface)]/10 text-xs text-[var(--surface)] hover:bg-[var(--surface)]/20 hover:text-[var(--surface)]"
               onClick={() =>
                 setNormaModal({
                   mode: "create",
@@ -479,14 +479,14 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                 })
               }
             >
-              <Plus className="h-3.5 w-3.5 text-[#F5A114]" />
+              <Plus className="h-3.5 w-3.5 text-[var(--amber-500)]" />
               Add Nacional
             </Button>
             <button
               type="button"
               onClick={() => setNationalExpanded((v) => !v)}
               aria-label={nationalExpanded ? "Recolher base nacional" : "Expandir base nacional"}
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-slate-200 hover:bg-white/20 cursor-pointer"
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--surface)]/10 text-[var(--surface)]/85 hover:bg-[var(--surface)]/20 cursor-pointer"
             >
               {nationalExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </button>
@@ -494,9 +494,9 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
         </div>
 
         {nationalExpanded && (
-          <div className="grid grid-cols-1 gap-3.5 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-3 bg-[#F8FAFC]/50">
+          <div className="grid grid-cols-1 gap-3.5 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-3 bg-[var(--surface-subtle)]/50">
             {filteredNational.length === 0 ? (
-              <p className="col-span-full text-center text-xs text-[#64748B] py-4">
+              <p className="col-span-full text-center text-xs text-[var(--ink-muted)] py-4">
                 Nenhuma norma nacional corresponde aos filtros aplicados.
               </p>
             ) : (
@@ -507,11 +507,11 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
       </section>
 
       {/* 2. Barra de Busca, Controles Rápidos e Chips de Filtro */}
-      <Card className="border-[#E2E8F0] shadow-xs">
+      <Card className="border-[var(--border)]">
         <CardContent className="space-y-4 p-4 sm:p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="relative flex-1 max-w-xl">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
               <Input
                 id="input-lib-normas-search"
                 value={search}
@@ -535,11 +535,11 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
                   onlyInVault
-                    ? "border-emerald-500 bg-emerald-50 text-emerald-900"
-                    : "border-[#E2E8F0] bg-white text-[#475569] hover:border-emerald-300 hover:text-emerald-800",
+                    ? "border-[var(--success)] bg-[var(--success-bg)] text-[var(--success-text)]"
+                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--success)] hover:text-[var(--success-text)]",
                 )}
               >
-                <FileCheck2 className="h-3.5 w-3.5 text-emerald-600" />
+                <FileCheck2 className="h-3.5 w-3.5 text-[var(--success)]" />
                 Anexos cadastrados
                 <span className="rounded bg-black/5 px-1 font-mono text-[10px]">
                   {data.kpis.arquivos_no_cofre ?? 0}
@@ -559,8 +559,8 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
                   onlyPending
-                    ? "border-[#F5A114] bg-[#FEF3C7] text-[#92400E]"
-                    : "border-[#E2E8F0] bg-white text-[#475569] hover:border-[#CBD5E1]",
+                    ? "border-[var(--amber-500)] bg-[var(--amber-bg)] text-[var(--amber-700)]"
+                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--line)]",
                 )}
               >
                 <FileWarning className="h-3.5 w-3.5" />
@@ -575,7 +575,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                 variant="ghost"
                 size="sm"
                 onClick={handleToggleExpandAll}
-                className="text-xs text-[#475569]"
+                className="text-xs text-[var(--ink-muted)]"
               >
                 {expandAllOverride === true ? "Recolher todos" : "Expandir todos"}
               </Button>
@@ -594,15 +594,15 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                 }
                 className="text-xs font-bold"
               >
-                <Plus className="h-3.5 w-3.5 text-[#F5A114]" />
+                <Plus className="h-3.5 w-3.5 text-[var(--amber-500)]" />
                 Adicionar Norma / Modelo
               </Button>
             </div>
           </div>
 
           {/* Chips por Grupo Econômico / Região */}
-          <div className="border-t border-[#F1F5F9] pt-3">
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+          <div className="border-t border-[var(--border)] pt-3">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
               Filtrar por Grupo Econômico / Região
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -613,12 +613,12 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
                   selectedGroup === "ALL"
-                    ? "bg-[#11182B] text-white"
-                    : "border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#CBD5E1] hover:text-[#11182B]",
+                    ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                    : "border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:border-[var(--line)] hover:text-[var(--ink)]",
                 )}
               >
                 <span>Todas</span>
-                <span className={cn("font-mono text-[10px]", selectedGroup === "ALL" ? "text-[#F5A114]" : "opacity-80")}>
+                <span className={cn("font-mono text-[10px]", selectedGroup === "ALL" ? "text-[var(--amber-500)]" : "opacity-80")}>
                   {concessionarias.length}
                 </span>
               </button>
@@ -635,12 +635,12 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                     className={cn(
                       "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
                       active
-                        ? "bg-[#11182B] text-white"
-                        : "border border-[#E2E8F0] bg-white text-[#334155] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]",
+                        ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                        : "border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--line)] hover:bg-[var(--surface-subtle)]",
                     )}
                   >
                     <span>{chip}</span>
-                    <span className={cn("font-mono text-[10px]", active ? "text-[#F5A114]" : "text-[#64748B]")}>
+                    <span className={cn("font-mono text-[10px]", active ? "text-[var(--amber-500)]" : "text-[var(--ink-muted)]")}>
                       {count}
                     </span>
                   </button>
@@ -650,8 +650,8 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
           </div>
 
           {/* Chips por Categoria de Documento */}
-          <div className="border-t border-[#F1F5F9] pt-3">
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+          <div className="border-t border-[var(--border)] pt-3">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
               Filtrar por Categoria de Documento
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -661,8 +661,8 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                 className={cn(
                   "rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer",
                   selectedCategory === "ALL"
-                    ? "border-[#11182B] bg-[#11182B] text-white"
-                    : "border-[#E2E8F0] bg-white text-[#475569] hover:border-[#CBD5E1]",
+                    ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
+                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--line)]",
                 )}
               >
                 Todos
@@ -677,8 +677,8 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                     className={cn(
                       "rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer",
                       active
-                        ? "border-[#F5A114] bg-[#FEF3C7] text-[#92400E] font-bold"
-                        : "border-[#E2E8F0] bg-white text-[#475569] hover:border-[#CBD5E1] hover:text-[#11182B]",
+                        ? "border-[var(--amber-500)] bg-[var(--amber-bg)] text-[var(--amber-700)] font-bold"
+                        : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--line)] hover:text-[var(--ink)]",
                     )}
                   >
                     {cat.label}
@@ -691,10 +691,10 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
       </Card>
 
       {/* 3. Lista de Acordeões das Concessionárias */}
-      <div className="flex items-center justify-between text-xs text-[#64748B] px-1">
+      <div className="flex items-center justify-between text-xs text-[var(--ink-muted)] px-1">
         <span>
-          Exibindo <strong className="text-[#11182B]">{visibleConcessionarias.length}</strong> de{" "}
-          <strong className="text-[#11182B]">{filteredConcessionarias.length}</strong> concessionárias encontradas
+          Exibindo <strong className="text-[var(--ink)]">{visibleConcessionarias.length}</strong> de{" "}
+          <strong className="text-[var(--ink)]">{filteredConcessionarias.length}</strong> concessionárias encontradas
         </span>
         {isAnyFilterActive && (
           <button
@@ -706,7 +706,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
               setOnlyPending(false);
               setOnlyInVault(false);
             }}
-            className="font-bold text-[#B45309] hover:underline cursor-pointer"
+            className="font-bold text-[var(--amber-700)] hover:underline cursor-pointer"
           >
             Limpar filtros
           </button>
@@ -714,12 +714,12 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
       </div>
 
       {filteredConcessionarias.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white px-6 py-12 text-center">
-          <BookOpen className="mx-auto h-8 w-8 text-[#94A3B8]" />
-          <p className="mt-2 text-sm font-bold text-[#11182B]">
+        <div className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface)] px-6 py-12 text-center">
+          <BookOpen className="mx-auto h-8 w-8 text-[var(--ink-muted)]" />
+          <p className="mt-2 text-sm font-bold text-[var(--ink)]">
             Nenhuma concessionária encontrada com os filtros selecionados.
           </p>
-          <p className="mt-1 text-xs text-[#64748B]">
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">
             Tente limpar a busca ou ajustar os filtros rápidos de cofre e pendências.
           </p>
         </div>
@@ -735,55 +735,55 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
               <section
                 key={conc.id}
                 id={`accordion-conc-${conc.id}`}
-                className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-xs"
+                className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
               >
                 {/* Cabeçalho estilo Aldo Solar */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F1F5F9] bg-[#F8FAFC] px-4 py-3.5 sm:px-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3.5 sm:px-5">
                   <button
                     type="button"
                     onClick={() => toggleAccordion(conc.id, isOpen)}
                     className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
                   >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#11182B]">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)]">
                       <Building2 className="h-4 w-4" />
                     </div>
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <h2 className="font-display text-sm sm:text-base font-extrabold text-[#11182B]">
+                        <h2 className="font-sans text-sm sm:text-base font-extrabold text-[var(--ink)]">
                           {conc.sigla}
                         </h2>
-                        <Badge variant="outline" className="bg-white font-mono text-[10px]">
+                        <Badge variant="outline" className="bg-[var(--surface)] font-mono text-[10px]">
                           {conc.ufs.join(" · ")}
                         </Badge>
-                        <span className="rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold text-[#475569]">
+                        <span className="rounded-md bg-[var(--surface-subtle)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ink-muted)]">
                           {conc.grupo_economico}
                         </span>
                         <span
                           className={cn(
                             "rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold",
                             completudeFull
-                              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                              ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]"
                               : conc.categorias_cobertas >= 5
-                                ? "border-sky-200 bg-sky-50 text-sky-800"
-                                : "border-amber-200 bg-amber-50 text-amber-800",
+                                ? "border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--navy-800)]"
+                                : "border-[var(--amber-border)] bg-[var(--amber-bg)] text-[var(--amber-700)]",
                           )}
                         >
                           {conc.categorias_cobertas}/{conc.total_categorias} categorias cobertas
                         </span>
                         {localFilesCount > 0 && (
                           <span
-                            className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-800"
+                            className="inline-flex items-center gap-1 rounded-md border border-[var(--success-border)] bg-[var(--success-bg)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--success-text)]"
                             title="Registros com anexo cadastrado. O acesso é verificado ao abrir o arquivo."
                           >
-                            <FileCheck2 className="h-3 w-3 text-emerald-600" />
+                            <FileCheck2 className="h-3 w-3 text-[var(--success)]" />
                             {localFilesCount} com anexo
                           </span>
                         )}
                       </div>
-                      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#64748B]">
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--ink-muted)]">
                         <span className="truncate max-w-[340px]">{conc.nome_oficial}</span>
                         <span>·</span>
-                        <span className="font-semibold text-[#334155]">
+                        <span className="font-semibold text-[var(--ink)]">
                           {conc.total_docs} docs · {conc.verificados_count} verificados
                           {conc.pendentes_count > 0 ? ` · ${conc.pendentes_count} pend.` : ""}
                         </span>
@@ -800,9 +800,9 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                         href={conc.url_portal_gd}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#11182B] hover:bg-[#F1F5F9] transition-colors"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors"
                       >
-                        <Globe className="h-3 w-3 text-[#D97706]" />
+                        <Globe className="h-3 w-3 text-[var(--amber-700)]" />
                         Portal Oficial
                       </a>
                     )}
@@ -815,7 +815,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                           defaultCategoria: "norma_mmgd",
                         })
                       }
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#475569] hover:text-[#11182B] hover:bg-[#F1F5F9] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
                       Norma
@@ -824,7 +824,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                       type="button"
                       onClick={() => toggleAccordion(conc.id, isOpen)}
                       aria-label={isOpen ? "Recolher concessionária" : "Expandir concessionária"}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#475569] hover:text-[#11182B] cursor-pointer"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
                     >
                       {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                     </button>
@@ -833,17 +833,17 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
 
                 {/* Conteúdo expandido: Faixa de Exigências Rápidas + Grid 3 colunas */}
                 {isOpen && (
-                  <div className="divide-y divide-[#F1F5F9]">
+                  <div className="divide-y divide-[var(--border)]">
                     {/* Faixa compacta: Checklist & Exigências Rápidas de Projeto */}
-                    <div className="bg-[#FFFDF7] px-4 py-3.5 sm:px-5 space-y-2.5">
+                    <div className="bg-[var(--surface)] px-4 py-3.5 sm:px-5 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <ShieldCheck className="h-4 w-4 text-[#D97706]" />
-                          <p className="text-xs font-extrabold uppercase tracking-wider text-[#11182B]">
+                          <ShieldCheck className="h-4 w-4 text-[var(--amber-700)]" />
+                          <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink)]">
                             Checklist &amp; Exigências Rápidas de Projeto
                           </p>
                           {conc.has_regras_personalizadas && (
-                            <span className="rounded-md bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold text-violet-800">
+                            <span className="rounded-md bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--navy-800)]">
                               Personalizado
                             </span>
                           )}
@@ -852,47 +852,47 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-7 px-2.5 text-[11px] bg-white"
+                          className="h-7 px-2.5 text-[11px] bg-[var(--surface)]"
                           onClick={() => setRegrasModalConc(conc)}
                         >
-                          <Pencil className="h-3 w-3 text-[#D97706]" />
+                          <Pencil className="h-3 w-3 text-[var(--amber-700)]" />
                           Editar checklist / notas
                         </Button>
                       </div>
 
                       {/* Badges objetivos */}
                       <div className="flex flex-wrap gap-1.5 text-[11px]">
-                        <span className="rounded-md border border-[#E2E8F0] bg-white px-2 py-0.5 font-semibold text-[#1E293B]">
+                        <span className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-semibold text-[var(--ink)]">
                           Formatos: <span className="font-mono">{(r.formatos_aceitos || ["PDF"]).join(" / ")}</span>
                         </span>
                         {r.assinatura_aceita && (
-                          <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-900">
+                          <span className="rounded-md border border-[var(--success-border)] bg-[var(--success-bg)] px-2 py-0.5 font-semibold text-[var(--success-text)]">
                             Assinatura: {r.assinatura_aceita}
                           </span>
                         )}
                         {r.exige_modelo_procuracao_proprio && (
-                          <span className="rounded-md border border-pink-200 bg-pink-50 px-2 py-0.5 font-semibold text-pink-900">
+                          <span className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 py-0.5 font-semibold text-[var(--ink)]">
                             Modelo próprio de Procuração
                           </span>
                         )}
                         {r.exige_modelo_memorial_proprio && (
-                          <span className="rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 font-semibold text-violet-900">
+                          <span className="rounded-md border border-[var(--line)] bg-[var(--surface-subtle)] px-2 py-0.5 font-semibold text-[var(--ink)]">
                             Memorial padrão próprio
                           </span>
                         )}
                         {r.exige_dwg_dxf && (
-                          <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-900">
+                          <span className="rounded-md border border-[var(--navy-950)]/25 bg-[var(--surface-subtle)] px-2 py-0.5 font-semibold text-[var(--navy-950)]">
                             Exige DWG / DXF
                           </span>
                         )}
                         {r.exige_dsv_ca && (
-                          <span className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 font-semibold text-rose-900">
+                          <span className="rounded-md border border-[var(--danger-border)] bg-[var(--danger-bg)] px-2 py-0.5 font-semibold text-[var(--danger-text)]">
                             Exige DSV (Seccionamento Visível CA)
                           </span>
                         )}
                         {r.atencao_inversao_fluxo && (
-                          <span className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-100/80 px-2 py-0.5 font-bold text-amber-950">
-                            <AlertTriangle className="h-3 w-3 text-amber-700" />
+                          <span className="inline-flex items-center gap-1 rounded-md border border-[var(--amber-border)] bg-[var(--amber-bg)] px-2 py-0.5 font-bold text-[var(--warning-text)]">
+                            <AlertTriangle className="h-3 w-3 text-[var(--amber-700)]" />
                             Atenção: Inversão de Fluxo
                           </span>
                         )}
@@ -901,32 +901,32 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                       {/* Pegadinhas + Padrão de entrada + Canal técnico */}
                       <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2 text-xs">
                         {r.pegadinhas_reprovacao && r.pegadinhas_reprovacao.length > 0 && (
-                          <div className="rounded-lg border border-amber-200/80 bg-white px-3 py-2">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                          <div className="rounded-lg border border-[var(--amber-border)] bg-[var(--surface)] px-3 py-2">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--amber-700)]">
                               Principais motivos de reprovação (&ldquo;Pegadinhas&rdquo;)
                             </p>
-                            <ul className="mt-1 space-y-0.5 text-[11px] text-[#334155] list-disc pl-4">
+                            <ul className="mt-1 space-y-0.5 text-[11px] text-[var(--ink)] list-disc pl-4">
                               {r.pegadinhas_reprovacao.slice(0, 4).map((p, i) => (
                                 <li key={i}>{p}</li>
                               ))}
                             </ul>
                           </div>
                         )}
-                        <div className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 space-y-1 text-[11px] text-[#334155]">
+                        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 space-y-1 text-[11px] text-[var(--ink)]">
                           {r.obs_padrao_entrada && (
                             <p>
-                              <strong className="text-[#11182B]">Padrão / Proteções:</strong>{" "}
+                              <strong className="text-[var(--ink)]">Padrão / Proteções:</strong>{" "}
                               {r.obs_padrao_entrada}
                             </p>
                           )}
                           {conc.canal_tecnico && (
                             <p>
-                              <strong className="text-[#11182B]">Canal Técnico:</strong>{" "}
+                              <strong className="text-[var(--ink)]">Canal Técnico:</strong>{" "}
                               {conc.canal_tecnico}
                             </p>
                           )}
                           {r.notas_personalizadas && (
-                            <p className="text-violet-900">
+                            <p className="text-[var(--ink)]">
                               <strong>Nota do Escritório:</strong> {r.notas_personalizadas}
                             </p>
                           )}

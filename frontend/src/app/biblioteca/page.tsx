@@ -2,11 +2,9 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  AlertCircle,
   BookOpen,
   Boxes,
   Building2,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Compass,
@@ -44,7 +42,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { StatusAlert } from "@/components/ui/status-alert";
 import {
   deleteEquipmentDocument,
   downloadLibraryDiagramTemplateDxf,
@@ -512,19 +512,21 @@ export default function BibliotecaPage() {
     [equipmentDocs],
   );
 
+  const totalConcessionariasCount =
+    normasData?.kpis.total_concessionarias ?? (concessionarias.length || 66);
+  const totalDiagramUtilitiesCount =
+    diagramLibrary?.total_utilities ?? (concessionarias.length || 66);
+
   return (
     <div className="space-y-6">
       {/* Cabeçalho da Biblioteca */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#B45309]">
-            Acervo Técnico & Homologação
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#11182B]">
+          <h1 className="font-sans text-2xl font-extrabold tracking-tight text-[var(--ink)] sm:text-3xl">
             Biblioteca Técnica
           </h1>
-          <p className="max-w-2xl text-sm text-[#475569]">
-            Datasheets separados por fornecedor, normas e modelos das 64 concessionárias, diagramas ABNT e documentação INMETRO.
+          <p className="max-w-2xl text-sm text-[var(--ink-muted)]">
+            Datasheets separados por fornecedor, normas e modelos das {totalConcessionariasCount} concessionárias, diagramas ABNT e documentação INMETRO.
           </p>
         </div>
 
@@ -538,7 +540,7 @@ export default function BibliotecaPage() {
             disabled={syncing || loading}
           >
             {syncing ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
             ) : (
               <RefreshCw className="h-4 w-4" />
             )}
@@ -550,12 +552,12 @@ export default function BibliotecaPage() {
             variant="default"
             size="sm"
             onClick={() => setRegisterModalOpen(true)}
-            className="font-bold shadow-xs"
+            className="font-bold"
           >
             <PlusCircle className="h-4 w-4" />
             Cadastrar Equipamento
             {customDocs.length > 0 && (
-              <span className="ml-0.5 rounded bg-[#11182B]/15 px-1.5 py-0.5 font-mono text-[10px]">
+              <span className="ml-0.5 rounded-[var(--radius-stamp)] bg-[var(--ink)]/12 px-1.5 py-0.5 font-mono text-[10px]">
                 {customDocs.length}
               </span>
             )}
@@ -565,47 +567,49 @@ export default function BibliotecaPage() {
 
       {/* Feedback de sincronização / erro */}
       {syncFeedback && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs sm:text-sm font-medium text-emerald-900">
-          <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-            {syncFeedback}
-          </span>
-          <button
-            type="button"
-            onClick={() => setSyncFeedback(null)}
-            className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
-          >
-            Fechar
-          </button>
-        </div>
+        <StatusAlert
+          severity="success"
+          title={syncFeedback}
+          action={
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setSyncFeedback(null)}
+            >
+              Fechar
+            </Button>
+          }
+        />
       )}
 
       {errorMsg && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs sm:text-sm font-medium text-rose-800">
-          <span className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-            {errorMsg}
-          </span>
-          <button
-            type="button"
-            onClick={() => setErrorMsg(null)}
-            className="text-xs font-bold text-rose-700 hover:underline cursor-pointer"
-          >
-            Fechar
-          </button>
-        </div>
+        <StatusAlert
+          severity="blocking"
+          title={errorMsg}
+          action={
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setErrorMsg(null)}
+            >
+              Fechar
+            </Button>
+          }
+        />
       )}
 
       {/* KPIs compactos do acervo (incluindo cobertura normativa) */}
       <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:grid-cols-5">
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+        <div className="rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
             Datasheets &amp; Equip.
           </p>
-          <p className="mt-1 font-display text-2xl font-extrabold text-[#11182B]">
+          <p className="mt-1 font-sans text-2xl font-extrabold tabular-nums text-[var(--ink)]">
             {loading ? "—" : equipmentDocs.length}
           </p>
-          <p className="mt-0.5 text-xs text-[#64748B]">
+          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
             {moduleCount} módulos · {inverterCount} inversores
           </p>
         </div>
@@ -615,72 +619,72 @@ export default function BibliotecaPage() {
           type="button"
           onClick={() => setActiveTab("normas")}
           className={cn(
-            "rounded-xl border bg-white p-4 text-left transition-all cursor-pointer",
+            "app-focus rounded-[var(--radius-sheet)] border bg-[var(--surface)] p-4 text-left transition-colors cursor-pointer",
             activeTab === "normas"
-              ? "border-[#F5A114] ring-1 ring-[#F5A114]/40"
-              : "border-[#E2E8F0] hover:border-[#CBD5E1]",
+              ? "border-[var(--amber-500)] ring-1 ring-[var(--amber-500)]/40"
+              : "border-[var(--border)] hover:border-[var(--line)]",
           )}
         >
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B45309]">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--amber-700)]">
             Normas &amp; Modelos
           </p>
           <div className="mt-1 flex items-baseline gap-1.5">
-            <p className="font-display text-2xl font-extrabold text-[#11182B]">
+            <p className="font-sans text-2xl font-extrabold tabular-nums text-[var(--ink)]">
               {loading ? "—" : (normasData?.kpis.total_documentos ?? 0)}
             </p>
-            <span className="font-mono text-[11px] font-bold text-[#64748B]">
-              · {normasData?.kpis.total_concessionarias ?? 64} conc.
+            <span className="font-mono text-[11px] font-bold text-[var(--ink-muted)]">
+              · {totalConcessionariasCount} conc.
             </span>
           </div>
-          <p className="mt-0.5 text-[11px] text-[#64748B]">
-            <span className="font-semibold text-emerald-700">
+          <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
+            <span className="font-semibold text-[var(--success-text)]">
               {normasData?.kpis.arquivos_no_cofre ?? 0} anexos
             </span>
             {" · "}
-            <span className="font-semibold text-[#11182B]">
+            <span className="font-semibold text-[var(--ink)]">
               {normasData?.kpis.verificados ?? 0} verif.
             </span>
             {" · "}
-            <span className="font-semibold text-amber-700">
+            <span className="font-semibold text-[var(--amber-700)]">
               {normasData?.kpis.pendentes_pdf ?? 0} pend.
             </span>
           </p>
         </button>
 
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+        <div className="rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
             Fornecedores BR
           </p>
-          <p className="mt-1 font-display text-2xl font-extrabold text-[#11182B]">
+          <p className="mt-1 font-sans text-2xl font-extrabold tabular-nums text-[var(--ink)]">
             {loading ? "—" : suppliers.length}
           </p>
-          <p className="mt-0.5 text-xs text-[#64748B]">
+          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
             {customDocs.length > 0
               ? `+ ${customDocs.length} cadastro(s) próprio(s)`
               : "Catálogo sincronizado"}
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+        <div className="rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
             Modelos de Diagramas
           </p>
-          <p className="mt-1 font-display text-2xl font-extrabold text-[#11182B]">
+          <p className="mt-1 font-sans text-2xl font-extrabold tabular-nums text-[var(--ink)]">
             {loading ? "—" : (diagramLibrary?.total_models ?? 0) + (diagramLibrary?.universal_models?.length ?? 3)}
           </p>
-          <p className="mt-0.5 text-xs text-[#64748B]">
-            3 tipos × {(diagramLibrary?.total_utilities ?? 64) + 1} padrões · {utilitiesWithOfficialCount} c/ oficial
+          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+            3 tipos × {totalDiagramUtilitiesCount + 1} padrões · {utilitiesWithOfficialCount} c/ oficial
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+        <div className="rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
             Documentos INMETRO
           </p>
-          <p className="mt-1 font-display text-2xl font-extrabold text-[#047857]">
+          <p className="mt-1 font-sans text-2xl font-extrabold tabular-nums text-[var(--success-text)]">
             {loading ? "—" : inmetroPdfCount}
           </p>
-          <p className="mt-0.5 text-xs text-[#64748B]">
+          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
             Portaria INMETRO nº 140/2022
           </p>
         </div>
@@ -690,7 +694,7 @@ export default function BibliotecaPage() {
       <div
         role="tablist"
         aria-label="Seções da Biblioteca Técnica"
-        className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-[#E2E8F0] bg-white p-1.5 shadow-xs"
+        className="flex flex-wrap items-center gap-1.5 rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-1.5"
       >
         {[
           {
@@ -712,14 +716,14 @@ export default function BibliotecaPage() {
             domId: "tab-lib-normas",
             label: "Normas & Concessionárias",
             icon: Scale,
-            count: normasData?.kpis.total_concessionarias ?? 64,
+            count: totalConcessionariasCount,
           },
           {
             id: "diagrams" as const,
             domId: "tab-lib-diagrams",
             label: "Modelos de Diagramas",
             icon: Compass,
-            count: (diagramLibrary?.total_utilities ?? 64) + 1,
+            count: totalDiagramUtilitiesCount + 1,
           },
           {
             id: "inmetro" as const,
@@ -740,24 +744,24 @@ export default function BibliotecaPage() {
               aria-selected={active}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                "inline-flex flex-auto items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-bold whitespace-nowrap transition-all cursor-pointer",
+                "inline-flex min-h-11 flex-auto cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-control)] px-3 py-2 text-xs font-bold whitespace-nowrap transition-colors",
                 active
-                  ? "bg-[#11182B] text-white shadow-xs"
-                  : "text-[#475569] hover:bg-[#F8FAFC] hover:text-[#11182B]",
+                  ? "app-focus-dark bg-[var(--navy-950)] text-[var(--surface)]"
+                  : "app-focus text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]",
               )}
             >
               <Icon
                 className={cn(
                   "h-4 w-4 shrink-0",
-                  active ? "text-[#F5A114]" : "text-[#64748B]",
+                  active ? "text-[var(--amber-500)]" : "text-[var(--ink-muted)]",
                 )}
               />
               <span>{tab.label}</span>
               {tab.count !== undefined && (
                 <span
                   className={cn(
-                    "rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold",
-                    active ? "bg-white/15 text-white" : "bg-[#F1F5F9] text-[#475569]",
+                    "rounded-[var(--radius-stamp)] px-1.5 py-0.5 text-[10px] font-mono font-bold tabular-nums",
+                    active ? "bg-[var(--surface)]/15 text-[var(--surface)]" : "bg-[var(--surface-subtle)] text-[var(--ink-muted)]",
                   )}
                 >
                   {tab.count}
@@ -770,9 +774,9 @@ export default function BibliotecaPage() {
 
       {/* Conteúdo principal */}
       {activeTab === "kits" ? <KitCatalog /> : loading ? (
-        <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white text-sm text-[#475569]">
-          <Loader2 className="h-6 w-6 animate-spin text-[#F5A114]" />
-          <span>Carregando datasheets, normas das 64 concessionárias, diagramas e registros INMETRO...</span>
+        <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--ink-muted)]">
+          <Loader2 className="h-6 w-6 animate-spin text-[var(--amber-600)] motion-reduce:animate-none" />
+          <span>Carregando datasheets, normas das {totalConcessionariasCount} concessionárias, diagramas e registros INMETRO...</span>
         </div>
       ) : (
         <>
@@ -780,11 +784,11 @@ export default function BibliotecaPage() {
           {activeTab === "datasheets" && (
             <div className="space-y-5">
               {/* Barra de filtros + seletor de fornecedores */}
-              <Card className="border-[#E2E8F0] shadow-xs">
+              <Card className="border-[var(--border)]">
                 <CardContent className="space-y-4 p-4 sm:p-5">
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div className="relative flex-1 max-w-md">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
                       <Input
                         id="input-lib-ds-search"
                         value={dsSearch}
@@ -795,7 +799,7 @@ export default function BibliotecaPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 text-xs font-semibold">
+                      <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-0.5 text-xs font-semibold">
                         {[
                           { id: "ALL" as const, label: "Todos" },
                           { id: "module" as const, label: "Módulos FV" },
@@ -808,8 +812,8 @@ export default function BibliotecaPage() {
                             className={cn(
                               "rounded-md px-3 py-1.5 transition-all cursor-pointer",
                               dsCategory === cat.id
-                                ? "bg-white text-[#11182B] font-bold shadow-2xs"
-                                : "text-[#64748B] hover:text-[#11182B]",
+                                ? "bg-[var(--surface)] text-[var(--ink)] font-bold "
+                                : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
                             )}
                           >
                             {cat.label}
@@ -823,8 +827,8 @@ export default function BibliotecaPage() {
                         className={cn(
                           "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
                           dsPopularOnly
-                            ? "border-[#F5A114] bg-[#FEF3C7] text-[#92400E]"
-                            : "border-[#E2E8F0] bg-white text-[#475569] hover:border-[#CBD5E1]",
+                            ? "border-[var(--amber-500)] bg-[var(--amber-bg)] text-[var(--amber-700)]"
+                            : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--line)]",
                         )}
                       >
                         <Sparkles className="h-3.5 w-3.5" />
@@ -837,7 +841,7 @@ export default function BibliotecaPage() {
                           variant="ghost"
                           size="sm"
                           onClick={handleToggleExpandAll}
-                          className="text-xs text-[#475569]"
+                          className="text-xs text-[var(--ink-muted)]"
                         >
                           {expandAllOverride === true ? "Recolher grupos" : "Expandir todos"}
                         </Button>
@@ -846,8 +850,8 @@ export default function BibliotecaPage() {
                   </div>
 
                   {/* Pills de Fornecedores */}
-                  <div className="border-t border-[#F1F5F9] pt-3">
-                    <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  <div className="border-t border-[var(--border)] pt-3">
+                    <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                       Filtrar por Fornecedor / Distribuidor
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -858,8 +862,8 @@ export default function BibliotecaPage() {
                         className={cn(
                           "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
                           selectedSupplier === "ALL"
-                            ? "bg-[#11182B] text-white"
-                            : "border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#CBD5E1] hover:text-[#11182B]",
+                            ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                            : "border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:border-[var(--line)] hover:text-[var(--ink)]",
                         )}
                       >
                         <span>Todos os Fornecedores</span>
@@ -876,8 +880,8 @@ export default function BibliotecaPage() {
                           className={cn(
                             "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
                             selectedSupplier === CUSTOM_SUPPLIER_KEY
-                              ? "bg-[#F5A114] text-[#11182B] font-bold"
-                              : "border border-[#F5A114]/40 bg-[#FFFBEB] text-[#92400E] hover:bg-[#FEF3C7]",
+                              ? "bg-[var(--amber-500)] text-[var(--ink)] font-bold"
+                              : "border border-[var(--amber-500)]/40 bg-[var(--amber-bg)] text-[var(--amber-700)] hover:bg-[var(--amber-bg)]",
                           )}
                         >
                           <span>Meus Cadastros</span>
@@ -896,15 +900,15 @@ export default function BibliotecaPage() {
                             className={cn(
                               "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
                               active
-                                ? "bg-[#11182B] text-white"
-                                : "border border-[#E2E8F0] bg-white text-[#334155] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]",
+                                ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                                : "border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--line)] hover:bg-[var(--surface-subtle)]",
                             )}
                           >
                             <span>{sup.name}</span>
                             <span
                               className={cn(
                                 "font-mono text-[10px]",
-                                active ? "text-[#F5A114]" : "text-[#64748B]",
+                                active ? "text-[var(--amber-500)]" : "text-[var(--ink-muted)]",
                               )}
                             >
                               {count}
@@ -919,12 +923,12 @@ export default function BibliotecaPage() {
 
               {/* Seções agrupadas por Fornecedor */}
               {supplierGroups.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white px-6 py-12 text-center">
-                  <FileText className="mx-auto h-8 w-8 text-[#94A3B8]" />
-                  <p className="mt-2 text-sm font-bold text-[#11182B]">
+                <div className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface)] px-6 py-12 text-center">
+                  <FileText className="mx-auto h-8 w-8 text-[var(--ink-muted)]" />
+                  <p className="mt-2 text-sm font-bold text-[var(--ink)]">
                     Nenhum datasheet encontrado com os filtros atuais.
                   </p>
-                  <p className="mt-1 text-xs text-[#64748B]">
+                  <p className="mt-1 text-xs text-[var(--ink-muted)]">
                     Limpe a busca ou clique no botão Cadastrar Equipamento no topo para adicionar um novo módulo ou inversor.
                   </p>
                 </div>
@@ -937,10 +941,10 @@ export default function BibliotecaPage() {
                     return (
                       <section
                         key={group.key}
-                        className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-xs"
+                        className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
                       >
                         {/* Cabeçalho do fornecedor */}
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F1F5F9] bg-[#F8FAFC] px-4 py-3.5 sm:px-5">
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3.5 sm:px-5">
                           <button
                             type="button"
                             onClick={() => toggleSupplierGroup(group.key, isOpen)}
@@ -950,25 +954,25 @@ export default function BibliotecaPage() {
                               className={cn(
                                 "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border",
                                 group.isCustomGroup
-                                  ? "border-[#F5A114]/40 bg-[#FEF3C7] text-[#92400E]"
-                                  : "border-[#E2E8F0] bg-white text-[#11182B]",
+                                  ? "border-[var(--amber-500)]/40 bg-[var(--amber-bg)] text-[var(--amber-700)]"
+                                  : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)]",
                               )}
                             >
                               <Building2 className="h-4 w-4" />
                             </div>
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
-                                <h2 className="font-display text-sm sm:text-base font-extrabold text-[#11182B]">
+                                <h2 className="font-sans text-sm sm:text-base font-extrabold text-[var(--ink)]">
                                   {group.name}
                                 </h2>
                                 <Badge variant="outline" className="font-mono text-[10px]">
                                   {group.items.length} {group.items.length === 1 ? "item" : "itens"}
                                 </Badge>
-                                <span className="hidden sm:inline text-[11px] text-[#64748B]">
+                                <span className="hidden sm:inline text-[11px] text-[var(--ink-muted)]">
                                   {modsInGroup} módulos · {invsInGroup} inversores
                                 </span>
                               </div>
-                              <p className="truncate text-xs text-[#64748B]">{group.segment}</p>
+                              <p className="truncate text-xs text-[var(--ink-muted)]">{group.segment}</p>
                             </div>
                           </button>
 
@@ -978,7 +982,7 @@ export default function BibliotecaPage() {
                                 href={group.website}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#475569] hover:text-[#11182B] transition-colors"
+                                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors"
                               >
                                 <Globe className="h-3 w-3" />
                                 Portal
@@ -988,7 +992,7 @@ export default function BibliotecaPage() {
                               type="button"
                               onClick={() => toggleSupplierGroup(group.key, isOpen)}
                               aria-label={isOpen ? "Recolher fornecedor" : "Expandir fornecedor"}
-                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#475569] hover:text-[#11182B] cursor-pointer"
+                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
                             >
                               {isOpen ? (
                                 <ChevronUp className="h-4 w-4" />
@@ -1007,7 +1011,7 @@ export default function BibliotecaPage() {
                               return (
                                 <div
                                   key={`${group.key}-${doc.id}`}
-                                  className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-4 transition-colors hover:border-[#CBD5E1]"
+                                  className="flex flex-col justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 transition-colors hover:border-[var(--line)]"
                                 >
                                   <div className="space-y-2.5">
                                     <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -1016,8 +1020,8 @@ export default function BibliotecaPage() {
                                           className={cn(
                                             "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
                                             doc.category === "module"
-                                              ? "bg-[#FEF3C7] text-[#92400E]"
-                                              : "bg-[#E0F2FE] text-[#075985]",
+                                              ? "bg-[var(--amber-bg)] text-[var(--amber-700)]"
+                                              : "bg-[var(--surface-subtle)] text-[var(--navy-800)]",
                                           )}
                                         >
                                           {doc.category === "module" ? (
@@ -1027,51 +1031,51 @@ export default function BibliotecaPage() {
                                           )}
                                           {getInverterTopologyLabel(doc)}
                                         </span>
-                                        <span className="rounded-md bg-[#F1F5F9] px-2 py-0.5 font-mono text-[11px] font-bold text-[#11182B]">
+                                        <span className="rounded-md bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--ink)]">
                                           {doc.power_label}
                                         </span>
                                       </div>
 
                                       {doc.datasheet_source_type === "official_pdf" ? (
-                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700">
+                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--success-text)]">
                                           <FileCheck2 className="h-3 w-3" />
                                           PDF Oficial
                                         </span>
                                       ) : isCustom ? (
-                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#B45309]">
+                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--amber-700)]">
                                           Upload Próprio
                                         </span>
                                       ) : (
-                                        <span className="text-[10px] font-semibold text-[#64748B]">
+                                        <span className="text-[10px] font-semibold text-[var(--ink-muted)]">
                                           Ficha Técnica
                                         </span>
                                       )}
                                     </div>
 
                                     <div>
-                                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                                      <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                                         {doc.brand}
                                       </p>
-                                      <h3 className="line-clamp-2 text-sm font-bold leading-snug text-[#0F172A]">
+                                      <h3 className="line-clamp-2 text-sm font-bold leading-snug text-[var(--ink)]">
                                         {doc.model_name}
                                       </h3>
                                     </div>
 
-                                    <p className="font-mono text-[11px] text-[#475569]">
+                                    <p className="font-mono text-[11px] text-[var(--ink-muted)]">
                                       {getCompactSpecLine(doc)}
                                     </p>
 
                                     {doc.inmetro_registry && (
-                                      <p className="truncate text-[11px] text-[#64748B]" title={doc.inmetro_registry}>
+                                      <p className="truncate text-[11px] text-[var(--ink-muted)]" title={doc.inmetro_registry}>
                                         INMETRO:{" "}
-                                        <span className="font-mono text-[#334155]">
+                                        <span className="font-mono text-[var(--ink)]">
                                           {doc.inmetro_registry}
                                         </span>
                                       </p>
                                     )}
                                   </div>
 
-                                  <div className="mt-4 flex items-center gap-2 border-t border-[#F1F5F9] pt-3">
+                                  <div className="mt-4 flex items-center gap-2 border-t border-[var(--border)] pt-3">
                                     <Button
                                       type="button"
                                       variant="outline"
@@ -1080,7 +1084,7 @@ export default function BibliotecaPage() {
                                       disabled={!doc.datasheet_url}
                                       onClick={() => openEquipmentPreview(doc, "datasheet")}
                                     >
-                                      <FileText className="h-3.5 w-3.5 text-[#D97706]" />
+                                      <FileText className="h-3.5 w-3.5 text-[var(--amber-700)]" />
                                       Datasheet
                                     </Button>
                                     <Button
@@ -1091,7 +1095,7 @@ export default function BibliotecaPage() {
                                       disabled={!doc.inmetro_url}
                                       onClick={() => openEquipmentPreview(doc, "inmetro")}
                                     >
-                                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
+                                      <ShieldCheck className="h-3.5 w-3.5 text-[var(--success-text)]" />
                                       INMETRO
                                     </Button>
                                     {isCustom && (
@@ -1099,7 +1103,7 @@ export default function BibliotecaPage() {
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        className="h-8 w-8 p-0 text-rose-600 border-rose-200 hover:bg-rose-50"
+                                        className="h-8 w-8 p-0 text-[var(--danger)] border-[var(--danger-border)] hover:bg-[var(--danger-bg)]"
                                         aria-label="Excluir equipamento cadastrado"
                                         disabled={deletingDocId === doc.id}
                                         onClick={() => handleDeleteCustomEquipment(doc.id)}
@@ -1131,19 +1135,19 @@ export default function BibliotecaPage() {
               {/* Bloco Destaque: MODELO UNIVERSAL ABNT */}
               <section
                 id="section-universal-diagram-models"
-                className="overflow-hidden rounded-2xl border border-[#CBD5E1] bg-white shadow-xs"
+                className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]"
               >
-                <div className="flex flex-wrap items-center justify-between gap-3 bg-[#11182B] px-5 py-4 text-white">
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-[var(--navy-950)] px-5 py-4 text-[var(--surface)]">
                   <div className="space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="amber" className="text-[10px] font-bold">
                         Padrão Nacional · 27 UFs
                       </Badge>
-                      <span className="font-mono text-[11px] text-slate-300">
+                      <span className="font-mono text-[11px] text-[var(--surface)]/75">
                         ABNT NBR 16690 · NBR 5410 · NBR 5444 / IEC 60617 · ANEEL REN 1.000
                       </span>
                     </div>
-                    <h2 className="font-display text-lg font-extrabold tracking-tight text-white">
+                    <h2 className="font-sans text-lg font-extrabold tracking-tight text-[var(--surface)]">
                       Modelo Universal ABNT (Unifilar & Multifilar)
                     </h2>
                   </div>
@@ -1173,34 +1177,34 @@ export default function BibliotecaPage() {
                     return (
                       <div
                         key={model.model_id}
-                        className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+                        className="flex flex-col justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4"
                       >
                         <div className="space-y-2.5">
                           <div className="flex items-center justify-between gap-2">
                             <Badge variant="navy" className="text-[10px]">
                               {model.diagram_type_label}
                             </Badge>
-                            <span className="font-mono text-[11px] font-semibold text-[#64748B]">
+                            <span className="font-mono text-[11px] font-semibold text-[var(--ink-muted)]">
                               Folha {model.sheet_format}
                             </span>
                           </div>
-                          <h3 className="text-sm font-extrabold text-[#11182B]">
+                          <h3 className="text-sm font-extrabold text-[var(--ink)]">
                             {model.title}
                           </h3>
-                          <p className="text-xs leading-relaxed text-[#475569]">
+                          <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
                             {model.recommended_for}
                           </p>
-                          <ul className="space-y-1 pt-1 text-[11px] text-[#475569]">
+                          <ul className="space-y-1 pt-1 text-[11px] text-[var(--ink-muted)]">
                             {model.required_elements.slice(0, 4).map((el, i) => (
                               <li key={i} className="flex items-start gap-1.5">
-                                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#F5A114]" />
+                                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--amber-500)]" />
                                 <span>{el}</span>
                               </li>
                             ))}
                           </ul>
                         </div>
 
-                        <div className="mt-4 flex items-center gap-2 border-t border-[#E2E8F0] pt-3">
+                        <div className="mt-4 flex items-center gap-2 border-t border-[var(--border)] pt-3">
                           <Button
                             id={`btn-preview-${model.model_id}`}
                             type="button"
@@ -1224,7 +1228,7 @@ export default function BibliotecaPage() {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="h-8 text-xs bg-white"
+                            className="h-8 text-xs bg-[var(--surface)]"
                             disabled={downloadingDxfKey === dlKey}
                             onClick={() =>
                               handleDownloadDxfQuick(
@@ -1250,21 +1254,21 @@ export default function BibliotecaPage() {
 
               {/* Modelos por Concessionária (64 Concessionárias Brasileiras) */}
               <section className="space-y-4">
-                <Card className="border-[#E2E8F0] shadow-xs">
+                <Card className="border-[var(--border)]">
                   <CardContent className="space-y-3.5 p-4 sm:p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <h2 className="font-display text-base font-extrabold text-[#11182B]">
+                        <h2 className="font-sans text-base font-extrabold text-[var(--ink)]">
                           Modelos das Concessionárias do Brasil ({filteredConcessionarias.length})
                         </h2>
-                        <p className="text-xs text-[#64748B]">
+                        <p className="text-xs text-[var(--ink-muted)]">
                           Padrões vetoriais ABNT (Simplificado, Unifilar Completo e Multifilar) integrados aos modelos e normas oficiais publicados pelas distribuidoras.
                         </p>
                       </div>
 
                       {utilitiesWithOfficialCount > 0 && (
-                        <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800">
-                          <FileCheck2 className="h-3.5 w-3.5 text-emerald-600" />
+                        <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--success-border)] bg-[var(--success-bg)] px-3 py-1 text-[11px] font-bold text-[var(--success-text)]">
+                          <FileCheck2 className="h-3.5 w-3.5 text-[var(--success)]" />
                           <span>
                             {utilitiesWithOfficialCount} concessionárias com docs oficiais ({officialDocsTotalCount} arquivos)
                           </span>
@@ -1274,7 +1278,7 @@ export default function BibliotecaPage() {
 
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
                       <div className="relative md:col-span-5">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
                         <Input
                           id="input-lib-diag-search"
                           value={diagSearch}
@@ -1289,7 +1293,7 @@ export default function BibliotecaPage() {
                           aria-label="Filtrar por estado (UF)"
                           value={diagUf}
                           onChange={(e) => setDiagUf(e.target.value)}
-                          className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs font-semibold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#F5A114]/40"
+                          className="h-9 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 text-xs font-semibold text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--amber-500)]/40"
                         >
                           <option value="ALL">Todos os Estados</option>
                           {utilityStates.map((uf) => (
@@ -1305,7 +1309,7 @@ export default function BibliotecaPage() {
                           aria-label="Filtrar por grupo econômico"
                           value={diagGroup}
                           onChange={(e) => setDiagGroup(e.target.value)}
-                          className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs font-semibold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#F5A114]/40"
+                          className="h-9 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 text-xs font-semibold text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--amber-500)]/40"
                         >
                           <option value="ALL">Todos os Grupos</option>
                           {utilityGroups.map((grp) => (
@@ -1321,7 +1325,7 @@ export default function BibliotecaPage() {
                           aria-label="Filtrar tipo de diagrama"
                           value={diagTypeFilter}
                           onChange={(e) => setDiagTypeFilter(e.target.value as "ALL" | UnifilarMode)}
-                          className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs font-semibold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#F5A114]/40"
+                          className="h-9 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 text-xs font-semibold text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--amber-500)]/40"
                         >
                           <option value="ALL">Todos os tipos</option>
                           <option value="simplified">Simplificado</option>
@@ -1332,8 +1336,8 @@ export default function BibliotecaPage() {
                     </div>
 
                     {/* Filtros rápidos de acervo oficial das concessionárias */}
-                    <div className="flex flex-wrap items-center gap-2 border-t border-[#F1F5F9] pt-3">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                    <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
                         Acervo Oficial:
                       </span>
                       <button
@@ -1343,8 +1347,8 @@ export default function BibliotecaPage() {
                         className={cn(
                           "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer",
                           diagOfficialFilter === "ALL"
-                            ? "bg-[#11182B] text-white"
-                            : "border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#CBD5E1]",
+                            ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                            : "border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:border-[var(--line)]",
                         )}
                       >
                         Todas ({concessionarias.length})
@@ -1359,8 +1363,8 @@ export default function BibliotecaPage() {
                         className={cn(
                           "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold cursor-pointer",
                           diagOfficialFilter === "modelo_norma"
-                            ? "bg-[#0F172A] text-white"
-                            : "border border-slate-200 bg-white text-slate-800 hover:bg-slate-50",
+                            ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                            : "border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-subtle)]",
                         )}
                       >
                         <BookOpen className="h-3.5 w-3.5" />
@@ -1377,8 +1381,8 @@ export default function BibliotecaPage() {
                         className={cn(
                           "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer",
                           diagOfficialFilter === "with_official"
-                            ? "bg-emerald-700 text-white shadow-2xs"
-                            : "border border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/70",
+                            ? "bg-[var(--success-text)] text-[var(--surface)] "
+                            : "border border-[var(--success-border)] bg-[var(--success-bg)]/70 text-[var(--success-text)] hover:bg-[var(--success-bg)]",
                         )}
                       >
                         <FileCheck2 className="h-3.5 w-3.5" />
@@ -1395,8 +1399,8 @@ export default function BibliotecaPage() {
                         className={cn(
                           "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer",
                           diagOfficialFilter === "direct_template"
-                            ? "bg-[#D97706] text-white shadow-2xs"
-                            : "border border-amber-200 bg-amber-50/80 text-amber-900 hover:bg-amber-100/70",
+                            ? "bg-[var(--amber-700)] text-[var(--surface)] "
+                            : "border border-[var(--amber-border)] bg-[var(--amber-bg)]/80 text-[var(--warning-text)] hover:bg-[var(--amber-bg)]",
                         )}
                       >
                         <Sparkles className="h-3.5 w-3.5" />
@@ -1407,7 +1411,7 @@ export default function BibliotecaPage() {
                 </Card>
 
                 {filteredConcessionarias.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white px-6 py-10 text-center text-sm text-[#64748B]">
+                  <div className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface)] px-6 py-10 text-center text-sm text-[var(--ink-muted)]">
                     Nenhuma concessionária encontrada para os filtros selecionados.
                   </div>
                 ) : (
@@ -1443,19 +1447,19 @@ export default function BibliotecaPage() {
                         return (
                           <div
                             key={util.utility_key}
-                            className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5 transition-colors hover:border-[#CBD5E1]"
+                            className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 transition-colors hover:border-[var(--line)]"
                           >
                             <div className="space-y-2.5">
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
                                   <div className="flex flex-wrap items-center gap-1.5">
-                                    <h3 className="font-display text-sm sm:text-base font-extrabold text-[#11182B]">
+                                    <h3 className="font-sans text-sm sm:text-base font-extrabold text-[var(--ink)]">
                                       {util.short_name}
                                     </h3>
                                     {util.states.map((st) => (
                                       <span
                                         key={st}
-                                        className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#334155]"
+                                        className="rounded bg-[var(--surface-subtle)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--ink)]"
                                       >
                                         {st}
                                       </span>
@@ -1472,9 +1476,9 @@ export default function BibliotecaPage() {
                                       </Badge>
                                     )}
                                   </div>
-                                  <p className="mt-0.5 text-xs text-[#64748B]">
+                                  <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
                                     {util.group_name} ·{" "}
-                                    <span className="font-mono font-semibold text-[#334155]">
+                                    <span className="font-mono font-semibold text-[var(--ink)]">
                                       {util.norm_code}
                                     </span>
                                   </p>
@@ -1485,7 +1489,7 @@ export default function BibliotecaPage() {
                                     href={util.portal_url}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-semibold text-[#475569] hover:text-[#11182B]"
+                                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)]"
                                   >
                                     Portal GD
                                     <ExternalLink className="h-3 w-3" />
@@ -1493,41 +1497,41 @@ export default function BibliotecaPage() {
                                 )}
                               </div>
 
-                              <p className="line-clamp-2 text-xs leading-relaxed text-[#475569]">
+                              <p className="line-clamp-2 text-xs leading-relaxed text-[var(--ink-muted)]">
                                 {primaryNote}
                               </p>
 
-                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#64748B]">
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[var(--ink-muted)]">
                                 <span>
-                                  Carimbo: <strong className="text-[#334155]">{util.stamp_layout}</strong>
+                                  Carimbo: <strong className="text-[var(--ink)]">{util.stamp_layout}</strong>
                                 </span>
                                 <span>
-                                  Folha padrão: <strong className="font-mono text-[#334155]">{util.default_sheet}</strong>
+                                  Folha padrão: <strong className="font-mono text-[var(--ink)]">{util.default_sheet}</strong>
                                 </span>
                               </div>
 
                               {book && bookUrl && (
                                 <section
                                   aria-label={`Modelo Norma de ${util.display_name}`}
-                                  className="rounded-xl border border-slate-200 border-l-4 border-l-[#F59E0B] bg-slate-50 p-3 text-xs text-slate-700"
+                                  className="rounded-[var(--radius-sheet)] border border-[var(--amber-border)] bg-[var(--amber-bg)]/45 p-3 text-xs text-[var(--ink)]"
                                 >
                                   <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <h4 className="flex items-center gap-1.5 font-bold text-[#0F172A]">
-                                      <BookOpen className="h-4 w-4" /> Modelo Norma
+                                    <h4 className="flex items-center gap-1.5 font-bold text-[var(--ink)]">
+                                      <BookOpen className="h-4 w-4 text-[var(--amber-700)]" aria-hidden="true" /> Modelo Norma
                                     </h4>
-                                    <span>PDF · {book.pages} páginas</span>
+                                    <span className="font-mono text-[11px] text-[var(--ink-muted)]">PDF · {book.pages} páginas</span>
                                   </div>
-                                  <p className="mt-1.5 leading-relaxed">
+                                  <p className="mt-1.5 leading-relaxed text-[var(--ink-muted)]">
                                     {book.description}
                                   </p>
                                   <div className="mt-2 flex flex-wrap items-center gap-3">
                                     <a href={bookUrl} target="_blank" rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1 rounded-lg bg-[#0F172A] px-3 py-2 font-semibold text-white hover:bg-slate-700">
-                                      <Eye className="h-3.5 w-3.5" /> Ver recortes
+                                      className="app-focus-dark inline-flex min-h-9 items-center gap-1 rounded-[var(--radius-control)] bg-[var(--navy-950)] px-3 py-1.5 font-semibold text-[var(--surface)] transition-colors hover:bg-[var(--navy-800)]">
+                                      <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Ver recortes
                                     </a>
                                     <a href={`${bookUrl}&download=true`} download={book.filename}
-                                      className="inline-flex items-center gap-1 py-2 font-semibold text-[#0F172A] hover:underline">
-                                      <Download className="h-3.5 w-3.5" /> Baixar PDF
+                                      className="app-focus inline-flex min-h-9 items-center gap-1 rounded-[var(--radius-stamp)] px-1 py-1.5 font-semibold text-[var(--ink)] underline decoration-[var(--amber-600)] underline-offset-4 hover:text-[var(--amber-700)]">
+                                      <Download className="h-3.5 w-3.5" aria-hidden="true" /> Baixar PDF
                                     </a>
                                   </div>
                                 </section>
@@ -1535,9 +1539,9 @@ export default function BibliotecaPage() {
 
                               {/* Documentos e modelos oficiais publicados pela concessionária */}
                               {officialDocs.length > 0 && (
-                                <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-2.5 space-y-1.5">
+                                <div className="rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)]/40 p-2.5 space-y-1.5">
                                   <div className="flex items-center justify-between gap-2">
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-900">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--success-text)]">
                                       Disponibilizado pela Concessionária ({officialDocs.length})
                                     </span>
                                     {officialDocs.length > 2 && (
@@ -1549,7 +1553,7 @@ export default function BibliotecaPage() {
                                             [util.utility_key]: !isDocsExpanded,
                                           }))
                                         }
-                                        className="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer"
+                                        className="text-[10px] font-bold text-[var(--success-text)] hover:underline cursor-pointer"
                                       >
                                         {isDocsExpanded
                                           ? "Recolher"
@@ -1566,7 +1570,7 @@ export default function BibliotecaPage() {
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         title={`${doc.title} — ${doc.includes_drawings}`}
-                                        className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200/70 bg-white px-2.5 py-1.5 transition-colors hover:border-emerald-400 hover:bg-emerald-50/30"
+                                        className="flex items-center justify-between gap-2 rounded-lg border border-[var(--success-border)] bg-[var(--surface)] px-2.5 py-1.5 transition-colors hover:border-[var(--success)] hover:bg-[var(--success-bg)]/30"
                                       >
                                         <div className="min-w-0 flex-1">
                                           <div className="flex items-center gap-1.5">
@@ -1574,21 +1578,21 @@ export default function BibliotecaPage() {
                                               className={cn(
                                                 "shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold",
                                                 doc.doc_type === "diagram_template"
-                                                  ? "bg-amber-100 text-amber-900"
-                                                  : "bg-emerald-100 text-emerald-800",
+                                                  ? "bg-[var(--amber-bg)] text-[var(--warning-text)]"
+                                                  : "bg-[var(--success-bg)] text-[var(--success-text)]",
                                               )}
                                             >
                                               {doc.file_format}
                                             </span>
-                                            <span className="truncate text-[11px] font-bold text-[#11182B]">
+                                            <span className="truncate text-[11px] font-bold text-[var(--ink)]">
                                               {doc.title}
                                             </span>
                                           </div>
-                                          <p className="mt-0.5 truncate text-[10px] text-[#64748B]">
+                                          <p className="mt-0.5 truncate text-[10px] text-[var(--ink-muted)]">
                                             {doc.includes_drawings}
                                           </p>
                                         </div>
-                                        <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-bold text-emerald-700">
+                                        <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-bold text-[var(--success-text)]">
                                           Abrir
                                           <ExternalLink className="h-3 w-3" />
                                         </span>
@@ -1599,7 +1603,7 @@ export default function BibliotecaPage() {
                               )}
                             </div>
 
-                            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F5F9] pt-3">
+                            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 {activeModes.map((mode) => (
                                   <button
@@ -1615,9 +1619,9 @@ export default function BibliotecaPage() {
                                         officialDocuments: officialDocs,
                                       })
                                     }
-                                    className="inline-flex items-center gap-1 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#11182B] hover:border-[#11182B] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--navy-950)] hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer"
                                   >
-                                    <Eye className="h-3 w-3 text-[#D97706]" />
+                                    <Eye className="h-3 w-3 text-[var(--amber-700)]" />
                                     {mode === "simplified"
                                       ? "Simplificado"
                                       : mode === "complete"
@@ -1675,10 +1679,10 @@ export default function BibliotecaPage() {
 
               {/* Base Normativa ABNT & ANEEL */}
               {diagramLibrary && diagramLibrary.abnt_reference_standards.length > 0 && (
-                <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
+                <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
                   <div className="mb-3 flex items-center gap-2">
-                    <BookOpen className="h-4 w-4 text-[#D97706]" />
-                    <h3 className="font-display text-sm font-extrabold uppercase tracking-wider text-[#11182B]">
+                    <BookOpen className="h-4 w-4 text-[var(--amber-700)]" />
+                    <h3 className="font-sans text-sm font-extrabold uppercase tracking-wider text-[var(--ink)]">
                       Normas Técnicas ABNT & ANEEL Aplicadas nos Modelos
                     </h3>
                   </div>
@@ -1686,11 +1690,11 @@ export default function BibliotecaPage() {
                     {diagramLibrary.abnt_reference_standards.map((std) => (
                       <div
                         key={std.code}
-                        className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
+                        className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5"
                       >
-                        <p className="font-mono text-xs font-bold text-[#11182B]">{std.code}</p>
-                        <p className="mt-0.5 text-xs font-semibold text-[#334155]">{std.title}</p>
-                        <p className="mt-1 text-[11px] leading-relaxed text-[#64748B]">
+                        <p className="font-mono text-xs font-bold text-[var(--ink)]">{std.code}</p>
+                        <p className="mt-0.5 text-xs font-semibold text-[var(--ink)]">{std.title}</p>
+                        <p className="mt-1 text-[11px] leading-relaxed text-[var(--ink-muted)]">
                           {std.scope}
                         </p>
                       </div>
@@ -1704,14 +1708,14 @@ export default function BibliotecaPage() {
           {/* ==================== ABA 3: DOCUMENTOS INMETRO ==================== */}
           {activeTab === "inmetro" && (
             <div className="space-y-4">
-              <Card className="border-[#E2E8F0] shadow-xs">
+              <Card className="border-[var(--border)]">
                 <CardContent className="space-y-3 p-4 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="font-display text-base font-extrabold text-[#11182B]">
+                      <h2 className="font-sans text-base font-extrabold text-[var(--ink)]">
                         Documentação e Registros INMETRO ({filteredInmetroDocs.length})
                       </h2>
-                      <p className="text-xs text-[#64748B]">
+                      <p className="text-xs text-[var(--ink-muted)]">
                         Certificados de conformidade PBE Fotovoltaico / Portaria INMETRO nº 140/2022 prontos para conferência e anexo no dossiê.
                       </p>
                     </div>
@@ -1719,7 +1723,7 @@ export default function BibliotecaPage() {
 
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
                     <div className="relative md:col-span-5">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
                       <Input
                         id="input-lib-inmetro-search"
                         value={inmetroSearch}
@@ -1736,7 +1740,7 @@ export default function BibliotecaPage() {
                         onChange={(e) =>
                           setInmetroCategory(e.target.value as "ALL" | "module" | "inverter")
                         }
-                        className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs font-semibold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#F5A114]/40"
+                        className="h-9 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 text-xs font-semibold text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--amber-500)]/40"
                       >
                         <option value="ALL">Todas categorias</option>
                         <option value="module">Módulos FV</option>
@@ -1749,7 +1753,7 @@ export default function BibliotecaPage() {
                         aria-label="Filtrar fornecedor INMETRO"
                         value={inmetroSupplier}
                         onChange={(e) => setInmetroSupplier(e.target.value)}
-                        className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs font-semibold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#F5A114]/40"
+                        className="h-9 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 text-xs font-semibold text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--amber-500)]/40"
                       >
                         <option value="ALL">Todos os fornecedores</option>
                         {customDocs.length > 0 && (
@@ -1770,7 +1774,7 @@ export default function BibliotecaPage() {
                         onChange={(e) =>
                           setInmetroSource(e.target.value as "ALL" | "catalog" | "custom")
                         }
-                        className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs font-semibold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#F5A114]/40"
+                        className="h-9 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 text-xs font-semibold text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--amber-500)]/40"
                       >
                         <option value="ALL">Todas origens</option>
                         <option value="catalog">Catálogo Oficial</option>
@@ -1781,20 +1785,20 @@ export default function BibliotecaPage() {
                 </CardContent>
               </Card>
 
-              <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-xs">
+              <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
                 {filteredInmetroDocs.length === 0 ? (
-                  <div className="px-6 py-12 text-center text-sm text-[#64748B]">
+                  <div className="px-6 py-12 text-center text-sm text-[var(--ink-muted)]">
                     Nenhum documento INMETRO encontrado para os filtros informados.
                   </div>
                 ) : (
-                  <div className="divide-y divide-[#E2E8F0]">
+                  <div className="divide-y divide-[var(--border)]">
                     {filteredInmetroDocs.map((doc) => {
                       const inmetroHref = resolveAssetUrl(doc.inmetro_url);
                       const isCustom = Boolean(doc.integrador_id);
                       return (
                         <div
                           key={doc.id}
-                          className="flex flex-col gap-3 px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center lg:justify-between hover:bg-[#F8FAFC]/70 transition-colors"
+                          className="flex flex-col gap-3 px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center lg:justify-between hover:bg-[var(--surface-subtle)]/70 transition-colors"
                         >
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
@@ -1802,13 +1806,13 @@ export default function BibliotecaPage() {
                                 className={cn(
                                   "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase",
                                   doc.category === "module"
-                                    ? "bg-[#FEF3C7] text-[#92400E]"
-                                    : "bg-[#E0F2FE] text-[#075985]",
+                                    ? "bg-[var(--amber-bg)] text-[var(--amber-700)]"
+                                    : "bg-[var(--surface-subtle)] text-[var(--navy-800)]",
                                 )}
                               >
                                 {doc.category === "module" ? "Módulo FV" : "Inversor"}
                               </span>
-                              <span className="font-mono text-xs font-bold text-[#11182B]">
+                              <span className="font-mono text-xs font-bold text-[var(--ink)]">
                                 {doc.power_label}
                               </span>
                               {isCustom && (
@@ -1822,18 +1826,18 @@ export default function BibliotecaPage() {
                                   Certificado PDF
                                 </Badge>
                               ) : (
-                                <Badge variant="outline" className="text-[10px] text-[#64748B]">
+                                <Badge variant="outline" className="text-[10px] text-[var(--ink-muted)]">
                                   Sem PDF anexado
                                 </Badge>
                               )}
                             </div>
 
-                            <p className="text-sm font-bold text-[#0F172A]">
+                            <p className="text-sm font-bold text-[var(--ink)]">
                               {doc.brand} — {doc.model_name}
                             </p>
 
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#64748B]">
-                              <span className="font-mono font-semibold text-[#047857]">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ink-muted)]">
+                              <span className="font-mono font-semibold text-[var(--success-text)]">
                                 {doc.inmetro_registry || "Número de registro não informado"}
                               </span>
                               {doc.suppliers_json && doc.suppliers_json.length > 0 && (
@@ -1856,7 +1860,7 @@ export default function BibliotecaPage() {
                               disabled={!doc.inmetro_url}
                               onClick={() => openEquipmentPreview(doc, "inmetro")}
                             >
-                              <ShieldCheck className="h-3.5 w-3.5 text-[#34D399]" />
+                              <ShieldCheck className="h-3.5 w-3.5 text-[var(--success-border)]" />
                               Ver INMETRO
                             </Button>
 
@@ -1877,7 +1881,7 @@ export default function BibliotecaPage() {
                               disabled={!doc.datasheet_url}
                               onClick={() => openEquipmentPreview(doc, "datasheet")}
                             >
-                              <FileText className="h-3.5 w-3.5 text-[#D97706]" />
+                              <FileText className="h-3.5 w-3.5 text-[var(--amber-700)]" />
                               Datasheet
                             </Button>
                           </div>
@@ -1901,55 +1905,57 @@ export default function BibliotecaPage() {
       )}
 
       {/* Modal de Cadastro de Equipamento (acionado pelo botão superior direito + Cadastrar Equipamento) */}
-      {registerModalOpen && (
+      <Dialog
+        open={registerModalOpen}
+        onOpenChange={setRegisterModalOpen}
+        labelledBy="register-equipment-modal-title"
+        className="w-[min(1024px,95vw)] max-h-[92dvh] p-0"
+      >
         <div
           id="modal-register-equipment"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/60 p-4 backdrop-blur-[2px]"
-          onClick={() => setRegisterModalOpen(false)}
+          className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--surface-subtle)]"
         >
-          <div
-            className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#11182B] px-5 py-3.5 text-white">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-[#F5A114]">
-                  Acervo da Integradora
-                </p>
-                <h2 className="font-display text-base font-extrabold">
-                  Cadastrar Novo Módulo FV ou Inversor
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRegisterModalOpen(false)}
-                aria-label="Fechar cadastro de equipamento"
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-slate-200 hover:bg-white/20 cursor-pointer"
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--navy-950)] px-5 py-3.5 text-[var(--surface)]">
+            <div>
+              <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[var(--amber-500)]">
+                Acervo da Integradora
+              </p>
+              <h2
+                id="register-equipment-modal-title"
+                className="font-sans text-base font-extrabold"
               >
-                <X className="h-4 w-4" />
-              </button>
+                Cadastrar Novo Módulo FV ou Inversor
+              </h2>
             </div>
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-              <RegisterEquipmentForm
-                suppliers={suppliers}
-                customDocs={customDocs}
-                onCreated={async () => {
-                  await reloadEquipmentOnly();
-                }}
-                onDeleted={async (docId) => {
-                  setEquipmentDocs((prev) => prev.filter((item) => item.id !== docId));
-                }}
-                onPreviewDoc={openEquipmentPreview}
-                onGoToDatasheets={() => {
-                  setRegisterModalOpen(false);
-                  setSelectedSupplier(CUSTOM_SUPPLIER_KEY);
-                  setActiveTab("datasheets");
-                }}
-              />
-            </div>
+            <button
+              type="button"
+              onClick={() => setRegisterModalOpen(false)}
+              aria-label="Fechar cadastro de equipamento"
+              className="app-focus-dark -mr-1.5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-[var(--surface)]/10 text-[var(--surface)]/85 transition-colors hover:bg-[var(--surface)]/20 hover:text-[var(--surface)]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+            <RegisterEquipmentForm
+              suppliers={suppliers}
+              customDocs={customDocs}
+              onCreated={async () => {
+                await reloadEquipmentOnly();
+              }}
+              onDeleted={async (docId) => {
+                setEquipmentDocs((prev) => prev.filter((item) => item.id !== docId));
+              }}
+              onPreviewDoc={openEquipmentPreview}
+              onGoToDatasheets={() => {
+                setRegisterModalOpen(false);
+                setSelectedSupplier(CUSTOM_SUPPLIER_KEY);
+                setActiveTab("datasheets");
+              }}
+            />
           </div>
         </div>
-      )}
+      </Dialog>
 
       {/* Modal de visualização de Datasheet / Certificado INMETRO */}
       <DatasheetPreviewModal
