@@ -1,5 +1,5 @@
 # Stage 1: Build de produção do Frontend Next.js
-FROM node:22.24.0-bookworm-slim AS frontend-builder
+FROM node:26.15.1-bookworm-slim AS frontend-builder
 
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
