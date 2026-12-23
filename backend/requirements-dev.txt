@@ -3,3 +3,4 @@
 pytest==9.2.0
 httpx2==2.18.2  # TestClient do Starlette
 pip-audit==2.10.1
+PyMuPDF==2.3  # habilita validação dos cadernos da Biblioteca
