@@ -125,6 +125,9 @@ def _write(c, value, left, right, center, lines=1):
 
 
 def generate(project, cfg):
+    from app.services.canonical_source import resolve_energisa_effective_forms
+
+    cfg = resolve_energisa_effective_forms(project, cfg)
     problems = checks(project, cfg)
     if problems:
         raise HTTPException(422, "Anexo III · " + " ".join(problems))

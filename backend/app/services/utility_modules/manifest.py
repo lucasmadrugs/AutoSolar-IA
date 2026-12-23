@@ -212,6 +212,8 @@ def avaliar_aplicabilidade(condicao: str | None, ctx: dict[str, Any]) -> bool:
     power = float(ctx.get("inverter_power_kw") or 0.0)
     conn = str(ctx.get("connection_type") or "")
     inv_phase = str(ctx.get("inverter_phase") or "")
+    from app.services.canonical_source import is_grupo_b_subgroup as _is_grupo_b
+
     subgroup = str(ctx.get("subgroup") or "Grupo B")
     beneficiaries = int(ctx.get("beneficiaries_count") or 0)
     remote = bool(ctx.get("remote_self_consumption"))
@@ -231,8 +233,8 @@ def avaliar_aplicabilidade(condicao: str | None, ctx: dict[str, Any]) -> bool:
         "inversor_mono_em_trifasico": conn == "Trifásico" and (
             "Monofásico" in inv_phase or str(ctx.get("inverter_phases") or "") in ("L1", "L2", "L3")
         ),
-        "grupo_a": (not subgroup.startswith("Grupo B")) or power > 75.0,
-        "grupo_b": subgroup.startswith("Grupo B") and power <= 75.0,
+        "grupo_a": (not _is_grupo_b(subgroup)) or power > 75.0,
+        "grupo_b": _is_grupo_b(subgroup) and power <= 75.0,
         "zero_grid": bool(ctx.get("zero_grid") or ctx.get("scrpi")),
         "bess": bool(ctx.get("bess")),
         "emuc": bool(ctx.get("emuc") or ctx.get("multiple_units")),

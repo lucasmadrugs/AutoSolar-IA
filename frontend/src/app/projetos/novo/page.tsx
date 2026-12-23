@@ -457,13 +457,23 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
         ...complementaryAttachments,
       ];
 
+      const ext = extractionResult?.extracted;
       const created = await createProject(declared, {
         client_name: clientName.trim(),
         client_document: clientDocument.trim(),
         client_phone: clientPhone.trim(),
         client_email: clientEmail.trim(),
+        uc_number: ext?.uc_number || undefined,
+        consumer_class: ext?.consumer_class || undefined,
+        subgroup: ext?.subgroup || undefined,
+        grid_voltage: ext?.nominal_voltage || undefined,
+        reference_month: ext?.reference_month || undefined,
+        mailing_address: mailing || ext?.mailing_address || undefined,
+        installation_address_structured: ext?.installation_address_structured ?? undefined,
+        mailing_address_structured: ext?.mailing_address_structured ?? undefined,
+        field_provenance: extractionResult?.field_provenance,
         ...site,
-        location:{version:"",mailing,uc:"",points:verified?{entrada:verified}:{}},
+        location:{version:"",mailing,uc:ext?.uc_number || "",points:verified?{entrada:verified}:{}},
         ...(usingKit ? { kit: kits.selection } : {
           ...sizingInput,
           module_power_wp: sizing?.module_power_wp || modulePowerWp,

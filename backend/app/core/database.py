@@ -139,6 +139,16 @@ def init_db() -> None:
                 conn.execute(text("ALTER TABLE projects ADD COLUMN cliente_id VARCHAR(36)"))
             if "anonimizado_lgpd" not in cols:
                 conn.execute(text(f"ALTER TABLE projects ADD COLUMN anonimizado_lgpd BOOLEAN DEFAULT {bool_false} NOT NULL"))
+            for col_name, col_def in (
+                ("uc_number", "TEXT DEFAULT '' NOT NULL"),
+                ("consumer_class", "VARCHAR(80) DEFAULT '' NOT NULL"),
+                ("subgroup", "VARCHAR(60) DEFAULT '' NOT NULL"),
+                ("grid_voltage", "VARCHAR(30) DEFAULT '' NOT NULL"),
+                ("canonical_data", "JSON DEFAULT '{}' NOT NULL"),
+                ("engineering_result", "JSON DEFAULT '{}' NOT NULL"),
+            ):
+                if col_name not in cols:
+                    conn.execute(text(f"ALTER TABLE projects ADD COLUMN {col_name} {col_def}"))
 
         if "technical_profiles" in tables:
             cols = {col["name"] for col in inspector.get_columns("technical_profiles")}
@@ -183,3 +193,4 @@ def init_db() -> None:
             conn.execute(text(policy.read_text(encoding="utf-8")))
             conn.execute(text((policy.parents[1] / "add_projeto_bom_detalhado.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parents[1] / "add_projeto_diagrama_overrides.sql").read_text(encoding="utf-8")))
+            conn.execute(text((policy.parent / "004_canonical_energisa_source.sql").read_text(encoding="utf-8")))

@@ -57,6 +57,15 @@ class ProjectCreate(ProjectSite):
     client_document: str = Field(default="", max_length=24)
     client_phone: str = Field(default="", max_length=40)
     client_email: str = Field(default="", max_length=160)
+    uc_number: str | None = Field(default=None, max_length=40)
+    consumer_class: str | None = Field(default=None, max_length=80)
+    subgroup: str | None = Field(default=None, max_length=60)
+    grid_voltage: str | None = Field(default=None, max_length=30)
+    reference_month: str | None = Field(default=None, max_length=20)
+    mailing_address: str | None = Field(default=None, max_length=500)
+    installation_address_structured: dict[str, Any] | None = None
+    mailing_address_structured: dict[str, Any] | None = None
+    field_provenance: dict[str, Any] | None = None
     module_doc_id: str | None = Field(default=None, max_length=36)
     inverter_doc_id: str | None = Field(default=None, max_length=36)
     module_count_override: int | None = Field(default=None, ge=1, le=2000)
@@ -84,6 +93,10 @@ class ProjectUpdate(BaseModel):
     client_document: str | None = Field(default=None, max_length=24)
     client_phone: str | None = Field(default=None, max_length=40)
     client_email: str | None = Field(default=None, max_length=160)
+    uc_number: str | None = Field(default=None, max_length=40)
+    consumer_class: str | None = Field(default=None, max_length=80)
+    subgroup: str | None = Field(default=None, max_length=60)
+    grid_voltage: str | None = Field(default=None, max_length=30)
     installation_address: str | None = Field(default=None, min_length=5, max_length=500)
     utility_company: UtilityCompany | None = None
     connection_type: ConnectionType | None = None

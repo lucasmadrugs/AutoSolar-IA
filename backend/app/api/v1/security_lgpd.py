@@ -253,6 +253,9 @@ def anonymize_cliente_lgpd(
             hom_cfg["remote_self_consumption"] = False
         hom_cfg.pop("localizacao_v1", None)
         hom_cfg.pop("irradiacao_v1", None)
+        hom_cfg.pop("official_forms", None)
+        hom_cfg.pop("site_survey", None)
+        hom_cfg.pop("provenance_v1", None)
         if (proj.sizing_details or {}).get("bom"):
             from copy import deepcopy
             sizing = deepcopy(proj.sizing_details)
@@ -282,6 +285,10 @@ def anonymize_cliente_lgpd(
         proj.client_name = ANONYMIZED_PLACEHOLDER
         proj.client_document = ANONYMIZED_PLACEHOLDER
         proj.installation_address = ANONYMIZED_PLACEHOLDER
+        if hasattr(proj, "uc_number"):
+            proj.uc_number = ANONYMIZED_PLACEHOLDER
+        if hasattr(proj, "canonical_data"):
+            proj.canonical_data = {}
         proj.notes = ANONYMIZED_PLACEHOLDER if proj.notes else None
         if proj.acompanhamento:
             proj.acompanhamento.observacoes = None

@@ -167,7 +167,7 @@ def _detect_client_name(text: str) -> str:
         if match:
             value = match.group(1).strip()
             # Corta se houver outro rótulo na mesma linha
-            value = re.split(r"\s{2,}|CPF|CNPJ|UC\b|INSTALA", value, maxsplit=1)[0].strip(" :-")
+            value = re.split(r"[\r\n]+|\s{2,}|CPF|CNPJ|UC\b|INSTALA", value, maxsplit=1)[0].strip(" :-\t\r\n")
             if len(value) >= 4:
                 return value
     return ""

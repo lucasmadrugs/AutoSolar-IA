@@ -116,9 +116,12 @@ def package(items, cfg):
 
 
 def generate(project, cfg, code, key=None):
-    if not cfg.official_forms or (key and key not in files_for(cfg)):
+    from app.services.canonical_source import resolve_energisa_effective_forms
+
+    eff_cfg = resolve_energisa_effective_forms(project, cfg)
+    if not eff_cfg.official_forms or (key and key not in files_for(eff_cfg)):
         raise HTTPException(422, "Anexo oficial não aplicável a esta configuração.")
-    cells, errors = map_inputs(project, cfg, code)
+    cells, errors = map_inputs(project, eff_cfg, code)
     if errors:
         raise HTTPException(422, " ".join(errors))
     result = {}
@@ -127,10 +130,10 @@ def generate(project, cfg, code, key=None):
         result[SHEET] = data
         if key != "official_sheet":
             result[PRINT] = printing.render(data, workbook.pages_for(cells), cells)
-    if cfg.credit_allocations and key in (None, "official_compensation"):
-        result[COMPENSATION] = compensation.generate(project, cfg)
+    if eff_cfg.credit_allocations and key in (None, "official_compensation"):
+        result[COMPENSATION] = compensation.generate(project, eff_cfg)
     if key:
-        name = files_for(cfg)[key]
+        name = files_for(eff_cfg)[key]
         return name, result[name]
     return result
 

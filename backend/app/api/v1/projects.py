@@ -425,6 +425,23 @@ def create_project(
 
     if payload.location:
         save_site(project, payload.location, ctx.usuario_id)
+    from app.services.canonical_source import apply_canonical_update
+
+    apply_canonical_update(
+        project,
+        {
+            "uc_number": payload.uc_number or (payload.location.uc if payload.location else None),
+            "consumer_class": payload.consumer_class,
+            "subgroup": payload.subgroup,
+            "grid_voltage": payload.grid_voltage,
+            "reference_month": payload.reference_month,
+            "mailing_address": payload.mailing_address or (payload.location.mailing if payload.location else None),
+            "installation_address_structured": payload.installation_address_structured,
+            "mailing_address_structured": payload.mailing_address_structured,
+            "contacts": {"phone": payload.client_phone, "email": payload.client_email},
+            "provenance_v1": payload.field_provenance,
+        },
+    )
     refresh_energy(project)
     for att in payload.attachments:
         _attach(project, ctx, att)
@@ -512,6 +529,30 @@ def update_project(
             email=payload.client_email,
             endereco_completo=(payload.location.mailing or project.installation_address)
             if payload.location else payload.installation_address,
+        )
+    if any(
+        val is not None
+        for val in (
+            payload.uc_number,
+            payload.consumer_class,
+            payload.subgroup,
+            payload.grid_voltage,
+            payload.client_phone,
+            payload.client_email,
+            payload.location.uc if payload.location else None,
+        )
+    ):
+        from app.services.canonical_source import apply_canonical_update
+
+        apply_canonical_update(
+            project,
+            {
+                "uc_number": payload.uc_number if payload.uc_number is not None else (payload.location.uc if payload.location else None),
+                "consumer_class": payload.consumer_class,
+                "subgroup": payload.subgroup,
+                "grid_voltage": payload.grid_voltage,
+                "contacts": {"phone": payload.client_phone, "email": payload.client_email},
+            },
         )
 
     old_utility = project.utility_company or ""

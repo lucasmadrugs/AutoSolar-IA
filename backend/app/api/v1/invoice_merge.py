@@ -152,3 +152,49 @@ def apply_invoice_merge_endpoint(
         },
     )
     return result
+
+
+@router.post("/{project_id}/beneficiaries/from-invoice")
+async def extract_beneficiary_from_invoice_endpoint(
+    project_id: str,
+    file: UploadFile = File(...),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    db: Session = Depends(get_db),
+    x_declaracao: Literal["dados-cliente-v1+leitura-automatica-v1"] = Header(...),
+) -> dict[str, object]:
+    """Extrai dados candidatos de UC beneficiária a partir da fatura (percentual fica para o usuário)."""
+    project = get_owned_project_or_403(db, project_id, ctx)
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="BENEFICIARY_FROM_INVOICE",
+        entidade="projeto",
+        entidade_id=project.id,
+        ip=ctx.client_ip,
+        detalhes={"declaracao": x_declaracao},
+    )
+    saved = await save_uploaded_file(
+        file,
+        category="complementary",
+        integrador_id=ctx.integrador_id,
+        projeto_id=project.id,
+    )
+    raw_bytes = saved["raw_bytes"]
+    assert isinstance(raw_bytes, bytes)
+    extracted, _status, method, _confidence, warnings, _preview = await extract_invoice_data(
+        raw_bytes=raw_bytes,
+        filename=str(saved["original_filename"]),
+        content_type=str(saved["content_type"]),
+        local_only=True,
+    )
+    return {
+        "uc_number": extracted.uc_number,
+        "holder_name": extracted.client_name,
+        "document": extracted.client_document,
+        "address": extracted.installation_address,
+        "percentage": None,
+        "extraction_method": method,
+        "manual_reading_required": extracted.manual_reading_required,
+        "warnings": warnings,
+    }

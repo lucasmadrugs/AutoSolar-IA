@@ -217,11 +217,13 @@ def map_inputs(project, cfg, code):
         and abs(project.module_count * project.module_power_wp / 1000 - project.system_power_kwp) < 0.0051,
         "MD-SOLAR C31/K31 · potência CC diverge do projeto ou excede os limites do modelo.",
     )
+    from app.services.canonical_source import is_grupo_b_subgroup
+
     check(
         s.get("inverter_quantity") == 1
         and s.get("inverter_type") == "string"
         and num(project.inverter_power_kw, 0.001, 75)
-        and cfg.subgroup.startswith("Grupo B"),
+        and is_grupo_b_subgroup(cfg.subgroup),
         "MD-SOLAR C46/J46 · somente microgeração BT com um inversor string.",
     )
     check(s.get("nominal_voltage_v"), "MD-SOLAR L46 · confira tensão nominal do inversor.")

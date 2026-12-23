@@ -1198,9 +1198,11 @@ def _supports_bt_sheet(project, req, strings, config):
     fields = ("module_model", "inverter_phase", "nominal_voltage_v", "nominal_ac_current_a",
               "design_ac_current_a", "breaker_specification", "ac_cable_specification",
               "dc_cable_specification", "dps_specification", "dps_ac_voltage", "dps_dc_voltage")
+    from app.services.canonical_source import is_grupo_b_subgroup
+
     return (
         req.include_string_box
-        and (not config.get("subgroup") or config["subgroup"].startswith("Grupo B"))
+        and is_grupo_b_subgroup(config.get("subgroup"))
         and not any(config.get(k) for k in ("zero_grid", "scrpi", "bess", "indirect_metering"))
         and s.get("inverter_type") == "string" and s.get("inverter_quantity") == 1
         and 0 < project.inverter_power_kw <= 75 and 0 < project.system_power_kwp <= 75

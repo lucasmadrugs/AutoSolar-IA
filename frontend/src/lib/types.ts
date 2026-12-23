@@ -433,6 +433,15 @@ export interface ProjectCreateInput {
   client_document: string;
   client_phone?: string;
   client_email?: string;
+  uc_number?: string;
+  consumer_class?: string;
+  subgroup?: string;
+  grid_voltage?: string;
+  reference_month?: string;
+  mailing_address?: string;
+  installation_address_structured?: StructuredAddress | null;
+  mailing_address_structured?: StructuredAddress | null;
+  field_provenance?: Record<string, FieldProvenance>;
   installation_address: string;
   utility_company: UtilityCompany;
   connection_type: ConnectionType;

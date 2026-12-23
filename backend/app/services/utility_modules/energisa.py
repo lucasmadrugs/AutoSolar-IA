@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import replace
+from app.services.canonical_source import is_grupo_b_subgroup as _is_grupo_b
 from .energisa_anexos import (
     COMPENSATION as COMPENSATION_FILE,
     MANIFEST as OFFICIAL_MANIFEST,
@@ -254,7 +255,7 @@ def scope_errors(project, code, cfg):
             and (not v or (v.get("poles") == 1 and v.get("arrangement") == "F+N+PE"))
         ),
         "ess_254": code == "ESS" and grid == "127/254",
-        "group_a": not (cfg.get("subgroup") or "Grupo B").startswith("Grupo B")
+        "group_a": not _is_grupo_b(cfg.get("subgroup"))
         or project.inverter_power_kw > 75
         or "Subestação" in v.get("entrance", ""),
         "micro": kind == "micro" or v.get("architecture") == "Microinversor",

@@ -337,6 +337,23 @@ def save_project_homologation_config(
     else:
         existing_cfg.pop("official_forms", None)
     project.homologation_config = existing_cfg
+    from app.services.canonical_source import apply_canonical_update
+
+    survey_data = existing_cfg.get("site_survey") if isinstance(existing_cfg.get("site_survey"), dict) else {}
+    apply_canonical_update(
+        project,
+        {
+            "uc_number": dossier.uc_number,
+            "consumer_class": dossier.consumer_class,
+            "subgroup": dossier.subgroup,
+            "grid_voltage": dossier.grid_voltage,
+            "grounding": {
+                "earth_mm2": survey_data.get("earth_mm2"),
+                "rods": survey_data.get("rods"),
+                "resistance_ohm": survey_data.get("resistance"),
+            },
+        },
+    )
     db.commit()
     db.refresh(project)
     return dossier

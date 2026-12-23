@@ -100,10 +100,21 @@ export function ClientUcStep({
   const [installationAddress, setInstallationAddress] = useState(project.installation_address || "");
   const [connectionType, setConnectionType] = useState<ConnectionType>(project.connection_type);
 
+  const normalizeConsumerClass = (raw: string): string => {
+    const map: Record<string, string> = {
+      Residencial: "B1 — Residencial",
+      Rural: "B2 — Rural",
+      Comercial: "B3 — Comercial / Serviços",
+      Industrial: "B3 — Industrial BT",
+      "Poder Público": "B4 — Poder Público",
+    };
+    return map[raw] ?? raw;
+  };
+
   const homInit = (project.homologation_config || {}) as Record<string, unknown>;
   const [ucNumber, setUcNumber] = useState<string>(String(homInit.uc_number || ""));
   const [consumerClass, setConsumerClass] = useState<string>(
-    String(homInit.consumer_class || "Residencial"),
+    normalizeConsumerClass(String(homInit.consumer_class || "")),
   );
   const [subgroup, setSubgroup] = useState<string>(
     String(homInit.subgroup || "Grupo B — Baixa Tensão"),
@@ -154,7 +165,7 @@ export function ClientUcStep({
         if (!mounted) return;
         setDossier(d);
         setUcNumber(d.uc_number || "");
-        setConsumerClass(d.consumer_class || "Residencial");
+        setConsumerClass(normalizeConsumerClass(d.consumer_class || ""));
         setSubgroup(d.subgroup || "Grupo B — Baixa Tensão");
         setGridVoltage(d.grid_voltage || "");
         setInverterPhases(d.inverter_phases || "");
@@ -579,11 +590,13 @@ export function ClientUcStep({
                     onChange={(e) => setConsumerClass(e.target.value)}
                     className="mt-1 min-h-11"
                   >
-                    <option value="Residencial">Residencial</option>
-                    <option value="Comercial">Comercial</option>
-                    <option value="Industrial">Industrial</option>
-                    <option value="Rural">Rural</option>
-                    <option value="Poder Público">Poder Público</option>
+                    <option value="">Selecione a classe de consumo</option>
+                    <option value="B1 — Residencial">B1 — Residencial</option>
+                    <option value="B2 — Rural">B2 — Rural</option>
+                    <option value="B3 — Comercial / Serviços">B3 — Comercial / Serviços</option>
+                    <option value="B3 — Industrial BT">B3 — Industrial BT</option>
+                    <option value="B4 — Poder Público">B4 — Poder Público</option>
+                    <option value="Serviço Público">Serviço Público</option>
                   </Select>
                 </div>
 

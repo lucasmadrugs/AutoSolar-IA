@@ -154,8 +154,10 @@ def evaluate_homologation_dossier(
     entry = None
     if module:
         entrance_voltage_v = module.entry_voltage(module.BY_SLUG[slug], cfg.grid_voltage, POLES[project.connection_type])
+    from app.services.canonical_source import is_grupo_b_subgroup
+
     if ((module or layout.render) and (not (layout.spec or {}).get("somente_estudo") or project.status == "modelo")
-            and cfg.subgroup.startswith("Grupo B") and sizing.get("inverter_type") == "string"
+            and is_grupo_b_subgroup(cfg.subgroup) and sizing.get("inverter_type") == "string"
             and sizing.get("inverter_quantity") == 1 and sizing.get("breaker_specification")
             and sizing.get("nominal_voltage_v") and project.inverter_power_kw <= 75):
         entry = review_entry(project, slug, cfg.model_dump())
