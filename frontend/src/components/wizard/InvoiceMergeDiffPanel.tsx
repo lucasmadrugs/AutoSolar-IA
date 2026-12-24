@@ -172,6 +172,7 @@ export function InvoiceMergeDiffPanel({
                   <Button
                     type="button"
                     size="sm"
+                    aria-pressed={selected === "usar_lido" || selected === "confirmar_candidato"}
                     variant={selected === "usar_lido" || selected === "confirmar_candidato" ? "default" : "outline"}
                     onClick={() =>
                       setChoice(
@@ -185,6 +186,7 @@ export function InvoiceMergeDiffPanel({
                   <Button
                     type="button"
                     size="sm"
+                    aria-pressed={selected === "manter_atual"}
                     variant={selected === "manter_atual" ? "secondary" : "outline"}
                     onClick={() => setChoice(diff.campo, "manter_atual")}
                   >

@@ -29,7 +29,8 @@ export interface EnergisaGuidedFormsPanelProps {
   includeTrifilar: boolean;
   onIncludeTrifilarChange: (next: boolean) => void;
   onBeneficiaryImported: (candidate: CreditAllocationItem) => void;
-  hasAllocations: boolean;
+  official: boolean;
+  onModeChange: (official: boolean) => void;
 }
 
 export function EnergisaGuidedFormsPanel({
@@ -44,7 +45,8 @@ export function EnergisaGuidedFormsPanel({
   includeTrifilar,
   onIncludeTrifilarChange,
   onBeneficiaryImported,
-  hasAllocations,
+  official,
+  onModeChange,
 }: EnergisaGuidedFormsPanelProps) {
   const [importAccepted, setImportAccepted] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -99,8 +101,8 @@ export function EnergisaGuidedFormsPanel({
         <Select
           aria-label="Modo de preenchimento dos anexos Energisa"
           className="min-h-10 w-auto"
-          value={officialForms ? "oficial" : "estudo"}
-          onChange={(e) => onOfficialFormsChange(e.target.value === "oficial" ? {} : null)}
+          value={official ? "oficial" : "estudo"}
+          onChange={(e) => onModeChange(e.target.value === "oficial")}
         >
           <option value="estudo">Estudo com formulários genéricos</option>
           <option value="oficial">Modelos oficiais para revisão</option>
@@ -110,8 +112,9 @@ export function EnergisaGuidedFormsPanel({
       {/* Controles de prancha aplicáveis ao fluxo guiado */}
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <Label className="text-xs font-semibold">Posição do DPS CA (013.01 × 013.04)</Label>
+          <Label htmlFor="ess-1" className="text-xs font-semibold">Posição do DPS CA (013.01 × 013.04)</Label>
           <Select
+                id="ess-1"
             className="mt-1 min-h-10"
             value={acSpdSide ?? ""}
             onChange={(e) =>
@@ -135,7 +138,6 @@ export function EnergisaGuidedFormsPanel({
       </div>
 
       {/* Importação opcional de beneficiária a partir de fatura */}
-      {hasAllocations && (
         <div className="space-y-2 rounded-[var(--radius-doc)] border border-[var(--border)] bg-[var(--surface-subtle)]/50 p-3">
           <p className="text-xs font-semibold text-[var(--ink)]">Importar UC beneficiária de fatura</p>
           <Checkbox
@@ -148,6 +150,7 @@ export function EnergisaGuidedFormsPanel({
               type="file"
               accept="application/pdf,image/jpeg,image/png"
               disabled={!importAccepted || importing}
+              aria-describedby={importErr ? "beneficiary-error" : undefined}
               aria-label="Fatura da UC beneficiária"
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -163,12 +166,13 @@ export function EnergisaGuidedFormsPanel({
               </span>
             )}
           </div>
+          <div aria-live="polite">
           {importMsg && <StatusAlert severity="success" title={importMsg} />}
-          {importErr && <StatusAlert severity="blocking" title={importErr} />}
+          {importErr && <div id="beneficiary-error"><StatusAlert severity="blocking" title={importErr} /></div>}
+          </div>
         </div>
-      )}
 
-      {officialForms && (
+      {official && (
         <div className="space-y-4">
           <StatusAlert
             severity="warning"
@@ -178,24 +182,27 @@ export function EnergisaGuidedFormsPanel({
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <Label className="text-xs">Celular do titular (DDD)</Label>
+              <Label htmlFor="ess-2" className="text-xs">Celular do titular (DDD)</Label>
               <Input
+                id="ess-2"
                 className="mt-1 min-h-10 font-mono"
                 value={form.mobile ?? ""}
                 onChange={(e) => update({ mobile: e.target.value })}
               />
             </div>
             <div>
-              <Label className="text-xs">Telefone comercial (opcional)</Label>
+              <Label htmlFor="ess-3" className="text-xs">Telefone comercial (opcional)</Label>
               <Input
+                id="ess-3"
                 className="mt-1 min-h-10 font-mono"
                 value={form.business_phone ?? ""}
                 onChange={(e) => update({ business_phone: e.target.value })}
               />
             </div>
             <div>
-              <Label className="text-xs">Tipo de ramal (D17)</Label>
+              <Label htmlFor="ess-4" className="text-xs">Tipo de ramal (D17)</Label>
               <Select
+                id="ess-4"
                 className="mt-1 min-h-10"
                 value={form.service ?? ""}
                 onChange={(e) => update({ service: e.target.value })}
@@ -206,8 +213,9 @@ export function EnergisaGuidedFormsPanel({
               </Select>
             </div>
             <div>
-              <Label className="text-xs">Já existia OUTRA GD anterior na UC?</Label>
+              <Label htmlFor="ess-5" className="text-xs">Já existia OUTRA GD anterior na UC?</Label>
               <Select
+                id="ess-5"
                 className="mt-1 min-h-10"
                 value={form.existing_gd === undefined ? "" : String(form.existing_gd)}
                 onChange={(e) =>
@@ -220,8 +228,9 @@ export function EnergisaGuidedFormsPanel({
               </Select>
             </div>
             <div>
-              <Label className="text-xs">Há transformador exclusivo?</Label>
+              <Label htmlFor="ess-6" className="text-xs">Há transformador exclusivo?</Label>
               <Select
+                id="ess-6"
                 className="mt-1 min-h-10"
                 value={form.exclusive_transformer === undefined ? "" : String(form.exclusive_transformer)}
                 onChange={(e) =>
@@ -236,8 +245,9 @@ export function EnergisaGuidedFormsPanel({
               </Select>
             </div>
             <div>
-              <Label className="text-xs">Vistoria após aprovação (K29)</Label>
+              <Label htmlFor="ess-7" className="text-xs">Vistoria após aprovação (K29)</Label>
               <Select
+                id="ess-7"
                 className="mt-1 min-h-10"
                 value={form.inspection === undefined ? "" : String(form.inspection)}
                 onChange={(e) =>
@@ -250,16 +260,18 @@ export function EnergisaGuidedFormsPanel({
               </Select>
             </div>
             <div>
-              <Label className="text-xs">Cidade da assinatura</Label>
+              <Label htmlFor="ess-8" className="text-xs">Cidade da assinatura</Label>
               <Input
+                id="ess-8"
                 className="mt-1 min-h-10"
                 value={form.signing_city ?? ""}
                 onChange={(e) => update({ signing_city: e.target.value })}
               />
             </div>
             <div>
-              <Label className="text-xs">Data da assinatura</Label>
+              <Label htmlFor="ess-9" className="text-xs">Data da assinatura</Label>
               <Input
+                id="ess-9"
                 type="date"
                 className="mt-1 min-h-10 font-mono"
                 value={form.signing_date ?? ""}
@@ -267,8 +279,9 @@ export function EnergisaGuidedFormsPanel({
               />
             </div>
             <div>
-              <Label className="text-xs">Referência de corrente do DPS</Label>
+              <Label htmlFor="ess-10" className="text-xs">Referência de corrente do DPS</Label>
               <Select
+                id="ess-10"
                 className="mt-1 min-h-10"
                 value={form.spd_rating ?? ""}
                 onChange={(e) => update({ spd_rating: e.target.value })}

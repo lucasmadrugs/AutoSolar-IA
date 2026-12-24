@@ -745,7 +745,7 @@ export async function previewProjectHomologation(
 
 export async function saveProjectHomologationConfig(
   projectId: string,
-  payload: HomologationConfigInput,
+  payload: Partial<HomologationConfigInput>,
 ): Promise<HomologationDossier> {
   const res = await apiFetch(`/api/v1/projects/${projectId}/homologation/config`, {
     method: "PUT",

@@ -224,7 +224,7 @@ export interface StructuredAddress {
   postal_code: string;
 }
 
-export type FieldOrigin = "fatura" | "manual" | "cliente_existente" | "calculo" | "padrao" | "importacao";
+export type FieldOrigin = "fatura" | "manual" | "cliente_existente" | "calculo" | "padrao" | "importacao" | "legado";
 export type FieldState = "candidato" | "confirmado" | "estimado" | "divergente" | "bloqueado";
 
 export interface FieldProvenance {
@@ -968,6 +968,7 @@ interface EntryData {
 }
 
 export interface HomologationConfigInput extends EntryData {
+  official_forms_draft?: OfficialForms | null;
   official_forms?: OfficialForms | null;
   uc_number: string;
   consumer_class: string;

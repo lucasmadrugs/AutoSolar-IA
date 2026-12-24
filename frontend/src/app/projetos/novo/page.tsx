@@ -138,6 +138,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
   const [usageLoaded, setUsageLoaded] = useState<boolean>(false);
 
   // Estado dos dados da unidade consumidora
+  const [unit, setUnit] = useState({uc_number:"", consumer_class:"", subgroup:"", grid_voltage:""});
   const [clientName, setClientName] = useState("");
   const [clientDocument, setClientDocument] = useState("");
   const [clientPhone, setClientPhone] = useState("");
@@ -338,6 +339,8 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
       setMapOpen(true);
 
       const ext = result.extracted;
+      setUnit({uc_number:ext.uc_number ?? "", consumer_class:ext.consumer_class ?? "",
+        subgroup:ext.subgroup ?? "", grid_voltage:ext.nominal_voltage ?? ""});
       if (ext.client_name) setClientName(ext.client_name);
       if (ext.client_document) {
         setClientDocument(ext.client_document);
@@ -463,17 +466,14 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
         client_document: clientDocument.trim(),
         client_phone: clientPhone.trim(),
         client_email: clientEmail.trim(),
-        uc_number: ext?.uc_number || undefined,
-        consumer_class: ext?.consumer_class || undefined,
-        subgroup: ext?.subgroup || undefined,
-        grid_voltage: ext?.nominal_voltage || undefined,
+        ...unit,
         reference_month: ext?.reference_month || undefined,
         mailing_address: mailing || ext?.mailing_address || undefined,
-        installation_address_structured: ext?.installation_address_structured ?? undefined,
+        installation_address_structured: installationAddress === ext?.installation_address ? ext.installation_address_structured ?? undefined : undefined,
         mailing_address_structured: ext?.mailing_address_structured ?? undefined,
         field_provenance: extractionResult?.field_provenance,
         ...site,
-        location:{version:"",mailing,uc:ext?.uc_number || "",points:verified?{entrada:verified}:{}},
+        location:{version:"",mailing,uc:unit.uc_number,points:verified?{entrada:verified}:{}},
         ...(usingKit ? { kit: kits.selection } : {
           ...sizingInput,
           module_power_wp: sizing?.module_power_wp || modulePowerWp,
@@ -626,6 +626,25 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                   />
                 </div>
 
+                {([["uc_number", "UC"], ["consumer_class", "Classe"], ["subgroup", "Subgrupo"]] as const).map(([key,label]) => (
+                  <div className="space-y-1.5" key={key}>
+                    <Label htmlFor={key}>{label}</Label>
+                    <Input id={key} value={unit[key]} onChange={event => {
+                      setUnit({ ...unit, [key]: event.target.value });
+                      if (key === "uc_number") setVerified(null);
+                    }}/>
+                  </div>
+                ))}
+                <div className="space-y-1.5">
+                  <Label htmlFor="grid-voltage">Tensão da rede (V)</Label>
+                  <Select id="grid-voltage" value={unit.grid_voltage}
+                    onChange={event => setUnit({ ...unit, grid_voltage: event.target.value })}>
+                    <option value="">A confirmar</option>
+                    {["127/220", "220/380", "127/254", "120/240", "115/230", "220/440"].map(value =>
+                      <option key={value} value={value}>{value}</option>
+                    )}
+                  </Select>
+                </div>
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label htmlFor="installation-address">Endereço da Instalação *</Label>
                   <Input
