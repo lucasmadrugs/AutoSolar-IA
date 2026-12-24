@@ -101,3 +101,25 @@ def test_linked_document_and_snapshot_use_same_fingerprint(monkeypatch):
     m.specs_json["voc"] = 67
     assert compute(p, db=db).equipment.module_voc_v == 67
     assert compute(p, db=db).input_fingerprint != compute_input_fingerprint(snapshot)
+
+
+def test_quick_sizing_does_not_prove_missing_linked_specs():
+    p, _, m, i = _base_project()
+    p.sizing_details.update(selected_inverter_doc_id=i.id, selected_module_doc_id=m.id)
+    codes = {f.code for f in compute(p, mod_doc=m, inv_doc=i).pronto_blockers}
+    assert {"PREMISSA_MODULE_VOC_V", "PREMISSA_INVERTER_MAX_DC_V",
+            "PREMISSA_INVERTER_MPPT_COUNT", "PREMISSA_INVERTER_MPPT_RANGE_V"} <= codes
+
+
+def test_bom_cannot_confirm_automatic_cables_and_breaker():
+    p, *_ = _base_project()
+    p.sizing_details["bom"]["config"] = {"values": {}}
+    codes = {f.code for f in compute(p).pronto_blockers}
+    assert {"PREMISSA_AC_CABLE_SECTION_MM2", "PREMISSA_DC_CABLE_SECTION_MM2",
+            "PREMISSA_BREAKER_RATING_A", "PREMISSA_MIN_AMBIENT_TEMP_C"} <= codes
+
+
+def test_no_active_certificate_without_document_id():
+    p, _, m, i = _base_project()
+    m.id = None
+    assert not compute(p, mod_doc=m, inv_doc=i).equipment.module_has_inmetro

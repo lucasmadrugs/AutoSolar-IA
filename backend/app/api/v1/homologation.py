@@ -404,6 +404,9 @@ def save_project_homologation_config(
     for key in ("min_ambient_temp_c", "dc_cable_distance_m", "ac_cable_distance_m"):
         if key not in updates and key not in (project.homologation_config or {}):
             existing_cfg.pop(key, None)
+    existing_cfg["study_defaults"] = [
+        key for key in existing_cfg.get("study_defaults", []) if key not in updates
+    ]
     project.homologation_config = existing_cfg
 
     survey_data = existing_cfg.get("site_survey") if isinstance(existing_cfg.get("site_survey"), dict) else {}

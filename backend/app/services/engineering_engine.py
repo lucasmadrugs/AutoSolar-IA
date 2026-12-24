@@ -545,22 +545,40 @@ def compute_engineering_result(
             blockers.append(EngineeringFinding(code=code, title=detail, detail=detail,
                 norm_ref="Consistência do projeto", severity="hard_blocker"))
 
-        for key, spec in (("module_voc_v","voc"), ("module_vmpp_v","vmpp"),
-                          ("module_imp_a","imp"), ("module_isc_a","isc"), ("module_beta_voc","beta_voc")):
-            require(key, sizing.get(key) or mod_specs.get(spec))
+        # O pré-dimensionamento também devolve números estimados para fichas parciais.
+        explicit = bom["config"].get("values", {}) if bom and "config" in bom else {}
+
+        def documented(category, specs, field):
+            if not sizing.get(f"selected_{category}_doc_id"):
+                return True
+            return specs.get(field) is not None or explicit.get(field) is not None
+
+        for key, spec in (("module_voc_v", "voc"), ("module_vmpp_v", "vmpp"),
+                          ("module_imp_a", "imp"), ("module_isc_a", "isc"), ("module_beta_voc", "beta_voc")):
+            require(key, (sizing.get(key) or mod_specs.get(spec)) and documented("module", mod_specs, spec))
         require("module_beta_vmp", has_beta_vmp)
         require("module_power_wp", wp > 0)
-        require("inverter_max_dc_v", inv_max_dc > 0 and (sizing.get("inverter_max_dc_v") or inv_specs.get("max_dc_voltage_v")))
-        require("inverter_mppt_count", mppt_count > 0)
-        require("inverter_max_input_current_a", (inv_max_i or 0) > 0)
-        require("inverter_mppt_range_v", mppt_min and mppt_max and 0 < mppt_min < mppt_max)
+        require("inverter_max_dc_v", inv_max_dc > 0 and documented("inverter", inv_specs, "max_dc_voltage_v")
+                and (sizing.get("inverter_max_dc_v") or inv_specs.get("max_dc_voltage_v")))
+        require("inverter_mppt_count", mppt_count > 0 and documented("inverter", inv_specs, "mppt_count"))
+        require("inverter_max_input_current_a", (inv_max_i or 0) > 0 and documented("inverter", inv_specs, "max_input_current_a"))
+        require("inverter_mppt_range_v", mppt_min and mppt_max and 0 < mppt_min < mppt_max
+                and all(documented("inverter", inv_specs, k) for k in ("mppt_min_v", "mppt_max_v")))
         require("inverter_strings_per_mppt", (inv_strings_per_mppt or 0) > 0)
-        for key in ("dc_cable_section_mm2", "ac_cable_section_mm2", "breaker_rating_a"):
-            require(key, frozen[key] > 0)
+        declared = explicit if bom and "config" in bom else bom_vals
+        for key, source in (("dc_cable_section_mm2", "dc_section"), ("ac_cable_section_mm2", "ac_section"),
+                            ("breaker_rating_a", "breaker")):
+            require(key, frozen[key] > 0 and (not bom or "config" not in bom or declared.get(source) == frozen[key]))
+        pending = set(cfg_dict.get("study_defaults") or [])
+        if bom and "config" in bom and "study_defaults" not in cfg_dict:
+            for key, source in (("min_ambient_temp_c", "min_temp"), ("dc_cable_distance_m", "dc_distance"),
+                                ("ac_cable_distance_m", "ac_distance")):
+                if declared.get(source) is None:
+                    pending.add(key)
         for key in ("dc_cable_distance_m", "ac_cable_distance_m"):
-            require(key, (cfg_dict.get(key) or sizing.get(key) or 0) > 0)
-        require("min_ambient_temp_c", cfg_dict.get("min_ambient_temp_c") is not None or sizing.get("min_ambient_temp_c") is not None)
-        declared = bom["config"].get("values", {}) if bom and "config" in bom else bom_vals
+            require(key, key not in pending and (cfg_dict.get(key) or sizing.get(key) or 0) > 0)
+        require("min_ambient_temp_c", "min_ambient_temp_c" not in pending and (
+            cfg_dict.get("min_ambient_temp_c") is not None or sizing.get("min_ambient_temp_c") is not None))
         for key in ("uc", "ucpv"):
             require(key, (_to_float(declared.get(key)) or 0) > 0 and declared.get(key) == bom_vals.get(key), f"Informe {key} do DPS. Uso exclusivo para estudo.")
         for error in cable_errors:

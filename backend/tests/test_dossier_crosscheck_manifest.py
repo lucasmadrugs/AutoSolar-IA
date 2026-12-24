@@ -309,3 +309,16 @@ def test_study_retains_official_draft(env):
     saved = c.get(url).json()["homologation_config"]
     assert saved["official_forms_draft"]["loads"][0]["watts"] == 123
     assert not saved.get("official_forms")
+
+
+def test_measurements_injected_by_sizing_remain_pending_until_declared(env):
+    client, _ = env
+    url = "/api/v1/projects/" + _create_ess_project(client)["id"] + "/homologation"
+    def pending():
+        blockers = client.get(url + "/manifest").json()["blockers"]["pronto_blockers"]
+        return {item["source_rule"] for item in blockers}
+
+    fields = {"min_ambient_temp_c": 0, "dc_cable_distance_m": 19, "ac_cable_distance_m": 21}
+    assert fields.keys() <= pending()
+    assert client.put(url + "/config", json=fields).status_code == 200
+    assert fields.keys().isdisjoint(pending())

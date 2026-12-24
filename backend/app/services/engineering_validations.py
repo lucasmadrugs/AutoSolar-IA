@@ -99,7 +99,8 @@ def _models_compatible(project_model: str, doc_model: str) -> bool:
 def active_certificate(doc: Any, model: str) -> bool:
     specs = getattr(doc, "specs_json", None) or {}
     return bool(
-        getattr(doc, "inmetro_url", None)
+        getattr(doc, "id", None)
+        and getattr(doc, "inmetro_url", None)
         and str(getattr(doc, "inmetro_registry", "") or "").strip()
         and str(specs.get("inmetro_status") or "").strip().casefold() == "ativo"
         and _models_compatible(model, getattr(doc, "model_name", ""))

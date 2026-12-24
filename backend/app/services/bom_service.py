@@ -422,6 +422,10 @@ def apply_configuration(db, project, config):
     project.sizing_details = {**(project.sizing_details or {}), **s}
     project.homologation_config = dict(
         project.homologation_config or {},
+        study_defaults=[key for key, source in (("dc_cable_distance_m", "dc_distance"),
+                                                ("ac_cable_distance_m", "ac_distance"),
+                                                ("min_ambient_temp_c", "min_temp"))
+                        if config.values.get(source) is None],
         module_doc_id=s["selected_module_doc_id"],
         inverter_doc_id=s["selected_inverter_doc_id"],
         dc_cable_distance_m=s["dc_cable_distance_m"],

@@ -280,6 +280,11 @@ def test_parallel_strings_gpv_fuse_coordination():
     assert "FUSIVEL_GPV_INSUFICIENTE" not in _codes(h_ok)
     assert "FUSIVEL_GPV_COORDENACAO" not in _codes(h_ok)
 
+    # MPPT 2 tem somente uma string. A exigência do MPPT 1 não se estende a ela.
+    isolated = three_par[0].model_copy(update={"mppt_index": 2, "string_index": 4, "parallel_in_mppt": 1})
+    mixed, _, _ = evaluate_electrical_validations(p, _base_eng(strings=[*fused_ok, isolated]), cfg)
+    assert "FUSIVEL_GPV_NECESSARIO" not in _codes(mixed)
+
     fused_low = [s.model_copy(update={"fuse_spec": "Fusível gPV 14A/1000V · Ambos os polos"}) for s in three_par]
     h_low, p_low, _ = evaluate_electrical_validations(
         p,

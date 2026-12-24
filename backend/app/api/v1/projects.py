@@ -388,6 +388,12 @@ def create_project(
     )
 
     initial_homologation_cfg: dict = {
+        "study_defaults": [
+            key for key, source in (("ac_cable_distance_m", "cable_distance_m"),
+                                    ("dc_cable_distance_m", "dc_cable_distance_m"),
+                                    ("min_ambient_temp_c", "min_ambient_temp_c"))
+            if source not in payload.model_fields_set
+        ],
         "dc_cable_distance_m": sizing.dc_cable_distance_m,
         "ac_cable_distance_m": sizing.ac_cable_distance_m,
         "min_ambient_temp_c": sizing.min_ambient_temp_c,
@@ -450,7 +456,6 @@ def create_project(
             "installation_address_structured": payload.installation_address_structured,
             "mailing_address_structured": payload.mailing_address_structured,
             "contacts": {"phone": payload.client_phone, "email": payload.client_email},
-
         },
     )
     refresh_energy(project)
@@ -743,6 +748,10 @@ def update_project(
         hom_cfg["dc_cable_distance_m"] = sizing.dc_cable_distance_m
         hom_cfg["ac_cable_distance_m"] = sizing.ac_cable_distance_m
         hom_cfg["min_ambient_temp_c"] = sizing.min_ambient_temp_c
+        hom_cfg["study_defaults"] = [
+            key for key in hom_cfg.get("study_defaults", [])
+            if getattr(payload, "cable_distance_m" if key == "ac_cable_distance_m" else key, None) is None
+        ]
         project.homologation_config = hom_cfg
 
     if (recalculate or payload.tariff_brl_kwh is not None or payload.irradiation
