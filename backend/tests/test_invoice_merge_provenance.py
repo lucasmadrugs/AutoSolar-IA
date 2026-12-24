@@ -342,3 +342,26 @@ def test_empty_voltage_is_absent_not_invalid_config(env):
     c, _ = env
     project = _create_project(c, grid_voltage="")
     assert c.get("/api/v1/projects/" + project["id"] + "/homologation").status_code == 200
+
+
+def test_preview_bound_to_tenant_project_attachment_and_expiration(monkeypatch):
+    from fastapi import HTTPException
+    from app.schemas.extraction import UploadedFileRef
+    from app.services import invoice_merge as merge
+    from types import SimpleNamespace
+
+    ref = UploadedFileRef(original_filename="conta.pdf", stored_filename="arquivo.pdf",
+                          content_type="application/pdf", file_size=10, file_url="", storage_key="rascunho")
+    clock = SimpleNamespace(time=lambda: 500)
+    monkeypatch.setattr(merge, "time", clock)
+    merge.sign_preview("a", "p", ref, {}, "pdf_text")
+    assert merge.verify_preview("a", "p", ref, {}) == "pdf_text"
+    other = ref.model_copy(update={"storage_key": "outro"})
+    for tenant, project, attachment in (("b", "p", ref), ("a", "q", ref), ("a", "p", other)):
+        with pytest.raises(HTTPException) as exc:
+            merge.verify_preview(tenant, project, attachment, {})
+        assert exc.value.status_code == 422
+    clock.time = lambda: 2300
+    with pytest.raises(HTTPException) as exc:
+        merge.verify_preview("a", "p", ref, {})
+    assert exc.value.status_code == 422

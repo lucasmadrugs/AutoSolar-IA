@@ -1,19 +1,18 @@
 """Serviço de proveniência por campo, detecção de fatura divergente e merge sem sobrescrita."""
 from __future__ import annotations
 
-import re
-import json
 import hashlib
 import hmac
+import json
+import re
 import time
-
-from app.core.config import settings
-from app.schemas.field_provenance import read_saved_provenance
 from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import HTTPException
 
+from app.core.config import settings
+from app.schemas.field_provenance import read_saved_provenance
 from app.schemas.extraction import ExtractedInvoiceData, UploadedFileRef
 from app.schemas.provenance import (
     FieldDiffItem,
