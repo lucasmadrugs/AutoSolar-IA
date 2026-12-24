@@ -38,6 +38,7 @@ class EntryData(BaseModel):
 
 
 class HomologationConfigInput(EntryData):
+    official_forms_draft: OfficialForms | None = None
     official_forms: OfficialForms | None = None
     uc_number: str = Field(default="", max_length=40)
     consumer_class: str = Field(default="B1 — Residencial", max_length=60)

@@ -20,6 +20,7 @@ class CrossCheckDivergence(BaseModel):
 
 class CrossCheckReport(BaseModel):
     passed: bool
+    unverified_fields: list[str] = Field(default_factory=list)
     checked_fields_count: int
     checked_fields: list[str] = Field(default_factory=list)
     divergences: list[CrossCheckDivergence] = Field(default_factory=list)
@@ -57,6 +58,41 @@ def _fmt_coord_pair(lat: Any, lon: Any) -> str:
         return ""
 
 
+def generated_allocations_total(files: dict[str, bytes]) -> float | None:
+    """O gerador escreve cada percentual com duas casas e vírgula. O texto fixo usa 100%."""
+    from pypdf import PdfReader
+    from pypdf.errors import PdfReadError
+    from app.services.utility_modules.energisa_anexos import COMPENSATION
+
+    if COMPENSATION not in files:
+        return None
+    try:
+        reader = PdfReader(io.BytesIO(files[COMPENSATION]))
+        values = [float(v.replace(",", ".")) for page in reader.pages
+                  for v in re.findall(r"\b(\d{1,3},\d{2})%", page.extract_text() or "")]
+    except (PdfReadError, ValueError, KeyError):
+        return None
+    return round(sum(values), 2) if values else None
+
+
+def generated_sheet_cells(files):
+    """Lê somente XML produzido pelo gerador local. Nenhuma execução de VBA."""
+    from io import BytesIO
+    from zipfile import BadZipFile, ZipFile
+    from xml.etree import ElementTree
+
+    for name, data in files.items():
+        if name.lower().endswith(".xlsm"):
+            try:
+                with ZipFile(BytesIO(data)) as book:
+                    sheet = ElementTree.fromstring(book.read("xl/worksheets/sheet6.xml"))
+                    return {6: {c.get("r"): c.findtext("{*}v") or c.findtext("{*}is/{*}t")
+                                for c in sheet.findall(".//{*}c") if c.get("r") in {"C7", "J15"}}}
+            except (BadZipFile, KeyError, ElementTree.ParseError):
+                return {}  # planilha presente mas não verificável
+    return None
+
+
 def run_dossier_crosscheck(
     project: Any,
     dossier: Any,
@@ -65,6 +101,7 @@ def run_dossier_crosscheck(
     proposal: Any,
     *,
     dxf_bytes: bytes | None = None,
+    generated_files: dict[str, bytes] | None = None,
     xlsm_cells: dict[int, dict[str, Any]] | None = None,
     overrides: dict[str, dict[str, Any]] | None = None,
 ) -> CrossCheckReport:
@@ -73,7 +110,10 @@ def run_dossier_crosscheck(
     art_ov = ov.get("art") or {}
     dxf_ov = ov.get("dxf") or {}
     prop_ov = ov.get("proposal") or {}
-    anexo_ov = ov.get("anexo_iii") or {}
+    anexo_ov = dict(ov.get("anexo_iii") or {})
+    if generated_files is not None:
+        if (total := generated_allocations_total(generated_files)) is not None:
+            anexo_ov["allocations_sum_pct"] = total
     md_ov = ov.get("md_solar") or {}
 
     checked: list[str] = []
@@ -108,6 +148,7 @@ def run_dossier_crosscheck(
     # 3. UC (Dossiê vs DXF / XLSM)
     checked.append("uc_number")
     uc_dossier = str(getattr(dossier, "uc_number", "") or "").strip()
+    m = None
     dxf_uc = dxf_ov.get("uc_number")
     if dxf_uc is not None and _digits(uc_dossier) and _digits(dxf_uc) != _digits(uc_dossier):
         add_div("uc_number", "Dossiê/Projeto", uc_dossier, "DXF Unifilar", dxf_uc, "Número da UC no DXF diverge da UC canônica.")
@@ -258,8 +299,36 @@ def run_dossier_crosscheck(
                 "Valor contratual diverge entre EngineeringResult e ART/TRT.",
             )
 
+    sheet = (xlsm_cells or {}).get(6, {})
+    compared = {
+        "client_name": canon_name and art_name,
+        "client_document": canon_doc and art_doc,
+        "uc_number": uc_dossier and (dxf_uc or m or sheet.get("C7")),
+        "installation_address": addr_proj and addr_art,
+        "utility_company": util_proj and util_art,
+        "grid_voltage": sheet.get("J15") and getattr(dossier, "grid_voltage", None),
+        "connection_type_and_phases": conn_proj and conn_art,
+        "breakers": brk_eng and brk_dos,
+        "system_power_kwp": kwp_eng and kwp_art,
+        "inverter_power_kw": kw_eng and kw_art,
+        "equipment_models": inv_eng and inv_art,
+        "strings": total_mod_eng and sum_strings,
+        "art_rt": rt_name and art_ov.get("engineer_name"),
+        "coordinates": canon_coord and md_coord,
+        "beneficiaries": "allocations_sum_pct" in anexo_ov,
+        "contract_value_brl": (art_val is not None and prop_val is not None) or (
+            art_val is None and prop_val is None and eng_val is not None and art_c and float(art_c) > 0),
+    }
+    unverified = [key for key in checked if not compared[key]]
+    checked = [key for key in checked if compared[key]]
+    required = {"system_power_kwp", "inverter_power_kw", "strings", "breakers"}
+    if generated_files is not None and dos_sum > 0:
+        required.add("beneficiaries")
+    if xlsm_cells is not None:
+        required.update(("uc_number", "grid_voltage"))
     return CrossCheckReport(
-        passed=len(divergences) == 0,
+        unverified_fields=unverified,
+        passed=not divergences and required.issubset(checked) and (xlsm_cells is None or bool(sheet.get("C7"))),
         checked_fields_count=len(checked),
         checked_fields=checked,
         divergences=divergences,

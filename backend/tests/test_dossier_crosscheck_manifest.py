@@ -132,7 +132,12 @@ def test_clean_crosscheck_and_five_planted_divergences(env):
         clean = run_dossier_crosscheck(project, dossier, eng, art_draft, proposal)
         assert clean.passed is True
         assert clean.divergences == []
-        assert clean.checked_fields_count >= 15
+        assert "grid_voltage" in clean.unverified_fields
+        assert "uc_number" in clean.unverified_fields
+        assert set(clean.checked_fields).isdisjoint(clean.unverified_fields)
+        assert clean.checked_fields_count == len(clean.checked_fields)
+        assert len(clean.checked_fields) + len(clean.unverified_fields) == 16
+        assert {"client_name", "client_document", "system_power_kwp", "strings"} <= set(clean.checked_fields)
 
         # 1. ART power divergence
         r1 = run_dossier_crosscheck(
@@ -245,6 +250,8 @@ def test_zip_manifest_endpoint_tenant_isolation_and_no_pii_logs(env, caplog):
     with zipfile.ZipFile(io.BytesIO(zip_res.content)) as zf:
         assert "00_Manifesto_Dossie.json" in zf.namelist()
         zip_manifest = json.loads(zf.read("00_Manifesto_Dossie.json").decode("utf-8"))
+        assert zip_manifest["export_mode"] == "estudo"
+        assert zip_manifest["readiness_reasons"]
         assert zip_manifest["approval"]["declaration"] == "revisao-tecnica-v1"
         assert zip_manifest["approval"]["approved_by"]
         assert zip_manifest["templates"]["xlsm"]["sha256"]
@@ -266,3 +273,39 @@ def test_zip_manifest_endpoint_tenant_isolation_and_no_pii_logs(env, caplog):
     )
     denied = c.get(f"/api/v1/projects/{pid}/homologation/manifest")
     assert denied.status_code in (403, 404)
+
+
+@pytest.mark.parametrize("code", ["VOC_EXCEDE_LIMITE", "DPS_PARAMETROS_AUSENTES",
+    "ATERRAMENTO_NAO_MEDIDO", "EQUIPAMENTO_SEM_INMETRO", "DOSSIE_NAO_APTO", "STALE_DIAGRAMAS"])
+def test_ready_zip_returns_reasons(env, code):
+    c, engine = env
+    pid = _create_ess_project(c)["id"]
+    with Session(engine) as db:
+        p = db.get(Project, pid)
+        if code == "VOC_EXCEDE_LIMITE":
+            from app.services.equipment_library import match_project_equipment_docs
+            module, _ = match_project_equipment_docs(db, p)
+            module.specs_json = dict(module.specs_json, voc=2000)
+            p.sizing_details = dict(p.sizing_details, module_voc_v=2000)
+        if code == "STALE_DIAGRAMAS":
+            p.homologation_config = dict(p.homologation_config, guided_flow={"generated_fingerprints": {"diagramas": "old"}})
+        db.commit()
+    url = f"/api/v1/projects/{pid}/homologation"
+    response = c.post(url+"/dossier/zip?export_mode=pronto", headers=EXPORT_HEADERS)
+    assert response.status_code == 422
+    reasons = response.json()["detail"]
+    assert isinstance(reasons, list) and any(code in item for item in reasons), reasons
+    manifest = c.get(url+"/manifest?export_mode=pronto").json()
+    assert manifest["export_mode"] == "estudo" and not manifest["apto_para_protocolo"]
+    assert any(code in item for item in manifest["readiness_reasons"])
+
+
+def test_study_retains_official_draft(env):
+    c, _ = env
+    url = "/api/v1/projects/" + _create_ess_project(c)["id"]
+    draft = {"mobile":"18991234444", "declarations":[12], "loads":[{"name":"Bomba","quantity":1,"watts":123}]}
+    r = c.put(url + "/homologation/config", json={"official_forms":None,"official_forms_draft":draft})
+    assert r.status_code == 200
+    saved = c.get(url).json()["homologation_config"]
+    assert saved["official_forms_draft"]["loads"][0]["watts"] == 123
+    assert not saved.get("official_forms")

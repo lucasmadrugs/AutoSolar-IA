@@ -282,6 +282,7 @@ def anonymize_cliente_lgpd(
         hom_cfg.pop("localizacao_v1", None)
         hom_cfg.pop("irradiacao_v1", None)
         hom_cfg.pop("official_forms", None)
+        hom_cfg.pop("official_forms_draft", None)
         hom_cfg.pop("site_survey", None)
         hom_cfg.pop("provenance_v1", None)
         for key in ("consumer_class", "subgroup", "grid_voltage", "reference_month"):

@@ -416,7 +416,7 @@ def build_guided_flow_response(
     # Fingerprints e detecção de artefatos desatualizados (stale)
     base_fp = compute_base_fingerprint(project, profile)
     generated_fps: dict[str, str] = dict(state.get("generated_fingerprints") or {})
-    stale_keys = sorted(k for k, v in generated_fps.items() if v and v != base_fp)
+    stale_keys = sorted(k for k, v in generated_fps.items() if v != base_fp)
 
     # Uploads do fluxo guiado
     raw_uploads = dict(state.get("uploads") or {})
@@ -656,6 +656,7 @@ def build_guided_flow_response(
             campo_destino="procuracao_assinada",
         )
 
+    readiness = []
     # 6. Validações estruturadas específicas do módulo registrado
     if module and hasattr(module, "evaluate_findings"):
         slug = utility_key_to_slug(rule.utility_key)
@@ -688,6 +689,8 @@ def build_guided_flow_response(
 
             proposal_cc = build_commercial_proposal_analysis(project)
             crosscheck = run_dossier_crosscheck(project, dossier, eng_findings, art_draft, proposal_cc)
+            from app.services.dossier_manifest import readiness_reasons
+            readiness = readiness_reasons(project, profile, dossier, eng_findings, crosscheck, stale_keys)
             for div in crosscheck.divergences:
                 add_pendencia(
                     codigo=f"CROSSCHECK_{div.field.upper()}",
@@ -720,7 +723,7 @@ def build_guided_flow_response(
         or any("fora do escopo" in p.titulo.lower() for p in pendencias)
     )
     bloqueado_estudo = bool(dossier.bloqueios_exportacao)
-    bloqueado_pronto = bool(bloqueado_estudo or total_erros_graves > 0 or total_pendencias > 0 or not dossier.apto_para_protocolo or stale_keys)
+    bloqueado_pronto = bool(readiness or bloqueado_estudo or total_erros_graves > 0 or total_pendencias > 0 or not dossier.apto_para_protocolo or stale_keys)
 
     if bloqueado_estudo or total_erros_graves > 0:
         estado_prontidao = "bloqueado_erro_grave"
@@ -728,7 +731,7 @@ def build_guided_flow_response(
     elif fora_do_escopo:
         estado_prontidao = "fora_do_escopo"
         rotulo_prontidao = "Fora do escopo declarado"
-    elif dossier.apto_para_protocolo and not pendencias and not stale_keys:
+    elif not bloqueado_pronto and not pendencias:
         estado_prontidao = "apto_para_protocolo"
         rotulo_prontidao = "Apto para protocolo"
     elif total_pendencias > 0:
@@ -817,7 +820,7 @@ def build_guided_flow_response(
     for p in pendencias:
         pendencias_por_etapa.setdefault(p.etapa_destino, []).append(p)
 
-    apto_final = bool(dossier.apto_para_protocolo and not stale_keys)
+    apto_final = not bloqueado_pronto
     has_uc_or_entry = bool(
         str(getattr(project, "uc_number", None) or hom_cfg.get("uc_number") or "").strip()
         or hom_cfg.get("entrance_breaker_a")
@@ -917,6 +920,7 @@ def build_guided_flow_response(
             apto_para_protocolo=apto_final,
             fora_do_escopo=fora_do_escopo,
             bloqueado_exportacao_estudo=bloqueado_estudo,
+            motivos_pronto=readiness,
             bloqueado_exportacao_pronto=bloqueado_pronto,
             bloqueios_exportacao=list(dossier.bloqueios_exportacao),
             total_erros_graves=total_erros_graves,

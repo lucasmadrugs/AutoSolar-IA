@@ -87,9 +87,16 @@ def _merge_config(project: Project, config_override: HomologationConfigInput | N
     if config_override is not None:
         merged.update(config_override.model_dump(exclude_unset=True))
     if (sizing := project.sizing_details or {}).get("bom"):
-        merged.update({k: sizing[k] for k in ("dc_cable_distance_m", "ac_cable_distance_m", "min_ambient_temp_c")})
-        merged.update(module_doc_id=sizing["selected_module_doc_id"], inverter_doc_id=sizing["selected_inverter_doc_id"])
-    return HomologationConfigInput(**merged)
+        for key in ("dc_cable_distance_m", "ac_cable_distance_m", "min_ambient_temp_c"):
+            if key in sizing:
+                merged.setdefault(key, sizing[key])
+        for key in ("module_doc_id", "inverter_doc_id"):
+            merged.setdefault(key, sizing.get("selected_" + key))
+    cfg = HomologationConfigInput(**merged)
+    if "energisa" in project.utility_company.lower():
+        from app.services.canonical_source import resolve_energisa_effective_forms
+        return resolve_energisa_effective_forms(project, cfg)
+    return cfg
 
 
 def evaluate_homologation_dossier(
@@ -145,7 +152,7 @@ def evaluate_homologation_dossier(
     eng = compute_engineering_result(
         project,
         db=db,
-        config_override=cfg.model_dump(),
+        config_override=config_override.model_dump(exclude_unset=True) if config_override else None,
         mod_doc=mod_doc,
         inv_doc=inv_doc,
     )
@@ -542,6 +549,12 @@ def evaluate_homologation_dossier(
         forms = getattr(module, "forms", None)
         if forms is not None:
             forms.evaluate(project, cfg, protocol, calculations, strings, mod_doc, inv_doc)
+    if config_override and module:
+        for key in ("uc_number", "grid_voltage", "subgroup"):
+            requested = getattr(config_override, key)
+            if key in config_override.model_fields_set and requested and requested != getattr(cfg, key):
+                protocol["bloqueios_exportacao"].append(f"{key} diverge da fonte canônica. Revise e salve a alteração.")
+                protocol["apto_para_protocolo"] = False
     if protocol["bloqueios_exportacao"]:
         checklist.append(ComplianceCheckItem(code="PROTOCOL", title="Exportação bloqueada",
             status="error", detail=" ".join(protocol["bloqueios_exportacao"])))
@@ -1699,7 +1712,7 @@ def generate_homologation_zip(
 ) -> tuple[bytes, str]:
     """Empacota todo o dossiê de homologação em um arquivo .ZIP padronizado com manifesto verificável."""
     import json
-    from app.services.dossier_crosscheck import run_dossier_crosscheck
+    from app.services.dossier_crosscheck import generated_sheet_cells, run_dossier_crosscheck
     from app.services.dossier_manifest import build_dossier_manifest
 
     dossier, files = _build_all_dossier_artifacts(db, project, profile, config_override, include_dxf=True)
@@ -1707,7 +1720,7 @@ def generate_homologation_zip(
     if drawing := location_dxf(project):
         files["Localizacao_SIRGAS2000_Estudo.dxf"] = drawing
 
-    eng = compute_engineering_result(project, db=db, config_override=config_override.model_dump() if config_override else None)
+    eng = compute_engineering_result(project, db=db, config_override=config_override.model_dump(exclude_unset=True) if config_override else None)
     art_draft = build_art_draft(project, profile)
     proposal = build_commercial_proposal_analysis(project)
     crosscheck = run_dossier_crosscheck(
@@ -1717,18 +1730,10 @@ def generate_homologation_zip(
         art_draft,
         proposal,
         dxf_bytes=files.get("03_Diagrama_Unifilar.dxf"),
+        generated_files=files,
+        xlsm_cells=generated_sheet_cells(files),
         overrides=crosscheck_overrides,
     )
-    if export_mode == "pronto" and not crosscheck.passed:
-        summary = "; ".join(
-            f"{d.field}: {d.source_a}={d.value_a} vs {d.source_b}={d.value_b}"
-            for d in crosscheck.divergences
-        )
-        raise HTTPException(
-            status_code=422,
-            detail=f"Exportação como 'pronto para protocolo' bloqueada por divergência cruzada: {summary}",
-        )
-
     manifest = build_dossier_manifest(
         project,
         profile,
@@ -1740,6 +1745,8 @@ def generate_homologation_zip(
         approved_by=approved_by,
         declaration=declaration,
     )
+    if export_mode == "pronto" and manifest["readiness_reasons"]:
+        raise HTTPException(422, manifest["readiness_reasons"])
     files["00_Manifesto_Dossie.json"] = json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8")
 
     buf = io.BytesIO()
@@ -1750,7 +1757,7 @@ def generate_homologation_zip(
     gc.collect()
     safe_code = project.code.replace("/", "-")
     safe_util = "".join(c if c.isascii() and (c.isalnum() or c in "-_") else "_" for c in dossier.utility_company).strip("_")
-    zip_name = f"Dossie_Homologacao_{safe_util}_{safe_code}.zip"
+    zip_name = f"Dossie_Homologacao_{safe_util}_{safe_code}_{export_mode}.zip"
     return buf.getvalue(), zip_name
 
 

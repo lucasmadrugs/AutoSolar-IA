@@ -16,6 +16,26 @@ def _sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def readiness_reasons(project, profile, dossier, eng, crosscheck, stale=None):
+    """Mesma decisão para revisão, manifesto e pacote final."""
+    if stale is None:
+        from app.services.guided_flow_service import compute_base_fingerprint, _guided_state_raw
+        generated = _guided_state_raw(project).get("generated_fingerprints") or {}
+        stale = []
+        if generated:
+            current = compute_base_fingerprint(project, profile)
+            stale = [key for key, value in generated.items() if value != current]
+    reasons = [f"{f.code} · {f.title}" for f in (*eng.blockers, *eng.pronto_blockers)]
+    reasons.extend(getattr(dossier, "bloqueios_exportacao", []) or [])
+    if not getattr(dossier, "apto_para_protocolo", False):
+        reasons.append("DOSSIE_NAO_APTO · Dossiê pendente de conferência")
+    if not crosscheck.passed or not crosscheck.checked_fields_count or crosscheck.divergences:
+        reasons.append("CROSSCHECK · Conferência cruzada incompleta ou divergente")
+        reasons.extend(f"{d.field} · {d.value_a} × {d.value_b}" for d in crosscheck.divergences)
+    reasons.extend(f"STALE_{key.upper()} · Regere o artefato" for key in stale)
+    return reasons
+
+
 def build_dossier_manifest(
     project: Any,
     profile: Any,
@@ -58,6 +78,7 @@ def build_dossier_manifest(
         if fname != "00_Manifesto_Dossie.json"
     ]
 
+    reasons = readiness_reasons(project, profile, dossier, eng, crosscheck)
     eq = eng.equipment
     return {
         "manifest_version": MANIFEST_VERSION,
@@ -67,8 +88,9 @@ def build_dossier_manifest(
         "input_fingerprint": eng.input_fingerprint,
         "project_code": getattr(project, "code", ""),
         "utility_company": getattr(project, "utility_company", ""),
-        "export_mode": export_mode,
-        "apto_para_protocolo": bool(getattr(dossier, "apto_para_protocolo", False)),
+        "export_mode": "estudo" if reasons else export_mode,
+        "readiness_reasons": reasons,
+        "apto_para_protocolo": not reasons,
         "norm": {
             "code": getattr(dossier, "norm_code", eng.norm_ref),
             "revision": getattr(dossier, "modulo_normativo", None) or eng.norm_ref,

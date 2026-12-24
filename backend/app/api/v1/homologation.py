@@ -354,10 +354,21 @@ def save_project_homologation_config(
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     _validate_homologation_photo_refs(payload, ctx.integrador_id)
+    from app.services.invoice_merge import _read_current_values, record_manual_changes
+    from app.services.canonical_source import apply_canonical_update
+    before = _read_current_values(project)
     if payload.uc_number.strip() != (project.homologation_config or {}).get("uc_number", "") and "uc_number" in payload.model_fields_set:
         from app.services.bom_service import refresh_energy
         invalidate(project)
         refresh_energy(project)
+    updates = payload.model_dump(exclude_unset=True, mode="json")
+    forms = updates.get("official_forms") or {}
+    survey = updates.get("site_survey") or {}
+    apply_canonical_update(project, {
+        **updates, "loads": forms.get("loads"), "declarations": forms.get("declarations"),
+        "grounding": {"earth_mm2": survey.get("earth_mm2", forms.get("earth_mm2")),
+                      "resistance_ohm": survey.get("resistance"), "rods": survey.get("rods")},
+    })
     dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
 
     existing_cfg = dict(project.homologation_config or {})
@@ -382,12 +393,18 @@ def save_project_homologation_config(
             "inverter_doc_id": dossier.linked_inverter_doc.id if dossier.linked_inverter_doc else None,
         }
     )
+    if payload.official_forms_draft is not None:
+        existing_cfg["official_forms_draft"] = payload.official_forms_draft.model_dump(mode="json")
     if dossier.official_forms:
+        existing_cfg.pop("official_forms_draft", None)
         existing_cfg["official_forms"] = dossier.official_forms.model_dump(mode="json")
     else:
         existing_cfg.pop("official_forms", None)
+    # Não promova a sugestão exibida no estudo a medição declarada.
+    for key in ("min_ambient_temp_c", "dc_cable_distance_m", "ac_cable_distance_m"):
+        if key not in updates and key not in (project.homologation_config or {}):
+            existing_cfg.pop(key, None)
     project.homologation_config = existing_cfg
-    from app.services.canonical_source import apply_canonical_update
 
     survey_data = existing_cfg.get("site_survey") if isinstance(existing_cfg.get("site_survey"), dict) else {}
     apply_canonical_update(
@@ -404,6 +421,7 @@ def save_project_homologation_config(
             },
         },
     )
+    record_manual_changes(project, before, ctx.usuario_id)
     from app.services.engineering_engine import sync_project_engineering_result
 
     sync_project_engineering_result(project, db=db)
@@ -647,11 +665,10 @@ def download_homologation_zip(
         if flow.revisao_final.bloqueado_exportacao_pronto:
             raise HTTPException(
                 status_code=422,
-                detail=(
-                    "Exportação como 'pronto para protocolo' bloqueada: conclua a Revisão final e resolva "
-                    f"{flow.revisao_final.total_erros_graves} erro(s) grave(s) e "
-                    f"{flow.revisao_final.total_pendencias} pendência(s)."
-                ),
+                detail=flow.revisao_final.motivos_pronto + [
+                    f"{p.codigo} · {p.titulo}" for p in flow.revisao_final.pendencias
+                    if p.severidade in {"erro_grave", "pendencia"}
+                ],
             )
     started = time.monotonic()
     try:
@@ -732,11 +749,10 @@ def download_homologation_unified_pdf(
         if flow.revisao_final.bloqueado_exportacao_pronto:
             raise HTTPException(
                 status_code=422,
-                detail=(
-                    "Exportação como 'pronto para protocolo' bloqueada: conclua a Revisão final e resolva "
-                    f"{flow.revisao_final.total_erros_graves} erro(s) grave(s) e "
-                    f"{flow.revisao_final.total_pendencias} pendência(s)."
-                ),
+                detail=flow.revisao_final.motivos_pronto + [
+                    f"{p.codigo} · {p.titulo}" for p in flow.revisao_final.pendencias
+                    if p.severidade in {"erro_grave", "pendencia"}
+                ],
             )
     try:
         with metered_operation(db, ctx, "pdf"):

@@ -121,6 +121,7 @@ class RevisaoFinalPayload(BaseModel):
     apto_para_protocolo: bool
     fora_do_escopo: bool
     bloqueado_exportacao_estudo: bool
+    motivos_pronto: list[str] = Field(default_factory=list)
     bloqueado_exportacao_pronto: bool
     bloqueios_exportacao: list[str] = Field(default_factory=list)
     total_erros_graves: int = 0
