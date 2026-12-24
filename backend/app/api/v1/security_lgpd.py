@@ -284,6 +284,10 @@ def anonymize_cliente_lgpd(
         hom_cfg.pop("official_forms", None)
         hom_cfg.pop("site_survey", None)
         hom_cfg.pop("provenance_v1", None)
+        for key in ("consumer_class", "subgroup", "grid_voltage", "reference_month"):
+            hom_cfg.pop(key, None)
+        proj.engineering_result = {}
+        proj.consumer_class = proj.subgroup = proj.grid_voltage = ""
         if (proj.sizing_details or {}).get("bom"):
             from copy import deepcopy
             sizing = deepcopy(proj.sizing_details)

@@ -226,10 +226,17 @@ def test_canonical_columns_encrypted_in_sqlite_and_lgpd_anonymization(env):
         assert row["subgroup"] == "B1"
         assert row["grid_voltage"] == "127/220"
 
+    with Session(engine) as db:
+        assert "102938475" not in db.scalar(text("SELECT engineering_result FROM projects WHERE id=:id"), {"id": pid})
     # Anonimização LGPD limpa uc_number, canonical_data, official_forms e site_survey
     anon = c.post(f"/api/v1/clientes/{cliente_id}/anonimizar")
     assert anon.status_code == 200, anon.text
     after = c.get(f"/api/v1/projects/{pid}").json()
+    with Session(engine) as db:
+        row = db.execute(text("SELECT * FROM projects WHERE id=:id"), {"id": pid}).mappings().one()
+        assert "102938475" not in str(row)
+        assert row["engineering_result"] == "{}"
+        assert not any(row[k] for k in ("consumer_class", "subgroup", "grid_voltage"))
     assert after["anonimizado_lgpd"] is True
     assert after["homologation_config"].get("uc_number") in ("", "[ANONIMIZADO_LGPD]", None)
     assert after["homologation_config"].get("official_forms") in ({}, None)
