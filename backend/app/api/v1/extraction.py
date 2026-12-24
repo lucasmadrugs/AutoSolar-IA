@@ -57,7 +57,8 @@ async def extract_invoice_endpoint(
             average_consumption_kwh=extracted.average_consumption_kwh,
             module_power_wp=module_power_wp,
         )
-    )
+    ) if all(extracted.fields[key].state=="lido" for key in
+             ("tariff_brl_kwh","consumption_history","connection_type","utility_company")) else None
 
     attachment_ref = UploadedFileRef(
         category="invoice",

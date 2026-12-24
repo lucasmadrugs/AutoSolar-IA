@@ -611,7 +611,7 @@ async def save_uploaded_file(
 
     allowed_exts = ALLOWED_EXTENSIONS_BY_CATEGORY.get(category)
     if category=="invoice" and ext not in allowed_exts:
-        raise HTTPException(400, "invalid_file: para faturas, envie PDF, JPG ou PNG. Converta HEIC ou WebP antes de enviar.")
+        raise HTTPException(400, "Para faturas, envie PDF, JPG ou PNG. Converta HEIC ou WebP antes de enviar.", headers={"X-Invoice-Error":"invalid_file"})
     if allowed_exts and ext not in allowed_exts:
         allowed_str = ", ".join(sorted(allowed_exts))
         raise HTTPException(

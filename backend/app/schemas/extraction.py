@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, Any
 
 from pydantic import BaseModel, Field
 
@@ -22,6 +22,7 @@ class UploadedFileRef(BaseModel):
 
 
 class InvoiceField(BaseModel):
+    alternative: Any = None
     state: Literal["lido", "revisar", "nao_localizado", "estimado"]
     confidence: float | None = None
     engine: str
@@ -67,4 +68,4 @@ class InvoiceExtractionResponse(BaseModel):
     attachment: UploadedFileRef
     extracted: ExtractedInvoiceData
     field_provenance: dict[str, FieldProvenance] = Field(default_factory=dict)
-    quick_sizing: QuickSizingResponse
+    quick_sizing: QuickSizingResponse | None

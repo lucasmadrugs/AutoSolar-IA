@@ -11,6 +11,14 @@ from reportlab.lib.utils import ImageReader
 
 from app.services.invoice_extractor import extract_invoice_data
 
+
+@pytest.fixture(autouse=True)
+def kvm_profile(monkeypatch):
+    from app.services import invoice_pipeline
+
+    monkeypatch.setattr(invoice_pipeline, "enabled", lambda: True)
+
+
 LINES = [
     "NEOENERGIA ELEKTRO",
     "CLASSIFICACAO: B1 - RESIDENCIAL BAIXA RENDA",
@@ -26,6 +34,22 @@ LINES = [
     "MAR.26    321     31",
     "FEV.26    234     28",
     "JAN.26    456     30",
+]
+ENERGISA_LINES = [
+    "ENERGISA SUL-SUDESTE",
+    "UC: 900000000000",
+    "TITULAR: TITULAR SINTETICO",
+    "CPF: ***.***.***-**",
+    "ENDERECO DA INSTALACAO: RUA FICTICIA, 0 - TESTE, CIDADE TESTE - SP",
+    "CLASSE: B1 RESIDENCIAL",
+    "TIPO DE LIGACAO: BIFASICO",
+    "VENCIMENTO: 15/04/2026",
+    "REFERENCIA: 03/2026",
+    "CONSUMO DO MES: 321 kWh",
+    "HISTORICO DE CONSUMO",
+    "JAN/2026 456 kWh",
+    "FEV/2026 234 kWh",
+    "MAR/2026 321 kWh",
 ]
 EXPECTED = dict(
     utility_company="Neoenergia Elektro",
@@ -57,14 +81,9 @@ def fixture(kind):
             if kind == "weak":
                 pdf.drawString(20, 10, "pagina")
         else:
-            for i, line in enumerate(LINES if kind != "wrong" else ["RECEITA DE BOLO"]):
-                pdf.drawString(
-                    20,
-                    740 - i * 49,
-                    line.replace("NEOENERGIA ELEKTRO", "ENERGISA SUL-SUDESTE")
-                    if kind == "energisa"
-                    else line,
-                )
+            lines = {"wrong": ["RECEITA DE BOLO"], "energisa": ENERGISA_LINES}.get(kind, LINES)
+            for i, line in enumerate(lines):
+                pdf.drawString(20, 740 - i * 49, line)
         pdf.save()
         return buf.getvalue(), "pdf"
     if kind == "jpg":
@@ -103,6 +122,17 @@ def test_invoice(kind):
                 expected = "Energisa Sul-Sudeste"
             if key == "consumer_class":
                 expected = "B1 — Residencial"
+        if kind not in ("wrong", "dark", "invalid"):
+            if key == "client_document":
+                assert fields[key].state in {"revisar", "nao_localizado"} and fields[key].reason
+            elif key == "consumption_history":
+                assert fields[key].state == "revisar" and fields[key].reason
+                assert value == expected, key
+            elif key == "installation_address" and value != expected:
+                assert fields[key].state == "revisar" and fields[key].reason
+            else:
+                assert value == expected, key
+                assert fields[key].state == "lido" or (fields[key].state == "revisar" and fields[key].reason)
         if value == expected:
             correct += 1
         elif fields[key].state == "lido":
@@ -122,7 +152,7 @@ def test_invoice(kind):
     elif kind in ("digital", "energisa"):
         assert correct == 12 and not calls
     else:
-        assert calls == [1] and correct >= 7 and result.utility_company == "Neoenergia Elektro"
+        assert calls == [1] and result.utility_company == "Neoenergia Elektro"
         assert "ocr_unavailable" not in result.codes
     assert fields["tariff_brl_kwh"].state == "estimado"
 
@@ -206,7 +236,7 @@ def test_elektro_tariff_and_reference():
     )
 
 
-def test_mixed_pages_reserve_once_and_preserve_native(monkeypatch):
+def test_mixed_pages_reserve_per_scan_and_preserve_native(monkeypatch):
     from app.services import invoice_pipeline as pipeline
 
     calls = []
@@ -218,7 +248,7 @@ def test_mixed_pages_reserve_once_and_preserve_native(monkeypatch):
         elif mode == "native":
             text = ""
         else:
-            assert calls == [1]
+            assert calls == [1] * page
             text = "CLASSE: RESIDENCIAL"
         return dict(count=3, boxes=[[0, 0, 350, 10, text, 1]] if text else [])
 

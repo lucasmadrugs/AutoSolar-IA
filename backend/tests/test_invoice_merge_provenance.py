@@ -312,6 +312,7 @@ def test_native_pdf_does_not_reserve_ocr_and_denial_leaves_no_file(env, monkeypa
 
     client, _ = env
     pid = _create_project(client)["id"]
+    monkeypatch.setattr("app.services.invoice_pipeline.enabled",lambda:True)
     def deny(*args, **kwargs):
         raise HTTPException(429, "OCR indisponível")
     monkeypatch.setattr(quota_service, "enforce_operation_quota", deny)
@@ -365,3 +366,98 @@ def test_preview_bound_to_tenant_project_attachment_and_expiration(monkeypatch):
     with pytest.raises(HTTPException) as exc:
         merge.verify_preview("a", "p", ref, {})
     assert exc.value.status_code == 422
+
+
+def test_timeout_refunded(env, monkeypatch):
+    from app.services import invoice_pipeline
+    from PIL import Image
+    import io
+
+    client, _ = env
+    monkeypatch.setattr(invoice_pipeline, "enabled", lambda: True)
+    monkeypatch.setattr(invoice_pipeline, "execute", lambda *a: {"error": "ocr_timeout"})
+    monkeypatch.setattr(settings, "quota_free_ocr_daily", 1)
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 40)).save(buf, "PNG")
+    for _ in range(2):
+        response = client.post(
+            "/api/v1/extraction/invoice",
+            headers=EXTRACT_HEADERS,
+            files={"file": ("test.png", buf.getvalue(), "image/png")},
+        )
+        assert response.status_code == 200
+        assert "ocr_timeout" in response.json()["extracted"]["codes"]
+
+
+def test_signed_creation_requires_review_and_rejects_mask(env):
+    from test_invoice_hybrid import fixture
+
+    client, _ = env
+    bill = client.post(
+        "/api/v1/extraction/invoice",
+        headers=EXTRACT_HEADERS,
+        files={"file": ("teste.pdf", fixture("digital")[0], "application/pdf")},
+    ).json()
+    values = bill["extracted"]
+    assert values["fields"]["consumption_history"]["state"] == "revisar"
+    payload = {
+        k: values[k]
+        for k in (
+            "client_name",
+            "installation_address",
+            "utility_company",
+            "connection_type",
+            "consumption_history",
+        )
+    }
+    payload.update(
+        attachments=[bill["attachment"]], field_provenance=bill["field_provenance"], tariff_brl_kwh=0.83
+    )
+
+    def create(**changes):
+        return client.post("/api/v1/projects", headers=CREATE_HEADERS, json={**payload, **changes})
+
+    assert create().status_code == 422
+    payload["invoice_acceptances"] = ["consumption_history", "client_document"]
+    assert create(client_document=values["client_document"]).status_code == 422
+    assert create(tariff_brl_kwh=values["tariff_brl_kwh"]).status_code == 422
+    assert (
+        create(
+            consumption_history=[dict(m, origin="lido") for m in values["consumption_history"]]
+        ).status_code
+        == 422
+    )
+    assert create().status_code == 201
+
+
+def test_merge_rejects_split_pair_and_keeps_estimated_months(env):
+    from test_invoice_hybrid import fixture
+
+    client, _ = env
+    pid = _create_project(client)["id"]
+    url = f"/api/v1/projects/{pid}/invoice/"
+    preview = client.post(
+        url + "preview-merge",
+        headers=EXTRACT_HEADERS,
+        files={"file": ("teste.pdf", fixture("digital")[0], "application/pdf")},
+    ).json()
+    assert "client_document" not in {d["campo"] for d in preview["diffs"]}
+    payload = {k: preview[k] for k in ("extracted", "attachment", "field_provenance")}
+
+    def apply(**choices):
+        return client.post(
+            url + "apply-merge",
+            json={
+                **payload,
+                "confirmar_fatura_divergente": True,
+                "decisions": [{"campo": key, "escolha": choice} for key, choice in choices.items()],
+            },
+        )
+
+    assert apply(consumer_class="usar_lido", subgroup="manter_atual").status_code == 422
+    response = apply(client_document="usar_lido", consumption_history="confirmar_candidato")
+    assert response.status_code == 200
+    assert "client_document" not in response.json()["updated_fields"]
+    proj = client.get(f"/api/v1/projects/{pid}").json()
+    assert proj["homologation_config"]["provenance_v1"]["consumption_history"]["estado"] != "confirmado"
+    assert sum(m["origin"] == "estimado" for m in proj["consumption_history"]) == 9

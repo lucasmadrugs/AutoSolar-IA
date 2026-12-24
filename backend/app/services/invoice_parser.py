@@ -1,4 +1,5 @@
 """Parsers determinísticos para extração estruturada de faturas brasileiras (recorte Energisa/BT)."""
+
 from __future__ import annotations
 
 import re
@@ -12,9 +13,33 @@ MONTH_LABELS_PT = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET"
 _MONTH_SET = set(MONTH_LABELS_PT)
 
 BR_STATES = {
-    "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS",
-    "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC",
-    "SP", "SE", "TO",
+    "AC",
+    "AL",
+    "AP",
+    "AM",
+    "BA",
+    "CE",
+    "DF",
+    "ES",
+    "GO",
+    "MA",
+    "MT",
+    "MS",
+    "MG",
+    "PA",
+    "PB",
+    "PR",
+    "PE",
+    "PI",
+    "RJ",
+    "RN",
+    "RS",
+    "RO",
+    "RR",
+    "SC",
+    "SP",
+    "SE",
+    "TO",
 }
 
 TariffType = Literal["lida", "calculada", "padrao"]
@@ -31,7 +56,11 @@ class StructuredAddress(BaseModel):
 
 
 def _strip_accents(value: str) -> str:
-    return value.translate(str.maketrans("áàâãäéèêëíìîïóòôõöúùûüçÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇ", "aaaaaeeeeiiiiooooouuuucAAAAAEEEEIIIIOOOOOUUUUC"))
+    return value.translate(
+        str.maketrans(
+            "áàâãäéèêëíìîïóòôõöúùûüçÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇ", "aaaaaeeeeiiiiooooouuuucAAAAAEEEEIIIIOOOOOUUUUC"
+        )
+    )
 
 
 def validate_uc_format(uc_number: str, utility_company: str = "") -> tuple[bool, str | None]:
@@ -59,12 +88,14 @@ def detect_uc_number(text: str, utility_company: str = "") -> tuple[str, bool, s
         r"(?:UNIDADE\s+CONSUMIDORA\s*(?:\(\s*UC\s*\))?|N[º°o\.]?\s*(?:DA\s*)?UC|C[ÓO]DIGO\s*(?:DA\s*)?(?:UC|INSTALA[ÇC][ÃA]O)|N[º°o\.]?\s*DA\s*INSTALA[ÇC][ÃA]O|\bINSTALA[ÇC][ÃA]O|\bUC\b)\s*[:\-]?\s*([0-9][0-9.\-/]{3,18}[0-9])",
     ]
     invalid = None
-    candidates=set()
+    candidates = set()
     for pattern in patterns:
         for match in re.finditer(pattern, text, re.IGNORECASE):
             raw = match.group(1).strip()
             # Ignora se parecer CPF (11) ou CNPJ (14) com pontuação típica
-            if re.fullmatch(r"\d{3}\.\d{3}\.\d{3}-\d{2}", raw) or re.fullmatch(r"\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}", raw):
+            if re.fullmatch(r"\d{3}\.\d{3}\.\d{3}-\d{2}", raw) or re.fullmatch(
+                r"\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}", raw
+            ):
                 continue
             digits = re.sub(r"\D", "", raw)
             if digits:
@@ -73,10 +104,10 @@ def detect_uc_number(text: str, utility_company: str = "") -> tuple[str, bool, s
                     candidates.add(digits)
                     continue
                 invalid = (digits, False, err or "UC inválida")
-    if len(candidates)>1:
-        return "",False,"Há mais de uma UC válida. Confira a fatura."
+    if len(candidates) > 1:
+        return "", False, "Há mais de uma UC válida. Confira a fatura."
     if candidates:
-        return candidates.pop(),True,None
+        return candidates.pop(), True, None
     return invalid or ("", False, None)
 
 
@@ -100,9 +131,14 @@ def detect_class_and_subgroup(text: str) -> tuple[str, str]:
     subgroup = sub_match.group(1) if sub_match else ""
 
     if not subgroup:
-        for label, name in (("INDUSTRIAL", "Industrial"), ("COMERCIAL", "Comercial"),
-                            ("RURAL", "Rural"), ("RESIDENCIAL", "Residencial"),
-                            ("SERVICO PUBLICO", "Serviço Público"), ("PODER PUBLICO", "Poder Público")):
+        for label, name in (
+            ("INDUSTRIAL", "Industrial"),
+            ("COMERCIAL", "Comercial"),
+            ("RURAL", "Rural"),
+            ("RESIDENCIAL", "Residencial"),
+            ("SERVICO PUBLICO", "Serviço Público"),
+            ("PODER PUBLICO", "Poder Público"),
+        ):
             if label in class_line:
                 return name, ""
         return "", ""
@@ -215,43 +251,82 @@ def detect_tariff_with_type(text: str) -> tuple[float | None, TariffType]:
     return None, "padrao"
 
 
+def valid_document(value: str) -> bool:
+    """CPF/CNPJ numérico completo. Máscaras e verificadores inválidos não são aplicáveis."""
+    if not re.fullmatch(r"[0-9./ -]+", value):
+        return False
+    digits = [int(c) for c in value if c.isdigit()]
+    if len(digits) not in (11, 14) or len(set(digits)) < 2:
+        return False
+    for n in (len(digits) - 2, len(digits) - 1):
+        weights = range(n + 1, 1, -1) if n < 11 else [*range(n - 7, 1, -1), *range(9, 1, -1)]
+        remainder = sum(x * y for x, y in zip(digits, weights)) % 11
+        if digits[n] != (0 if remainder < 2 else 11 - remainder):
+            return False
+    return True
+
+
+def conflicting_pair(consumer_class, subgroup):
+    label = _strip_accents(consumer_class or "").upper()
+    group = (subgroup or "").strip().upper()
+    printed = re.match(r"^(B[1-4]|A[1-4]A?)\b", label)
+    if printed and group and printed[1] != group:
+        return True
+    # Conferir as combinações que o próprio parser traduz para o grupo B.
+    for term, expected in (("RESIDENCIAL", "B1"), ("RURAL", "B2"), ("COMERCIAL", "B3"), ("INDUSTRIAL", "B3")):
+        if term in label and group.startswith("B"):
+            return group != expected
+    return False
+
+
+def month_id(token):
+    head, year = token.split("/")
+    return int(year) * 12 + MONTH_LABELS_PT.index(head)
+
+
+def month_label(index):
+    year, month = divmod(index, 12)
+    return f"{MONTH_LABELS_PT[month]}/{year % 100:02d}"
+
+
 def detect_consumption_history_with_origins(text: str) -> tuple[list[MonthlyConsumptionItem], bool]:
-    """Extrai meses efetivamente lidos da fatura, todos marcados com origin='lido'."""
-    month_regex = r"(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)[./\- ]((?:20)?\d{2})[ \t:–-]+(\d{1,6}(?:[.,]\d{1,2})?)(?![\d.,])\s*(?:kWh)?"
-    found: list[MonthlyConsumptionItem] = []
-    seen: set[str] = set()
-
+    reference = detect_reference_month(text)
+    anchor = month_id(reference) if reference else None
+    inside = False
+    found = {}
     conflicts = set()
-    for match in re.finditer(month_regex, text, re.IGNORECASE):
-        m_label = match.group(1).upper()
-        year_short = match.group(2)[-2:]
-        label = f"{m_label}/{year_short}"
-        kwh = float(match.group(3).replace(",", "."))
-        if label in seen:
-            if any(v.month==label and v.kwh!=round(kwh,1) for v in found):
-                conflicts.add(label)
+    row = re.compile(
+        r"^(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ|0[1-9]|1[0-2])[./ -](?:20)?(\d{2})[ :–-]+(\d{1,3}(?:\.\d{3})+|\d{1,6})(,\d{1,2})?(?:\s*(KWH))?(?:\s+(\d{1,2}))?(?:\s{2,}.*)?$"
+    )
+    for line in _strip_accents(text).upper().splitlines():
+        line = line.strip()
+        if re.search(r"HISTORICO (?:DE )?CONSUMO|CONSUMO FATURADO.*KWH", line):
+            inside = True
             continue
-        if 0 <= kwh <= 200000.0:
-            seen.add(label)
-            found.append(MonthlyConsumptionItem(month=label, kwh=round(kwh, 1), origin="lido"))
-
-    if len(found) < 3:
-        num_regex = r"\b(0[1-9]|1[0-2])/(20\d{2}|\d{2})[ \t:-]+(\d{1,6})\s*kWh\b"
-        for match in re.finditer(num_regex, text, re.IGNORECASE):
-            m_idx = int(match.group(1)) - 1
-            year_short = match.group(2)[-2:]
-            label = f"{MONTH_LABELS_PT[m_idx]}/{year_short}"
-            if label in seen:
-                continue
-            kwh = float(match.group(3))
-            if 0 <= kwh <= 200000.0:
-                seen.add(label)
-                found.append(MonthlyConsumptionItem(month=label, kwh=round(kwh, 1), origin="lido"))
-            if len(found) == 12:
-                break
-
-    found=[m for m in found if m.month not in conflicts]
-    return found[:12], bool(found)
+        if re.match(r"TRIBUTO|MEDIDOR|LEITURA|RESERVADO|ITENS|DADOS DE LEITURA|IMPOSTO", line):
+            inside = False
+        hit = row.fullmatch(line)
+        if not hit or (not hit[5] and not inside):
+            continue
+        # Sem unidade, um único número pequeno pode ser a contagem de dias.
+        if not hit[5] and not hit[6] and int(hit[3].replace(".", "")) <= 35:
+            continue
+        head = MONTH_LABELS_PT[int(hit[1]) - 1] if hit[1].isdigit() else hit[1]
+        index = month_id(head + "/" + hit[2])
+        kwh = float(hit[3].replace(".", "") + (hit[4] or "").replace(",", "."))
+        if kwh > 200000 or (anchor is not None and not 0 <= anchor - index < 12):
+            continue
+        if index in found and found[index] != kwh:
+            conflicts.add(index)
+        found[index] = kwh
+    if found and anchor is None:
+        anchor = max(found)
+    history = [
+        MonthlyConsumptionItem(month=month_label(i), kwh=found[i], origin="lido")
+        for i in sorted(found, reverse=True)
+        if i not in conflicts and anchor - i < 12
+    ]
+    return history, bool(history)
 
 
 def parse_structured_address(raw: str) -> StructuredAddress | None:
@@ -264,15 +339,17 @@ def parse_structured_address(raw: str) -> StructuredAddress | None:
     cep_match = re.search(r"(?:,?\s*CEP\s*[:\-]?\s*)?(\d{5})[-\.]?(\d{3})\b", text, re.IGNORECASE)
     if cep_match:
         postal_code = cep_match.group(1) + cep_match.group(2)
-        text = (text[:cep_match.start()] + text[cep_match.end():]).strip(" ,;-")
+        text = (text[: cep_match.start()] + text[cep_match.end() :]).strip(" ,;-")
 
     state = ""
     city = ""
-    city_state_match = re.search(r"([A-Za-zÀ-Úà-ú][A-Za-zÀ-Úà-ú\s'\.]{1,60}?)\s*(?:[-/]|,)\s*([A-Za-z]{2})\s*$", text)
+    city_state_match = re.search(
+        r"([A-Za-zÀ-Úà-ú][A-Za-zÀ-Úà-ú\s'\.]{1,60}?)\s*(?:[-/]|,)\s*([A-Za-z]{2})\s*$", text
+    )
     if city_state_match and city_state_match.group(2).upper() in BR_STATES:
         city = city_state_match.group(1).strip(" ,;-")
         state = city_state_match.group(2).upper()
-        text = text[:city_state_match.start()].strip(" ,;-")
+        text = text[: city_state_match.start()].strip(" ,;-")
 
     district = ""
     # Divide bairro (geralmente após " - " ou penúltima vírgula antes da cidade)

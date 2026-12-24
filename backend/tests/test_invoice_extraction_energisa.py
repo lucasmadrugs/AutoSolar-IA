@@ -165,7 +165,8 @@ def test_scanned_blank_pdf_flags_manual_reading_required_without_fake_extraction
     assert any("leitura manual" in w.lower() for w in warnings)
 
 
-def test_png_ocr_extracts_energisa_fields_when_legible():
+def test_png_ocr_extracts_energisa_fields_when_legible(monkeypatch):
+    monkeypatch.setattr("app.services.invoice_pipeline.enabled", lambda: True)
     img = Image.new("RGB", (1200, 420), (255, 255, 255))
     draw = ImageDraw.Draw(img)
     lines = [

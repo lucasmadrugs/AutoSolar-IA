@@ -66,6 +66,7 @@ class ProjectCreate(ProjectSite):
     mailing_address: str | None = Field(default=None, max_length=500)
     installation_address_structured: dict[str, Any] | None = None
     mailing_address_structured: dict[str, Any] | None = None
+    invoice_acceptances: list[str] = Field(default_factory=list, max_length=20)
     field_provenance: dict[str, FieldProvenance] | None = None
 
     @field_validator("field_provenance")

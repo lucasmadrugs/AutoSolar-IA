@@ -12,6 +12,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from app.core.config import settings
+from app.services.invoice_parser import valid_document, conflicting_pair
 from app.schemas.field_provenance import read_saved_provenance
 from app.schemas.extraction import ExtractedInvoiceData, UploadedFileRef
 from app.schemas.provenance import (
@@ -147,8 +148,8 @@ def build_extraction_provenance(
     elif extracted.tariff_type == "calculada":
         prov["tariff_brl_kwh"] = FieldProvenance(
             valor=extracted.tariff_brl_kwh,
-            origem="fatura",
-            estado="candidato",
+            origem="calculo",
+            estado="divergente",
             confianca=min(base_conf, 0.72),
             anexo_id=attachment_id,
             evidencia=f"{ev};tarifa_calculada_total_kwh",
@@ -224,6 +225,15 @@ def build_extraction_provenance(
         elif field and field.state == "lido" and method == "ocr_hybrid":
             fp.confianca = field.confidence or 0
             fp.evidencia = field.engine
+    if extracted.client_document and not valid_document(extracted.client_document):
+        prov["client_document"].estado = "bloqueado"
+    if conflicting_pair(extracted.consumer_class, extracted.subgroup):
+        for key in ("consumer_class", "subgroup"):
+            prov[key].estado = "bloqueado"
+    if any(prov[key].estado == "divergente" for key in ("consumer_class", "subgroup")):
+        for key in ("consumer_class", "subgroup"):
+            if prov[key].valor:
+                prov[key].estado = "divergente"
     return prov
 
 
@@ -439,7 +449,7 @@ def compute_invoice_merge_preview(
 
     for field, label in FIELD_LABELS.items():
         fp = incoming.get(field)
-        if not fp:
+        if not fp or fp.estado == "bloqueado":
             continue
         cur_val = current.get(field)
         cur_meta = stored_prov.get(field) or {}
@@ -493,7 +503,7 @@ def compute_invoice_merge_preview(
                         valor_lido=fp.valor,
                         confianca_lida=fp.confianca,
                         acao_sugerida="sugerir_baixa_confianca",
-                        motivo="Baixa confiança na leitura — sugerido apenas para conferência humana.",
+                        motivo="Confira a sugestão antes de aplicar.",
                         bloqueante=False,
                     )
                 )
@@ -576,9 +586,13 @@ def apply_invoice_merge(
     if not req.attachment and req.extracted.manual_reading_required:
         # Fallback sem arquivo: nenhuma decisão pode gravar dados.
         return InvoiceMergeApplyResponse(project_id=project.id, kept_fields=list(req.field_provenance))
-    method = verify_preview(project.integrador_id, project.id, req.attachment, req.field_provenance, req.extracted)
+    method = verify_preview(
+        project.integrador_id, project.id, req.attachment, req.field_provenance, req.extracted
+    )
     incoming = build_extraction_provenance(
-        req.extracted, method=method, attachment_id=req.attachment.storage_key,
+        req.extracted,
+        method=method,
+        attachment_id=req.attachment.storage_key,
     )
     preview = compute_invoice_merge_preview(
         project,
@@ -588,13 +602,34 @@ def apply_invoice_merge(
     )
 
     if preview.wrong_bill_alerts and not req.confirmar_fatura_divergente:
-        summary = " ".join(f"{a.codigo}: {a.mensagem}" for a in preview.wrong_bill_alerts)
+        summary = " ".join(a.mensagem for a in preview.wrong_bill_alerts)
         raise HTTPException(
             status_code=422,
             detail=f"Possível fatura divergente detectada. Confirme explicitamente antes de aplicar. ({summary})",
         )
 
     decisions_map = {d.campo: d.escolha for d in req.decisions}
+    pair = {"consumer_class", "subgroup"}
+    changes = {d.campo for d in preview.diffs if d.campo in pair and d.acao_sugerida != "ignorar_estimativa"}
+    chosen = {
+        d.campo
+        for d in preview.diffs
+        if d.campo in changes
+        and decisions_map.get(d.campo, "usar_lido" if d.acao_sugerida == "preencher_candidato" else None)
+        in ("usar_lido", "confirmar_candidato")
+    }
+    if chosen and chosen != changes:
+        raise HTTPException(422, "Confira classe e subgrupo juntos.")
+    if chosen:
+        current = _read_current_values(project)
+        values = {key: incoming[key].valor if key in chosen else current[key] for key in pair}
+        if conflicting_pair(values["consumer_class"], values["subgroup"]) or any(
+            current[key] and not incoming[key].valor for key in pair
+        ):
+            raise HTTPException(422, "Confira classe e subgrupo juntos antes de aplicar.")
+        from app.services.canonical_source import apply_canonical_update
+
+        apply_canonical_update(project, values, allow_legacy_class=False)
     stored_prov = _get_stored_provenance(project)
     ts = _now_iso()
 
@@ -616,14 +651,8 @@ def apply_invoice_merge(
             if choice == "manter_atual":
                 kept_fields.append(field)
                 continue
-            _apply_field_value(project, field, fp.valor)
-            if (
-                field == "consumer_class"
-                and not (req.extracted.subgroup or "").strip()
-                and not str(getattr(project, "subgroup", None) or (getattr(project, "homologation_config", None) or {}).get("subgroup") or "").strip()
-            ):
-                from app.services.canonical_source import apply_canonical_update
-                apply_canonical_update(project, {"subgroup": ""})
+            if field not in pair:
+                _apply_field_value(project, field, fp.valor)
             state = "confirmado" if choice == "confirmar_candidato" else "candidato"
             entry = fp.model_dump()
             entry["estado"] = state
@@ -637,14 +666,8 @@ def apply_invoice_merge(
 
         if diff.acao_sugerida in ("sugerir_baixa_confianca", "exigir_escolha"):
             if choice in ("usar_lido", "confirmar_candidato"):
-                _apply_field_value(project, field, fp.valor)
-                if (
-                    field == "consumer_class"
-                    and not (req.extracted.subgroup or "").strip()
-                    and not str(getattr(project, "subgroup", None) or (getattr(project, "homologation_config", None) or {}).get("subgroup") or "").strip()
-                ):
-                    from app.services.canonical_source import apply_canonical_update
-                    apply_canonical_update(project, {"subgroup": ""})
+                if field not in pair:
+                    _apply_field_value(project, field, fp.valor)
                 entry = fp.model_dump()
                 entry["estado"] = "confirmado"
                 entry["valor_anterior"] = diff.valor_atual
@@ -666,6 +689,15 @@ def apply_invoice_merge(
             else:
                 pending_divergences.append(field)
 
+    if "consumption_history" in updated_fields and any(
+        m.origin != "lido" for m in req.extracted.consumption_history
+    ):
+        stored_prov["consumption_history"].update(
+            estado="candidato",
+            confirmado_por=None,
+            confirmado_em=None,
+            evidencia="Histórico parcial. Confira a origem de cada mês.",
+        )
     _set_stored_provenance(project, stored_prov)
 
     parsed_prov = {k: FieldProvenance(**v) for k, v in stored_prov.items() if isinstance(v, dict)}
@@ -677,3 +709,46 @@ def apply_invoice_merge(
         wrong_bill_alerts=preview.wrong_bill_alerts,
         field_provenance=parsed_prov,
     )
+
+
+def validate_creation(payload, ctx):
+    from fastapi import HTTPException
+
+    if payload.client_document and any(c in payload.client_document for c in "*Xx•"):
+        raise HTTPException(422, "Informe o documento completo ou deixe o campo vazio.")
+    if conflicting_pair(payload.consumer_class, payload.subgroup):
+        raise HTTPException(422, "Confira classe e subgrupo juntos.")
+    invoice = next((a for a in payload.attachments if a.category == "invoice"), None)
+    fields = payload.field_provenance or {}
+    if not fields and not invoice:
+        return
+    if sum(a.category == "invoice" for a in payload.attachments) > 1:
+        raise HTTPException(422, "Confira uma fatura por vez.")
+    verify_preview(ctx.integrador_id, None, invoice, fields)
+    if payload.client_document and not valid_document(payload.client_document):
+        raise HTTPException(422, "Confira os dígitos do documento ou deixe o campo vazio.")
+    current = payload.model_dump()
+    current["nominal_voltage"] = payload.grid_voltage
+    if payload.location:
+        current["uc_number"] = payload.uc_number or payload.location.uc
+        current["mailing_address"] = payload.mailing_address or payload.location.mailing
+    accepted = set(payload.invoice_acceptances)
+    for key, fp in fields.items():
+        if not fp.valor or not current.get(key):
+            continue
+        if key == "consumption_history":
+            estimated = {v["month"]: v["kwh"] for v in fp.valor if v.get("origin") == "estimado"}
+            for item in current[key]:
+                if estimated.get(item["month"]) == item["kwh"] and item.get("origin") != "estimado":
+                    raise HTTPException(422, "Mantenha a indicação dos meses estimados.")
+        if not _values_equal(key, current[key], fp.valor):
+            continue
+        if fp.estado == "bloqueado" and key in ("consumer_class", "subgroup"):
+            # Permitir correção manual de um dos dois, sem importar a proveniência bloqueada.
+            continue
+        if fp.estado == "bloqueado":
+            raise HTTPException(422, "Corrija os dados inválidos da fatura antes de salvar.")
+        if (
+            fp.estado == "divergente" or key == "tariff_brl_kwh" and fp.estado == "estimado"
+        ) and key.removesuffix("_structured") not in accepted:
+            raise HTTPException(422, "Confira os campos pendentes antes de salvar.")

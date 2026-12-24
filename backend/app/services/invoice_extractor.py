@@ -20,6 +20,10 @@ from app.services.concessionarias_rules import (
     get_concessionaria_rule,
 )
 from app.services.invoice_parser import (
+    conflicting_pair,
+    valid_document,
+    month_id,
+    month_label,
     detect_class_and_subgroup,
     detect_consumption_history_with_origins,
     detect_nominal_voltage,
@@ -51,26 +55,6 @@ UTILITY_CNPJ_PREFIXES: set[str] = {
 DEFAULT_UTILITY_TARIFFS: dict[str, float] = {
     key: rule.default_tariff_brl_kwh for key, rule in CONCESSIONARIAS_CAD_RULES.items()
 }
-
-
-def build_default_12_months(
-    default_kwh: float = 0.0,
-    origin: str = "estimado",
-) -> list[MonthlyConsumptionItem]:
-    """Gera a sequência dos últimos 12 meses no formato MMM/AA marcando a origem."""
-    now = datetime.now()
-    year = now.year
-    month = now.month
-    months: list[MonthlyConsumptionItem] = []
-    for offset in range(12, 0, -1):
-        m = month - offset
-        y = year
-        while m <= 0:
-            m += 12
-            y -= 1
-        label = f"{MONTH_LABELS_PT[m - 1]}/{str(y)[-2:]}"
-        months.append(MonthlyConsumptionItem(month=label, kwh=default_kwh, origin=origin))  # type: ignore[arg-type]
-    return months
 
 
 def _detect_utility(text_lower: str) -> tuple[UtilityCompany | None, bool]:
@@ -149,10 +133,10 @@ def _detect_address(text: str) -> str:
     site, mail = _labeled_addresses(text)
     if site:
         return site
-    if mail:
-        return mail
+    if mail or re.search(r"CORRESPOND[EÊ]NCIA|ENDERE[CÇ]O\s+DE\s+(?:ENTREGA|COBRAN[CÇ]A)", text, re.I):
+        return ""
     patterns = [
-        r"(?:ENDERE[CÇ]O\s*(?:DA\s*INSTALA[CÇ][AÃ]O|DE\s*ENTREGA|DE\s*CONSUMO)?|LOCAL\s*DE\s*CONSUMO|LOGRADOURO)\s*[:\-]\s*([^\n]{8,180})",
+        r"(?:ENDERE[CÇ]O\s*(?:DA\s*INSTALA[CÇ][AÃ]O|DE\s*CONSUMO)?|LOCAL\s*DE\s*CONSUMO|LOGRADOURO)\s*[:\-]\s*([^\n]{8,180})",
     ]
     for pattern in patterns:
         match = re.search(pattern, text, re.IGNORECASE)
@@ -216,6 +200,15 @@ async def extract_invoice_data(
         data.manual_reading_required = False
         status = "partial"
     _assess(data, other, method, reading)
+    if any(data.fields[k].state == "revisar" for k in ("consumer_class", "subgroup")):
+        for key in ("consumer_class", "subgroup"):
+            if data.fields[key].state == "lido":
+                data.fields[key].state = "revisar"
+                data.fields[key].reason = "Confira classe e subgrupo juntos."
+    if "ocr_disabled" in data.codes:
+        warnings = [
+            "Leitura manual necessária para os campos ausentes. A leitura de imagens está desativada."
+        ]
     if method == "ocr_hybrid":
         warnings = ["Confira cada campo antes de usar. Meses estimados e tarifa padrão não foram lidos."]
         score = round(100 * sum(f.confidence or 0 for f in data.fields.values()) / len(data.fields))
@@ -245,7 +238,7 @@ def _actual(data, key):
 
 
 def _assess(data, other, method, reading):
-    original = _parse("\n".join(reading.native))[0] if reading.native and reading.attempted else None
+    original = _parse("\n".join(reading.native))[0] if reading.native else None
     for key in (
         "utility_company",
         "uc_number",
@@ -289,10 +282,18 @@ def _assess(data, other, method, reading):
             data.fields[key] = InvoiceField(
                 state="estimado" if estimated else "nao_localizado",
                 engine="cálculo" if estimated else "—",
-                reason="Prévia sem leitura direta" if estimated else "Sem valor identificável",
+                reason=(
+                    "Só foi localizado o endereço de correspondência"
+                    if key == "installation_address" and data.mailing_address
+                    else "Prévia sem leitura direta"
+                    if estimated
+                    else "Sem valor identificável"
+                ),
             )
             continue
         confidence = 0.9
+        if native and "pdf_weak_text" in reading.codes and first != _actual(original, key):
+            reason = "Texto incompleto no PDF. Confira o valor no original."
         if not native:
             if first is None or second is None:
                 reason = "Apenas um motor identificou o campo"
@@ -314,11 +315,12 @@ def _assess(data, other, method, reading):
                     confidence = min(confidence, max(0, min(matches)))
                     if confidence < 0.75:
                         reason = reason or "Baixa confiança do reconhecimento"
+        if key in ("consumer_class", "subgroup") and conflicting_pair(data.consumer_class, data.subgroup):
+            reason = "Classe e subgrupo incompatíveis. Corrija os dois manualmente."
         if key == "uc_number" and other and other.uc_validation_error:
             reason = "UC inválida ou divergente na segunda leitura"
         if key == "client_document" and not re.search(r"[*Xx]", data.client_document):
-            digits = re.sub(r"\D", "", data.client_document)
-            if len(digits) not in (11, 14) or len(set(digits)) == 1:
+            if not valid_document(data.client_document):
                 reason = "Formato de documento inválido"
         if key == "uc_number" and not data.uc_valid:
             reason = "Formato de UC inválido"
@@ -334,6 +336,7 @@ def _assess(data, other, method, reading):
             if current is not None and current != data.current_consumption_kwh:
                 reason = "Consumo diverge da competência"
         data.fields[key] = InvoiceField(
+            alternative=second if first is not None and first != second else None,
             engine=engine,
             state="revisar" if reason else "lido",
             confidence=min(confidence, 0.6) if reason else confidence,
@@ -370,7 +373,7 @@ def _parse(raw_text):
 
     # Classe, subgrupo, tensão nominal e referência (nunca presumir Residencial/B1/tensão)
     consumer_class, subgroup = detect_class_and_subgroup(raw_text) if raw_text else ("", "")
-    if utility == "Neoenergia Elektro":
+    if utility == "Neoenergia Elektro" or conflicting_pair(consumer_class, subgroup):
         consumer_class = re.sub(r"^[AB]\d[A]? — ", "", consumer_class)
         raw_text = re.sub(r"(?i)ENDERE[CÇ]O:\s*\n", "ENDERECO: ", raw_text)
     due_date = ""
@@ -445,35 +448,22 @@ def _parse(raw_text):
     read_history, history_found = (
         detect_consumption_history_with_origins(raw_text) if raw_text else ([], False)
     )
-    if history_found and read_history:
-        score += 10
-        if len(read_history) < 12:
-            avg_val = round(sum(item.kwh for item in read_history) / len(read_history), 1)
-            defaults = build_default_12_months(default_kwh=avg_val, origin="estimado")
-            existing_map = {item.month: item for item in read_history}
-            matched_count = sum(1 for slot in defaults if slot.month in existing_map)
-            if matched_count == len(read_history):
-                history = [
-                    existing_map[slot.month] if slot.month in existing_map else slot for slot in defaults
-                ]
-            else:
-                padded = list(read_history)
-                for slot in defaults:
-                    if len(padded) >= 12:
-                        break
-                    if slot.month not in existing_map:
-                        padded.append(slot)
-                history = padded[:12]
-            warnings.append(
-                f"Histórico parcial ({len(read_history)}/12 meses lidos); meses restantes marcados como estimados."
-            )
-        else:
-            history = read_history[:12]
-    else:
-        history = build_default_12_months(default_kwh=450.0, origin="estimado")
-        warnings.append(
-            "Histórico de 12 meses preenchido com estimativa inicial (450 kWh/mês) apenas para prévia — não é dado lido."
+    # Não usar o relógio para construir um histórico que parece pertencer à fatura.
+    anchor = reference_month or (read_history[0].month if read_history else "")
+    by_month = {m.month: m for m in read_history}
+    avg_val = round(sum(m.kwh for m in read_history) / len(read_history), 1) if read_history else 450.0
+    history = []
+    for offset in range(12):
+        label = month_label(month_id(anchor) - offset) if anchor else f"Mês {offset + 1}"
+        history.append(
+            by_month.get(label) or MonthlyConsumptionItem(month=label, kwh=avg_val, origin="estimado")
         )
+    if history_found:
+        score += 10
+    if len(read_history) < 12:
+        warnings.append(f"Histórico parcial ({len(read_history)}/12 meses lidos). Os demais são estimativas.")
+    if not reference_month and read_history:
+        warnings.append("Competência ausente. Confira o período a partir do mês mais recente encontrado.")
 
     read_vals = [item.kwh for item in history if item.origin == "lido" and item.kwh > 0]
     valid_vals = read_vals or [item.kwh for item in history if item.kwh > 0]
@@ -676,26 +666,28 @@ async def extract_saved_invoice(db, ctx, saved, *, keep=True):
     from app.services.storage_service import delete_private_file
 
     db.commit()  # libera a reserva física antes da tentativa em transação própria
-    attempt = None
+    attempts = []
     started = time.monotonic()
     completed = False
-    status = "failed"
+    status = "refunded"
 
     def reserve():
-        nonlocal attempt
         from fastapi import HTTPException
 
         try:
-            attempt = enforce_operation_quota(
-                db,
-                integrador_id=ctx.integrador_id,
-                usuario_id=ctx.usuario_id,
-                plano=ctx.plano,
-                operation="ocr",
+            attempts.append(
+                enforce_operation_quota(
+                    db,
+                    integrador_id=ctx.integrador_id,
+                    usuario_id=ctx.usuario_id,
+                    plano=ctx.plano,
+                    operation="ocr",
+                )
             )
         except HTTPException as exc:
             if exc.status_code == 429:
-                exc.detail = "ocr_quota: " + str(exc.detail)
+                exc.headers = {**(exc.headers or {}), "X-Invoice-Error": "ocr_quota"}
+                exc.detail = "Limite de leitura de imagens atingido. Preencha os dados manualmente."
             raise
 
     try:
@@ -708,15 +700,15 @@ async def extract_saved_invoice(db, ctx, saved, *, keep=True):
             before_ocr=reserve,
         )
         completed = True
-        if result[2] == "ocr_hybrid" and not {"ocr_timeout", "ocr_unavailable", "ocr_empty"}.intersection(
-            result[0].codes
-        ):
+        if result[2] == "ocr_hybrid" and set(result[0].codes) <= {
+            "pdf_weak_text",
+            "pdf_no_text",
+            "ocr_pages",
+        }:
             status = "ok"
         return result
     finally:
-        if not completed or not keep:
-            delete_private_file(saved["storage_key"], missing_ok=True)
-        if attempt:
+        for attempt in attempts:
             record_usage_event(
                 db,
                 attempt_id=attempt,
@@ -727,3 +719,5 @@ async def extract_saved_invoice(db, ctx, saved, *, keep=True):
                 bytes_processed=saved["file_size"],
                 duration_ms=int((time.monotonic() - started) * 1000),
             )
+        if not completed or not keep:
+            delete_private_file(saved["storage_key"], missing_ok=True)
