@@ -393,13 +393,15 @@ def save_project_homologation_config(
             "inverter_doc_id": dossier.linked_inverter_doc.id if dossier.linked_inverter_doc else None,
         }
     )
-    if payload.official_forms_draft is not None:
-        existing_cfg["official_forms_draft"] = payload.official_forms_draft.model_dump(mode="json")
     if dossier.official_forms:
         existing_cfg.pop("official_forms_draft", None)
         existing_cfg["official_forms"] = dossier.official_forms.model_dump(mode="json")
     else:
         existing_cfg.pop("official_forms", None)
+        if payload.official_forms_draft is not None:
+            existing_cfg["official_forms_draft"] = payload.official_forms_draft.model_dump(mode="json")
+        elif "official_forms_draft" in payload.model_fields_set:
+            existing_cfg.pop("official_forms_draft", None)
     # Não promova a sugestão exibida no estudo a medição declarada.
     for key in ("min_ambient_temp_c", "dc_cable_distance_m", "ac_cable_distance_m"):
         if key not in updates and key not in (project.homologation_config or {}):

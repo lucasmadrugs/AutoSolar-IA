@@ -169,3 +169,69 @@ def test_exported_state_after_study_generation_and_no_fabricated_loads(client: T
     flow = client.get(f"/api/v1/projects/{pid}/guided-flow").json()
     assert flow["estado_fluxo"] in ("estudo_com_pendencias", "pronto_para_conferencia")
     assert "revisao_final" in flow
+
+
+def test_estudo_official_forms_draft_persists_in_homologation_response_without_reload(client: TestClient):
+    proj = _create_ess(client)
+    pid = proj["id"]
+    draft = {
+        "loads": [{"name": "Bomba Poço", "quantity": 2, "watts": 750.0, "factor": 0.9}],
+        "declarations": [6, 8, 9, 17],
+        "mobile": "18991234567",
+        "phone": "1832221111",
+        "email": "titular@example.org",
+        "business_phone": "1832229999",
+        "signing_city": "Assis",
+        "signing_date": "2026-05-08",
+    }
+
+    put_res = client.put(
+        f"/api/v1/projects/{pid}/homologation/config",
+        json={
+            "uc_number": "102938475",
+            "grid_voltage": "127/220",
+            "official_forms": None,
+            "official_forms_draft": draft,
+        },
+    )
+    assert put_res.status_code == 200, put_res.text
+    put_body = put_res.json()
+    assert put_body["official_forms"] is None
+    assert put_body["official_forms_draft"]["loads"] == draft["loads"]
+    assert put_body["official_forms_draft"]["declarations"] == draft["declarations"]
+    assert put_body["official_forms_draft"]["mobile"] == draft["mobile"]
+    assert put_body["official_forms_draft"]["phone"] == draft["phone"]
+    assert put_body["official_forms_draft"]["email"] == draft["email"]
+    assert put_body["official_forms_draft"]["business_phone"] == draft["business_phone"]
+    assert put_body["official_forms_draft"]["signing_city"] == draft["signing_city"]
+    assert put_body["official_forms_draft"]["signing_date"] == draft["signing_date"]
+
+    # Simula desmontar e remontar a etapa sem reload da página (busca apenas GET /homologation)
+    get_res = client.get(f"/api/v1/projects/{pid}/homologation")
+    assert get_res.status_code == 200
+    get_body = get_res.json()
+    assert get_body["official_forms"] is None
+    assert get_body["official_forms_draft"]["loads"] == draft["loads"]
+    assert get_body["official_forms_draft"]["declarations"] == draft["declarations"]
+    assert get_body["official_forms_draft"]["mobile"] == draft["mobile"]
+    assert get_body["official_forms_draft"]["phone"] == draft["phone"]
+    assert get_body["official_forms_draft"]["email"] == draft["email"]
+    assert get_body["official_forms_draft"]["business_phone"] == draft["business_phone"]
+    assert get_body["official_forms_draft"]["signing_city"] == draft["signing_city"]
+    assert get_body["official_forms_draft"]["signing_date"] == draft["signing_date"]
+
+    # Promover para modo oficial limpa o rascunho
+    put_official = client.put(
+        f"/api/v1/projects/{pid}/homologation/config",
+        json={
+            "uc_number": "102938475",
+            "grid_voltage": "127/220",
+            "official_forms": draft,
+            "official_forms_draft": None,
+        },
+    )
+    assert put_official.status_code == 200, put_official.text
+    get_official = client.get(f"/api/v1/projects/{pid}/homologation").json()
+    assert get_official["official_forms"]["loads"] == draft["loads"]
+    assert get_official["official_forms_draft"] is None
+

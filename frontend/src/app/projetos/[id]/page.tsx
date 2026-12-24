@@ -792,6 +792,9 @@ function ProjectDetailContent() {
                     window.scrollTo({ top: 0, behavior: "smooth" });
                   }
                 }}
+                onProjectUpdated={() => {
+                  refreshSavedProject();
+                }}
               />
             ) : (
               <HomologationDossierTab

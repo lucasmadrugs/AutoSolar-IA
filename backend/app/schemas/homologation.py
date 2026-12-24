@@ -176,6 +176,7 @@ class DossierPackageFileItem(BaseModel):
 
 class HomologationDossierResponse(EntryData):
     official_forms: OfficialForms | None = None
+    official_forms_draft: OfficialForms | None = None
     form_options: dict | None = None
     revisao_distribuidora_pendente: bool = False
     apto_para_protocolo: bool = False

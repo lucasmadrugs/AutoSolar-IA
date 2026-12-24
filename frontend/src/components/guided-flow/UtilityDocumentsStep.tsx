@@ -53,6 +53,7 @@ interface UtilityDocumentsStepProps {
   focusField?: string | null;
   onNavigateEtapa: (etapa: EtapaFluxoId) => void;
   onFlowUpdated: (nextFlow: GuidedFlowResponse) => void;
+  onProjectUpdated?: () => void;
 }
 
 const ORIGIN_LABELS: Record<string, string> = {
@@ -108,6 +109,7 @@ export function UtilityDocumentsStep({
   focusField,
   onNavigateEtapa,
   onFlowUpdated,
+  onProjectUpdated,
 }: UtilityDocumentsStepProps) {
   const applicableSubsteps = flow.subetapas_avaliadas.filter((s) => s.aplicavel);
   const nonApplicableSubsteps = flow.subetapas_avaliadas.filter((s) => !s.aplicavel);
@@ -150,7 +152,7 @@ export function UtilityDocumentsStep({
       setCreditAllocations(d.credit_allocations || []);
       setOfficial(Boolean(d.official_forms));
       const draft = JSON.parse(savedDraft) as OfficialForms | null;
-      const saved = d.official_forms ?? draft ?? {};
+      const saved = d.official_forms ?? d.official_forms_draft ?? draft ?? {};
       setOfficialForms({ ...saved, mobile: saved.mobile || project.client_phone || "",
         signing_city: saved.signing_city || saved.city || "" });
       setSiteSurvey(d.site_survey ?? null);
@@ -218,7 +220,7 @@ export function UtilityDocumentsStep({
     setFeedback(null);
     try {
       if (dossier) {
-        await saveProjectHomologationConfig(project.id, {
+        const savedDossier = await saveProjectHomologationConfig(project.id, {
           uc_number: dossier.uc_number,
           consumer_class: dossier.consumer_class,
           subgroup: dossier.subgroup,
@@ -244,6 +246,8 @@ export function UtilityDocumentsStep({
           ac_spd_side: acSpdSide,
           include_trifilar: includeTrifilar,
         });
+        setDossier(savedDossier);
+        onProjectUpdated?.();
       }
 
       const updatedFlow = await updateProjectGuidedFlow(project.id, {

@@ -722,6 +722,7 @@ def evaluate_homologation_dossier(
             note="Referência geográfica do ZIP. Planta detalhada pendente."))
     return HomologationDossierResponse(
         **protocol,
+        official_forms_draft=None if protocol.get("official_forms") else cfg.official_forms_draft,
         **cfg.model_dump(include=set(EntryData.model_fields)),
         declared_entrance_breaker_a=cfg.entrance_breaker_a,
         project_id=project.id,

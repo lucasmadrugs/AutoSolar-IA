@@ -1143,6 +1143,7 @@ export interface DossierPackageFileItem {
 
 export interface HomologationDossier extends EntryData {
   official_forms?: OfficialForms | null;
+  official_forms_draft?: OfficialForms | null;
   form_options?: { declarations: Record<string,string>; filenames: Record<string,string> } | null;
   revisao_distribuidora_pendente: boolean;
   apto_para_protocolo: boolean;
