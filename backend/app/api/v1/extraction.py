@@ -104,6 +104,8 @@ async def extract_invoice_endpoint(
         attachment_id=attachment_ref.storage_key or None,
     )
 
+    from app.services.invoice_merge import sign_preview
+    sign_preview(ctx.integrador_id, None, attachment_ref, field_provenance, method)
     return InvoiceExtractionResponse(
         extraction_status=status,  # type: ignore[arg-type]
         extraction_method=method,  # type: ignore[arg-type]

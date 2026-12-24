@@ -2,6 +2,12 @@
 from __future__ import annotations
 
 import re
+import json
+import hashlib
+import hmac
+import time
+
+from app.core.config import settings
 from copy import deepcopy
 from datetime import datetime, timezone
 from typing import Any
@@ -213,6 +219,43 @@ def build_extraction_provenance(
     return prov
 
 
+def _signature(tenant, project_id, attachment, fields, method, expires, extracted):
+    data = ["invoice-preview-v1", tenant, project_id, method, expires,
+            attachment.model_dump(exclude={"preview_token"}),
+            {key: fp.model_dump(mode="json") for key, fp in fields.items()},
+            extracted.model_dump(mode="json") if extracted else None]
+    payload = json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
+    return hmac.new(settings.jwt_secret_key.encode(), payload, hashlib.sha256).hexdigest()
+
+
+def sign_preview(tenant, project_id, attachment, fields, method, extracted=None):
+    expires = int(time.time()) + 1800
+    mac = _signature(tenant, project_id, attachment, fields, method, expires, extracted)
+    attachment.preview_token = f"{method}.{expires}.{mac}"
+
+
+def verify_preview(tenant, project_id, attachment, fields, extracted=None):
+    parts = ((attachment.preview_token if attachment else None) or "").split(".")
+    if len(parts) == 3 and parts[1].isascii() and parts[1].isdigit() and len(parts[1]) <= 12:
+        method, expires, mac = parts
+        expected = _signature(tenant, project_id, attachment, fields, method, int(expires), extracted)
+        if time.time() < int(expires) and hmac.compare_digest(mac.encode(), expected.encode()):
+            return method
+    raise HTTPException(422, "Prévia inválida ou expirada. Leia a fatura novamente.")
+
+
+def record_manual_changes(project, before, user_id):
+    after = _read_current_values(project)
+    stored = _get_stored_provenance(project)
+    for key, value in after.items():
+        if before.get(key) != value:
+            stored[key] = FieldProvenance(
+                valor=value, valor_anterior=before.get(key), origem="manual", estado="confirmado",
+                confianca=1, confirmado_por=str(user_id), confirmado_em=_now_iso(),
+            ).model_dump()
+    _set_stored_provenance(project, stored)
+
+
 def _get_stored_provenance(project: Any) -> dict[str, dict[str, Any]]:
     canonical = getattr(project, "canonical_data", None)
     if isinstance(canonical, dict) and isinstance(canonical.get("provenance_v1"), dict):
@@ -242,6 +285,7 @@ def _read_current_values(project: Any) -> dict[str, Any]:
     subgroup = getattr(project, "subgroup", None) or cfg.get("subgroup") or ""
     grid_voltage = getattr(project, "grid_voltage", None) or cfg.get("grid_voltage") or ""
 
+    canonical = getattr(project, "canonical_data", None) or {}
     inst_struct = None
     if any(forms.get(k) for k in ("street", "number", "district", "city", "state", "postal_code")):
         inst_struct = {
@@ -264,9 +308,9 @@ def _read_current_values(project: Any) -> dict[str, Any]:
         "nominal_voltage": str(grid_voltage).strip(),
         "connection_type": getattr(project, "connection_type", "") or "",
         "installation_address": getattr(project, "installation_address", "") or "",
-        "mailing_address": str(loc.get("mailing") or "").strip(),
-        "installation_address_structured": inst_struct,
-        "mailing_address_structured": None,
+        "mailing_address": str(canonical.get("mailing_address") or loc.get("mailing") or "").strip(),
+        "installation_address_structured": canonical.get("installation_address_structured") or inst_struct,
+        "mailing_address_structured": canonical.get("mailing_address_structured"),
         "reference_month": str(cfg.get("reference_month") or "").strip(),
         "tariff_brl_kwh": getattr(project, "tariff_brl_kwh", None),
         "consumption_history": list(getattr(project, "consumption_history", None) or []),
@@ -479,45 +523,9 @@ def _apply_field_value(project: Any, field: str, value: Any) -> None:
         vals = read_vals or [float(item["kwh"]) for item in value if float(item.get("kwh", 0)) > 0]
         if vals:
             project.average_consumption_kwh = round(sum(vals) / len(vals), 1)
-    elif field == "uc_number":
-        clean_uc = str(value).strip()
-        cfg["uc_number"] = clean_uc
-        if hasattr(project, "uc_number"):
-            project.uc_number = clean_uc
-        project.homologation_config = cfg
-    elif field == "consumer_class":
-        clean_cls = str(value).strip()
-        cfg["consumer_class"] = clean_cls
-        if hasattr(project, "consumer_class"):
-            project.consumer_class = clean_cls
-        project.homologation_config = cfg
-    elif field == "subgroup":
-        clean_sub = str(value).strip()
-        cfg["subgroup"] = clean_sub
-        if hasattr(project, "subgroup"):
-            project.subgroup = clean_sub
-        project.homologation_config = cfg
-    elif field == "nominal_voltage":
-        clean_v = str(value).strip()
-        cfg["grid_voltage"] = clean_v
-        if hasattr(project, "grid_voltage"):
-            project.grid_voltage = clean_v
-        project.homologation_config = cfg
-    elif field == "reference_month":
-        cfg["reference_month"] = str(value).strip()
-        project.homologation_config = cfg
-    elif field == "mailing_address":
-        loc = dict(cfg.get("localizacao_v1") or {})
-        loc["mailing"] = str(value).strip()
-        cfg["localizacao_v1"] = loc
-        project.homologation_config = cfg
-    elif field == "installation_address_structured" and isinstance(value, dict):
-        forms = dict(cfg.get("official_forms") or {})
-        for key in ("street", "number", "complement", "district", "city", "state", "postal_code"):
-            if value.get(key):
-                forms[key] = str(value[key]).strip()
-        cfg["official_forms"] = forms
-        project.homologation_config = cfg
+    else:
+        from app.services.canonical_source import apply_canonical_update
+        apply_canonical_update(project, {"grid_voltage" if field == "nominal_voltage" else field: value})
 
 
 def apply_invoice_merge(
@@ -527,10 +535,12 @@ def apply_invoice_merge(
     user_id: str,
 ) -> InvoiceMergeApplyResponse:
     """Aplica merge respeitando proveniência, proteção a dados confirmados e bloqueio de fatura errada."""
-    incoming = req.field_provenance or build_extraction_provenance(
-        req.extracted,
-        method="manual_fallback" if req.extracted.manual_reading_required else "pdf_text",
-        attachment_id=req.attachment.storage_key if req.attachment else None,
+    if not req.attachment and req.extracted.manual_reading_required:
+        # Fallback sem arquivo: nenhuma decisão pode gravar dados.
+        return InvoiceMergeApplyResponse(project_id=project.id, kept_fields=list(req.field_provenance))
+    method = verify_preview(project.integrador_id, project.id, req.attachment, req.field_provenance, req.extracted)
+    incoming = build_extraction_provenance(
+        req.extracted, method=method, attachment_id=req.attachment.storage_key,
     )
     preview = compute_invoice_merge_preview(
         project,

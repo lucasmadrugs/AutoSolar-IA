@@ -107,6 +107,8 @@ async def preview_invoice_merge_endpoint(
         method=method,
         attachment_id=attachment_ref.storage_key or None,
     )
+    from app.services.invoice_merge import sign_preview
+    sign_preview(ctx.integrador_id, project.id, attachment_ref, field_provenance, method, extracted)
     return compute_invoice_merge_preview(
         project,
         extracted,
@@ -156,6 +158,8 @@ def apply_invoice_merge_endpoint(
                     )
                 )
 
+    from app.services.engineering_engine import sync_project_engineering_result
+    sync_project_engineering_result(project, db=db)
     db.commit()
     record_audit_log(
         db,

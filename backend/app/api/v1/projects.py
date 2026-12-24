@@ -450,12 +450,20 @@ def create_project(
             "installation_address_structured": payload.installation_address_structured,
             "mailing_address_structured": payload.mailing_address_structured,
             "contacts": {"phone": payload.client_phone, "email": payload.client_email},
-            "provenance_v1": payload.field_provenance,
+
         },
     )
     refresh_energy(project)
     from app.services.engineering_engine import sync_project_engineering_result
 
+    if payload.field_provenance:
+        from app.services.invoice_merge import verify_preview, _read_current_values, _values_equal
+        invoice = next((a for a in payload.attachments if a.category == "invoice"), None)
+        verify_preview(ctx.integrador_id, None, invoice, payload.field_provenance)
+        current = _read_current_values(project)
+        apply_canonical_update(project, {"provenance_v1": {
+            k: v for k, v in payload.field_provenance.items() if _values_equal(k, current.get(k), v.valor)
+        }})
     sync_project_engineering_result(project, db=db)
     for att in payload.attachments:
         _attach(db, project, ctx, att)
@@ -494,6 +502,8 @@ def update_project(
     ctx: Tenant,
 ) -> ProjectResponse:
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    from app.services.invoice_merge import _read_current_values, record_manual_changes
+    before = _read_current_values(project)
     previous_address = project.installation_address
 
     recalculate = False
@@ -743,6 +753,7 @@ def update_project(
 
     from app.services.engineering_engine import sync_project_engineering_result
 
+    record_manual_changes(project, before, ctx.usuario_id)
     sync_project_engineering_result(project, db=db)
     db.flush()
     response = _serialize_project(project)

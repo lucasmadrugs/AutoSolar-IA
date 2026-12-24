@@ -10,6 +10,7 @@ from app.services.invoice_parser import StructuredAddress
 
 
 class UploadedFileRef(BaseModel):
+    preview_token: str | None = None
     category: Literal["invoice", "complementary"] = "invoice"
     original_filename: str
     stored_filename: str

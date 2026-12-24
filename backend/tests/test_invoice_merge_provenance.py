@@ -272,3 +272,33 @@ def test_invoice_merge_enforces_tenant_isolation(env):
         json={"extracted": {}, "decisions": []},
     )
     assert app_res.status_code == 403
+
+
+def test_preview_tampering_and_manual_patch(env):
+    c, _ = env
+    p = _create_project(c, uc_number="111222333")
+    url = "/api/v1/projects/" + p["id"]
+    result = c.patch(url, json={"uc_number": "102938475", "client_name": "Novo Titular"})
+    assert result.status_code == 200, result.text
+    meta = result.json()["homologation_config"]["provenance_v1"]["uc_number"]
+    assert (meta["valor_anterior"], meta["valor"], meta["origem"], meta["estado"]) == (
+        "111222333", "102938475", "manual", "confirmado")
+    assert meta["confirmado_por"] and meta["confirmado_em"]
+    pdf, name = generate_sample_invoice_pdf("energisa_ess_bifasico")
+    preview = c.post(url+"/invoice/preview-merge", headers=EXTRACT_HEADERS,
+                     files={"file": (name, pdf, "application/pdf")}).json()
+    assert preview["field_provenance"]["uc_number"]["valor"] == "102938475"
+    preview["field_provenance"]["client_name"].update(estado="confirmado", confianca=1, origem="manual")
+    preview["decisions"] = [{"campo":"client_name","escolha":"usar_lido"}]
+    assert c.post(url+"/invoice/apply-merge", json=preview).status_code == 422
+    assert c.get(url).json()["client_name"] == "Novo Titular"
+
+
+def test_invalid_creation_provenance(env):
+    c, _ = env
+    for invalid in ({"estado": "confirmado"}, {"confianca": 3}, "invalido"):
+        payload = dict(client_name="Teste", installation_address="Rua Manual, 123, Centro",
+                       utility_company="Energisa Sul-Sudeste", connection_type="Bifásico",
+                       tariff_brl_kwh=.9, consumption_history=[{"month":"JAN/26","kwh":500}],
+                       field_provenance={"uc_number": invalid})
+        assert c.post("/api/v1/projects", headers=CREATE_HEADERS, json=payload).status_code == 422
