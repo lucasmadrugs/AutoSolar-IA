@@ -457,7 +457,11 @@ def create_project(
             "mailing_address": payload.mailing_address or (payload.location.mailing if payload.location else None),
             "installation_address_structured": payload.installation_address_structured,
             "mailing_address_structured": payload.mailing_address_structured,
-            "contacts": {"phone": payload.client_phone, "email": payload.client_email},
+            "contacts": {
+                k: v
+                for k, v in (("phone", payload.client_phone), ("email", payload.client_email))
+                if (v or "").strip()
+            } or None,
         },
         allow_legacy_class=not (cls_from_invoice and not (payload.subgroup or "").strip()),
     )

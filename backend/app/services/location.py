@@ -152,7 +152,19 @@ def confirmed(project, role="entrada"):
 def invalidate(project):
     cfg = dict(project.homologation_config or {})
     cfg[KEY] = dict(cfg.get(KEY) or {}, version=str(uuid4()), points={})
+    for form_key in ("official_forms", "official_forms_draft"):
+        if isinstance(cfg.get(form_key), dict):
+            form = dict(cfg[form_key])
+            form["entry_latitude"] = None
+            form["entry_longitude"] = None
+            cfg[form_key] = form
     project.homologation_config = cfg
+    if hasattr(project, "canonical_data"):
+        canonical = dict(project.canonical_data or {})
+        cleared = set(canonical.get("cleared_fields") or [])
+        cleared.add("entry_coordinate")
+        canonical["cleared_fields"] = sorted(cleared)
+        project.canonical_data = canonical
 
 
 def save_site(project, update, user_id, previous=None):
@@ -184,8 +196,29 @@ def save_site(project, update, user_id, previous=None):
         )
     site = dict(version=str(uuid4()), address=address, mailing=update.mailing, uc=update.uc, points=points)
     from app.services.canonical_source import apply_canonical_update
-    project.homologation_config = {**(project.homologation_config or {}), KEY: site}
+    cfg = dict(project.homologation_config or {})
+    cfg[KEY] = site
+    if "entrada" not in points:
+        for form_key in ("official_forms", "official_forms_draft"):
+            if isinstance(cfg.get(form_key), dict):
+                form = dict(cfg[form_key])
+                form["entry_latitude"] = None
+                form["entry_longitude"] = None
+                cfg[form_key] = form
+    project.homologation_config = cfg
     apply_canonical_update(project, {"uc_number": update.uc, "mailing_address": update.mailing})
+    if hasattr(project, "canonical_data"):
+        canonical = dict(project.canonical_data or {})
+        cleared = set(canonical.get("cleared_fields") or [])
+        if "entrada" in points:
+            cleared.discard("entry_coordinate")
+        else:
+            cleared.add("entry_coordinate")
+        if cleared:
+            canonical["cleared_fields"] = sorted(cleared)
+        else:
+            canonical.pop("cleared_fields", None)
+        project.canonical_data = canonical
 
 
 def location_svg(point):

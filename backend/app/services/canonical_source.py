@@ -169,25 +169,20 @@ def derive_compensation_modality(
 def _read_contacts(project: Any, canonical: dict[str, Any], forms: dict[str, Any]) -> CanonicalContacts:
     cliente = getattr(project, "cliente", None)
     saved_contacts = canonical.get("contacts") if isinstance(canonical.get("contacts"), dict) else {}
-    phone = (
-        str(saved_contacts.get("phone") or "").strip()
-        or str(getattr(cliente, "decrypted_telefone", "") or "").strip()
-        or str(forms.get("phone") or "").strip()
-    )
-    email = (
-        str(saved_contacts.get("email") or "").strip()
-        or str(getattr(cliente, "decrypted_email", "") or "").strip()
-        or str(forms.get("email") or "").strip()
-    )
-    mobile = (
-        str(saved_contacts.get("mobile") or "").strip()
-        or str(forms.get("mobile") or "").strip()
-        or phone
-    )
-    business_phone = (
-        str(saved_contacts.get("business_phone") or "").strip()
-        or str(forms.get("business_phone") or "").strip()
-    )
+
+    def _pick(key: str, *fallbacks: Any) -> str:
+        if key in saved_contacts:
+            return str(saved_contacts.get(key) or "").strip()
+        for fb in fallbacks:
+            val = str(fb or "").strip()
+            if val:
+                return val
+        return ""
+
+    phone = _pick("phone", getattr(cliente, "decrypted_telefone", ""), forms.get("phone"))
+    email = _pick("email", getattr(cliente, "decrypted_email", ""), forms.get("email"))
+    mobile = _pick("mobile", forms.get("mobile"), phone)
+    business_phone = _pick("business_phone", forms.get("business_phone"))
     return CanonicalContacts(
         phone=phone,
         mobile=mobile,
@@ -217,11 +212,24 @@ def resolve_applicant(
         or ("titular" if (cfg.get("guided_flow") or {}).get("applicant_is_holder", cfg.get("applicant_is_holder", True)) else "terceiro")
     )
     if chosen_role == "titular":
+        saved_contacts = canonical.get("contacts") if isinstance(canonical.get("contacts"), dict) else {}
+        phone_owned = ("phone" in saved_contacts) or ("mobile" in saved_contacts)
+        email_owned = "email" in saved_contacts
+        phone = (
+            (eff_contacts.phone or eff_contacts.mobile)
+            if phone_owned
+            else (eff_contacts.phone or eff_contacts.mobile or str(forms_dict.get("applicant_phone") or "").strip())
+        )
+        email = (
+            eff_contacts.email
+            if email_owned
+            else (eff_contacts.email or str(forms_dict.get("applicant_email") or "").strip())
+        )
         return CanonicalApplicant(
             role="titular",
             name=str(getattr(project, "client_name", "") or "").strip() or str(forms_dict.get("applicant") or "").strip(),
-            phone=eff_contacts.phone or eff_contacts.mobile or str(forms_dict.get("applicant_phone") or "").strip(),
-            email=eff_contacts.email or str(forms_dict.get("applicant_email") or "").strip(),
+            phone=phone,
+            email=email,
         )
     if chosen_role in ("integrador", "rt"):
         prof = getattr(project, "technical_profile", None)
@@ -328,14 +336,15 @@ def read_canonical_source(project: Any) -> CanonicalSourceSnapshot:
     from app.schemas.field_provenance import read_saved_provenance
     prov_map = read_saved_provenance(raw_prov)
 
-    uc_number = str(getattr(project, "uc_number", None) or cfg.get("uc_number") or "").strip()
-    raw_class = str(getattr(project, "consumer_class", None) or cfg.get("consumer_class") or "").strip()
-    subgroup = str(getattr(project, "subgroup", None) or cfg.get("subgroup") or "").strip()
+    cleared = set(canonical.get("cleared_fields") or [])
+    uc_number = "" if "uc_number" in cleared else str(getattr(project, "uc_number", None) or cfg.get("uc_number") or "").strip()
+    raw_class = "" if "consumer_class" in cleared else str(getattr(project, "consumer_class", None) or cfg.get("consumer_class") or "").strip()
+    subgroup = "" if "subgroup" in cleared else str(getattr(project, "subgroup", None) or cfg.get("subgroup") or "").strip()
     consumer_class = normalize_consumer_class(
         raw_class,
         allow_legacy=_allows_legacy_class_normalization(prov_map, subgroup),
     )
-    grid_voltage = str(getattr(project, "grid_voltage", None) or cfg.get("grid_voltage") or "").strip()
+    grid_voltage = "" if "grid_voltage" in cleared else str(getattr(project, "grid_voltage", None) or cfg.get("grid_voltage") or "").strip()
     inst_addr = str(getattr(project, "installation_address", None) or "").strip()
     mailing_addr = str(canonical.get("mailing_address") or loc.get("mailing") or "").strip()
 
@@ -411,18 +420,21 @@ def apply_canonical_update(
     """Atualiza colunas canônicas, espelha em homologation_config e mantém canonical_data cifrado."""
     cfg = dict(getattr(project, "homologation_config", None) or {})
     canonical = dict(getattr(project, "canonical_data", None) or {}) if hasattr(project, "canonical_data") else {}
+    cleared = set(canonical.get("cleared_fields") or [])
 
     if "uc_number" in updates and updates["uc_number"] is not None:
         uc = str(updates["uc_number"]).strip()
         if hasattr(project, "uc_number"):
             project.uc_number = uc
         cfg["uc_number"] = uc
+        cleared.discard("uc_number") if uc else cleared.add("uc_number")
 
     if "subgroup" in updates and updates["subgroup"] is not None:
         sub = str(updates["subgroup"]).strip()
         if hasattr(project, "subgroup"):
             project.subgroup = sub
         cfg["subgroup"] = sub
+        cleared.discard("subgroup") if sub else cleared.add("subgroup")
 
     if "consumer_class" in updates and updates["consumer_class"] is not None:
         effective_prov: dict[str, Any] = dict(canonical.get("provenance_v1") or cfg.get("provenance_v1") or {})
@@ -442,27 +454,31 @@ def apply_canonical_update(
         if hasattr(project, "consumer_class"):
             project.consumer_class = cls
         cfg["consumer_class"] = cls
+        cleared.discard("consumer_class") if cls else cleared.add("consumer_class")
 
     if "grid_voltage" in updates and updates["grid_voltage"] is not None:
         gv = str(updates["grid_voltage"]).strip()
         if hasattr(project, "grid_voltage"):
             project.grid_voltage = gv
         cfg["grid_voltage"] = gv or None
+        cleared.discard("grid_voltage") if gv else cleared.add("grid_voltage")
 
     if "reference_month" in updates and updates["reference_month"] is not None:
         rm = str(updates["reference_month"]).strip()
         canonical["reference_month"] = rm
         cfg["reference_month"] = rm
 
-    if "installation_address_structured" in updates and updates["installation_address_structured"]:
+    if "installation_address_structured" in updates and updates["installation_address_structured"] is not None:
         val = updates["installation_address_structured"]
         data = val.model_dump() if hasattr(val, "model_dump") else dict(val)
         canonical["installation_address_structured"] = data
-        forms = dict(cfg.get("official_forms") or {})
-        for key in ("street", "number", "complement", "district", "city", "state", "postal_code"):
-            if key != "complement" and data.get(key):
-                forms[key] = str(data[key]).strip()
-        cfg["official_forms"] = forms
+        for form_key in ("official_forms", "official_forms_draft"):
+            if isinstance(cfg.get(form_key), dict):
+                forms = dict(cfg[form_key])
+                for key in ("street", "number", "district", "city", "state", "postal_code"):
+                    if key in data and data[key] is not None:
+                        forms[key] = str(data[key]).strip()
+                cfg[form_key] = forms
 
     if "mailing_address_structured" in updates and updates["mailing_address_structured"]:
         val = updates["mailing_address_structured"]
@@ -474,10 +490,20 @@ def apply_canonical_update(
 
     if "contacts" in updates and isinstance(updates["contacts"], dict):
         contacts = dict(canonical.get("contacts") or {})
+        updated_contacts: dict[str, str] = {}
         for k, v in updates["contacts"].items():
-            if v is not None and str(v).strip():
-                contacts[k] = str(v).strip()
+            if v is not None:
+                cleaned = str(v).strip()
+                contacts[k] = cleaned
+                updated_contacts[k] = cleaned
         canonical["contacts"] = contacts
+        for form_key in ("official_forms", "official_forms_draft"):
+            if isinstance(cfg.get(form_key), dict):
+                forms = dict(cfg[form_key])
+                for k in ("phone", "email", "mobile", "business_phone"):
+                    if k in updated_contacts:
+                        forms[k] = updated_contacts[k]
+                cfg[form_key] = forms
 
     if "provenance_v1" in updates and isinstance(updates["provenance_v1"], dict):
         prov = dict(canonical.get("provenance_v1") or {})
@@ -495,6 +521,11 @@ def apply_canonical_update(
         grounding.update({k: v for k, v in updates["grounding"].items() if v is not None})
         canonical["grounding"] = grounding
 
+    if cleared:
+        canonical["cleared_fields"] = sorted(cleared)
+    else:
+        canonical.pop("cleared_fields", None)
+
     if hasattr(project, "canonical_data"):
         project.canonical_data = canonical
     project.homologation_config = cfg
@@ -506,29 +537,43 @@ def resolve_energisa_effective_forms(project: Any, cfg: Any) -> Any:
     eff = deepcopy(cfg)
 
     canonical = getattr(project, "canonical_data", None) or {}
+    cleared = set(canonical.get("cleared_fields") or [])
+    proj_cfg = getattr(project, "homologation_config", None) or {}
     for key in ("uc_number", "consumer_class", "subgroup", "grid_voltage"):
-        if getattr(snap, key):
-            setattr(eff, key, getattr(snap, key))
+        val = getattr(snap, key)
+        if val or key in cleared:
+            setattr(eff, key, (val or None) if key == "grid_voltage" else val)
 
     forms = getattr(eff, "official_forms", None)
     if forms is None:
         return eff
 
-    if snap.installation_address_structured:
+    raw_addr = canonical.get("installation_address_structured")
+    if isinstance(raw_addr, dict):
+        for attr in ("street", "number", "district", "city", "state", "postal_code"):
+            if attr in raw_addr and raw_addr[attr] is not None:
+                setattr(forms, attr, str(raw_addr[attr]).strip())
+    elif snap.installation_address_structured:
         for attr in ("street", "number", "district", "city", "state", "postal_code"):
             val = getattr(snap.installation_address_structured, attr, "")
-            if val and (canonical.get("installation_address_structured") or not getattr(forms, attr)):
+            if val and not getattr(forms, attr):
                 setattr(forms, attr, val)
 
+    saved_contacts = canonical.get("contacts") if isinstance(canonical.get("contacts"), dict) else {}
     contacts = _read_contacts(project, canonical, forms.model_dump())
     applicant = resolve_applicant(project, contacts=contacts, forms=forms.model_dump())
     for key in ("phone", "email", "mobile", "business_phone"):
-        if value := getattr(contacts, key, None):
+        value = getattr(contacts, key, "")
+        if value or key in saved_contacts:
             setattr(forms, key, value)
-    for target, value in (("applicant", applicant.name), ("applicant_phone", applicant.phone),
-                          ("applicant_email", applicant.email)):
-        if value:
-            setattr(forms, target, value)
+    if applicant.name:
+        forms.applicant = applicant.name
+    phone_owned = applicant.role == "titular" and (("phone" in saved_contacts) or ("mobile" in saved_contacts))
+    email_owned = applicant.role == "titular" and ("email" in saved_contacts)
+    if applicant.phone or phone_owned:
+        forms.applicant_phone = applicant.phone
+    if applicant.email or email_owned:
+        forms.applicant_email = applicant.email
     for key in ("loads", "declarations"):
         if key in canonical:
             setattr(forms, key, getattr(type(forms).model_validate({key: canonical[key]}), key))
@@ -545,9 +590,13 @@ def resolve_energisa_effective_forms(project: Any, cfg: Any) -> Any:
         forms.modality = "local"
 
     # Coordenada canônica da entrada
+    coord_owned = ("localizacao_v1" in proj_cfg) or ("entry_coordinate" in cleared)
     if snap.entry_coordinate:
         forms.entry_latitude = snap.entry_coordinate.latitude
         forms.entry_longitude = snap.entry_coordinate.longitude
+    elif coord_owned:
+        forms.entry_latitude = None
+        forms.entry_longitude = None
     if snap.grounding.earth_mm2 is not None:
         forms.earth_mm2 = int(round(snap.grounding.earth_mm2))
     if getattr(eff, "site_survey", None):

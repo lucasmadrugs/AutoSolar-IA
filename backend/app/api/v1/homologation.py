@@ -357,11 +357,19 @@ def save_project_homologation_config(
     from app.services.invoice_merge import _read_current_values, record_manual_changes
     from app.services.canonical_source import apply_canonical_update
     before = _read_current_values(project)
-    if payload.uc_number.strip() != (project.homologation_config or {}).get("uc_number", "") and "uc_number" in payload.model_fields_set:
+    saved_cfg = project.homologation_config or {}
+    old_uc = str(getattr(project, "uc_number", None) or saved_cfg.get("uc_number") or "").strip()
+    if (
+        "uc_number" in payload.model_fields_set
+        and payload.uc_number.strip() != old_uc
+        and (old_uc or saved_cfg.get("localizacao_v1"))
+    ):
         from app.services.bom_service import refresh_energy
         invalidate(project)
         refresh_energy(project)
     updates = payload.model_dump(exclude_unset=True, mode="json")
+    if "grid_voltage" in updates and updates["grid_voltage"] is None:
+        updates["grid_voltage"] = ""
     forms = updates.get("official_forms") or {}
     survey = updates.get("site_survey") or {}
     apply_canonical_update(project, {
