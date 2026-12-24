@@ -1,0 +1,55 @@
+version: 2
+updates:
+  # Docker: imagens base sao decisao de plataforma. So patch/minor agrupados;
+  # major (ex.: Python 3.12 -> 3.15, Node 22 -> 26) e avaliado manualmente.
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 1
+    groups:
+      docker-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # GitHub Actions: patch/minor agrupados; major manual.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 1
+    groups:
+      actions-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # Python: atualizacoes de versao desligadas ate existir automacao que
+  # regenere backend/requirements.lock com hashes no mesmo PR. Sem isso, o
+  # bump em requirements.txt ou quebra o CI ou nao tem efeito no container.
+  # Alertas/PRs de seguranca do Dependabot nao sao afetados por este limite.
+  - package-ecosystem: "pip"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+
+  # Frontend: um PR semanal agrupado de minor/patch; major manual
+  # (ex.: @types/node acompanhando a versao do Node adotada no projeto).
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 1
+    groups:
+      frontend-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

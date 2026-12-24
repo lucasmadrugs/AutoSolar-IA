@@ -18,11 +18,16 @@ pytestmark = pytest.mark.skipif(not os.getenv("AUTOSOLAR_TEST_POSTGRES_URL"), re
 @pytest.fixture
 def engine(monkeypatch):
     engine = create_engine(database.normalize_database_url(os.environ["AUTOSOLAR_TEST_POSTGRES_URL"]),
-                           pool_size=1, max_overflow=0)
+                           pool_size=1, max_overflow=1)
     assert engine.dialect.name == "postgresql"
     monkeypatch.setattr(database, "engine", engine)
     try:
         database.init_db()
+        root = Path(__file__).resolve().parents[1] / "migrations/sql"
+        with engine.begin() as conn:
+            for number in range(4, 9):
+                conn.execute(text(next(root.glob(f"{number:03d}_*.sql")).read_text()))
+            conn.execute(text((root / "rls_autosolar.sql").read_text()))
         yield engine
     finally:
         engine.dispose()
@@ -56,7 +61,7 @@ def test_rls_postgres(engine, monkeypatch):
             yield session
 
     monkeypatch.setitem(app.dependency_overrides, database.get_db, test_db)
-    client = TestClient(app, base_url="https://testserver")
+    client = TestClient(app, base_url="https://testserver", client=(f"2001:db8::{uuid4().hex[:4]}", 50000))
     ids = []
     for _ in range(2):
         email = f"{uuid4()}@example.org"
@@ -137,3 +142,177 @@ def test_rls_postgres(engine, monkeypatch):
             db.execute(text("INSERT INTO bom_presets(id,tenant_id,nome,config) VALUES (:id,:a,'X','{}')"),
                        {"id":str(uuid4()),"a":a})
     client.close()
+
+
+def test_security_scopes_and_grants(engine):
+    from datetime import datetime, timedelta, timezone
+    from app.models.integrador import Integrador, Usuario, UserSession
+    from app.models.normas import NormaConcessionariaDocumento
+    from app.models.equipment_document import EquipmentDocument
+
+    tenant, first, second, doc, equipment = (str(uuid4()) for _ in range(5))
+    with Session(engine) as db, db.begin():
+        db.add(Integrador(id=tenant, nome_empresa="Teste RLS"))
+        db.flush()
+        for uid in (first, second):
+            db.add(Usuario(id=uid, integrador_id=tenant, nome="Teste", email=f"{uid}@example.org", password_hash=""))
+            db.flush()
+            db.add(UserSession(usuario_id=uid, integrador_id=tenant, family_id=str(uuid4()),
+                               current_refresh_jti_hash="", expires_at=datetime.now(timezone.utc) + timedelta(days=1)))
+        db.add(NormaConcessionariaDocumento(id=doc, categoria="teste", titulo="Global"))
+        db.add(EquipmentDocument(id=equipment, category="module", brand="Teste", model_name="RLS"))
+        for table in ("user_sessions", "used_refresh_tokens", "tenant_usage_events", "operation_locks",
+                      "auth_rate_limits", "auth_security_events"):
+            assert db.scalar(text("SELECT relrowsecurity FROM pg_class WHERE oid=to_regclass(:tbl)"), {"tbl": table})
+        for table in ("used_refresh_tokens", "auth_rate_limits", "auth_security_events"):
+            assert not db.scalar(text("SELECT has_table_privilege('autosolar_tenant', :tbl, 'SELECT,INSERT,UPDATE,DELETE')"),
+                                 {"tbl": table})
+
+    for role in ("", "platform_editor"):
+        with Session(engine) as db:
+            database.apply_postgres_rls_context(db, tenant, "admin", role, first)
+            assert db.scalars(text("SELECT usuario_id FROM user_sessions")).all() == [first]
+            assert db.execute(text("UPDATE user_sessions SET revoked_at=now() WHERE usuario_id=:id"), {"id": second}).rowcount == 0
+            assert db.execute(text("UPDATE equipment_documents SET brand='alterado' WHERE id=:id"), {"id": equipment}).rowcount == 0
+            assert db.execute(text("DELETE FROM normas_concessionaria_documentos WHERE id=:id"), {"id": doc}).rowcount == 0
+            assert db.execute(text("UPDATE normas_concessionaria_documentos SET titulo='Teste' WHERE id=:id"),
+                              {"id": doc}).rowcount == int(bool(role))
+            if not role:
+                with pytest.raises(DBAPIError) as exc:
+                    db.add(EquipmentDocument(category="module", brand="Teste", model_name="Global"))
+                    db.flush()
+                assert exc.value.orig.sqlstate == "42501"
+
+
+def test_postgres_racing_sync_and_admin_cli(engine, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from fastapi import HTTPException
+    from sqlalchemy import select
+    from sqlalchemy.orm import sessionmaker
+    from app.models.audit_log import AuditLog
+    from app.models.integrador import Usuario, Integrador
+    from app.services import quota_service as quotas
+    from scripts import manage_platform_role as cli
+
+    # Pool separado para garantir transações realmente independentes.
+    parallel = create_engine(engine.url, pool_size=4)
+    factory = sessionmaker(parallel)
+    tenant = str(uuid4())
+    emails = [f"{uuid4()}@example.org" for _ in range(2)]
+    monkeypatch.setattr(cli, "SessionLocal", factory)
+    monkeypatch.setattr(quotas, "GLOBAL_SYNC_LOCK_KEY", str(uuid4()))
+    with factory.begin() as db:
+        db.add(Integrador(id=tenant, nome_empresa="Bootstrap"))
+        db.flush()
+        for email in emails:
+            db.add(Usuario(integrador_id=tenant, nome="Teste", email=email, password_hash=""))
+        db.flush()
+        assert db.scalars(select(Usuario.platform_role).where(Usuario.integrador_id == tenant)).all() == [None, None]
+
+    def race(fn):
+        gate = Barrier(2)
+        def call(i):
+            gate.wait(timeout=5)
+            return fn(i)
+        with ThreadPoolExecutor(2) as pool:
+            return sorted(pool.map(call, range(2)))
+
+    def sync(i):
+        with factory() as db:
+            database.apply_postgres_rls_context(db, tenant, "admin", "platform_admin")
+            try:
+                quotas.acquire_global_sync_lock(db, actor_id=str(uuid4()))
+                return 200
+            except HTTPException as exc:
+                return exc.status_code
+
+    try:
+        assert race(sync) == [200, 409]
+        assert race(lambda i: cli.main(["--email", emails[i], "--role", "platform_admin", "--bootstrap"])) == [0, 1]
+        assert cli.main(["--email", emails[0], "--role", "platform_admin", "--bootstrap"]) == 1
+        with factory() as db:
+            admin = db.scalar(select(Usuario).where(Usuario.integrador_id == tenant, Usuario.platform_role == "platform_admin"))
+            first = emails.index(admin.email)
+            database.apply_postgres_rls_context(db, tenant)
+            log = db.scalars(select(AuditLog).where(AuditLog.acao == "PLATFORM_ROLE_GRANTED")).one()
+            assert log.detalhes["via"] == "cli_bootstrap"
+        assert cli.main(["--email", emails[1-first], "--role", "platform_admin", "--actor-email", emails[first]]) == 0
+        assert race(lambda i: cli.main(["--email", emails[i], "--role", "none", "--actor-email", emails[1-i]])) == [0, 1]
+        with factory() as db:
+            assert len(db.scalars(select(Usuario).where(Usuario.integrador_id == tenant,
+                                                       Usuario.platform_role == "platform_admin")).all()) == 1
+    finally:
+        with factory.begin() as db:
+            db.execute(text("UPDATE usuarios SET platform_role=NULL WHERE integrador_id=:tid"), {"tid": tenant})
+        parallel.dispose()
+
+
+def test_boot_without_ddl(engine):
+    # Simula papel sem privilégios de migração. Tudo é revertido ao sair.
+    role = "runtime_" + uuid4().hex
+    with engine.connect() as conn:
+        conn.exec_driver_sql(f"CREATE ROLE {role} NOLOGIN NOSUPERUSER NOCREATEROLE NOINHERIT")
+        conn.exec_driver_sql(f"GRANT autosolar_tenant TO {role}")
+        conn.exec_driver_sql(f"GRANT SELECT ON usuarios, user_sessions, auth_rate_limits TO {role}")
+        conn.exec_driver_sql(f"SET LOCAL ROLE {role}")
+        database.verify_postgres_runtime(conn)
+        assert conn.scalar(text("SELECT current_user")) == "autosolar_tenant"
+
+
+@pytest.mark.parametrize("kind", ["project", "storage", "cad"])
+def test_postgres_quota_races(engine, monkeypatch, tmp_path, kind):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from app.core.config import settings
+    from app.services.storage_service import put_private_bytes
+    from app.services.quota_service import enforce_operation_quota
+    from fastapi import HTTPException
+
+    parallel = create_engine(engine.url, pool_size=8)
+    def test_db():
+        with Session(parallel) as db:
+            yield db
+    monkeypatch.setitem(app.dependency_overrides, database.get_db, test_db)
+    monkeypatch.setattr(settings, "private_storage_dir", str(tmp_path))
+    monkeypatch.setattr(settings, "storage_backend", "local_private")
+    monkeypatch.setattr(settings, "quota_free_max_projects", 1)
+    monkeypatch.setattr(settings, "quota_free_max_files", 1)
+    monkeypatch.setattr(settings, "quota_free_cad_daily", 1)
+    client = TestClient(app, client=(f"2001:db8::{uuid4().hex[:4]}", 50000))
+    res = client.post("/api/v1/auth/register", headers={"X-Declaracao": "privacidade-v1"},
+                      json={"nome_empresa": "Teste", "nome_usuario": "Teste", "email": f"{uuid4()}@example.org",
+                            "password": uuid4().hex})
+    assert res.status_code == 201
+    user = res.json()["user"]
+    tenant, uid = user["integrador_id"], user["usuario_id"]
+    barrier = Barrier(4)
+
+    def attempt(i):
+        with Session(parallel) as db:
+            database.apply_postgres_rls_context(db, tenant, user_id=uid)
+            barrier.wait(timeout=10)
+            try:
+                if kind == "project":
+                    with_client = TestClient(app)
+                    with_client.cookies.update(client.cookies)
+                    return with_client.post("/api/v1/projects", headers={"X-Declaracao": "dados-cliente-v1"},
+                                            json={"client_name": "Teste", "installation_address": "Rua Solar, 10",
+                                                  "utility_company": "CPFL", "consumption_history": [
+                                                      {"month": "JAN/26", "kwh": 500}]}).status_code
+                if kind == "storage":
+                    put_private_bytes(db=db, storage_key=f"tenants/{tenant}/perfil/logo/{i}", raw_bytes=b"data")
+                else:
+                    enforce_operation_quota(db, integrador_id=tenant, usuario_id=uid, plano="free_dev", operation="cad")
+                db.commit()
+                return 201
+            except HTTPException as exc:
+                return exc.status_code
+    try:
+        with ThreadPoolExecutor(4) as pool:
+            assert sorted(pool.map(attempt, range(4))) == [201, 429, 429, 429]
+    finally:
+        client.close()
+        parallel.dispose()

@@ -1148,7 +1148,9 @@ def generate_module_conference_pdf(
     <strong>Canal de protocolo:</strong> {html.escape(flow.manifesto.protocolo.canal_portal)}
   </div>
 </body></html>"""
-    pdf_bytes = HTML(string=html_doc).write_pdf()
+    from app.core.pdf_security import safe_weasyprint_url_fetcher
+
+    pdf_bytes = HTML(string=html_doc, url_fetcher=safe_weasyprint_url_fetcher).write_pdf()
     assert pdf_bytes is not None
     safe_code = project.code.replace("/", "-")
     filename = f"Conferencia_{doc_id}_{safe_code}.pdf"

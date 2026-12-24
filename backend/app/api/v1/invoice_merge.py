@@ -57,8 +57,13 @@ async def preview_invoice_merge_endpoint(
         detalhes={"declaracao": x_declaracao},
     )
 
+    import time
+    from app.services.quota_service import enforce_operation_quota, record_usage_event
+
+    started = time.monotonic()
     saved = await save_uploaded_file(
         file,
+        db=db,
         category="invoice",
         integrador_id=ctx.integrador_id,
         projeto_id=project.id,
@@ -66,11 +71,25 @@ async def preview_invoice_merge_endpoint(
     raw_bytes = saved["raw_bytes"]
     assert isinstance(raw_bytes, bytes)
 
+    db.commit()
+    attempt_id = enforce_operation_quota(
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="ocr"
+    )
     extracted, _status, method, _confidence, _warnings, _preview = await extract_invoice_data(
+        tenant=ctx.integrador_id,
         raw_bytes=raw_bytes,
         filename=str(saved["original_filename"]),
         content_type=str(saved["content_type"]),
         local_only=True,
+    )
+    record_usage_event(
+        db,
+        attempt_id=attempt_id,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        operation="ocr",
+        bytes_processed=int(saved["file_size"] or 0),
+        duration_ms=int((time.monotonic() - started) * 1000),
     )
 
     attachment_ref = UploadedFileRef(
@@ -114,6 +133,7 @@ def apply_invoice_merge_endpoint(
         raw_key = att.storage_key or extract_storage_key_from_ref(att.file_url) or ""
         if raw_key and raw_key not in existing_keys:
             final_key = promote_draft_storage_key(
+                db=db,
                 current_key=raw_key,
                 integrador_id=ctx.integrador_id,
                 projeto_id=project.id,
@@ -163,6 +183,9 @@ async def extract_beneficiary_from_invoice_endpoint(
     x_declaracao: Literal["dados-cliente-v1+leitura-automatica-v1"] = Header(...),
 ) -> dict[str, object]:
     """Extrai dados candidatos de UC beneficiária a partir da fatura (percentual fica para o usuário)."""
+    import time
+    from app.services.quota_service import enforce_operation_quota, record_usage_event
+
     project = get_owned_project_or_403(db, project_id, ctx)
     record_audit_log(
         db,
@@ -174,19 +197,35 @@ async def extract_beneficiary_from_invoice_endpoint(
         ip=ctx.client_ip,
         detalhes={"declaracao": x_declaracao},
     )
+    started = time.monotonic()
     saved = await save_uploaded_file(
         file,
+        db=db,
         category="complementary",
         integrador_id=ctx.integrador_id,
         projeto_id=project.id,
     )
     raw_bytes = saved["raw_bytes"]
     assert isinstance(raw_bytes, bytes)
+    db.commit()
+    attempt_id = enforce_operation_quota(
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="ocr"
+    )
     extracted, _status, method, _confidence, warnings, _preview = await extract_invoice_data(
+        tenant=ctx.integrador_id,
         raw_bytes=raw_bytes,
         filename=str(saved["original_filename"]),
         content_type=str(saved["content_type"]),
         local_only=True,
+    )
+    record_usage_event(
+        db,
+        attempt_id=attempt_id,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        operation="ocr",
+        bytes_processed=int(saved["file_size"] or 0),
+        duration_ms=int((time.monotonic() - started) * 1000),
     )
     return {
         "uc_number": extracted.uc_number,

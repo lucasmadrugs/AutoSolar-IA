@@ -1450,8 +1450,10 @@ def generate_unifilar_bundle(
     )
     frontend = Frontend(context, backend, config=cfg)
     frontend.draw_layout(doc.modelspace(), finalize=True)
+    from app.core.svg_sanitizer import sanitize_svg_markup
+
     page = Page(sheet_w, sheet_h, Units.mm, margins=Margins.all(2))
-    svg_preview = backend.get_string(page)
+    svg_preview = sanitize_svg_markup(backend.get_string(page))
 
     safe_code = project.code.replace("/", "-")
     safe_util = re.sub(r"[^A-Za-z0-9_-]+", "_", rule.utility_key).strip("_")

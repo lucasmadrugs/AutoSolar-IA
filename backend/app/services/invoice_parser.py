@@ -338,19 +338,32 @@ def extract_text_from_scanned_pdf(raw_bytes: bytes, max_pages: int = 3) -> str:
     """Fallback OCR em PDF escaneado via PyMuPDF + Tesseract (sem inventar texto em páginas em branco)."""
     if pymupdf is None or pytesseract is None:
         return ""
+    max_pixels = 25_000_000
+    timeout_s = 15
+    previous_limit = Image.MAX_IMAGE_PIXELS
+    Image.MAX_IMAGE_PIXELS = max_pixels
     texts: list[str] = []
     try:
         with pymupdf.open(stream=raw_bytes, filetype="pdf") as doc:
             for page in list(doc)[:max_pages]:
                 pix = page.get_pixmap(dpi=200)
+                if pix.width <= 0 or pix.height <= 0 or (pix.width * pix.height) > max_pixels:
+                    continue
                 with Image.open(io.BytesIO(pix.tobytes("png"))) as img:
+                    if img.width <= 0 or img.height <= 0 or (img.width * img.height) > max_pixels:
+                        continue
                     gray = ImageOps.autocontrast(ImageOps.grayscale(img))
+                    if gray.width > 2400:
+                        scale = 2400 / gray.width
+                        gray = gray.resize((2400, max(1, int(gray.height * scale))))
                     try:
-                        chunk = pytesseract.image_to_string(gray, lang="por+eng").strip()
+                        chunk = pytesseract.image_to_string(gray, lang="por+eng", timeout=timeout_s).strip()
                     except Exception:
-                        chunk = pytesseract.image_to_string(gray, lang="eng").strip()
+                        chunk = pytesseract.image_to_string(gray, lang="eng", timeout=timeout_s).strip()
                     if chunk:
                         texts.append(chunk)
     except Exception:
         return ""
+    finally:
+        Image.MAX_IMAGE_PIXELS = previous_limit
     return "\n".join(texts).strip()

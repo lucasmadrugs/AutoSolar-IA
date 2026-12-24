@@ -492,8 +492,8 @@ def _render_art_mirror_html(
     draft: ArtDraftResponse,
     profile: TechnicalProfile | None,
 ) -> str:
-    logo_uri = _load_upload_as_data_uri(profile.logo_url if profile else None)
-    sig_uri = None if draft.status_assinatura else _load_upload_as_data_uri(profile.signature_url if profile else None)
+    logo_uri = (_load_upload_as_data_uri(profile.logo_url, profile.integrador_id) if profile else None)
+    sig_uri = None if draft.status_assinatura else (_load_upload_as_data_uri(profile.signature_url, profile.integrador_id) if profile else None)
 
     doc_hash = hashlib.sha256(
         f"{draft.project_code}|{draft.protocol_number}|{draft.client_site.client_document}|{draft.quantification.system_power_kwp}".encode(
@@ -1242,7 +1242,9 @@ def generate_art_mirror_pdf(
     font_config: Any = None,
 ) -> bytes:
     """Gera o PDF A4 oficial de Espelho / Rascunho de ART/TRT pronto para assinatura."""
+    from app.core.pdf_security import safe_weasyprint_url_fetcher
+
     rendered_html = _render_art_mirror_html(draft=draft, profile=profile)
-    pdf_bytes = HTML(string=rendered_html).write_pdf(font_config=font_config)
+    pdf_bytes = HTML(string=rendered_html, url_fetcher=safe_weasyprint_url_fetcher).write_pdf(font_config=font_config)
     assert pdf_bytes is not None
     return pdf_bytes

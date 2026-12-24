@@ -210,6 +210,7 @@ def get_norma_arquivo(
         media_type=content_type,
         headers={
             "Content-Disposition": _safe_content_disposition(disposition, filename),
+            "Content-Security-Policy": "sandbox",
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },

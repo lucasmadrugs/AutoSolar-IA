@@ -275,10 +275,11 @@ def location_preview(payload: Preview, ctx: Tenant, response: Response):
     return preview(payload)
 
 
-def _attach(project, ctx, att):
+def _attach(db, project, ctx, att):
     project_id = project.id
     draft_key = att.storage_key or extract_storage_key_from_ref(att.file_url) or ""
     final_key = promote_draft_storage_key(
+        db=db,
         current_key=draft_key,
         integrador_id=ctx.integrador_id,
         projeto_id=project_id,
@@ -337,6 +338,16 @@ def create_project(
     x_declaracao: Literal["dados-cliente-v1"] = Header(...),
 ) -> ProjectResponse:
     """Cria um novo projeto isolado ao integrador, criptografando dados LGPD do cliente e promovendo arquivos para o caminho definitivo."""
+    from app.services.quota_service import enforce_project_quota
+
+    try:
+        enforce_project_quota(db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano)
+    except HTTPException:
+        from app.services.quota_service import sample_denial
+        # Este é o primeiro passo da rota. Só a amostra de bloqueio é persistida.
+        sample_denial(db, ctx.integrador_id, ctx.usuario_id, "project_create")
+        db.commit()
+        raise
     payload.utility_company = validated_utility(payload.utility_company)
     kit = get_owned_kit(db, ctx.integrador_id, payload.kit.id, payload.kit.versao) if payload.kit else None
     sizing = calculate_quick_sizing(
@@ -447,7 +458,7 @@ def create_project(
 
     sync_project_engineering_result(project, db=db)
     for att in payload.attachments:
-        _attach(project, ctx, att)
+        _attach(db, project, ctx, att)
 
     db.add(project)
     db.flush()
@@ -517,7 +528,7 @@ def update_project(
             tipo_documento="invoice", stored_filename=payload.invoice.stored_filename)
         if payload.invoice.storage_key != expected:
             raise HTTPException(403, "Selecione uma fatura enviada por este integrador.")
-        _attach(project, ctx, payload.invoice)
+        _attach(db, project, ctx, payload.invoice)
     if payload.status is not None:
         project.status = payload.status.strip()
     if payload.notes is not None:

@@ -99,11 +99,31 @@ def generate_project_art_pdf(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> Response:
     """Gera o PDF A4 oficial de Espelho / Rascunho de ART ou TRT pronto para assinatura."""
+    import time
+    from app.core.resource_guards import guarded_operation
+    from app.services.quota_service import enforce_operation_quota, record_usage_event
+
     project = get_owned_project_or_403(db, project_id, ctx)
     require_utility(project)
+    attempt_id = enforce_operation_quota(
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="pdf"
+    )
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    draft = build_art_draft(project=project, profile=profile, config_override=payload)
-    pdf_bytes = generate_art_mirror_pdf(draft=draft, profile=profile)
+    started = time.monotonic()
+    with guarded_operation("pdf", tenant=ctx.integrador_id):
+        draft = build_art_draft(project=project, profile=profile, config_override=payload)
+        pdf_bytes = generate_art_mirror_pdf(draft=draft, profile=profile)
+
+    record_usage_event(
+        db,
+        attempt_id=attempt_id,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        operation="pdf",
+        bytes_processed=len(pdf_bytes),
+        duration_ms=int((time.monotonic() - started) * 1000),
+        commit=False,
+    )
 
     record_audit_log(
         db,

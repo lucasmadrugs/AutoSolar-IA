@@ -109,13 +109,16 @@ def compensation_pdf(project, dossier, font_config):
             f"{overflow_html}"
         )
     mode = "Autoconsumo remoto" if dossier.remote_self_consumption else "Autoconsumo local (não aplicável)"
+    from app.core.pdf_security import safe_weasyprint_url_fetcher
+
     return HTML(
         string=f"""<html lang="pt-BR"><style>body{{font:11pt sans-serif;color:#0F172A}}table{{width:100%;border-collapse:collapse}}td,th{{text-align:left;border-bottom:1px solid #ccc;padding:5pt;overflow-wrap:anywhere}}</style>
         {banner(dossier, "Anexo III")}<h1>Sistema de Compensação</h1>
         <p>{escape(project.client_name)} · UC geradora {escape(dossier.uc_number)}</p>
         <p>{escape(project.installation_address)} · {escape(project.utility_company)}</p><h2>{mode}</h2>
         {body_section}
-        <br><br><hr>Titular ou procurador<br><br><br><hr>{escape(dossier.status_assinatura)}</html>"""
+        <br><br><hr>Titular ou procurador<br><br><br><hr>{escape(dossier.status_assinatura)}</html>""",
+        url_fetcher=safe_weasyprint_url_fetcher,
     ).write_pdf(font_config=font_config)
 
 

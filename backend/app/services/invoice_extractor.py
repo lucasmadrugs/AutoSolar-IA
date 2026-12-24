@@ -81,10 +81,15 @@ def build_default_12_months(
     return months
 
 
+MAX_OCR_PDF_PAGES = 15
+MAX_OCR_IMAGE_PIXELS = 25_000_000
+MAX_OCR_TIMEOUT_SECONDS = 15
+
+
 def _extract_text_from_pdf(raw_bytes: bytes) -> str:
     try:
         reader = PdfReader(io.BytesIO(raw_bytes))
-        pages_text = [page.extract_text() or "" for page in reader.pages]
+        pages_text = [page.extract_text() or "" for page in reader.pages[:MAX_OCR_PDF_PAGES]]
         return "\n".join(pages_text).strip()
     except Exception:
         return ""
@@ -93,19 +98,32 @@ def _extract_text_from_pdf(raw_bytes: bytes) -> str:
 def _extract_text_from_image(raw_bytes: bytes) -> str:
     if pytesseract is None:
         return ""
+    previous_limit = Image.MAX_IMAGE_PIXELS
+    Image.MAX_IMAGE_PIXELS = MAX_OCR_IMAGE_PIXELS
     try:
         with Image.open(io.BytesIO(raw_bytes)) as img:
+            if img.width <= 0 or img.height <= 0 or (img.width * img.height) > MAX_OCR_IMAGE_PIXELS:
+                return ""
             gray = ImageOps.grayscale(img)
             gray = ImageOps.autocontrast(gray)
             if gray.width < 1400:
-                scale = 1400 / max(gray.width, 1)
+                scale = min(1400 / max(gray.width, 1), 3.0)
                 gray = gray.resize((int(gray.width * scale), int(gray.height * scale)))
+            elif gray.width > 2400:
+                scale = 2400 / gray.width
+                gray = gray.resize((2400, max(1, int(gray.height * scale))))
             try:
-                return pytesseract.image_to_string(gray, lang="por+eng").strip()
+                return pytesseract.image_to_string(
+                    gray, lang="por+eng", timeout=MAX_OCR_TIMEOUT_SECONDS
+                ).strip()
             except Exception:
-                return pytesseract.image_to_string(gray, lang="eng").strip()
+                return pytesseract.image_to_string(
+                    gray, lang="eng", timeout=MAX_OCR_TIMEOUT_SECONDS
+                ).strip()
     except Exception:
         return ""
+    finally:
+        Image.MAX_IMAGE_PIXELS = previous_limit
 
 
 def _detect_utility(text_lower: str) -> tuple[UtilityCompany | None, bool]:
@@ -322,11 +340,21 @@ async def _try_optional_ai_enrichment(raw_text: str) -> dict[str, Any] | None:
     return None
 
 
+import anyio
+from app.core.resource_guards import guarded_operation
+
+
+def _run_guarded_extraction(fn, raw_bytes: bytes, tenant: str | None) -> str:
+    with guarded_operation("ocr", tenant=tenant):
+        return fn(raw_bytes)
+
+
 async def extract_invoice_data(
     raw_bytes: bytes,
     filename: str,
     content_type: str,
     local_only: bool = True,
+    tenant: str | None = None,
 ) -> tuple[ExtractedInvoiceData, str, str, int, list[str], str]:
     """
     Executa extração inteligente de fatura (PDF nativo / OCR em PDF escaneado ou imagem / IA opcional)
@@ -337,15 +365,17 @@ async def extract_invoice_data(
     raw_text = ""
 
     if ext == "pdf" or "pdf" in content_type.lower():
-        raw_text = _extract_text_from_pdf(raw_bytes)
+        raw_text = await anyio.to_thread.run_sync(_run_guarded_extraction, _extract_text_from_pdf, raw_bytes, tenant)
         if raw_text:
             method = "pdf_text"
         else:
-            raw_text = extract_text_from_scanned_pdf(raw_bytes)
+            raw_text = await anyio.to_thread.run_sync(
+                _run_guarded_extraction, extract_text_from_scanned_pdf, raw_bytes, tenant
+            )
             if raw_text:
                 method = "ocr_tesseract"
     elif ext in {"jpg", "jpeg", "png"} or "image" in content_type.lower():
-        raw_text = _extract_text_from_image(raw_bytes)
+        raw_text = await anyio.to_thread.run_sync(_run_guarded_extraction, _extract_text_from_image, raw_bytes, tenant)
         if raw_text:
             method = "ocr_tesseract"
 

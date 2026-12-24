@@ -26,14 +26,19 @@ class Settings(BaseSettings):
     equipment_assets_dir: str = str(BACKEND_ROOT / "assets" / "equipamentos")
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
-    # Autenticação JWT HttpOnly + compatibilidade opcional com Supabase Auth
+    # Autenticação JWT HttpOnly com emissor/audiência validados e cookies seguros
     jwt_secret_key: str = Field(default="", repr=False, exclude=True)
+    jwt_issuer: str = "autosolar-ia"
+    jwt_audience: str = "autosolar-api"
     resend_api_key: str = Field(default="", repr=False, exclude=True)
     password_reset_from: str = ""
     public_web_url: str = ""
     jwt_access_token_minutes: int = 30
     jwt_refresh_token_days: int = 14
+    session_max_days: int = Field(default=30, ge=1)
     cookie_secure: bool = False
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    # Descontinuado na P1.2 (fallback JWT Supabase removido por segurança; mantido apenas para evitar vazamento se definido no ambiente)
     supabase_jwt_secret: str | None = Field(default=None, repr=False, exclude=True)
 
     # Criptografia LGPD (Fernet) — em produção informar LGPD_ENCRYPTION_KEY no ambiente
@@ -58,6 +63,46 @@ class Settings(BaseSettings):
     # Chaves opcionais para extração assistida por LLM/Vision
     openai_api_key: str | None = Field(default=None, repr=False, exclude=True)
     gemini_api_key: str | None = Field(default=None, repr=False, exclude=True)
+
+    # Proxies reversos confiáveis (Render Edge -> Next.js 127.0.0.1 -> FastAPI 127.0.0.1)
+    trusted_proxies: str = "127.0.0.1/32,::1/128"
+    trusted_proxy_hops: int = 0
+
+    # Proteção contra abuso em autenticação (rate limit persistente + backoff + anti-bot opcional)
+    auth_rate_limit_window_seconds: int = 900
+    auth_login_ip_limit: int = 30
+    auth_login_account_max_failures: int = 5
+    auth_login_challenge_threshold: int = 5
+    auth_register_ip_limit: int = 10
+    auth_refresh_ip_limit: int = 60
+    auth_recovery_ip_limit: int = 20
+    auth_recovery_email_limit: int = 3
+    auth_reset_ip_limit: int = 20
+    auth_register_uniform_response: bool = False
+    auth_captcha_provider: Literal["none", "turnstile", "hcaptcha"] = "none"
+    auth_captcha_secret: str = Field(default="", repr=False, exclude=True)
+
+    # Quotas por tenant/usuário, limites de concorrência e sincronização global (P1.1)
+    quota_free_max_projects: int = 50
+    quota_free_max_files: int = 300
+    quota_free_max_storage_bytes: int = 500 * 1024 * 1024  # 500 MB
+    quota_free_ocr_daily: int = 60
+    quota_free_pdf_daily: int = 200
+    quota_free_zip_daily: int = 50
+    quota_free_cad_daily: int = 300
+    quota_free_libreoffice_daily: int = 40
+    quota_free_external_daily: int = 100
+    quota_user_hourly_limit: int = 60
+    guard_max_concurrency_libreoffice: int = 1
+    guard_max_concurrency_ocr: int = 2
+    guard_max_concurrency_pdf: int = 2
+    guard_max_concurrency_zip: int = 2
+    guard_max_concurrency_cad: int = 4
+    guard_max_concurrency_external: int = 4
+    guard_acquire_timeout_seconds: float = 1.0
+    guard_libreoffice_timeout_seconds: int = 60
+    global_sync_cooldown_seconds: int = 300
+    global_sync_lock_ttl_seconds: int = 300
 
     model_config = SettingsConfigDict(
         env_file=str(BACKEND_ROOT / ".env"),
@@ -90,6 +135,36 @@ class Settings(BaseSettings):
         explicit_backend = "storage_backend" in self.model_fields_set or bool(os.environ.get("STORAGE_BACKEND"))
         if not explicit_backend and self.supabase_url and self.supabase_service_role_key:
             self.storage_backend = "supabase"
+        return self
+
+    @model_validator(mode="after")
+    def _validate_production_security(self) -> "Settings":
+        from urllib.parse import urlsplit
+
+        if self.app_env == "production":
+            if (self.auth_captcha_provider != "none") != bool(self.auth_captcha_secret.strip()):
+                raise ValueError("AUTH_CAPTCHA_PROVIDER e AUTH_CAPTCHA_SECRET devem ser configurados juntos.")
+            explicit_cookie_secure = (
+                "cookie_secure" in self.model_fields_set or bool(os.environ.get("COOKIE_SECURE"))
+            )
+            if not explicit_cookie_secure:
+                self.cookie_secure = True
+            if not self.cookie_secure:
+                raise ValueError("APP_ENV=production exige COOKIE_SECURE=true.")
+            if not self.cors_origins_list:
+                raise ValueError("CORS_ORIGINS deve incluir a origem HTTPS da aplicação.")
+            for origin in self.cors_origins_list:
+                if origin == "*" or "*" in origin:
+                    raise ValueError("CORS_ORIGINS em produção não permite wildcard '*'; informe origens exatas.")
+                parsed = urlsplit(origin)
+                if (parsed.scheme != "https" or not parsed.hostname or parsed.username is not None
+                        or parsed.password is not None or parsed.path or parsed.query or parsed.fragment
+                        or any(c.isspace() for c in origin) or origin != f"https://{parsed.netloc}"):
+                    raise ValueError("CORS_ORIGINS exige uma origem HTTPS exata.")
+                if parsed.port == 0:
+                    raise ValueError(f"Origem CORS inválida em produção: {origin}")
+        if self.cookie_samesite == "none" and not self.cookie_secure:
+            raise ValueError("COOKIE_SAMESITE=none exige COOKIE_SECURE=true.")
         return self
 
     @property

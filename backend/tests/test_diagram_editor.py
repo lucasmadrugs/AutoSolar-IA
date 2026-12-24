@@ -35,7 +35,7 @@ def api(tmp_path):
         with sessions() as session:
             yield session
 
-    scope = SimpleNamespace(integrador_id="biblioteca-modelo-ref", usuario_id=None, client_ip="test")
+    scope = SimpleNamespace(plano="free_dev", integrador_id="biblioteca-modelo-ref", usuario_id=None, client_ip="test")
     app.dependency_overrides[get_db] = database
     app.dependency_overrides[get_current_integrador] = lambda: scope
     try:

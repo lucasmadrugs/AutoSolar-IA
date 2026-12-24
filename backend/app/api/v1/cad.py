@@ -43,9 +43,27 @@ def preview_unifilar_cad(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> UnifilarPreviewResponse:
     """Gera o diagrama unifilar CAD (ezdxf) e retorna a pré-visualização vetorial SVG + metadados."""
+    import time
+    from app.core.resource_guards import guarded_operation
+    from app.services.quota_service import enforce_operation_quota, record_usage_event
+
     project = get_owned_project_or_403(db, project_id, ctx)
+    attempt_id = enforce_operation_quota(
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=getattr(ctx, "plano", "free_dev"), operation="cad"
+    )
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    _, preview = generate_unifilar_bundle(project=project, profile=profile, req=payload or UnifilarRequest())
+    started = time.monotonic()
+    with guarded_operation("cad", tenant=ctx.integrador_id):
+        _, preview = generate_unifilar_bundle(project=project, profile=profile, req=payload or UnifilarRequest())
+    record_usage_event(
+        db,
+        attempt_id=attempt_id,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        operation="cad",
+        bytes_processed=len(preview.svg_preview.encode("utf-8")),
+        duration_ms=int((time.monotonic() - started) * 1000),
+    )
     return preview
 
 
@@ -57,14 +75,33 @@ def download_unifilar_dxf(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> Response:
     """Gera e devolve o arquivo nativo .dxf editável (AutoCAD / ZWCAD / LibreCAD)."""
+    import time
+    from app.core.resource_guards import guarded_operation
+    from app.services.quota_service import enforce_operation_quota, record_usage_event
+
     project = get_owned_project_or_403(db, project_id, ctx)
+    attempt_id = enforce_operation_quota(
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=getattr(ctx, "plano", "free_dev"), operation="cad"
+    )
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    dxf_bytes, preview = generate_unifilar_bundle(project=project, profile=profile, req=payload or UnifilarRequest())
+    started = time.monotonic()
+    with guarded_operation("cad", tenant=ctx.integrador_id):
+        dxf_bytes, preview = generate_unifilar_bundle(project=project, profile=profile, req=payload or UnifilarRequest())
 
     require_export(preview)
     from app.services.guided_flow_service import record_artifact_generation
 
     record_artifact_generation(project, profile, "diagramas")
+    record_usage_event(
+        db,
+        attempt_id=attempt_id,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        operation="cad",
+        bytes_processed=len(dxf_bytes),
+        duration_ms=int((time.monotonic() - started) * 1000),
+        commit=False,
+    )
     db.commit()
     record_audit_log(
         db,
@@ -97,20 +134,43 @@ def download_unifilar_svg(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> Response:
     """Gera e devolve a renderização vetorial .svg de alta resolução do diagrama unifilar."""
+    import time
+    from app.core.resource_guards import guarded_operation
+    from app.services.quota_service import enforce_operation_quota, record_usage_event
+
     project = get_owned_project_or_403(db, project_id, ctx)
+    attempt_id = enforce_operation_quota(
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=getattr(ctx, "plano", "free_dev"), operation="cad"
+    )
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    _, preview = generate_unifilar_bundle(project=project, profile=profile, req=payload or UnifilarRequest())
+    started = time.monotonic()
+    with guarded_operation("cad", tenant=ctx.integrador_id):
+        _, preview = generate_unifilar_bundle(project=project, profile=profile, req=payload or UnifilarRequest())
     require_export(preview)
     from app.services.guided_flow_service import record_artifact_generation
 
     record_artifact_generation(project, profile, "diagramas")
+    svg_bytes = preview.svg_preview.encode("utf-8")
+    record_usage_event(
+        db,
+        attempt_id=attempt_id,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        operation="cad",
+        bytes_processed=len(svg_bytes),
+        duration_ms=int((time.monotonic() - started) * 1000),
+        commit=False,
+    )
     db.commit()
     svg_filename = preview.dxf_filename.replace(".dxf", ".svg")
     return Response(
-        content=preview.svg_preview.encode("utf-8"),
+        content=svg_bytes,
         media_type="image/svg+xml",
         headers={
             "Content-Disposition": f'attachment; filename="{svg_filename}"',
+            "Content-Security-Policy": "sandbox",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
             "X-Cad-Filename": svg_filename,
             "X-Cad-Evidence": preview.tipo_evidencia,
             "X-Cad-Utility-Slug": preview.concessionaria_slug,

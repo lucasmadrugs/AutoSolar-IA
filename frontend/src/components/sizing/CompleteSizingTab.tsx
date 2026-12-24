@@ -41,6 +41,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { SavedConfigurations } from "@/components/library/KitCatalog";
 import { BomNav, BomEditor, NewMaterial, Presets } from "./BomEditor";
 import { BomSummary } from "./BomSummary";
@@ -110,6 +111,10 @@ export function CompleteSizingTab({
   onProjectUpdated,
   onNavigateTab,
 }: CompleteSizingTabProps) {
+  const { user } = useAuth();
+  const canSyncGlobalCatalog = Boolean(
+    user?.platform_permissions?.includes("global_catalog:sync"),
+  );
   const initialSizing = project.sizing_details;
   const [section, setSection] = useState(1);
   const [config, setConfig] = useState<Configuration | undefined>(
@@ -886,23 +891,25 @@ export function CompleteSizingTab({
           />
           <div className="flex flex-wrap items-center justify-end gap-2.5">
             <div className="flex items-center gap-1.5 shrink-0">
-              <Button
-                id="btn-sync-suppliers"
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={syncingSuppliers || calculating}
-                onClick={handleSyncSuppliers}
-                className="h-8 text-xs whitespace-nowrap"
-                title={`${officialPdfCount} datasheets oficiais de ${suppliers.length || 10} distribuidores`}
-              >
-                {syncingSuppliers ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--amber-500)]" />
-                ) : (
-                  <RefreshCw className="h-3.5 w-3.5 text-[var(--amber-500)]" />
-                )}
-                Sincronizar
-              </Button>
+              {canSyncGlobalCatalog && (
+                <Button
+                  id="btn-sync-suppliers"
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={syncingSuppliers || calculating}
+                  onClick={handleSyncSuppliers}
+                  className="h-8 text-xs whitespace-nowrap"
+                  title={`${officialPdfCount} datasheets oficiais de ${suppliers.length || 10} distribuidores`}
+                >
+                  {syncingSuppliers ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--amber-500)]" />
+                  ) : (
+                    <RefreshCw className="h-3.5 w-3.5 text-[var(--amber-500)]" />
+                  )}
+                  Sincronizar
+                </Button>
+              )}
               <Button
                 id="btn-open-custom-equipment"
                 type="button"
