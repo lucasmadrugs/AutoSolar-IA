@@ -135,7 +135,7 @@ def preview(query):
 def read_site(project):
     cfg = project.homologation_config or {}
     site = cfg.get(KEY) or {}
-    uc = (cfg.get("uc_number") or "").strip()
+    uc = (getattr(project, "uc_number", None) or cfg.get("uc_number") or "").strip()
     valid = site.get("address") == project.installation_address and site.get("uc") == uc
     return dict(
         version=site.get("version", ""),
@@ -183,7 +183,9 @@ def save_site(project, update, user_id, previous=None):
             confirmed_at=datetime.now(timezone.utc).isoformat(),
         )
     site = dict(version=str(uuid4()), address=address, mailing=update.mailing, uc=update.uc, points=points)
-    project.homologation_config = {**(project.homologation_config or {}), KEY: site, "uc_number": update.uc}
+    from app.services.canonical_source import apply_canonical_update
+    project.homologation_config = {**(project.homologation_config or {}), KEY: site}
+    apply_canonical_update(project, {"uc_number": update.uc, "mailing_address": update.mailing})
 
 
 def location_svg(point):

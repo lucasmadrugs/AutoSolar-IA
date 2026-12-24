@@ -340,3 +340,14 @@ def test_manual_address_invalidates_previous_structured_copy():
     project.installation_address = "Rua Nova, 42 - Centro, Assis - SP"
     record_manual_changes(project, before, "user")
     assert read_canonical_source(project).installation_address_structured.street == "Rua Nova"
+
+
+def test_location_writer_and_reader_respect_canonical_uc():
+    from app.services.location import SiteUpdate, read_site, save_site
+    project = SimpleNamespace(
+        uc_number="111222333", canonical_data={}, installation_address="Rua do Teste, 10",
+        anonimizado_lgpd=False, homologation_config={"uc_number": "antiga"},
+    )
+    assert read_site(project)["uc"] == "111222333"
+    save_site(project, SiteUpdate(version="", uc="999888777", points={}), "user")
+    assert project.uc_number == read_site(project)["uc"] == "999888777"
