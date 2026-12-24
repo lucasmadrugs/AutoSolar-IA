@@ -1,7 +1,8 @@
 {
   "git": {
     "deploymentEnabled": {
-      "integracao/pr29-seguranca-main": false
+      "integracao/pr29-seguranca-main": false,
+      "feat/energisa-sul-sudeste-fonte-unica": false
     }
   }
 }
