@@ -88,7 +88,7 @@ def _recommended_min_breaker_a(connection_type: str, nominal_v: int, inverter_kw
 
 
 def _select_stc_from_catalog(wp: int) -> dict[str, float]:
-    spec = MODULE_CATALOG.get(wp) or MODULE_CATALOG[555]
+    spec = MODULE_CATALOG.get(wp) or dict.fromkeys(("voc", "vmpp", "isc", "imp", "beta_voc"), 0.0)
     return {
         "voc": float(spec["voc"]),
         "vmpp": float(spec["vmpp"]),
@@ -212,10 +212,21 @@ def build_frozen_inputs(
     cfg_dict: dict[str, Any],
     *,
     db: Session | None = None,
+    mod_doc: Any = None,
+    inv_doc: Any = None,
 ) -> dict[str, Any]:
     """Congela todas as entradas técnicas e comerciais para cálculo reproduzível e fingerprint SHA-256."""
     snap = read_canonical_source(project)
     sizing = dict(getattr(project, "sizing_details", None) or {})
+    def digest(data):
+        return hashlib.sha256(json.dumps(data, sort_keys=True, default=str).encode()).hexdigest()
+
+    def document(doc):
+        return {key: getattr(doc, key, None) for key in (
+            "id", "model_name", "specs_json", "inmetro_registry", "inmetro_url",
+            "datasheet_url", "updated_at", "datasheet_filename", "inmetro_filename",
+        )}
+
     raw_t_min = cfg_dict.get("min_ambient_temp_c")
     if raw_t_min is None:
         raw_t_min = sizing.get("min_ambient_temp_c")
@@ -227,13 +238,21 @@ def build_frozen_inputs(
         "connection_type": snap.connection_type,
         "subgroup": snap.subgroup,
         "grid_voltage": snap.grid_voltage,
-        "uc_number": snap.uc_number,
-        "module_power_wp": int(getattr(project, "module_power_wp", 555) or 555),
+        "uc_hash": digest(snap.uc_number),
+        "sizing_hash": digest(sizing),
+        "config_hash": digest({k: v for k, v in cfg_dict.items() if k != "guided_flow" and v is not None}),
+        "documents_hash": digest([document(mod_doc), document(inv_doc)]),
+        "grounding_hash": digest(snap.grounding.model_dump()),
+        "commercial_hash": digest([_resolve_contract_value(project, sizing, sizing.get("bom")),
+            getattr(project, "estimated_monthly_generation_kwh", None),
+            getattr(project, "estimated_monthly_savings_brl", None),
+            getattr(project, "estimated_annual_savings_brl", None)]),
+        "module_power_wp": int(getattr(project, "module_power_wp", 0) or 0),
         "module_count": int(getattr(project, "module_count", 0) or 0),
         "system_power_kwp": round(float(getattr(project, "system_power_kwp", 0.0) or 0.0), 4),
         "inverter_model": str(getattr(project, "inverter_model", "") or ""),
         "inverter_power_kw": round(float(getattr(project, "inverter_power_kw", 0.0) or 0.0), 4),
-        "inverter_quantity": int(sizing.get("inverter_quantity") or 1),
+        "inverter_quantity": int(sizing.get("inverter_quantity", 1) or 0),
         "inverter_type": str(sizing.get("inverter_type") or "string"),
         "inverter_phase": str(sizing.get("inverter_phase") or ""),
         "nominal_voltage_v": sizing.get("nominal_voltage_v"),
@@ -316,7 +335,7 @@ def compute_engineering_result(
     slug = utility_key_to_slug(canonical_rule.utility_key)
     module = BY_SLUG.get(slug)
 
-    frozen = build_frozen_inputs(project, cfg_dict, db=db)
+    frozen = build_frozen_inputs(project, cfg_dict, db=db, mod_doc=mod_doc, inv_doc=inv_doc)
     fingerprint = compute_input_fingerprint(frozen)
 
     conn_type = frozen["connection_type"] or "Bifásico"
@@ -341,7 +360,7 @@ def compute_engineering_result(
     vmpp_mod = float(sizing.get("module_vmpp_v") or mod_specs.get("vmpp") or cat_stc["vmpp"])
     isc_mod = float(sizing.get("module_isc_a") or mod_specs.get("isc") or cat_stc["isc"])
     imp_mod = float(sizing.get("module_imp_a") or mod_specs.get("imp") or cat_stc["imp"])
-    beta_voc = float(bom_vals.get("beta_voc") or sizing.get("module_beta_voc") or mod_specs.get("beta_voc") or cat_stc["beta_voc"])
+    beta_voc = float(sizing.get("module_beta_voc") or mod_specs.get("beta_voc") or cat_stc["beta_voc"])
     raw_beta_vmp = sizing.get("module_beta_vmp") if sizing.get("module_beta_vmp") is not None else mod_specs.get("beta_vmp")
     has_beta_vmp = raw_beta_vmp is not None
     beta_vmp = float(raw_beta_vmp) if has_beta_vmp else DEFAULT_BETA_VMP_PCT_PER_C
@@ -351,16 +370,12 @@ def compute_engineering_result(
         mppt_min = _to_float(inv_specs.get("mppt_min_v"))
     if mppt_max is None and inv_specs.get("mppt_max_v") is not None:
         mppt_max = _to_float(inv_specs.get("mppt_max_v"))
-    if bom_vals.get("mppt_min_v") is not None:
-        mppt_min = _to_float(bom_vals.get("mppt_min_v"))
-    if bom_vals.get("mppt_max_v") is not None:
-        mppt_max = _to_float(bom_vals.get("mppt_max_v"))
-
+    mppt_count = int(sizing.get("inverter_mppt_count") or inv_specs.get("mppt_count") or 0)
     inv_max_dc = int(sizing.get("inverter_max_dc_v") or inv_specs.get("max_dc_voltage_v") or (1000 if is_tri_inv else 600))
     inv_max_i = _to_float(sizing.get("inverter_max_input_current_a") or inv_specs.get("max_input_current_a"))
-    inv_max_isc = _to_float(sizing.get("inverter_max_isc_a") or bom_vals.get("max_isc") or inv_specs.get("max_isc_a") or inv_specs.get("max_isc"))
+    inv_max_isc = _to_float(sizing.get("inverter_max_isc_a") or inv_specs.get("max_isc_a") or inv_specs.get("max_isc"))
     inv_strings_per_mppt = int(sizing.get("inverter_strings_per_mppt") or inv_specs.get("strings_per_mppt")) if (sizing.get("inverter_strings_per_mppt") or inv_specs.get("strings_per_mppt")) else None
-    mod_max_fuse = _to_float(bom_vals.get("max_fuse") or sizing.get("module_max_fuse_a") or mod_specs.get("max_series_fuse_a") or mod_specs.get("max_fuse_a"))
+    mod_max_fuse = _to_float(sizing.get("module_max_fuse_a") or mod_specs.get("max_series_fuse_a") or mod_specs.get("max_fuse_a") or bom_vals.get("max_fuse"))
 
     dc_mm2 = float(getattr(project, "dc_cable_section_mm2", None) or sizing.get("dc_cable_section_mm2") or 6.0)
     ac_mm2 = float(getattr(project, "ac_cable_section_mm2", None) or sizing.get("ac_cable_section_mm2") or 6.0)
@@ -370,7 +385,7 @@ def compute_engineering_result(
 
     strings = _build_strings(
         project,
-        sizing,
+        dict(sizing, inverter_mppt_count=mppt_count or 2, inverter_max_dc_v=inv_max_dc),
         voc_mod=voc_mod,
         vmpp_mod=vmpp_mod,
         isc_mod=isc_mod,
@@ -403,10 +418,7 @@ def compute_engineering_result(
 
     # Corrente CA unificada com FP = 0,99 (mesma fórmula de solar_engine)
     inv_kw = float(getattr(project, "inverter_power_kw", 0.0) or 0.0)
-    ac_nom_i = float(
-        sizing.get("nominal_ac_current_a")
-        or inverter_phase_current(inv_kw, nominal_v, is_tri_inv)
-    )
+    ac_nom_i = inverter_phase_current(inv_kw, nominal_v, is_tri_inv)
     ac_design_i = round(ac_nom_i * 1.25, 1)
     ac_amp_base = _base_ampacity(ac_mm2)
     ac_corr_factor = TEMPERATURE_GROUPING_FACTOR
@@ -420,42 +432,7 @@ def compute_engineering_result(
         f"({ac_mm2:g} mm² × {nominal_v} V) × 100 = {ac_dv_pct:.2f}%"
     )
 
-    # Reconciliação exata com BOM quando presente (elimina divergência sizing/BOM vs memorial)
-    if bom and bom_vals:
-        if sizing.get("voc_max_corrected_v") is not None:
-            voc_max_corr = float(sizing["voc_max_corrected_v"])
-        if sizing.get("dc_voltage_limit_v") is not None:
-            dc_limit = int(sizing["dc_voltage_limit_v"])
-        if sizing.get("voc_within_limit") is not None:
-            voc_within_limit = bool(sizing["voc_within_limit"])
-        if bom_vals.get("dc_design") is not None:
-            dc_design_i = float(bom_vals["dc_design"])
-        if bom_vals.get("dc_corrected") is not None:
-            dc_amp_corr = float(bom_vals["dc_corrected"])
-        if bom_vals.get("dc_drop_v") is not None:
-            dc_dv_v = float(bom_vals["dc_drop_v"])
-        if sizing.get("dc_voltage_drop_percent") is not None:
-            dc_dv_pct = float(sizing["dc_voltage_drop_percent"])
-        dc_formula = (
-            f"ΔV_CC = R × L × Imp / Vmp · {bom_vals.get('dc_distance', eff_dc_dist):g} m ida e volta "
-            f"+ {bom_vals.get('slack', 0):g}% · {dc_dv_pct:g}%"
-        )
-        if bom_vals.get("ac_base") is not None:
-            ac_amp_base = float(bom_vals["ac_base"])
-        if bom_vals.get("ac_corrected") is not None:
-            ac_amp_corr = float(bom_vals["ac_corrected"])
-        if bom_vals.get("correction") is not None:
-            ac_corr_factor = float(bom_vals["correction"])
-        if sizing.get("voltage_drop_percent") is not None:
-            ac_dv_pct = float(sizing["voltage_drop_percent"])
-            ac_dv_v = round(ac_dv_pct * nominal_v / 100.0, 3)
-        if sizing.get("design_ac_current_a") is not None:
-            ac_design_i = float(sizing["design_ac_current_a"])
-        ac_formula = (
-            f"ΔV_CA · inversor–QGBT {bom_vals.get('drop_ac', ac_dv_pct)}% + "
-            f"QGBT–padrão {bom_vals.get('drop_feed', 0)}% · total {ac_dv_pct:g}%"
-        )
-
+    # O BOM fornece proteções e topologia, nunca resultados elétricos em cache.
     max_parallel = max((s.parallel_in_mppt for s in strings), default=1)
     gpv_required = max_parallel >= 3
     gpv_min_a = round(1.5 * isc_mod, 2) if gpv_required else None
@@ -502,10 +479,56 @@ def compute_engineering_result(
             )
         )
 
+    from app.services.engineering_validations import active_certificate
+
+    derived_kwp = round(frozen["module_count"] * wp / 1000, 4)
+    if module and getattr(module, "STRICT_STUDY_BLOCKING", False):
+        def require(key, valid, detail=None):
+            if not valid:
+                pronto_blockers.append(EngineeringFinding(
+                    code=f"PREMISSA_{key.upper()}", title=f"Confirmar {key}",
+                    detail=detail or f"Somente estudo. Informe {key} com base no levantamento ou ficha técnica.",
+                    norm_ref="Dados de projeto", source_rule=key, severity="pronto_blocker",
+                ))
+
+        def block(code, detail):
+            blockers.append(EngineeringFinding(code=code, title=detail, detail=detail,
+                norm_ref="Consistência do projeto", severity="hard_blocker"))
+
+        for key, spec in (("module_voc_v","voc"), ("module_vmpp_v","vmpp"),
+                          ("module_imp_a","imp"), ("module_isc_a","isc"), ("module_beta_voc","beta_voc")):
+            require(key, sizing.get(key) or mod_specs.get(spec))
+        require("module_beta_vmp", has_beta_vmp)
+        require("module_power_wp", wp > 0)
+        require("inverter_max_dc_v", inv_max_dc > 0 and (sizing.get("inverter_max_dc_v") or inv_specs.get("max_dc_voltage_v")))
+        require("inverter_mppt_count", mppt_count > 0)
+        require("inverter_max_input_current_a", (inv_max_i or 0) > 0)
+        require("inverter_mppt_range_v", mppt_min and mppt_max and 0 < mppt_min < mppt_max)
+        require("inverter_strings_per_mppt", (inv_strings_per_mppt or 0) > 0)
+        for key in ("dc_cable_section_mm2", "ac_cable_section_mm2", "breaker_rating_a"):
+            require(key, frozen[key] > 0)
+        for key in ("dc_cable_distance_m", "ac_cable_distance_m"):
+            require(key, (cfg_dict.get(key) or sizing.get(key) or 0) > 0)
+        require("min_ambient_temp_c", cfg_dict.get("min_ambient_temp_c") is not None or sizing.get("min_ambient_temp_c") is not None)
+        for key in ("uc", "ucpv"):
+            require(key, (_to_float(bom_vals.get(key)) or 0) > 0, f"Informe {key} do DPS. Uso exclusivo para estudo.")
+        if frozen["inverter_quantity"] != 1:
+            block("INVERSORES_FORA_RECORTE", "Este recorte suporta apenas um inversor.")
+        if abs(frozen["system_power_kwp"] - derived_kwp) > 0.005001:
+            block("POTENCIA_KWP_DIVERGENTE", "Potência salva diverge da quantidade × potência dos módulos.")
+        if sum(s.modules_in_series for s in strings) != frozen["module_count"] or any(
+            s.mppt_index < 1 or (mppt_count and s.mppt_index > mppt_count) or s.modules_in_series <= 0 for s in strings
+        ):
+            block("ARRANJO_DIVERGENTE", "Revise a distribuição dos módulos por MPPT.")
+        if inv_strings_per_mppt and max_parallel > inv_strings_per_mppt:
+            block("STRINGS_MPPT_EXCEDIDAS", "Quantidade de strings excede o limite por MPPT.")
+        if gpv_required:
+            require("gpv", False, "Lucas/RT deve confirmar a coordenação gPV. BOM legado 1,4 × Isc e motor 1,5 × Isc.")
+
     mod_has_ds = bool(mod_doc and getattr(mod_doc, "datasheet_url", None))
-    mod_has_inm = bool(mod_doc and getattr(mod_doc, "integrador_id", None) and getattr(mod_doc, "inmetro_url", None))
+    mod_has_inm = active_certificate(mod_doc, sizing.get("module_model"))
     inv_has_ds = bool(inv_doc and getattr(inv_doc, "datasheet_url", None))
-    inv_has_inm = bool(inv_doc and getattr(inv_doc, "integrador_id", None) and getattr(inv_doc, "inmetro_url", None))
+    inv_has_inm = active_certificate(inv_doc, frozen["inverter_model"])
 
     result = EngineeringResult(
         schema_version=ENGINEERING_SCHEMA_VERSION,
@@ -547,7 +570,7 @@ def compute_engineering_result(
             inverter_quantity=frozen["inverter_quantity"],
             inverter_type=frozen["inverter_type"],
             inverter_phase=frozen["inverter_phase"],
-            inverter_mppt_count=int(sizing.get("inverter_mppt_count") or 1),
+            inverter_mppt_count=mppt_count or 2,
             inverter_strings_per_mppt=inv_strings_per_mppt,
             inverter_max_dc_v=inv_max_dc,
             inverter_mppt_min_v=mppt_min,
@@ -621,7 +644,7 @@ def compute_engineering_result(
             contract_value_brl=contract_val,
             contract_value_source=contract_src,  # type: ignore[arg-type]
         ),
-        system_power_kwp=frozen["system_power_kwp"],
+        system_power_kwp=derived_kwp,
         inverter_power_kw=inv_kw,
         grounding_specification=grounding_spec,
         grounding_measured_ohm=grounding_ohm,

@@ -93,9 +93,17 @@ def _phase_voltage_v(eng: EngineeringResult) -> float:
 def _models_compatible(project_model: str, doc_model: str) -> bool:
     np = _norm_model(project_model)
     nd = _norm_model(doc_model)
-    if not np or not nd:
-        return True
-    return np == nd or np in nd or nd in np
+    return bool(np and np == nd)
+
+
+def active_certificate(doc: Any, model: str) -> bool:
+    specs = getattr(doc, "specs_json", None) or {}
+    return bool(
+        getattr(doc, "inmetro_url", None)
+        and str(getattr(doc, "inmetro_registry", "") or "").strip()
+        and str(specs.get("inmetro_status") or "").strip().casefold() == "ativo"
+        and _models_compatible(model, getattr(doc, "model_name", ""))
+    )
 
 
 def evaluate_electrical_validations(
@@ -218,7 +226,7 @@ def evaluate_electrical_validations(
         has_low_fuse = False
         has_coord_fuse = False
         for s in eng.strings:
-            if s.parallel_in_mppt < 3 and max_par < 3:
+            if mppt_parallel[s.mppt_index] < 3:
                 continue
             rating = _parse_fuse_rating_a(s.fuse_spec)
             if rating is None:
@@ -243,13 +251,13 @@ def evaluate_electrical_validations(
                 )
             )
         if has_low_fuse:
-            hard.append(
+            pronto.append(
                 EngineeringFinding(
                     code="FUSIVEL_GPV_INSUFICIENTE",
                     title="Fusível gPV abaixo de 1,5 × Isc",
-                    detail=f"Corrente nominal do fusível gPV inferior ao mínimo de {min_gpv:.2f} A (1,5 × Isc).",
+                    detail=f"Lucas/RT deve decidir entre 1,4 × Isc (BOM legado) e 1,5 × Isc ({min_gpv:.2f} A).",
                     norm_ref=NORMATIVE_SOURCES["gpv_fuse_factor"]["norm_ref"],
-                    severity="hard_blocker",
+                    severity="pronto_blocker",
                     source_rule="gpv_fuse_min",
                     uncertainty=NORMATIVE_SOURCES["gpv_fuse_factor"]["uncertainty"],
                 )
@@ -533,7 +541,7 @@ def evaluate_electrical_validations(
         ("módulo", eq.module_model, eq.module_doc_model, mod_doc, "module_doc_id"),
         ("inversor", eq.inverter_model, eq.inverter_doc_model, inv_doc, "inverter_doc_id"),
     ):
-        if proj_model and doc_model and not _models_compatible(proj_model, doc_model):
+        if (doc is not None or doc_model) and not _models_compatible(proj_model, doc_model):
             is_auto_global_fallback = bool(
                 doc is not None
                 and getattr(doc, "integrador_id", None) is None

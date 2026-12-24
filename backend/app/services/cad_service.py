@@ -78,29 +78,10 @@ def _compute_strings(project: Project) -> list[UnifilarStringDetail]:
 
     from app.services.engineering_engine import compute_engineering_result
 
-    persisted = getattr(project, "engineering_result", None)
-    if isinstance(persisted, dict) and isinstance(persisted.get("strings"), list) and persisted["strings"]:
-        fi = persisted.get("frozen_inputs") or {}
-        if (
-            int(fi.get("module_count", -1)) == total_modules
-            and str(fi.get("inverter_model", "")) == str(project.inverter_model or "")
-            and float(fi.get("dc_cable_section_mm2", -1.0)) == float(dc_mm2)
-        ):
-            return [
-                UnifilarStringDetail(
-                    string_index=int(s["string_index"]),
-                    mppt_index=int(s["mppt_index"]),
-                    modules_in_series=int(s["modules_in_series"]),
-                    estimated_vmpp_v=float(s["vmpp_stc_v"]),
-                    estimated_voc_v=float(s["voc_stc_v"]),
-                    estimated_imp_a=float(s["imp_a"]),
-                    dc_cable_spec=str(s["dc_cable_spec"]),
-                    fuse_spec=str(s["fuse_spec"]),
-                )
-                for s in persisted["strings"]
-            ]
-
-    eng = compute_engineering_result(project)
+    # Recalcular evita reutilizar strings sem validar as fichas vinculadas.
+    from sqlalchemy.orm import object_session
+    db = object_session(project) if isinstance(project, Project) else None
+    eng = compute_engineering_result(project, db=db)
     return [
         UnifilarStringDetail(
             string_index=s.string_index,

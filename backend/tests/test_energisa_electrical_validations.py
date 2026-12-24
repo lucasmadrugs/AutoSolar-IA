@@ -281,7 +281,7 @@ def test_parallel_strings_gpv_fuse_coordination():
     assert "FUSIVEL_GPV_COORDENACAO" not in _codes(h_ok)
 
     fused_low = [s.model_copy(update={"fuse_spec": "Fusível gPV 14A/1000V · Ambos os polos"}) for s in three_par]
-    h_low, _, _ = evaluate_electrical_validations(
+    h_low, p_low, _ = evaluate_electrical_validations(
         p,
         _base_eng(
             strings=fused_low,
@@ -290,7 +290,8 @@ def test_parallel_strings_gpv_fuse_coordination():
         ),
         cfg,
     )
-    assert "FUSIVEL_GPV_INSUFICIENTE" in _codes(h_low)
+    assert "FUSIVEL_GPV_INSUFICIENTE" not in _codes(h_low)
+    assert "FUSIVEL_GPV_INSUFICIENTE" in _codes(p_low)
 
     fused_high = [s.model_copy(update={"fuse_spec": "Fusível gPV 30A/1000V · Ambos os polos"}) for s in three_par]
     h_high, _, _ = evaluate_electrical_validations(

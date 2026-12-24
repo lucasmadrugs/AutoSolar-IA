@@ -237,11 +237,17 @@ def test_contract_value_priority_and_bom_reconciliation(env):
         eng_bom = compute_engineering_result(project, db=db)
         assert eng_bom.commercial.contract_value_brl == 23456.78
         assert eng_bom.commercial.contract_value_source == "bom"
-        assert eng_bom.dc_circuit.voc_max_corrected_v == 412.5
-        assert eng_bom.dc_circuit.dc_voltage_drop_percent == 1.15
-        assert eng_bom.ac_circuit.ac_voltage_drop_percent == 0.95
-        assert eng_bom.ac_circuit.ac_ampacity_base_a == 50.0
-        assert eng_bom.ac_circuit.ac_ampacity_corrected_a == 40.0
+        # O cache contradiz as 2 strings de 4 módulos. Conferência independente pelas entradas.
+        dc, ac = eng_bom.dc_circuit, eng_bom.ac_circuit
+        mod = eng_bom.equipment
+        assert dc.voc_max_corrected_v == round(4 * mod.module_voc_v * (1 - .2 * mod.module_beta_voc), 1)
+        assert dc.dc_voltage_drop_percent == round(
+            100 * .01724 * (1 + .00393 * 70) * 24 * mod.module_imp_a / (dc.dc_cable_section_mm2 * 4 * mod.module_vmpp_v), 2)
+        current = project.inverter_power_kw * 1000 / (.99 * ac.nominal_voltage_v)
+        drop = round(2 * .01724 * 15 * current / ac.ac_cable_section_mm2, 2)
+        assert ac.ac_voltage_drop_percent == round(100 * drop / ac.nominal_voltage_v, 2)
+        assert ac.ac_ampacity_base_a == {2.5: 21, 4: 28, 6: 36, 10: 50, 16: 68}[ac.ac_cable_section_mm2]
+        assert ac.ac_ampacity_corrected_a == round(ac.ac_ampacity_base_a * .82, 1)
         assert eng_bom.ac_circuit.short_circuit_icu_ka == 10.0
         assert eng_bom.ac_circuit.presumed_fault_ka == 6.0
         assert eng_bom.dc_circuit.dc_spd_ucpv_v == 1000.0
