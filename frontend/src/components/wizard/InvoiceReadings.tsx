@@ -8,11 +8,12 @@ const labels: Record<string, string> = {
   consumption_history: "Histórico (kWh)", tariff_brl_kwh: "Tarifa (R$/kWh)",
 };
 const messages: Record<string, string> = {
-  pdf_no_text: "Página sem texto digital. Foi necessário usar OCR.",
-  pdf_weak_text: "Texto digital insuficiente. Foi necessário usar OCR.",
+  ocr_disabled: "Preencha manualmente os dados da imagem. Nenhuma leitura de imagem foi cobrada.",
+  pdf_no_text: "Página sem texto digital. Confira os campos manualmente.",
+  pdf_weak_text: "Texto digital insuficiente. Confira os campos manualmente.",
   ocr_timeout: "Tempo de leitura esgotado. Confira as páginas pendentes.",
   ocr_unavailable: "Um motor de leitura está indisponível.",
-  ocr_empty: "O OCR não conseguiu ler texto. Tente outra foto com luz uniforme.",
+  ocr_empty: "Não encontramos texto legível. Tente outra foto com luz uniforme.",
   invalid_file: "Arquivo inválido. Use PDF, JPG ou PNG.",
   memory_limit: "O arquivo excedeu o limite de memória.",
   ocr_pages: "O OCR processa até três páginas por arquivo. Confira as demais.",
@@ -27,7 +28,10 @@ const states = {
   estimado: ["Estimativa", "text-[var(--ink)] italic"],
 };
 
-export function InvoiceReadings({ data }: { data: ExtractedInvoiceData }) {
+export function InvoiceReadings({ data, accepted, canAccept, onAccept }: {
+  data: ExtractedInvoiceData; accepted?: string[];
+  canAccept?: (key:string) => boolean; onAccept?: (key:string) => void;
+}) {
   if (!data.fields) return null;
   return (
     <section aria-label="Conferência da fatura" className="space-y-2 text-xs">
@@ -48,9 +52,18 @@ export function InvoiceReadings({ data }: { data: ExtractedInvoiceData }) {
                 {value != null && value !== "" && " · " + String(value)}
                 <span className="block text-[var(--ink-muted)]">
                   {field.engine !== "—" && field.engine}
-                  {field.confidence != null && " · " + Math.round(field.confidence * 100) + "%"}
+
                   {field.reason && " " + field.reason}
                 </span>
+                {field.alternative != null && <span className="block">Outra leitura · {
+                  typeof field.alternative === "object" ? Object.entries(field.alternative).map(([month,v]) => month+" · "+v).join(" / ") : String(field.alternative)
+                }</span>}
+                {(field.state === "revisar" || field.state === "estimado") && canAccept?.(key) &&
+                  <button type="button" className="mt-1 underline font-semibold" disabled={accepted?.includes(key)}
+                    onClick={() => onAccept?.(key)}>
+                    {accepted?.includes(key) ? "Aceito" : field.state === "estimado" ? "Confirmar uso da estimativa" :
+                      ["consumer_class","subgroup"].includes(key) ? "Usar classe e subgrupo" : "Usar este valor"}
+                  </button>}
               </dd>
             </div>
           );

@@ -121,14 +121,14 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
           </div>
           <Button variant="outline" type="button" onClick={() => setShowUpload(!showUpload)}>
             <Upload />
-            Ler fatura
+            Conferir fatura
           </Button>
         </div>
         {showUpload && (
           <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4">
             <label className="flex items-start gap-2 text-xs">
               <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
-              Tenho autorização para tratar estes dados e realizar a leitura automática local da fatura.
+              Tenho autorização para tratar os dados da fatura. Preencherei manualmente os dados de fotos e PDFs escaneados.
             </label>
             <Input
               aria-label="Ler nova fatura"

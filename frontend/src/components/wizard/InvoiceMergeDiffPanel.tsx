@@ -29,7 +29,7 @@ function formatFieldValue(value: unknown): string {
 }
 
 const ACTION_LABEL: Record<FieldDiffItem["acao_sugerida"], { text: string; variant: "emerald" | "amber" | "outline" | "destructive" }> = {
-  preencher_candidato: { text: "Lido da fatura · conferir", variant: "emerald" },
+  preencher_candidato: { text: "Candidato · conferir", variant: "emerald" },
   sugerir_baixa_confianca: { text: "Sugestão · baixa confiança", variant: "amber" },
   manter_atual_confirmado: { text: "Mantido (confirmado)", variant: "outline" },
   exigir_escolha: { text: "Divergência · escolha", variant: "destructive" },
@@ -58,6 +58,10 @@ export function InvoiceMergeDiffPanel({
         initial[diff.campo] = "manter_atual";
       }
     }
+    const pair = preview.diffs.filter(d => ["consumer_class","subgroup"].includes(d.campo));
+    if (pair.some(d => d.acao_sugerida !== "preencher_candidato")) {
+      for (const d of pair) initial[d.campo] = "manter_atual";
+    }
     return initial;
   });
   const [confirmWrongBill, setConfirmWrongBill] = useState(false);
@@ -66,7 +70,9 @@ export function InvoiceMergeDiffPanel({
   const visibleDiffs = preview.diffs.filter((d) => d.acao_sugerida !== "ignorar_estimativa");
 
   function setChoice(campo: string, escolha: InvoiceMergeDecision["escolha"]) {
-    setChoices((prev) => ({ ...prev, [campo]: escolha }));
+    const keys = ["consumer_class","subgroup"].includes(campo)
+      ? visibleDiffs.map(d => d.campo).filter(k => ["consumer_class","subgroup"].includes(k)) : [campo];
+    setChoices(prev => ({...prev,...Object.fromEntries(keys.map(k => [k,escolha]))}));
   }
 
   function handleSubmit() {
@@ -103,7 +109,7 @@ export function InvoiceMergeDiffPanel({
               <ul className="list-disc space-y-1 pl-4 text-xs">
                 {preview.wrong_bill_alerts.map((alert) => (
                   <li key={alert.codigo}>
-                    <span className="font-mono font-semibold">{alert.codigo}</span> — {alert.mensagem}{" "}
+                    {alert.mensagem}{" "}
                     <span className="font-mono">({alert.valor_atual} → {alert.valor_lido})</span>
                   </li>
                 ))}
@@ -147,9 +153,6 @@ export function InvoiceMergeDiffPanel({
                       <AlertTriangle className="h-4 w-4 text-[var(--warning)]" aria-hidden />
                     ) : null}
                     <span className="text-xs font-semibold text-[var(--ink)]">{diff.rotulo}</span>
-                    <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-                      {Math.round(diff.confianca_lida * 100)}% conf.
-                    </span>
                   </div>
                   <Badge variant={badge.variant}>{badge.text}</Badge>
                 </div>
@@ -163,7 +166,7 @@ export function InvoiceMergeDiffPanel({
                   </div>
                   <div className="rounded border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5">
                     <span className="block text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-                      Lido da fatura
+                      {diff.campo === "tariff_brl_kwh" && preview.extracted.tariff_type !== "lida" ? "Tarifa calculada" : "Valor proposto"}
                     </span>
                     <span className="font-mono text-[var(--ink)]">{formatFieldValue(diff.valor_lido)}</span>
                   </div>
@@ -184,7 +187,7 @@ export function InvoiceMergeDiffPanel({
                       )
                     }
                   >
-                    {diff.acao_sugerida === "preencher_candidato" ? "Usar e confirmar" : "Usar valor lido"}
+                    {diff.acao_sugerida === "preencher_candidato" ? "Usar e confirmar" : "Usar valor proposto"}
                   </Button>
                   <Button
                     type="button"

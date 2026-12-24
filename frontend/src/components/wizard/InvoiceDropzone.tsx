@@ -14,7 +14,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
+import { acceptCandidate } from "@/lib/invoiceForm";
 import { Button } from "@/components/ui/button";
 import { StatusAlert } from "@/components/ui/status-alert";
 import { formatFileSize } from "@/lib/formatters";
@@ -22,6 +22,8 @@ import type { InvoiceExtractionResponse, UploadedFileRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 interface InvoiceDropzoneProps {
+  accepted: string[];
+  onAccept: (key:string) => void;
   extracting: boolean;
   extractionResult: InvoiceExtractionResponse | null;
   extractionError: string | null;
@@ -45,7 +47,7 @@ const METHOD_LABELS: Record<InvoiceExtractionResponse["extraction_method"], stri
 };
 
 export function InvoiceDropzone({
-  extracting,
+  accepted, onAccept, extracting,
   extractionResult,
   extractionError,
   invoiceAttachment,
@@ -65,8 +67,7 @@ export function InvoiceDropzone({
   return (
     <div className="space-y-4">
       <p className="text-sm leading-6 text-[var(--ink-muted)]">
-        A leitura da fatura e a busca por CEP são feitas no servidor do AutoSolar. Você também pode
-        preencher os dados manualmente. As camadas online do mapa consultam a região exibida.{" "}
+        Preencha manualmente os dados de fotos e PDFs escaneados. Um PDF com texto pode sugerir campos. As camadas online do mapa consultam a região exibida.{" "}
         <a
           className="app-focus rounded-[var(--radius-stamp)] font-semibold text-[var(--ink)] underline decoration-[var(--amber-600)] underline-offset-4 hover:text-[var(--amber-700)]"
           href="/politica-de-dados"
@@ -130,9 +131,9 @@ export function InvoiceDropzone({
               <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
             </div>
             <div>
-              <p className="text-sm font-bold text-[var(--ink)]">Lendo fatura de energia…</p>
+              <p className="text-sm font-bold text-[var(--ink)]">Anexando fatura…</p>
               <p className="mt-1 text-xs text-[var(--ink-muted)]">
-                Identificando titular, concessionária, ligação, tarifa e histórico de 12 meses
+                Aguarde antes de trocar o arquivo.
               </p>
             </div>
           </div>
@@ -162,7 +163,7 @@ export function InvoiceDropzone({
               <p className="text-xs text-[var(--ink-muted)]">
                 {invoiceAttachment
                   ? `${formatFileSize(invoiceAttachment.file_size)} · Clique ou arraste outro arquivo para substituir`
-                  : "Aceita PDF, JPG ou PNG (até 15 MB) · Preenchimento automático"}
+                  : "Aceita PDF, JPG ou PNG (até 15 MB) · Confira os dados antes de salvar"}
               </p>
             </div>
 
@@ -262,15 +263,10 @@ export function InvoiceDropzone({
                 {METHOD_LABELS[extractionResult.extraction_method]}
               </span>
             </div>
-            <Badge
-              variant={extractionResult.extraction_status === "success" ? "emerald" : "amber"}
-              className="font-mono tabular-nums"
-            >
-              Confiança {extractionResult.confidence_score}%
-            </Badge>
           </div>
-
-          <InvoiceReadings data={extractionResult.extracted} />
+          <InvoiceReadings data={extractionResult.extracted} accepted={accepted}
+            canAccept={key => Object.keys(acceptCandidate(extractionResult,key)).length > 0}
+            onAccept={onAccept} />
           {extractionResult.warnings.length > 0 && (
             <ul className="list-disc space-y-1 pl-6 text-xs text-[var(--ink-muted)]">
               {extractionResult.warnings.map((warning, idx) => (

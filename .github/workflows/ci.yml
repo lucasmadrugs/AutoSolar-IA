@@ -88,8 +88,8 @@ jobs:
       - name: Instalar dependências frontend
         run: npm --prefix frontend ci --no-audit --no-fund
 
-      - name: Testar formulários Energisa
-        run: node --test frontend/tests/energisa.test.mjs
+      - name: Testar formulários de fatura e Energisa
+        run: node --test frontend/tests/*.test.mjs
 
       - name: Lint (ESLint)
         run: npm --prefix frontend run lint

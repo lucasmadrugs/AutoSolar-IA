@@ -248,6 +248,7 @@ export interface ExtractedInvoiceData {
   fields?: Record<string, {
     state: "lido" | "revisar" | "nao_localizado" | "estimado";
     engine: string;
+    alternative?: unknown;
     confidence?: number | null;
     reason: string;
   }>;
@@ -284,7 +285,7 @@ export interface InvoiceExtractionResponse {
   attachment: UploadedFileRef;
   extracted: ExtractedInvoiceData;
   field_provenance?: Record<string, FieldProvenance>;
-  quick_sizing: QuickSizingResponse;
+  quick_sizing: QuickSizingResponse | null;
 }
 
 export interface FieldDiffItem {
@@ -450,6 +451,7 @@ export interface ProjectCreateInput {
   mailing_address?: string;
   installation_address_structured?: StructuredAddress | null;
   mailing_address_structured?: StructuredAddress | null;
+  invoice_acceptances?: string[];
   field_provenance?: Record<string, FieldProvenance>;
   installation_address: string;
   utility_company: UtilityCompany;
