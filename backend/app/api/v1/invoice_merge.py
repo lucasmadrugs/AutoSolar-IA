@@ -21,7 +21,7 @@ from app.schemas.provenance import (
     InvoiceMergePreviewResponse,
 )
 from app.services.audit_service import record_audit_log
-from app.services.invoice_extractor import extract_invoice_data
+from app.services.invoice_extractor import extract_saved_invoice
 from app.services.invoice_merge import (
     apply_invoice_merge,
     build_extraction_provenance,
@@ -57,10 +57,7 @@ async def preview_invoice_merge_endpoint(
         detalhes={"declaracao": x_declaracao},
     )
 
-    import time
-    from app.services.quota_service import enforce_operation_quota, record_usage_event
 
-    started = time.monotonic()
     saved = await save_uploaded_file(
         file,
         db=db,
@@ -68,29 +65,7 @@ async def preview_invoice_merge_endpoint(
         integrador_id=ctx.integrador_id,
         projeto_id=project.id,
     )
-    raw_bytes = saved["raw_bytes"]
-    assert isinstance(raw_bytes, bytes)
-
-    db.commit()
-    attempt_id = enforce_operation_quota(
-        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="ocr"
-    )
-    extracted, _status, method, _confidence, _warnings, _preview = await extract_invoice_data(
-        tenant=ctx.integrador_id,
-        raw_bytes=raw_bytes,
-        filename=str(saved["original_filename"]),
-        content_type=str(saved["content_type"]),
-        local_only=True,
-    )
-    record_usage_event(
-        db,
-        attempt_id=attempt_id,
-        integrador_id=ctx.integrador_id,
-        usuario_id=ctx.usuario_id,
-        operation="ocr",
-        bytes_processed=int(saved["file_size"] or 0),
-        duration_ms=int((time.monotonic() - started) * 1000),
-    )
+    extracted, _status, method, _confidence, _warnings, _preview = await extract_saved_invoice(db, ctx, saved)
 
     attachment_ref = UploadedFileRef(
         category="invoice",
@@ -187,8 +162,6 @@ async def extract_beneficiary_from_invoice_endpoint(
     x_declaracao: Literal["dados-cliente-v1+leitura-automatica-v1"] = Header(...),
 ) -> dict[str, object]:
     """Extrai dados candidatos de UC beneficiária a partir da fatura (percentual fica para o usuário)."""
-    import time
-    from app.services.quota_service import enforce_operation_quota, record_usage_event
 
     project = get_owned_project_or_403(db, project_id, ctx)
     record_audit_log(
@@ -201,7 +174,6 @@ async def extract_beneficiary_from_invoice_endpoint(
         ip=ctx.client_ip,
         detalhes={"declaracao": x_declaracao},
     )
-    started = time.monotonic()
     saved = await save_uploaded_file(
         file,
         db=db,
@@ -209,28 +181,7 @@ async def extract_beneficiary_from_invoice_endpoint(
         integrador_id=ctx.integrador_id,
         projeto_id=project.id,
     )
-    raw_bytes = saved["raw_bytes"]
-    assert isinstance(raw_bytes, bytes)
-    db.commit()
-    attempt_id = enforce_operation_quota(
-        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="ocr"
-    )
-    extracted, _status, method, _confidence, warnings, _preview = await extract_invoice_data(
-        tenant=ctx.integrador_id,
-        raw_bytes=raw_bytes,
-        filename=str(saved["original_filename"]),
-        content_type=str(saved["content_type"]),
-        local_only=True,
-    )
-    record_usage_event(
-        db,
-        attempt_id=attempt_id,
-        integrador_id=ctx.integrador_id,
-        usuario_id=ctx.usuario_id,
-        operation="ocr",
-        bytes_processed=int(saved["file_size"] or 0),
-        duration_ms=int((time.monotonic() - started) * 1000),
-    )
+    extracted, _status, method, _confidence, warnings, _preview = await extract_saved_invoice(db, ctx, saved, keep=False)
     return {
         "uc_number": extracted.uc_number,
         "holder_name": extracted.client_name,

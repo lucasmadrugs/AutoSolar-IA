@@ -251,3 +251,21 @@ def test_parsers_uc_class_voltage_reference_and_structured_address():
     hist_empty, hist_found = detect_consumption_history_with_origins("SEM CONSUMO")
     assert hist_found is False
     assert hist_empty == []
+
+
+def test_no_inferred_subgroup_and_prioritize_valid_uc():
+    assert detect_class_and_subgroup("Classe: Comercial") == ("Comercial", "")
+    assert detect_uc_number("Código cliente: 987654321\nUC: 00000\nInstalação: 102938475")[0] == "102938475"
+    assert not detect_uc_number("Código cliente: 987654321")[0]
+
+
+def test_oversized_scan_not_rendered(monkeypatch):
+    from types import SimpleNamespace
+    from contextlib import nullcontext
+    from app.services import invoice_parser
+    calls = []
+    page = SimpleNamespace(rect=SimpleNamespace(width=50000, height=50000),
+                           get_pixmap=lambda **kw: calls.append(kw))
+    monkeypatch.setattr(invoice_parser, "pymupdf", SimpleNamespace(open=lambda **kw: nullcontext([page])))
+    assert invoice_parser.extract_text_from_scanned_pdf(b"pdf") == ""
+    assert not calls

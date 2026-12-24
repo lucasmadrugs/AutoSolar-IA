@@ -68,8 +68,9 @@ def validate_uc_format(uc_number: str, utility_company: str = "") -> tuple[bool,
 def detect_uc_number(text: str, utility_company: str = "") -> tuple[str, bool, str | None]:
     """Extrai e normaliza o número da Unidade Consumidora (somente dígitos)."""
     patterns = [
-        r"(?:UNIDADE\s+CONSUMIDORA\s*(?:\(\s*UC\s*\))?|N[º°o\.]?\s*(?:DA\s*)?UC|C[ÓO]DIGO\s*(?:DA\s*)?(?:UC|INSTALA[ÇC][ÃA]O|CLIENTE)|N[º°o\.]?\s*DA\s*INSTALA[ÇC][ÃA]O|\bUC\b)\s*[:\-]?\s*([0-9][0-9.\-/]{3,18}[0-9])",
+        r"(?:UNIDADE\s+CONSUMIDORA\s*(?:\(\s*UC\s*\))?|N[º°o\.]?\s*(?:DA\s*)?UC|C[ÓO]DIGO\s*(?:DA\s*)?(?:UC|INSTALA[ÇC][ÃA]O)|N[º°o\.]?\s*DA\s*INSTALA[ÇC][ÃA]O|\bINSTALA[ÇC][ÃA]O|\bUC\b)\s*[:\-]?\s*([0-9][0-9.\-/]{3,18}[0-9])",
     ]
+    invalid = None
     for pattern in patterns:
         for match in re.finditer(pattern, text, re.IGNORECASE):
             raw = match.group(1).strip()
@@ -79,8 +80,10 @@ def detect_uc_number(text: str, utility_company: str = "") -> tuple[str, bool, s
             digits = re.sub(r"\D", "", raw)
             if digits:
                 valid, err = validate_uc_format(digits, utility_company)
-                return digits, valid, err
-    return "", False, None
+                if valid and digits.strip("0"):
+                    return digits, True, None
+                invalid = (digits, False, err or "UC inválida")
+    return invalid or ("", False, None)
 
 
 def detect_class_and_subgroup(text: str) -> tuple[str, str]:
@@ -102,22 +105,30 @@ def detect_class_and_subgroup(text: str) -> tuple[str, str]:
         sub_match = re.search(r"\bSUBGRUPO(?:\s+TARIFARIO)?\s*[:\-]?\s*(AS)\b", upper)
     subgroup = sub_match.group(1) if sub_match else ""
 
+    if not subgroup:
+        for label, name in (("INDUSTRIAL", "Industrial"), ("COMERCIAL", "Comercial"),
+                            ("RURAL", "Rural"), ("RESIDENCIAL", "Residencial"),
+                            ("SERVICO PUBLICO", "Serviço Público"), ("PODER PUBLICO", "Poder Público")):
+            if label in class_line:
+                return name, ""
+        return "", ""
+
     if "INDUSTRIAL" in class_line:
         if subgroup.startswith("A"):
             return f"{subgroup} — Industrial MT", subgroup
-        return "B3 — Industrial BT", subgroup or "B3"
+        return "B3 — Industrial BT", subgroup
     if "SERVICO PUBLICO" in class_line:
-        return "Serviço Público", subgroup or "B4"
+        return "Serviço Público", subgroup
     if "PODER PUBLICO" in class_line:
-        return "B4 — Poder Público", subgroup or "B4"
+        return "B4 — Poder Público", subgroup
     if "RURAL" in class_line or "AGROPECUAR" in class_line:
-        return "B2 — Rural", subgroup or "B2"
+        return "B2 — Rural", subgroup
     if "COMERCIAL" in class_line or "SERVICOS" in class_line:
         if subgroup.startswith("A"):
             return f"{subgroup} — Comercial MT", subgroup
-        return "B3 — Comercial / Serviços", subgroup or "B3"
+        return "B3 — Comercial / Serviços", subgroup
     if "RESIDENCIAL" in class_line:
-        return "B1 — Residencial", subgroup or "B1"
+        return "B1 — Residencial", subgroup
 
     # Se encontrou apenas o subgrupo explícito sem palavra-chave de classe
     if subgroup == "B1":
@@ -339,13 +350,20 @@ def extract_text_from_scanned_pdf(raw_bytes: bytes, max_pages: int = 3) -> str:
     if pymupdf is None or pytesseract is None:
         return ""
     max_pixels = 25_000_000
-    timeout_s = 15
-    previous_limit = Image.MAX_IMAGE_PIXELS
-    Image.MAX_IMAGE_PIXELS = max_pixels
+    import math
+    import time
+    from itertools import islice
+    deadline = time.monotonic() + 15
     texts: list[str] = []
     try:
         with pymupdf.open(stream=raw_bytes, filetype="pdf") as doc:
-            for page in list(doc)[:max_pages]:
+            for page in islice(doc, max_pages):
+                width = math.ceil(page.rect.width * 200 / 72)
+                height = math.ceil(page.rect.height * 200 / 72)
+                if time.monotonic() >= deadline:
+                    break
+                if min(width, height) <= 0 or width * height > max_pixels:
+                    continue
                 pix = page.get_pixmap(dpi=200)
                 if pix.width <= 0 or pix.height <= 0 or (pix.width * pix.height) > max_pixels:
                     continue
@@ -356,14 +374,18 @@ def extract_text_from_scanned_pdf(raw_bytes: bytes, max_pages: int = 3) -> str:
                     if gray.width > 2400:
                         scale = 2400 / gray.width
                         gray = gray.resize((2400, max(1, int(gray.height * scale))))
-                    try:
-                        chunk = pytesseract.image_to_string(gray, lang="por+eng", timeout=timeout_s).strip()
-                    except Exception:
-                        chunk = pytesseract.image_to_string(gray, lang="eng", timeout=timeout_s).strip()
+                    chunk = ""
+                    for language in ("por+eng", "eng"):
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0:
+                            break
+                        try:
+                            chunk = pytesseract.image_to_string(gray, lang=language, timeout=remaining).strip()
+                            break
+                        except Exception:
+                            continue
                     if chunk:
                         texts.append(chunk)
     except Exception:
         return ""
-    finally:
-        Image.MAX_IMAGE_PIXELS = previous_limit
     return "\n".join(texts).strip()

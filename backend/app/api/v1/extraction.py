@@ -12,7 +12,7 @@ from app.services.audit_service import record_audit_log
 from app.core.auth import CurrentIntegradorContext, get_current_integrador
 from app.schemas.extraction import InvoiceExtractionResponse, UploadedFileRef
 from app.schemas.sizing import QuickSizingRequest
-from app.services.invoice_extractor import extract_invoice_data, generate_sample_invoice_pdf
+from app.services.invoice_extractor import extract_saved_invoice, generate_sample_invoice_pdf
 from app.services.financial_engine import quick_site_preview
 from app.services.storage_service import save_uploaded_file
 
@@ -32,15 +32,12 @@ async def extract_invoice_endpoint(
     (tenants/{integrador_id}/projetos/rascunho/invoice/...), realiza extração local por OCR/PDF
     e retorna os dados estruturados + dimensionamento rápido imediato.
     """
-    import time
-    from app.services.quota_service import enforce_operation_quota, record_usage_event
 
     record_audit_log(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id,
         acao="CLIENT_DATA_DECLARATION", entidade="rascunho",
         detalhes={"declaracao": x_declaracao},
     )
-    started = time.monotonic()
     saved = await save_uploaded_file(
         file,
         db=db,
@@ -48,30 +45,7 @@ async def extract_invoice_endpoint(
         integrador_id=ctx.integrador_id,
         projeto_id="rascunho",
     )
-    raw_bytes = saved["raw_bytes"]
-    assert isinstance(raw_bytes, bytes)
-
-    # O rascunho já consta no inventário. Libere a trava de storage antes do OCR.
-    db.commit()
-    attempt_id = enforce_operation_quota(
-        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="ocr"
-    )
-    extracted, status, method, confidence, warnings, preview = await extract_invoice_data(
-        tenant=ctx.integrador_id,
-        raw_bytes=raw_bytes,
-        local_only=True,  # O piloto não delega a ativação de serviços pagos ao cliente.
-        filename=str(saved["original_filename"]),
-        content_type=str(saved["content_type"]),
-    )
-    record_usage_event(
-        db,
-        attempt_id=attempt_id,
-        integrador_id=ctx.integrador_id,
-        usuario_id=ctx.usuario_id,
-        operation="ocr",
-        bytes_processed=int(saved["file_size"] or 0),
-        duration_ms=int((time.monotonic() - started) * 1000),
-    )
+    extracted, status, method, confidence, warnings, preview = await extract_saved_invoice(db, ctx, saved)
 
     sizing = quick_site_preview(
         QuickSizingRequest(

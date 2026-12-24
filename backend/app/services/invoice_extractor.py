@@ -98,8 +98,6 @@ def _extract_text_from_pdf(raw_bytes: bytes) -> str:
 def _extract_text_from_image(raw_bytes: bytes) -> str:
     if pytesseract is None:
         return ""
-    previous_limit = Image.MAX_IMAGE_PIXELS
-    Image.MAX_IMAGE_PIXELS = MAX_OCR_IMAGE_PIXELS
     try:
         with Image.open(io.BytesIO(raw_bytes)) as img:
             if img.width <= 0 or img.height <= 0 or (img.width * img.height) > MAX_OCR_IMAGE_PIXELS:
@@ -122,8 +120,6 @@ def _extract_text_from_image(raw_bytes: bytes) -> str:
                 ).strip()
     except Exception:
         return ""
-    finally:
-        Image.MAX_IMAGE_PIXELS = previous_limit
 
 
 def _detect_utility(text_lower: str) -> tuple[UtilityCompany | None, bool]:
@@ -355,6 +351,7 @@ async def extract_invoice_data(
     content_type: str,
     local_only: bool = True,
     tenant: str | None = None,
+    before_ocr=None,
 ) -> tuple[ExtractedInvoiceData, str, str, int, list[str], str]:
     """
     Executa extração inteligente de fatura (PDF nativo / OCR em PDF escaneado ou imagem / IA opcional)
@@ -369,12 +366,16 @@ async def extract_invoice_data(
         if raw_text:
             method = "pdf_text"
         else:
+            if before_ocr:
+                before_ocr()
             raw_text = await anyio.to_thread.run_sync(
                 _run_guarded_extraction, extract_text_from_scanned_pdf, raw_bytes, tenant
             )
             if raw_text:
                 method = "ocr_tesseract"
     elif ext in {"jpg", "jpeg", "png"} or "image" in content_type.lower():
+        if before_ocr:
+            before_ocr()
         raw_text = await anyio.to_thread.run_sync(_run_guarded_extraction, _extract_text_from_image, raw_bytes, tenant)
         if raw_text:
             method = "ocr_tesseract"
@@ -697,3 +698,39 @@ def generate_sample_invoice_pdf(profile: str = "cpfl_residencial") -> tuple[byte
     pdf.showPage()
     pdf.save()
     return buffer.getvalue(), filename
+
+
+async def extract_saved_invoice(db, ctx, saved, *, keep=True):
+    """Reserva somente no ramo de OCR. Não deixa uploads sem vínculo em caso de erro."""
+    import time
+    from app.services.quota_service import enforce_operation_quota, record_usage_event
+    from app.services.storage_service import delete_private_file
+
+    db.commit()  # libera a reserva física antes da tentativa em transação própria
+    attempt = None
+    started = time.monotonic()
+    completed = False
+    status = "failed"
+
+    def reserve():
+        nonlocal attempt
+        attempt = enforce_operation_quota(
+            db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="ocr"
+        )
+
+    try:
+        result = await extract_invoice_data(
+            raw_bytes=saved["raw_bytes"], filename=saved["original_filename"],
+            content_type=saved["content_type"], local_only=True, tenant=ctx.integrador_id, before_ocr=reserve,
+        )
+        completed = True
+        if result[2] == "ocr_tesseract":
+            status = "ok"
+        return result
+    finally:
+        if not completed or not keep:
+            delete_private_file(saved["storage_key"], missing_ok=True)
+        if attempt:
+            record_usage_event(db, attempt_id=attempt, integrador_id=ctx.integrador_id,
+                               usuario_id=ctx.usuario_id, operation="ocr", event_status=status,
+                               bytes_processed=saved["file_size"], duration_ms=int((time.monotonic()-started)*1000))
