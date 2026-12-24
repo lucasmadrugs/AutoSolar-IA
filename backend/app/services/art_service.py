@@ -190,7 +190,7 @@ def _build_default_observations(
     dps_spec = str(sizing.get("dps_specification") or "DPS Classe II CA/CC")
 
     connection = f"baixa tensão ({voltage_level} — padrão {project.connection_type})"
-    if sizing.get("bom", {}).get("values", {}).get("entrance") == "Cabine MT · Grupo A":
+    if ((sizing.get("bom") or {}).get("values") or {}).get("entrance") == "Cabine MT · Grupo A":
         connection = "média tensão (cabine MT, Grupo A)"
     return (
         f"{preset.full_title}, conectado em {connection} "

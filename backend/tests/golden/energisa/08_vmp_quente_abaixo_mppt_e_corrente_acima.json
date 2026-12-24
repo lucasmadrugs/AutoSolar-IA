@@ -1,0 +1,121 @@
+{
+  "coordinates_status": {
+    "confirmed": true,
+    "coordinates_source": "confirmada",
+    "datum": "SIRGAS 2000"
+  },
+  "engineering_result": {
+    "ac_circuit": {
+      "ac_ampacity_base_a": 36.0,
+      "ac_ampacity_corrected_a": 29.5,
+      "ac_breaker_rating_a": 25,
+      "ac_breaker_spec": "Disjuntor DIN 25A Curva C",
+      "ac_cable_distance_m": 15.0,
+      "ac_cable_section_mm2": 6.0,
+      "ac_correction_factor": 0.82,
+      "ac_formula_text": "ΔV_CA = (2 × 0,01724 × 15 m × 18.2 A) / (6 mm² × 220 V) × 100 = 0.71%",
+      "ac_spd_imax_ka": null,
+      "ac_spd_in_ka": null,
+      "ac_spd_spec": "",
+      "ac_spd_uc_v": null,
+      "ac_voltage_drop_percent": 0.71,
+      "ac_voltage_drop_v": 1.57,
+      "available_power_kw": 11.0,
+      "design_ac_current_a": 22.8,
+      "entrance_breaker_a": 50,
+      "entrance_breaker_is_declared": true,
+      "entrance_voltage_v": 220,
+      "nominal_ac_current_a": 18.2,
+      "nominal_voltage_v": 220,
+      "power_factor": 0.99,
+      "power_within_limit": true,
+      "presumed_fault_ka": null,
+      "recommended_min_breaker_a": 20,
+      "short_circuit_icu_ka": null
+    },
+    "commercial": {
+      "contract_value_brl": 7770.0,
+      "contract_value_source": "estimado_sizing",
+      "estimated_annual_generation_kwh": 3219.0,
+      "estimated_annual_savings_brl": 5040.0,
+      "estimated_monthly_generation_kwh": 266.4,
+      "estimated_monthly_savings_brl": 420.0
+    },
+    "dc_circuit": {
+      "dc_ampacity_corrected_a": 45.1,
+      "dc_breaker_a": null,
+      "dc_cable_distance_m": 12.0,
+      "dc_cable_section_mm2": 6.0,
+      "dc_design_current_a": 17.48,
+      "dc_formula_text": "ΔV_CC = (2 × 0,01724 × (1 + 0,00393 × 70) × 12 m × 13.19 A) / (6 mm² × 84.2 V) × 100 = 1.38% · menor série",
+      "dc_spd_imax_ka": null,
+      "dc_spd_in_ka": null,
+      "dc_spd_spec": "",
+      "dc_spd_ucpv_v": null,
+      "dc_voltage_drop_percent": 1.38,
+      "dc_voltage_drop_v": 1.16,
+      "dc_voltage_limit_v": 600,
+      "gpv_fuse_min_a": null,
+      "gpv_fuse_required": false,
+      "max_series_modules": 2,
+      "min_series_modules": 2,
+      "vmpp_max_cold_v": 90.09,
+      "vmpp_min_hot_v": 70.94,
+      "voc_max_corrected_v": 105.2,
+      "voc_within_limit": true
+    },
+    "hard_blocker_codes": [
+      "MPPT_IMP_EXCEDIDO",
+      "VMP_QUENTE_ABAIXO_MPPT"
+    ],
+    "inverter_power_kw": 4.0,
+    "pronto_blocker_codes": [
+      "CURTO_CIRCUITO_NAO_INFORMADO",
+      "DPS_PARAMETROS_AUSENTES"
+    ],
+    "rules_version": "eng-bt-v1.0",
+    "system_power_kwp": 2.22
+  },
+  "finding_codes": [
+    "ENERGISA_TEMPLATES_OFICIAIS"
+  ],
+  "frozen_inputs": {
+    "ac_cable_distance_m": 15.0,
+    "ac_cable_section_mm2": 6.0,
+    "breaker_rating_a": 25,
+    "connection_type": "Bifásico",
+    "dc_cable_distance_m": 12.0,
+    "dc_cable_section_mm2": 6.0,
+    "entrance_breaker_a": 50,
+    "entrance_environment": "urbano_sem_pda",
+    "grid_voltage": "127/220",
+    "grounding_earth_mm2": 16.0,
+    "grounding_resistance_ohm": 12.5,
+    "grounding_rods": 2,
+    "inverter_doc_id": null,
+    "inverter_model": "SG4K-D",
+    "inverter_phase": "Monofásico/Bifásico 220V",
+    "inverter_power_kw": 4.0,
+    "inverter_quantity": 1,
+    "inverter_type": "string",
+    "min_ambient_temp_c": 5.0,
+    "module_count": 4,
+    "module_doc_id": null,
+    "module_power_wp": 555,
+    "nominal_voltage_v": 220,
+    "rules_version": "eng-bt-v1.0",
+    "subgroup": "B1",
+    "system_power_kwp": 2.22,
+    "tariff_brl_kwh": 0.94,
+    "uc_number": "124539",
+    "utility_company": "Energisa Sul-Sudeste"
+  },
+  "manifest_semantic": {
+    "checked_fields_count": 16,
+    "crosscheck_passed": true,
+    "engineering_rules_version": "eng-bt-v1.0",
+    "manifest_version": "dossier_manifest_v1",
+    "templates_xlsm_sha256": "2b9a0a47944387ae617afdd89816d76ddfdc021163330ffd98f6591edd1d0f88"
+  },
+  "scope_errors_count": 0
+}

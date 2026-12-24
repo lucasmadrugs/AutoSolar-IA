@@ -1,0 +1,148 @@
+{
+  "anexo_iii_pdf": {
+    "beneficiaries_found": 2,
+    "has_uc_geradora": true,
+    "pages": 2
+  },
+  "coordinates_status": {
+    "confirmed": true,
+    "coordinates_source": "confirmada",
+    "datum": "SIRGAS 2000"
+  },
+  "engineering_result": {
+    "ac_circuit": {
+      "ac_ampacity_base_a": 41.0,
+      "ac_ampacity_corrected_a": 32.8,
+      "ac_breaker_rating_a": 32,
+      "ac_breaker_spec": "Disjuntor DIN 32A Curva C",
+      "ac_cable_distance_m": 15.0,
+      "ac_cable_section_mm2": 6.0,
+      "ac_correction_factor": 0.8,
+      "ac_formula_text": "ΔV_CA · inversor–QGBT 0.6% + QGBT–padrão 0.3% · total 0.71%",
+      "ac_spd_imax_ka": 40.0,
+      "ac_spd_in_ka": 20.0,
+      "ac_spd_spec": "",
+      "ac_spd_uc_v": 275.0,
+      "ac_voltage_drop_percent": 0.71,
+      "ac_voltage_drop_v": 1.57,
+      "available_power_kw": 19.05,
+      "design_ac_current_a": 26.2,
+      "entrance_breaker_a": 50,
+      "entrance_breaker_is_declared": true,
+      "entrance_voltage_v": 220,
+      "nominal_ac_current_a": 21.0,
+      "nominal_voltage_v": 220,
+      "power_factor": 0.99,
+      "power_within_limit": true,
+      "presumed_fault_ka": 6.0,
+      "recommended_min_breaker_a": 25,
+      "short_circuit_icu_ka": 10.0
+    },
+    "commercial": {
+      "contract_value_brl": 31080.0,
+      "contract_value_source": "bom",
+      "estimated_annual_generation_kwh": 12876.0,
+      "estimated_annual_savings_brl": 5040.0,
+      "estimated_monthly_generation_kwh": 1065.6,
+      "estimated_monthly_savings_brl": 420.0
+    },
+    "dc_circuit": {
+      "dc_ampacity_corrected_a": 45.1,
+      "dc_breaker_a": 25.0,
+      "dc_cable_distance_m": 12.0,
+      "dc_cable_section_mm2": 6.0,
+      "dc_design_current_a": 17.48,
+      "dc_formula_text": "ΔV_CC = R × L × Imp / Vmp · 12 m ida e volta + 10% · 0.34%",
+      "dc_spd_imax_ka": 40.0,
+      "dc_spd_in_ka": 20.0,
+      "dc_spd_spec": "",
+      "dc_spd_ucpv_v": 1000.0,
+      "dc_voltage_drop_percent": 0.34,
+      "dc_voltage_drop_v": 1.5,
+      "dc_voltage_limit_v": 1000,
+      "gpv_fuse_min_a": null,
+      "gpv_fuse_required": false,
+      "max_series_modules": 8,
+      "min_series_modules": 8,
+      "vmpp_max_cold_v": 360.38,
+      "vmpp_min_hot_v": 283.75,
+      "voc_max_corrected_v": 420.8,
+      "voc_within_limit": true
+    },
+    "hard_blocker_codes": [],
+    "inverter_power_kw": 8.0,
+    "pronto_blocker_codes": [],
+    "rules_version": "eng-bt-v1.0",
+    "system_power_kwp": 8.88
+  },
+  "finding_codes": [],
+  "frozen_inputs": {
+    "ac_cable_distance_m": 15.0,
+    "ac_cable_section_mm2": 6.0,
+    "breaker_rating_a": 32,
+    "connection_type": "Trifásico",
+    "dc_cable_distance_m": 12.0,
+    "dc_cable_section_mm2": 6.0,
+    "entrance_breaker_a": 50,
+    "entrance_environment": "urbano_sem_pda",
+    "grid_voltage": "127/220",
+    "grounding_earth_mm2": 16.0,
+    "grounding_resistance_ohm": 12.5,
+    "grounding_rods": 2,
+    "inverter_doc_id": null,
+    "inverter_model": "SG8K3-D",
+    "inverter_phase": "Trifásico 220V",
+    "inverter_power_kw": 8.0,
+    "inverter_quantity": 1,
+    "inverter_type": "string",
+    "min_ambient_temp_c": 5.0,
+    "module_count": 16,
+    "module_doc_id": null,
+    "module_power_wp": 555,
+    "nominal_voltage_v": 220,
+    "rules_version": "eng-bt-v1.0",
+    "subgroup": "B1",
+    "system_power_kwp": 8.88,
+    "tariff_brl_kwh": 0.94,
+    "uc_number": "124539",
+    "utility_company": "Energisa Sul-Sudeste"
+  },
+  "manifest_semantic": {
+    "checked_fields_count": 16,
+    "crosscheck_passed": true,
+    "engineering_rules_version": "eng-bt-v1.0",
+    "manifest_version": "dossier_manifest_v1",
+    "templates_xlsm_sha256": "2b9a0a47944387ae617afdd89816d76ddfdc021163330ffd98f6591edd1d0f88"
+  },
+  "scope_errors_count": 0,
+  "xlsm_cells": {
+    "sheet10": {
+      "B15": "50",
+      "B17": " Autoconsumo remoto",
+      "D16": "104",
+      "E17": "2",
+      "G46": "106 - SG8K3-D"
+    },
+    "sheet6": {
+      "B15": "27",
+      "B17": "30",
+      "C7": "124539",
+      "C8": "Solar Teste Golden",
+      "D16": "TRIFÁSICO",
+      "J15": "127/220"
+    },
+    "sheet7": {
+      "B17": "1",
+      "J15": "37379"
+    },
+    "sheet8": {
+      "B15": "76",
+      "B17": "37290",
+      "K29": " NÃO"
+    },
+    "vba_sha256_match": {
+      "ok": "True"
+    }
+  },
+  "xlsm_mapping_errors": []
+}
