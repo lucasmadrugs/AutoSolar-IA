@@ -36,6 +36,7 @@ from app.services.solar_engine import (
     dc_drop_pct,
     dc_voltage_limit,
     inverter_phase_current,
+    plan_dc_strings,
 )
 from app.services.utility_modules import BY_SLUG
 
@@ -147,9 +148,14 @@ def _build_strings(
     is_three_phase = "Trifásico" in str(sizing.get("inverter_phase") or getattr(project, "connection_type", ""))
     inv_type = str(sizing.get("inverter_type") or "string")
     max_dc_v = int(sizing.get("inverter_max_dc_v") or (1000 if is_three_phase else 600))
-    dc_spec = str(sizing.get("dc_cable_specification") or f"Cabo Solar PV 1,8kV {dc_mm2:g}mm² (NBR 16612)")
     bom_vals = (sizing.get("bom") or {}).get("values", {})
     bom_strings = (sizing.get("bom") or {}).get("strings") or []
+    if bom_vals:
+        dc_spec = str(sizing.get("dc_cable_specification") or f"2x(1x{dc_mm2:g}mm²) Solar 1,8kV CC")
+    elif inv_type == "micro":
+        dc_spec = f"MC4 Solar {dc_mm2:g}mm² (MLPE)"
+    else:
+        dc_spec = f"2x(1x{dc_mm2:g}mm²) Solar 1,8kV CC"
 
     voc_cold_mod = corrected_module_voc(voc_mod, beta_voc, min_temp_c)
     vmpp_hot_mod = _corrected_vmp_hot(vmpp_mod, beta_vmp)
@@ -164,13 +170,7 @@ def _build_strings(
         for idx in range(channels):
             raw_pairs.append((base + (1 if idx < rem else 0), (idx % mppt_count) + 1))
     else:
-        max_series = max(1, int(max_dc_v // max(voc_cold_mod, 1.0)))
-        strings_needed = max(1, math.ceil(total_modules / max_series))
-        if strings_needed < mppt_count and total_modules >= mppt_count * 2:
-            strings_needed = mppt_count
-        base, rem = divmod(total_modules, strings_needed)
-        for idx in range(strings_needed):
-            raw_pairs.append((base + (1 if idx < rem else 0), (idx % mppt_count) + 1))
+        raw_pairs = plan_dc_strings(total_modules, mppt_count, max_dc_v, voc_cold_mod)
 
     counts_per_mppt = Counter(mppt for _, mppt in raw_pairs)
     items: list[EngineeringStringItem] = []
@@ -216,6 +216,11 @@ def build_frozen_inputs(
     """Congela todas as entradas técnicas e comerciais para cálculo reproduzível e fingerprint SHA-256."""
     snap = read_canonical_source(project)
     sizing = dict(getattr(project, "sizing_details", None) or {})
+    raw_t_min = cfg_dict.get("min_ambient_temp_c")
+    if raw_t_min is None:
+        raw_t_min = sizing.get("min_ambient_temp_c")
+    if raw_t_min is None:
+        raw_t_min = 5.0
     return {
         "rules_version": ENGINEERING_RULES_VERSION,
         "utility_company": snap.utility_company,
@@ -233,11 +238,11 @@ def build_frozen_inputs(
         "inverter_phase": str(sizing.get("inverter_phase") or ""),
         "nominal_voltage_v": sizing.get("nominal_voltage_v"),
         "breaker_rating_a": int(getattr(project, "breaker_rating_a", 0) or 0),
-        "ac_cable_section_mm2": float(getattr(project, "ac_cable_section_mm2", 0.0) or 0.0),
-        "dc_cable_section_mm2": float(getattr(project, "dc_cable_section_mm2", 0.0) or 0.0),
+        "ac_cable_section_mm2": float(getattr(project, "ac_cable_section_mm2", None) or sizing.get("ac_cable_section_mm2") or 0.0),
+        "dc_cable_section_mm2": float(getattr(project, "dc_cable_section_mm2", None) or sizing.get("dc_cable_section_mm2") or 0.0),
         "ac_cable_distance_m": float(cfg_dict.get("ac_cable_distance_m") or sizing.get("ac_cable_distance_m") or 15.0),
         "dc_cable_distance_m": float(cfg_dict.get("dc_cable_distance_m") or sizing.get("dc_cable_distance_m") or 12.0),
-        "min_ambient_temp_c": float(cfg_dict.get("min_ambient_temp_c") or sizing.get("min_ambient_temp_c") or 5.0),
+        "min_ambient_temp_c": float(raw_t_min),
         "entrance_breaker_a": cfg_dict.get("entrance_breaker_a"),
         "entrance_environment": cfg_dict.get("entrance_environment"),
         "module_doc_id": cfg_dict.get("module_doc_id") or sizing.get("selected_module_doc_id"),
@@ -357,8 +362,8 @@ def compute_engineering_result(
     inv_strings_per_mppt = int(sizing.get("inverter_strings_per_mppt") or inv_specs.get("strings_per_mppt")) if (sizing.get("inverter_strings_per_mppt") or inv_specs.get("strings_per_mppt")) else None
     mod_max_fuse = _to_float(bom_vals.get("max_fuse") or sizing.get("module_max_fuse_a") or mod_specs.get("max_series_fuse_a") or mod_specs.get("max_fuse_a"))
 
-    dc_mm2 = float(getattr(project, "dc_cable_section_mm2", 6.0) or 6.0)
-    ac_mm2 = float(getattr(project, "ac_cable_section_mm2", 6.0) or 6.0)
+    dc_mm2 = float(getattr(project, "dc_cable_section_mm2", None) or sizing.get("dc_cable_section_mm2") or 6.0)
+    ac_mm2 = float(getattr(project, "ac_cable_section_mm2", None) or sizing.get("ac_cable_section_mm2") or 6.0)
     dc_dist = float(frozen["dc_cable_distance_m"])
     ac_dist = float(frozen["ac_cable_distance_m"])
     t_min = float(frozen["min_ambient_temp_c"])
