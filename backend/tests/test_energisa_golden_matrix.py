@@ -670,3 +670,34 @@ def test_energisa_golden_matrix(scenario: str):
     assert target.is_file(), f"Golden file ausente: {target}. Gere com AUTOSOLAR_UPDATE_GOLDENS=1."
     expected = json.loads(target.read_text(encoding="utf-8"))
     assert actual == expected
+
+
+
+def test_matrix_independent_electrical_reference():
+    """Conferência aritmética das entradas fixas da matriz, sem chamar helpers do motor."""
+    from math import sqrt
+
+    for name, case in _build_scenarios().items():
+        if name.startswith("12_"):
+            continue
+        for point in ([case] if "engineering_result" in case else case.values()):
+            inputs = point["frozen_inputs"]
+            result = point["engineering_result"]
+            ac, dc = result["ac_circuit"], result["dc_circuit"]
+            assert result["system_power_kwp"] == inputs["module_count"] * 555 / 1000
+            assert ac["ac_cable_section_mm2"] == dc["dc_cable_section_mm2"] == 6
+            tri = inputs["connection_type"] == "Trifásico"
+            amps = 1000 * inputs["inverter_power_kw"] / (220 * 0.99 * (sqrt(3) if tri else 1))
+            assert ac["nominal_ac_current_a"] == round(amps, 2)
+            assert ac["design_ac_current_a"] == round(amps * 1.25, 1)
+            assert ac["ac_ampacity_base_a"] == 36
+            assert ac["ac_correction_factor"] == 0.82
+            assert ac["ac_ampacity_corrected_a"] == round(36 * 0.82, 1)
+            drop_v = round(0.01724 / 6 * inputs["ac_cable_distance_m"] * amps * (sqrt(3) if tri else 2), 2)
+            assert ac["ac_voltage_drop_v"] == drop_v
+            assert ac["ac_voltage_drop_percent"] == round(100 * drop_v / 220, 2)
+            vmp = dc["min_series_modules"] * 42.1
+            resistance = 0.01724 * (1 + 0.00393 * 70) * 2 * inputs["dc_cable_distance_m"] / 6
+            drop_pct = round(100 * resistance * 13.19 / vmp, 2)
+            assert dc["dc_voltage_drop_percent"] == drop_pct
+            assert dc["dc_voltage_drop_v"] == round(vmp * drop_pct / 100, 2)
