@@ -6,7 +6,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 ENGINEERING_SCHEMA_VERSION = "engineering_result_v1"
-ENGINEERING_RULES_VERSION = "eng-bt-v1.0"
+ENGINEERING_RULES_VERSION = "eng-bt-v1.1"
 
 SeverityKind = Literal["hard_blocker", "pronto_blocker", "warning", "info"]
 

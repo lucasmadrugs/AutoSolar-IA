@@ -240,6 +240,8 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
         power_label = item["power_label"]
         inmetro_registry = item.get("inmetro_registry") or ""
         specs = dict(item.get("specs") or {})
+        if item.get("provenance") and _verified_files(item):
+            specs["inmetro_status"] = item["provenance"]["inmetro"]["status"]
         suppliers = list(item.get("suppliers") or [])
         is_popular = bool(item.get("is_popular", False))
         popularity_rank = int(item.get("popularity_rank", 999))
@@ -621,6 +623,11 @@ def build_datasheets_and_inmetro_bundle_pdf(
         if doc is None or total_pages >= max_total_pages:
             continue
         for asset_url in (doc.datasheet_url, doc.inmetro_url):
+            if (bom and asset_url == doc.inmetro_url and doc.integrador_id is None
+                    and (asset_url or "").startswith("/equipment-assets/inmetro_")
+                    and not asset_url.startswith("/equipment-assets/inmetro_consulta_")
+                    and not (doc.specs_json or {}).get("inmetro_status")):
+                continue
             if total_pages >= max_total_pages:
                 break
             raw_pdf = _read_equipment_asset_bytes(asset_url)

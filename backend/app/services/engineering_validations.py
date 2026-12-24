@@ -23,10 +23,10 @@ NORMATIVE_SOURCES: dict[str, dict[str, Any]] = {
     },
     "gpv_fuse_factor": {
         "norm_ref": "ABNT NBR 16690 / IEC 62548",
-        "detail": "Com 3 ou mais strings em paralelo por MPPT, exige-se fusível gPV nos dois polos com 1,5×Isc ≤ In ≤ min(I_mod_max_fuse, Iz_cc).",
+        "detail": "Conferir proteção gPV por MPPT e coordenação com módulo e cabo. Fator mínimo pendente.",
         "uncertainty": (
             "bom_electrical.py legado usa 1,4×Isc. Este validador aplica 1,5×Isc (critério conservador). "
-            "Decisão pendente de Lucas sobre elevar o módulo legado."
+            "Lucas e RT devem confirmar o fator antes da emissão."
         ),
     },
     "voltage_drop": {
@@ -364,7 +364,9 @@ def evaluate_electrical_validations(
             )
         )
     if (
-        dc.dc_spd_in_ka is None
+        not dc.dc_spd_ucpv_v
+        or not ac.ac_spd_uc_v
+        or dc.dc_spd_in_ka is None
         or dc.dc_spd_imax_ka is None
         or ac.ac_spd_in_ka is None
         or ac.ac_spd_imax_ka is None
@@ -373,7 +375,7 @@ def evaluate_electrical_validations(
             EngineeringFinding(
                 code="DPS_PARAMETROS_AUSENTES",
                 title="Parâmetros reais de DPS CC/CA incompletos",
-                detail="Informe In e Imax (kA) dos DPS CC e CA para liberar exportação como pronto.",
+                detail="Informe Uc, Ucpv (V), In e Imax (kA) dos DPS CC e CA para liberar exportação como pronto.",
                 norm_ref=NORMATIVE_SOURCES["dps"]["norm_ref"],
                 severity="pronto_blocker",
                 source_rule="dps_params_required",

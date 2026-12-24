@@ -207,6 +207,26 @@ def _build_strings(
     return items
 
 
+def _resolve_documents(project, cfg_dict, db, mod_doc, inv_doc):
+    if db is None and hasattr(project, "_sa_instance_state"):
+        from sqlalchemy.orm import object_session
+        db = object_session(project)
+    if db is not None and (mod_doc is None or inv_doc is None) and hasattr(project, "integrador_id"):
+        from app.services.equipment_library import match_project_equipment_docs
+
+        m_doc, i_doc = match_project_equipment_docs(
+            db=db,
+            project=project,
+            module_doc_id=cfg_dict.get("module_doc_id"),
+            inverter_doc_id=cfg_dict.get("inverter_doc_id"),
+        )
+        if mod_doc is None:
+            mod_doc = m_doc
+        if inv_doc is None:
+            inv_doc = i_doc
+    return mod_doc, inv_doc
+
+
 def build_frozen_inputs(
     project: Any,
     cfg_dict: dict[str, Any],
@@ -216,6 +236,8 @@ def build_frozen_inputs(
     inv_doc: Any = None,
 ) -> dict[str, Any]:
     """Congela todas as entradas técnicas e comerciais para cálculo reproduzível e fingerprint SHA-256."""
+    if db is not None:
+        mod_doc, inv_doc = _resolve_documents(project, cfg_dict, db, mod_doc, inv_doc)
     snap = read_canonical_source(project)
     sizing = dict(getattr(project, "sizing_details", None) or {})
     def digest(data):
@@ -316,26 +338,14 @@ def compute_engineering_result(
     bom = sizing.get("bom") if isinstance(sizing.get("bom"), dict) else None
     bom_vals = bom.get("values", {}) if bom and isinstance(bom.get("values"), dict) else {}
 
-    if db is not None and (mod_doc is None or inv_doc is None) and hasattr(project, "integrador_id"):
-        from app.services.equipment_library import match_project_equipment_docs
-
-        m_doc, i_doc = match_project_equipment_docs(
-            db=db,
-            project=project,
-            module_doc_id=cfg_dict.get("module_doc_id"),
-            inverter_doc_id=cfg_dict.get("inverter_doc_id"),
-        )
-        if mod_doc is None:
-            mod_doc = m_doc
-        if inv_doc is None:
-            inv_doc = i_doc
+    mod_doc, inv_doc = _resolve_documents(project, cfg_dict, db, mod_doc, inv_doc)
 
     rule = get_concessionaria_rule(getattr(project, "utility_company", ""))
     canonical_rule = get_concessionaria_rule(getattr(project, "utility_company", ""), preserve_legacy_key=False)
     slug = utility_key_to_slug(canonical_rule.utility_key)
     module = BY_SLUG.get(slug)
 
-    frozen = build_frozen_inputs(project, cfg_dict, db=db, mod_doc=mod_doc, inv_doc=inv_doc)
+    frozen = build_frozen_inputs(project, cfg_dict, mod_doc=mod_doc, inv_doc=inv_doc)
     fingerprint = compute_input_fingerprint(frozen)
 
     conn_type = frozen["connection_type"] or "Bifásico"
@@ -343,7 +353,7 @@ def compute_engineering_result(
     nominal_v = int(sizing.get("nominal_voltage_v") or (rule.v_tri if is_tri_inv else rule.v_mono))
     entrance_v = int(rule.v_tri if conn_type == "Trifásico" else rule.v_mono)
     if module and conn_type in POLES:
-        entrance_v = module.entry_voltage(module.BY_SLUG[slug], cfg_dict.get("grid_voltage") or frozen.get("grid_voltage"), POLES[conn_type])
+        entrance_v = module.entry_voltage(module.BY_SLUG[slug], frozen.get("grid_voltage") or cfg_dict.get("grid_voltage"), POLES[conn_type])
     elif frozen.get("grid_voltage") and "/" in str(frozen["grid_voltage"]):
         try:
             fn, ff = map(int, str(frozen["grid_voltage"]).split("/", 1))
@@ -355,6 +365,19 @@ def compute_engineering_result(
     cat_stc = _select_stc_from_catalog(wp)
     mod_specs = (getattr(mod_doc, "specs_json", None) or {}) if mod_doc is not None else {}
     inv_specs = (getattr(inv_doc, "specs_json", None) or {}) if inv_doc is not None else {}
+
+    # Ficha do modelo vinculado prevalece sobre o cache do dimensionamento anterior.
+    from app.services.engineering_validations import _models_compatible
+    if _models_compatible(sizing.get("module_model"), getattr(mod_doc, "model_name", "")):
+        for key, field in (("voc", "voc_v"), ("vmpp", "vmpp_v"), ("imp", "imp_a"),
+                           ("isc", "isc_a"), ("beta_voc", "beta_voc"), ("beta_vmp", "beta_vmp")):
+            if mod_specs.get(key) is not None:
+                sizing["module_" + field] = mod_specs[key]
+    if _models_compatible(frozen["inverter_model"], getattr(inv_doc, "model_name", "")):
+        for key in ("mppt_count", "max_input_current_a", "strings_per_mppt", "max_isc_a", "max_dc_voltage_v"):
+            if inv_specs.get(key):
+                field = "inverter_" + ("max_dc_v" if key == "max_dc_voltage_v" else key)
+                sizing[field] = min(float(sizing.get(field) or inv_specs[key]), float(inv_specs[key]))
 
     voc_mod = float(sizing.get("module_voc_v") or mod_specs.get("voc") or cat_stc["voc"])
     vmpp_mod = float(sizing.get("module_vmpp_v") or mod_specs.get("vmpp") or cat_stc["vmpp"])
@@ -370,6 +393,11 @@ def compute_engineering_result(
         mppt_min = _to_float(inv_specs.get("mppt_min_v"))
     if mppt_max is None and inv_specs.get("mppt_max_v") is not None:
         mppt_max = _to_float(inv_specs.get("mppt_max_v"))
+    if _models_compatible(frozen["inverter_model"], getattr(inv_doc, "model_name", "")):
+        if inv_specs.get("mppt_min_v"):
+            mppt_min = max(mppt_min or 0, float(inv_specs["mppt_min_v"]))
+        if inv_specs.get("mppt_max_v"):
+            mppt_max = min(mppt_max or math.inf, float(inv_specs["mppt_max_v"]))
     mppt_count = int(sizing.get("inverter_mppt_count") or inv_specs.get("mppt_count") or 0)
     inv_max_dc = int(sizing.get("inverter_max_dc_v") or inv_specs.get("max_dc_voltage_v") or (1000 if is_tri_inv else 600))
     inv_max_i = _to_float(sizing.get("inverter_max_input_current_a") or inv_specs.get("max_input_current_a"))
@@ -432,7 +460,29 @@ def compute_engineering_result(
         f"({ac_mm2:g} mm² × {nominal_v} V) × 100 = {ac_dv_pct:.2f}%"
     )
 
-    # O BOM fornece proteções e topologia, nunca resultados elétricos em cache.
+    # Reaplica o método de instalação do BOM às entradas atuais, sem alterar o projeto.
+    cable_errors = []
+    if bom_vals.get("method") and bom_vals.get("dc_insulation") and vmpp_mod > 0 and inv_kw > 0:
+        from app.services.bom_electrical import cables
+        values = dict(bom_vals, vmpp=vmpp_mod, voltage=nominal_v, dc_section=dc_mm2,
+                      ac_section=ac_mm2, breaker=frozen["breaker_rating_a"],
+                      max_parallel=max((s.parallel_in_mppt for s in strings), default=1))
+        values["dc_distance"] = 2 * dc_dist
+        values["ac_distance"] = max(0, ac_dist - values["feed_distance"])
+        if ac_dist < values["feed_distance"]:
+            cable_errors.append("Distância CA inferior ao alimentador informado no BOM.")
+        branch = dict(sizing, inverter_power_kw=inv_kw)
+        cables(branch, values, min_series, {"isc": isc_mod, "imp": imp_mod}, ac_nom_i,
+               ac_design_i, is_tri_inv, lambda _, msg: cable_errors.append(msg), lambda *_: None)
+        dc_design_i, dc_amp_corr = values["dc_design"], values["dc_corrected"]
+        dc_dv_v, dc_dv_pct = values["dc_drop_v"], branch["dc_voltage_drop_percent"]
+        ac_amp_base, ac_amp_corr = values["ac_base"], values["ac_corrected"]
+        ac_corr_factor = values["correction"]
+        ac_dv_pct = branch["voltage_drop_percent"]
+        ac_dv_v = round(ac_dv_pct * nominal_v / 100, 3)
+        dc_formula = f"ΔV_CC · percurso {values['dc_distance']:g} m + {values['slack']:g}% = {dc_dv_pct:g}%"
+        ac_formula = f"ΔV_CA · ramal {values['drop_ac']:g}% + alimentador {values['drop_feed']:g}% = {ac_dv_pct:g}%"
+
     max_parallel = max((s.parallel_in_mppt for s in strings), default=1)
     gpv_required = max_parallel >= 3
     gpv_min_a = round(1.5 * isc_mod, 2) if gpv_required else None
@@ -510,8 +560,11 @@ def compute_engineering_result(
         for key in ("dc_cable_distance_m", "ac_cable_distance_m"):
             require(key, (cfg_dict.get(key) or sizing.get(key) or 0) > 0)
         require("min_ambient_temp_c", cfg_dict.get("min_ambient_temp_c") is not None or sizing.get("min_ambient_temp_c") is not None)
+        declared = bom["config"].get("values", {}) if bom and "config" in bom else bom_vals
         for key in ("uc", "ucpv"):
-            require(key, (_to_float(bom_vals.get(key)) or 0) > 0, f"Informe {key} do DPS. Uso exclusivo para estudo.")
+            require(key, (_to_float(declared.get(key)) or 0) > 0 and declared.get(key) == bom_vals.get(key), f"Informe {key} do DPS. Uso exclusivo para estudo.")
+        for error in cable_errors:
+            block("CABOS_BOM", error)
         if frozen["inverter_quantity"] != 1:
             block("INVERSORES_FORA_RECORTE", "Este recorte suporta apenas um inversor.")
         if abs(frozen["system_power_kwp"] - derived_kwp) > 0.005001:

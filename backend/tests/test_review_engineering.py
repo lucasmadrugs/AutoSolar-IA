@@ -81,3 +81,23 @@ def test_quantity_power_and_strings():
     eng = compute(p)
     assert eng.system_power_kwp == p.module_count * p.module_power_wp / 1000
     assert {"INVERSORES_FORA_RECORTE", "POTENCIA_KWP_DIVERGENTE", "STRINGS_MPPT_EXCEDIDAS"} <= {f.code for f in eng.blockers}
+
+
+def test_bom_suggested_spd_is_not_declared():
+    p, *_ = _base_project()
+    p.sizing_details["bom"]["config"] = {"values": {}}
+    assert {"PREMISSA_UC", "PREMISSA_UCPV"} <= {f.code for f in compute(p).pronto_blockers}
+
+
+def test_linked_document_and_snapshot_use_same_fingerprint(monkeypatch):
+    from app.services.engineering_engine import build_frozen_inputs, compute_input_fingerprint
+    from app.services import equipment_library
+
+    p, _, m, i = _base_project()
+    monkeypatch.setattr(equipment_library, "match_project_equipment_docs", lambda **kwargs: (m, i))
+    db = object()
+    snapshot = build_frozen_inputs(p, p.homologation_config, db=db)
+    assert compute_input_fingerprint(snapshot) == compute(p, db=db).input_fingerprint
+    m.specs_json["voc"] = 67
+    assert compute(p, db=db).equipment.module_voc_v == 67
+    assert compute(p, db=db).input_fingerprint != compute_input_fingerprint(snapshot)
