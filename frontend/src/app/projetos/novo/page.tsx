@@ -342,7 +342,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
       setUnit({uc_number:ext.uc_number ?? "", consumer_class:ext.consumer_class ?? "",
         subgroup:ext.subgroup ?? "", grid_voltage:ext.nominal_voltage ?? ""});
       if (ext.client_name) setClientName(ext.client_name);
-      if (ext.client_document) {
+      if (ext.client_document && ext.fields?.client_document?.state !== "revisar") {
         setClientDocument(ext.client_document);
         setShowOptionalClient(true);
       }

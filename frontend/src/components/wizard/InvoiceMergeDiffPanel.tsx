@@ -1,5 +1,7 @@
 "use client";
 
+import { InvoiceReadings } from "./InvoiceReadings";
+
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, FileText, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -116,6 +118,7 @@ export function InvoiceMergeDiffPanel({
         />
       )}
 
+      <InvoiceReadings data={preview.extracted} />
       {preview.extracted.manual_reading_required && (
         <StatusAlert
           severity="warning"
@@ -127,7 +130,7 @@ export function InvoiceMergeDiffPanel({
       {visibleDiffs.length === 0 ? (
         <p className="flex items-center gap-2 rounded-[var(--radius-doc)] border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--ink-muted)]">
           <CheckCircle2 className="h-4 w-4 text-[var(--success)]" aria-hidden />
-          Todos os campos lidos coincidem com os dados atuais do projeto.
+          Nenhuma alteração disponível para aplicar.
         </p>
       ) : (
         <div className="divide-y divide-[var(--border)] rounded-[var(--radius-doc)] border border-[var(--border)]">

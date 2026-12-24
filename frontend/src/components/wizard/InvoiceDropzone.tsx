@@ -1,5 +1,7 @@
 "use client";
 
+import { InvoiceReadings } from "./InvoiceReadings";
+
 import React, { useRef, useState } from "react";
 import {
   CheckCircle2,
@@ -36,9 +38,10 @@ interface InvoiceDropzoneProps {
 
 const METHOD_LABELS: Record<InvoiceExtractionResponse["extraction_method"], string> = {
   pdf_text: "Leitura PDF Nativa + Parser BR",
+  ocr_hybrid: "Leitura local da imagem",
   ocr_tesseract: "OCR Inteligente (Tesseract PT-BR)",
   ai_vision: "Extração Assistida por IA",
-  manual_fallback: "Fallback para Edição Manual Rápida",
+  manual_fallback: "Leitura manual necessária",
 };
 
 export function InvoiceDropzone({
@@ -267,45 +270,7 @@ export function InvoiceDropzone({
             </Badge>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
-            {extractionResult.extracted.uc_number ? (
-              <Badge variant={extractionResult.extracted.uc_valid === false ? "amber" : "default"} className="font-mono">
-                UC {extractionResult.extracted.uc_number}
-              </Badge>
-            ) : (
-              <Badge variant="outline">UC não localizada</Badge>
-            )}
-            {extractionResult.extracted.consumer_class ? (
-              <Badge variant="default">{extractionResult.extracted.consumer_class}</Badge>
-            ) : (
-              <Badge variant="outline">Classe pendente</Badge>
-            )}
-            {extractionResult.extracted.nominal_voltage && (
-              <Badge variant="default" className="font-mono">
-                {extractionResult.extracted.nominal_voltage} V
-              </Badge>
-            )}
-            <Badge variant={extractionResult.extracted.tariff_type === "lida" ? "emerald" : "amber"}>
-              Tarifa:{" "}
-              {extractionResult.extracted.tariff_type === "lida"
-                ? "lida"
-                : extractionResult.extracted.tariff_type === "calculada"
-                  ? "calculada"
-                  : "padrão estimada"}
-            </Badge>
-            {extractionResult.extracted.consumption_history.length > 0 && (() => {
-              const readCount = extractionResult.extracted.consumption_history.filter(
-                (m) => m.origin === "lido",
-              ).length;
-              const estCount = extractionResult.extracted.consumption_history.length - readCount;
-              return (
-                <Badge variant={estCount === 0 ? "emerald" : "amber"} className="font-mono">
-                  Histórico: {readCount} lido(s) · {estCount} est.
-                </Badge>
-              );
-            })()}
-          </div>
-
+          <InvoiceReadings data={extractionResult.extracted} />
           {extractionResult.warnings.length > 0 && (
             <ul className="list-disc space-y-1 pl-6 text-xs text-[var(--ink-muted)]">
               {extractionResult.warnings.map((warning, idx) => (

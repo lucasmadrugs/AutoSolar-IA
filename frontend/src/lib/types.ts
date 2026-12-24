@@ -242,6 +242,15 @@ export interface FieldProvenance {
 }
 
 export interface ExtractedInvoiceData {
+  due_date?: string;
+  current_consumption_kwh?: number | null;
+  codes?: string[];
+  fields?: Record<string, {
+    state: "lido" | "revisar" | "nao_localizado" | "estimado";
+    engine: string;
+    confidence?: number | null;
+    reason: string;
+  }>;
   mailing_address?: string;
   client_name: string;
   client_document: string;
@@ -268,7 +277,7 @@ export interface ExtractedInvoiceData {
 
 export interface InvoiceExtractionResponse {
   extraction_status: "success" | "partial" | "fallback";
-  extraction_method: "pdf_text" | "ocr_tesseract" | "ai_vision" | "manual_fallback";
+  extraction_method: "pdf_text" | "ocr_hybrid" | "ocr_tesseract" | "ai_vision" | "manual_fallback";
   confidence_score: number;
   warnings: string[];
   raw_text_preview?: string | null;
