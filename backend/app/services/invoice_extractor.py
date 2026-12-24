@@ -120,15 +120,15 @@ def _detect_document(text: str) -> str:
 
 def _detect_client_name(text: str) -> str:
     patterns = [
-        r"(?:NOME\s*DO\s*CLIENTE|CLIENTE|TITULAR|CONSUMIDOR|RAZ[AÃ]O\s*SOCIAL)\s*[:\-]\s*([A-ZÀ-Úa-zà-ú0-9\s\.\-&]{4,90})",
+        r"(?:NOME\s*DO\s*CLIENTE|^\s*CLIENTE|TITULAR|CONSUMIDOR|RAZ[AÃ]O\s*SOCIAL)\s*[:\-]\s*([A-ZÀ-Úa-zà-ú0-9\s\.\-&]{4,90})",
     ]
     for pattern in patterns:
-        match = re.search(pattern, text, re.IGNORECASE)
+        match = re.search(pattern, text, re.IGNORECASE | re.MULTILINE)
         if match:
             value = match.group(1).strip()
             # Corta se houver outro rótulo na mesma linha
             value = re.split(r"[\r\n]+|\s{2,}|CPF|CNPJ|UC\b|INSTALA", value, maxsplit=1)[0].strip(" :-\t\r\n")
-            if len(value) >= 4:
+            if len(value) >= 4 and any(c.isalpha() for c in value):
                 return value
     return ""
 
@@ -304,6 +304,12 @@ def _assess(data, other, method, reading):
             if reading.scores and first is not None:
                 value = str(first).casefold()
                 matches = [score for text, score in reading.scores if value in text.casefold()]
+                if key in {"uc_number", "client_document"}:
+                    digits = re.sub(r"\D", "", value)
+                    if len(digits) >= 5:
+                        matches.extend(
+                            score for text, score in reading.scores if re.sub(r"\D", "", text) == digits
+                        )
                 if matches:
                     confidence = min(confidence, max(0, min(matches)))
                     if confidence < 0.75:

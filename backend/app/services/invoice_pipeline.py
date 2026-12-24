@@ -71,6 +71,7 @@ def layout(boxes):
         rows[-1].append(box)
     lines = []
     pending = []
+    uc_header = None
     for row in rows:
         cells = []
         for x, y, r, b, s, _ in sorted(row):
@@ -79,6 +80,27 @@ def layout(boxes):
                 cells[-1][2] += " " + s
             else:
                 cells.append([x, r, s])
+        # Na Elektro o cabeçalho da UC quebra ao lado do nome e do CPF.
+        # Vincule só uma célula numérica na coluna e nas próximas duas linhas.
+        if uc_header:
+            left, right, remaining = uc_header
+            uc_header = None
+            for cell in cells:
+                if cell[0] > right or cell[1] < left:
+                    continue
+                if remaining == 2 and re.fullmatch(r"CONSUMIDORA:?", cell[2], re.I):
+                    uc_header = (left, right, 1)
+                    cells.remove(cell)
+                elif remaining == 1 and re.fullmatch(r"[0-9./-]{5,20}", cell[2]):
+                    cell[2] = "UC: " + cell[2]
+                break
+        for cell in cells:
+            if re.fullmatch(r"(?:N[UÚ]MERO DA )?UNIDADE(?: CONSUMIDORA)?:?", cell[2], re.I):
+                uc_header = (*cell[:2], 1 if "CONSUMIDORA" in cell[2].upper() else 2)
+                cells.remove(cell)
+                break
+        if not cells:
+            continue
         if pending:
             for x, r, label in pending:
                 for cell in cells:
@@ -161,7 +183,7 @@ async def read(data, ext, tenant, reserve):
             boxes = response["boxes"]
             if boxes:
                 result.engines.append(mode)
-                result.scores.extend((b[4], b[-1]) for b in boxes if mode == "pp")
+                result.scores.extend((b[4], b[-1]) for b in boxes if mode in ("pp", "tess"))
             return layout(boxes)[:50000]
 
         for page in range(15):
@@ -194,7 +216,7 @@ async def read(data, ext, tenant, reserve):
                     result.attempted = True
                 first = await stage("pp")
                 alt = "" if "image_too_large" in result.codes else await stage("tess")
-                if not first and not alt:
+                if not first and not alt and "ocr_timeout" not in result.codes:
                     result.codes.append("ocr_empty")
                 primary.append(first or native)
                 second.append(alt)

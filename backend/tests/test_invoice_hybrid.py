@@ -250,3 +250,50 @@ except PermissionError:
     sys.exit(0)
 sys.exit(1)"""
     subprocess.run([sys.executable, "-I", "-c", cmd, str(WORKER)], check=True)
+
+
+def test_elektro_labels_split_between_columns():
+    from app.services.invoice_pipeline import layout
+    from app.services.invoice_extractor import _parse
+
+    # A faixa da UC ocupa duas linhas ao lado do bloco do titular.
+    boxes = [
+        (0, 0, 155, 12, "NEOENERGIA ELEKTRO", 1),
+        (0, 20, 130, 32, "CLASSIFICACAO:", 1),
+        (450, 20, 600, 32, "TIPO DE FORNECIMENTO:", 1),
+        (0, 40, 260, 52, "B1 - RESIDENCIAL BAIXA RENDA", 1),
+        (450, 40, 540, 52, "BIFASICO", 1),
+        (0, 60, 160, 72, "NOME DO CLIENTE:", 1),
+        (0, 80, 170, 92, "TITULAR SINTETICO", 1),
+        (350, 80, 570, 92, "NUMERO DA UNIDADE", 1),
+        (380, 100, 540, 112, "CONSUMIDORA", 1),
+        (0, 120, 150, 132, "CPF: ***.***.***-**", 1),
+        (360, 120, 548, 132, "9.000.000.000-00", 1),
+        (0, 140, 130, 152, "ENDERECO:", 1),
+        (0, 160, 475, 172, "TR FICTICIA, 0 - TESTE - CIDADE TESTE - SP", 1),
+    ]
+    data = _parse(layout(boxes))[0]
+    assert data.uc_number == EXPECTED["uc_number"]
+    assert data.client_name == EXPECTED["client_name"]
+    assert data.client_document == EXPECTED["client_document"]
+    assert data.connection_type == "Bifásico" and data.subgroup == "B1"
+    assert data.installation_address_structured.city == "CIDADE TESTE"
+
+
+def test_no_invented_class_or_title():
+    from app.services.invoice_extractor import _parse
+
+    data = _parse("ELEKTRO\nCODIGO DO CLIENTE: 0000000\nSUBGRUPO: B1")[0]
+    assert data.client_name == "" and data.consumer_class == "" and data.subgroup == "B1"
+
+
+def test_low_score_tesseract_is_not_confirmation():
+    from app.services.invoice_pipeline import Reading
+    from app.services.invoice_extractor import _parse, _assess
+
+    text = "ELEKTRO\nUC: 90000000"
+    data = _parse(text)[0]
+    read = Reading(attempted=True, engines=["pp", "tess"], scores=[("9.000.000-0", 0.32)])
+    _assess(data, _parse(text)[0], "ocr_hybrid", read)
+    assert data.fields["uc_number"].state == "revisar"
+    assert data.fields["uc_number"].confidence == 0.32

@@ -124,16 +124,8 @@ def detect_class_and_subgroup(text: str) -> tuple[str, str]:
     if "RESIDENCIAL" in class_line:
         return "B1 — Residencial", subgroup
 
-    # Se encontrou apenas o subgrupo explícito sem palavra-chave de classe
-    if subgroup == "B1":
-        return "B1 — Residencial", "B1"
-    if subgroup == "B2":
-        return "B2 — Rural", "B2"
-    if subgroup == "B4":
-        return "B4 — Poder Público", "B4"
-    if subgroup:
-        return "", subgroup
-    return "", ""
+    # A sigla sozinha não declara a classe.
+    return "", subgroup
 
 
 def detect_nominal_voltage(text: str) -> str:
