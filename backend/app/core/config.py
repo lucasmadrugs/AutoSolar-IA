@@ -94,6 +94,7 @@ class Settings(BaseSettings):
     quota_free_external_daily: int = 100
     quota_user_hourly_limit: int = 60
     guard_max_concurrency_libreoffice: int = 1
+    invoice_ocr_enabled: bool = False
     guard_max_concurrency_ocr: int = 2
     guard_max_concurrency_pdf: int = 2
     guard_max_concurrency_zip: int = 2

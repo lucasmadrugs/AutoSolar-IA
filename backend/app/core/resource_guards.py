@@ -17,7 +17,8 @@ _held = ContextVar("held_guards", default=())
 
 _OPERATION_LABELS: dict[str, str] = {
     "libreoffice": "conversão LibreOffice",
-    "ocr": "leitura OCR de fatura",
+    "ocr": "leitura de imagem",
+    "invoice_native": "leitura de PDF",
     "pdf": "geração de PDF",
     "zip": "empacotamento de dossiê ZIP",
     "cad": "geração de diagrama CAD",
@@ -29,6 +30,7 @@ def _configured_limit(kind: str) -> int:
     mapping = {
         "libreoffice": settings.guard_max_concurrency_libreoffice,
         "ocr": settings.guard_max_concurrency_ocr,
+        "invoice_native": 1,
         "pdf": settings.guard_max_concurrency_pdf,
         "zip": settings.guard_max_concurrency_zip,
         "cad": settings.guard_max_concurrency_cad,

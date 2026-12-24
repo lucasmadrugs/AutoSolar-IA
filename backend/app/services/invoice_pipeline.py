@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
+import threading
+from contextlib import ExitStack
+from contextvars import ContextVar
 import json
 import os
 from pathlib import Path
@@ -14,6 +18,7 @@ from dataclasses import dataclass, field
 
 import anyio
 from fastapi import HTTPException
+from app.core.config import settings
 from app.core.resource_guards import guarded_operation
 
 WORKER = Path(__file__).with_name("invoice_worker.py")
@@ -33,6 +38,63 @@ class Reading:
     engines: list[str] = field(default_factory=list)
 
 
+_cancel = ContextVar("invoice_cancel", default=None)
+
+
+def capacity():
+    root = Path("/sys/fs/cgroup")
+    try:
+        quota, period = (root / "cpu.max").read_text().split()
+        mem = (root / "memory.max").read_text().strip()
+        cpus = len(os.sched_getaffinity(0))
+        physical = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+        return (
+            cpus if quota == "max" else min(cpus, int(quota) / int(period)),
+            (physical if mem == "max" else min(physical, int(mem))) // (1024**2),
+        )
+    except (OSError, ValueError, AttributeError, ZeroDivisionError):
+        return 0, 0
+
+
+def enabled():
+    if not settings.invoice_ocr_enabled:
+        return False
+    cpu, mib = capacity()
+    return cpu >= 1 and mib >= 2048
+
+
+def group_rss(pid):
+    """RSS em KiB do leitor e seus descendentes, incluindo Tesseract."""
+    try:
+        root = Path("/proc") / str(pid)
+        pages = int((root / "statm").read_text().split()[1])
+        children = (root / "task" / str(pid) / "children").read_text().split()
+        return pages * os.sysconf("SC_PAGE_SIZE") // 1024 + sum(group_rss(int(child)) for child in children)
+    except (FileNotFoundError, ProcessLookupError, IndexError):
+        return 0
+
+
+async def supervised(data, mode, page, deadline):
+    stop = threading.Event()
+    token = _cancel.set(stop)
+    try:
+        job = asyncio.create_task(asyncio.to_thread(execute, data, mode, page, deadline))
+        try:
+            return await asyncio.shield(job)
+        except asyncio.CancelledError:
+            stop.set()
+            # A trava só sai após communicate/reap, inclusive sob cancelamento do ASGI.
+            with anyio.CancelScope(shield=True):
+                while not job.done():
+                    try:
+                        await asyncio.shield(job)
+                    except asyncio.CancelledError:
+                        continue
+            raise
+    finally:
+        _cancel.reset(token)
+
+
 def execute(data, mode, page, deadline):
     remaining = deadline - time.monotonic()
     if remaining <= 0:
@@ -46,18 +108,44 @@ def execute(data, mode, page, deadline):
             start_new_session=True,
             env={"PATH": os.defpath},
         ) as process:
+            stop = _cancel.get()
+            limit = (128 if mode == "native" else 384) * 1024
+            finished = threading.Event()
+            peak = 0
+            error = None
+
+            def watch():
+                nonlocal peak, error
+                while not finished.wait(0.02):
+                    try:
+                        peak = max(peak, group_rss(process.pid))
+                    except (OSError, ValueError):
+                        error = "memory_limit"
+                    if peak > limit:
+                        error = "memory_limit"
+                    if time.monotonic() >= deadline or (stop and stop.is_set()):
+                        error = "ocr_timeout"
+                    if error:
+                        try:
+                            os.killpg(process.pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                        return
+
+            watcher = threading.Thread(target=watch, daemon=True)
+            watcher.start()
             try:
-                out, _ = process.communicate(data, timeout=remaining)
-            except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                process.communicate()
-                return {"error": "ocr_timeout"}
+                out, _ = process.communicate(data)
+            finally:
+                finished.set()
+                watcher.join()
+            if error:
+                return {"error": error, "peak": peak}
             if process.returncode:
                 return {"error": "ocr_unavailable"}
-            return json.loads(out)
+            response = json.loads(out)
+            response["peak"] = max(response.get("peak", 0), peak)
+            return response
     except (OSError, ValueError):
         return {"error": "ocr_unavailable"}
 
@@ -164,17 +252,11 @@ async def read(data, ext, tenant, reserve):
     scans = 0
     primary = []
     second = []
-    with guarded_operation("ocr", tenant=tenant, timeout=0), WORKER.open("rb") as lock:
-        try:
-            if sys.platform != "win32":
-                import fcntl
-
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise HTTPException(503, "ocr_busy: leitura em andamento, tente novamente.") from None
+    can_scan = enabled()
+    with ExitStack() as resources:
 
         async def stage(mode):
-            response = await anyio.to_thread.run_sync(execute, data, mode, page, deadline)
+            response = await supervised(data, mode, page, deadline)
             result.peak = max(result.peak, response.get("peak", 0))
             if error := response.get("error"):
                 result.codes.append(error)
@@ -188,7 +270,10 @@ async def read(data, ext, tenant, reserve):
 
         for page in range(15):
             deadline = min(end, time.monotonic() + PAGE_SECONDS)
-            native = await stage("native") if ext == "pdf" else ""
+            native = ""
+            if ext == "pdf":
+                with guarded_operation("invoice_native", tenant=tenant, timeout=0):
+                    native = await stage("native")
             if ext == "pdf" and not result.pages:
                 break
             if any(
@@ -200,6 +285,14 @@ async def read(data, ext, tenant, reserve):
                 primary.append(native)
                 second.append(native)
             else:
+                if not can_scan:
+                    result.codes.append("ocr_disabled")
+                    if native:
+                        result.codes.append("pdf_weak_text")
+                    primary.append(native)
+                    if page + 1 >= result.pages:
+                        break
+                    continue
                 if ext == "pdf":
                     result.codes.append("pdf_weak_text" if native else "pdf_no_text")
                 if scans >= 3:
@@ -211,9 +304,20 @@ async def read(data, ext, tenant, reserve):
                     continue
                 scans += 1
                 if not result.attempted:
-                    if reserve:
-                        reserve()
+                    import fcntl
+
+                    resources.enter_context(guarded_operation("ocr", tenant=tenant, timeout=0))
+                    lock = resources.enter_context(WORKER.open("rb"))
+                    try:
+                        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        raise HTTPException(
+                            503, "Outra imagem está em leitura. Tente novamente em instantes."
+                        ) from None
                     result.attempted = True
+                # 1 unidade = 1 página, incluindo a conferência pelo segundo motor.
+                if reserve:
+                    reserve()
                 first = await stage("pp")
                 alt = "" if "image_too_large" in result.codes else await stage("tess")
                 if not first and not alt and "ocr_timeout" not in result.codes:
