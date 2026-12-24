@@ -22,3 +22,8 @@ ezdxf>=1.4.0,<2
 httpx>=0.28.0,<1
 pyproj>=3.7.2,<4
 openpyxl>=3.1.5,<4
+# OCR local, modelos PP-OCRv6 small incluídos na distribuição RapidOCR
+rapidocr==3.10.1
+onnxruntime==1.32.0
+opencv-python-headless==5.1.0.95
+pypdfium2==5.16.0

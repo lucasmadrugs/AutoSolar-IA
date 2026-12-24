@@ -144,7 +144,7 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
                 headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
                     "client_name": ext["extracted"]["client_name"],
-                    "client_document": ext["extracted"]["client_document"],
+                    "client_document": "",  # CPF inválido no exemplo CPFL
                     "installation_address": ext["extracted"]["installation_address"],
                     "utility_company": ext["extracted"]["utility_company"],
                     "connection_type": ext["extracted"]["connection_type"],
@@ -152,6 +152,7 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
                     "consumption_history": ext["extracted"]["consumption_history"],
                     "module_power_wp": 555,
                     "module_count_override": 10,  # Fixar 5,55 kWp para o ensaio de P_disp.
+                    "field_provenance": ext["field_provenance"],
                     "attachments": [ext["attachment"]],
                 },
             ).json()

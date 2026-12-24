@@ -112,7 +112,8 @@ def test_full_stage1_api_flow(tmp_path: Path):
             )
             assert ext_res.status_code == 200
             ext_body = ext_res.json()
-            assert ext_body["extraction_status"] == "success"
+            assert ext_body["extraction_status"] == "partial"
+            assert ext_body["field_provenance"]["client_document"]["estado"] == "bloqueado"
             assert ext_body["extraction_method"] == "pdf_text"
             assert ext_body["extracted"]["utility_company"] == "CPFL Paulista"
             assert ext_body["extracted"]["connection_type"] == "Bifásico"
@@ -130,7 +131,8 @@ def test_full_stage1_api_flow(tmp_path: Path):
                 headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
                     "client_name": ext_body["extracted"]["client_name"],
-                    "client_document": ext_body["extracted"]["client_document"],
+                    "client_document": "",
+                    "field_provenance": ext_body["field_provenance"],
                     "installation_address": ext_body["extracted"]["installation_address"],
                     "utility_company": ext_body["extracted"]["utility_company"],
                     "connection_type": ext_body["extracted"]["connection_type"],
@@ -219,9 +221,9 @@ def test_image_ocr_and_fallback_extraction(tmp_path: Path):
             assert fb_body["extraction_status"] == "fallback"
             assert fb_body["extraction_method"] == "manual_fallback"
             assert len(fb_body["extracted"]["consumption_history"]) == 12
-            assert fb_body["quick_sizing"]["system_power_kwp"] > 0
+            assert fb_body["quick_sizing"] is None  # estimativa não autoriza cálculo
 
-            # 2. Imagem com texto legível -> OCR Tesseract
+            # No beta, a foto permanece disponível para preenchimento manual.
             ocr_img = Image.new("RGB", (900, 340), (255, 255, 255))
             draw = ImageDraw.Draw(ocr_img)
             draw.text((30, 30), "ENEL DISTRIBUICAO SAO PAULO", fill=(0, 0, 0))
@@ -239,7 +241,8 @@ def test_image_ocr_and_fallback_extraction(tmp_path: Path):
             )
             assert ocr_res.status_code == 200
             ocr_body = ocr_res.json()
-            assert ocr_body["extraction_method"] in ("ocr_tesseract", "manual_fallback")
+            assert ocr_body["extraction_method"] == "manual_fallback"
+            assert ocr_body["extracted"]["codes"] == ["ocr_disabled"]
             assert len(ocr_body["extracted"]["consumption_history"]) == 12
     finally:
         app.dependency_overrides.clear()

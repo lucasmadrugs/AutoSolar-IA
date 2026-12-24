@@ -1,5 +1,6 @@
 "use client";
 
+import { acceptCandidate, replaceInvoice, type InvoiceForm } from "@/lib/invoiceForm";
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -151,12 +152,12 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
   const [utilityCompany, setUtilityCompany] = useState<UtilityCompany>("");
   const [selectedUtilityMeta, setSelectedUtilityMeta] = useState<ConcessionariaSummary | null>(null);
   const [normasDrawerOpen, setNormasDrawerOpen] = useState(false);
-  const [connectionType, setConnectionType] = useState<ConnectionType>("Bifásico");
-  const [tariffBrlKwh, setTariffBrlKwh] = useState<string>("0.91");
+  const [connectionType, setConnectionType] = useState<ConnectionType | "">("");
+  const [tariffBrlKwh, setTariffBrlKwh] = useState<string>("");
   const [consumptionHistory, setConsumptionHistory] = useState<MonthlyConsumptionItem[]>(() =>
-    buildDefault12Months(550),
+    buildDefault12Months(0),
   );
-  const [avgKwhInput, setAvgKwhInput] = useState<string>("550");
+  const [avgKwhInput, setAvgKwhInput] = useState<string>("");
   const [notes, setNotes] = useState("");
 
   // Equipamentos (Etapa 2)
@@ -182,6 +183,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
   // Estado de anexos e extração inteligente
   const [extracting, setExtracting] = useState(false);
   const [extractionResult, setExtractionResult] = useState<InvoiceExtractionResponse | null>(null);
+  const [accepted, setAccepted] = useState<string[]>([]);
   const [extractionError, setExtractionError] = useState<string | null>(null);
   const [invoiceAttachment, setInvoiceAttachment] = useState<UploadedFileRef | null>(null);
   const [complementaryAttachments, setComplementaryAttachments] = useState<UploadedFileRef[]>([]);
@@ -235,8 +237,8 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
   const site = useMemo(() => ({
     installation_address: installationAddress.trim(),
     utility_company: utilityCompany,
-    connection_type: connectionType,
-    tariff_brl_kwh: Number(tariffBrlKwh.replace(",", ".")) || 0.92,
+    connection_type: connectionType as ConnectionType,
+    tariff_brl_kwh: Number(tariffBrlKwh.replace(",", ".")),
     consumption_history: consumptionHistory,
     module_power_wp: modulePowerWp,
   }), [installationAddress, utilityCompany, connectionType, tariffBrlKwh, consumptionHistory, modulePowerWp]);
@@ -246,7 +248,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
   const sizingInput = useMemo(() => ({
     installation_address: site.installation_address,
     utility_company: utilityCompany,
-    connection_type: connectionType,
+    connection_type: connectionType as ConnectionType,
     tariff_brl_kwh: site.tariff_brl_kwh,
     consumption_history: consumptionHistory,
     module_power_wp: modulePowerWp,
@@ -261,8 +263,12 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
     data?: QuickSizingResponse;
     error?: string;
   }>();
+  const tariffReview = extractionResult && extractionResult.extracted.fields?.tariff_brl_kwh?.state !== "lido" &&
+    Math.abs(extractionResult.extracted.tariff_brl_kwh - site.tariff_brl_kwh) < 0.005;
+  const inputsReady = (!tariffReview || accepted.includes("tariff_brl_kwh")) && !!utilityCompany && !!connectionType && site.tariff_brl_kwh > 0.1 &&
+    site.tariff_brl_kwh <= 5 && consumptionHistory.some(m => m.kwh > 0) && !extracting;
   useEffect(() => {
-    if (!utilityCompany) return;
+    if (!inputsReady) return;
     let active = true;
     const timer = setTimeout(() => {
       calculateQuickSizing(sizingInput)
@@ -273,13 +279,13 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
       active = false;
       clearTimeout(timer);
     };
-  }, [sizingInput, utilityCompany]);
+  }, [sizingInput, inputsReady]);
 
   const result = calculation?.input === sizingInput ? calculation : null;
   const sizing = result?.data ?? null;
   const kits = useNewProjectKits(step === 2 && usingKit && !!result, site, initialKit, sizing?.system_power_kwp);
   const review = usingKit ? kits.sizing : sizing;
-  const ready = !!review && (!usingKit || (!!kits.selection && !review.bom?.alerts.some(a => a.level === "error")));
+  const ready = inputsReady && !!review && (!usingKit || (!!kits.selection && !review.bom?.alerts.some(a => a.level === "error")));
 
   const modules = useMemo(
     () => library.filter((d) => d.category === "module" && (!popularOnly || d.is_popular)),
@@ -316,8 +322,8 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
   function handleSimpleAverageChange(raw: string) {
     setAvgKwhInput(raw);
     const val = Number(raw.replace(",", "."));
-    if (Number.isFinite(val) && val >= 50) {
-      setConsumptionHistory((prev) => prev.map((m) => ({ ...m, kwh: Math.round(val) })));
+    if (Number.isFinite(val) && val >= 0) {
+      setConsumptionHistory((prev) => prev.map((m) => ({ ...m, origin:"estimado", kwh: Math.round(val) })));
     }
   }
 
@@ -328,46 +334,77 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
     setPlatformUses(next);
   }
 
+  const [referenceMonth, setReferenceMonth] = useState("");
+  const derived = React.useRef<Partial<InvoiceForm>>({});
+  const empty = useMemo<InvoiceForm>(() => ({
+    client_name:"", client_document:"", installation_address:"", mailing_address:"",
+    utility_company:"", uc_number:"", consumer_class:"", subgroup:"", nominal_voltage:"",
+    connection_type:"", tariff_brl_kwh:"", consumption_history:buildDefault12Months(0), reference_month:"",
+  }), []);
+  const current = React.useRef(empty);
+  React.useLayoutEffect(() => {
+    current.current = {
+      client_name:clientName, client_document:clientDocument, installation_address:installationAddress,
+      mailing_address:mailing ?? "", utility_company:utilityCompany, uc_number:unit.uc_number,
+      consumer_class:unit.consumer_class, subgroup:unit.subgroup, nominal_voltage:unit.grid_voltage,
+      connection_type:connectionType, tariff_brl_kwh:tariffBrlKwh, consumption_history:consumptionHistory,
+      reference_month:referenceMonth,
+    };
+  });
+
+  function applyValues(values: InvoiceForm) {
+    setClientName(values.client_name);
+    setClientDocument(values.client_document);
+    if (values.client_document) setShowOptionalClient(true);
+    setInstallationAddress(values.installation_address);
+    setMailing(values.mailing_address || null);
+    setUtilityCompany(values.utility_company);
+    setUnit({uc_number:values.uc_number, consumer_class:values.consumer_class,
+      subgroup:values.subgroup, grid_voltage:values.nominal_voltage});
+    setReferenceMonth(values.reference_month);
+    setConnectionType(values.connection_type);
+    setTariffBrlKwh(values.tariff_brl_kwh);
+    setConsumptionHistory(values.consumption_history);
+    if (current.current.consumption_history !== values.consumption_history) {
+      const months = values.consumption_history.filter(m => m.kwh > 0);
+      setAvgKwhInput(months.length ? String(Math.round(months.reduce((sum,m) => sum+m.kwh,0)/months.length)) : "");
+    }
+    if (values.installation_address !== current.current.installation_address || values.uc_number !== current.current.uc_number) setVerified(null);
+    if (values.utility_company !== current.current.utility_company) setSelectedUtilityMeta(null);
+  }
+
+  function acceptField(key: string) {
+    if (!extractionResult || extracting) return;
+    const patch = acceptCandidate(extractionResult,key);
+    applyValues({...current.current,...patch});
+    Object.assign(derived.current,patch);
+    setAccepted(prev => [...new Set([...prev,...Object.keys(patch)])]);
+  }
+
+  const sequence = React.useRef(0);
   async function handleInvoiceFile(file: File) {
+    const request = ++sequence.current;
     setExtracting(true);
     setExtractionError(null);
     setFormError(null);
     try {
       const result = await extractInvoice(declared, file, modulePowerWp);
+      if (request !== sequence.current) return;
+      const next = replaceInvoice(current.current,derived.current,result,empty);
+      derived.current = next.derived;
+      setAccepted([]);
       setExtractionResult(result);
       setInvoiceAttachment(result.attachment);
-      setMapOpen(true);
-
-      const ext = result.extracted;
-      setUnit({uc_number:ext.uc_number ?? "", consumer_class:ext.consumer_class ?? "",
-        subgroup:ext.subgroup ?? "", grid_voltage:ext.nominal_voltage ?? ""});
-      if (ext.client_name) setClientName(ext.client_name);
-      if (ext.client_document) {
-        setClientDocument(ext.client_document);
-        setShowOptionalClient(true);
-      }
       setVerified(null);
-      if(!manualAddress) {
-        setInstallationAddress(ext.installation_address || "");
-        setMailing(ext.mailing_address && ext.mailing_address !== ext.installation_address ? ext.mailing_address : null);
-      }
-      setUtilityCompany(ext.utility_company);
-      if (ext.connection_type && !ext.connection_type_is_default) {
-        setConnectionType(ext.connection_type);
-      }
-      if (ext.tariff_type !== "padrao") {
-        setTariffBrlKwh(String(ext.tariff_brl_kwh));
-      }
-      if (ext.consumption_history.some((m) => m.origin !== "estimado")) {
-        setConsumptionHistory(ext.consumption_history);
-        setAvgKwhInput(String(Math.round(ext.average_consumption_kwh || 0)));
-      }
+      setSelectedUtilityMeta(null);
+      setMapOpen(true);
+      applyValues(next.values);
     } catch (err) {
-      setExtractionError(
+      if (request === sequence.current) setExtractionError(
         err instanceof Error ? err.message : "Não foi possível processar o arquivo enviado.",
       );
     } finally {
-      setExtracting(false);
+      if (request === sequence.current) setExtracting(false);
     }
   }
 
@@ -467,10 +504,11 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
         client_phone: clientPhone.trim(),
         client_email: clientEmail.trim(),
         ...unit,
-        reference_month: ext?.reference_month || undefined,
-        mailing_address: mailing || ext?.mailing_address || undefined,
+        invoice_acceptances: accepted,
+        reference_month: referenceMonth || undefined,
+        mailing_address: mailing || undefined,
         installation_address_structured: installationAddress === ext?.installation_address ? ext.installation_address_structured ?? undefined : undefined,
-        mailing_address_structured: ext?.mailing_address_structured ?? undefined,
+        mailing_address_structured: mailing && mailing === ext?.mailing_address ? ext.mailing_address_structured ?? undefined : undefined,
         field_provenance: extractionResult?.field_provenance,
         ...site,
         location:{version:"",mailing,uc:unit.uc_number,points:verified?{entrada:verified}:{}},
@@ -496,7 +534,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
     }
   }
 
-  const canSave = declared && !!utilityCompany && clientName.trim().length >= 2 && installationAddress.trim().length >= 5;
+  const canSave = declared && inputsReady && clientName.trim().length >= 2 && installationAddress.trim().length >= 5;
   const remainingQuickSamples = Math.max(0, QUICK_SAMPLE_MAX_USES - platformUses);
   const showQuickSample = usageLoaded && remainingQuickSamples > 0;
 
@@ -527,7 +565,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                 key={item.id}
                 id={`btn-step-${item.id}`}
                 type="button"
-                disabled={saving || (item.id === 2 && (!declared || !utilityCompany))}
+                disabled={saving || (item.id === 2 && (!declared || !inputsReady))}
                 onClick={() => {
                   setFormError(null);
                   setStep(item.id);
@@ -599,15 +637,14 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                   <div>
                     <CardTitle className="text-base">Dados do Cliente</CardTitle>
                     <CardDescription className="text-xs">
-                      Informe os dados principais da unidade consumidora ou preencha automaticamente
-                      enviando a fatura abaixo.
+                      Preencha os dados da unidade consumidora. Confira os campos sugeridos pelo PDF.
                     </CardDescription>
                   </div>
                 </div>
                 {extractionResult && (
                   <Badge variant="emerald" className="hidden sm:inline-flex">
                     <CheckCircle2 className="h-3 w-3" />
-                    Preenchido da fatura
+                    Fatura anexada
                   </Badge>
                 )}
               </div>
@@ -673,9 +710,6 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                     onChange={(nextKey, detail) => {
                       setUtilityCompany(nextKey);
                       setSelectedUtilityMeta(detail ?? null);
-                      if (detail && !extractionResult) {
-                        setTariffBrlKwh(detail.default_tariff_brl_kwh.toFixed(2));
-                      }
                     }}
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
@@ -740,9 +774,19 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                       max="4.0"
                       className="pl-9 font-mono font-semibold"
                       value={tariffBrlKwh}
-                      onChange={(e) => setTariffBrlKwh(e.target.value)}
+                      onChange={(e) => {
+                        setTariffBrlKwh(e.target.value);
+                        setAccepted(prev => prev.filter(key => key !== "tariff_brl_kwh"));
+                      }}
                     />
                   </div>
+                  {tariffReview && (
+                    <label className="text-xs text-[var(--warning-text)]">
+                      <input type="checkbox" checked={accepted.includes("tariff_brl_kwh")}
+                        onChange={e => setAccepted(e.target.checked ? [...accepted,"tariff_brl_kwh"] : accepted.filter(key => key !== "tariff_brl_kwh"))} />
+                      {" "}Conferi a tarifa sugerida e autorizo seu uso no cálculo.
+                    </label>
+                  )}
                 </div>
               </div>
 
@@ -837,6 +881,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                 label="Declaro que tenho base legal para usar e compartilhar os dados deste cliente neste projeto."
               />
               {declared && <InvoiceDropzone
+                accepted={accepted} onAccept={acceptField}
                 extracting={extracting}
                 extractionResult={extractionResult}
                 extractionError={extractionError}
@@ -853,6 +898,10 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
 
               <Separator />
 
+              {consumptionHistory.some(m => m.origin === "estimado") && (
+                <p className="text-xs text-[var(--warning-text)]">O histórico inclui estimativas. Confira cada mês nos detalhes.</p>
+              )}
+              {!inputsReady && <p className="text-sm">Para calcular, informe distribuidora, ligação, tarifa e consumo.</p>}
               {/* Consumo Mensal */}
               <div className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-end">
@@ -908,7 +957,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
           <div className="flex justify-end">
             <Button
               id="btn-next-to-equipments"
-              disabled={!declared || !utilityCompany}
+              disabled={!declared || !inputsReady}
               type="button"
               size="lg"
               onClick={() => {

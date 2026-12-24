@@ -242,6 +242,16 @@ export interface FieldProvenance {
 }
 
 export interface ExtractedInvoiceData {
+  due_date?: string;
+  current_consumption_kwh?: number | null;
+  codes?: string[];
+  fields?: Record<string, {
+    state: "lido" | "revisar" | "nao_localizado" | "estimado";
+    engine: string;
+    alternative?: unknown;
+    confidence?: number | null;
+    reason: string;
+  }>;
   mailing_address?: string;
   client_name: string;
   client_document: string;
@@ -268,14 +278,14 @@ export interface ExtractedInvoiceData {
 
 export interface InvoiceExtractionResponse {
   extraction_status: "success" | "partial" | "fallback";
-  extraction_method: "pdf_text" | "ocr_tesseract" | "ai_vision" | "manual_fallback";
+  extraction_method: "pdf_text" | "ocr_hybrid" | "ocr_tesseract" | "ai_vision" | "manual_fallback";
   confidence_score: number;
   warnings: string[];
   raw_text_preview?: string | null;
   attachment: UploadedFileRef;
   extracted: ExtractedInvoiceData;
   field_provenance?: Record<string, FieldProvenance>;
-  quick_sizing: QuickSizingResponse;
+  quick_sizing: QuickSizingResponse | null;
 }
 
 export interface FieldDiffItem {
@@ -441,6 +451,7 @@ export interface ProjectCreateInput {
   mailing_address?: string;
   installation_address_structured?: StructuredAddress | null;
   mailing_address_structured?: StructuredAddress | null;
+  invoice_acceptances?: string[];
   field_provenance?: Record<string, FieldProvenance>;
   installation_address: string;
   utility_company: UtilityCompany;

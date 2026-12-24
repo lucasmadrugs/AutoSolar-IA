@@ -140,7 +140,7 @@ def test_multitenant_isolation_lgpd_encryption_signed_urls_audit_and_anonymizati
                 headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
                     "client_name": "CARLOS EDUARDO MENDES FERREIRA",
-                    "client_document": "384.912.658-42",
+                    "client_document": "390.533.447-05",
                     "client_phone": "(19) 99123-4567",
                     "client_email": "carlos.mendes@exemplo.com.br",
                     "installation_address": "Rua Barao de Jaguara, 845 - Cambui, Campinas - SP",
@@ -149,6 +149,7 @@ def test_multitenant_isolation_lgpd_encryption_signed_urls_audit_and_anonymizati
                     "tariff_brl_kwh": 0.94,
                     "consumption_history": ext_data["extracted"]["consumption_history"],
                     "module_power_wp": 555,
+                    "field_provenance": ext_data["field_provenance"],
                     "attachments": [ext_data["attachment"]],
                 },
             )
@@ -188,7 +189,7 @@ def test_multitenant_isolation_lgpd_encryption_signed_urls_audit_and_anonymizati
                 assert raw_cli is not None
                 for encrypted_col in raw_cli[:4]:
                     assert str(encrypted_col).startswith(FERNET_PREFIX)
-                assert "384.912.658-42" not in str(raw_cli[0])
+                assert "390.533.447-05" not in str(raw_cli[0])
                 assert "99123-4567" not in str(raw_cli[1])
                 assert "carlos.mendes@exemplo.com.br" not in str(raw_cli[2])
                 assert "Barao de Jaguara" not in str(raw_cli[3])
@@ -203,12 +204,12 @@ def test_multitenant_isolation_lgpd_encryption_signed_urls_audit_and_anonymizati
                 assert str(raw_proj[1]).startswith(FERNET_PREFIX)
 
             # Busca cliente por CPF/CNPJ via HMAC-SHA256 sem expor documento em texto puro
-            search_cli = client_a.get("/api/clientes", params={"cpf_cnpj": "384.912.658-42"})
+            search_cli = client_a.get("/api/clientes", params={"cpf_cnpj": "390.533.447-05"})
             assert search_cli.status_code == 200
             found_clients = search_cli.json()
             assert len(found_clients) == 1
             assert found_clients[0]["id"] == cliente_a_id
-            assert found_clients[0]["cpf_cnpj"] == "384.912.658-42"
+            assert found_clients[0]["cpf_cnpj"] == "390.533.447-05"
             assert found_clients[0]["email"] == "carlos.mendes@exemplo.com.br"
 
             # 5. Valida Signed URL temporária (10 min / 600s) para Integrador A

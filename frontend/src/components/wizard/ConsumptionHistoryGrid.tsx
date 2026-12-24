@@ -28,7 +28,7 @@ export function ConsumptionHistoryGrid({ history, onChange }: ConsumptionHistory
   function handleMonthValueChange(index: number, raw: string) {
     const parsed = raw === "" ? 0 : Math.max(0, Number(raw));
     const next = history.map((item, i) =>
-      i === index ? { ...item, kwh: Number.isFinite(parsed) ? parsed : 0 } : item,
+      i === index ? { ...item, origin: item.origin === "estimado" ? "estimado" as const : undefined, kwh: Number.isFinite(parsed) ? parsed : 0 } : item,
     );
     onChange(next);
   }
@@ -36,7 +36,7 @@ export function ConsumptionHistoryGrid({ history, onChange }: ConsumptionHistory
   function applyQuickAverage() {
     const val = Number(quickAverage.replace(",", "."));
     if (!Number.isFinite(val) || val <= 0) return;
-    onChange(history.map((item) => ({ ...item, kwh: Math.round(val) })));
+    onChange(history.map((item) => ({ ...item, origin:"estimado", kwh: Math.round(val) })));
     setQuickAverage("");
   }
 
@@ -146,7 +146,7 @@ export function ConsumptionHistoryGrid({ history, onChange }: ConsumptionHistory
               htmlFor={`month-kwh-${idx}`}
               className="block text-[11px] font-semibold text-[var(--ink-muted)]"
             >
-              {item.month}
+              {item.month}{item.origin === "estimado" && " · estimado"}
             </label>
             <div className="mt-1 flex items-center gap-1">
               <input

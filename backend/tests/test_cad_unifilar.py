@@ -90,13 +90,14 @@ def test_cad_unifilar_modes_layers_utilities_and_dxf_validity(tmp_path: Path):
                 headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
                     "client_name": ext["extracted"]["client_name"],
-                    "client_document": ext["extracted"]["client_document"],
+                    "client_document": "",  # CPF inválido no exemplo CPFL
                     "installation_address": ext["extracted"]["installation_address"],
                     "utility_company": ext["extracted"]["utility_company"],
                     "connection_type": ext["extracted"]["connection_type"],
                     "tariff_brl_kwh": ext["extracted"]["tariff_brl_kwh"],
                     "consumption_history": ext["extracted"]["consumption_history"],
                     "module_power_wp": 555,
+                    "field_provenance": ext["field_provenance"],
                     "attachments": [ext["attachment"]],
                 },
             ).json()

@@ -165,7 +165,8 @@ def test_scanned_blank_pdf_flags_manual_reading_required_without_fake_extraction
     assert any("leitura manual" in w.lower() for w in warnings)
 
 
-def test_png_ocr_extracts_energisa_fields_when_legible():
+def test_png_ocr_extracts_energisa_fields_when_legible(monkeypatch):
+    monkeypatch.setattr("app.services.invoice_pipeline.enabled", lambda: True)
     img = Image.new("RGB", (1200, 420), (255, 255, 255))
     draw = ImageDraw.Draw(img)
     lines = [
@@ -191,8 +192,8 @@ def test_png_ocr_extracts_energisa_fields_when_legible():
             local_only=True,
         )
     )
-    assert method in ("ocr_tesseract", "manual_fallback")
-    if method == "ocr_tesseract":
+    assert method in ("ocr_hybrid", "manual_fallback")
+    if method == "ocr_hybrid":
         assert extracted.utility_company == "Energisa Sul-Sudeste"
         assert extracted.connection_type == "Trifásico"
 
@@ -259,13 +260,12 @@ def test_no_inferred_subgroup_and_prioritize_valid_uc():
     assert not detect_uc_number("Código cliente: 987654321")[0]
 
 
-def test_oversized_scan_not_rendered(monkeypatch):
-    from types import SimpleNamespace
-    from contextlib import nullcontext
-    from app.services import invoice_parser
-    calls = []
-    page = SimpleNamespace(rect=SimpleNamespace(width=50000, height=50000),
-                           get_pixmap=lambda **kw: calls.append(kw))
-    monkeypatch.setattr(invoice_parser, "pymupdf", SimpleNamespace(open=lambda **kw: nullcontext([page])))
-    assert invoice_parser.extract_text_from_scanned_pdf(b"pdf") == ""
-    assert not calls
+def test_oversized_scan_not_rendered():
+    buf = io.BytesIO()
+    pdf = canvas.Canvas(buf, pagesize=(50000,50000))
+    pdf.showPage()
+    pdf.save()
+    attempts=[]
+    data=asyncio.run(extract_invoice_data(buf.getvalue(),"test.pdf","application/pdf",
+                                          before_ocr=lambda:attempts.append(1)))[0]
+    assert "image_too_large" in data.codes and not attempts

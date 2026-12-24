@@ -34,6 +34,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgdk-pixbuf-2.0-0 \
     libffi-dev \
     shared-mime-info \
+    libseccomp2 \
     tesseract-ocr \
     tesseract-ocr-por \
     fonts-liberation \
@@ -61,6 +62,7 @@ RUN pip install --no-cache-dir --require-hashes -r /app/backend/requirements.loc
 
 # Copia código e ativos do Backend (backend/tests excluído via .dockerignore)
 COPY backend/ /app/backend/
+RUN python -I /app/backend/app/services/invoice_worker.py verify
 COPY specs/unifilar/ /app/specs/unifilar/
 
 # Copia build pronto do Frontend Next.js

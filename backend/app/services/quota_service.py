@@ -220,6 +220,15 @@ def enforce_storage_quota(
         )
 
 
+def countable_usage(now: datetime):
+    """A reserva de OCR expira se a API morrer antes do estorno (prazo do job de 15 s)."""
+    return TenantUsageEvent.status.in_(("ok", "attempt", "failed")) & (
+        (TenantUsageEvent.operation != "ocr")
+        | (TenantUsageEvent.status != "attempt")
+        | (TenantUsageEvent.created_at >= now - timedelta(minutes=2))
+    )
+
+
 def _check_operation_quota(
     db: Session,
     *,
@@ -241,7 +250,7 @@ def _check_operation_quota(
                 select(func.coalesce(func.sum(TenantUsageEvent.units), 0)).where(
                     TenantUsageEvent.integrador_id == integrador_id,
                     TenantUsageEvent.operation == operation,
-                    TenantUsageEvent.status.in_(("ok", "attempt", "failed")),
+                    countable_usage(now),
                     TenantUsageEvent.created_at >= day_since,
                 )
             )
@@ -266,7 +275,7 @@ def _check_operation_quota(
                 TenantUsageEvent.integrador_id == integrador_id,
                 TenantUsageEvent.usuario_id == usuario_id,
                 TenantUsageEvent.operation == operation,
-                TenantUsageEvent.status.in_(("ok", "attempt", "failed")),
+                countable_usage(now),
                 TenantUsageEvent.created_at >= hour_since,
             )
         )
@@ -285,7 +294,7 @@ def _check_operation_quota(
 
 def enforce_operation_quota(db: Session, *, integrador_id: str, usuario_id: str | None,
                             plano: str, operation: str) -> str:
-    """Cobra a tentativa antes do trabalho. Falha ou crash não devolve CPU já consumida."""
+    """Reserva antes do trabalho. OCR tem estorno e prazo próprios."""
     from app.core.database import apply_postgres_rls_context
     denied = None
     with Session(db.get_bind()) as ledger, ledger.begin():
@@ -315,12 +324,13 @@ def get_tenant_quota_status(db: Session, *, integrador_id: str, plano: str) -> d
         db.scalar(select(func.count(Project.id)).where(Project.integrador_id == integrador_id)) or 0
     )
     files_count, storage_bytes = _tenant_storage_totals(db, integrador_id)
-    day_since = datetime.now(timezone.utc) - timedelta(hours=24)
+    now = datetime.now(timezone.utc)
+    day_since = now - timedelta(hours=24)
     op_rows = db.execute(
         select(TenantUsageEvent.operation, func.coalesce(func.sum(TenantUsageEvent.units), 0))
         .where(
             TenantUsageEvent.integrador_id == integrador_id,
-            TenantUsageEvent.status.in_(("ok", "attempt", "failed")),
+            countable_usage(now),
             TenantUsageEvent.created_at >= day_since,
         )
         .group_by(TenantUsageEvent.operation)

@@ -338,6 +338,8 @@ def create_project(
     x_declaracao: Literal["dados-cliente-v1"] = Header(...),
 ) -> ProjectResponse:
     """Cria um novo projeto isolado ao integrador, criptografando dados LGPD do cliente e promovendo arquivos para o caminho definitivo."""
+    from app.services.invoice_merge import validate_creation
+    validate_creation(payload, ctx)
     from app.services.quota_service import enforce_project_quota
 
     try:
@@ -469,12 +471,11 @@ def create_project(
     from app.services.engineering_engine import sync_project_engineering_result
 
     if payload.field_provenance:
-        from app.services.invoice_merge import verify_preview, _read_current_values, _values_equal
-        invoice = next((a for a in payload.attachments if a.category == "invoice"), None)
-        verify_preview(ctx.integrador_id, None, invoice, payload.field_provenance)
+        from app.services.invoice_merge import _read_current_values, _values_equal
         current = _read_current_values(project)
         apply_canonical_update(project, {"provenance_v1": {
-            k: v for k, v in payload.field_provenance.items() if _values_equal(k, current.get(k), v.valor)
+            k: v for k, v in payload.field_provenance.items()
+            if v.estado != "bloqueado" and _values_equal(k, current.get(k), v.valor)
         }})
     sync_project_engineering_result(project, db=db)
     for att in payload.attachments:
