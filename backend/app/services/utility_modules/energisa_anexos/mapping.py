@@ -53,7 +53,11 @@ def map_inputs(project, cfg, code):
     src = data["SOLICITACAO"]
     md = data["MD-SOLAR"]
     s = project.sizing_details or {}
-    bom = (s.get("bom") or {}).get("values", {})
+    from app.services.canonical_source import resolve_canonical_grounding
+    bom = dict((s.get("bom") or {}).get("values", {}))
+    rods = resolve_canonical_grounding(project).rods
+    if rods is not None:
+        bom["rods"] = rods
     errors = []
 
     def check(ok, label):

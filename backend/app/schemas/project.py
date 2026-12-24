@@ -61,7 +61,7 @@ class ProjectCreate(ProjectSite):
     uc_number: str | None = Field(default=None, max_length=40)
     consumer_class: str | None = Field(default=None, max_length=80)
     subgroup: str | None = Field(default=None, max_length=60)
-    grid_voltage: str | None = Field(default=None, max_length=30)
+    grid_voltage: Literal["", "127/220", "220/380", "127/254", "120/240", "115/230", "220/440"] | None = None
     reference_month: str | None = Field(default=None, max_length=20)
     mailing_address: str | None = Field(default=None, max_length=500)
     installation_address_structured: dict[str, Any] | None = None
@@ -105,7 +105,7 @@ class ProjectUpdate(BaseModel):
     uc_number: str | None = Field(default=None, max_length=40)
     consumer_class: str | None = Field(default=None, max_length=80)
     subgroup: str | None = Field(default=None, max_length=60)
-    grid_voltage: str | None = Field(default=None, max_length=30)
+    grid_voltage: Literal["", "127/220", "220/380", "127/254", "120/240", "115/230", "220/440"] | None = None
     installation_address: str | None = Field(default=None, min_length=5, max_length=500)
     utility_company: UtilityCompany | None = None
     connection_type: ConnectionType | None = None

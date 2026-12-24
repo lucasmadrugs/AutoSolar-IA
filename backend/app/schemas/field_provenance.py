@@ -5,7 +5,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-FieldOrigin = Literal["fatura", "manual", "cliente_existente", "calculo", "padrao", "importacao"]
+FieldOrigin = Literal["fatura", "manual", "cliente_existente", "calculo", "padrao", "importacao", "legado"]
 FieldState = Literal["candidato", "confirmado", "estimado", "divergente", "bloqueado"]
 
 
@@ -21,3 +21,16 @@ class FieldProvenance(BaseModel):
     confirmado_por: str | None = None
     confirmado_em: str | None = None
     valor_anterior: Any = None
+
+
+def read_saved_provenance(raw: Any) -> dict[str, FieldProvenance]:
+    """Tolera apenas na leitura registros legados inválidos. A entrada HTTP segue estrita."""
+    from pydantic import ValidationError
+
+    valid = {}
+    for key, data in (raw.items() if isinstance(raw, dict) else ()):
+        try:
+            valid[key] = FieldProvenance.model_validate(data)
+        except ValidationError:
+            continue
+    return valid

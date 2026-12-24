@@ -315,3 +315,28 @@ def test_canonical_update_marks_dependent_documents_stale(env):
     assert gf2["invalidation"]["desatualizados"] or (
         gf2["invalidation"]["base_fingerprint"] != gf1["invalidation"]["base_fingerprint"]
     )
+
+
+def test_legacy_first_write_and_malformed_saved_provenance():
+    from app.services.invoice_merge import _read_current_values, record_manual_changes
+    project = SimpleNamespace(
+        uc_number=None, grid_voltage=None, subgroup=None, consumer_class=None, canonical_data={},
+        homologation_config={"uc_number": "12345678", "grid_voltage": "127/220",
+                             "provenance_v1": {"uc_number": {"estado": "desconhecido"}}},
+    )
+    assert not read_canonical_source(project).provenance_v1
+    record_manual_changes(project, _read_current_values(project), "user")
+    assert project.uc_number == "12345678"
+    assert project.grid_voltage == "127/220"
+    assert read_canonical_source(project).provenance_v1["uc_number"].origem == "legado"
+
+
+def test_manual_address_invalidates_previous_structured_copy():
+    from app.services.invoice_merge import _read_current_values, record_manual_changes
+    project = SimpleNamespace(installation_address="Rua Antiga, 1", canonical_data={
+        "installation_address_structured": {"street": "Rua Antiga", "number": "1"},
+    }, homologation_config={"official_forms": {"street": "Rua Antiga", "number": "1"}})
+    before = _read_current_values(project)
+    project.installation_address = "Rua Nova, 42 - Centro, Assis - SP"
+    record_manual_changes(project, before, "user")
+    assert read_canonical_source(project).installation_address_structured.street == "Rua Nova"

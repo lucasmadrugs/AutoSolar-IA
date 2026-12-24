@@ -302,3 +302,43 @@ def test_invalid_creation_provenance(env):
                        tariff_brl_kwh=.9, consumption_history=[{"month":"JAN/26","kwh":500}],
                        field_provenance={"uc_number": invalid})
         assert c.post("/api/v1/projects", headers=CREATE_HEADERS, json=payload).status_code == 422
+
+
+def test_native_pdf_does_not_reserve_ocr_and_denial_leaves_no_file(env, monkeypatch):
+    from fastapi import HTTPException
+    from app.services import quota_service
+    from io import BytesIO
+    from PIL import Image
+
+    client, _ = env
+    pid = _create_project(client)["id"]
+    def deny(*args, **kwargs):
+        raise HTTPException(429, "OCR indisponível")
+    monkeypatch.setattr(quota_service, "enforce_operation_quota", deny)
+    url = f"/api/v1/projects/{pid}/invoice/preview-merge"
+    pdf, name = generate_sample_invoice_pdf("energisa_ess_bifasico")
+    assert client.post(url, headers=EXTRACT_HEADERS, files={"file":(name,pdf,"application/pdf")}).status_code == 200
+    root = Path(settings.private_storage_dir)
+    files = {f for f in root.rglob("*") if f.is_file()}
+    img = BytesIO()
+    Image.new("RGB", (25,25)).save(img, "PNG")
+    assert client.post(url, headers=EXTRACT_HEADERS, files={"file":("f.png",img.getvalue(),"image/png")}).status_code == 429
+    assert files == {f for f in root.rglob("*") if f.is_file()}
+
+
+def test_signed_create_roundtrip_browser_numbers(env):
+    import json
+    c, _ = env
+    pdf, name = generate_sample_invoice_pdf("energisa_ess_bifasico")
+    response = c.post("/api/v1/extraction/invoice", headers=EXTRACT_HEADERS,
+                      files={"file": (name, pdf, "application/pdf")})
+    preview = json.loads(response.content, parse_float=lambda n: int(float(n)) if float(n).is_integer() else float(n))
+    project = _create_project(c, uc_number=preview["extracted"]["uc_number"],
+                              field_provenance=preview["field_provenance"], attachments=[preview["attachment"]])
+    assert project["homologation_config"]["provenance_v1"]["uc_number"]["origem"] == "fatura"
+
+
+def test_empty_voltage_is_absent_not_invalid_config(env):
+    c, _ = env
+    project = _create_project(c, grid_voltage="")
+    assert c.get("/api/v1/projects/" + project["id"] + "/homologation").status_code == 200

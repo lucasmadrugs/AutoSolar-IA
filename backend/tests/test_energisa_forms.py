@@ -270,3 +270,37 @@ def test_titularidade_compartilhada():
     assert not map_inputs(project, cfg, "ESS")[1]
     cfg.official_forms.same_area = False
     assert "área de concessão" in str(map_inputs(project, cfg, "ESS")[1])
+
+
+def test_canonical_corrections_replace_old_cells_and_annex():
+    from app.services.utility_modules.energisa_anexos.service import generate
+    project, cfg = fixture()
+    project.uc_number = "99887766"
+    project.homologation_config = cfg.model_dump()
+    project.canonical_data = {
+        "installation_address_structured": {"street": "Rua Nova"},
+        "contacts": {"phone": "18991110000", "mobile": "18991110000"},
+        "grounding": {"earth_mm2": 16},
+        "loads": [{"name": "Bomba", "watts": 800, "factor": 1, "quantity": 1}],
+    }
+    _, sheet = generate(project, cfg, "ESS", "official_sheet")
+    with _read(sheet) as z:
+        request = _values(z, 6)
+        assert request["C7"] == "99887766"
+        assert request["C9"] == "Rua Nova"
+        assert request["C12"] == "18991110000"
+        assert _values(z, 7)["C16"] == "Bomba"
+        assert _values(z, 10)["G22"] == "16"
+    _, pdf = generate(project, cfg, "ESS", "official_compensation")
+    assert "99887766" in "".join(page.extract_text() for page in PdfReader(BytesIO(pdf)).pages)
+
+
+def test_crosscheck_reads_generated_annex_and_workbook():
+    from app.services import dossier_crosscheck as checks
+    from app.services.utility_modules.energisa_anexos.service import generate
+    project, cfg = fixture()
+    name, pdf = generate(project, cfg, "ESS", "official_compensation")
+    sheet, data = generate(project, cfg, "ESS", "official_sheet")
+    assert checks.generated_sheet_cells({sheet: data})[6] == {"C7": cfg.uc_number, "J15": cfg.grid_voltage}
+    assert checks.generated_allocations_total({name: pdf}) == sum(a.percentage for a in cfg.credit_allocations)
+    assert checks.generated_allocations_total({name: b"pdf incompleto"}) is None

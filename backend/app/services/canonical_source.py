@@ -180,7 +180,7 @@ def resolve_applicant(
         role
         or canonical.get("applicant_role")
         or forms_dict.get("applicant_role")
-        or ("titular" if cfg.get("applicant_is_holder", True) else "terceiro")
+        or ("titular" if (cfg.get("guided_flow") or {}).get("applicant_is_holder", cfg.get("applicant_is_holder", True)) else "terceiro")
     )
     if chosen_role == "titular":
         return CanonicalApplicant(
@@ -323,11 +323,8 @@ def read_canonical_source(project: Any) -> CanonicalSourceSnapshot:
     grounding = resolve_canonical_grounding(project)
 
     raw_prov = canonical.get("provenance_v1") or cfg.get("provenance_v1") or {}
-    prov_map = {
-        k: FieldProvenance(**v)
-        for k, v in raw_prov.items()
-        if isinstance(v, dict)
-    }
+    from app.schemas.field_provenance import read_saved_provenance
+    prov_map = read_saved_provenance(raw_prov)
 
     return CanonicalSourceSnapshot(
         client_name=str(getattr(project, "client_name", "") or "").strip(),
@@ -351,6 +348,21 @@ def read_canonical_source(project: Any) -> CanonicalSourceSnapshot:
         grounding=grounding,
         provenance_v1=prov_map,
     )
+
+
+def refresh_installation_address(project: Any) -> None:
+    """Descarta elementos do endereço anterior que a nova leitura não comprova."""
+    parsed = parse_structured_address(project.installation_address)
+    data = parsed.model_dump() if parsed else {}
+    project.canonical_data = dict(project.canonical_data or {}, installation_address_structured=data)
+    cfg = dict(project.homologation_config or {})
+    for key in ("official_forms", "official_forms_draft"):
+        if cfg.get(key):
+            form = dict(cfg[key])
+            for part in ("street", "number", "district", "city", "state", "postal_code"):
+                form[part] = data.get(part) or ""
+            cfg[key] = form
+    project.homologation_config = cfg
 
 
 def apply_canonical_update(project: Any, updates: dict[str, Any]) -> None:
@@ -380,7 +392,7 @@ def apply_canonical_update(project: Any, updates: dict[str, Any]) -> None:
         gv = str(updates["grid_voltage"]).strip()
         if hasattr(project, "grid_voltage"):
             project.grid_voltage = gv
-        cfg["grid_voltage"] = gv
+        cfg["grid_voltage"] = gv or None
 
     if "reference_month" in updates and updates["reference_month"] is not None:
         rm = str(updates["reference_month"]).strip()
@@ -393,7 +405,7 @@ def apply_canonical_update(project: Any, updates: dict[str, Any]) -> None:
         canonical["installation_address_structured"] = data
         forms = dict(cfg.get("official_forms") or {})
         for key in ("street", "number", "complement", "district", "city", "state", "postal_code"):
-            if data.get(key) and not forms.get(key):
+            if key != "complement" and data.get(key):
                 forms[key] = str(data[key]).strip()
         cfg["official_forms"] = forms
 
@@ -419,6 +431,10 @@ def apply_canonical_update(project: Any, updates: dict[str, Any]) -> None:
         canonical["provenance_v1"] = prov
         cfg["provenance_v1"] = prov
 
+    for key in ("loads", "declarations", "applicant_role"):
+        if updates.get(key) is not None:
+            canonical[key] = updates[key]
+
     if "grounding" in updates and isinstance(updates["grounding"], dict):
         grounding = dict(canonical.get("grounding") or {})
         grounding.update({k: v for k, v in updates["grounding"].items() if v is not None})
@@ -434,41 +450,33 @@ def resolve_energisa_effective_forms(project: Any, cfg: Any) -> Any:
     snap = read_canonical_source(project)
     eff = deepcopy(cfg)
 
-    if not str(getattr(eff, "uc_number", None) or "").strip() and snap.uc_number:
-        eff.uc_number = snap.uc_number
-    eff.consumer_class = normalize_consumer_class(str(getattr(eff, "consumer_class", None) or "") or snap.consumer_class)
-    if not str(getattr(eff, "subgroup", None) or "").strip() and snap.subgroup:
-        eff.subgroup = snap.subgroup
-    if not str(getattr(eff, "grid_voltage", None) or "").strip() and snap.grid_voltage:
-        eff.grid_voltage = snap.grid_voltage
+    canonical = getattr(project, "canonical_data", None) or {}
+    for key in ("uc_number", "consumer_class", "subgroup", "grid_voltage"):
+        if getattr(snap, key):
+            setattr(eff, key, getattr(snap, key))
 
     forms = getattr(eff, "official_forms", None)
     if forms is None:
         return eff
 
-    # Endereço estruturado
     if snap.installation_address_structured:
         for attr in ("street", "number", "district", "city", "state", "postal_code"):
-            if not str(getattr(forms, attr, "") or "").strip():
-                val = getattr(snap.installation_address_structured, attr, "")
-                if val:
-                    setattr(forms, attr, val)
+            val = getattr(snap.installation_address_structured, attr, "")
+            if val and (canonical.get("installation_address_structured") or not getattr(forms, attr)):
+                setattr(forms, attr, val)
 
-    # Contatos do titular
-    if not str(getattr(forms, "phone", "") or "").strip() and snap.contacts.phone:
-        forms.phone = snap.contacts.phone
-    if not str(getattr(forms, "mobile", "") or "").strip() and (snap.contacts.mobile or snap.contacts.phone):
-        forms.mobile = snap.contacts.mobile or snap.contacts.phone
-    if not str(getattr(forms, "email", "") or "").strip() and snap.contacts.email:
-        forms.email = snap.contacts.email
-
-    # Solicitante derivado
-    if not str(getattr(forms, "applicant", "") or "").strip() and snap.applicant.name:
-        forms.applicant = snap.applicant.name
-    if not str(getattr(forms, "applicant_phone", "") or "").strip() and snap.applicant.phone:
-        forms.applicant_phone = snap.applicant.phone
-    if not str(getattr(forms, "applicant_email", "") or "").strip() and snap.applicant.email:
-        forms.applicant_email = snap.applicant.email
+    contacts = _read_contacts(project, canonical, forms.model_dump())
+    applicant = resolve_applicant(project, contacts=contacts, forms=forms.model_dump())
+    for key in ("phone", "email", "mobile", "business_phone"):
+        if value := getattr(contacts, key, None):
+            setattr(forms, key, value)
+    for target, value in (("applicant", applicant.name), ("applicant_phone", applicant.phone),
+                          ("applicant_email", applicant.email)):
+        if value:
+            setattr(forms, target, value)
+    for key in ("loads", "declarations"):
+        if key in canonical:
+            setattr(forms, key, getattr(type(forms).model_validate({key: canonical[key]}), key))
 
     # Modalidade sincronizada a partir de beneficiárias
     if getattr(eff, "credit_allocations", None):
@@ -483,13 +491,13 @@ def resolve_energisa_effective_forms(project: Any, cfg: Any) -> Any:
 
     # Coordenada canônica da entrada
     if snap.entry_coordinate:
-        if getattr(forms, "entry_latitude", None) is None:
-            forms.entry_latitude = snap.entry_coordinate.latitude
-        if getattr(forms, "entry_longitude", None) is None:
-            forms.entry_longitude = snap.entry_coordinate.longitude
-
-    # Aterramento unificado
-    if getattr(forms, "earth_mm2", None) is None and snap.grounding.earth_mm2 is not None:
+        forms.entry_latitude = snap.entry_coordinate.latitude
+        forms.entry_longitude = snap.entry_coordinate.longitude
+    if snap.grounding.earth_mm2 is not None:
         forms.earth_mm2 = int(round(snap.grounding.earth_mm2))
-
+    if getattr(eff, "site_survey", None):
+        for key, val in (("rods", snap.grounding.rods), ("resistance", snap.grounding.resistance_ohm),
+                         ("earth_mm2", snap.grounding.earth_mm2)):
+            if val is not None:
+                setattr(eff.site_survey, key, val)
     return eff

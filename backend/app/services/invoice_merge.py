@@ -8,7 +8,7 @@ import hmac
 import time
 
 from app.core.config import settings
-from copy import deepcopy
+from app.schemas.field_provenance import read_saved_provenance
 from datetime import datetime, timezone
 from typing import Any
 
@@ -224,7 +224,17 @@ def _signature(tenant, project_id, attachment, fields, method, expires, extracte
             attachment.model_dump(exclude={"preview_token"}),
             {key: fp.model_dump(mode="json") for key, fp in fields.items()},
             extracted.model_dump(mode="json") if extracted else None]
-    payload = json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
+    # JSON.stringify envia 500.0 como 500, inclusive dentro de valor/histórico.
+    def canonical_numbers(value):
+        if isinstance(value, dict):
+            return {key: canonical_numbers(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [canonical_numbers(item) for item in value]
+        if isinstance(value, float) and value.is_integer():
+            return int(value)
+        return value
+
+    payload = json.dumps(canonical_numbers(data), sort_keys=True, separators=(",", ":")).encode()
     return hmac.new(settings.jwt_secret_key.encode(), payload, hashlib.sha256).hexdigest()
 
 
@@ -245,8 +255,22 @@ def verify_preview(tenant, project_id, attachment, fields, extracted=None):
 
 
 def record_manual_changes(project, before, user_id):
+    from app.services.canonical_source import apply_canonical_update, refresh_installation_address
+
+    if before.get("installation_address") != getattr(project, "installation_address", ""):
+        refresh_installation_address(project)
     after = _read_current_values(project)
     stored = _get_stored_provenance(project)
+    missing = {}
+    for key in ("uc_number", "consumer_class", "subgroup", "grid_voltage"):
+        field = "nominal_voltage" if key == "grid_voltage" else key
+        if not getattr(project, key, None) and after[field]:
+            missing[key] = after[field]
+            stored.setdefault(field, FieldProvenance(
+                valor=after[field], origem="legado", estado="candidato",
+            ).model_dump())
+    if missing:
+        apply_canonical_update(project, missing)
     for key, value in after.items():
         if before.get(key) != value:
             stored[key] = FieldProvenance(
@@ -259,10 +283,10 @@ def record_manual_changes(project, before, user_id):
 def _get_stored_provenance(project: Any) -> dict[str, dict[str, Any]]:
     canonical = getattr(project, "canonical_data", None)
     if isinstance(canonical, dict) and isinstance(canonical.get("provenance_v1"), dict):
-        return deepcopy(canonical["provenance_v1"])
+        return {k: v.model_dump() for k, v in read_saved_provenance(canonical["provenance_v1"]).items()}
     cfg = getattr(project, "homologation_config", None)
     if isinstance(cfg, dict) and isinstance(cfg.get("provenance_v1"), dict):
-        return deepcopy(cfg["provenance_v1"])
+        return {k: v.model_dump() for k, v in read_saved_provenance(cfg["provenance_v1"]).items()}
     return {}
 
 
@@ -514,7 +538,9 @@ def _apply_field_value(project: Any, field: str, value: Any) -> None:
     elif field == "connection_type":
         project.connection_type = str(value).strip()
     elif field == "installation_address":
+        from app.services.canonical_source import refresh_installation_address
         project.installation_address = str(value).strip()
+        refresh_installation_address(project)
     elif field == "tariff_brl_kwh":
         project.tariff_brl_kwh = float(value)
     elif field == "consumption_history":
