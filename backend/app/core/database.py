@@ -149,6 +149,16 @@ def init_db() -> None:
                 conn.execute(text("ALTER TABLE projects ADD COLUMN cliente_id VARCHAR(36)"))
             if "anonimizado_lgpd" not in cols:
                 conn.execute(text(f"ALTER TABLE projects ADD COLUMN anonimizado_lgpd BOOLEAN DEFAULT {bool_false} NOT NULL"))
+            for col_name, col_def in (
+                ("uc_number", "TEXT DEFAULT '' NOT NULL"),
+                ("consumer_class", "VARCHAR(80) DEFAULT '' NOT NULL"),
+                ("subgroup", "VARCHAR(60) DEFAULT '' NOT NULL"),
+                ("grid_voltage", "VARCHAR(30) DEFAULT '' NOT NULL"),
+                ("canonical_data", "JSON DEFAULT '{}' NOT NULL"),
+                ("engineering_result", "JSON DEFAULT '{}' NOT NULL"),
+            ):
+                if col_name not in cols:
+                    conn.execute(text(f"ALTER TABLE projects ADD COLUMN {col_name} {col_def}"))
 
         if "technical_profiles" in tables:
             cols = {col["name"] for col in inspector.get_columns("technical_profiles")}
@@ -193,6 +203,7 @@ def init_db() -> None:
             conn.execute(text(policy.read_text(encoding="utf-8")))
             conn.execute(text((policy.parents[1] / "add_projeto_bom_detalhado.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parents[1] / "add_projeto_diagrama_overrides.sql").read_text(encoding="utf-8")))
+            conn.execute(text((policy.parent / "008_canonical_energisa_source.sql").read_text(encoding="utf-8")))
 
 
 def verify_postgres_runtime(connection) -> None:
@@ -206,6 +217,9 @@ def verify_postgres_runtime(connection) -> None:
     connection.exec_driver_sql("SET LOCAL ROLE autosolar_tenant")
     connection.exec_driver_sql("SELECT id FROM tenant_usage_events LIMIT 0")
     connection.exec_driver_sql("SELECT lock_key FROM operation_locks LIMIT 0")
+    connection.exec_driver_sql(
+        "SELECT uc_number, consumer_class, subgroup, grid_voltage, canonical_data, engineering_result FROM projects LIMIT 0"
+    )
     ready = connection.scalar(text("""
         SELECT bool_and(relrowsecurity) AND count(*)=8 FROM pg_class
         WHERE relnamespace='public'::regnamespace
@@ -224,4 +238,4 @@ def verify_postgres_runtime(connection) -> None:
                 AND qual LIKE '%platform_admin%' AND qual NOT LIKE '%platform_editor%'))
     """))
     if not ready:
-        raise RuntimeError("Políticas RLS desatualizadas. Aplique 004–007 e rls_autosolar.sql antes do deploy.")
+        raise RuntimeError("Políticas RLS desatualizadas. Aplique 004–008 e rls_autosolar.sql antes do deploy.")

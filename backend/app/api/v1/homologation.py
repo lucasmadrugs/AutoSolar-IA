@@ -354,10 +354,29 @@ def save_project_homologation_config(
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     _validate_homologation_photo_refs(payload, ctx.integrador_id)
-    if payload.uc_number.strip() != (project.homologation_config or {}).get("uc_number", "") and "uc_number" in payload.model_fields_set:
+    from app.services.invoice_merge import _read_current_values, record_manual_changes
+    from app.services.canonical_source import apply_canonical_update
+    before = _read_current_values(project)
+    saved_cfg = project.homologation_config or {}
+    old_uc = str(getattr(project, "uc_number", None) or saved_cfg.get("uc_number") or "").strip()
+    if (
+        "uc_number" in payload.model_fields_set
+        and payload.uc_number.strip() != old_uc
+        and (old_uc or saved_cfg.get("localizacao_v1"))
+    ):
         from app.services.bom_service import refresh_energy
         invalidate(project)
         refresh_energy(project)
+    updates = payload.model_dump(exclude_unset=True, mode="json")
+    if "grid_voltage" in updates and updates["grid_voltage"] is None:
+        updates["grid_voltage"] = ""
+    forms = updates.get("official_forms") or {}
+    survey = updates.get("site_survey") or {}
+    apply_canonical_update(project, {
+        **updates, "loads": forms.get("loads"), "declarations": forms.get("declarations"),
+        "grounding": {"earth_mm2": survey.get("earth_mm2", forms.get("earth_mm2")),
+                      "resistance_ohm": survey.get("resistance"), "rods": survey.get("rods")},
+    })
     dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
 
     existing_cfg = dict(project.homologation_config or {})
@@ -383,10 +402,42 @@ def save_project_homologation_config(
         }
     )
     if dossier.official_forms:
+        existing_cfg.pop("official_forms_draft", None)
         existing_cfg["official_forms"] = dossier.official_forms.model_dump(mode="json")
     else:
         existing_cfg.pop("official_forms", None)
+        if payload.official_forms_draft is not None:
+            existing_cfg["official_forms_draft"] = payload.official_forms_draft.model_dump(mode="json")
+        elif "official_forms_draft" in payload.model_fields_set:
+            existing_cfg.pop("official_forms_draft", None)
+    # Não promova a sugestão exibida no estudo a medição declarada.
+    for key in ("min_ambient_temp_c", "dc_cable_distance_m", "ac_cable_distance_m"):
+        if key not in updates and key not in (project.homologation_config or {}):
+            existing_cfg.pop(key, None)
+    existing_cfg["study_defaults"] = [
+        key for key in existing_cfg.get("study_defaults", []) if key not in updates
+    ]
     project.homologation_config = existing_cfg
+
+    survey_data = existing_cfg.get("site_survey") if isinstance(existing_cfg.get("site_survey"), dict) else {}
+    apply_canonical_update(
+        project,
+        {
+            "uc_number": dossier.uc_number,
+            "consumer_class": dossier.consumer_class,
+            "subgroup": dossier.subgroup,
+            "grid_voltage": dossier.grid_voltage,
+            "grounding": {
+                "earth_mm2": survey_data.get("earth_mm2"),
+                "rods": survey_data.get("rods"),
+                "resistance_ohm": survey_data.get("resistance"),
+            },
+        },
+    )
+    record_manual_changes(project, before, ctx.usuario_id)
+    from app.services.engineering_engine import sync_project_engineering_result
+
+    sync_project_engineering_result(project, db=db)
     db.commit()
     db.refresh(project)
     return dossier
@@ -569,6 +620,38 @@ def download_individual_homologation_pdf(
     )
 
 
+@router.get("/projects/{project_id}/homologation/manifest")
+def get_project_homologation_manifest(
+    project_id: str,
+    export_mode: Literal["estudo", "pronto"] = Query(default="estudo"),
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> dict:
+    """Retorna o manifesto verificável do dossiê (versões, hashes de templates, equipamentos, alertas e conferência cruzada)."""
+    from app.services.art_service import build_art_draft
+    from app.services.dossier_crosscheck import run_dossier_crosscheck
+    from app.services.dossier_manifest import build_dossier_manifest
+    from app.services.engineering_engine import compute_engineering_result
+    from app.services.financial_engine import build_commercial_proposal_analysis
+
+    project = get_owned_project_or_403(db, project_id, ctx)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    dossier = evaluate_homologation_dossier(db, project, profile)
+    eng = compute_engineering_result(project, db=db)
+    art_draft = build_art_draft(project, profile)
+    proposal = build_commercial_proposal_analysis(project)
+    crosscheck = run_dossier_crosscheck(project, dossier, eng, art_draft, proposal)
+    return build_dossier_manifest(
+        project,
+        profile,
+        dossier,
+        eng,
+        crosscheck,
+        export_mode=export_mode,
+        approved_by=ctx.usuario_nome or ctx.usuario_id,
+    )
+
+
 @router.post("/projects/{project_id}/homologation/dossier/zip")
 def download_homologation_zip(
     project_id: str,
@@ -595,16 +678,23 @@ def download_homologation_zip(
         if flow.revisao_final.bloqueado_exportacao_pronto:
             raise HTTPException(
                 status_code=422,
-                detail=(
-                    "Exportação como 'pronto para protocolo' bloqueada: conclua a Revisão final e resolva "
-                    f"{flow.revisao_final.total_erros_graves} erro(s) grave(s) e "
-                    f"{flow.revisao_final.total_pendencias} pendência(s)."
-                ),
+                detail=flow.revisao_final.motivos_pronto + [
+                    f"{p.codigo} · {p.titulo}" for p in flow.revisao_final.pendencias
+                    if p.severidade in {"erro_grave", "pendencia"}
+                ],
             )
     started = time.monotonic()
     try:
         with guarded_operation("zip", tenant=ctx.integrador_id):
-            zip_bytes, zip_name = generate_homologation_zip(db, project, profile, config_override=payload)
+            zip_bytes, zip_name = generate_homologation_zip(
+                db,
+                project,
+                profile,
+                config_override=payload,
+                export_mode=export_mode,
+                approved_by=ctx.usuario_nome or ctx.usuario_id,
+                declaration=x_declaracao,
+            )
     except HTTPException:
         raise
     except Exception as exc:
@@ -672,11 +762,10 @@ def download_homologation_unified_pdf(
         if flow.revisao_final.bloqueado_exportacao_pronto:
             raise HTTPException(
                 status_code=422,
-                detail=(
-                    "Exportação como 'pronto para protocolo' bloqueada: conclua a Revisão final e resolva "
-                    f"{flow.revisao_final.total_erros_graves} erro(s) grave(s) e "
-                    f"{flow.revisao_final.total_pendencias} pendência(s)."
-                ),
+                detail=flow.revisao_final.motivos_pronto + [
+                    f"{p.codigo} · {p.titulo}" for p in flow.revisao_final.pendencias
+                    if p.severidade in {"erro_grave", "pendencia"}
+                ],
             )
     try:
         with metered_operation(db, ctx, "pdf"):

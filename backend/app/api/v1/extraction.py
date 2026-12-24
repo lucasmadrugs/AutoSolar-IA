@@ -12,7 +12,7 @@ from app.services.audit_service import record_audit_log
 from app.core.auth import CurrentIntegradorContext, get_current_integrador
 from app.schemas.extraction import InvoiceExtractionResponse, UploadedFileRef
 from app.schemas.sizing import QuickSizingRequest
-from app.services.invoice_extractor import extract_invoice_data, generate_sample_invoice_pdf
+from app.services.invoice_extractor import extract_saved_invoice, generate_sample_invoice_pdf
 from app.services.financial_engine import quick_site_preview
 from app.services.storage_service import save_uploaded_file
 
@@ -32,15 +32,12 @@ async def extract_invoice_endpoint(
     (tenants/{integrador_id}/projetos/rascunho/invoice/...), realiza extração local por OCR/PDF
     e retorna os dados estruturados + dimensionamento rápido imediato.
     """
-    import time
-    from app.services.quota_service import enforce_operation_quota, record_usage_event
 
     record_audit_log(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id,
         acao="CLIENT_DATA_DECLARATION", entidade="rascunho",
         detalhes={"declaracao": x_declaracao},
     )
-    started = time.monotonic()
     saved = await save_uploaded_file(
         file,
         db=db,
@@ -48,36 +45,13 @@ async def extract_invoice_endpoint(
         integrador_id=ctx.integrador_id,
         projeto_id="rascunho",
     )
-    raw_bytes = saved["raw_bytes"]
-    assert isinstance(raw_bytes, bytes)
-
-    # O rascunho já consta no inventário. Libere a trava de storage antes do OCR.
-    db.commit()
-    attempt_id = enforce_operation_quota(
-        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="ocr"
-    )
-    extracted, status, method, confidence, warnings, preview = await extract_invoice_data(
-        tenant=ctx.integrador_id,
-        raw_bytes=raw_bytes,
-        local_only=True,  # O piloto não delega a ativação de serviços pagos ao cliente.
-        filename=str(saved["original_filename"]),
-        content_type=str(saved["content_type"]),
-    )
-    record_usage_event(
-        db,
-        attempt_id=attempt_id,
-        integrador_id=ctx.integrador_id,
-        usuario_id=ctx.usuario_id,
-        operation="ocr",
-        bytes_processed=int(saved["file_size"] or 0),
-        duration_ms=int((time.monotonic() - started) * 1000),
-    )
+    extracted, status, method, confidence, warnings, preview = await extract_saved_invoice(db, ctx, saved)
 
     sizing = quick_site_preview(
         QuickSizingRequest(
             installation_address=extracted.installation_address,
             utility_company=extracted.utility_company or "UNIVERSAL_ABNT",
-            connection_type=extracted.connection_type,
+            connection_type=extracted.connection_type or "Bifásico",
             tariff_brl_kwh=extracted.tariff_brl_kwh,
             consumption_history=extracted.consumption_history,
             average_consumption_kwh=extracted.average_consumption_kwh,
@@ -96,6 +70,16 @@ async def extract_invoice_endpoint(
         storage_key=str(saved["storage_key"]),
     )
 
+    from app.services.invoice_merge import build_extraction_provenance
+
+    field_provenance = build_extraction_provenance(
+        extracted,
+        method=method,
+        attachment_id=attachment_ref.storage_key or None,
+    )
+
+    from app.services.invoice_merge import sign_preview
+    sign_preview(ctx.integrador_id, None, attachment_ref, field_provenance, method)
     return InvoiceExtractionResponse(
         extraction_status=status,  # type: ignore[arg-type]
         extraction_method=method,  # type: ignore[arg-type]
@@ -104,6 +88,7 @@ async def extract_invoice_endpoint(
         raw_text_preview=preview,
         attachment=attachment_ref,
         extracted=extracted,
+        field_provenance=field_provenance,
         quick_sizing=sizing,
     )
 
@@ -151,7 +136,7 @@ async def upload_complementary_attachment(
 
 @router.get("/sample-invoice")
 def download_sample_invoice(
-    profile: Literal["cpfl_residencial", "cemig_comercial"] = "cpfl_residencial",
+    profile: Literal["cpfl_residencial", "cemig_comercial", "energisa_ess_bifasico"] = "cpfl_residencial",
 ) -> Response:
     """Gera e devolve um PDF real de fatura brasileira para demonstração do upload e extração."""
     pdf_bytes, filename = generate_sample_invoice_pdf(profile=profile)

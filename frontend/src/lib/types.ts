@@ -100,6 +100,7 @@ export interface AssetUploadResponse {
 export interface MonthlyConsumptionItem {
   month: string;
   kwh: number;
+  origin?: "lido" | "estimado" | "ausente";
 }
 
 export interface UploadedFileRef {
@@ -213,16 +214,56 @@ export interface QuickSizingResponse {
   engineering_notes: string[];
 }
 
+export interface StructuredAddress {
+  street: string;
+  number: string;
+  complement: string;
+  district: string;
+  city: string;
+  state: string;
+  postal_code: string;
+}
+
+export type FieldOrigin = "fatura" | "manual" | "cliente_existente" | "calculo" | "padrao" | "importacao" | "legado";
+export type FieldState = "candidato" | "confirmado" | "estimado" | "divergente" | "bloqueado";
+
+export interface FieldProvenance {
+  valor: unknown;
+  origem: FieldOrigin;
+  estado: FieldState;
+  confianca: number;
+  anexo_id?: string | null;
+  evidencia?: string | null;
+  versao_extrator?: string | null;
+  extraido_em?: string | null;
+  confirmado_por?: string | null;
+  confirmado_em?: string | null;
+  valor_anterior?: unknown;
+}
+
 export interface ExtractedInvoiceData {
   mailing_address?: string;
   client_name: string;
   client_document: string;
+  uc_number?: string;
+  uc_valid?: boolean | null;
+  uc_validation_error?: string | null;
+  consumer_class?: string;
+  subgroup?: string;
+  nominal_voltage?: string;
+  reference_month?: string;
   installation_address: string;
+  installation_address_structured?: StructuredAddress | null;
+  mailing_address_structured?: StructuredAddress | null;
   utility_company: UtilityCompany;
-  connection_type: ConnectionType;
+  connection_type: ConnectionType | null;
+  connection_type_is_default?: boolean;
   tariff_brl_kwh: number;
+  tariff_type?: "lida" | "calculada" | "padrao";
   consumption_history: MonthlyConsumptionItem[];
   average_consumption_kwh: number;
+  manual_reading_required?: boolean;
+  extractor_version?: string;
 }
 
 export interface InvoiceExtractionResponse {
@@ -233,7 +274,68 @@ export interface InvoiceExtractionResponse {
   raw_text_preview?: string | null;
   attachment: UploadedFileRef;
   extracted: ExtractedInvoiceData;
+  field_provenance?: Record<string, FieldProvenance>;
   quick_sizing: QuickSizingResponse;
+}
+
+export interface FieldDiffItem {
+  campo: string;
+  rotulo: string;
+  valor_atual: unknown;
+  origem_atual?: FieldOrigin | null;
+  estado_atual?: FieldState | null;
+  valor_lido: unknown;
+  confianca_lida: number;
+  acao_sugerida:
+    | "preencher_candidato"
+    | "sugerir_baixa_confianca"
+    | "manter_atual_confirmado"
+    | "exigir_escolha"
+    | "ignorar_estimativa";
+  motivo: string;
+  bloqueante: boolean;
+}
+
+export interface WrongBillAlert {
+  codigo: "UC_DIVERGENTE" | "DOCUMENTO_DIVERGENTE" | "DISTRIBUIDORA_DIVERGENTE";
+  severidade: "critico";
+  campo: string;
+  valor_atual: string;
+  valor_lido: string;
+  mensagem: string;
+}
+
+export interface InvoiceMergePreviewResponse {
+  project_id: string;
+  attachment?: UploadedFileRef | null;
+  extracted: ExtractedInvoiceData;
+  field_provenance: Record<string, FieldProvenance>;
+  diffs: FieldDiffItem[];
+  wrong_bill_alerts: WrongBillAlert[];
+  auto_fillable_fields: string[];
+  requires_confirmation: boolean;
+}
+
+export interface InvoiceMergeDecision {
+  campo: string;
+  escolha: "usar_lido" | "manter_atual" | "confirmar_candidato";
+}
+
+export interface InvoiceMergeApplyRequest {
+  extracted: ExtractedInvoiceData;
+  field_provenance: Record<string, FieldProvenance>;
+  attachment?: UploadedFileRef | null;
+  decisions: InvoiceMergeDecision[];
+  confirmar_fatura_divergente: boolean;
+}
+
+export interface InvoiceMergeApplyResponse {
+  project_id: string;
+  updated_fields: string[];
+  kept_fields: string[];
+  pending_divergences: string[];
+  wrong_bill_alerts: WrongBillAlert[];
+  field_provenance: Record<string, FieldProvenance>;
 }
 
 export interface ProjectAttachment {
@@ -331,6 +433,15 @@ export interface ProjectCreateInput {
   client_document: string;
   client_phone?: string;
   client_email?: string;
+  uc_number?: string;
+  consumer_class?: string;
+  subgroup?: string;
+  grid_voltage?: string;
+  reference_month?: string;
+  mailing_address?: string;
+  installation_address_structured?: StructuredAddress | null;
+  mailing_address_structured?: StructuredAddress | null;
+  field_provenance?: Record<string, FieldProvenance>;
   installation_address: string;
   utility_company: UtilityCompany;
   connection_type: ConnectionType;
@@ -857,6 +968,7 @@ interface EntryData {
 }
 
 export interface HomologationConfigInput extends EntryData {
+  official_forms_draft?: OfficialForms | null;
   official_forms?: OfficialForms | null;
   uc_number: string;
   consumer_class: string;
@@ -1031,6 +1143,7 @@ export interface DossierPackageFileItem {
 
 export interface HomologationDossier extends EntryData {
   official_forms?: OfficialForms | null;
+  official_forms_draft?: OfficialForms | null;
   form_options?: { declarations: Record<string,string>; filenames: Record<string,string> } | null;
   revisao_distribuidora_pendente: boolean;
   apto_para_protocolo: boolean;
@@ -1737,6 +1850,32 @@ export interface CoordenadasSirgasPayload {
   erro: string | null;
 }
 
+export type EstadoFluxo =
+  | "rascunho"
+  | "estudo_com_pendencias"
+  | "pronto_para_conferencia"
+  | "conferido_escopo_validado"
+  | "exportado_assinatura_protocolo";
+
+export interface ProximaAcaoPayload {
+  titulo: string;
+  descricao: string;
+  etapa_destino: EtapaFluxoId;
+  subetapa_destino?: string | null;
+  campo_destino?: string | null;
+}
+
+export interface BeneficiaryFromInvoiceCandidate {
+  uc_number: string;
+  holder_name: string;
+  document: string;
+  address: string;
+  percentage: number | null;
+  extraction_method: string;
+  manual_reading_required: boolean;
+  warnings: string[];
+}
+
 export interface GuidedFlowResponse {
   project_id: string;
   project_code: string;
@@ -1756,6 +1895,11 @@ export interface GuidedFlowResponse {
   invalidation: InvalidationStatus;
   aviso_troca_concessionaria: AvisoTrocaConcessionaria | null;
   revisao_final: RevisaoFinalPayload;
+  estado_fluxo?: EstadoFluxo;
+  rotulo_estado_fluxo?: string;
+  proxima_acao?: ProximaAcaoPayload | null;
+  consequencia_estado?: string;
+  pendencias_por_etapa?: Record<string, PendenciaItem[]>;
 }
 
 export interface GuidedFlowStateUpdate {

@@ -19,11 +19,13 @@ from app.schemas.guided_flow import (
     CampoResolvido,
     CoordenadasSirgasPayload,
     DocumentoAvaliado,
+    EstadoFluxo,
     EtapaResumo,
     GuidedFlowResponse,
     GuidedFlowStateUpdate,
     InvalidationStatus,
     PendenciaItem,
+    ProximaAcaoPayload,
     RevisaoFinalPayload,
     SubetapaAvaliada,
     UploadStatusItem,
@@ -94,11 +96,11 @@ def compute_base_fingerprint(project: Project, profile: TechnicalProfile | None)
         "client_name": project.client_name or "",
         "client_document": project.client_document or "",
         "installation_address": project.installation_address or "",
-        "uc_number": str(hom_cfg.get("uc_number") or ""),
-        "consumer_class": str(hom_cfg.get("consumer_class") or ""),
-        "subgroup": str(hom_cfg.get("subgroup") or ""),
+        "uc_number": str(getattr(project, "uc_number", None) or hom_cfg.get("uc_number") or ""),
+        "consumer_class": str(getattr(project, "consumer_class", None) or hom_cfg.get("consumer_class") or ""),
+        "subgroup": str(getattr(project, "subgroup", None) or hom_cfg.get("subgroup") or ""),
         "entrance_breaker_a": hom_cfg.get("entrance_breaker_a"),
-        "grid_voltage": hom_cfg.get("grid_voltage"),
+        "grid_voltage": getattr(project, "grid_voltage", None) or hom_cfg.get("grid_voltage"),
         "inverter_phases": hom_cfg.get("inverter_phases"),
         "entrance_environment": hom_cfg.get("entrance_environment"),
         "generation_installed": hom_cfg.get("generation_installed"),
@@ -133,9 +135,16 @@ def compute_base_fingerprint(project: Project, profile: TechnicalProfile | None)
         "rt_rnp": profile.rnp if profile else "",
         "applicant_is_holder": bool(state.get("applicant_is_holder", True)),
         "module_fields": state.get("module_fields") or {},
+        "engineering_fingerprint": _safe_engineering_fingerprint(project),
     }
     raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def _safe_engineering_fingerprint(project: Project) -> str:
+    from app.services.engineering_engine import compute_engineering_result
+
+    return compute_engineering_result(project).input_fingerprint
 
 
 def record_artifact_generation(
@@ -282,10 +291,19 @@ def _resolve_canonical_field_value(
 ) -> Any:
     if field_id == "uc_number":
         return str(hom_cfg.get("uc_number") or "")
-    if field_id == "consumer_class":
-        return str(hom_cfg.get("consumer_class") or "B1 — Residencial")
-    if field_id == "subgroup":
-        return str(hom_cfg.get("subgroup") or "Grupo B — Baixa Tensão")
+    if field_id in ("consumer_class", "subgroup"):
+        from app.services.canonical_source import read_canonical_source
+
+        snap = read_canonical_source(project)
+        cls_prov = snap.provenance_v1.get("consumer_class")
+        cls_from_invoice = bool(cls_prov and cls_prov.origem == "fatura")
+        if field_id == "consumer_class":
+            if snap.consumer_class or "consumer_class" in hom_cfg or cls_from_invoice:
+                return snap.consumer_class
+            return "B1 — Residencial"
+        if snap.subgroup or "subgroup" in hom_cfg or cls_from_invoice:
+            return snap.subgroup
+        return "Grupo B — Baixa Tensão"
     if field_id == "entrance_breaker_a":
         return hom_cfg.get("entrance_breaker_a")
     if field_id == "grid_voltage":
@@ -407,7 +425,7 @@ def build_guided_flow_response(
     # Fingerprints e detecção de artefatos desatualizados (stale)
     base_fp = compute_base_fingerprint(project, profile)
     generated_fps: dict[str, str] = dict(state.get("generated_fingerprints") or {})
-    stale_keys = sorted(k for k, v in generated_fps.items() if v and v != base_fp)
+    stale_keys = sorted(k for k, v in generated_fps.items() if v != base_fp)
 
     # Uploads do fluxo guiado
     raw_uploads = dict(state.get("uploads") or {})
@@ -647,6 +665,7 @@ def build_guided_flow_response(
             campo_destino="procuracao_assinada",
         )
 
+    readiness = []
     # 6. Validações estruturadas específicas do módulo registrado
     if module and hasattr(module, "evaluate_findings"):
         slug = utility_key_to_slug(rule.utility_key)
@@ -660,6 +679,56 @@ def build_guided_flow_response(
                 entry_obj = None
         for item in module.evaluate_findings(project, code, hom_cfg, art_draft.client_site, extra_fields, entry_obj, dossier.checklist):
             add_pendencia(**item)
+        if getattr(module, "STRICT_STUDY_BLOCKING", False):
+            from app.services.engineering_engine import compute_engineering_result
+
+            eng_findings = compute_engineering_result(project, db=db)
+            for pf in eng_findings.pronto_blockers:
+                add_pendencia(
+                    codigo=f"ENG_{pf.code}",
+                    titulo=pf.title,
+                    o_que_falta=pf.detail,
+                    por_que_exigido=pf.uncertainty or "Requisito necessário para exportação 'pronto para protocolo'.",
+                    norma_ref=pf.norm_ref,
+                    severidade="pendencia",
+                    etapa_destino="equipamentos",
+                )
+            from app.services.dossier_crosscheck import run_dossier_crosscheck
+            from app.services.financial_engine import build_commercial_proposal_analysis
+
+            proposal_cc = build_commercial_proposal_analysis(project)
+            crosscheck = run_dossier_crosscheck(project, dossier, eng_findings, art_draft, proposal_cc)
+            from app.services.dossier_manifest import readiness_reasons
+            readiness = readiness_reasons(project, profile, dossier, eng_findings, crosscheck, stale_keys)
+            for div in crosscheck.divergences:
+                add_pendencia(
+                    codigo=f"CROSSCHECK_{div.field.upper()}",
+                    titulo=f"Divergência cruzada: {div.field}",
+                    o_que_falta=f"{div.source_a}={div.value_a} vs {div.source_b}={div.value_b}. {div.detail}",
+                    por_que_exigido="Todos os documentos do dossiê devem refletir a mesma fonte canônica e EngineeringResult.",
+                    norma_ref="Consistência documental AutoSolar",
+                    severidade="erro_grave",
+                    etapa_destino="revisao_final",
+                )
+
+    # 6b. Classe lida/informada sem subgrupo confirmado (nunca inferir B1–B4)
+    from app.services.canonical_source import read_canonical_source as _read_canon_for_sub
+
+    _canon_sub_snap = _read_canon_for_sub(project)
+    if _canon_sub_snap.consumer_class and not _canon_sub_snap.subgroup:
+        add_pendencia(
+            codigo="SUBGRUPO_NAO_CONFIRMADO",
+            titulo="Subgrupo tarifário pendente de confirmação",
+            o_que_falta=(
+                f"A classe '{_canon_sub_snap.consumer_class}' não possui subgrupo tarifário confirmado "
+                "(ex.: B1, B2, B3, B4 ou Grupo A)."
+            ),
+            por_que_exigido="A classe sem subgrupo na fatura não pode ser convertida automaticamente em B1–B4.",
+            norma_ref="REN ANEEL 1.000/2021 · NDU 013 v9.0",
+            severidade="pendencia",
+            etapa_destino="cliente_uc",
+            campo_destino="subgroup",
+        )
 
     # 7. Artefatos desatualizados (stale)
     for stale_key in stale_keys:
@@ -682,7 +751,7 @@ def build_guided_flow_response(
         or any("fora do escopo" in p.titulo.lower() for p in pendencias)
     )
     bloqueado_estudo = bool(dossier.bloqueios_exportacao)
-    bloqueado_pronto = bool(bloqueado_estudo or total_erros_graves > 0 or total_pendencias > 0 or not dossier.apto_para_protocolo or stale_keys)
+    bloqueado_pronto = bool(readiness or bloqueado_estudo or total_erros_graves > 0 or total_pendencias > 0 or not dossier.apto_para_protocolo or stale_keys)
 
     if bloqueado_estudo or total_erros_graves > 0:
         estado_prontidao = "bloqueado_erro_grave"
@@ -690,7 +759,7 @@ def build_guided_flow_response(
     elif fora_do_escopo:
         estado_prontidao = "fora_do_escopo"
         rotulo_prontidao = "Fora do escopo declarado"
-    elif dossier.apto_para_protocolo and not pendencias and not stale_keys:
+    elif not bloqueado_pronto and not pendencias:
         estado_prontidao = "apto_para_protocolo"
         rotulo_prontidao = "Apto para protocolo"
     elif total_pendencias > 0:
@@ -775,6 +844,82 @@ def build_guided_flow_response(
     notice_raw = state.get("utility_switch_notice")
     aviso_troca = AvisoTrocaConcessionaria(**notice_raw) if isinstance(notice_raw, dict) else None
 
+    pendencias_por_etapa: dict[str, list[PendenciaItem]] = {}
+    for p in pendencias:
+        pendencias_por_etapa.setdefault(p.etapa_destino, []).append(p)
+
+    apto_final = not bloqueado_pronto
+    has_uc_or_entry = bool(
+        str(getattr(project, "uc_number", None) or hom_cfg.get("uc_number") or "").strip()
+        or hom_cfg.get("entrance_breaker_a")
+        or hom_cfg.get("grid_voltage")
+    )
+    if generated_fps.get("dossie") == base_fp and not stale_keys and apto_final:
+        estado_fluxo: EstadoFluxo = "exportado_assinatura_protocolo"
+        rotulo_estado_fluxo = "Exportado para assinatura e protocolo"
+        consequencia_estado = (
+            "Dossiê conferido foi exportado. Assine externamente (ICP-Brasil/ART/procuração) e protocole na distribuidora."
+        )
+    elif revisao_concluida and apto_final and not fora_do_escopo and total_erros_graves == 0:
+        estado_fluxo = "conferido_escopo_validado"
+        rotulo_estado_fluxo = "Conferido no escopo validado"
+        consequencia_estado = (
+            "Escopo validado sem erros bloqueantes. Pronto para gerar os arquivos finais de assinatura e protocolo."
+        )
+    elif total_erros_graves == 0 and not fora_do_escopo and total_pendencias == 0:
+        estado_fluxo = "pronto_para_conferencia"
+        rotulo_estado_fluxo = "Pronto para conferência"
+        consequencia_estado = (
+            "Dados obrigatórios preenchidos sem erros elétricos graves. Revise e confirme na Revisão final."
+        )
+    elif has_uc_or_entry or total_erros_graves > 0 or fora_do_escopo or total_pendencias > 0:
+        estado_fluxo = "estudo_com_pendencias"
+        rotulo_estado_fluxo = "Estudo com pendências"
+        consequencia_estado = (
+            "Exportação oficial 'pronto para protocolo' permanece bloqueada até resolver erros graves, escopo e pendências."
+        )
+    else:
+        estado_fluxo = "rascunho"
+        rotulo_estado_fluxo = "Rascunho"
+        consequencia_estado = (
+            "Envie a fatura ou preencha a UC e o padrão de entrada para iniciar a validação técnica."
+        )
+
+    first_blocker = next((p for p in pendencias if p.severidade == "erro_grave"), None)
+    first_item = first_blocker or (pendencias[0] if pendencias else None)
+    if estado_fluxo == "exportado_assinatura_protocolo":
+        proxima_acao = ProximaAcaoPayload(
+            titulo="Concluir assinaturas e protocolo externo",
+            descricao="Abra o dossiê exportado, assine via ICP-Brasil/CREA-CFT e envie no portal da concessionária.",
+            etapa_destino="dossie",
+        )
+    elif estado_fluxo == "conferido_escopo_validado":
+        proxima_acao = ProximaAcaoPayload(
+            titulo="Exportar pacote final",
+            descricao="Gere o ZIP/PDF unificado para assinatura externa e protocolo.",
+            etapa_destino="dossie",
+        )
+    elif estado_fluxo == "pronto_para_conferencia":
+        proxima_acao = ProximaAcaoPayload(
+            titulo="Concluir Revisão final",
+            descricao="Revise o checklist completo e confirme a conferência técnica.",
+            etapa_destino="revisao_final",
+        )
+    elif first_item:
+        proxima_acao = ProximaAcaoPayload(
+            titulo=first_item.titulo,
+            descricao=first_item.o_que_falta,
+            etapa_destino=first_item.etapa_destino,
+            subetapa_destino=first_item.subetapa_destino,
+            campo_destino=first_item.campo_destino,
+        )
+    else:
+        proxima_acao = ProximaAcaoPayload(
+            titulo="Completar dados do Cliente e UC",
+            descricao="Informe UC, tensão e disjuntor geral na Etapa 1.",
+            etapa_destino="cliente_uc",
+        )
+
     return GuidedFlowResponse(
         project_id=project.id,
         project_code=project.code,
@@ -800,9 +945,10 @@ def build_guided_flow_response(
         revisao_final=RevisaoFinalPayload(
             estado_prontidao=estado_prontidao,  # type: ignore[arg-type]
             rotulo_prontidao=rotulo_prontidao,
-            apto_para_protocolo=bool(dossier.apto_para_protocolo and not stale_keys),
+            apto_para_protocolo=apto_final,
             fora_do_escopo=fora_do_escopo,
             bloqueado_exportacao_estudo=bloqueado_estudo,
+            motivos_pronto=readiness,
             bloqueado_exportacao_pronto=bloqueado_pronto,
             bloqueios_exportacao=list(dossier.bloqueios_exportacao),
             total_erros_graves=total_erros_graves,
@@ -811,6 +957,11 @@ def build_guided_flow_response(
             artefatos_desatualizados=stale_keys,
             revisao_concluida=revisao_concluida,
         ),
+        estado_fluxo=estado_fluxo,
+        rotulo_estado_fluxo=rotulo_estado_fluxo,
+        proxima_acao=proxima_acao,
+        consequencia_estado=consequencia_estado,
+        pendencias_por_etapa=pendencias_por_etapa,
     )
 
 

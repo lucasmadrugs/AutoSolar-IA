@@ -47,25 +47,10 @@ from app.services.equipment_library import (
     equipment_documents_linked,
     match_project_equipment_docs,
 )
+from app.services.engineering_engine import compute_engineering_result
 from app.services.financial_engine import build_commercial_proposal_analysis
 from app.services.pdf_service import _fmt_num, _load_upload_as_data_uri
-from app.services.solar_engine import (
-    CABLE_AMPACITY_NBR5410,
-    COPPER_RESISTIVITY_OHM_MM2_M,
-    STANDARD_BREAKERS_A,
-    TEMPERATURE_GROUPING_FACTOR,
-    corrected_module_voc,
-    dc_drop_pct,
-    dc_voltage_limit,
-)
-
-# Catálogo elétrico STC dos módulos para memória de cálculo NBR 16690
-MODULE_ELECTRICAL_STC: dict[int, dict[str, float]] = {
-    550: {"voc": 49.6, "vmpp": 41.7, "isc": 14.00, "imp": 13.20, "beta_voc": -0.26},
-    555: {"voc": 50.1, "vmpp": 42.1, "isc": 13.98, "imp": 13.19, "beta_voc": -0.25},
-    585: {"voc": 47.8, "vmpp": 39.9, "isc": 15.62, "imp": 14.66, "beta_voc": -0.24},
-    610: {"voc": 52.3, "vmpp": 44.0, "isc": 14.65, "imp": 13.86, "beta_voc": -0.23},
-}
+from app.services.solar_engine import STANDARD_BREAKERS_A, inverter_phase_current
 
 DEFAULT_ENTRANCE_BREAKERS_A: dict[str, int] = {
     "Monofásico": 50,
@@ -78,22 +63,14 @@ def _esc(val: str | None) -> str:
     return html.escape(val or "")
 
 
-def _base_ampacity_for_section(section_mm2: float) -> float:
-    for sec, amp in CABLE_AMPACITY_NBR5410:
-        if sec >= section_mm2:
-            return amp
-    return CABLE_AMPACITY_NBR5410[-1][1]
-
-
 def _default_entrance_breaker(project: Project, nominal_v: int) -> int:
+    """Shim legado para delivery_checklist_service e projetos sem módulo normativo.
+
+    Owner: AutoSolar Energisa migration. Nunca usar no fluxo oficial Energisa.
+    """
     base = DEFAULT_ENTRANCE_BREAKERS_A.get(project.connection_type, 63)
-    # Garante padrão coerente com a carga para sistemas comerciais maiores
     is_tri = project.connection_type == "Trifásico"
-    needed_i = (
-        (project.inverter_power_kw * 1000.0) / (math.sqrt(3) * nominal_v)
-        if is_tri
-        else (project.inverter_power_kw * 1000.0) / nominal_v
-    )
+    needed_i = inverter_phase_current(project.inverter_power_kw, max(nominal_v, 1), is_tri)
     min_std = next((b for b in STANDARD_BREAKERS_A if b >= needed_i * 1.15), STANDARD_BREAKERS_A[-1])
     return max(base, min_std)
 
@@ -104,23 +81,34 @@ def _compute_available_power_kw(connection_type: str, nominal_v: int, entrance_b
     return round((nominal_v * entrance_breaker_a) / 1000.0, 2)
 
 
-def _recommended_min_breaker_a(connection_type: str, nominal_v: int, inverter_kw: float) -> int:
-    if connection_type == "Trifásico":
-        req_i = (inverter_kw * 1000.0) / (math.sqrt(3) * nominal_v)
-    else:
-        req_i = (inverter_kw * 1000.0) / nominal_v
-    return next((b for b in STANDARD_BREAKERS_A if b >= req_i), STANDARD_BREAKERS_A[-1])
-
-
 def _merge_config(project: Project, config_override: HomologationConfigInput | None) -> HomologationConfigInput:
     saved = project.homologation_config or {}
     merged: dict[str, Any] = {**saved}
     if config_override is not None:
         merged.update(config_override.model_dump(exclude_unset=True))
     if (sizing := project.sizing_details or {}).get("bom"):
-        merged.update({k: sizing[k] for k in ("dc_cable_distance_m", "ac_cable_distance_m", "min_ambient_temp_c")})
-        merged.update(module_doc_id=sizing["selected_module_doc_id"], inverter_doc_id=sizing["selected_inverter_doc_id"])
-    return HomologationConfigInput(**merged)
+        for key in ("dc_cable_distance_m", "ac_cable_distance_m", "min_ambient_temp_c"):
+            if key in sizing:
+                merged.setdefault(key, sizing[key])
+        for key in ("module_doc_id", "inverter_doc_id"):
+            merged.setdefault(key, sizing.get("selected_" + key))
+    if "subgroup" not in merged:
+        canonical = getattr(project, "canonical_data", None) or {}
+        raw_prov = canonical.get("provenance_v1") or saved.get("provenance_v1") or {}
+        cls_prov = raw_prov.get("consumer_class") if isinstance(raw_prov, dict) else None
+        cls_origin = cls_prov.get("origem") if isinstance(cls_prov, dict) else None
+        proj_sub = getattr(project, "subgroup", None)
+        if proj_sub is not None and str(proj_sub).strip():
+            merged["subgroup"] = str(proj_sub).strip()
+        elif cls_origin == "fatura":
+            merged["subgroup"] = ""
+    if "consumer_class" not in merged and getattr(project, "consumer_class", None):
+        merged["consumer_class"] = project.consumer_class
+    cfg = HomologationConfigInput(**merged)
+    if "energisa" in project.utility_company.lower():
+        from app.services.canonical_source import resolve_energisa_effective_forms
+        return resolve_energisa_effective_forms(project, cfg)
+    return cfg
 
 
 def evaluate_homologation_dossier(
@@ -155,8 +143,10 @@ def evaluate_homologation_dossier(
     entry = None
     if module:
         entrance_voltage_v = module.entry_voltage(module.BY_SLUG[slug], cfg.grid_voltage, POLES[project.connection_type])
+    from app.services.canonical_source import is_grupo_b_subgroup
+
     if ((module or layout.render) and (not (layout.spec or {}).get("somente_estudo") or project.status == "modelo")
-            and cfg.subgroup.startswith("Grupo B") and sizing.get("inverter_type") == "string"
+            and is_grupo_b_subgroup(cfg.subgroup) and sizing.get("inverter_type") == "string"
             and sizing.get("inverter_quantity") == 1 and sizing.get("breaker_specification")
             and sizing.get("nominal_voltage_v") and project.inverter_power_kw <= 75):
         entry = review_entry(project, slug, cfg.model_dump())
@@ -164,102 +154,94 @@ def evaluate_homologation_dossier(
         if cfg.grid_voltage and not module:
             fn, ff = map(int, cfg.grid_voltage.split("/"))
             entrance_voltage_v = fn if project.connection_type == "Monofásico" else ff
-    entrance_breaker_a = cfg.entrance_breaker_a or _default_entrance_breaker(project, entrance_voltage_v)
-    available_power_kw = _compute_available_power_kw(project.connection_type, entrance_voltage_v, entrance_breaker_a)
-    power_within_limit = project.inverter_power_kw <= available_power_kw + 1e-6
-    rec_min_breaker = _recommended_min_breaker_a(project.connection_type, entrance_voltage_v, project.inverter_power_kw)
-
-    # Memória de cálculo CC (ABNT NBR 16690) utilizando parâmetros reais do datasheet selecionado
-    fallback_stc = MODULE_ELECTRICAL_STC.get(project.module_power_wp, MODULE_ELECTRICAL_STC[555])
-    stc = {
-        "voc": float(sizing.get("module_voc_v") or fallback_stc["voc"]),
-        "vmpp": float(sizing.get("module_vmpp_v") or fallback_stc["vmpp"]),
-        "isc": float(sizing.get("module_isc_a") or fallback_stc["isc"]),
-        "imp": float(sizing.get("module_imp_a") or fallback_stc["imp"]),
-        "beta_voc": float(sizing.get("module_beta_voc") or fallback_stc["beta_voc"]),
-    }
-    max_series = max(s.modules_in_series for s in strings) if strings else max(project.module_count // 2, 1)
-    voc_max = max_series * corrected_module_voc(stc["voc"], stc["beta_voc"], cfg.min_ambient_temp_c)
-    voc_max_corrected = round(voc_max, 1)
-    inverter_max_dc_v = int(sizing.get("inverter_max_dc_v") or (1000 if is_three_phase_inverter else 600))
-    dc_limit = dc_voltage_limit(inverter_max_dc_v)
-    voc_within_limit = voc_max <= dc_limit + 1e-6
-    dc_design_current = round(1.25 * stc["isc"], 2)
-
-    # Queda de tensão CC
-    dc_mm2 = float(project.dc_cable_section_mm2 or 6.0)
-    is_micro = str(sizing.get("inverter_type") or "string") == "micro"
-    eff_dc_dist = 1.5 if is_micro else cfg.dc_cable_distance_m
-    min_series = min((s.modules_in_series for s in strings), default=max_series)
-    dc_vmpp_string = min_series * stc["vmpp"]
-    dc_ampacity_base = 55.0 if dc_mm2 >= 6.0 else 41.0  # NBR 16612 90°C/120°C cabo solar
-    dc_ampacity_corr = round(dc_ampacity_base * 0.82, 1)
-    dc_dv_pct = dc_drop_pct(2 * eff_dc_dist, stc["imp"], dc_mm2, dc_vmpp_string)
-    dc_dv_v = round(dc_dv_pct * dc_vmpp_string / 100, 2)
-    dc_dv_pct = round(dc_dv_pct, 2)
-    dc_formula = (
-        f"ΔV_CC = (2 × 0,01724 × (1 + 0,00393 × 70) × {eff_dc_dist:g} m × {stc['imp']:.2f} A) / "
-        f"({dc_mm2:g} mm² × {dc_vmpp_string:.1f} V) × 100 = {dc_dv_pct:.2f}% · menor série"
+    # Vincula automaticamente Datasheets e Registros INMETRO da Biblioteca antes do EngineeringResult
+    mod_doc, inv_doc = match_project_equipment_docs(
+        db=db,
+        project=project,
+        module_doc_id=cfg.module_doc_id,
+        inverter_doc_id=cfg.inverter_doc_id,
+    )
+    eng = compute_engineering_result(
+        project,
+        db=db,
+        config_override=config_override.model_dump(exclude_unset=True) if config_override else None,
+        mod_doc=mod_doc,
+        inv_doc=inv_doc,
     )
 
-    # Queda de tensão CA & Ampacidade NBR 5410
-    ac_mm2 = float(project.ac_cable_section_mm2 or 6.0)
-    fallback_ac_i = (
-        (project.inverter_power_kw * 1000.0) / (math.sqrt(3) * nominal_v)
-        if is_three_phase_inverter
-        else (project.inverter_power_kw * 1000.0) / nominal_v
-    )
-    ac_nom_i = float(sizing.get("nominal_ac_current_a") or fallback_ac_i)
-    ac_design_i = round(ac_nom_i * 1.25, 1)
-    ac_amp_base = _base_ampacity_for_section(ac_mm2)
-    ac_amp_corr = round(ac_amp_base * TEMPERATURE_GROUPING_FACTOR, 1)
-    k_phase = math.sqrt(3) if is_three_phase_inverter else 2.0
-    k_label = "√3" if is_three_phase_inverter else "2"
-    ac_dv_v = round((k_phase * COPPER_RESISTIVITY_OHM_MM2_M * cfg.ac_cable_distance_m * ac_nom_i) / ac_mm2, 2)
-    ac_dv_pct = round((ac_dv_v / nominal_v) * 100.0, 2)
-    ac_formula = (
-        f"ΔV_CA = ({k_label} × 0,01724 × {cfg.ac_cable_distance_m:g} m × {ac_nom_i:.1f} A) / "
-        f"({ac_mm2:g} mm² × {nominal_v} V) × 100 = {ac_dv_pct:.2f}%"
-    )
+    nominal_v = eng.ac_circuit.nominal_voltage_v
+    voltage_label = "220V / 380V" if nominal_v >= 380 else "127V / 220V"
+    entrance_voltage_v = eng.ac_circuit.entrance_voltage_v
+    if entry:
+        voltage_label = entry.grid
 
-    module_model = str(sizing.get("module_model") or f"Módulo Monocristalino {project.module_power_wp} Wp")
-    breaker_spec = str(sizing.get("breaker_specification") or f"Disjuntor DIN {project.breaker_rating_a}A Curva C")
+    if cfg.entrance_breaker_a:
+        entrance_breaker_a = eng.ac_circuit.entrance_breaker_a or cfg.entrance_breaker_a
+        available_power_kw = eng.ac_circuit.available_power_kw or 0.0
+        power_within_limit = eng.ac_circuit.power_within_limit
+    elif module and getattr(module, "STRICT_STUDY_BLOCKING", False):
+        entrance_breaker_a = 0
+        available_power_kw = 0.0
+        power_within_limit = False
+    else:
+        entrance_breaker_a = _default_entrance_breaker(project, entrance_voltage_v)
+        available_power_kw = _compute_available_power_kw(project.connection_type, entrance_voltage_v, entrance_breaker_a)
+        power_within_limit = project.inverter_power_kw <= available_power_kw + 1e-6
+
+    rec_min_breaker = eng.ac_circuit.recommended_min_breaker_a
+    max_series = eng.dc_circuit.max_series_modules
+    voc_max_corrected = eng.dc_circuit.voc_max_corrected_v
+    inverter_max_dc_v = eng.equipment.inverter_max_dc_v
+    dc_limit = eng.dc_circuit.dc_voltage_limit_v
+    voc_within_limit = eng.dc_circuit.voc_within_limit
+    dc_design_current = eng.dc_circuit.dc_design_current_a
+    dc_mm2 = eng.dc_circuit.dc_cable_section_mm2
+    dc_ampacity_corr = float(eng.dc_circuit.dc_ampacity_corrected_a or 0.0)
+    dc_dv_v = eng.dc_circuit.dc_voltage_drop_v
+    dc_dv_pct = eng.dc_circuit.dc_voltage_drop_percent
+    dc_formula = eng.dc_circuit.dc_formula_text
+    ac_mm2 = eng.ac_circuit.ac_cable_section_mm2
+    ac_nom_i = eng.ac_circuit.nominal_ac_current_a
+    ac_design_i = eng.ac_circuit.design_ac_current_a
+    ac_amp_base = eng.ac_circuit.ac_ampacity_base_a
+    ac_amp_corr = eng.ac_circuit.ac_ampacity_corrected_a
+    ac_dv_v = eng.ac_circuit.ac_voltage_drop_v
+    ac_dv_pct = eng.ac_circuit.ac_voltage_drop_percent
+    ac_formula = eng.ac_circuit.ac_formula_text
+
+    module_model = str(sizing.get("module_model") or eng.equipment.module_model)
+    breaker_spec = str(eng.ac_circuit.ac_breaker_spec or f"Disjuntor DIN {project.breaker_rating_a}A Curva C")
     if entry:
         breaker_spec = entry.breaker_spec
     dps_spec = str(sizing.get("dps_specification") or "DPS Classe II CA/CC")
 
     bom = sizing.get("bom")
-    if bom:
-        v = bom["values"]
-        stc["beta_voc"] = v["beta_voc"]
-        voc_max_corrected = sizing["voc_max_corrected_v"]
-        dc_limit = sizing["dc_voltage_limit_v"]
-        voc_within_limit = sizing["voc_within_limit"]
-        dc_design_current = v["dc_design"]
-        dc_ampacity_corr, dc_dv_v, dc_dv_pct = v["dc_corrected"], v["dc_drop_v"], sizing["dc_voltage_drop_percent"]
-        dc_formula = f"ΔV_CC = R × L × Imp / Vmp · {v['dc_distance']:g} m ida e volta + {v['slack']:g}% · {dc_dv_pct:g}%"
-        ac_amp_base, ac_amp_corr = v["ac_base"], v["ac_corrected"]
-        ac_dv_pct = sizing["voltage_drop_percent"]
-        ac_dv_v = round(ac_dv_pct * nominal_v / 100, 3)
-        ac_design_i = sizing["design_ac_current_a"]
-        ac_formula = f"ΔV_CA · inversor–QGBT {v['drop_ac']}% + QGBT–padrão {v['drop_feed']}% · total {ac_dv_pct:g}%"
+    v = (bom or {}).get("values", {})
+    grounding_spec = (
+        eng.grounding_specification
+        if bom or slug not in EQUATORIAL_BT
+        else (
+            "Conferir neutro na caixa de medição e haste da entrada (NT.00001, pp. 24–25). "
+            "Dimensionar separadamente a malha de geração e o BEP (Anexo III, §8.5)."
+        )
+    )
     calculations = EngineeringCalculationSummary(
         nominal_voltage_v=nominal_v,
         voltage_label=voltage_label,
         entrance_breaker_a=entrance_breaker_a,
         available_power_kw=available_power_kw,
-        inverter_power_kw=project.inverter_power_kw,
+        inverter_power_kw=eng.inverter_power_kw,
         power_within_limit=power_within_limit,
         recommended_min_breaker_a=rec_min_breaker,
         module_model=module_model,
-        module_power_wp=project.module_power_wp,
-        module_count=project.module_count,
-        system_power_kwp=project.system_power_kwp,
-        module_voc_stc_v=stc["voc"],
-        module_vmpp_stc_v=stc["vmpp"],
-        module_isc_stc_a=stc["isc"],
-        module_imp_stc_a=stc["imp"],
-        beta_voc_pct_c=stc["beta_voc"],
+        module_power_wp=eng.equipment.module_power_wp,
+        module_count=eng.equipment.module_count,
+        system_power_kwp=eng.system_power_kwp,
+        module_voc_stc_v=eng.equipment.module_voc_v,
+        module_vmpp_stc_v=eng.equipment.module_vmpp_v,
+        module_isc_stc_a=eng.equipment.module_isc_a,
+        module_imp_stc_a=eng.equipment.module_imp_a,
+        beta_voc_pct_c=eng.equipment.module_beta_voc,
         min_ambient_temp_c=cfg.min_ambient_temp_c,
         max_modules_in_series=max_series,
         voc_max_corrected_v=voc_max_corrected,
@@ -277,38 +259,22 @@ def evaluate_homologation_dossier(
         ac_cable_distance_m=cfg.ac_cable_distance_m,
         ac_nominal_current_a=round(ac_nom_i, 1),
         ac_design_current_a=ac_design_i,
-        ac_breaker_rating_a=project.breaker_rating_a,
+        ac_breaker_rating_a=eng.ac_circuit.ac_breaker_rating_a,
         ac_breaker_specification=breaker_spec,
         ac_ampacity_base_a=ac_amp_base,
-        ac_correction_factor=v["correction"] if bom else TEMPERATURE_GROUPING_FACTOR,
+        ac_correction_factor=eng.ac_circuit.ac_correction_factor,
         ac_ampacity_corrected_a=ac_amp_corr,
         ac_voltage_drop_v=ac_dv_v,
         ac_voltage_drop_pct=ac_dv_pct,
         ac_formula_text=ac_formula,
         dps_specification=dps_spec,
-        grounding_specification=protection(v)[2] if bom else (
-            getattr(module, "GROUNDING_SPEC", None)
-            or (
-                "Conferir neutro na caixa de medição e haste da entrada (NT.00001, pp. 24–25). "
-                "Dimensionar separadamente a malha de geração e o BEP (Anexo III, §8.5)."
-                if slug in EQUATORIAL_BT
-                else "Malha de Aterramento Equipotencializada (BEP) — Cabo Cobre 10 mm² + Haste 5/8\" × 2,4 m (R <= 10 Ω)"
-            )
-        ),
+        grounding_specification=grounding_spec,
         hsp_annual_avg=proposal.hsp_annual_avg,
         detected_location=proposal.detected_location,
         irradiation_detail=proposal.irradiation_detail,
         irradiation_source=proposal.irradiation_source,
         annual_generation_kwh=proposal.annual_generation_year1_kwh,
         avg_monthly_generation_kwh=proposal.avg_monthly_generation_kwh,
-    )
-
-    # Vincula automaticamente Datasheets e Registros INMETRO da Biblioteca
-    mod_doc, inv_doc = match_project_equipment_docs(
-        db=db,
-        project=project,
-        module_doc_id=cfg.module_doc_id,
-        inverter_doc_id=cfg.inverter_doc_id,
     )
 
     # ===== CHECKLIST ANTI-REPROVAÇÃO AUTOMÁTICO =====
@@ -428,9 +394,9 @@ def evaluate_homologation_dossier(
         ))
 
     # Confira a soma das correntes das strings ligadas à mesma entrada MPPT.
-    mppt_limit = sizing.get("inverter_max_input_current_a")
+    mppt_limit = eng.equipment.inverter_max_input_current_a
     parallel = max(Counter(s.mppt_index for s in strings).values(), default=1)
-    mppt_current = stc["imp"] * (1 if is_micro else parallel)
+    mppt_current = eng.equipment.module_imp_a * (1 if eng.equipment.inverter_type == "micro" else parallel)
     if not bom and mppt_limit and mppt_current > float(mppt_limit):
         checklist.append(
             ComplianceCheckItem(
@@ -448,6 +414,30 @@ def evaluate_homologation_dossier(
     if bom:
         for alert in bom["alerts"]:
             checklist.append(ComplianceCheckItem(code="BOM_"+alert["code"], title="Equipamentos", status=alert["level"], detail=alert["message"]))
+    if module and getattr(module, "STRICT_STUDY_BLOCKING", False):
+        existing_codes = {item.code for item in checklist}
+        skip_codes = {
+            "DISJUNTOR_GERAL_AUSENTE",
+            "POTENCIA_DISPONIVEL_EXCEDIDA",
+            "VOC_EXCEDE_LIMITE",
+            "QUEDA_TENSAO_CC_EXCEDIDA",
+            "QUEDA_TENSAO_CA_EXCEDIDA",
+            "COORDENACAO_CA_VIOLADA",
+            "LIMITE_TABELA5_ESS",
+        }
+        for finding in eng.blockers:
+            eng_code = f"ENG_{finding.code}"
+            if finding.code in skip_codes or eng_code in existing_codes:
+                continue
+            checklist.append(
+                ComplianceCheckItem(
+                    code=eng_code,
+                    title=finding.title,
+                    status="error",
+                    detail=f"{finding.detail} ({finding.norm_ref})",
+                    recommendation=finding.uncertainty or "Corrija o parâmetro técnico antes de exportar.",
+                )
+            )
     # 5. Datasheets e Certificados INMETRO (Portaria 140/2022)
     inmetro_ok = all(equipment_documents_linked(project, mod_doc, inv_doc))
     inmetro_detail = (
@@ -562,7 +552,26 @@ def evaluate_homologation_dossier(
     if not point or point["warnings"]:
         checklist.append(ComplianceCheckItem(code="LOCATION", title="Localização da UC", status="warning",
             detail="Estudo · confirme ou revise a localização em Cliente e UC antes do protocolo."))
+    from app.services.canonical_source import read_canonical_source
+
+    canon_snap = read_canonical_source(project)
+    cls_prov = canon_snap.provenance_v1.get("consumer_class")
+    if cfg.consumer_class.strip() and not cfg.subgroup.strip() and cls_prov and cls_prov.origem == "fatura":
+        checklist.append(
+            ComplianceCheckItem(
+                code="SUBGROUP_CONFIRMATION",
+                title="Subgrupo tarifário pendente de confirmação",
+                status="warning",
+                detail=(
+                    f"A classe '{cfg.consumer_class}' foi lida da fatura sem subgrupo declarado "
+                    "(ex.: B1/B2/B3/B4 ou Grupo A). Nenhum subgrupo foi inferido."
+                ),
+                recommendation="Confirme manualmente o subgrupo tarifário na etapa Cliente e UC antes de protocolar.",
+            )
+        )
     protocol = protocol_status(project, module, slug, cfg, layout, entry, supported, art_draft.client_site, checklist)
+    if cfg.consumer_class.strip() and not cfg.subgroup.strip() and cls_prov and cls_prov.origem == "fatura":
+        protocol["apto_para_protocolo"] = False
     if module:
         if cfg.include_trifilar and hasattr(module, "trifilar_errors"):
             protocol["bloqueios_exportacao"].extend(module.trifilar_errors(
@@ -571,6 +580,12 @@ def evaluate_homologation_dossier(
         forms = getattr(module, "forms", None)
         if forms is not None:
             forms.evaluate(project, cfg, protocol, calculations, strings, mod_doc, inv_doc)
+    if config_override and module:
+        for key in ("uc_number", "grid_voltage", "subgroup"):
+            requested = getattr(config_override, key)
+            if key in config_override.model_fields_set and requested and requested != getattr(cfg, key):
+                protocol["bloqueios_exportacao"].append(f"{key} diverge da fonte canônica. Revise e salve a alteração.")
+                protocol["apto_para_protocolo"] = False
     if protocol["bloqueios_exportacao"]:
         checklist.append(ComplianceCheckItem(code="PROTOCOL", title="Exportação bloqueada",
             status="error", detail=" ".join(protocol["bloqueios_exportacao"])))
@@ -738,6 +753,7 @@ def evaluate_homologation_dossier(
             note="Referência geográfica do ZIP. Planta detalhada pendente."))
     return HomologationDossierResponse(
         **protocol,
+        official_forms_draft=None if protocol.get("official_forms") else cfg.official_forms_draft,
         **cfg.model_dump(include=set(EntryData.model_fields)),
         declared_entrance_breaker_a=cfg.entrance_breaker_a,
         project_id=project.id,
@@ -1181,8 +1197,8 @@ def generate_technical_memorial_pdf(
     <div class="col box">
       <div class="kv"><span>Distribuidora</span><strong>{_esc(rule.display_name)}</strong></div>
       <div class="kv"><span>Tipo de Ligação / Tensão</span><strong class="mono">{_esc(project.connection_type)} · {_esc(calc.voltage_label)}</strong></div>
-      <div class="kv"><span>Disjuntor Geral do Padrão</span><strong class="mono">{calc.entrance_breaker_a} A{" (estimativa)" if dossier.declared_entrance_breaker_a is None else ""}</strong></div>
-      <div class="kv"><span>Potência Disponibilizada (P_disp)</span><strong class="mono">{_fmt_num(calc.available_power_kw, 2)} kW</strong></div>
+      <div class="kv"><span>Disjuntor Geral do Padrão</span><strong class="mono">{f"{calc.entrance_breaker_a} A" + (" (estimativa)" if dossier.declared_entrance_breaker_a is None else "") if calc.entrance_breaker_a > 0 else "Não declarado"}</strong></div>
+      <div class="kv"><span>Potência Disponibilizada (P_disp)</span><strong class="mono">{f"{_fmt_num(calc.available_power_kw, 2)} kW" if calc.entrance_breaker_a > 0 else "Não declarada"}</strong></div>
       <div class="kv"><span>Potência de Geração (Inversor)</span><strong class="mono">{_fmt_num(calc.inverter_power_kw, 2)} kW <span class="{'badge-ok' if calc.power_within_limit else 'badge-err'}">{'CONFORME' if calc.power_within_limit else 'AUMENTO CARGA'}</span></strong></div>
       <div class="kv"><span>Modalidade Compensação</span><strong>{'Autoconsumo Remoto' if dossier.remote_self_consumption else 'Autoconsumo Local (GD II)'}</strong></div>
     </div>
@@ -1448,7 +1464,7 @@ def generate_access_form_pdf(
       <div class="f"><div class="lbl">Fonte de Geração</div><div class="val">Solar Fotovoltaica (UFV)</div></div>
       <div class="f"><div class="lbl">Potência Instalada (Módulos)</div><div class="val mono">{_fmt_num(project.system_power_kwp, 2)} kWp</div></div>
       <div class="f"><div class="lbl">Potência Nominal (Inversor)</div><div class="val mono">{_fmt_num(project.inverter_power_kw, 2)} kW</div></div>
-      <div class="f"><div class="lbl">Potência Disponibilizada Padrão</div><div class="val mono">{_fmt_num(calc.available_power_kw, 2)} kW ({calc.entrance_breaker_a}A)</div></div>
+      <div class="f"><div class="lbl">Potência Disponibilizada Padrão</div><div class="val mono">{f"{_fmt_num(calc.available_power_kw, 2)} kW ({calc.entrance_breaker_a}A)" if calc.entrance_breaker_a > 0 else "Não declarada"}</div></div>
       <div class="f"><div class="lbl">Latitude (SIRGAS 2000)</div><div class="val mono">{_esc(dossier.latitude or "Pendente")}</div></div>
       <div class="f"><div class="lbl">Longitude (SIRGAS 2000)</div><div class="val mono">{_esc(dossier.longitude or "Pendente")}</div></div>
       <div class="f w"><div class="lbl">Módulos / Inversor</div><div class="val">{project.module_count}× {_esc(calc.module_model)} | {_esc(project.inverter_model)}</div></div>
@@ -1720,12 +1736,51 @@ def generate_homologation_zip(
     project: Project,
     profile: TechnicalProfile | None,
     config_override: HomologationConfigInput | None = None,
+    *,
+    export_mode: str = "estudo",
+    approved_by: str | None = None,
+    declaration: str | None = None,
+    crosscheck_overrides: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[bytes, str]:
-    """Empacota todo o dossiê de homologação em um arquivo .ZIP padronizado."""
+    """Empacota todo o dossiê de homologação em um arquivo .ZIP padronizado com manifesto verificável."""
+    import json
+    from app.services.dossier_crosscheck import generated_sheet_cells, run_dossier_crosscheck
+    from app.services.dossier_manifest import build_dossier_manifest
+
     dossier, files = _build_all_dossier_artifacts(db, project, profile, config_override, include_dxf=True)
-    zip_materials(project,files)
+    zip_materials(project, files)
     if drawing := location_dxf(project):
         files["Localizacao_SIRGAS2000_Estudo.dxf"] = drawing
+
+    eng = compute_engineering_result(project, db=db, config_override=config_override.model_dump(exclude_unset=True) if config_override else None)
+    art_draft = build_art_draft(project, profile)
+    proposal = build_commercial_proposal_analysis(project)
+    crosscheck = run_dossier_crosscheck(
+        project,
+        dossier,
+        eng,
+        art_draft,
+        proposal,
+        dxf_bytes=files.get("03_Diagrama_Unifilar.dxf"),
+        generated_files=files,
+        xlsm_cells=generated_sheet_cells(files),
+        overrides=crosscheck_overrides,
+    )
+    manifest = build_dossier_manifest(
+        project,
+        profile,
+        dossier,
+        eng,
+        crosscheck,
+        files_bytes=files,
+        export_mode=export_mode,
+        approved_by=approved_by,
+        declaration=declaration,
+    )
+    if export_mode == "pronto" and manifest["readiness_reasons"]:
+        raise HTTPException(422, manifest["readiness_reasons"])
+    files["00_Manifesto_Dossie.json"] = json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8")
+
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
         for fname, content in files.items():
@@ -1734,7 +1789,7 @@ def generate_homologation_zip(
     gc.collect()
     safe_code = project.code.replace("/", "-")
     safe_util = "".join(c if c.isascii() and (c.isalnum() or c in "-_") else "_" for c in dossier.utility_company).strip("_")
-    zip_name = f"Dossie_Homologacao_{safe_util}_{safe_code}.zip"
+    zip_name = f"Dossie_Homologacao_{safe_util}_{safe_code}_{export_mode}.zip"
     return buf.getvalue(), zip_name
 
 
@@ -1913,7 +1968,7 @@ def generate_unified_dossier_pdf(
         </div>
         <div class="col">
           <p><strong>Concessionária:</strong> {_esc(rule.display_name)}</p>
-          <p><strong>Padrão de Entrada:</strong> {_esc(project.connection_type)} · {dossier.calculations.entrance_breaker_a}A ({_fmt_num(dossier.calculations.available_power_kw, 2)} kW)</p>
+          <p><strong>Padrão de Entrada:</strong> {_esc(project.connection_type)} · {f"{dossier.calculations.entrance_breaker_a}A ({_fmt_num(dossier.calculations.available_power_kw, 2)} kW)" if dossier.calculations.entrance_breaker_a > 0 else "Disjuntor geral não declarado"}</p>
           <p><strong>Inversor:</strong> {_esc(project.inverter_model)}</p>
           <p><strong>Responsável Técnico:</strong> {_esc(engineer_name)} ({_esc(reg_num)})</p>
         </div>

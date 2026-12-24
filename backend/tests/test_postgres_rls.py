@@ -25,7 +25,7 @@ def engine(monkeypatch):
         database.init_db()
         root = Path(__file__).resolve().parents[1] / "migrations/sql"
         with engine.begin() as conn:
-            for number in range(4, 8):
+            for number in range(4, 9):
                 conn.execute(text(next(root.glob(f"{number:03d}_*.sql")).read_text()))
             conn.execute(text((root / "rls_autosolar.sql").read_text()))
         yield engine

@@ -3,10 +3,11 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.services.location import SiteUpdate
 from app.schemas.bom import Configuration, Key, Strict
+from app.schemas.field_provenance import FieldProvenance
 from app.schemas.extraction import UploadedFileRef
 from app.schemas.sizing import ConnectionType, MonthlyConsumptionItem, UtilityCompany
 
@@ -57,6 +58,23 @@ class ProjectCreate(ProjectSite):
     client_document: str = Field(default="", max_length=24)
     client_phone: str = Field(default="", max_length=40)
     client_email: str = Field(default="", max_length=160)
+    uc_number: str | None = Field(default=None, max_length=40)
+    consumer_class: str | None = Field(default=None, max_length=80)
+    subgroup: str | None = Field(default=None, max_length=60)
+    grid_voltage: Literal["", "127/220", "220/380", "127/254", "120/240", "115/230", "220/440"] | None = None
+    reference_month: str | None = Field(default=None, max_length=20)
+    mailing_address: str | None = Field(default=None, max_length=500)
+    installation_address_structured: dict[str, Any] | None = None
+    mailing_address_structured: dict[str, Any] | None = None
+    field_provenance: dict[str, FieldProvenance] | None = None
+
+    @field_validator("field_provenance")
+    @classmethod
+    def reject_client_confirmation(cls, fields):
+        if any(p.estado == "confirmado" or p.confirmado_por or p.confirmado_em for p in (fields or {}).values()):
+            raise ValueError("A confirmação exige uma decisão registrada no projeto.")
+        return fields
+
     module_doc_id: str | None = Field(default=None, max_length=36)
     inverter_doc_id: str | None = Field(default=None, max_length=36)
     module_count_override: int | None = Field(default=None, ge=1, le=2000)
@@ -84,6 +102,10 @@ class ProjectUpdate(BaseModel):
     client_document: str | None = Field(default=None, max_length=24)
     client_phone: str | None = Field(default=None, max_length=40)
     client_email: str | None = Field(default=None, max_length=160)
+    uc_number: str | None = Field(default=None, max_length=40)
+    consumer_class: str | None = Field(default=None, max_length=80)
+    subgroup: str | None = Field(default=None, max_length=60)
+    grid_voltage: Literal["", "127/220", "220/380", "127/254", "120/240", "115/230", "220/440"] | None = None
     installation_address: str | None = Field(default=None, min_length=5, max_length=500)
     utility_company: UtilityCompany | None = None
     connection_type: ConnectionType | None = None

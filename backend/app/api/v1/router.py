@@ -11,6 +11,7 @@ from app.api.v1 import (
     extraction,
     guided_flow,
     homologation,
+    invoice_merge,
     kits,
     platform_admin,
     profile,
@@ -29,6 +30,7 @@ api_router.include_router(profile.router)
 api_router.include_router(extraction.router)
 api_router.include_router(sizing.router)
 api_router.include_router(projects.router)
+api_router.include_router(invoice_merge.router)
 api_router.include_router(proposals.router)
 api_router.include_router(art.router)
 api_router.include_router(cad.router)

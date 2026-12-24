@@ -270,3 +270,159 @@ def test_titularidade_compartilhada():
     assert not map_inputs(project, cfg, "ESS")[1]
     cfg.official_forms.same_area = False
     assert "área de concessão" in str(map_inputs(project, cfg, "ESS")[1])
+
+
+def test_canonical_corrections_replace_old_cells_and_annex():
+    from app.services.utility_modules.energisa_anexos.service import generate
+    project, cfg = fixture()
+    project.uc_number = "99887766"
+    project.homologation_config = cfg.model_dump()
+    project.canonical_data = {
+        "installation_address_structured": {"street": "Rua Nova"},
+        "contacts": {"phone": "18991110000", "mobile": "18991110000"},
+        "grounding": {"earth_mm2": 16},
+        "loads": [{"name": "Bomba", "watts": 800, "factor": 1, "quantity": 1}],
+    }
+    _, sheet = generate(project, cfg, "ESS", "official_sheet")
+    with _read(sheet) as z:
+        request = _values(z, 6)
+        assert request["C7"] == "99887766"
+        assert request["C9"] == "Rua Nova"
+        assert request["C12"] == "18991110000"
+        assert _values(z, 7)["C16"] == "Bomba"
+        assert _values(z, 10)["G22"] == "16"
+    _, pdf = generate(project, cfg, "ESS", "official_compensation")
+    assert "99887766" in "".join(page.extract_text() for page in PdfReader(BytesIO(pdf)).pages)
+
+
+def test_crosscheck_reads_generated_annex_and_workbook():
+    from app.services import dossier_crosscheck as checks
+    from app.services.utility_modules.energisa_anexos.service import generate
+    project, cfg = fixture()
+    name, pdf = generate(project, cfg, "ESS", "official_compensation")
+    sheet, data = generate(project, cfg, "ESS", "official_sheet")
+    assert checks.generated_sheet_cells({sheet: data})[6] == {"C7": cfg.uc_number, "J15": cfg.grid_voltage}
+    assert checks.generated_allocations_total({name: pdf}) == sum(a.percentage for a in cfg.credit_allocations)
+    assert checks.generated_allocations_total({name: b"pdf incompleto"}) is None
+
+
+def test_clearing_canonical_values_overwrites_legacy_forms_and_blocks_stale_emission():
+    from app.services.canonical_source import apply_canonical_update, resolve_energisa_effective_forms
+    from app.services.location import SiteUpdate, invalidate, save_site
+    from app.services.utility_modules.energisa_anexos.service import generate
+
+    def fresh():
+        project, cfg = fixture()
+        project.uc_number = "124539"
+        project.consumer_class = "B1 — Residencial"
+        project.subgroup = "B1"
+        project.grid_voltage = "127/220"
+        project.installation_address = "Rua dos Testes, 46 - Centro, Presidente Prudente - SP"
+        project.anonimizado_lgpd = False
+        project.cliente = SimpleNamespace(decrypted_telefone="1899999999", decrypted_email="teste@example.org")
+        project.canonical_data = {}
+        project.homologation_config = {
+            **cfg.model_dump(),
+            "localizacao_v1": {
+                "version": "v1",
+                "address": project.installation_address,
+                "uc": "124539",
+                "points": {
+                    "entrada": {
+                        "lat": -22.120108,
+                        "lon": -51.389942,
+                        "source": "ajuste",
+                        "confirm": True,
+                        "warnings": [],
+                    }
+                },
+            },
+        }
+        return project, cfg
+
+    # 1) Limpar UC na fonte canônica bloqueia emissão XLSM e Anexo III (sem vazar "124539")
+    p_uc, c_uc = fresh()
+    apply_canonical_update(p_uc, {"uc_number": ""})
+    eff_uc = resolve_energisa_effective_forms(p_uc, c_uc)
+    assert eff_uc.uc_number == ""
+    _, errs_uc = map_inputs(p_uc, eff_uc, "ESS")
+    assert any("Solicitação C7" in e for e in errs_uc)
+    for key in ("official_sheet", "official_compensation"):
+        with pytest.raises(HTTPException) as exc:
+            generate(p_uc, c_uc, "ESS", key)
+        assert exc.value.status_code == 422
+
+    # 2) Limpar contatos na fonte canônica apaga phone/mobile/email e applicant_phone/email
+    p_ct, c_ct = fresh()
+    apply_canonical_update(p_ct, {"contacts": {"phone": "", "mobile": "", "email": ""}})
+    eff_ct = resolve_energisa_effective_forms(p_ct, c_ct)
+    assert eff_ct.official_forms.phone == ""
+    assert eff_ct.official_forms.mobile == ""
+    assert eff_ct.official_forms.email == ""
+    assert eff_ct.official_forms.applicant_phone == ""
+    assert eff_ct.official_forms.applicant_email == ""
+    _, errs_ct = map_inputs(p_ct, eff_ct, "ESS")
+    for cell in ("C11", "C12", "I12", "C27", "G27"):
+        assert any(f"Solicitação {cell}" in e for e in errs_ct), f"Faltou bloqueio {cell}: {errs_ct}"
+    assert any("telefone" in e.lower() for e in compensation.checks(p_ct, eff_ct))
+    for key in ("official_sheet", "official_compensation"):
+        with pytest.raises(HTTPException) as exc:
+            generate(p_ct, c_ct, "ESS", key)
+        assert exc.value.status_code == 422
+
+    # 3a) Limpar coordenada via location.invalidate(project)
+    p_inv, c_inv = fresh()
+    invalidate(p_inv)
+    eff_inv = resolve_energisa_effective_forms(p_inv, c_inv)
+    assert eff_inv.official_forms.entry_latitude is None
+    assert eff_inv.official_forms.entry_longitude is None
+    _, errs_inv = map_inputs(p_inv, eff_inv, "ESS")
+    assert any("F19/H19/J19" in e for e in errs_inv)
+    with pytest.raises(HTTPException) as exc:
+        generate(p_inv, c_inv, "ESS", "official_sheet")
+    assert exc.value.status_code == 422
+
+    # 3b) Limpar coordenada via save_site(..., points={"entrada": None})
+    p_ss, c_ss = fresh()
+    save_site(p_ss, SiteUpdate(version="v1", uc="124539", points={"entrada": None}), "user")
+    eff_ss = resolve_energisa_effective_forms(p_ss, c_ss)
+    assert eff_ss.official_forms.entry_latitude is None
+    assert eff_ss.official_forms.entry_longitude is None
+    _, errs_ss = map_inputs(p_ss, eff_ss, "ESS")
+    assert any("F19/H19/J19" in e for e in errs_ss)
+    with pytest.raises(HTTPException) as exc:
+        generate(p_ss, c_ss, "ESS", "official_sheet")
+    assert exc.value.status_code == 422
+
+    # 4) Limpar partes do endereço estruturado apaga cópia legada em official_forms
+    p_ad, c_ad = fresh()
+    apply_canonical_update(
+        p_ad,
+        {"installation_address_structured": {"street": "Rua Nova", "number": "", "district": "", "postal_code": ""}},
+    )
+    eff_ad = resolve_energisa_effective_forms(p_ad, c_ad)
+    assert eff_ad.official_forms.street == "Rua Nova"
+    assert eff_ad.official_forms.number == ""
+    assert eff_ad.official_forms.district == ""
+    assert eff_ad.official_forms.postal_code == ""
+    _, errs_ad = map_inputs(p_ad, eff_ad, "ESS")
+    for cell in ("C10", "E10", "K10"):
+        assert any(f"Solicitação {cell}" in e for e in errs_ad), f"Faltou bloqueio {cell}: {errs_ad}"
+    with pytest.raises(HTTPException) as exc:
+        generate(p_ad, c_ad, "ESS", "official_sheet")
+    assert exc.value.status_code == 422
+
+    # 5) Limpar classe/subgrupo/tensão apaga cópia legada em cfg
+    p_cl, c_cl = fresh()
+    apply_canonical_update(p_cl, {"consumer_class": "", "subgroup": "", "grid_voltage": ""})
+    eff_cl = resolve_energisa_effective_forms(p_cl, c_cl)
+    assert eff_cl.consumer_class == ""
+    assert eff_cl.subgroup == ""
+    assert eff_cl.grid_voltage is None
+    _, errs_cl = map_inputs(p_cl, eff_cl, "ESS")
+    assert any("Solicitação I7" in e for e in errs_cl)
+    assert any("Solicitação J15" in e for e in errs_cl)
+    with pytest.raises(HTTPException) as exc:
+        generate(p_cl, c_cl, "ESS", "official_sheet")
+    assert exc.value.status_code == 422
+

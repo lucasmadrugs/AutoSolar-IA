@@ -273,7 +273,7 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
             assert zip_res.headers["content-type"] == "application/zip"
             with zipfile.ZipFile(io.BytesIO(zip_res.content), "r") as zf:
                 names = set(zf.namelist())
-                assert names == EXPECTED_ZIP_FILES
+                assert names == EXPECTED_ZIP_FILES | {"00_Manifesto_Dossie.json"}
 
                 # Valida DXF dentro do ZIP com ezdxf
                 dxf_text = zf.read("03_Diagrama_Unifilar.dxf").decode("utf-8")

@@ -53,7 +53,11 @@ def map_inputs(project, cfg, code):
     src = data["SOLICITACAO"]
     md = data["MD-SOLAR"]
     s = project.sizing_details or {}
-    bom = (s.get("bom") or {}).get("values", {})
+    from app.services.canonical_source import resolve_canonical_grounding
+    bom = dict((s.get("bom") or {}).get("values", {}))
+    rods = resolve_canonical_grounding(project).rods
+    if rods is not None:
+        bom["rods"] = rods
     errors = []
 
     def check(ok, label):
@@ -73,6 +77,12 @@ def map_inputs(project, cfg, code):
     )
     utility = "EPB" if city.upper() in PB else "ESS" if city.upper() in ESS else data["uf_codigo"].get(state)
     cls = src["I7"][CLASSES[cfg.consumer_class]] if cfg.consumer_class in CLASSES else ""
+    if cls and cfg.consumer_class == "Serviço Público" and not str(cfg.subgroup or "").strip():
+        from app.services.canonical_source import read_canonical_source
+
+        cls_prov = read_canonical_source(project).provenance_v1.get("consumer_class")
+        if cls_prov and cls_prov.origem == "fatura":
+            cls = ""
     check(
         re.fullmatch(r"[0-9]+", uc) and uc.strip("0") or uc == "UC NOVA",
         "Solicitação C7 · informe o código da UC sem prefixo ou dígito, ou UC NOVA.",
@@ -217,11 +227,13 @@ def map_inputs(project, cfg, code):
         and abs(project.module_count * project.module_power_wp / 1000 - project.system_power_kwp) < 0.0051,
         "MD-SOLAR C31/K31 · potência CC diverge do projeto ou excede os limites do modelo.",
     )
+    from app.services.canonical_source import is_grupo_b_subgroup
+
     check(
         s.get("inverter_quantity") == 1
         and s.get("inverter_type") == "string"
         and num(project.inverter_power_kw, 0.001, 75)
-        and cfg.subgroup.startswith("Grupo B"),
+        and is_grupo_b_subgroup(cfg.subgroup),
         "MD-SOLAR C46/J46 · somente microgeração BT com um inversor string.",
     )
     check(s.get("nominal_voltage_v"), "MD-SOLAR L46 · confira tensão nominal do inversor.")

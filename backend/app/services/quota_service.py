@@ -241,7 +241,7 @@ def _check_operation_quota(
                 select(func.coalesce(func.sum(TenantUsageEvent.units), 0)).where(
                     TenantUsageEvent.integrador_id == integrador_id,
                     TenantUsageEvent.operation == operation,
-                    TenantUsageEvent.status.in_(("ok", "attempt")),
+                    TenantUsageEvent.status.in_(("ok", "attempt", "failed")),
                     TenantUsageEvent.created_at >= day_since,
                 )
             )
@@ -266,7 +266,7 @@ def _check_operation_quota(
                 TenantUsageEvent.integrador_id == integrador_id,
                 TenantUsageEvent.usuario_id == usuario_id,
                 TenantUsageEvent.operation == operation,
-                TenantUsageEvent.status.in_(("ok", "attempt")),
+                TenantUsageEvent.status.in_(("ok", "attempt", "failed")),
                 TenantUsageEvent.created_at >= hour_since,
             )
         )
@@ -320,7 +320,7 @@ def get_tenant_quota_status(db: Session, *, integrador_id: str, plano: str) -> d
         select(TenantUsageEvent.operation, func.coalesce(func.sum(TenantUsageEvent.units), 0))
         .where(
             TenantUsageEvent.integrador_id == integrador_id,
-            TenantUsageEvent.status.in_(("ok", "attempt")),
+            TenantUsageEvent.status.in_(("ok", "attempt", "failed")),
             TenantUsageEvent.created_at >= day_since,
         )
         .group_by(TenantUsageEvent.operation)

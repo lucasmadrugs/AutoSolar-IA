@@ -235,6 +235,7 @@ def test_sync_keeps_approved_documents_and_existing_id(db, approved, monkeypatch
     assert library.sync_suppliers_equipment_library(db)["newly_added"] == 0
     assert "Aldo Solar" in doc.suppliers_json
     assert doc.inmetro_url == "/equipment-assets/" + approved["official_inmetro_file"]
+    assert doc.specs_json["inmetro_status"] == "Ativo"
     assert doc.datasheet_url == "/equipment-assets/" + approved["official_datasheet_file"]
     # Uma revisão legada sem consulta não pode rebaixar a versão já conferida.
     legacy = {k: v for k, v in approved.items() if k not in ("provenance", "official_inmetro_file")}

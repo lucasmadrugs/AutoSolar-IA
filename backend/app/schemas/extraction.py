@@ -4,10 +4,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.field_provenance import FieldProvenance
 from app.schemas.sizing import ConnectionType, MonthlyConsumptionItem, QuickSizingResponse
+from app.services.invoice_parser import StructuredAddress
 
 
 class UploadedFileRef(BaseModel):
+    preview_token: str | None = None
     category: Literal["invoice", "complementary"] = "invoice"
     original_filename: str
     stored_filename: str
@@ -21,13 +24,26 @@ class UploadedFileRef(BaseModel):
 class ExtractedInvoiceData(BaseModel):
     client_name: str = ""
     client_document: str = ""
+    uc_number: str = ""
+    uc_valid: bool | None = None
+    uc_validation_error: str | None = None
+    consumer_class: str = ""
+    subgroup: str = ""
+    nominal_voltage: str = ""
+    reference_month: str = ""
     installation_address: str = ""
     mailing_address: str = ""
+    installation_address_structured: StructuredAddress | None = None
+    mailing_address_structured: StructuredAddress | None = None
     utility_company: str = ""
-    connection_type: ConnectionType = "Bifásico"
+    connection_type: ConnectionType | None = None
+    connection_type_is_default: bool = False
     tariff_brl_kwh: float = 0.92
+    tariff_type: Literal["lida", "calculada", "padrao"] = "padrao"
     consumption_history: list[MonthlyConsumptionItem] = Field(default_factory=list)
     average_consumption_kwh: float = 0.0
+    manual_reading_required: bool = False
+    extractor_version: str = "invoice_parser_v2"
 
 
 class InvoiceExtractionResponse(BaseModel):
@@ -38,4 +54,5 @@ class InvoiceExtractionResponse(BaseModel):
     raw_text_preview: str | None = None
     attachment: UploadedFileRef
     extracted: ExtractedInvoiceData
+    field_provenance: dict[str, FieldProvenance] = Field(default_factory=dict)
     quick_sizing: QuickSizingResponse

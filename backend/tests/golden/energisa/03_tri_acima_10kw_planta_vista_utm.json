@@ -1,0 +1,152 @@
+{
+  "coordinates_status": {
+    "confirmed": true,
+    "coordinates_source": "confirmada",
+    "datum": "SIRGAS 2000"
+  },
+  "engineering_result": {
+    "ac_circuit": {
+      "ac_ampacity_base_a": 36.0,
+      "ac_ampacity_corrected_a": 29.5,
+      "ac_breaker_rating_a": 40,
+      "ac_breaker_spec": "Disjuntor DIN 40A Curva C",
+      "ac_cable_distance_m": 15.0,
+      "ac_cable_section_mm2": 6.0,
+      "ac_correction_factor": 0.82,
+      "ac_formula_text": "ΔV_CA = (√3 × 0,01724 × 15 m × 31.8 A) / (6 mm² × 220 V) × 100 = 1.08%",
+      "ac_spd_imax_ka": 40.0,
+      "ac_spd_in_ka": 20.0,
+      "ac_spd_spec": "",
+      "ac_spd_uc_v": 275.0,
+      "ac_voltage_drop_percent": 1.08,
+      "ac_voltage_drop_v": 2.37,
+      "available_power_kw": 24.01,
+      "design_ac_current_a": 39.8,
+      "entrance_breaker_a": 63,
+      "entrance_breaker_is_declared": true,
+      "entrance_voltage_v": 220,
+      "nominal_ac_current_a": 31.81,
+      "nominal_voltage_v": 220,
+      "power_factor": 0.99,
+      "power_within_limit": true,
+      "presumed_fault_ka": 6.0,
+      "recommended_min_breaker_a": 32,
+      "short_circuit_icu_ka": 10.0
+    },
+    "commercial": {
+      "contract_value_brl": 46620.0,
+      "contract_value_source": "bom",
+      "estimated_annual_generation_kwh": 19314.0,
+      "estimated_annual_savings_brl": 5040.0,
+      "estimated_monthly_generation_kwh": 1598.4,
+      "estimated_monthly_savings_brl": 420.0
+    },
+    "dc_circuit": {
+      "dc_ampacity_corrected_a": 45.1,
+      "dc_breaker_a": 25.0,
+      "dc_cable_distance_m": 12.0,
+      "dc_cable_section_mm2": 6.0,
+      "dc_design_current_a": 17.48,
+      "dc_formula_text": "ΔV_CC = (2 × 0,01724 × (1 + 0,00393 × 70) × 12 m × 13.19 A) / (6 mm² × 505.2 V) × 100 = 0.23% · menor série",
+      "dc_spd_imax_ka": 40.0,
+      "dc_spd_in_ka": 20.0,
+      "dc_spd_spec": "",
+      "dc_spd_ucpv_v": 1000.0,
+      "dc_voltage_drop_percent": 0.23,
+      "dc_voltage_drop_v": 1.16,
+      "dc_voltage_limit_v": 1000,
+      "gpv_fuse_min_a": null,
+      "gpv_fuse_required": false,
+      "max_series_modules": 12,
+      "min_series_modules": 12,
+      "vmpp_max_cold_v": 540.56,
+      "vmpp_min_hot_v": 425.63,
+      "voc_max_corrected_v": 631.3,
+      "voc_within_limit": true
+    },
+    "hard_blocker_codes": [
+      "COORDENACAO_CA_VIOLADA"
+    ],
+    "inverter_power_kw": 12.0,
+    "pronto_blocker_codes": [
+      "PREMISSA_INVERTER_STRINGS_PER_MPPT"
+    ],
+    "rules_version": "eng-bt-v1.1",
+    "system_power_kwp": 13.32
+  },
+  "finding_codes": [],
+  "frozen_inputs": {
+    "ac_cable_distance_m": 15.0,
+    "ac_cable_section_mm2": 6.0,
+    "breaker_rating_a": 40,
+    "commercial_hash": "dc86f6dd2574a9d73cfe7f76cb9729e003810963e58e257c8d37c9f679898206",
+    "config_hash": "8215a2667c5939633202922f4a1fe16d986471a959a746ecdb604ffd63134028",
+    "connection_type": "Trifásico",
+    "dc_cable_distance_m": 12.0,
+    "dc_cable_section_mm2": 6.0,
+    "documents_hash": "f5d09467b15bcf87733c0b897a458a94ed1e5a9aa91c647708230474f623bdfb",
+    "entrance_breaker_a": 63,
+    "entrance_environment": "urbano_sem_pda",
+    "grid_voltage": "127/220",
+    "grounding_earth_mm2": 16.0,
+    "grounding_hash": "50cdf9c58e2628f28c8eed3cf3517e189ab06fc4928d3d6448321cb4bda53545",
+    "grounding_resistance_ohm": 12.5,
+    "grounding_rods": 3,
+    "inverter_doc_id": null,
+    "inverter_model": "SG12KTL-M",
+    "inverter_phase": "Trifásico 220V",
+    "inverter_power_kw": 12.0,
+    "inverter_quantity": 1,
+    "inverter_type": "string",
+    "min_ambient_temp_c": 5.0,
+    "module_count": 24,
+    "module_doc_id": null,
+    "module_power_wp": 555,
+    "nominal_voltage_v": 220,
+    "rules_version": "eng-bt-v1.1",
+    "sizing_hash": "84c4cf16a8d3566a04064a1818671adb0d488add7b8642d0ccd598279e5b0cad",
+    "subgroup": "B1",
+    "system_power_kwp": 13.32,
+    "tariff_brl_kwh": 0.94,
+    "uc_hash": "59c7c16488a882b8821b42267e652becb0bced1d7015fe5d20332bd46ea9ae0b",
+    "utility_company": "Energisa Sul-Sudeste"
+  },
+  "manifest_semantic": {
+    "checked_fields_count": 11,
+    "crosscheck_passed": true,
+    "engineering_rules_version": "eng-bt-v1.1",
+    "manifest_version": "dossier_manifest_v1",
+    "templates_xlsm_sha256": "2b9a0a47944387ae617afdd89816d76ddfdc021163330ffd98f6591edd1d0f88"
+  },
+  "scope_errors_count": 0,
+  "xlsm_cells": {
+    "sheet10": {
+      "B15": "63",
+      "B17": "Compensação local",
+      "D16": "104",
+      "E17": "3",
+      "G46": "174 - SG12KTL-M"
+    },
+    "sheet6": {
+      "B15": "27",
+      "B17": "30",
+      "C7": "124539",
+      "C8": "Solar Teste Golden",
+      "D16": "TRIFÁSICO",
+      "J15": "127/220"
+    },
+    "sheet7": {
+      "B17": "1",
+      "J15": "37379"
+    },
+    "sheet8": {
+      "B15": "76",
+      "B17": "37290",
+      "K29": " NÃO"
+    },
+    "vba_sha256_match": {
+      "ok": "True"
+    }
+  },
+  "xlsm_mapping_errors": []
+}

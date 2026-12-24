@@ -138,6 +138,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
   const [usageLoaded, setUsageLoaded] = useState<boolean>(false);
 
   // Estado dos dados da unidade consumidora
+  const [unit, setUnit] = useState({uc_number:"", consumer_class:"", subgroup:"", grid_voltage:""});
   const [clientName, setClientName] = useState("");
   const [clientDocument, setClientDocument] = useState("");
   const [clientPhone, setClientPhone] = useState("");
@@ -338,6 +339,8 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
       setMapOpen(true);
 
       const ext = result.extracted;
+      setUnit({uc_number:ext.uc_number ?? "", consumer_class:ext.consumer_class ?? "",
+        subgroup:ext.subgroup ?? "", grid_voltage:ext.nominal_voltage ?? ""});
       if (ext.client_name) setClientName(ext.client_name);
       if (ext.client_document) {
         setClientDocument(ext.client_document);
@@ -349,11 +352,15 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
         setMailing(ext.mailing_address && ext.mailing_address !== ext.installation_address ? ext.mailing_address : null);
       }
       setUtilityCompany(ext.utility_company);
-      setConnectionType(ext.connection_type);
-      setTariffBrlKwh(String(ext.tariff_brl_kwh));
-      if (ext.consumption_history.length > 0) {
+      if (ext.connection_type && !ext.connection_type_is_default) {
+        setConnectionType(ext.connection_type);
+      }
+      if (ext.tariff_type !== "padrao") {
+        setTariffBrlKwh(String(ext.tariff_brl_kwh));
+      }
+      if (ext.consumption_history.some((m) => m.origin !== "estimado")) {
         setConsumptionHistory(ext.consumption_history);
-        setAvgKwhInput(String(Math.round(ext.average_consumption_kwh || 550)));
+        setAvgKwhInput(String(Math.round(ext.average_consumption_kwh || 0)));
       }
     } catch (err) {
       setExtractionError(
@@ -453,13 +460,20 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
         ...complementaryAttachments,
       ];
 
+      const ext = extractionResult?.extracted;
       const created = await createProject(declared, {
         client_name: clientName.trim(),
         client_document: clientDocument.trim(),
         client_phone: clientPhone.trim(),
         client_email: clientEmail.trim(),
+        ...unit,
+        reference_month: ext?.reference_month || undefined,
+        mailing_address: mailing || ext?.mailing_address || undefined,
+        installation_address_structured: installationAddress === ext?.installation_address ? ext.installation_address_structured ?? undefined : undefined,
+        mailing_address_structured: ext?.mailing_address_structured ?? undefined,
+        field_provenance: extractionResult?.field_provenance,
         ...site,
-        location:{version:"",mailing,uc:"",points:verified?{entrada:verified}:{}},
+        location:{version:"",mailing,uc:unit.uc_number,points:verified?{entrada:verified}:{}},
         ...(usingKit ? { kit: kits.selection } : {
           ...sizingInput,
           module_power_wp: sizing?.module_power_wp || modulePowerWp,
@@ -612,6 +626,25 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                   />
                 </div>
 
+                {([["uc_number", "UC"], ["consumer_class", "Classe"], ["subgroup", "Subgrupo"]] as const).map(([key,label]) => (
+                  <div className="space-y-1.5" key={key}>
+                    <Label htmlFor={key}>{label}</Label>
+                    <Input id={key} value={unit[key]} onChange={event => {
+                      setUnit({ ...unit, [key]: event.target.value });
+                      if (key === "uc_number") setVerified(null);
+                    }}/>
+                  </div>
+                ))}
+                <div className="space-y-1.5">
+                  <Label htmlFor="grid-voltage">Tensão da rede (V)</Label>
+                  <Select id="grid-voltage" value={unit.grid_voltage}
+                    onChange={event => setUnit({ ...unit, grid_voltage: event.target.value })}>
+                    <option value="">A confirmar</option>
+                    {["127/220", "220/380", "127/254", "120/240", "115/230", "220/440"].map(value =>
+                      <option key={value} value={value}>{value}</option>
+                    )}
+                  </Select>
+                </div>
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label htmlFor="installation-address">Endereço da Instalação *</Label>
                   <Input

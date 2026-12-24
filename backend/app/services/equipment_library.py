@@ -240,6 +240,8 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
         power_label = item["power_label"]
         inmetro_registry = item.get("inmetro_registry") or ""
         specs = dict(item.get("specs") or {})
+        if item.get("provenance") and _verified_files(item):
+            specs["inmetro_status"] = item["provenance"]["inmetro"]["status"]
         suppliers = list(item.get("suppliers") or [])
         is_popular = bool(item.get("is_popular", False))
         popularity_rank = int(item.get("popularity_rank", 999))
@@ -548,14 +550,14 @@ def match_project_equipment_docs(
 def equipment_documents_linked(
     project: Project, module: EquipmentDocument | None, inverter: EquipmentDocument | None
 ) -> tuple[bool, bool]:
-    """Referências da biblioteca e guias de consulta não são certificados enviados pelo integrador."""
+    from app.services.engineering_validations import active_certificate
     sizing = project.sizing_details or {}
     bom = sizing.get("bom", {})
     exempt = bom.get("values", {}).get("exempt", False) or (sizing.get("inverter_unit_power_kw") or 0) > 75
-    module_ready = bool(module and module.datasheet_url and module.integrador_id and module.inmetro_url)
+    module_ready = bool(module and module.datasheet_url and active_certificate(module, sizing.get("module_model")))
     inverter_ready = bool(
         inverter and inverter.datasheet_url
-        and (exempt or (inverter.integrador_id and inverter.inmetro_url))
+        and (exempt or active_certificate(inverter, project.inverter_model))
         and not bom.get("config", {}).get("inverters")
     )
     return module_ready, inverter_ready
@@ -621,10 +623,10 @@ def build_datasheets_and_inmetro_bundle_pdf(
         if doc is None or total_pages >= max_total_pages:
             continue
         for asset_url in (doc.datasheet_url, doc.inmetro_url):
-            if (
-                bom and asset_url == doc.inmetro_url and doc.integrador_id is None
-                and not (asset_url or "").startswith("/equipment-assets/inmetro_consulta_")
-            ):
+            if (bom and asset_url == doc.inmetro_url and doc.integrador_id is None
+                    and (asset_url or "").startswith("/equipment-assets/inmetro_")
+                    and not asset_url.startswith("/equipment-assets/inmetro_consulta_")
+                    and not (doc.specs_json or {}).get("inmetro_status")):
                 continue
             if total_pages >= max_total_pages:
                 break

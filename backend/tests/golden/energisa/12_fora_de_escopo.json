@@ -1,0 +1,32 @@
+{
+  "bess": {
+    "blocked": true,
+    "scope_errors": [
+      "NDU 013 v9.0 · fora do escopo. Híbrido ou bateria · desenhos NDU 013.21–013.24 sem implementação"
+    ]
+  },
+  "ess_254v": {
+    "blocked": true,
+    "scope_errors": [
+      "NDU 013 v9.0 · fora do escopo. ESS em 254 V · Tabela 8. Confirmar rede, categoria, tensão de placa e padrão específico com a distribuidora."
+    ]
+  },
+  "microinversor": {
+    "blocked": true,
+    "scope_errors": [
+      "NDU 013 v9.0 · fora do escopo. Microinversor · levantar os ramais CA por unidade, proteções e certificados. Conferir §11.8."
+    ]
+  },
+  "mono_ess": {
+    "blocked": true,
+    "scope_errors": [
+      "NDU 013 v9.0 · fora do escopo. ESS monofásica · selecione ficha de inversor monofásico 127 V, redimensione e confirme fase-neutro e proteção FV 1P com o RT (Tabela 5)."
+    ]
+  },
+  "multi_inversor": {
+    "blocked": true,
+    "scope_errors": [
+      "NDU 013 v9.0 · fora do escopo. Múltiplos inversores · fornecer ramais, MPPTs e proteções individuais e o diagrama de paralelismo."
+    ]
+  }
+}

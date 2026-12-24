@@ -388,6 +388,12 @@ def create_project(
     )
 
     initial_homologation_cfg: dict = {
+        "study_defaults": [
+            key for key, source in (("ac_cable_distance_m", "cable_distance_m"),
+                                    ("dc_cable_distance_m", "dc_cable_distance_m"),
+                                    ("min_ambient_temp_c", "min_ambient_temp_c"))
+            if source not in payload.model_fields_set
+        ],
         "dc_cable_distance_m": sizing.dc_cable_distance_m,
         "ac_cable_distance_m": sizing.ac_cable_distance_m,
         "min_ambient_temp_c": sizing.min_ambient_temp_c,
@@ -436,7 +442,41 @@ def create_project(
 
     if payload.location:
         save_site(project, payload.location, ctx.usuario_id)
+    from app.services.canonical_source import apply_canonical_update
+
+    cls_prov = (payload.field_provenance or {}).get("consumer_class")
+    cls_from_invoice = bool(cls_prov and cls_prov.origem == "fatura")
+    apply_canonical_update(
+        project,
+        {
+            "uc_number": payload.uc_number or (payload.location.uc if payload.location else None),
+            "consumer_class": payload.consumer_class,
+            "subgroup": payload.subgroup if payload.subgroup is not None else ("" if cls_from_invoice else None),
+            "grid_voltage": payload.grid_voltage,
+            "reference_month": payload.reference_month,
+            "mailing_address": payload.mailing_address or (payload.location.mailing if payload.location else None),
+            "installation_address_structured": payload.installation_address_structured,
+            "mailing_address_structured": payload.mailing_address_structured,
+            "contacts": {
+                k: v
+                for k, v in (("phone", payload.client_phone), ("email", payload.client_email))
+                if (v or "").strip()
+            } or None,
+        },
+        allow_legacy_class=not (cls_from_invoice and not (payload.subgroup or "").strip()),
+    )
     refresh_energy(project)
+    from app.services.engineering_engine import sync_project_engineering_result
+
+    if payload.field_provenance:
+        from app.services.invoice_merge import verify_preview, _read_current_values, _values_equal
+        invoice = next((a for a in payload.attachments if a.category == "invoice"), None)
+        verify_preview(ctx.integrador_id, None, invoice, payload.field_provenance)
+        current = _read_current_values(project)
+        apply_canonical_update(project, {"provenance_v1": {
+            k: v for k, v in payload.field_provenance.items() if _values_equal(k, current.get(k), v.valor)
+        }})
+    sync_project_engineering_result(project, db=db)
     for att in payload.attachments:
         _attach(db, project, ctx, att)
 
@@ -474,6 +514,8 @@ def update_project(
     ctx: Tenant,
 ) -> ProjectResponse:
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    from app.services.invoice_merge import _read_current_values, record_manual_changes
+    before = _read_current_values(project)
     previous_address = project.installation_address
 
     recalculate = False
@@ -523,6 +565,30 @@ def update_project(
             email=payload.client_email,
             endereco_completo=(payload.location.mailing or project.installation_address)
             if payload.location else payload.installation_address,
+        )
+    if any(
+        val is not None
+        for val in (
+            payload.uc_number,
+            payload.consumer_class,
+            payload.subgroup,
+            payload.grid_voltage,
+            payload.client_phone,
+            payload.client_email,
+            payload.location.uc if payload.location else None,
+        )
+    ):
+        from app.services.canonical_source import apply_canonical_update
+
+        apply_canonical_update(
+            project,
+            {
+                "uc_number": payload.uc_number if payload.uc_number is not None else (payload.location.uc if payload.location else None),
+                "consumer_class": payload.consumer_class,
+                "subgroup": payload.subgroup,
+                "grid_voltage": payload.grid_voltage,
+                "contacts": {"phone": payload.client_phone, "email": payload.client_email},
+            },
         )
 
     old_utility = project.utility_company or ""
@@ -689,6 +755,10 @@ def update_project(
         hom_cfg["dc_cable_distance_m"] = sizing.dc_cable_distance_m
         hom_cfg["ac_cable_distance_m"] = sizing.ac_cable_distance_m
         hom_cfg["min_ambient_temp_c"] = sizing.min_ambient_temp_c
+        hom_cfg["study_defaults"] = [
+            key for key in hom_cfg.get("study_defaults", [])
+            if getattr(payload, "cable_distance_m" if key == "ac_cable_distance_m" else key, None) is None
+        ]
         project.homologation_config = hom_cfg
 
     if (recalculate or payload.tariff_brl_kwh is not None or payload.irradiation
@@ -697,6 +767,10 @@ def update_project(
     if payload.utility_company is not None and old_utility != (project.utility_company or ""):
         handle_utility_switch(project, old_utility, project.utility_company or "")
 
+    from app.services.engineering_engine import sync_project_engineering_result
+
+    record_manual_changes(project, before, ctx.usuario_id)
+    sync_project_engineering_result(project, db=db)
     db.flush()
     response = _serialize_project(project)
     record_audit_log(

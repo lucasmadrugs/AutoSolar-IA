@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { EnergisaGuidedFormsPanel } from "./EnergisaGuidedFormsPanel";
 import {
   downloadHomologationDocument,
   downloadModuleConferencePdf,
@@ -39,7 +40,9 @@ import type {
   GuidedFlowResponse,
   GuidedUploadKind,
   HomologationDossier,
+  OfficialForms,
   Project,
+  SiteSurvey,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +53,7 @@ interface UtilityDocumentsStepProps {
   focusField?: string | null;
   onNavigateEtapa: (etapa: EtapaFluxoId) => void;
   onFlowUpdated: (nextFlow: GuidedFlowResponse) => void;
+  onProjectUpdated?: () => void;
 }
 
 const ORIGIN_LABELS: Record<string, string> = {
@@ -105,6 +109,7 @@ export function UtilityDocumentsStep({
   focusField,
   onNavigateEtapa,
   onFlowUpdated,
+  onProjectUpdated,
 }: UtilityDocumentsStepProps) {
   const applicableSubsteps = flow.subetapas_avaliadas.filter((s) => s.aplicavel);
   const nonApplicableSubsteps = flow.subetapas_avaliadas.filter((s) => !s.aplicavel);
@@ -124,6 +129,11 @@ export function UtilityDocumentsStep({
   const [dossier, setDossier] = useState<HomologationDossier | null>(null);
   const [remoteSelfConsumption, setRemoteSelfConsumption] = useState<boolean>(false);
   const [creditAllocations, setCreditAllocations] = useState<CreditAllocationItem[]>([]);
+  const [official, setOfficial] = useState(false);
+  const [officialForms, setOfficialForms] = useState<OfficialForms | null>(null);
+  const [siteSurvey, setSiteSurvey] = useState<SiteSurvey | null>(null);
+  const [acSpdSide, setAcSpdSide] = useState<"rede" | "inversor" | null>(null);
+  const [includeTrifilar, setIncludeTrifilar] = useState<boolean>(false);
 
   const [uploadingKind, setUploadingKind] = useState<string | null>(null);
   const [downloadingDoc, setDownloadingDoc] = useState<string | null>(null);
@@ -132,6 +142,7 @@ export function UtilityDocumentsStep({
     null,
   );
 
+  const savedDraft = JSON.stringify(project.homologation_config?.official_forms_draft ?? null);
   useEffect(() => {
     let mounted = true;
     getProjectHomologation(project.id).then((d) => {
@@ -139,11 +150,19 @@ export function UtilityDocumentsStep({
       setDossier(d);
       setRemoteSelfConsumption(d.remote_self_consumption);
       setCreditAllocations(d.credit_allocations || []);
+      setOfficial(Boolean(d.official_forms));
+      const draft = JSON.parse(savedDraft) as OfficialForms | null;
+      const saved = d.official_forms ?? d.official_forms_draft ?? draft ?? {};
+      setOfficialForms({ ...saved, mobile: saved.mobile || project.client_phone || "",
+        signing_city: saved.signing_city || saved.city || "" });
+      setSiteSurvey(d.site_survey ?? null);
+      setAcSpdSide(d.ac_spd_side ?? null);
+      setIncludeTrifilar(Boolean(d.include_trifilar));
     });
     return () => {
       mounted = false;
     };
-  }, [project.id, project.utility_company]);
+  }, [project.id, project.utility_company, project.client_phone, savedDraft]);
 
   const activeSub =
     (focusSubetapa && applicableSubsteps.find((s) => s.id === focusSubetapa)) ||
@@ -201,7 +220,7 @@ export function UtilityDocumentsStep({
     setFeedback(null);
     try {
       if (dossier) {
-        await saveProjectHomologationConfig(project.id, {
+        const savedDossier = await saveProjectHomologationConfig(project.id, {
           uc_number: dossier.uc_number,
           consumer_class: dossier.consumer_class,
           subgroup: dossier.subgroup,
@@ -215,16 +234,20 @@ export function UtilityDocumentsStep({
           mono_fv_single_pole: dossier.mono_fv_single_pole,
           entrance_environment: dossier.entrance_environment ?? null,
           generation_installed: dossier.generation_installed ?? null,
-          dc_cable_distance_m: dossier.calculations.dc_cable_distance_m,
-          ac_cable_distance_m: dossier.calculations.ac_cable_distance_m,
-          min_ambient_temp_c: dossier.calculations.min_ambient_temp_c,
           remote_self_consumption: remoteSelfConsumption,
           credit_allocations: remoteSelfConsumption ? creditAllocations : [],
           entrance_photo_url: dossier.entrance_photo_url,
           breaker_photo_url: dossier.breaker_photo_url,
           module_doc_id: dossier.linked_module_doc?.id ?? null,
           inverter_doc_id: dossier.linked_inverter_doc?.id ?? null,
+          official_forms: official ? officialForms : null,
+          official_forms_draft: official ? null : officialForms,
+          site_survey: siteSurvey,
+          ac_spd_side: acSpdSide,
+          include_trifilar: includeTrifilar,
         });
+        setDossier(savedDossier);
+        onProjectUpdated?.();
       }
 
       const updatedFlow = await updateProjectGuidedFlow(project.id, {
@@ -303,7 +326,7 @@ export function UtilityDocumentsStep({
     <div className="space-y-5">
       {feedback && (
         <div
-          role={feedback.type === "error" ? "alert" : "status"}
+          aria-live="polite" role={feedback.type === "error" ? "alert" : "status"}
           className={cn(
             "rounded-xl border px-4 py-3 text-xs font-semibold",
             feedback.type === "success"
@@ -512,6 +535,27 @@ export function UtilityDocumentsStep({
             </div>
           )}
 
+          {dossier?.form_options && (
+            <EnergisaGuidedFormsPanel
+              projectId={project.id}
+              dossier={dossier}
+              officialForms={officialForms}
+              onOfficialFormsChange={setOfficialForms}
+              siteSurvey={siteSurvey}
+              onSiteSurveyChange={setSiteSurvey}
+              acSpdSide={acSpdSide}
+              onAcSpdSideChange={setAcSpdSide}
+              includeTrifilar={includeTrifilar}
+              onIncludeTrifilarChange={setIncludeTrifilar}
+              official={official}
+              onModeChange={setOfficial}
+              onBeneficiaryImported={(candidate) => {
+                setRemoteSelfConsumption(true);
+                setCreditAllocations((prev) => [...prev, candidate]);
+              }}
+            />
+          )}
+
           {/* Seletor de Subetapas aplicáveis vindas do Manifesto */}
           <div className="flex flex-wrap gap-2 pt-1" role="tablist" aria-label="Subetapas de documentos">
             {applicableSubsteps.map((sub) => {
@@ -678,7 +722,7 @@ export function UtilityDocumentsStep({
                             onChange={(e) =>
                               setModuleFields((prev) => ({ ...prev, [campo.id]: e.target.value }))
                             }
-                            aria-invalid={Boolean(err)}
+                            aria-invalid={Boolean(err)} aria-describedby={err ? `error-${campo.id}` : undefined}
                             className={cn(
                               "min-h-11 bg-[var(--surface)] text-xs font-mono",
                               err && "border-[var(--danger)] focus-visible:ring-[var(--danger)]",
@@ -687,7 +731,7 @@ export function UtilityDocumentsStep({
                         )}
 
                         {err && (
-                          <p role="alert" className="text-[11px] font-semibold text-[var(--danger-text)]">
+                          <p id={`error-${campo.id}`} role="alert" className="text-[11px] font-semibold text-[var(--danger-text)]">
                             {err}
                           </p>
                         )}
