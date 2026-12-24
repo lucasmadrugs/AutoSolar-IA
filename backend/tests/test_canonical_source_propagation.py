@@ -351,3 +351,226 @@ def test_location_writer_and_reader_respect_canonical_uc():
     assert read_site(project)["uc"] == "111222333"
     save_site(project, SiteUpdate(version="", uc="999888777", points={}), "user")
     assert project.uc_number == read_site(project)["uc"] == "999888777"
+
+
+def _make_energisa_invoice_pdf(class_line: str, uc: str = "102938475") -> bytes:
+    from io import BytesIO
+    from reportlab.pdfgen import canvas
+
+    buf = BytesIO()
+    c = canvas.Canvas(buf)
+    y = 800
+    for line in (
+        "ENERGISA SUL-SUDESTE",
+        "TITULAR: LOJA SOLAR COMERCIO LTDA",
+        "CNPJ: 12.345.678/0001-95",
+        f"UNIDADE CONSUMIDORA (UC): {uc}",
+        "ENDERECO DA INSTALACAO: Rua Comercial, 100 - Centro, Presidente Prudente - SP, CEP 19010-090",
+        class_line,
+        "TENSAO NOMINAL: 127/220 V",
+        "LIGACAO: BIFASICO",
+        "MES DE REFERENCIA: 12/2026",
+        "CONSUMO JAN/26 600 KWH",
+    ):
+        c.drawString(50, y, line)
+        y -= 20
+    c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
+def test_invoice_class_without_subgroup_never_infers_b3_in_storage_or_documents(env):
+    from io import BytesIO
+    from pypdf import PdfReader
+    from app.schemas.homologation import HomologationConfigInput
+    from app.services.canonical_source import apply_canonical_update, read_canonical_source
+    from app.services.utility_modules.energisa_anexos.mapping import map_inputs
+
+    c, engine = env
+
+    # 1) Regra pura: allow_legacy=False nunca infere B1-B4
+    for raw in ("Comercial", "Residencial", "Rural", "Industrial", "Poder Público"):
+        assert normalize_consumer_class(raw, allow_legacy=False) == raw
+        dummy = SimpleNamespace(
+            consumer_class="",
+            subgroup="",
+            homologation_config={},
+            canonical_data={"provenance_v1": {"consumer_class": {"valor": raw, "origem": "fatura", "estado": "candidato", "confianca": 0.9}}},
+        )
+        apply_canonical_update(dummy, {"consumer_class": raw, "subgroup": ""})
+        assert dummy.consumer_class == raw
+        assert dummy.subgroup == ""
+        assert read_canonical_source(dummy).consumer_class == raw
+
+    # 2) Criação a partir de fatura com "CLASSE: COMERCIAL" sem subgrupo B3
+    pdf_no_sub = _make_energisa_invoice_pdf("CLASSE: COMERCIAL")
+    ext_res = c.post(
+        "/api/v1/extraction/invoice",
+        headers=EXTRACT_HEADERS,
+        files={"file": ("fatura_comercial.pdf", pdf_no_sub, "application/pdf")},
+    )
+    assert ext_res.status_code == 200, ext_res.text
+    ext_body = ext_res.json()
+    assert ext_body["extracted"]["consumer_class"] == "Comercial"
+    assert ext_body["extracted"]["subgroup"] == ""
+
+    create_res = c.post(
+        "/api/v1/projects",
+        headers=CREATE_HEADERS,
+        json={
+            "client_name": ext_body["extracted"]["client_name"],
+            "client_document": ext_body["extracted"]["client_document"],
+            "installation_address": ext_body["extracted"]["installation_address"],
+            "utility_company": "Energisa Sul-Sudeste",
+            "connection_type": "Bifásico",
+            "tariff_brl_kwh": 0.94,
+            "uc_number": ext_body["extracted"]["uc_number"],
+            "consumer_class": ext_body["extracted"]["consumer_class"],
+            "subgroup": ext_body["extracted"]["subgroup"],
+            "grid_voltage": ext_body["extracted"]["nominal_voltage"],
+            "consumption_history": [{"month": "JAN/26", "kwh": 600}],
+            "field_provenance": ext_body["field_provenance"],
+            "attachments": [ext_body["attachment"]],
+        },
+    )
+    assert create_res.status_code == 201, create_res.text
+    proj = create_res.json()
+    pid = proj["id"]
+    with Session(engine) as db:
+        row = db.execute(
+            text("SELECT consumer_class, subgroup FROM projects WHERE id = :id"),
+            {"id": pid},
+        ).mappings().one()
+        assert row["consumer_class"] == "Comercial"
+        assert "B3" not in row["consumer_class"]
+        assert row["subgroup"] == ""
+    assert proj["homologation_config"]["provenance_v1"]["consumer_class"]["origem"] == "fatura"
+
+    # 3) Merge em projeto existente também preserva classe sem subgrupo
+    empty_proj = c.post(
+        "/api/v1/projects",
+        headers=CREATE_HEADERS,
+        json={
+            "client_name": "LOJA SOLAR COMERCIO LTDA",
+            "client_document": "12.345.678/0001-95",
+            "installation_address": "Rua Comercial, 100 - Centro, Presidente Prudente - SP",
+            "utility_company": "Energisa Sul-Sudeste",
+            "connection_type": "Bifásico",
+            "tariff_brl_kwh": 0.94,
+            "uc_number": "102938475",
+            "consumption_history": [{"month": "JAN/26", "kwh": 600}],
+        },
+    ).json()
+    mpid = empty_proj["id"]
+    prev = c.post(
+        f"/api/v1/projects/{mpid}/invoice/preview-merge",
+        headers=EXTRACT_HEADERS,
+        files={"file": ("fatura_comercial.pdf", pdf_no_sub, "application/pdf")},
+    )
+    assert prev.status_code == 200, prev.text
+    prev_body = prev.json()
+    app_res = c.post(
+        f"/api/v1/projects/{mpid}/invoice/apply-merge",
+        json={**prev_body, "decisions": [], "confirmar_fatura_divergente": True},
+    )
+    assert app_res.status_code == 200, app_res.text
+    with Session(engine) as db:
+        mrow = db.execute(
+            text("SELECT consumer_class, subgroup FROM projects WHERE id = :id"),
+            {"id": mpid},
+        ).mappings().one()
+        assert mrow["consumer_class"] == "Comercial"
+        assert "B3" not in mrow["consumer_class"]
+        assert mrow["subgroup"] == ""
+
+    # 4) Homologação, fluxo guiado e documentos gerados não exibem B3 nem aprovam protocolo
+    hom = c.get(f"/api/v1/projects/{pid}/homologation").json()
+    assert hom["consumer_class"] == "Comercial"
+    assert hom["subgroup"] == ""
+    assert hom["apto_para_protocolo"] is False
+    assert any(item["code"] == "SUBGROUP_CONFIRMATION" for item in hom["checklist"])
+
+    gf = c.get(f"/api/v1/projects/{pid}/guided-flow").json()
+    assert any(p["codigo"] == "SUBGRUPO_NAO_CONFIRMADO" for p in gf["revisao_final"]["pendencias"])
+
+    cfg_res = c.put(
+        f"/api/v1/projects/{pid}/homologation/config",
+        json={
+            "uc_number": "102938475",
+            "consumer_class": "Comercial",
+            "subgroup": "",
+            "grid_voltage": "127/220",
+            "inverter_phases": "L1-L2",
+            "entrance_breaker_a": 50,
+            "generation_installed": False,
+            "entrance_environment": "urbano_sem_pda",
+        },
+    )
+    assert cfg_res.status_code == 200, cfg_res.text
+    for doc_key in ("memorial", "access_form"):
+        pdf_res = c.post(f"/api/v1/projects/{pid}/homologation/document/{doc_key}")
+        assert pdf_res.status_code == 200, pdf_res.text
+        txt = " ".join((p.extract_text() or "") for p in PdfReader(BytesIO(pdf_res.content)).pages)
+        assert "B3" not in txt
+
+    # XLSM oficial bloqueia Solicitação I7 sem subgrupo confirmado
+    fake_proj = SimpleNamespace(
+        client_name="LOJA SOLAR COMERCIO LTDA",
+        client_document="12345678000195",
+        connection_type="Bifásico",
+        module_count=8,
+        module_power_wp=555,
+        system_power_kwp=4.44,
+        inverter_model="SG4K-D",
+        inverter_power_kw=4,
+        breaker_rating_a=25,
+        consumer_class="Comercial",
+        subgroup="",
+        sizing_details={"module_model": "CS6W-555MS", "inverter_quantity": 1, "nominal_voltage_v": 220, "inverter_type": "string"},
+        canonical_data={"provenance_v1": {"consumer_class": {"valor": "Comercial", "origem": "fatura", "estado": "candidato", "confianca": 0.9}}},
+    )
+    fake_cfg = HomologationConfigInput(
+        uc_number="102938475",
+        consumer_class="Comercial",
+        subgroup="",
+        grid_voltage="127/220",
+        official_forms={"street": "Rua Comercial", "number": "100", "district": "Centro", "state": "SP", "city": "Presidente Prudente", "postal_code": "19010090"},
+    )
+    _, errs = map_inputs(fake_proj, fake_cfg, "ESS")
+    assert any("Solicitação I7" in e for e in errs)
+
+    # 5) Caso positivo: fatura com B3 explícito continua gravando B3 — Comercial / Serviços e B3
+    pdf_with_b3 = _make_energisa_invoice_pdf("CLASSE: COMERCIAL   SUBGRUPO: B3", uc="102938476")
+    ext_b3 = c.post(
+        "/api/v1/extraction/invoice",
+        headers=EXTRACT_HEADERS,
+        files={"file": ("fatura_b3.pdf", pdf_with_b3, "application/pdf")},
+    ).json()
+    assert ext_b3["extracted"]["consumer_class"] == "B3 — Comercial / Serviços"
+    assert ext_b3["extracted"]["subgroup"] == "B3"
+    create_b3 = c.post(
+        "/api/v1/projects",
+        headers=CREATE_HEADERS,
+        json={
+            "client_name": ext_b3["extracted"]["client_name"],
+            "client_document": ext_b3["extracted"]["client_document"],
+            "installation_address": ext_b3["extracted"]["installation_address"],
+            "utility_company": "Energisa Sul-Sudeste",
+            "connection_type": "Bifásico",
+            "tariff_brl_kwh": 0.94,
+            "uc_number": ext_b3["extracted"]["uc_number"],
+            "consumer_class": ext_b3["extracted"]["consumer_class"],
+            "subgroup": ext_b3["extracted"]["subgroup"],
+            "grid_voltage": ext_b3["extracted"]["nominal_voltage"],
+            "consumption_history": [{"month": "JAN/26", "kwh": 600}],
+            "field_provenance": ext_b3["field_provenance"],
+            "attachments": [ext_b3["attachment"]],
+        },
+    ).json()
+    hom_b3 = c.get(f"/api/v1/projects/{create_b3['id']}/homologation").json()
+    assert hom_b3["consumer_class"] == "B3 — Comercial / Serviços"
+    assert hom_b3["subgroup"] == "B3"
+    assert not any(item["code"] == "SUBGROUP_CONFIRMATION" for item in hom_b3["checklist"])
+    gf_b3 = c.get(f"/api/v1/projects/{create_b3['id']}/guided-flow").json()
+    assert not any(p["codigo"] == "SUBGRUPO_NAO_CONFIRMADO" for p in gf_b3["revisao_final"]["pendencias"])
+

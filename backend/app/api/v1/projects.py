@@ -444,12 +444,14 @@ def create_project(
         save_site(project, payload.location, ctx.usuario_id)
     from app.services.canonical_source import apply_canonical_update
 
+    cls_prov = (payload.field_provenance or {}).get("consumer_class")
+    cls_from_invoice = bool(cls_prov and cls_prov.origem == "fatura")
     apply_canonical_update(
         project,
         {
             "uc_number": payload.uc_number or (payload.location.uc if payload.location else None),
             "consumer_class": payload.consumer_class,
-            "subgroup": payload.subgroup,
+            "subgroup": payload.subgroup if payload.subgroup is not None else ("" if cls_from_invoice else None),
             "grid_voltage": payload.grid_voltage,
             "reference_month": payload.reference_month,
             "mailing_address": payload.mailing_address or (payload.location.mailing if payload.location else None),
@@ -457,6 +459,7 @@ def create_project(
             "mailing_address_structured": payload.mailing_address_structured,
             "contacts": {"phone": payload.client_phone, "email": payload.client_email},
         },
+        allow_legacy_class=not (cls_from_invoice and not (payload.subgroup or "").strip()),
     )
     refresh_energy(project)
     from app.services.engineering_engine import sync_project_engineering_result

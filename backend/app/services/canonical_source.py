@@ -16,33 +16,38 @@ from app.schemas.canonical import (
 from app.schemas.field_provenance import FieldProvenance
 from app.services.invoice_parser import StructuredAddress, parse_structured_address
 
-_CLASS_ALIASES: dict[str, str] = {
-    "residencial": "B1 — Residencial",
+_EXPLICIT_SUBGROUP_ALIASES: dict[str, str] = {
     "b1": "B1 — Residencial",
     "b1 residencial": "B1 — Residencial",
     "b1 — residencial": "B1 — Residencial",
-    "rural": "B2 — Rural",
-    "agropecuaria": "B2 — Rural",
-    "agropecuário": "B2 — Rural",
     "b2": "B2 — Rural",
     "b2 rural": "B2 — Rural",
     "b2 — rural": "B2 — Rural",
-    "comercial": "B3 — Comercial / Serviços",
-    "servicos": "B3 — Comercial / Serviços",
-    "serviços": "B3 — Comercial / Serviços",
     "b3": "B3 — Comercial / Serviços",
     "b3 comercial": "B3 — Comercial / Serviços",
     "b3 — comercial / serviços": "B3 — Comercial / Serviços",
-    "industrial": "B3 — Industrial BT",
     "b3 industrial": "B3 — Industrial BT",
     "b3 — industrial bt": "B3 — Industrial BT",
-    "poder publico": "B4 — Poder Público",
-    "poder público": "B4 — Poder Público",
     "b4": "B4 — Poder Público",
     "b4 — poder público": "B4 — Poder Público",
+}
+
+_LEGACY_BARE_CLASS_ALIASES: dict[str, str] = {
+    "residencial": "B1 — Residencial",
+    "rural": "B2 — Rural",
+    "agropecuaria": "B2 — Rural",
+    "agropecuário": "B2 — Rural",
+    "comercial": "B3 — Comercial / Serviços",
+    "servicos": "B3 — Comercial / Serviços",
+    "serviços": "B3 — Comercial / Serviços",
+    "industrial": "B3 — Industrial BT",
+    "poder publico": "B4 — Poder Público",
+    "poder público": "B4 — Poder Público",
     "servico publico": "Serviço Público",
     "serviço público": "Serviço Público",
 }
+
+_CLASS_ALIASES: dict[str, str] = {**_EXPLICIT_SUBGROUP_ALIASES, **_LEGACY_BARE_CLASS_ALIASES}
 
 
 def _digits(value: Any) -> str:
@@ -50,12 +55,21 @@ def _digits(value: Any) -> str:
 
 
 def _norm_class_key(raw: str) -> str:
-    clean = " ".join((raw or "").strip().lower().replace("-", " ").split())
+    clean = " ".join((raw or "").strip().lower().replace("-", " ").replace("—", " ").split())
     return clean.translate(str.maketrans("áàâãäéèêëíìîïóòôõöúùûüç", "aaaaaeeeeiiiiooooouuuuc"))
 
 
-def normalize_consumer_class(raw: str | None) -> str:
-    """Normaliza rótulos legados (ex.: 'Residencial') para o padrão canônico Energisa."""
+def _allows_legacy_class_normalization(prov_map: dict[str, Any], subgroup: str | None) -> bool:
+    """Impede inferir B1–B4 quando a classe veio de fatura sem subgrupo declarado."""
+    entry = prov_map.get("consumer_class")
+    origin = entry.origem if hasattr(entry, "origem") else (entry.get("origem") if isinstance(entry, dict) else None)
+    if origin == "fatura" and not str(subgroup or "").strip():
+        return False
+    return True
+
+
+def normalize_consumer_class(raw: str | None, *, allow_legacy: bool = True) -> str:
+    """Normaliza rótulos com subgrupo explícito; rótulos legados sem subgrupo só com allow_legacy=True."""
     text = str(raw or "").strip()
     if not text:
         return ""
@@ -65,13 +79,33 @@ def normalize_consumer_class(raw: str | None) -> str:
         "B3 — Comercial / Serviços",
         "B3 — Industrial BT",
         "B4 — Poder Público",
-        "Serviço Público",
     ):
         return text
+    if text == "Serviço Público":
+        return text if allow_legacy else text
     key = _norm_class_key(text)
-    if key in _CLASS_ALIASES:
-        return _CLASS_ALIASES[key]
-    for alias, canonical in _CLASS_ALIASES.items():
+    if key in _EXPLICIT_SUBGROUP_ALIASES:
+        return _EXPLICIT_SUBGROUP_ALIASES[key]
+    for alias, canonical in _EXPLICIT_SUBGROUP_ALIASES.items():
+        if _norm_class_key(alias) == key:
+            return canonical
+    if not allow_legacy:
+        # Preserva exatamente o texto lido da fatura quando não há subgrupo explícito (B1-B4/A1-AS).
+        if re.search(r"\b(b[1-4]|a(?:3a|[1-4]|s))\b", key):
+            if "industrial" in key:
+                return "B3 — Industrial BT" if "b3" in key else text
+            if "rural" in key:
+                return "B2 — Rural" if "b2" in key else text
+            if "poder publico" in key:
+                return "B4 — Poder Público" if "b4" in key else text
+            if "comercial" in key:
+                return "B3 — Comercial / Serviços" if "b3" in key else text
+            if "residencial" in key:
+                return "B1 — Residencial" if "b1" in key else text
+        return text
+    if key in _LEGACY_BARE_CLASS_ALIASES:
+        return _LEGACY_BARE_CLASS_ALIASES[key]
+    for alias, canonical in _LEGACY_BARE_CLASS_ALIASES.items():
         if _norm_class_key(alias) == key:
             return canonical
     if "industrial" in key:
@@ -290,10 +324,17 @@ def read_canonical_source(project: Any) -> CanonicalSourceSnapshot:
     forms = cfg.get("official_forms") if isinstance(cfg.get("official_forms"), dict) else {}
     loc = cfg.get("localizacao_v1") if isinstance(cfg.get("localizacao_v1"), dict) else {}
 
+    raw_prov = canonical.get("provenance_v1") or cfg.get("provenance_v1") or {}
+    from app.schemas.field_provenance import read_saved_provenance
+    prov_map = read_saved_provenance(raw_prov)
+
     uc_number = str(getattr(project, "uc_number", None) or cfg.get("uc_number") or "").strip()
     raw_class = str(getattr(project, "consumer_class", None) or cfg.get("consumer_class") or "").strip()
-    consumer_class = normalize_consumer_class(raw_class)
     subgroup = str(getattr(project, "subgroup", None) or cfg.get("subgroup") or "").strip()
+    consumer_class = normalize_consumer_class(
+        raw_class,
+        allow_legacy=_allows_legacy_class_normalization(prov_map, subgroup),
+    )
     grid_voltage = str(getattr(project, "grid_voltage", None) or cfg.get("grid_voltage") or "").strip()
     inst_addr = str(getattr(project, "installation_address", None) or "").strip()
     mailing_addr = str(canonical.get("mailing_address") or loc.get("mailing") or "").strip()
@@ -321,10 +362,6 @@ def read_canonical_source(project: Any) -> CanonicalSourceSnapshot:
     )
     entry_coord, centroid_coord = resolve_canonical_coordinates(project)
     grounding = resolve_canonical_grounding(project)
-
-    raw_prov = canonical.get("provenance_v1") or cfg.get("provenance_v1") or {}
-    from app.schemas.field_provenance import read_saved_provenance
-    prov_map = read_saved_provenance(raw_prov)
 
     return CanonicalSourceSnapshot(
         client_name=str(getattr(project, "client_name", "") or "").strip(),
@@ -365,7 +402,12 @@ def refresh_installation_address(project: Any) -> None:
     project.homologation_config = cfg
 
 
-def apply_canonical_update(project: Any, updates: dict[str, Any]) -> None:
+def apply_canonical_update(
+    project: Any,
+    updates: dict[str, Any],
+    *,
+    allow_legacy_class: bool | None = None,
+) -> None:
     """Atualiza colunas canônicas, espelha em homologation_config e mantém canonical_data cifrado."""
     cfg = dict(getattr(project, "homologation_config", None) or {})
     canonical = dict(getattr(project, "canonical_data", None) or {}) if hasattr(project, "canonical_data") else {}
@@ -376,17 +418,30 @@ def apply_canonical_update(project: Any, updates: dict[str, Any]) -> None:
             project.uc_number = uc
         cfg["uc_number"] = uc
 
-    if "consumer_class" in updates and updates["consumer_class"] is not None:
-        cls = normalize_consumer_class(str(updates["consumer_class"]))
-        if hasattr(project, "consumer_class"):
-            project.consumer_class = cls
-        cfg["consumer_class"] = cls
-
     if "subgroup" in updates and updates["subgroup"] is not None:
         sub = str(updates["subgroup"]).strip()
         if hasattr(project, "subgroup"):
             project.subgroup = sub
         cfg["subgroup"] = sub
+
+    if "consumer_class" in updates and updates["consumer_class"] is not None:
+        effective_prov: dict[str, Any] = dict(canonical.get("provenance_v1") or cfg.get("provenance_v1") or {})
+        if isinstance(updates.get("provenance_v1"), dict):
+            effective_prov.update(updates["provenance_v1"])
+        eff_sub = (
+            str(updates["subgroup"]).strip()
+            if "subgroup" in updates and updates["subgroup"] is not None
+            else str(getattr(project, "subgroup", None) or cfg.get("subgroup") or "").strip()
+        )
+        allow_legacy = (
+            allow_legacy_class
+            if allow_legacy_class is not None
+            else _allows_legacy_class_normalization(effective_prov, eff_sub)
+        )
+        cls = normalize_consumer_class(str(updates["consumer_class"]), allow_legacy=allow_legacy)
+        if hasattr(project, "consumer_class"):
+            project.consumer_class = cls
+        cfg["consumer_class"] = cls
 
     if "grid_voltage" in updates and updates["grid_voltage"] is not None:
         gv = str(updates["grid_voltage"]).strip()

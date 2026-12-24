@@ -550,7 +550,11 @@ def _apply_field_value(project: Any, field: str, value: Any) -> None:
             project.average_consumption_kwh = round(sum(vals) / len(vals), 1)
     else:
         from app.services.canonical_source import apply_canonical_update
-        apply_canonical_update(project, {"grid_voltage" if field == "nominal_voltage" else field: value})
+        key = "grid_voltage" if field == "nominal_voltage" else field
+        if field == "consumer_class":
+            apply_canonical_update(project, {key: value}, allow_legacy_class=False)
+        else:
+            apply_canonical_update(project, {key: value})
 
 
 def apply_invoice_merge(
@@ -604,6 +608,13 @@ def apply_invoice_merge(
                 kept_fields.append(field)
                 continue
             _apply_field_value(project, field, fp.valor)
+            if (
+                field == "consumer_class"
+                and not (req.extracted.subgroup or "").strip()
+                and not str(getattr(project, "subgroup", None) or (getattr(project, "homologation_config", None) or {}).get("subgroup") or "").strip()
+            ):
+                from app.services.canonical_source import apply_canonical_update
+                apply_canonical_update(project, {"subgroup": ""})
             state = "confirmado" if choice == "confirmar_candidato" else "candidato"
             entry = fp.model_dump()
             entry["estado"] = state
@@ -618,6 +629,13 @@ def apply_invoice_merge(
         if diff.acao_sugerida in ("sugerir_baixa_confianca", "exigir_escolha"):
             if choice in ("usar_lido", "confirmar_candidato"):
                 _apply_field_value(project, field, fp.valor)
+                if (
+                    field == "consumer_class"
+                    and not (req.extracted.subgroup or "").strip()
+                    and not str(getattr(project, "subgroup", None) or (getattr(project, "homologation_config", None) or {}).get("subgroup") or "").strip()
+                ):
+                    from app.services.canonical_source import apply_canonical_update
+                    apply_canonical_update(project, {"subgroup": ""})
                 entry = fp.model_dump()
                 entry["estado"] = "confirmado"
                 entry["valor_anterior"] = diff.valor_atual

@@ -77,6 +77,12 @@ def map_inputs(project, cfg, code):
     )
     utility = "EPB" if city.upper() in PB else "ESS" if city.upper() in ESS else data["uf_codigo"].get(state)
     cls = src["I7"][CLASSES[cfg.consumer_class]] if cfg.consumer_class in CLASSES else ""
+    if cls and cfg.consumer_class == "Serviço Público" and not str(cfg.subgroup or "").strip():
+        from app.services.canonical_source import read_canonical_source
+
+        cls_prov = read_canonical_source(project).provenance_v1.get("consumer_class")
+        if cls_prov and cls_prov.origem == "fatura":
+            cls = ""
     check(
         re.fullmatch(r"[0-9]+", uc) and uc.strip("0") or uc == "UC NOVA",
         "Solicitação C7 · informe o código da UC sem prefixo ou dígito, ou UC NOVA.",

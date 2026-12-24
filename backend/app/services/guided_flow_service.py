@@ -291,10 +291,19 @@ def _resolve_canonical_field_value(
 ) -> Any:
     if field_id == "uc_number":
         return str(hom_cfg.get("uc_number") or "")
-    if field_id == "consumer_class":
-        return str(hom_cfg.get("consumer_class") or "B1 — Residencial")
-    if field_id == "subgroup":
-        return str(hom_cfg.get("subgroup") or "Grupo B — Baixa Tensão")
+    if field_id in ("consumer_class", "subgroup"):
+        from app.services.canonical_source import read_canonical_source
+
+        snap = read_canonical_source(project)
+        cls_prov = snap.provenance_v1.get("consumer_class")
+        cls_from_invoice = bool(cls_prov and cls_prov.origem == "fatura")
+        if field_id == "consumer_class":
+            if snap.consumer_class or "consumer_class" in hom_cfg or cls_from_invoice:
+                return snap.consumer_class
+            return "B1 — Residencial"
+        if snap.subgroup or "subgroup" in hom_cfg or cls_from_invoice:
+            return snap.subgroup
+        return "Grupo B — Baixa Tensão"
     if field_id == "entrance_breaker_a":
         return hom_cfg.get("entrance_breaker_a")
     if field_id == "grid_voltage":
@@ -701,6 +710,25 @@ def build_guided_flow_response(
                     severidade="erro_grave",
                     etapa_destino="revisao_final",
                 )
+
+    # 6b. Classe lida/informada sem subgrupo confirmado (nunca inferir B1–B4)
+    from app.services.canonical_source import read_canonical_source as _read_canon_for_sub
+
+    _canon_sub_snap = _read_canon_for_sub(project)
+    if _canon_sub_snap.consumer_class and not _canon_sub_snap.subgroup:
+        add_pendencia(
+            codigo="SUBGRUPO_NAO_CONFIRMADO",
+            titulo="Subgrupo tarifário pendente de confirmação",
+            o_que_falta=(
+                f"A classe '{_canon_sub_snap.consumer_class}' não possui subgrupo tarifário confirmado "
+                "(ex.: B1, B2, B3, B4 ou Grupo A)."
+            ),
+            por_que_exigido="A classe sem subgrupo na fatura não pode ser convertida automaticamente em B1–B4.",
+            norma_ref="REN ANEEL 1.000/2021 · NDU 013 v9.0",
+            severidade="pendencia",
+            etapa_destino="cliente_uc",
+            campo_destino="subgroup",
+        )
 
     # 7. Artefatos desatualizados (stale)
     for stale_key in stale_keys:
