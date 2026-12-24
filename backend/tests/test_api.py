@@ -239,7 +239,7 @@ def test_image_ocr_and_fallback_extraction(tmp_path: Path):
             )
             assert ocr_res.status_code == 200
             ocr_body = ocr_res.json()
-            assert ocr_body["extraction_method"] in ("ocr_tesseract", "manual_fallback")
+            assert ocr_body["extraction_method"] in ("ocr_hybrid", "manual_fallback")
             assert len(ocr_body["extracted"]["consumption_history"]) == 12
     finally:
         app.dependency_overrides.clear()

@@ -215,6 +215,15 @@ def build_extraction_provenance(
             extraido_em=ts,
         )
 
+    for name, fp in prov.items():
+        field = extracted.fields.get(name.removesuffix("_structured"))
+        if field and field.state == "revisar" and fp.origem == "fatura":
+            fp.estado = "divergente"
+            fp.confianca = field.confidence or 0
+            fp.evidencia = field.reason
+        elif field and field.state == "lido" and method == "ocr_hybrid":
+            fp.confianca = field.confidence or 0
+            fp.evidencia = field.engine
     return prov
 
 

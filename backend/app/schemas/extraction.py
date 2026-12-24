@@ -21,7 +21,19 @@ class UploadedFileRef(BaseModel):
     storage_key: str = ""
 
 
+class InvoiceField(BaseModel):
+    state: Literal["lido", "revisar", "nao_localizado", "estimado"]
+    confidence: float | None = None
+    engine: str
+    reason: str = ""
+
+
 class ExtractedInvoiceData(BaseModel):
+    fields: dict[str, InvoiceField] = Field(default_factory=dict)
+    codes: list[str] = Field(default_factory=list)
+    peak_kib: int = Field(default=0, exclude=True)
+    current_consumption_kwh: float | None = None
+    due_date: str = ""
     client_name: str = ""
     client_document: str = ""
     uc_number: str = ""
@@ -48,7 +60,7 @@ class ExtractedInvoiceData(BaseModel):
 
 class InvoiceExtractionResponse(BaseModel):
     extraction_status: Literal["success", "partial", "fallback"]
-    extraction_method: Literal["pdf_text", "ocr_tesseract", "ai_vision", "manual_fallback"]
+    extraction_method: Literal["pdf_text", "ocr_hybrid", "ocr_tesseract", "ai_vision", "manual_fallback"]
     confidence_score: int = Field(..., ge=0, le=100)
     warnings: list[str] = Field(default_factory=list)
     raw_text_preview: str | None = None

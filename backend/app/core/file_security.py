@@ -235,8 +235,6 @@ def validate_image_bytes(
             detail="Arquivo inválido: o conteúdo binário não corresponde ao formato de imagem permitido.",
         )
 
-    previous_limit = Image.MAX_IMAGE_PIXELS
-    Image.MAX_IMAGE_PIXELS = max_pixels
     try:
         with Image.open(io.BytesIO(raw)) as img:
             fmt = (img.format or "").upper()
@@ -267,8 +265,6 @@ def validate_image_bytes(
             status_code=400,
             detail="Não foi possível validar a integridade da imagem enviada.",
         ) from exc
-    finally:
-        Image.MAX_IMAGE_PIXELS = previous_limit
 
 
 def validate_safe_zip_bytes(

@@ -1,24 +1,12 @@
 """Parsers determinísticos para extração estruturada de faturas brasileiras (recorte Energisa/BT)."""
 from __future__ import annotations
 
-import io
 import re
 from typing import Literal
 
-from PIL import Image, ImageOps
 from pydantic import BaseModel
 
 from app.schemas.sizing import MonthlyConsumptionItem
-
-try:
-    import pytesseract
-except ImportError:  # pragma: no cover
-    pytesseract = None
-
-try:
-    import pymupdf
-except ImportError:  # pragma: no cover
-    pymupdf = None
 
 MONTH_LABELS_PT = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"]
 _MONTH_SET = set(MONTH_LABELS_PT)
@@ -71,6 +59,7 @@ def detect_uc_number(text: str, utility_company: str = "") -> tuple[str, bool, s
         r"(?:UNIDADE\s+CONSUMIDORA\s*(?:\(\s*UC\s*\))?|N[º°o\.]?\s*(?:DA\s*)?UC|C[ÓO]DIGO\s*(?:DA\s*)?(?:UC|INSTALA[ÇC][ÃA]O)|N[º°o\.]?\s*DA\s*INSTALA[ÇC][ÃA]O|\bINSTALA[ÇC][ÃA]O|\bUC\b)\s*[:\-]?\s*([0-9][0-9.\-/]{3,18}[0-9])",
     ]
     invalid = None
+    candidates=set()
     for pattern in patterns:
         for match in re.finditer(pattern, text, re.IGNORECASE):
             raw = match.group(1).strip()
@@ -81,8 +70,13 @@ def detect_uc_number(text: str, utility_company: str = "") -> tuple[str, bool, s
             if digits:
                 valid, err = validate_uc_format(digits, utility_company)
                 if valid and digits.strip("0"):
-                    return digits, True, None
+                    candidates.add(digits)
+                    continue
                 invalid = (digits, False, err or "UC inválida")
+    if len(candidates)>1:
+        return "",False,"Há mais de uma UC válida. Confira a fatura."
+    if candidates:
+        return candidates.pop(),True,None
     return invalid or ("", False, None)
 
 
@@ -163,7 +157,7 @@ def detect_nominal_voltage(text: str) -> str:
 def detect_reference_month(text: str) -> str:
     """Extrai mês de referência rotulado e normaliza para MMM/AA."""
     labeled = re.search(
-        r"(?:M[EÊ]S\s*(?:DE\s*)?REFER[EÊ]NCIA|REFER[EÊ]NCIA|COMPET[EÊ]NCIA|\bREF\.?)\s*[:\-]?\s*"
+        r"(?:M[EÊ]S\s*(?:DE\s*)?REFER[EÊ]NCIA|REFER[EÊ]NCIA|COMPET[EÊ]NCIA|\bREF\.?(?:\s*:?\s*M[EÊ]S\s*/\s*ANO)?)\s*[:\-]?\s*"
         r"((?:JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)[/\-\s](?:20)?\d{2}|(?:0[1-9]|1[0-2])[/\-](?:20)?\d{2})",
         text,
         re.IGNORECASE,
@@ -195,16 +189,16 @@ def _parse_money(raw: str) -> float:
 def detect_tariff_with_type(text: str) -> tuple[float | None, TariffType]:
     """Extrai tarifa unitária (lida) ou estima por total/kWh (calculada); senão (None, 'padrao')."""
     patterns = [
-        r"(?:TARIFA\s*(?:FINAL|COM\s*IMPOSTOS|APLICADA|MEDIA|M[EÉ]DIA)?|PRE[CÇ]O\s*UNIT[AÁ]RIO)\s*[:\-]?\s*(?:R\$\s*)?(\d[.,]\d{2,4})\s*(?:/?\s*kWh)?",
-        r"R\$\s*(\d[.,]\d{2,4})\s*/\s*kWh",
-        r"(\d[.,]\d{2,4})\s*R\$/kWh",
+        r"(?:TARIFA\s*(?:FINAL|COM\s*IMPOSTOS|APLICADA|MEDIA|M[EÉ]DIA)?|PRE[CÇ]O\s*UNIT[AÁ]RIO)\s*[:\-]?\s*(?:R\$\s*)?(\d[.,]\d{2,6})(?!\d)\s*(?:/?\s*kWh)?",
+        r"R\$\s*(\d[.,]\d{2,6})(?!\d)\s*/\s*kWh",
+        r"(\d[.,]\d{2,6})(?!\d)\s*R\$/kWh",
     ]
     for pattern in patterns:
         match = re.search(pattern, text, re.IGNORECASE)
         if match:
             val = float(match.group(1).replace(",", "."))
             if 0.35 <= val <= 2.50:
-                return round(val, 3), "lida"
+                return val, "lida"
 
     total_match = re.search(
         r"(?:VALOR\s+(?:TOTAL\s+)?(?:A\s+PAGAR|DA\s+FATURA)|TOTAL\s+A\s+PAGAR)\s*[:\-]?\s*R\$\s*([\d.]+,\d{2}|\d+\.\d{2})",
@@ -231,25 +225,26 @@ def detect_tariff_with_type(text: str) -> tuple[float | None, TariffType]:
 
 def detect_consumption_history_with_origins(text: str) -> tuple[list[MonthlyConsumptionItem], bool]:
     """Extrai meses efetivamente lidos da fatura, todos marcados com origin='lido'."""
-    month_regex = r"(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)[/\-\s](\d{2,4})\s*[:\-]?\s*(\d{2,5}(?:[.,]\d{1,2})?)\s*(?:kWh)?"
+    month_regex = r"(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)[./\- ]((?:20)?\d{2})[ \t:–-]+(\d{1,6}(?:[.,]\d{1,2})?)(?![\d.,])\s*(?:kWh)?"
     found: list[MonthlyConsumptionItem] = []
     seen: set[str] = set()
 
+    conflicts = set()
     for match in re.finditer(month_regex, text, re.IGNORECASE):
         m_label = match.group(1).upper()
         year_short = match.group(2)[-2:]
         label = f"{m_label}/{year_short}"
-        if label in seen:
-            continue
         kwh = float(match.group(3).replace(",", "."))
-        if 10.0 <= kwh <= 200000.0:
+        if label in seen:
+            if any(v.month==label and v.kwh!=round(kwh,1) for v in found):
+                conflicts.add(label)
+            continue
+        if 0 <= kwh <= 200000.0:
             seen.add(label)
             found.append(MonthlyConsumptionItem(month=label, kwh=round(kwh, 1), origin="lido"))
-        if len(found) == 12:
-            break
 
     if len(found) < 3:
-        num_regex = r"\b(0[1-9]|1[0-2])/(20\d{2}|\d{2})\s*[:\-]?\s*(\d{2,5})\s*(?:kWh)?\b"
+        num_regex = r"\b(0[1-9]|1[0-2])/(20\d{2}|\d{2})[ \t:-]+(\d{1,6})\s*kWh\b"
         for match in re.finditer(num_regex, text, re.IGNORECASE):
             m_idx = int(match.group(1)) - 1
             year_short = match.group(2)[-2:]
@@ -257,12 +252,13 @@ def detect_consumption_history_with_origins(text: str) -> tuple[list[MonthlyCons
             if label in seen:
                 continue
             kwh = float(match.group(3))
-            if 10.0 <= kwh <= 200000.0:
+            if 0 <= kwh <= 200000.0:
                 seen.add(label)
                 found.append(MonthlyConsumptionItem(month=label, kwh=round(kwh, 1), origin="lido"))
             if len(found) == 12:
                 break
 
+    found=[m for m in found if m.month not in conflicts]
     return found[:12], bool(found)
 
 
@@ -343,49 +339,3 @@ def parse_structured_address(raw: str) -> StructuredAddress | None:
         state=state,
         postal_code=postal_code,
     )
-
-
-def extract_text_from_scanned_pdf(raw_bytes: bytes, max_pages: int = 3) -> str:
-    """Fallback OCR em PDF escaneado via PyMuPDF + Tesseract (sem inventar texto em páginas em branco)."""
-    if pymupdf is None or pytesseract is None:
-        return ""
-    max_pixels = 25_000_000
-    import math
-    import time
-    from itertools import islice
-    deadline = time.monotonic() + 15
-    texts: list[str] = []
-    try:
-        with pymupdf.open(stream=raw_bytes, filetype="pdf") as doc:
-            for page in islice(doc, max_pages):
-                width = math.ceil(page.rect.width * 200 / 72)
-                height = math.ceil(page.rect.height * 200 / 72)
-                if time.monotonic() >= deadline:
-                    break
-                if min(width, height) <= 0 or width * height > max_pixels:
-                    continue
-                pix = page.get_pixmap(dpi=200)
-                if pix.width <= 0 or pix.height <= 0 or (pix.width * pix.height) > max_pixels:
-                    continue
-                with Image.open(io.BytesIO(pix.tobytes("png"))) as img:
-                    if img.width <= 0 or img.height <= 0 or (img.width * img.height) > max_pixels:
-                        continue
-                    gray = ImageOps.autocontrast(ImageOps.grayscale(img))
-                    if gray.width > 2400:
-                        scale = 2400 / gray.width
-                        gray = gray.resize((2400, max(1, int(gray.height * scale))))
-                    chunk = ""
-                    for language in ("por+eng", "eng"):
-                        remaining = deadline - time.monotonic()
-                        if remaining <= 0:
-                            break
-                        try:
-                            chunk = pytesseract.image_to_string(gray, lang=language, timeout=remaining).strip()
-                            break
-                        except Exception:
-                            continue
-                    if chunk:
-                        texts.append(chunk)
-    except Exception:
-        return ""
-    return "\n".join(texts).strip()

@@ -610,6 +610,8 @@ async def save_uploaded_file(
     ext = Path(original_name).suffix.lower()
 
     allowed_exts = ALLOWED_EXTENSIONS_BY_CATEGORY.get(category)
+    if category=="invoice" and ext not in allowed_exts:
+        raise HTTPException(400, "invalid_file: para faturas, envie PDF, JPG ou PNG. Converta HEIC ou WebP antes de enviar.")
     if allowed_exts and ext not in allowed_exts:
         allowed_str = ", ".join(sorted(allowed_exts))
         raise HTTPException(
@@ -617,12 +619,17 @@ async def save_uploaded_file(
             detail=f"Formato inválido ({ext or 'sem extensão'}). Formatos aceitos: {allowed_str}.",
         )
 
-    raw_bytes = await read_upload_limited(upload, MAX_FILE_SIZE_BYTES)
-    verified_mime = validate_uploaded_file_content(
-        ext,
-        raw_bytes,
-        max_pdf_pages=MAX_PDF_PAGES_STANDARD,
-    )
+    try:
+        raw_bytes = await read_upload_limited(upload, MAX_FILE_SIZE_BYTES)
+        verified_mime = validate_uploaded_file_content(
+            ext, raw_bytes, max_pdf_pages=15 if category=="invoice" else MAX_PDF_PAGES_STANDARD,
+        )
+    except HTTPException as exc:
+        if category=="invoice":
+            reason=str(exc.detail)
+            code="image_too_large" if "pixels" in reason else "pdf_pages" if "páginas" in reason else "invalid_file"
+            exc.detail=f"{code}: {reason}"
+        raise
 
     has_transparency: bool | None = None
     warning: str | None = None
