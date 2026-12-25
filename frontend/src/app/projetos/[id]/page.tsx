@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { ClientSiteTab } from "@/components/location/ClientSiteTab";
+import { RtBoundary } from "@/components/project/ProjectRecovery";
 import { ArtMirrorTab } from "@/components/art/ArtMirrorTab";
 import { UnifilarCadTab } from "@/components/cad/UnifilarCadTab";
 import { ClientUcStep } from "@/components/guided-flow/ClientUcStep";
@@ -621,39 +622,40 @@ function ProjectDetailContent() {
 
         {/* ==================== ETAPA 3: RT E ART/TRT ==================== */}
         {activeEtapa === "rt_art" && (
-          <div className="space-y-5">
-            <ArtMirrorTab
-              key={project.id}
-              projectId={project.id}
-              onJump={(step, field) => handleJumpToIssue(step, null, field)}
-              onProposal={() => handleSelectEtapa("proposta")}
-              onDataChanged={() => {
-                refreshFlow(project.id);
-                refreshSavedProject();
-              }}
-            />
+          <RtBoundary key={project.id} onBack={() => handleSelectEtapa("equipamentos")}>
+            <div className="space-y-5">
+              <ArtMirrorTab
+                projectId={project.id}
+                onJump={(step, field) => handleJumpToIssue(step, null, field)}
+                onProposal={() => handleSelectEtapa("proposta")}
+                onDataChanged={() => {
+                  refreshFlow(project.id);
+                  refreshSavedProject();
+                }}
+              />
 
-            <div className="surface-sheet flex flex-wrap items-center justify-between gap-3 p-4">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => handleSelectEtapa("equipamentos")}
-              >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                Voltar (Equipamentos)
-              </Button>
-              <Button
-                id="btn-step3-continue"
-                type="button"
-                variant="navy"
-                loading={advancingStep}
-                onClick={() => handleContinueFromStep("rt_art")}
-              >
-                Continuar para Documentos da concessionária
-                <ArrowRight className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
-              </Button>
+              <div className="surface-sheet flex flex-wrap items-center justify-between gap-3 p-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => handleSelectEtapa("equipamentos")}
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  Voltar (Equipamentos)
+                </Button>
+                <Button
+                  id="btn-step3-continue"
+                  type="button"
+                  variant="navy"
+                  loading={advancingStep}
+                  onClick={() => handleContinueFromStep("rt_art")}
+                >
+                  Continuar para Documentos da concessionária
+                  <ArrowRight className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
+                </Button>
+              </div>
             </div>
-          </div>
+          </RtBoundary>
         )}
 
         {/* ==================== ETAPA 4: DOCUMENTOS DA CONCESSIONÁRIA ==================== */}
