@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { getProjectArtDraft, saveProjectArtConfig, uploadGuidedFlowDocument, resolveAssetUrl } from "@/lib/api";
 import {
-  activityText,
+  normalizeArtDraft,
   allowReplacement,
   confirmationReason,
   omittedFields,
@@ -16,7 +16,7 @@ import {
   copyValue,
   mirrorGroups,
 } from "@/lib/artMirror";
-import type { ArtAttestation, ArtDraft, EtapaDestinoId } from "@/lib/types";
+import type { ArtAttestation, EtapaDestinoId } from "@/lib/types";
 
 interface Props {
   projectId: string;
@@ -40,38 +40,84 @@ const attestLabels: Record<ArtAttestation, string> = {
   system_power_kwp: "A potência instalada corresponde à do projeto.",
 };
 
-export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: Props) {
-  const [draft, setDraft] = useState<ArtDraft | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [status, setStatus] = useState("");
-  const [description, setDescription] = useState("");
-  const [number, setNumber] = useState("");
-  const [code, setCode] = useState("");
+export function ArtMirrorTab(props: Props) {
+  const [loaded, setLoaded] = useState<{ data: unknown } | null>(null);
+  const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [attested, setAttested] = useState<ArtAttestation[]>([]);
-  function receive(data: ArtDraft) {
-    setAttested([]);
-    setDraft(data);
-    setNumber(data.protocol_number);
-    setCode(data.validation_code);
-  }
   useEffect(() => {
     let active = true;
-    getProjectArtDraft(projectId)
+    getProjectArtDraft(props.projectId)
       .then((data) => {
-        if (active) {
-          receive(data);
-          setDescription(activityText(data));
-        }
+        if (active) setLoaded({ data });
       })
       .catch(() => {
-        if (active) setError("Não foi possível abrir os dados do projeto.");
+        if (active) setFailed(true);
       });
     return () => {
       active = false;
     };
-  }, [projectId, attempt]);
+  }, [props.projectId, attempt]);
+
+  if (!loaded)
+    return (
+      <div role="status" className="surface-sheet p-5">
+        {failed ? (
+          <>
+            Não foi possível abrir os dados do projeto.{" "}
+            <Button
+              variant="outline"
+              onClick={() => {
+                setFailed(false);
+                setAttempt(attempt + 1);
+              }}
+            >
+              Tentar novamente
+            </Button>
+          </>
+        ) : (
+          "Abrindo dados do projeto…"
+        )}
+      </div>
+    );
+  return (
+    <ArtMirrorForm
+      {...props}
+      initialDraft={loaded.data}
+      onRefreshFailed={() => {
+        setLoaded(null);
+        setFailed(true);
+      }}
+    />
+  );
+}
+
+export function ArtMirrorForm({
+  projectId,
+  onDataChanged,
+  onJump,
+  onProposal,
+  initialDraft,
+  onRefreshFailed,
+}: Props & {
+  initialDraft: unknown;
+  onRefreshFailed: () => void;
+}) {
+  const [draft, setDraft] = useState(() => normalizeArtDraft(initialDraft));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
+  const [description, setDescription] = useState(draft.activity_description);
+  const [number, setNumber] = useState(draft.protocol_number);
+  const [code, setCode] = useState(draft.validation_code);
+  const [attested, setAttested] = useState<ArtAttestation[]>([]);
+  function receive(input: unknown) {
+    const data = normalizeArtDraft(input);
+    setAttested([]);
+    setDraft(data);
+    setNumber(data.protocol_number);
+    setCode(data.validation_code);
+    return data;
+  }
 
   async function copy(value: string, label: string) {
     try {
@@ -83,7 +129,7 @@ export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: P
   }
 
   async function update(action: "upload" | "save" | "confirm" | "description", file?: File) {
-    if (!draft || busy) return;
+    if (busy || (action === "confirm" && reason)) return;
     if (action === "upload" && !allowReplacement(draft.review, (message) => window.confirm(message))) return;
     setBusy(true);
     setStatus("");
@@ -91,13 +137,26 @@ export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: P
     try {
       if (action === "upload" && file) {
         await uploadGuidedFlowDocument(projectId, "art_assinada", file, draft.review.sha256);
-        setDraft(null);
-        receive(await getProjectArtDraft(projectId));
+        try {
+          receive(await getProjectArtDraft(projectId));
+        } catch {
+          onRefreshFailed();
+          return;
+        }
       } else if (action === "description") {
-        const saved = await saveProjectArtConfig(projectId, { activity_description: description });
-        setDraft({ ...draft, activity_description: saved.activity_description });
+        const saved = normalizeArtDraft(
+          await saveProjectArtConfig(projectId, { activity_description: description }),
+        );
+        if (saved.review.sha256 !== draft.review.sha256 || saved.review.fingerprint !== draft.review.fingerprint) {
+          setAttested([]);
+        }
+        setDraft(saved);
+        if (saved.activity_description !== description) {
+          setError("Confira a descrição salva antes de continuar.");
+          return;
+        }
       } else {
-        receive(
+        const saved = receive(
           await saveProjectArtConfig(
             projectId,
             action === "confirm"
@@ -112,6 +171,10 @@ export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: P
               : { protocol_number: number, validation_code: code },
           ),
         );
+        if (action === "confirm" && saved.review.state !== "conferido") {
+          setError("A conferência continua pendente. Confira os dados abaixo.");
+          return;
+        }
       }
       onDataChanged();
       setStatus(
@@ -123,29 +186,16 @@ export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: P
               ? "Identificação salva."
               : "Conferência registrada.",
       );
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível concluir. Reabra o projeto para conferir.");
+    } catch {
+      setError(
+        action === "upload"
+          ? "Não foi possível anexar o PDF. Confira o arquivo e tente novamente."
+          : "Não foi possível salvar. Reabra a etapa RT e confira os dados antes de tentar novamente.",
+      );
     } finally {
       setBusy(false);
     }
   }
-  if (!draft)
-    return (
-      <div role="status" className="surface-sheet p-5">
-        {error || "Abrindo dados do projeto…"}{" "}
-        {error && (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setError("");
-              setAttempt(attempt + 1);
-            }}
-          >
-            Tentar novamente
-          </Button>
-        )}
-      </div>
-    );
   const { review, client_site } = draft;
   const groups = mirrorGroups(draft);
   const url =
@@ -156,7 +206,7 @@ export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: P
   const doc = client_site.client_document;
   const missing = omittedFields(groups, description);
   const reason = confirmationReason(review, dirty, attested);
-  const edited = description !== activityText(draft);
+  const edited = description !== draft.activity_description;
   return (
     <div className="space-y-5 text-sm text-[var(--ink)]">
       <section className="surface-sheet space-y-5 p-5">
@@ -244,6 +294,16 @@ export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: P
             Indique projeto, execução ou ambos conforme o contrato. Salve o texto livre para usá-lo quando voltar.
             Ele não muda o cadastro nem os cálculos.
           </p>
+          {!description && draft.technical_observations && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => setDescription(draft.technical_observations)}
+            >
+              Usar sugestão do projeto
+            </Button>
+          )}
           <Textarea
             id="art-description"
             maxLength={3000}
@@ -290,8 +350,8 @@ export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: P
               )}
               {review.uploaded_at && (
                 <p>
-                  Envio em {new Date(review.uploaded_at).toLocaleString("pt-BR")} ·{" "}
-                  {review.file_size?.toLocaleString("pt-BR")} bytes
+                  Envio em {new Date(review.uploaded_at).toLocaleString("pt-BR")}
+                  {review.file_size && ` · ${review.file_size.toLocaleString("pt-BR")} bytes`}
                 </p>
               )}
               {review.sha256 && <p className="font-mono">SHA-256 {review.sha256}</p>}
