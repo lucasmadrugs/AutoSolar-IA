@@ -1,0 +1,351 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Copy, FileCheck2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { getProjectArtDraft, saveProjectArtConfig, uploadGuidedFlowDocument, resolveAssetUrl } from "@/lib/api";
+import { copyBlock, copyValue, mirrorGroups } from "@/lib/artMirror";
+import type { ArtDraft, EtapaDestinoId } from "@/lib/types";
+
+interface Props {
+  projectId: string;
+  onDataChanged: () => void;
+  onJump: (step: EtapaDestinoId, field: string) => void;
+  onProposal: () => void;
+}
+
+const linkStyle = "app-focus text-xs font-semibold underline underline-offset-4 text-[var(--amber-700)]";
+const hints = {
+  confere: "Coincide",
+  divergente: "Bloqueia o pacote pronto. Corrija a origem ou substitua o PDF.",
+  nao_verificado: "Compare manualmente.",
+};
+
+export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: Props) {
+  const [draft, setDraft] = useState<ArtDraft | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
+  const [description, setDescription] = useState("");
+  const [number, setNumber] = useState("");
+  const [code, setCode] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  function receive(data: ArtDraft) {
+    setDraft(data);
+    setNumber(data.protocol_number);
+    setCode(data.validation_code);
+  }
+  useEffect(() => {
+    let active = true;
+    getProjectArtDraft(projectId)
+      .then((data) => {
+        if (active) {
+          receive(data);
+          setDescription(data.technical_observations);
+        }
+      })
+      .catch(() => {
+        if (active) setError("Não foi possível abrir os dados do projeto.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [projectId, attempt]);
+
+  async function copy(value: string, label: string) {
+    try {
+      await copyValue(value, navigator.clipboard);
+      setStatus("Cópia concluída · " + label);
+    } catch {
+      setStatus("Cópia indisponível. Selecione o texto para copiar manualmente.");
+    }
+  }
+
+  async function update(action: "upload" | "save" | "confirm", file?: File) {
+    if (!draft || busy) return;
+    setBusy(true);
+    setStatus("");
+    setError("");
+    try {
+      if (action === "upload" && file) {
+        await uploadGuidedFlowDocument(projectId, "art_assinada", file);
+        setDraft(null);
+        receive(await getProjectArtDraft(projectId));
+      } else {
+        receive(
+          await saveProjectArtConfig(
+            projectId,
+            action === "confirm"
+              ? {
+                  confirm_review: true,
+                  review_sha256: draft.review.sha256 ?? "",
+                  review_fingerprint: draft.review.fingerprint,
+                  protocol_number: number,
+                  validation_code: code,
+                }
+              : { protocol_number: number, validation_code: code },
+          ),
+        );
+      }
+      onDataChanged();
+      setStatus(
+        action === "upload"
+          ? "PDF recebido. Confira os dados abaixo."
+          : action === "save"
+            ? "Identificação salva."
+            : "Conferência registrada.",
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível concluir. Reabra o projeto para conferir.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!draft)
+    return (
+      <div role="status" className="surface-sheet p-5">
+        {error || "Abrindo dados do projeto…"}{" "}
+        {error && (
+          <Button
+            variant="outline"
+            onClick={() => {
+              setError("");
+              setAttempt(attempt + 1);
+            }}
+          >
+            Tentar novamente
+          </Button>
+        )}
+      </div>
+    );
+  const { review, client_site } = draft;
+  const groups = mirrorGroups(draft);
+  const url =
+    review.file_url?.startsWith("/api/v1/storage/asset?") && review.state !== "indisponivel"
+      ? resolveAssetUrl(review.file_url)
+      : null;
+  const dirty = number !== draft.protocol_number || code !== draft.validation_code;
+  const doc = client_site.client_document;
+  return (
+    <div className="space-y-5 text-sm text-[var(--ink)]">
+      <section className="surface-sheet space-y-5 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold">Espelho para emissão da ART/TRT</h2>
+          <Button
+            variant="outline"
+            onClick={() => copy(copyBlock(groups, description), "Bloco com documento mascarado")}
+          >
+            <Copy aria-hidden="true" size={16} />
+            Copiar tudo
+          </Button>
+        </div>
+        <p>
+          Emita no CREA/CFT. O AutoSolar prepara os dados e confere o documento anexado; ele não emite ART/TRT.
+        </p>
+        <p className="text-xs text-[var(--ink-muted)]">
+          A cópia em bloco inclui a descrição e mantém o CPF/CNPJ mascarado. Confira o preço informado com o
+          contrato.
+        </p>
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          {groups.map((group) => (
+            <div key={group.title} className="rounded-xl border border-[var(--line)] p-4">
+              <h3 className="mb-2 font-bold">{group.title}</h3>
+              <dl className="divide-y divide-[var(--line)]">
+                {group.fields.map((f) => (
+                  <div key={f.label} className="flex flex-wrap items-center justify-between gap-1 py-2">
+                    <dt className="text-xs text-[var(--ink-muted)]">{f.label}</dt>
+                    <dd className="flex min-w-0 flex-wrap items-center gap-1 font-medium">
+                      {f.value ? (
+                        <>
+                          <span className="break-all">{f.value}</span>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={"Copiar " + f.label}
+                            onClick={() => copy(f.value, f.label)}
+                          >
+                            <Copy size={15} aria-hidden="true" />
+                          </Button>
+                          {f.key === "client_document" &&
+                            /^(?:\d{11}|\d{14})$/.test(doc.replace(/[.\s/-]/g, "")) && (
+                              <button className={linkStyle} onClick={() => copy(doc, "Documento completo")}>
+                                Copiar completo
+                              </button>
+                            )}
+                        </>
+                      ) : f.origin === "conselho" ? (
+                        "Preencher no CREA/CFT"
+                      ) : f.origin === "perfil" ? (
+                        <Link href="/perfil" className={linkStyle}>
+                          Completar no perfil
+                        </Link>
+                      ) : (
+                        <button
+                          className={linkStyle}
+                          onClick={() => {
+                            if (f.origin === "proposta") onProposal();
+                            else if (f.origin === "cliente_uc" || f.origin === "equipamentos")
+                              onJump(f.origin, f.key);
+                          }}
+                        >
+                          {f.origin === "proposta"
+                            ? "Ver proposta"
+                            : f.origin === "cliente_uc"
+                              ? "Completar em Cliente e UC"
+                              : "Ver equipamentos"}
+                        </button>
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="art-description">Descrição da atividade</Label>
+          <p id="art-help" className="text-xs">
+            Indique projeto, execução ou ambos conforme o contrato. O texto livre serve apenas para copiar e não
+            fica salvo.
+          </p>
+          <Textarea
+            id="art-description"
+            aria-describedby="art-help"
+            rows={3}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!description.trim()}
+            onClick={() => copy(description, "Texto da atividade")}
+          >
+            Copiar descrição
+          </Button>
+        </div>
+      </section>
+      <section id="field-art_assinada" tabIndex={-1} className="surface-sheet space-y-4 p-5">
+        <h2 className="flex items-center gap-2 text-lg font-bold">
+          <FileCheck2 aria-hidden="true" size={20} />
+          Documento emitido pelo conselho
+        </h2>
+        <p>
+          Esta comparação não autentica o documento no CREA/CFT. A assinatura do projeto é separada. Na Energisa,
+          acima de 10 kW, confira a assinatura ICP-Brasil do RT no memorial, unifilar e anexos aplicáveis.
+        </p>
+        <div className="rounded-lg bg-[var(--surface-subtle)] p-4" role="status">
+          <strong>{review.blocked ? "Pendente para o pacote pronto" : "Situação do anexo"}</strong>
+          <p>{review.message}</p>
+          {review.original_filename && (
+            <div className="mt-2 space-y-1 break-all text-xs">
+              {url ? (
+                <a className={linkStyle} href={url} target="_blank" rel="noopener noreferrer">
+                  Abrir {review.original_filename}
+                </a>
+              ) : (
+                review.original_filename
+              )}
+              {review.uploaded_at && (
+                <p>
+                  Envio em {new Date(review.uploaded_at).toLocaleString("pt-BR")} ·{" "}
+                  {review.file_size?.toLocaleString("pt-BR")} bytes
+                </p>
+              )}
+              {review.sha256 && <p className="font-mono">SHA-256 {review.sha256}</p>}
+              {review.reviewed_at && <p>Conferido em {new Date(review.reviewed_at).toLocaleString("pt-BR")}</p>}
+            </div>
+          )}
+        </div>
+        <fieldset disabled={busy} className="space-y-4">
+          <Label htmlFor="art-pdf">
+            {review.original_filename
+              ? "Substituir PDF e refazer a identificação e conferência"
+              : "Anexar ART/TRT em PDF"}
+          </Label>
+          <Input
+            id="art-pdf"
+            type="file"
+            accept="application/pdf,.pdf"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void update("upload", file);
+            }}
+          />
+          <div className="grid items-end gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="art-number">Número da ART/TRT</Label>
+              <Input id="art-number" maxLength={60} value={number} onChange={(e) => setNumber(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="art-code">Código de validação</Label>
+              <Input
+                id="art-code"
+                autoComplete="off"
+                maxLength={100}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+            </div>
+          </div>
+          <Button variant="outline" disabled={!dirty} onClick={() => update("save")}>
+            Salvar identificação
+          </Button>
+          {review.sha256 && review.state !== "indisponivel" && (
+            <>
+              <h3 className="font-bold">Projeto × ART/TRT</h3>
+              <p className="text-xs">
+                A leitura de texto é uma ajuda. Abra o PDF e compare também os campos sem leitura automática.
+              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr>
+                      {["Campo", "Projeto ou informado", "PDF", "Conferência"].map((title) => (
+                        <th className="p-2" key={title}>
+                          {title}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {review.rows.map((row) => (
+                      <tr className="border-t border-[var(--line)]" key={row.key}>
+                        <th className="p-2" scope="row">
+                          {row.label}
+                        </th>
+                        <td className="max-w-52 break-words p-2">{row.project || "—"}</td>
+                        <td className="max-w-52 break-words p-2">{row.document || "Sem leitura"}</td>
+                        <td
+                          className={row.state === "divergente" ? "p-2 font-bold text-[var(--amber-700)]" : "p-2"}
+                        >
+                          {hints[row.state]}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {review.can_confirm && (
+                <Button disabled={dirty} onClick={() => update("confirm")}>
+                  Conferi o PDF com o projeto
+                </Button>
+              )}
+            </>
+          )}
+        </fieldset>
+        {error && <p role="alert">{error}</p>}
+      </section>
+      <div
+        role="status"
+        className="sticky bottom-4 w-fit rounded-lg bg-[var(--surface)] px-3 text-xs font-semibold shadow-sm"
+      >
+        {busy ? "Aguarde…" : status}
+      </div>
+    </div>
+  );
+}

@@ -194,7 +194,7 @@ export function SirgasCoordinatePicker({
             </svg>
           </div>
           <p className="mt-1.5 text-[11px] text-[var(--ink-muted)]">
-            Esta coordenada alimenta automaticamente Memorial, ART/TRT, anexos e conversões GMS/UTM.
+            Esta coordenada alimenta automaticamente memorial, espelho para emissão, anexos e conversões GMS/UTM.
           </p>
         </div>
 

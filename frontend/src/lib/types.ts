@@ -673,103 +673,76 @@ export interface ProposalAnalysis {
   legal_references: string[];
 }
 
-export type ArtDocumentType = "ART" | "TRT";
-export type ArtServicePresetKey =
-  | "projeto_execucao"
-  | "somente_projeto"
-  | "somente_execucao"
-  | "projeto_execucao_laudo";
-export type ArtVoltageOption = "127V/220V" | "220V/380V";
-export type ArtSignatureMode = "digitalized" | "icp_brasil";
-
 export interface ArtConfigInput {
-  document_type?: ArtDocumentType;
-  council_name?: string;
   protocol_number?: string;
-  service_preset?: ArtServicePresetKey;
-  voltage_level?: ArtVoltageOption;
-  contract_value_brl?: number;
-  start_date?: string;
-  expected_end_date?: string;
-  latitude?: string;
-  longitude?: string;
-  signature_mode?: ArtSignatureMode;
-  technical_observations?: string;
-}
-
-export interface ArtServicePresetInfo {
-  key: ArtServicePresetKey;
-  short_label: string;
-  full_title: string;
-  activities: string[];
-  tos_reference: string;
-}
-
-export interface ArtResponsibleParty {
-  engineer_name: string;
-  professional_title: string;
-  registration_number: string;
-  rnp: string;
-  company_name: string;
-  company_cnpj: string;
-  company_phone: string;
-  company_address: string;
-  has_logo: boolean;
-  has_signature: boolean;
-  signature_url: string | null;
-  profile_complete: boolean;
-}
-
-export interface ArtClientSite {
-  client_name: string;
-  client_document: string;
-  installation_address: string;
-  detected_location: string;
-  detected_state: string;
-  utility_company: string;
-  latitude: string;
-  longitude: string;
-  coordinates_source: "manual" | "estimada_cidade" | "confirmada";
-}
-
-export interface ArtTechnicalQuantification {
-  service_preset: ArtServicePresetKey;
-  service_title: string;
-  activities: string[];
-  tos_reference: string;
-  system_power_kwp: number;
-  inverter_power_kw: number;
-  module_count: number;
-  module_power_wp: number;
-  module_model: string;
-  inverter_model: string;
-  voltage_level: ArtVoltageOption;
-  connection_type: string;
-  breaker_specification: string;
-  ac_cable_specification: string;
-  dc_cable_specification: string;
+  validation_code?: string;
+  confirm_review?: boolean;
+  review_fingerprint?: string;
+  review_sha256?: string;
 }
 
 export interface ArtDraft {
-  status_assinatura?: string | null;
   project_id: string;
-  project_code: string;
-  document_type: ArtDocumentType;
-  document_full_name: string;
+  document_type: "ART" | "TRT" | "";
   council_name: string;
   protocol_number: string;
-  contract_value_brl: number;
+  validation_code: string;
+  contract_value_brl: number | null;
+  scheduled_installation: string;
   start_date: string;
   expected_end_date: string;
-  signature_mode: ArtSignatureMode;
-  generated_at_br: string;
-  responsible: ArtResponsibleParty;
-  client_site: ArtClientSite;
-  quantification: ArtTechnicalQuantification;
   technical_observations: string;
-  available_presets: ArtServicePresetInfo[];
-  structured_text: string;
-  structured_json: Record<string, unknown>;
+  responsible: {
+    engineer_name: string;
+    professional_title: string;
+    registration_number: string;
+    state: string;
+    rnp: string;
+  };
+  client_site: {
+    client_name: string;
+    client_document: string;
+    uc_number: string;
+    installation_address: string;
+    city: string;
+    detected_state: string;
+    postal_code: string;
+    utility_company: string;
+  };
+  quantification: {
+    system_power_kwp: number;
+    inverter_power_kw: number;
+    module_count: number;
+    module_power_wp: number;
+    module_model: string;
+    inverter_model: string;
+    inverter_quantity: number;
+    voltage_level: string;
+    connection_type: string;
+    breaker_rating_a: number | null;
+    strings: number;
+  };
+  review: {
+    state: "conferido" | "divergente" | "manual" | "revisar" | "ausente" | "indisponivel";
+    required: boolean;
+    blocked: boolean;
+    can_confirm: boolean;
+    message: string;
+    fingerprint: string;
+    sha256: string | null;
+    file_url: string | null;
+    original_filename: string | null;
+    uploaded_at: string | null;
+    file_size: number | null;
+    reviewed_at: string | null;
+    rows: Array<{
+      key: string;
+      label: string;
+      project: string;
+      document: string;
+      state: "confere" | "divergente" | "nao_verificado";
+    }>;
+  };
 }
 
 export type UnifilarMode = "simplified" | "complete" | "multifilar";

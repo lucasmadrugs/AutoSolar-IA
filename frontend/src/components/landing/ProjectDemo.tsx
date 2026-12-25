@@ -56,10 +56,10 @@ const stages = [
   },
   {
     label: "ART", Icon: FileSignature,
-    title: "Prepare a ART para revisão",
-    text: "O espelho reúne os dados do projeto e do perfil técnico. O profissional habilitado confere as informações, emite o documento no conselho e assina.",
+    title: "Copie os dados para o CREA/CFT",
+    text: "O espelho reúne os dados do projeto e do perfil técnico. O profissional emite a ART/TRT no conselho, anexa o PDF e compara os dados.",
     visual: <DataRows rows={[
-      ["Documento", "Espelho da ART"],
+      ["Documento", "Dados para emissão"],
       ["Projeto", "AS-2026-0001"],
       ["Atividade", "Projeto elétrico"],
       ["Potência instalada", "10,0 kW CA"],

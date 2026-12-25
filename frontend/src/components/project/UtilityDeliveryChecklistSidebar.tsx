@@ -55,7 +55,7 @@ interface UtilityDeliveryChecklistSidebarProps {
 const ACTION_TAB_LABELS: Record<DeliveryActionTab, string> = {
   tecnico: "Ver Resumo",
   proposta: "Proposta",
-  art: "Abrir ART",
+  art: "Conferir ART/TRT",
   cad: "Abrir Diagramas",
   homologacao: "Abrir Dossiê",
   perfil: "Perfil Técnico",
@@ -341,6 +341,7 @@ export function UtilityDeliveryChecklistSidebar({
           visibleItems.map((item) => {
             const lvl = LEVEL_BADGE[item.requirement_level];
             const isBusy = togglingCode === item.code;
+            const isArt = item.code === "art_trt";
             const isMap=item.auto_check_source === "coords_ready";
             return (
               <div
@@ -360,9 +361,9 @@ export function UtilityDeliveryChecklistSidebar({
                     id={`btn-toggle-delivery-${item.code}`}
                     type="button"
                     disabled={isBusy}
-                    onClick={() => isMap ? onNavigateTab("cliente") : handleToggleItem(item)}
+                    onClick={() => isArt ? onNavigateTab("art") : isMap ? onNavigateTab("cliente") : handleToggleItem(item)}
                     title={
-                      isMap ? "Abrir localização" : item.manual_checked
+                      isArt ? "Conferir ART/TRT" : isMap ? "Abrir localização" : item.manual_checked
                         ? "Desmarcar confirmação manual"
                         : "Marcar item como entregue / conferido"
                     }
@@ -407,7 +408,7 @@ export function UtilityDeliveryChecklistSidebar({
 
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <span className="text-[10px] text-[#64748B]">
-                        {item.is_auto_verified
+                        {isArt ? (item.completed ? "Conferência manual registrada" : "Conferir o PDF") : item.is_auto_verified
                           ? "Auto-validado"
                           : isMap ? "Confirmar no mapa" : item.manual_checked
                             ? "Conferido manualmente"
