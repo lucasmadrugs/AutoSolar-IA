@@ -148,3 +148,16 @@ def test_no_inflated_carimbo_oficial_without_approved_validation():
                 assert "Carimbo Oficial" not in elem, (
                     f"Promessa inflada 'Carimbo Oficial' encontrada em {rule.utility_key}: {elem}"
                 )
+
+
+def test_documents_only_edit_extra_fields_and_all_editable_selects_have_options():
+    from app.services.utility_modules import build_generic_fallback_manifest
+
+    for manifest in [build_generic_fallback_manifest(None), *(m.get_manifest() for m in MODULES)]:
+        for field in manifest.campos:
+            context = (manifest.identidade.id, field.id)
+            if field.canonico:
+                assert not field.editavel, context
+            if field.tipo == "select" and field.editavel:
+                values = [opt.valor.strip() for opt in field.opcoes]
+                assert values and all(values) and len(values) == len(set(values)), context

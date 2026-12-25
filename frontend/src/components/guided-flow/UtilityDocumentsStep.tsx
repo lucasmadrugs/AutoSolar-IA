@@ -36,7 +36,7 @@ import {
 import type {
   CampoResolvido,
   CreditAllocationItem,
-  EtapaFluxoId,
+  EtapaDestinoId,
   GuidedFlowResponse,
   GuidedUploadKind,
   HomologationDossier,
@@ -44,6 +44,7 @@ import type {
   Project,
   SiteSurvey,
 } from "@/lib/types";
+import { documentFieldText } from "@/lib/utilityFields";
 import { cn } from "@/lib/utils";
 
 interface UtilityDocumentsStepProps {
@@ -51,7 +52,7 @@ interface UtilityDocumentsStepProps {
   flow: GuidedFlowResponse;
   focusSubetapa?: string | null;
   focusField?: string | null;
-  onNavigateEtapa: (etapa: EtapaFluxoId) => void;
+  onNavigateEtapa: (etapa: EtapaDestinoId, field?: string) => void;
   onFlowUpdated: (nextFlow: GuidedFlowResponse) => void;
   onProjectUpdated?: () => void;
 }
@@ -72,6 +73,15 @@ const MODULE_STATUS_BADGE: Record<string, { label: string; variant: "navy" | "am
   estacionado: { label: "Módulo estacionado", variant: "amber" },
   generico: { label: "Modo genérico ABNT", variant: "outline" },
 };
+
+function focusDocumentControl(id: string) {
+  let target = document.getElementById(`field-${id}`);
+  if (id === "credit_allocations" && !target) {
+    target = document.getElementById("btn-add-beneficiary") ?? document.getElementById("field-remote_self_consumption");
+  }
+  target?.scrollIntoView({ behavior: "smooth", block: "center" });
+  target?.focus();
+}
 
 function validateExtraFieldInline(campo: CampoResolvido, rawValue: unknown): string | null {
   if (rawValue === null || rawValue === undefined || String(rawValue).trim() === "") {
@@ -172,13 +182,7 @@ export function UtilityDocumentsStep({
 
   useEffect(() => {
     if (!focusField) return;
-    const timer = setTimeout(() => {
-      const el = document.getElementById(`field-${focusField}`);
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
-        el.focus();
-      }
-    }, 100);
+    const timer = setTimeout(() => focusDocumentControl(focusField), 100);
     return () => clearTimeout(timer);
   }, [focusField, activeSub?.id]);
 
@@ -221,19 +225,6 @@ export function UtilityDocumentsStep({
     try {
       if (dossier) {
         const savedDossier = await saveProjectHomologationConfig(project.id, {
-          uc_number: dossier.uc_number,
-          consumer_class: dossier.consumer_class,
-          subgroup: dossier.subgroup,
-          entrance_breaker_a: dossier.declared_entrance_breaker_a ?? null,
-          grid_voltage: dossier.grid_voltage ?? null,
-          inverter_phases: dossier.inverter_phases ?? null,
-          zero_grid: dossier.zero_grid,
-          bess: dossier.bess,
-          power_reduction: dossier.power_reduction,
-          emuc: dossier.emuc,
-          mono_fv_single_pole: dossier.mono_fv_single_pole,
-          entrance_environment: dossier.entrance_environment ?? null,
-          generation_installed: dossier.generation_installed ?? null,
           remote_self_consumption: remoteSelfConsumption,
           credit_allocations: remoteSelfConsumption ? creditAllocations : [],
           entrance_photo_url: dossier.entrance_photo_url,
@@ -627,9 +618,9 @@ export function UtilityDocumentsStep({
                 </h4>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {activeSub.campos.map((campo) => {
-                    const currentVal = campo.canonico
-                      ? campo.valor
-                      : moduleFields[campo.id] ?? campo.valor ?? "";
+                    const currentVal = moduleFields[campo.id] ?? campo.valor ?? "";
+                    const readOnly = campo.canonico || !campo.editavel;
+                    const fieldId = readOnly ? `summary-${campo.id}` : `field-${campo.id}`;
                     const err = !campo.canonico ? fieldErrors[campo.id] : undefined;
 
                     return (
@@ -638,17 +629,24 @@ export function UtilityDocumentsStep({
                         className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]/70 p-3.5 space-y-1.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <Label htmlFor={`field-${campo.id}`} className="text-xs font-bold text-[var(--ink)]">
+                          <Label htmlFor={fieldId} className="text-xs font-bold text-[var(--ink)]">
                             {campo.rotulo}
                           </Label>
                           <div className="flex items-center gap-1">
                             <span className="rounded bg-[var(--surface)] border border-[var(--border)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ink-muted)]">
                               {ORIGIN_LABELS[campo.origem] || campo.origem}
                             </span>
-                            {campo.canonico && !campo.editavel && (
+                            {readOnly && (
                               <button
                                 type="button"
-                                onClick={() => onNavigateEtapa(campo.etapa_origem)}
+                                aria-label={`Editar na origem: ${campo.rotulo}`}
+                                onClick={() => {
+                                  if (campo.etapa_origem === "documentos_concessionaria") {
+                                    focusDocumentControl(campo.id);
+                                  } else {
+                                    onNavigateEtapa(campo.etapa_origem, campo.id);
+                                  }
+                                }}
                                 className="text-[10px] font-bold text-[var(--amber-700)] hover:underline cursor-pointer"
                               >
                                 Editar na origem →
@@ -657,22 +655,16 @@ export function UtilityDocumentsStep({
                           </div>
                         </div>
 
-                        {campo.canonico && !campo.editavel ? (
-                          <div
-                            id={`field-${campo.id}`}
-                            tabIndex={0}
-                            className="min-h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-mono text-[var(--ink)]"
+                        {readOnly ? (
+                          <output
+                            id={fieldId}
+                            className={cn(
+                              "block min-h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs",
+                              campo.preenchido ? "text-[var(--ink)]" : "font-semibold text-[var(--amber-700)]",
+                            )}
                           >
-                            {currentVal === null || currentVal === undefined || currentVal === ""
-                              ? "—"
-                              : typeof currentVal === "boolean"
-                                ? currentVal
-                                  ? "Sim"
-                                  : "Não"
-                                : Array.isArray(currentVal)
-                                  ? `${currentVal.length} item(ns)`
-                                  : String(currentVal)}
-                          </div>
+                            {documentFieldText(campo)}
+                          </output>
                         ) : campo.tipo === "select" ? (
                           <Select
                             id={`field-${campo.id}`}

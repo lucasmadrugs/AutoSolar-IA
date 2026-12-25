@@ -117,6 +117,8 @@ def _make_cfg(*, n: int = 0, large: bool = False, **overrides) -> HomologationCo
     ]
     data = {
         "uc_number": "124539",
+        "consumer_class": "B1 — Residencial",
+        "subgroup": "B1",
         "grid_voltage": "127/220",
         "inverter_phases": "L1-L2-L3" if large else "L1-L2",
         "entrance_breaker_a": 63,

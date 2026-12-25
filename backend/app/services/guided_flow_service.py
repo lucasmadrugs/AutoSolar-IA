@@ -246,10 +246,24 @@ def _active_module_fields(state: dict[str, Any], manifest: ManifestoModulo) -> d
     raw_fields = state.get("module_fields") or {}
     group_id = manifest.identidade.id
     scoped = raw_fields.get(group_id)
-    if isinstance(scoped, dict):
-        return dict(scoped)
-    # Compatibilidade com formato plano
-    return {k: v for k, v in raw_fields.items() if not isinstance(v, dict)}
+    # O formato plano continua legível. Cópias antigas de campos canônicos
+    # nunca participam do formulário, mesmo ao trocar a concessionária.
+    fields = scoped if isinstance(scoped, dict) else {k: v for k, v in raw_fields.items() if not isinstance(v, dict)}
+    return _module_extras(fields, manifest, writing=False)
+
+
+def _module_extras(fields: dict[str, Any], manifest: ManifestoModulo, *, writing: bool) -> dict[str, Any]:
+    extras = dict(fields)
+    for field in manifest.campos:
+        if field.canonico or not field.editavel:
+            extras.pop(field.id, None)
+        elif field.tipo == "select" and extras.get(field.id) not in (None, ""):
+            if not any(option.valor == extras[field.id] for option in field.opcoes):
+                if writing:
+                    raise HTTPException(422, f"Escolha uma opção válida para {field.rotulo}.")
+                # Opção legada removida do manifesto volta a ficar pendente.
+                extras.pop(field.id)
+    return extras
 
 
 def _build_applicability_context(
@@ -266,7 +280,7 @@ def _build_applicability_context(
         "connection_type": project.connection_type or "",
         "inverter_phase": str(sizing.get("inverter_phase") or ""),
         "inverter_phases": str(hom_cfg.get("inverter_phases") or ""),
-        "subgroup": str(hom_cfg.get("subgroup") or "Grupo B — Baixa Tensão"),
+        "subgroup": str(hom_cfg.get("subgroup") or ""),
         "remote_self_consumption": bool(hom_cfg.get("remote_self_consumption", False)),
         "beneficiaries_count": len(allocations),
         "credit_change_requested": bool(state.get("credit_change_requested", False)),
@@ -290,21 +304,8 @@ def _resolve_canonical_field_value(
     state: dict[str, Any],
     coords_bundle: dict[str, Any],
 ) -> Any:
-    if field_id == "uc_number":
-        return str(hom_cfg.get("uc_number") or "")
-    if field_id in ("consumer_class", "subgroup"):
-        from app.services.canonical_source import read_canonical_source
-
-        snap = read_canonical_source(project)
-        cls_prov = snap.provenance_v1.get("consumer_class")
-        cls_from_invoice = bool(cls_prov and cls_prov.origem == "fatura")
-        if field_id == "consumer_class":
-            if snap.consumer_class or "consumer_class" in hom_cfg or cls_from_invoice:
-                return snap.consumer_class
-            return "B1 — Residencial"
-        if snap.subgroup or "subgroup" in hom_cfg or cls_from_invoice:
-            return snap.subgroup
-        return "Grupo B — Baixa Tensão"
+    if field_id in ("uc_number", "consumer_class", "subgroup"):
+        return hom_cfg[field_id]
     if field_id == "entrance_breaker_a":
         return hom_cfg.get("entrance_breaker_a")
     if field_id == "grid_voltage":
@@ -396,6 +397,8 @@ def build_guided_flow_response(
     assert manifest is not None
 
     dossier = evaluate_homologation_dossier(db, project, profile)
+    # O dossiê já resolveu a fonte canônica e os projetos legados.
+    hom_cfg.update(uc_number=dossier.uc_number, consumer_class=dossier.consumer_class, subgroup=dossier.subgroup)
     art_cfg["review_ready"] = not dossier.art_review["blocked"]
     art_draft = build_art_draft(project, profile)
 
@@ -646,7 +649,11 @@ def build_guided_flow_response(
                 add_pendencia(
                     codigo=f"CAMPO_{campo.id.upper()}",
                     titulo=f"Campo obrigatório não preenchido: {campo.rotulo}",
-                    o_que_falta=f"Preencha '{campo.rotulo}' na subetapa {sub.codigo} ({sub.titulo}).",
+                    o_que_falta=(
+                        f"Preencha '{campo.rotulo}' em Cliente/UC."
+                        if campo.etapa_origem == "cliente_uc"
+                        else f"Preencha '{campo.rotulo}' na subetapa {sub.codigo} ({sub.titulo})."
+                    ),
                     por_que_exigido=campo.dica or f"Exigido pelo módulo {manifest.identidade.grupo}.",
                     norma_ref=campo.norma_ref,
                     severidade="pendencia",
@@ -718,15 +725,12 @@ def build_guided_flow_response(
                 )
 
     # 6b. Classe lida/informada sem subgrupo confirmado (nunca inferir B1–B4)
-    from app.services.canonical_source import read_canonical_source as _read_canon_for_sub
-
-    _canon_sub_snap = _read_canon_for_sub(project)
-    if _canon_sub_snap.consumer_class and not _canon_sub_snap.subgroup:
+    if dossier.consumer_class and not dossier.subgroup:
         add_pendencia(
             codigo="SUBGRUPO_NAO_CONFIRMADO",
             titulo="Subgrupo tarifário pendente de confirmação",
             o_que_falta=(
-                f"A classe '{_canon_sub_snap.consumer_class}' não possui subgrupo tarifário confirmado "
+                f"A classe '{dossier.consumer_class}' não possui subgrupo tarifário confirmado "
                 "(ex.: B1, B2, B3, B4 ou Grupo A)."
             ),
             por_que_exigido="A classe sem subgrupo na fatura não pode ser convertida automaticamente em B1–B4.",
@@ -1033,8 +1037,8 @@ def update_guided_flow_state(
     if payload.module_fields is not None:
         all_fields = dict(state.get("module_fields") or {})
         group_id = manifest.identidade.id
-        scoped = dict(all_fields.get(group_id) or {}) if isinstance(all_fields.get(group_id), dict) else {}
-        scoped.update(payload.module_fields)
+        scoped = _active_module_fields(state, manifest)
+        scoped.update(_module_extras(payload.module_fields, manifest, writing=True))
         all_fields[group_id] = scoped
         state["module_fields"] = all_fields
 

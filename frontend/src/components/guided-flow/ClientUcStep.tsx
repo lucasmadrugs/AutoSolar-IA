@@ -1,5 +1,6 @@
 "use client";
 
+import { consumerClasses, tariffGroups, withSavedValue } from "@/lib/utilityFields";
 import React, { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -23,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import {
   getDocumentSignedDownloadUrl,
+  getProject,
   getProjectHomologation,
   resolveAssetUrl,
   saveProjectHomologationConfig,
@@ -102,24 +104,13 @@ export function ClientUcStep({
   const [installationAddress, setInstallationAddress] = useState(project.installation_address || "");
   const [connectionType, setConnectionType] = useState<ConnectionType>(project.connection_type);
 
-  const normalizeConsumerClass = (raw: string): string => {
-    const map: Record<string, string> = {
-      Residencial: "B1 — Residencial",
-      Rural: "B2 — Rural",
-      Comercial: "B3 — Comercial / Serviços",
-      Industrial: "B3 — Industrial BT",
-      "Poder Público": "B4 — Poder Público",
-    };
-    return map[raw] ?? raw;
-  };
-
   const homInit = (project.homologation_config || {}) as Record<string, unknown>;
   const [ucNumber, setUcNumber] = useState<string>(String(homInit.uc_number || ""));
   const [consumerClass, setConsumerClass] = useState<string>(
-    normalizeConsumerClass(String(homInit.consumer_class || "")),
+    String(homInit.consumer_class || ""),
   );
   const [subgroup, setSubgroup] = useState<string>(
-    String(homInit.subgroup || "Grupo B — Baixa Tensão"),
+    String(homInit.subgroup || ""),
   );
   const [gridVoltage, setGridVoltage] = useState<string>(String(homInit.grid_voltage || ""));
   const [inverterPhases, setInverterPhases] = useState<string>(
@@ -167,8 +158,8 @@ export function ClientUcStep({
         if (!mounted) return;
         setDossier(d);
         setUcNumber(d.uc_number || "");
-        setConsumerClass(normalizeConsumerClass(d.consumer_class || ""));
-        setSubgroup(d.subgroup || "Grupo B — Baixa Tensão");
+        setConsumerClass(d.consumer_class || "");
+        setSubgroup(d.subgroup || "");
         setGridVoltage(d.grid_voltage || "");
         setInverterPhases(d.inverter_phases || "");
         setEntranceBreakerA(
@@ -196,13 +187,13 @@ export function ClientUcStep({
   }, [project.id, project.utility_company]);
 
   useEffect(() => {
-    if (!focusField) return;
+    if (!focusField || loadingDossier) return;
     const el = document.getElementById(`field-${focusField}`);
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "center" });
       el.focus();
     }
-  }, [focusField]);
+  }, [focusField, loadingDossier]);
 
   const docFormatError = validateCpfCnpjInline(clientDocument);
   const breakerNum = entranceBreakerA.trim() ? Number(entranceBreakerA) : null;
@@ -254,7 +245,7 @@ export function ClientUcStep({
     setSaving(true);
     setFeedback(null);
     try {
-      const updatedProject = await updateProject(project.id, {
+      await updateProject(project.id, {
         client_name: clientName.trim() || project.client_name,
         client_document: clientDocument.trim(),
         client_phone: clientPhone.trim(),
@@ -293,7 +284,7 @@ export function ClientUcStep({
         coordenada_confirmada: coordConfirmed,
       });
 
-      onSaved(updatedProject, updatedFlow);
+      onSaved(await getProject(project.id), updatedFlow);
       if (!advance) {
         setFeedback({ type: "success", text: "Rascunho da etapa Cliente e UC salvo." });
       }
@@ -595,12 +586,9 @@ export function ClientUcStep({
                     className="mt-1 min-h-11"
                   >
                     <option value="">Selecione a classe de consumo</option>
-                    <option value="B1 — Residencial">B1 — Residencial</option>
-                    <option value="B2 — Rural">B2 — Rural</option>
-                    <option value="B3 — Comercial / Serviços">B3 — Comercial / Serviços</option>
-                    <option value="B3 — Industrial BT">B3 — Industrial BT</option>
-                    <option value="B4 — Poder Público">B4 — Poder Público</option>
-                    <option value="Serviço Público">Serviço Público</option>
+                    {withSavedValue([...consumerClasses, "Serviço Público"], consumerClass).map((value) => (
+                      <option key={value} value={value}>{value}</option>
+                    ))}
                   </Select>
                 </div>
 
@@ -614,8 +602,10 @@ export function ClientUcStep({
                     onChange={(e) => setSubgroup(e.target.value)}
                     className="mt-1 min-h-11"
                   >
-                    <option value="Grupo B — Baixa Tensão">Grupo B — Baixa Tensão</option>
-                    <option value="Grupo A — Média Tensão">Grupo A — Média Tensão</option>
+                    <option value="">Selecione o grupo / subgrupo</option>
+                    {withSavedValue(tariffGroups, subgroup).map((value) => (
+                      <option key={value} value={value}>{value}</option>
+                    ))}
                   </Select>
                 </div>
 

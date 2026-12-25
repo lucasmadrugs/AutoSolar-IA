@@ -695,6 +695,7 @@ def get_manifest():
             CampoManifesto(
                 id="uc_number",
                 canonico=True,
+                editavel=False,
                 rotulo="Número da Unidade Consumidora (UC)",
                 tipo="text",
                 origem="fatura",
@@ -705,6 +706,7 @@ def get_manifest():
             CampoManifesto(
                 id="consumer_class",
                 canonico=True,
+                editavel=False,
                 rotulo="Classe de consumo",
                 tipo="select",
                 origem="fatura",
@@ -715,6 +717,7 @@ def get_manifest():
             CampoManifesto(
                 id="subgroup",
                 canonico=True,
+                editavel=False,
                 rotulo="Subgrupo tarifário (Grupo B / A)",
                 tipo="select",
                 origem="fatura",
@@ -725,12 +728,13 @@ def get_manifest():
             CampoManifesto(
                 id="generation_installed",
                 canonico=True,
+                editavel=False,
                 rotulo="O sistema FV DESTE projeto já está instalado na UC?",
                 tipo="boolean",
                 origem="manual",
                 obrigatorio_quando="sempre",
                 norma_ref="NDU 013 v9.0 §7.2.6, Nota IV",
-                etapa_origem="documentos_concessionaria",
+                etapa_origem="cliente_uc",
                 dica="Obrigatório declarar Sim ou Não (Nota IV). Não confundir com outra GD existente anterior (ampliação).",
             ),
             CampoManifesto(
@@ -751,6 +755,7 @@ def get_manifest():
             CampoManifesto(
                 id="remote_self_consumption",
                 canonico=True,
+                editavel=False,
                 rotulo="Haverá UCs beneficiárias ou alteração de compensação (Anexo III)?",
                 tipo="boolean",
                 origem="manual",
@@ -760,6 +765,7 @@ def get_manifest():
             CampoManifesto(
                 id="entrance_environment",
                 canonico=True,
+                editavel=False,
                 rotulo="Ambiente do padrão de entrada (para DPS NDU 001)",
                 tipo="select",
                 origem="manual",
@@ -800,6 +806,7 @@ def get_manifest():
             CampoManifesto(
                 id="credit_allocations",
                 canonico=True,
+                editavel=False,
                 rotulo="UCs beneficiárias e percentuais de rateio",
                 tipo="credit_allocations",
                 origem="manual",
@@ -812,6 +819,7 @@ def get_manifest():
             CampoManifesto(
                 id="applicant_is_holder",
                 canonico=True,
+                editavel=False,
                 rotulo="O próprio titular assina e protocola a solicitação",
                 tipo="boolean",
                 origem="manual",

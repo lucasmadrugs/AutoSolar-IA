@@ -185,6 +185,7 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
           <label className="space-y-1.5 text-xs font-semibold">
             <span>Número da UC</span>
             <Input
+              id="field-uc_number"
               placeholder="Pendente"
               maxLength={40}
               value={uc}

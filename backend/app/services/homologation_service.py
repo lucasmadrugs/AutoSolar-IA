@@ -83,7 +83,10 @@ def _compute_available_power_kw(connection_type: str, nominal_v: int, entrance_b
 
 def _merge_config(project: Project, config_override: HomologationConfigInput | None) -> HomologationConfigInput:
     saved = project.homologation_config or {}
-    merged: dict[str, Any] = {**saved}
+    from app.services.canonical_source import read_canonical_source
+
+    source = read_canonical_source(project)
+    merged = dict(saved, uc_number=source.uc_number, consumer_class=source.consumer_class, subgroup=source.subgroup)
     if config_override is not None:
         merged.update(config_override.model_dump(exclude_unset=True))
     if (sizing := project.sizing_details or {}).get("bom"):
@@ -92,18 +95,6 @@ def _merge_config(project: Project, config_override: HomologationConfigInput | N
                 merged.setdefault(key, sizing[key])
         for key in ("module_doc_id", "inverter_doc_id"):
             merged.setdefault(key, sizing.get("selected_" + key))
-    if "subgroup" not in merged:
-        canonical = getattr(project, "canonical_data", None) or {}
-        raw_prov = canonical.get("provenance_v1") or saved.get("provenance_v1") or {}
-        cls_prov = raw_prov.get("consumer_class") if isinstance(raw_prov, dict) else None
-        cls_origin = cls_prov.get("origem") if isinstance(cls_prov, dict) else None
-        proj_sub = getattr(project, "subgroup", None)
-        if proj_sub is not None and str(proj_sub).strip():
-            merged["subgroup"] = str(proj_sub).strip()
-        elif cls_origin == "fatura":
-            merged["subgroup"] = ""
-    if "consumer_class" not in merged and getattr(project, "consumer_class", None):
-        merged["consumer_class"] = project.consumer_class
     cfg = HomologationConfigInput(**merged)
     if "energisa" in project.utility_company.lower():
         from app.services.canonical_source import resolve_energisa_effective_forms
@@ -536,25 +527,22 @@ def evaluate_homologation_dossier(
     if not point or point["warnings"]:
         checklist.append(ComplianceCheckItem(code="LOCATION", title="Localização da UC", status="warning",
             detail="Estudo · confirme ou revise a localização em Cliente e UC antes do protocolo."))
-    from app.services.canonical_source import read_canonical_source
-
-    canon_snap = read_canonical_source(project)
-    cls_prov = canon_snap.provenance_v1.get("consumer_class")
-    if cfg.consumer_class.strip() and not cfg.subgroup.strip() and cls_prov and cls_prov.origem == "fatura":
+    subgroup_pending = bool(cfg.consumer_class.strip() and not cfg.subgroup.strip())
+    if subgroup_pending:
         checklist.append(
             ComplianceCheckItem(
                 code="SUBGROUP_CONFIRMATION",
                 title="Subgrupo tarifário pendente de confirmação",
                 status="warning",
                 detail=(
-                    f"A classe '{cfg.consumer_class}' foi lida da fatura sem subgrupo declarado "
+                    f"A classe '{cfg.consumer_class}' está sem subgrupo confirmado "
                     "(ex.: B1/B2/B3/B4 ou Grupo A). Nenhum subgrupo foi inferido."
                 ),
                 recommendation="Confirme manualmente o subgrupo tarifário na etapa Cliente e UC antes de protocolar.",
             )
         )
     protocol = protocol_status(project, module, slug, cfg, layout, entry, supported, art_draft.client_site, checklist)
-    if cfg.consumer_class.strip() and not cfg.subgroup.strip() and cls_prov and cls_prov.origem == "fatura":
+    if subgroup_pending:
         protocol["apto_para_protocolo"] = False
     if module:
         if cfg.include_trifilar and hasattr(module, "trifilar_errors"):

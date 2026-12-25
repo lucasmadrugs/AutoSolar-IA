@@ -41,8 +41,8 @@ class HomologationConfigInput(EntryData):
     official_forms_draft: OfficialForms | None = None
     official_forms: OfficialForms | None = None
     uc_number: str = Field(default="", max_length=40)
-    consumer_class: str = Field(default="B1 — Residencial", max_length=60)
-    subgroup: str = Field(default="Grupo B — Baixa Tensão", max_length=60)
+    consumer_class: str = Field(default="", max_length=80)
+    subgroup: str = Field(default="", max_length=60)
     entrance_breaker_a: int | None = Field(default=None, ge=10, le=400)
     dc_cable_distance_m: float = Field(default=12.0, ge=0.05, le=10000.0)
     ac_cable_distance_m: float = Field(default=15.0, ge=0.1, le=20000.0)

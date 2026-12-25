@@ -723,7 +723,7 @@ function ProjectDetailContent() {
                 flow={flow}
                 focusSubetapa={focusSubetapa}
                 focusField={focusField}
-                onNavigateEtapa={handleSelectEtapa}
+                onNavigateEtapa={(step, field) => handleJumpToIssue(step, null, field)}
                 onFlowUpdated={(nextFlow) => {
                   setFlow(nextFlow);
                   if (nextFlow.etapa_atual !== activeEtapa) {
