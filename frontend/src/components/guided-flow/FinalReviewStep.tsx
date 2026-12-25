@@ -16,6 +16,7 @@ import { Badge, Stamp } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusAlert } from "@/components/ui/status-alert";
+import { EssReview } from "./EssReview";
 import { updateProjectGuidedFlow } from "@/lib/api";
 import type {
   EstadoProntidao,
@@ -109,6 +110,7 @@ export function FinalReviewStep({
 
   // Agrupa pendências por etapa/documento na ordem do fluxo
   const grouped = rev.pendencias.reduce<Record<string, PendenciaItem[]>>((acc, item) => {
+    if (flow.ess_review?.items.some((i) => item.codigo === `ESS_${i.id.toUpperCase()}`)) return acc;
     const key = item.grupo_etapa || "Revisão final";
     if (!acc[key]) acc[key] = [];
     acc[key].push(item);
@@ -212,14 +214,24 @@ export function FinalReviewStep({
         />
       )}
 
+      {flow.ess_review && (
+        <EssReview
+          key={flow.ess_review.fingerprint}
+          report={flow.ess_review}
+          projectId={projectId}
+          deadlines={flow.manifesto.protocolo.prazos_criticos}
+          onFlowUpdated={onFlowUpdated}
+        />
+      )}
+
       {/* Lista Única de Pendências e Erros Graves Agrupados por Etapa */}
       <Card>
         <CardHeader className="border-b border-[var(--border)] pb-3">
           <CardTitle className="font-sans text-base">
-            Lista completa de pendências e verificações normativas
+            Pendências e verificações automáticas
           </CardTitle>
           <CardDescription className="text-xs">
-            Este é o único ponto do fluxo onde pendências de preenchimento e erros graves são listados. Use os links diretos para corrigir cada campo.
+            Use os links diretos para corrigir cada campo.
           </CardDescription>
         </CardHeader>
 
@@ -231,6 +243,8 @@ export function FinalReviewStep({
               title="Nenhuma pendência encontrada na conferência automática"
               description="Confirme a revisão técnica abaixo para seguir ao Dossiê."
             />
+          ) : Object.keys(grouped).length === 0 ? (
+            <p>Conclua as conferências da ESS acima.</p>
           ) : (
             Object.entries(grouped).map(([groupTitle, items]) => (
               <div key={groupTitle} className="space-y-2.5">

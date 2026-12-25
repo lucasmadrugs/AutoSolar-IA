@@ -157,8 +157,8 @@ export function EnergisaSurvey({
             ))}
           </div>
           <p className="text-xs">
-            A placa de 25 × 18 cm fica junto à medição, acima da caixa neste
-            modelo. Confira as cotas no PDF A1, a proteção, o condutor de terra
+            A placa fica junto à medição. Neste desenho, 25 × 18 cm é
+            apenas uma referência. Confira as cotas no PDF A1, a proteção, o condutor de terra
             e a quantidade de hastes com o RT.
           </p>
         </div>

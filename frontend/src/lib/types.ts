@@ -1867,7 +1867,27 @@ export interface BeneficiaryFromInvoiceCandidate {
   warnings: string[];
 }
 
+export interface EssReviewReport {
+  fingerprint: string;
+  revision_changed: boolean;
+  sources: { norm: string; policy: string };
+  notices: string[];
+  items: {
+    id: string;
+    title: string;
+    text: string;
+    level: string;
+    choices: Record<string, string>;
+    choice: string | null;
+    confirmed: boolean;
+    stale: boolean;
+    at: string | null;
+    by: string | null;
+  }[];
+}
+
 export interface GuidedFlowResponse {
+  ess_review?: EssReviewReport | null;
   project_id: string;
   project_code: string;
   utility_company: string;

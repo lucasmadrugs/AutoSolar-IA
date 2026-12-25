@@ -1256,6 +1256,18 @@ export async function getProjectGuidedFlow(projectId: string): Promise<GuidedFlo
   return handleResponse<GuidedFlowResponse>(res);
 }
 
+export async function confirmEssItem(
+  projectId: string,
+  payload: { fingerprint: string; item: string; choice: string; reference?: string },
+): Promise<GuidedFlowResponse> {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/guided-flow/ess-confirmations`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<GuidedFlowResponse>(res);
+}
+
 export async function updateProjectGuidedFlow(
   projectId: string,
   payload: GuidedFlowStateUpdate,
