@@ -120,7 +120,7 @@
       "utility_company": "Energisa Sul-Sudeste"
     },
     "manifest_semantic": {
-      "checked_fields_count": 11,
+      "checked_fields_count": 10,
       "crosscheck_passed": true,
       "engineering_rules_version": "eng-bt-v1.1",
       "manifest_version": "dossier_manifest_v1",
@@ -246,7 +246,7 @@
       "utility_company": "Energisa Sul-Sudeste"
     },
     "manifest_semantic": {
-      "checked_fields_count": 11,
+      "checked_fields_count": 10,
       "crosscheck_passed": true,
       "engineering_rules_version": "eng-bt-v1.1",
       "manifest_version": "dossier_manifest_v1",

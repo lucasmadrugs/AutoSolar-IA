@@ -177,7 +177,7 @@ export function EnergisaGuidedFormsPanel({
           <StatusAlert
             severity="warning"
             title="Macros desabilitadas · revisão humana obrigatória"
-            description="A planilha oficial .xlsm é preenchida sem executar macros no servidor. Assinatura ICP-Brasil, ART/TRT e procuração continuam externas."
+            description="A planilha oficial .xlsm é preenchida sem executar macros no servidor. Emita a ART/TRT no conselho. A assinatura ICP-Brasil do projeto e a procuração continuam externas."
           />
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

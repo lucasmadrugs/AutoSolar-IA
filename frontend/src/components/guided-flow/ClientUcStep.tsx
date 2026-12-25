@@ -337,7 +337,7 @@ export function ClientUcStep({
             1. Titular, Fatura e Endereço da UC
           </CardTitle>
           <CardDescription className="text-xs">
-            Dados canônicos reutilizados automaticamente em todos os anexos, memorial, ART/TRT e diagramas.
+            Dados canônicos reutilizados automaticamente em todos os anexos, memorial, espelho para emissão e diagramas.
           </CardDescription>
         </CardHeader>
         <CardContent className="p-5 space-y-4">

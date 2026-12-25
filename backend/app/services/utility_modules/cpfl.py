@@ -710,7 +710,7 @@ def get_manifest():
                 "Anexo_E_CPFL.pdf",
                 "Anexo_F_CPFL.pdf",
                 "03_Diagrama_Unifilar.pdf",
-                "04_ART_Assinada.pdf",
+                "04_ART_TRT_Emitida.pdf",
                 "05_Datasheets_e_Inmetro.pdf",
             ],
             passos_externos_integrador=[

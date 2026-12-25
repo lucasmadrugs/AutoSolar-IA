@@ -294,7 +294,7 @@ def test_valid_study_package(account):
     result = client.post(url + "/homologation/dossier/zip", headers=EXPORT)
     assert result.status_code == 200, result.text[:300]
     with ZipFile(io.BytesIO(result.content)) as z:
-        assert documents.ART in z.namelist() and not any("Assinada" in f for f in z.namelist())
+        assert documents.ART not in z.namelist() and not any("Assinada" in f for f in z.namelist())
         assert e.ICP in z.read("00_Pendencias.txt").decode()
         for key in (
             "01_Formulario_Solicitacao_Acesso.pdf",
@@ -358,7 +358,7 @@ def test_saving_art_does_not_turn_city_center_into_site_measurement(account):
         p.art_config = {"latitude": "-23.5505", "longitude": "-46.6333"}
         db.commit()
     saved = client.put(url + "/art/config", json={"signature_mode": "digitalized"}).json()
-    assert saved["signature_mode"] == "icp_brasil" and saved["status_assinatura"] == e.ICP
+    assert "signature_mode" not in saved and client.get(url + "/homologation").json()["status_assinatura"] == e.ICP
     assert saved["client_site"]["latitude"] == ""
     assert client.get(url + "/homologation").json()["utm"] is None
     client.put(url + "/art/config", json={"latitude": "-22.120010", "longitude": "-51.401200"})

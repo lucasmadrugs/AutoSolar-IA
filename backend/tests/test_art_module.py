@@ -24,7 +24,7 @@ def _make_transparent_png() -> bytes:
     return buf.getvalue()
 
 
-def test_art_autofill_presets_structured_copy_and_both_pdf_signature_modes(tmp_path: Path):
+def test_art_mirror_uses_profile_and_rejects_legacy_pdf_generation(tmp_path: Path):
     test_db_path = tmp_path / "test_art.db"
     test_engine = create_engine(
         f"sqlite:///{test_db_path.as_posix()}",
@@ -131,19 +131,14 @@ def test_art_autofill_presets_structured_copy_and_both_pdf_signature_modes(tmp_p
             assert art["responsible"]["engineer_name"] == "Eng. Lucas Madruga"
             assert art["responsible"]["registration_number"] == "CREA-SP 5069184210"
             assert art["responsible"]["rnp"] == "2614987321"
-            assert art["responsible"]["has_signature"] is True
+            assert "signature_url" not in art["responsible"]
             assert art["client_site"]["client_name"] == "CARLOS EDUARDO MENDES FERREIRA"
-            assert art["client_site"]["detected_location"] == "Campinas - SP"
-            assert art["client_site"]["latitude"] == "-22.9056"
-            assert art["quantification"]["service_preset"] == "projeto_execucao"
-            assert "Elaboração de Projeto e Execução" in art["quantification"]["service_title"]
+            assert art["client_site"]["installation_address"] == project["installation_address"]
+            assert not art["client_site"]["latitude"]
             assert art["quantification"]["system_power_kwp"] == project["system_power_kwp"]
             assert art["quantification"]["inverter_power_kw"] == project["inverter_power_kw"]
-            assert art["quantification"]["voltage_level"] == "127V/220V"
-            assert "DADOS ESTRUTURADOS PARA PORTAL CREA-SP" in art["structured_text"]
-            assert art["structured_json"]["atividade_tecnica"]["potencia_instalada_kwp"] == project["system_power_kwp"]
-
-            # 4. PUT /art/config — salva protocolo, coordenadas manuais e modo assinatura digitalizada
+            assert "assinatura" not in art["technical_observations"].lower()
+            # O contrato e a tensão não podem ser sobrescritos pelo cliente do espelho antigo.
             saved_res = client.put(
                 f"/api/v1/projects/{pid}/art/config",
                 json={
@@ -159,36 +154,14 @@ def test_art_autofill_presets_structured_copy_and_both_pdf_signature_modes(tmp_p
             assert saved_res.status_code == 200
             saved = saved_res.json()
             assert saved["protocol_number"] == "28027230261234567"
-            assert saved["contract_value_brl"] == 18900.0
+            assert saved["contract_value_brl"] == 18500.0
             assert saved["client_site"]["coordinates_source"] == "manual"
 
-            # 5. PDF Modo (a): Assinatura Digitalizada do Perfil Técnico
-            pdf_dig = client.post(
-                f"/api/v1/projects/{pid}/art/pdf",
-                json={"signature_mode": "digitalized"},
-            )
-            assert pdf_dig.status_code == 200
-            assert pdf_dig.headers["content-type"] == "application/pdf"
-            assert pdf_dig.content.startswith(b"%PDF-")
-            reader_dig = PdfReader(io.BytesIO(pdf_dig.content))
-            assert len(reader_dig.pages) == 2
-            text_dig = "\n".join(pg.extract_text() or "" for pg in reader_dig.pages)
-            assert "28027230261234567" in text_dig
-            assert "Assinatura Digitalizada do Responsável Técnico" in text_dig
-            assert "Eng. Lucas Madruga" in text_dig
-            assert "CARLOS EDUARDO MENDES FERREIRA" in text_dig
-
-            # 6. PDF Modo (b): Campo preparado para Assinatura Digital Gov.br / ICP-Brasil
-            pdf_icp = client.post(
-                f"/api/v1/projects/{pid}/art/pdf",
-                json={"signature_mode": "icp_brasil"},
-            )
-            assert pdf_icp.status_code == 200
-            reader_icp = PdfReader(io.BytesIO(pdf_icp.content))
-            assert len(reader_icp.pages) == 2
-            text_icp = "\n".join(pg.extract_text() or "" for pg in reader_icp.pages)
-            assert "ICP-BRASIL" in text_icp.upper()
-            assert "GOV.BR" in text_icp.upper()
+            for mode in ("digitalized", "icp_brasil"):
+                assert (
+                    client.post(f"/api/v1/projects/{pid}/art/pdf", json={"signature_mode": mode}).status_code
+                    == 404
+                )
     finally:
         app.dependency_overrides.clear()
         settings.upload_dir = original_upload_dir

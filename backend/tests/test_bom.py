@@ -285,7 +285,7 @@ def test_applied_bom_documents(users):
         items = list(csv.DictReader(io.StringIO(z.read("bom_materiais.csv").decode("utf-8-sig")), delimiter=";"))
         assert len(items) == len(initial["items"])
         assert sum(x.startswith("datasheets/") for x in z.namelist()) >= 2
-        assert "Carport" in pdf_text(z.read("04_ART_Assinada.pdf"))
+        assert not any(name.startswith("04_") for name in z.namelist())
         memorial = pdf_text(z.read("02_Memorial_Descritivo_Tecnico.pdf"))
         assert "Carport" in memorial and "Rapid Shutdown" in memorial
         dxf = z.read("03_Diagrama_Unifilar.dxf").decode()

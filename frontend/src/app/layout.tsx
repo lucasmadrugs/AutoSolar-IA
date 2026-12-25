@@ -34,7 +34,7 @@ const jetbrainsMono = localFont({
 export const metadata: Metadata = {
   title: "AUTOSOLAR IA — Engenharia Fotovoltaica Inteligente para Integradores",
   description:
-    "Plataforma SaaS de engenharia fotovoltaica para integradores de energia solar no Brasil: leitura inteligente de faturas, dimensionamento determinístico, proposta PDF, ART, CAD DXF e homologação.",
+    "Plataforma SaaS de engenharia fotovoltaica para integradores de energia solar no Brasil: leitura inteligente de faturas, dimensionamento determinístico, proposta PDF, conferência de ART/TRT, CAD DXF e homologação.",
 };
 
 export default async function RootLayout({

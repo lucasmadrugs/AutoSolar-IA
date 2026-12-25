@@ -47,7 +47,7 @@ from app.services.utility_modules.manifest import (
 STEP_ORDER: tuple[tuple[str, int, str, str], ...] = (
     ("cliente_uc", 1, "Cliente e UC", "Fatura, titular, endereço, pino SIRGAS2000, distribuidora e padrão de entrada"),
     ("equipamentos", 2, "Equipamentos", "Módulos, inversor(es), strings/MPPT, proteções e dimensionamento"),
-    ("rt_art", 3, "RT e ART/TRT", "Responsável técnico, espelho e emissão/anexo de ART ou TRT"),
+    ("rt_art", 3, "RT e ART/TRT", "Responsável técnico, dados para emissão no conselho e conferência do PDF"),
     ("documentos_concessionaria", 4, "Documentos da concessionária", "Subetapas, formulários e anexos específicos da distribuidora"),
     ("diagramas", 5, "Diagramas", "Prancha unifilar/blocos, placa de advertência e conferência gráfica"),
     ("revisao_final", 6, "Revisão final", "Conferência única de pendências, erros graves e estado de prontidão"),
@@ -60,7 +60,7 @@ STEP_TITLE_BY_ID: dict[str, str] = {sid: title for sid, _, title, _ in STEP_ORDE
 
 UPLOAD_LABELS: dict[str, str] = {
     "procuracao_assinada": "Procuração assinada pelo titular",
-    "art_assinada": "ART / TRT assinada (CREA/CFT)",
+    "art_assinada": "PDF da ART/TRT emitida (CREA/CFT)",
     "identificacao_titular": "Documento de identificação do titular (RG/CNH ou Contrato Social PJ)",
     "vista_frontal_padrao": "Vista frontal / levantamento real do padrão (013.13)",
     "planta_situacao": "Planta de situação georreferenciada (UTM)",
@@ -118,8 +118,9 @@ def compute_base_fingerprint(project: Project, profile: TechnicalProfile | None)
         "breaker_rating_a": int(project.breaker_rating_a or 0),
         "ac_cable_section_mm2": float(project.ac_cable_section_mm2 or 0.0),
         "dc_cable_section_mm2": float(project.dc_cable_section_mm2 or 0.0),
+        "art_sha256": ((state.get("uploads") or {}).get("art_assinada") or {}).get("sha256"),
         "art_protocol": str(art_cfg.get("protocol_number") or ""),
-        "art_doc_type": str(art_cfg.get("document_type") or ""),
+        "art_review": (art_cfg.get("review") or {}).get("at"),
         "latitude": str(art_cfg.get("latitude") or ""),
         "longitude": str(art_cfg.get("longitude") or ""),
         "localizacao_confirmada": {
@@ -360,7 +361,7 @@ def _step_completion_neutral(
     if step_id == "equipamentos":
         return bool(project.module_count > 0 and project.inverter_power_kw > 0 and project.inverter_model)
     if step_id == "rt_art":
-        return bool(_is_profile_complete(profile) and str(art_cfg.get("protocol_number") or "").strip())
+        return bool(_is_profile_complete(profile) and art_cfg.get("review_ready"))
     if step_id == "documentos_concessionaria":
         for sub in subetapas_avaliadas:
             if not sub.aplicavel:
@@ -395,6 +396,7 @@ def build_guided_flow_response(
     assert manifest is not None
 
     dossier = evaluate_homologation_dossier(db, project, profile)
+    art_cfg["review_ready"] = not dossier.art_review["blocked"]
     art_draft = build_art_draft(project, profile)
 
     # Fonte única: ponto confirmado no mapa (localizacao_v1). art_config é
@@ -600,7 +602,7 @@ def build_guided_flow_response(
             codigo="COORDENADA_SIRGAS_PENDENTE",
             titulo="Pino SIRGAS 2000 não confirmado",
             o_que_falta="Posicione e confirme a coordenada geográfica real da UC no mapa SIRGAS 2000.",
-            por_que_exigido="Coordenada única alimenta memorial, ART/TRT, anexos e conversão UTM/GMS sem estimativa de centro de cidade.",
+            por_que_exigido="Coordenada única alimenta memorial, espelho para emissão, anexos e conversão UTM/GMS sem estimativa de centro de cidade.",
             norma_ref=f"{rule.norm_code} · SIRGAS 2000",
             severidade="pendencia",
             etapa_destino="cliente_uc",
@@ -627,7 +629,9 @@ def build_guided_flow_response(
             titulo=chk.title,
             o_que_falta=chk.detail,
             por_que_exigido=chk.recommendation or "Requisito técnico normativo verificado pelo motor de cálculo.",
-            norma_ref=f"{rule.norm_code} · ABNT NBR 16690 / NBR 5410",
+            norma_ref="Conferência interna do anexo"
+            if chk.code == "CROSS_DOC_CONSISTENCY"
+            else f"{rule.norm_code} · ABNT NBR 16690 / NBR 5410",
             severidade="erro_grave" if chk.status == "error" else "pendencia",
             etapa_destino=etapa_dest,
             campo_destino=campo_dest,
@@ -701,6 +705,8 @@ def build_guided_flow_response(
             from app.services.dossier_manifest import readiness_reasons
             readiness = readiness_reasons(project, profile, dossier, eng_findings, crosscheck, stale_keys)
             for div in crosscheck.divergences:
+                if div.field.startswith("art_"):
+                    continue  # pendência de protocolo já direcionada ao RT
                 add_pendencia(
                     codigo=f"CROSSCHECK_{div.field.upper()}",
                     titulo=f"Divergência cruzada: {div.field}",
@@ -858,7 +864,7 @@ def build_guided_flow_response(
         estado_fluxo: EstadoFluxo = "exportado_assinatura_protocolo"
         rotulo_estado_fluxo = "Exportado para assinatura e protocolo"
         consequencia_estado = (
-            "Dossiê conferido foi exportado. Assine externamente (ICP-Brasil/ART/procuração) e protocole na distribuidora."
+            "Dossiê conferido foi exportado. Assine os documentos do projeto externamente quando exigido e confira o protocolo na distribuidora."
         )
     elif revisao_concluida and apto_final and not fora_do_escopo and total_erros_graves == 0:
         estado_fluxo = "conferido_escopo_validado"

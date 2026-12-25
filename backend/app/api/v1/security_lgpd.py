@@ -114,6 +114,14 @@ from app.core.file_security import (
 )
 
 
+def _asset_mime(raw: bytes, key: str):
+    if "/art_assinada/" in key:
+        from app.services.art_evidence import inspect_stored
+        inspect_stored(raw, key.split("/")[1])
+        return "application/pdf"
+    return sniff_safe_inline_mime(raw)
+
+
 @router.get("/storage/signed")
 def serve_local_private_signed_file(
     token: str = Query(..., min_length=10),
@@ -129,7 +137,7 @@ def serve_local_private_signed_file(
     if raw is None:
         raise HTTPException(status_code=404, detail="Arquivo não encontrado ou já excluído (LGPD).")
 
-    verified_mime = sniff_safe_inline_mime(raw)
+    verified_mime = _asset_mime(raw, safe_key)
     allow_inline = bool(inline and verified_mime in SAFE_INLINE_MIMES)
     disposition = "inline" if allow_inline else "attachment"
     response_mime = verified_mime if verified_mime in SAFE_INLINE_MIMES else "application/octet-stream"
@@ -159,7 +167,7 @@ def serve_authenticated_tenant_asset(
     if raw is None:
         raise HTTPException(status_code=404, detail="Recurso privado não encontrado.")
 
-    verified_mime = sniff_safe_inline_mime(raw)
+    verified_mime = _asset_mime(raw, safe_key)
     filename = sanitize_download_filename(safe_key.rsplit("/", 1)[-1])
     if verified_mime in SAFE_INLINE_MIMES:
         disposition = "inline"
@@ -238,6 +246,7 @@ def anonymize_cliente_lgpd(
                 Project.integrador_id == ctx.integrador_id,
                 Project.cliente_id == cliente.id,
             )
+            .with_for_update()
         )
         .scalars()
         .all()
@@ -295,7 +304,7 @@ def anonymize_cliente_lgpd(
             sizing["bom"]["values"]["latitude"] = None
             sizing["bom"]["config"].get("values", {}).pop("latitude", None)
             proj.sizing_details = sizing
-        proj.art_config = {k:v for k,v in (proj.art_config or {}).items() if k not in ("latitude", "longitude")}
+        proj.art_config = {}
         gf = hom_cfg.get("guided_flow")
         if isinstance(gf, dict):
             gf_copy = dict(gf)
@@ -307,6 +316,10 @@ def anonymize_cliente_lgpd(
                         if ref:
                             remove_file(str(ref))
                             deleted_files += 1
+            for prior in gf_copy.pop("art_history", []):
+                if prior.get("storage_key"):
+                    remove_file(prior["storage_key"])
+                    deleted_files += 1
             gf_copy["uploads"] = {}
             gf_copy["module_fields"] = {}
             gf_copy["archived_module_deltas"] = []

@@ -844,7 +844,11 @@ export function UtilityDocumentsStep({
                   Anexos assinados / complementares desta subetapa
                 </h4>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {activeSub.uploads.map((up) => (
+                  {activeSub.uploads.map((up) => up.doc_kind === "art_assinada" ? (
+                    <Button key={up.doc_kind} variant="outline" type="button" onClick={() => onNavigateEtapa("rt_art")}>
+                      {up.enviado ? "Conferir ART/TRT" : "Anexar ART/TRT do conselho"}
+                    </Button>
+                  ) : (
                     <div
                       key={up.doc_kind}
                       className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5"

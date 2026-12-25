@@ -10,7 +10,7 @@ import { distribuidoras } from "@/components/landing/distribuidoras";
 import s from "@/components/landing/landing.module.css";
 
 const title = "AutoSolar IA | Engenharia fotovoltaica para integradoras";
-const description = "Da leitura da fatura ao dossiê de homologação. Dimensionamento elétrico determinístico, proposta com payback, ART, unifilar .DXF e memorial para integradoras solares.";
+const description = "Da leitura da fatura ao dossiê de homologação. Dimensionamento elétrico determinístico, proposta com payback, espelho para emissão da ART/TRT, unifilar .DXF e memorial para integradoras solares.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://autosolar-ia.onrender.com"),

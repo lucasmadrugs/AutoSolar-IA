@@ -680,7 +680,7 @@ def get_manifest():
                 codigo="4.4",
                 titulo="ART/TRT · Procuração · Certificados INMETRO",
                 descricao=(
-                    "Verificação dos anexos obrigatórios/condicionais: ART/TRT com ICP-Brasil, procuração "
+                    "Verificação dos anexos obrigatórios/condicionais: ART/TRT emitida no conselho, procuração "
                     "quando solicitante ≠ titular e certificados INMETRO dos inversores/módulos."
                 ),
                 quando_se_aplica="ART/TRT e INMETRO sempre; procuração somente quando solicitante ≠ titular.",
@@ -987,7 +987,7 @@ def get_manifest():
                 "Anexo I + II (.xlsm oficial + PDF correspondente)",
                 "Anexo III — Compensação (somente se houver beneficiárias ou alteração)",
                 "Prancha CAD A1 (PDF + DXF separados)",
-                "ART/TRT assinada com ICP-Brasil",
+                "ART/TRT emitida no CREA/CFT",
                 "Certificados INMETRO e Datasheets",
                 "Procuração (somente se solicitante ≠ titular)",
             ],
@@ -996,7 +996,7 @@ def get_manifest():
             ],
             passos_externos_integrador=[
                 "Baixar e preencher o .xlsm oficial da NDU 013 v9 e o PDF oficial do Anexo III (se aplicável).",
-                "Emitir a ART/TRT e assinar todos os documentos técnicos com certificado ICP-Brasil do RT.",
+                "Emitir a ART/TRT no conselho e anexar o PDF. Assinar os documentos técnicos aplicáveis com certificado ICP-Brasil do RT.",
                 "Acima de 10 kW, anexar Planta de Situação UTM (013.11) e Vista Frontal real (013.13).",
                 "Protocolar diretamente no portal Energisa com o login do acessante ou procurador.",
             ],

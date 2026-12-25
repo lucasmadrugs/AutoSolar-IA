@@ -145,7 +145,7 @@ def test_golden_energisa_lte10kw_without_beneficiaries(client: TestClient):
         assert "03_Diagrama_Unifilar.dxf" in names
         assert "03_Diagrama_Unifilar.pdf" in names
         assert documents.SHEET in names
-        assert documents.ART in names
+        assert documents.ART not in names
         assert documents.COMPENSATION in names
         comp_text = "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(zf.read(documents.COMPENSATION))).pages)
         assert "NÃO APLICÁVEL" in comp_text.upper()

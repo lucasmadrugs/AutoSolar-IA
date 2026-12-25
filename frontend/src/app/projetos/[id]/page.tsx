@@ -7,18 +7,16 @@ import { useParams, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  ExternalLink,
   FileCheck2,
   FolderCog,
   Loader2,
   MapPin,
   Scale,
-  Upload,
   X,
 } from "lucide-react";
 
 import { ClientSiteTab } from "@/components/location/ClientSiteTab";
-import { ArtGeneratorTab } from "@/components/art/ArtGeneratorTab";
+import { ArtMirrorTab } from "@/components/art/ArtMirrorTab";
 import { UnifilarCadTab } from "@/components/cad/UnifilarCadTab";
 import { ClientUcStep } from "@/components/guided-flow/ClientUcStep";
 import { DossierExportStep } from "@/components/guided-flow/DossierExportStep";
@@ -51,7 +49,6 @@ import {
   resolveAssetUrl,
   updateProject,
   updateProjectGuidedFlow,
-  uploadGuidedFlowDocument,
 } from "@/lib/api";
 import { formatDateBR } from "@/lib/formatters";
 import type {
@@ -102,7 +99,6 @@ function ProjectDetailContent() {
   const [datasheetPreview, setDatasheetPreview] = useState<DatasheetPreviewTarget | null>(null);
   const [updatingUtility, setUpdatingUtility] = useState<boolean>(false);
   const [advancingStep, setAdvancingStep] = useState<boolean>(false);
-  const [uploadingArt, setUploadingArt] = useState<boolean>(false);
   const [normasDrawerOpen, setNormasDrawerOpen] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -315,24 +311,6 @@ function ProjectDetailContent() {
     }
   }
 
-  async function handleUploadSignedArt(file: File | null) {
-    if (!project || !file) return;
-    setUploadingArt(true);
-    setFeedback(null);
-    try {
-      const res = await uploadGuidedFlowDocument(project.id, "art_assinada", file);
-      await refreshFlow(project.id);
-      setFeedback({ type: "success", text: `ART/TRT assinada anexada: ${res.original_filename}.` });
-    } catch (err) {
-      setFeedback({
-        type: "error",
-        text: err instanceof Error ? err.message : "Erro ao enviar ART/TRT assinada.",
-      });
-    } finally {
-      setUploadingArt(false);
-    }
-  }
-
   if (loading) {
     return (
       <SkeletonGroup label="Carregando fluxo guiado do projeto…" className="space-y-5">
@@ -385,7 +363,6 @@ function ProjectDetailContent() {
         setFeedback({ type: "error", text: "Reabra o projeto para conferir os dados atualizados." }),
       );
   };
-  const artUpload = flow.uploads.art_assinada;
 
   return (
     <>
@@ -581,7 +558,7 @@ function ProjectDetailContent() {
               project={project}
               onSaved={(saved) => {
                 setProject(saved);
-                setSiteNotice("Dados da instalação salvos. ART e dossiê atualizados.");
+                setSiteNotice("Dados da instalação salvos. Espelho e dossiê atualizados.");
                 void refreshFlow(saved.id);
               }}
             />
@@ -645,51 +622,11 @@ function ProjectDetailContent() {
         {/* ==================== ETAPA 3: RT E ART/TRT ==================== */}
         {activeEtapa === "rt_art" && (
           <div className="space-y-5">
-            <Card>
-              <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-                <div className="min-w-0 text-xs">
-                  <p className="font-bold text-[var(--ink)]">
-                    Responsável Técnico e Anexo de ART/TRT assinada
-                  </p>
-                  <p className="mt-0.5 text-[var(--ink-muted)]">
-                    {artUpload?.enviado
-                      ? `ART/TRT assinada anexada: ${artUpload.original_filename}`
-                      : "Gere o espelho abaixo, emita no CREA/CFT e anexe aqui o PDF assinado quando disponível."}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button asChild variant="outline" size="sm" className="min-h-11 text-xs">
-                    <Link href="/perfil">
-                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                      Dados do RT (/perfil)
-                    </Link>
-                  </Button>
-                  <label
-                    htmlFor="field-art_assinada"
-                    className="app-focus inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--ink)] transition-colors duration-[var(--duration-quick)] hover:border-[var(--ink-muted)] hover:bg-[var(--surface-subtle)]"
-                  >
-                    {uploadingArt ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Upload className="h-3.5 w-3.5 text-[var(--amber-700)]" aria-hidden="true" />
-                    )}
-                    {artUpload?.enviado ? "Substituir ART/TRT" : "Anexar ART/TRT assinada"}
-                    <input
-                      id="field-art_assinada"
-                      type="file"
-                      accept=".pdf,.jpg,.jpeg,.png,.webp"
-                      className="sr-only"
-                      onChange={(e) => handleUploadSignedArt(e.target.files?.[0] ?? null)}
-                    />
-                  </label>
-                </div>
-              </CardContent>
-            </Card>
-
-            <ArtGeneratorTab
-              key={`${project.id}-${project.utility_company}-${project.updated_at}`}
-              project={project}
-              guidedMode
+            <ArtMirrorTab
+              key={project.id}
+              projectId={project.id}
+              onJump={(step, field) => handleJumpToIssue(step, null, field)}
+              onProposal={() => handleSelectEtapa("proposta")}
               onDataChanged={() => {
                 refreshFlow(project.id);
                 refreshSavedProject();

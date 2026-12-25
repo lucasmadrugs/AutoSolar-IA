@@ -55,7 +55,7 @@ export function Dossier() {
     <div className={s.dossier}>
       <div><FileArchive aria-hidden />.ZIP</div>
       <ul>
-        {["Memorial_Descritivo.pdf", "Espelho_ART.pdf", "Unifilar.dxf"].map(file => (
+        {["Memorial_Descritivo.pdf", "04_ART_TRT_Emitida.pdf", "Unifilar.dxf"].map(file => (
           <li key={file}><FileText aria-hidden />{file}<FileCheck2 aria-hidden /></li>
         ))}
       </ul>

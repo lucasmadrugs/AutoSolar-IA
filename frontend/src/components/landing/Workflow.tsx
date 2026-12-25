@@ -75,8 +75,8 @@ const products = [
     visual: <div className={s.blueprint}><Diagram id="unifilar" /></div>,
   },
   {
-    name: "Memorial, ART e dossiê .ZIP",
-    description: "Reúna o memorial descritivo, o espelho da ART e os anexos em um pacote para revisão e assinatura do responsável técnico.",
+    name: "Memorial, ART/TRT e dossiê .ZIP",
+    description: "Reúna o memorial descritivo, a ART/TRT emitida pelo conselho e os anexos em um pacote para revisão e assinatura do responsável técnico.",
     visual: <Dossier />,
   },
   {
@@ -91,7 +91,7 @@ export function Deliverables({ hasSession }: { hasSession: boolean }) {
     <section id="entregaveis" className={`${s.subtle} ${s.section}`}>
       <div className={s.container}>
         <h2>O dossiê, folha a folha.</h2>
-        <p className={s.intro}>Fatura lida, cálculo revisado, proposta em PDF, unifilar .DXF, memorial e espelho da ART no mesmo projeto — e o cliente acompanhado no CRM. Projeto ilustrativo.</p>
+        <p className={s.intro}>Fatura lida, cálculo revisado, proposta em PDF, unifilar .DXF, memorial e ART/TRT anexada no mesmo projeto — e o cliente acompanhado no CRM. Projeto ilustrativo.</p>
         <div className={s.products}>
           {products.map(({ name, description, visual }) => (
             <article key={name}>

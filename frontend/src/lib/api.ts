@@ -531,31 +531,6 @@ export async function saveProjectArtConfig(
   return handleResponse<ArtDraft>(res);
 }
 
-export async function downloadProjectArtPdf(
-  projectId: string,
-  projectCode: string,
-  payload?: ArtConfigInput,
-): Promise<{ filename: string; size: number }> {
-  const res = await apiFetch(`/api/v1/projects/${projectId}/art/pdf`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: payload ? JSON.stringify(payload) : "{}",
-  });
-  if (!res.ok) {
-    let detail = `Erro ao gerar Espelho ART PDF (HTTP ${res.status})`;
-    try {
-      const data = await res.json();
-      if (typeof data?.detail === "string") detail = data.detail;
-    } catch {
-      // ignora
-    }
-    throw new Error(detail);
-  }
-  const blob = await res.blob();
-  const filename = res.headers.get("X-Art-Filename") || `Espelho_ART_${projectCode}.pdf`;
-  return triggerBrowserDownload(blob, filename);
-}
-
 // ==================== DIAGRAMA UNIFILAR CAD ====================
 
 export async function getDiagramEditor(projectId: string, options: UnifilarRequest, signal: AbortSignal) {
@@ -1309,9 +1284,11 @@ export async function uploadGuidedFlowDocument(
   projectId: string,
   docKind: GuidedUploadKind,
   file: File,
+  replaceSha256?: string | null,
 ): Promise<{ doc_kind: string; file_url: string; original_filename: string; uploaded_at: string }> {
   const form = new FormData();
   form.append("file", file);
+  if (replaceSha256) form.append("replace_sha256", replaceSha256);
   const res = await apiFetch(`/api/v1/projects/${projectId}/guided-flow/upload/${docKind}`, {
     method: "POST",
     body: form,

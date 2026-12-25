@@ -144,10 +144,7 @@ def test_single_engineering_result_consistency_across_consumers(env):
         assert "R <= 10" not in dossier.calculations.grounding_specification
 
         # Em projeto Energisa sem valor contratual real -> NÃO fabrica kwp * 3000 na ART
-        if eng.commercial.contract_value_source == "ausente":
-            assert art.contract_value_brl == 0.0
-        else:
-            assert art.contract_value_brl == pytest.approx(eng.commercial.contract_value_brl, abs=0.01)
+        assert art.contract_value_brl is None  # custo de orçamento não é contrato declarado
 
         # Alteração de entrada muda o fingerprint de engenharia e o fingerprint base do fluxo guiado
         from app.services.guided_flow_service import compute_base_fingerprint
@@ -178,7 +175,7 @@ def test_contract_value_priority_and_bom_reconciliation(env):
         eng_none = compute_engineering_result(project, db=db)
         assert eng_none.commercial.contract_value_brl is None
         assert eng_none.commercial.contract_value_source == "ausente"
-        assert build_art_draft(project, project.technical_profile).contract_value_brl == 0.0
+        assert build_art_draft(project, project.technical_profile).contract_value_brl is None
 
         project.sizing_details = {**sizing, "estimated_capex_brl": 18500.0}
         eng_est = compute_engineering_result(project, db=db)

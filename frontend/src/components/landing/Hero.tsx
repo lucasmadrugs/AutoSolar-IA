@@ -22,7 +22,7 @@ export function Hero({ hasSession, totalConcessionarias }: { hasSession: boolean
           <div>
             <h1 id="titulo">Da fatura ao dossiê de homologação <span>em minutos<span>.</span></span></h1>
             <p className={s.lead}>
-              A IA lê a fatura. O cálculo elétrico é determinístico, em Python. Você revisa a proposta, a ART, o memorial e o unifilar .DXF antes de protocolar.
+              Revise a proposta, o memorial e o unifilar .DXF. Anexe a ART/TRT emitida no conselho e confira os dados antes de protocolar.
             </p>
             <div className={s.actions}>
               <StartButton hasSession={hasSession} />

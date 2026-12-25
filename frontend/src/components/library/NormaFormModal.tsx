@@ -504,7 +504,7 @@ function NormaFormModalInner({
             <Textarea
               id="norma-notas"
               rows={2}
-              placeholder="Ex: Aprovação mais rápida anexando foto da etiqueta do disjuntor geral + ART assinada gov.br..."
+              placeholder="Ex: Conferir etiqueta do disjuntor e anexar a ART/TRT emitida no conselho."
               value={notasPraticas}
               onChange={(e) => setNotasPraticas(e.target.value)}
             />

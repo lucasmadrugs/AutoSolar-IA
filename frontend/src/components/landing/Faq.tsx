@@ -21,7 +21,7 @@ function buildQuestions(totalConcessionarias: number) {
   ],
   [
     "A plataforma substitui a assinatura do responsável técnico (CREA/CFT)?",
-    "Não. O sistema prepara um espelho da ART ou do TRT. Cabe ao profissional habilitado revisar o projeto, emitir o documento no conselho competente e assinar a versão final.",
+    "Não. O AutoSolar não emite nem assina ART/TRT. Copie os dados do espelho, emita no CREA/CFT e anexe o PDF para conferência. A autenticidade deve ser verificada no conselho.",
   ],
   [
     "Os projetos e as faturas ficam protegidos contra o acesso de outras empresas?",

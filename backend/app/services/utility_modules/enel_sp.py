@@ -504,7 +504,7 @@ def get_manifest():
             nomes_esperados=[
                 "01_Formulario_Solicitacao_Acesso.pdf",
                 "03_Diagrama_Unifilar.pdf",
-                "04_ART_Assinada.pdf",
+                "04_ART_TRT_Emitida.pdf",
                 "05_Datasheets_e_Inmetro.pdf",
             ],
             passos_externos_integrador=[

@@ -131,19 +131,30 @@ def run_dossier_crosscheck(
             )
         )
 
+    # As 16 verificações de transcrição são distintas do cotejo com o PDF externo.
+    for key in getattr(dossier, "art_differences", []):
+        add_div(
+            "art_" + key,
+            "Projeto",
+            "cadastro",
+            "PDF externo",
+            "divergente",
+            "Divergência na ART/TRT. Confira os valores na etapa do responsável técnico.",
+        )
+
     # 1. Titular
     checked.append("client_name")
     canon_name = str(getattr(project, "client_name", "") or "").strip()
     art_name = str(art_ov.get("client_name", getattr(art_draft.client_site, "client_name", "")) or "").strip()
     if canon_name and art_name and _norm(canon_name) != _norm(art_name):
-        add_div("client_name", "Projeto", canon_name, "ART/TRT", art_name, "Nome do titular diverge entre projeto e ART/TRT.")
+        add_div("client_name", "Projeto", canon_name, "Espelho para emissão", art_name, "Nome do titular diverge entre projeto e espelho de emissão.")
 
     # 2. CPF/CNPJ
     checked.append("client_document")
     canon_doc = _digits(getattr(project, "client_document", ""))
     art_doc = _digits(art_ov.get("client_document", getattr(art_draft.client_site, "client_document", "")))
     if canon_doc and art_doc and canon_doc != art_doc:
-        add_div("client_document", "Projeto", "***divergente***", "ART/TRT", "***divergente***", "CPF/CNPJ do titular diverge entre projeto e ART/TRT.")
+        add_div("client_document", "Projeto", "***divergente***", "Espelho para emissão", "***divergente***", "CPF/CNPJ do titular diverge entre projeto e espelho de emissão.")
 
     # 3. UC (Dossiê vs DXF / XLSM)
     checked.append("uc_number")
@@ -170,14 +181,14 @@ def run_dossier_crosscheck(
     addr_proj = str(getattr(project, "installation_address", "") or "").strip()
     addr_art = str(art_ov.get("installation_address", getattr(art_draft.client_site, "installation_address", "")) or "").strip()
     if addr_proj and addr_art and _norm(addr_proj) != _norm(addr_art):
-        add_div("installation_address", "Projeto", addr_proj, "ART/TRT", addr_art, "Endereço da instalação diverge entre projeto e ART/TRT.")
+        add_div("installation_address", "Projeto", addr_proj, "Espelho para emissão", addr_art, "Endereço da instalação diverge entre projeto e espelho de emissão.")
 
     # 5. Distribuidora
     checked.append("utility_company")
     util_proj = str(getattr(project, "utility_company", "") or "").strip()
     util_art = str(art_ov.get("utility_company", getattr(art_draft.client_site, "utility_company", "")) or "").strip()
     if util_proj and util_art and _norm(util_proj) != _norm(util_art):
-        add_div("utility_company", "Projeto", util_proj, "ART/TRT", util_art, "Distribuidora diverge entre projeto e ART/TRT.")
+        add_div("utility_company", "Projeto", util_proj, "Espelho para emissão", util_art, "Distribuidora diverge entre projeto e espelho de emissão.")
 
     # 6. Tensão
     checked.append("grid_voltage")
@@ -192,7 +203,7 @@ def run_dossier_crosscheck(
     conn_proj = str(getattr(project, "connection_type", "") or "").strip()
     conn_art = str(art_ov.get("connection_type", getattr(art_draft.quantification, "connection_type", "")) or "").strip()
     if conn_proj and conn_art and _norm(conn_proj) != _norm(conn_art):
-        add_div("connection_type_and_phases", "Projeto", conn_proj, "ART/TRT", conn_art, "Tipo de ligação diverge entre projeto e ART/TRT.")
+        add_div("connection_type_and_phases", "Projeto", conn_proj, "Espelho para emissão", conn_art, "Tipo de ligação diverge entre projeto e espelho de emissão.")
 
     # 8. Disjuntores
     checked.append("breakers")
@@ -211,9 +222,9 @@ def run_dossier_crosscheck(
             "system_power_kwp",
             "EngineeringResult",
             f"{kwp_eng:.2f} kWp",
-            "ART/TRT",
+            "Espelho para emissão",
             f"{kwp_art:.2f} kWp",
-            "Potência instalada CC diverge entre EngineeringResult e ART/TRT.",
+            "Potência instalada CC diverge entre EngineeringResult e espelho de emissão.",
         )
 
     # 10. Potência CA (kW)
@@ -225,9 +236,9 @@ def run_dossier_crosscheck(
             "inverter_power_kw",
             "EngineeringResult",
             f"{kw_eng:.2f} kW",
-            "ART/TRT",
+            "Espelho para emissão",
             f"{kw_art:.2f} kW",
-            "Potência nominal CA diverge entre EngineeringResult e ART/TRT.",
+            "Potência nominal CA diverge entre EngineeringResult e espelho de emissão.",
         )
 
     # 11. Equipamentos (modelos)
@@ -235,7 +246,7 @@ def run_dossier_crosscheck(
     inv_eng = str(getattr(eng.equipment, "inverter_model", "") or "")
     inv_art = str(art_ov.get("inverter_model", getattr(art_draft.quantification, "inverter_model", "")) or "")
     if inv_eng and inv_art and _norm(inv_eng) != _norm(inv_art):
-        add_div("equipment_models", "EngineeringResult", inv_eng, "ART/TRT", inv_art, "Modelo de inversor diverge entre EngineeringResult e ART/TRT.")
+        add_div("equipment_models", "EngineeringResult", inv_eng, "Espelho para emissão", inv_art, "Modelo de inversor diverge entre EngineeringResult e espelho de emissão.")
 
     # 12. Strings
     checked.append("strings")
@@ -248,7 +259,7 @@ def run_dossier_crosscheck(
     checked.append("art_rt")
     rt_name = str(getattr(art_draft.responsible, "engineer_name", "") or "").strip()
     if "engineer_name" in art_ov and _norm(art_ov["engineer_name"]) != _norm(rt_name):
-        add_div("art_rt", "Perfil Técnico", rt_name, "ART/TRT", art_ov["engineer_name"], "Responsável técnico diverge entre perfil e ART/TRT.")
+        add_div("art_rt", "Perfil Técnico", rt_name, "Espelho para emissão", art_ov["engineer_name"], "Responsável técnico diverge entre perfil e espelho de emissão.")
 
     # 14. Coordenadas (Canônico vs MD-SOLAR / ART)
     checked.append("coordinates")
@@ -282,9 +293,9 @@ def run_dossier_crosscheck(
                 "contract_value_brl",
                 "Proposta Comercial",
                 f"{float(prop_val):.2f}",
-                "ART/TRT",
+                "Espelho para emissão",
                 f"{float(art_val):.2f}",
-                "Valor contratual diverge entre proposta comercial e ART/TRT.",
+                "Valor contratual diverge entre proposta comercial e espelho de emissão.",
             )
     elif art_val is None and prop_val is None:
         eng_val = getattr(eng.commercial, "contract_value_brl", None)
@@ -294,9 +305,9 @@ def run_dossier_crosscheck(
                 "contract_value_brl",
                 "EngineeringResult/Proposta",
                 f"{float(eng_val):.2f}",
-                "ART/TRT",
+                "Espelho para emissão",
                 f"{float(art_c):.2f}",
-                "Valor contratual diverge entre EngineeringResult e ART/TRT.",
+                "Valor contratual diverge entre EngineeringResult e espelho de emissão.",
             )
 
     sheet = (xlsm_cells or {}).get(6, {})

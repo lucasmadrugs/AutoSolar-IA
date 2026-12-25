@@ -79,7 +79,7 @@ export default function CadastroIntegradorPage() {
               Cadastro de Integradora
             </h1>
             <CardDescription>
-              Crie a conta da sua empresa para dimensionar sistemas, gerar propostas, ART, unifilar .DXF e dossiês de homologação.
+              Crie a conta da sua empresa para dimensionar sistemas, conferir a ART/TRT emitida no conselho e gerar propostas, unifilares .DXF e dossiês de homologação.
             </CardDescription>
           </CardHeader>
           <CardContent className="relative z-10">

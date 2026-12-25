@@ -638,7 +638,7 @@ def get_project_homologation_manifest(
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     dossier = evaluate_homologation_dossier(db, project, profile)
     eng = compute_engineering_result(project, db=db)
-    art_draft = build_art_draft(project, profile)
+    art_draft = build_art_draft(project, profile, eng=eng)
     proposal = build_commercial_proposal_analysis(project)
     crosscheck = run_dossier_crosscheck(project, dossier, eng, art_draft, proposal)
     return build_dossier_manifest(
@@ -769,7 +769,9 @@ def download_homologation_unified_pdf(
             )
     try:
         with metered_operation(db, ctx, "pdf"):
-            pdf_bytes, pdf_name = generate_unified_dossier_pdf(db, project, profile, config_override=payload)
+            pdf_bytes, pdf_name = generate_unified_dossier_pdf(
+                db, project, profile, config_override=payload, export_mode=export_mode
+            )
     except HTTPException:
         raise
     except Exception as exc:
