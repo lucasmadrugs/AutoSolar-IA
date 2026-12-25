@@ -1,9 +1,9 @@
 {
-  "art_pdf_semantic": {
+  "mirror_semantic": {
     "has_client_name": true,
     "has_inverter_model": true,
     "has_utility": true,
-    "pages": 2
+    "attachment": "ausente"
   },
   "coordinates_status": {
     "confirmed": true,
@@ -132,7 +132,7 @@
     "utility_company": "Energisa Sul-Sudeste"
   },
   "manifest_semantic": {
-    "checked_fields_count": 11,
+    "checked_fields_count": 10,
     "crosscheck_passed": true,
     "engineering_rules_version": "eng-bt-v1.1",
     "manifest_version": "dossier_manifest_v1",

@@ -386,14 +386,12 @@ def simulate(db, project, config, *, legacy=False):
 
 
 def apply_configuration(db, project, config):
-    from app.services.art_service import refresh_art_defaults
 
     s = simulate(db, project, config)
     bom = s["bom"]
     errors = [a["message"] for a in bom["alerts"] if a["level"] == "error"]
     if errors:
         raise HTTPException(422, " ".join(errors))
-    refresh_art_defaults(project)
     for key in (
         "module_power_wp",
         "average_consumption_kwh",
@@ -437,6 +435,7 @@ def apply_configuration(db, project, config):
         project.proposal_config or {},
         base_cost_brl=prices["cost"] or None,
         final_price_brl=prices["final"] or None,
+        price_entered=False,
         margin_percent=bom["values"]["margin"],
         simultaneity_pct=bom["values"]["simultaneity"],
         system_losses_pct=100 - bom["values"]["pr"],

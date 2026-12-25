@@ -326,7 +326,7 @@ def get_manifest():
                 "2. DUB / Diagrama Elétrico somente em cor preta",
                 "3. ART/TRT assinada + Certificados INMETRO + Procuração (quando terceiro)",
             ],
-            nomes_esperados=["Conferencia_Cemig_ND530.pdf", "04_ART_Assinada.pdf"],
+            nomes_esperados=["Conferencia_Cemig_ND530.pdf", "04_ART_TRT_Emitida.pdf"],
             passos_externos_integrador=[
                 "Elaborar o DUB em cor preta conforme ND-5.30 Anexo 1 e Manual APR Web p. 24.",
                 "Conferir erro máximo de 100 m nas coordenadas UTM (Cartilha RT Item 3 p. 3).",

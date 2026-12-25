@@ -4,7 +4,6 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.api.v1.profile import _is_profile_complete
 from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.concessionarias import (
@@ -38,7 +37,19 @@ def _evaluate_auto_check(
     """
     from app.services.location import confirmed
     src = req.auto_check_source
-    if src in ("coords_ready", "art_profile_ready", "memorial_power_ok", "uc_and_form_ready") and (src != "uc_and_form_ready" or hom_cfg.get("uc_number")):
+    if src == "art_profile_ready":
+        from app.services.art_service import build_art_draft
+        from app.services.engineering_engine import compute_engineering_result
+        from sqlalchemy.orm import object_session
+
+        review = build_art_draft(
+            project, profile, eng=compute_engineering_result(project, db=object_session(project)), check_file=True
+        ).review
+        ready = review["state"] == "conferido"
+        return ready, "ok" if ready else "pending", review["message"]
+    if src in ("coords_ready", "memorial_power_ok", "uc_and_form_ready") and (
+        src != "uc_and_form_ready" or hom_cfg.get("uc_number")
+    ):
         point = confirmed(project)
         if not point:
             return False, "pending", "Confirme a localização em Cliente e UC."
@@ -67,12 +78,6 @@ def _evaluate_auto_check(
         if power_within_limit:
             return True, "ok", f"Memorial validado ({project.inverter_power_kw:.1f} kW dentro do padrão de entrada)."
         return False, "warning", "Atenção: potência do inversor excede o disjuntor de entrada — verificar aumento de carga."
-
-    if src == "art_profile_ready":
-        if _is_profile_complete(profile):
-            reg = profile.registration_number if profile else ""
-            return True, "ok", f"Perfil Técnico completo ({reg}) · Espelho ART/TRT pronto para emitir."
-        return False, "pending", "Complete CREA/CFT, RNP e assinatura no Meu Perfil Técnico."
 
     if src == "inmetro_docs_linked":
         if has_module_doc and has_inverter_doc:
@@ -156,7 +161,7 @@ def build_project_delivery_checklist(
             has_module_doc=module_ready,
             has_inverter_doc=inverter_ready,
         )
-        manual_checked = req.code in manual_checked_set and req.auto_check_source != "coords_ready"
+        manual_checked = req.code in manual_checked_set and req.auto_check_source not in ("coords_ready","art_profile_ready")
         # Itens manuais (ex: protocolo) só concluem com marcação manual; itens automáticos concluem via auto-check ou confirmação manual
         completed = manual_checked if req.auto_check_source == "manual_only" else (is_auto_ok or manual_checked)
         items.append(
@@ -169,7 +174,7 @@ def build_project_delivery_checklist(
                 description=req.description,
                 action_tab=req.action_tab,
                 auto_check_source=req.auto_check_source,
-                is_auto_verified=is_auto_ok,
+                is_auto_verified=is_auto_ok and req.code != "art_trt",
                 auto_status=auto_status,
                 auto_detail=auto_detail,
                 manual_checked=manual_checked,

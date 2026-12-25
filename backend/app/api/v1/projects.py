@@ -107,13 +107,24 @@ def _serialize_project(project: Project) -> ProjectResponse:
         estimated_monthly_generation_kwh=project.estimated_monthly_generation_kwh,
         estimated_monthly_savings_brl=project.estimated_monthly_savings_brl,
         project_price_brl=project_price_brl(project),
-        project_price_is_estimate=bool((project.sizing_details or {}).get("bom", {}).get("totals", {}).get("unpriced")) or not (project.proposal_config or {}).get("final_price_brl"),
+        project_price_is_estimate=bool(
+            (project.sizing_details or {}).get("bom", {}).get("totals", {}).get("unpriced")
+        )
+        or not (project.proposal_config or {}).get("final_price_brl"),
         estimated_annual_savings_brl=project.estimated_annual_savings_brl,
         sizing_details=project.sizing_details,
         proposal_config=project.proposal_config or {},
-        art_config=project.art_config or {},
+        art_config={
+            k: v
+            for k, v in (project.art_config or {}).items()
+            if k in ("protocol_number", "latitude", "longitude")
+        },
         location=read_site(project),
-        homologation_config={k:v for k,v in (project.homologation_config or {}).items() if k not in (KEY, irradiation.KEY)},
+        homologation_config={
+            k: v
+            for k, v in (project.homologation_config or {}).items()
+            if k not in (KEY, irradiation.KEY, "guided_flow")
+        },
         notes=project.notes,
         attachments=[ProjectAttachmentResponse.model_validate(a) for a in project.attachments],
         created_at=project.created_at,
@@ -805,7 +816,7 @@ def delete_project(
             delete_private_file(str(hom_cfg[photo_field]))
     gf = hom_cfg.get("guided_flow")
     if isinstance(gf, dict) and isinstance(gf.get("uploads"), dict):
-        for item in gf["uploads"].values():
+        for item in [*gf["uploads"].values(), *gf.get("art_history", [])]:
             if isinstance(item, dict):
                 ref = item.get("storage_key") or item.get("file_url")
                 if ref:

@@ -11,7 +11,7 @@ from weasyprint import HTML
 GENERIC = "MODELO GENÉRICO · substituir pelo formulário oficial antes do protocolo"
 SHEET = "02_Memorial_Generico.xlsx"
 COMPENSATION = "08_Anexo_III_Compensacao_Generico.pdf"
-ART = "04_Espelho_ART_TRT.pdf"
+ART = "04_ART_TRT_Emitida.pdf"
 
 
 def banner(dossier, name):

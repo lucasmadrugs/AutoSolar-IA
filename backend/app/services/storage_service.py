@@ -49,7 +49,7 @@ ALLOWED_EXTENSIONS_BY_CATEGORY: dict[str, set[str]] = {
     "equipment_datasheet": {".pdf"},
     "equipment_inmetro": {".pdf"},
     "procuracao_assinada": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
-    "art_assinada": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
+    "art_assinada": {".pdf"},
     "identificacao_titular": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
     "vista_frontal_padrao": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
     "planta_situacao": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
@@ -631,6 +631,11 @@ async def save_uploaded_file(
             exc.detail=f"{code}: {reason}"
         raise
 
+    art_fields = None
+    if category == "art_assinada":
+        from app.services.art_evidence import inspect_pdf
+        art_fields = await inspect_pdf(raw_bytes, integrador_id)
+
     has_transparency: bool | None = None
     warning: str | None = None
 
@@ -690,6 +695,7 @@ async def save_uploaded_file(
         "storage_provider": provider,
         "storage_key": storage_key,
         "file_url": asset_preview_url,
+        "art_fields": art_fields,
         "has_transparency": has_transparency,
         "warning": warning,
         "raw_bytes": raw_bytes,

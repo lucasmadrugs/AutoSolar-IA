@@ -21,7 +21,6 @@ EXPECTED_ZIP_FILES = {
     "02_Memorial_Descritivo_Tecnico.pdf",
     "03_Diagrama_Unifilar.dxf",
     "03_Diagrama_Unifilar.pdf",
-    "04_ART_Assinada.pdf",
     "05_Datasheets_e_Inmetro.pdf",
     "06_Procuracao_Cliente.pdf",
     "07_Placa_Advertencia_Padrao.pdf",
@@ -171,7 +170,7 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
             assert hom["has_blocking_errors"] is False
             assert hom["linked_module_doc"] is not None
             assert hom["linked_inverter_doc"] is not None
-            assert len(hom["package_files"]) == 8
+            assert len(hom["package_files"]) == 7
 
             # 5. Testa Checklist Anti-Reprovação: Disjuntor 20A (P_disp = 4,4 kW < 5,0 kW) + Rateio != 100%
             bad_preview = client.post(
@@ -281,7 +280,7 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
                 dxf_doc = ezdxf.read(io.StringIO(dxf_text))
                 assert len(list(dxf_doc.modelspace())) > 20
 
-                # Conta páginas reais dos 7 PDFs dentro do ZIP
+                # Conta páginas reais dos PDFs dentro do ZIP
                 zip_pdf_pages = 0
                 for fname in sorted(EXPECTED_ZIP_FILES):
                     if fname.endswith(".pdf"):
@@ -294,7 +293,7 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
             assert unified_res.status_code == 200
             assert unified_res.headers["content-type"] == "application/pdf"
             unified_reader = PdfReader(io.BytesIO(unified_res.content))
-            # Capa/Índice (1 pág) + soma exata de todas as páginas dos 7 PDFs
+            # Capa/Índice (1 pág) + soma exata de todas as páginas dos PDFs
             assert len(unified_reader.pages) == 1 + zip_pdf_pages
             cover_text = unified_reader.pages[0].extract_text() or ""
             assert "DOSSIÊ CONSOLIDADO VIA AUTOSOLAR IA" in cover_text.upper()
@@ -385,7 +384,9 @@ def test_unified_dossier_with_nullable_client_document_and_minimal_profile(tmp_p
             assert unified_res.status_code == 200, unified_res.text
             assert unified_res.content.startswith(b"%PDF-")
             reader = PdfReader(io.BytesIO(unified_res.content))
-            assert len(reader.pages) >= 12
+            assert len(reader.pages) >= 10  # sem as duas páginas do espelho antigo
+            assert reader.metadata["/ArtEstado"] == "ausente"
+            assert reader.metadata["/ArtSHA256"] == ""
     finally:
         app.dependency_overrides.clear()
         settings.private_storage_dir = original_private_dir

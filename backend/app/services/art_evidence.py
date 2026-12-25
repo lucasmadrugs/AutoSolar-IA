@@ -1,0 +1,286 @@
+"""Evidência privada do conselho. O texto auxilia a revisão humana, sem consulta externa."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import re
+import time
+import unicodedata
+from decimal import Decimal
+
+from fastapi import HTTPException
+from pypdf import PdfReader
+
+from app.core.resource_guards import guarded_operation
+from app.services.concessionarias_rules import get_concessionaria_rule
+from app.services.invoice_pipeline import layout, supervised
+from app.services.storage_service import read_private_file_bytes
+
+KIND = "art_assinada"
+LABELS = {
+    "document_type": "Documento",
+    "protocol_number": "Número",
+    "validation_code": "Código de validação",
+    "client_name": "Contratante",
+    "client_document": "CPF/CNPJ",
+    "uc_number": "UC",
+    "installation_address": "Endereço da obra",
+    "city": "Cidade",
+    "engineer_name": "Responsável técnico",
+    "registration_number": "Registro",
+    "system_power_kwp": "Gerador (kWp)",
+    "inverter_power_kw": "Inversor (kW)",
+    "module_model": "Modelo do módulo",
+    "module_count": "Módulos",
+    "inverter_model": "Modelo do inversor",
+    "inverter_quantity": "Inversores",
+}
+ALIASES = {
+    "protocol_number": r"(?:numero|n[º°o.]*) (?:da |do )?(?:art|trt)|art|trt",
+    "validation_code": r"(?:codigo|chave) de (?:validacao|autenticidade)",
+    "client_name": r"(?:nome do )?(?:titular|contratante|proprietario)",
+    "client_document": r"(?:cpf|cnpj|cpf/cnpj)(?: do contratante)?",
+    "uc_number": r"uc|unidade consumidora",
+    "installation_address": r"endereco (?:da |de )?(?:obra|instalacao|servico)|local da obra",
+    "city": r"(?:cidade|municipio)(?: da obra)?",
+    "engineer_name": r"(?:nome do )?(?:responsavel tecnico|rt|profissional)",
+    "registration_number": r"registro(?: profissional| crea| cft| crt)?|crea|crt|cft",
+    "system_power_kwp": r"potencia (?:instalada|do gerador|cc)(?: \(kwp\))?",
+    "inverter_power_kw": r"potencia (?:do inversor|ca)(?: \(kw\))?",
+    "module_model": r"modelo (?:do modulo|dos modulos)|modulo",
+    "module_count": r"(?:quantidade|numero) de modulos",
+    "inverter_model": r"modelo (?:do inversor|dos inversores)|inversor",
+    "inverter_quantity": r"(?:quantidade|numero) de inversores",
+}
+
+
+def fold(value):
+    text = unicodedata.normalize("NFKD", str(value).lower())
+    return " ".join("".join(c for c in text if not unicodedata.combining(c)).split())
+
+
+def normalized(key, value):
+    text = fold(value)
+    if key in ("system_power_kwp", "inverter_power_kw"):
+        unit = "kwp" if key == "system_power_kwp" else "kw"
+        match = re.fullmatch(r"(\d+(?:[.,]\d+)?)\s*(?:" + unit + r")?", text)
+        if not match:
+            return None
+        return Decimal(match[1].replace(",", "."))
+    if key in ("client_document", "uc_number", "registration_number"):
+        if "*" in text or not re.search(r"\d", text):
+            return None
+        if key == "registration_number":
+            text = re.sub(r"^(crea|cft|crt)[ /-]*", "", text)
+        return re.sub(r"[^a-z0-9]", "", text)
+    if key in ("installation_address", "client_name"):
+        return " ".join(re.findall(r"[a-z0-9]+", text))
+    return text
+
+
+def parse_fields(text):
+    plain = fold(text)
+    if re.search(r"espelho|rascunho|nao e (?:uma )?(?:art|trt)|autosolar ia|dados para emissao", plain):
+        raise HTTPException(422, "Anexe o documento emitido no conselho, sem rascunhos ou espelhos.")
+    types = set(re.findall(r"\b(art|trt)\b", plain))
+    if "anotacao de responsabilidade tecnica" in plain:
+        types.add("art")
+    if "termo de responsabilidade tecnica" in plain:
+        types.add("trt")
+    if text.strip() and (
+        len(types) != 1 or not re.search(r"\b(crea|cft|crt)\b|responsabilidade tecnica", plain)
+    ):
+        raise HTTPException(
+            422, "O PDF não foi reconhecido como ART ou TRT. Confira o arquivo emitido no conselho."
+        )
+    result = {"document_type": [next(iter(types)).upper()]} if types else {}
+    for line in text.splitlines():
+        label, sep, value = line.partition(":")
+        if not sep or not value.strip():
+            continue
+        for key, pattern in ALIASES.items():
+            if re.fullmatch(pattern, fold(label)):
+                values = result.setdefault(key, [])
+                candidate = value.strip()[:300]
+                if candidate not in values and len(values) < 2:
+                    values.append(candidate)
+                break
+    return result
+
+
+async def inspect_pdf(raw, tenant):
+    """PDF já passou pelo filtro passivo. Somente a camada textual no leitor isolado."""
+    deadline = time.monotonic() + 10
+    pages = []
+    with guarded_operation("invoice_native", tenant=tenant, timeout=0):
+        for index in range(15):
+            response = await supervised(raw, "native", index, deadline)
+            if response.get("error"):
+                raise HTTPException(
+                    422, "Não foi possível abrir o PDF. Confira se está legível e tem até 15 páginas."
+                )
+            pages.append(layout(response["boxes"])[:30000])
+            if index + 1 >= response["count"]:
+                break
+    text = "\n".join(pages)
+    if not text.strip():
+        reader = PdfReader(io.BytesIO(raw))
+        if not any(len(page.images) for page in reader.pages):
+            raise HTTPException(422, "PDF vazio. Anexe a ART/TRT emitida.")
+    return parse_fields(text)
+
+
+def attachment(project):
+    gf = (getattr(project, "homologation_config", None) or {}).get("guided_flow") or {}
+    return (gf.get("uploads") or {}).get(KIND) or {}
+
+
+def verified_bytes(project):
+    meta = attachment(project)
+    key = meta.get("storage_key", "")
+    prefix = f"tenants/{project.integrador_id}/projetos/{project.id}/{KIND}/"
+    if not meta.get("sha256") or not re.fullmatch(re.escape(prefix) + r"[a-f0-9]{32}\.pdf", key):
+        return None
+    try:
+        raw = read_private_file_bytes(key)
+    except (HTTPException, OSError, ValueError):
+        return None
+    if raw and hashlib.sha256(raw).hexdigest() == meta["sha256"]:
+        return raw
+    return None
+
+
+def project_fingerprint(draft, eng):
+    values = [
+        draft.client_site.model_dump(),
+        draft.responsible.model_dump(),
+        draft.quantification.model_dump(),
+        draft.document_type,
+        eng.input_fingerprint,
+    ]
+    return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
+
+
+def display(key, value):
+    text = str(value or "")
+    if key == "client_document" and text:
+        return "***" + text[-2:]
+    if key == "validation_code" and text:
+        return "••••"
+    return text
+
+
+def review_attachment(project, draft, eng, *, check_file):
+    meta = attachment(project)
+    rule = get_concessionaria_rule(project.utility_company, preserve_legacy_key=False)
+    required = any(
+        r.code == "art_trt" and r.requirement_level == "obrigatorio" for r in rule.delivery_requirements
+    )
+    fp = project_fingerprint(draft, eng)
+    current = {
+        **draft.client_site.model_dump(),
+        **draft.responsible.model_dump(),
+        **draft.quantification.model_dump(),
+        "document_type": draft.document_type,
+        "protocol_number": draft.protocol_number,
+        "validation_code": draft.validation_code,
+    }
+    fields = meta.get("fields") or {}
+    rows = []
+    for key, label in LABELS.items():
+        values = fields.get(key, [])
+        expected = current.get(key)
+        state = "nao_verificado"
+        if values and expected:
+            left = normalized(key, expected)
+            right = normalized(key, values[0])
+            if left and right:
+                state = "confere" if left == right and len(values) == 1 else "divergente"
+        rows.append(
+            dict(
+                key=key,
+                label=label,
+                state=state,
+                project=display(key, expected),
+                document=" / ".join(display(key, v) for v in values),
+            )
+        )
+    check = (project.art_config or {}).get("review") or {}
+    digest = meta.get("sha256")
+    missing = [
+        LABELS[k]
+        for k in (
+            "document_type",
+            "client_name",
+            "installation_address",
+            "engineer_name",
+            "registration_number",
+            "system_power_kwp",
+        )
+        if not current[k]
+    ]
+    if not meta:
+        state, message = (
+            "ausente",
+            "Anexe a ART/TRT emitida no conselho."
+            if required
+            else "Sem exigência de anexo no checklist atual.",
+        )
+    elif not digest or (check_file and verified_bytes(project) is None):
+        state, message = "indisponivel", "Arquivo antigo, ausente ou alterado. Anexe novamente o PDF emitido."
+    elif any(r["state"] == "divergente" for r in rows):
+        state, message = (
+            "divergente",
+            "Há divergência entre a ART/TRT e o projeto. Corrija a origem ou substitua o PDF.",
+        )
+    elif missing:
+        state, message = (
+            "manual",
+            "Complete os dados de origem do projeto. Faltam " + ", ".join(missing) + ".",
+        )
+    elif not (draft.protocol_number or draft.validation_code):
+        state, message = "manual", "ART/TRT anexada. Informe o número ou código e confira o PDF manualmente."
+    elif (
+        check.get("fingerprint") == fp
+        and check.get("sha256") == digest
+        and check.get("user_id")
+        and check_file
+    ):
+        state, message = (
+            "conferido",
+            "Conferência manual registrada. Autenticidade e assinatura não verificadas pelo AutoSolar.",
+        )
+    elif (check.get("fingerprint") or meta.get("fingerprint")) != fp:
+        state, message = "revisar", "O projeto mudou. Confira a ART/TRT novamente ou substitua o PDF."
+    else:
+        state, message = "manual", "ART/TRT anexada, conferência manual necessária."
+    return {
+        **{
+            k: meta.get(k)
+            for k in ("sha256", "original_filename", "uploaded_at", "uploaded_by", "file_size", "file_url")
+        },
+        "state": state,
+        "message": message,
+        "rows": rows,
+        "required": required,
+        "fingerprint": fp,
+        "blocked": state != "conferido" and (required or bool(meta)),
+        "can_confirm": bool(
+            check_file
+            and state in ("manual", "revisar")
+            and not missing
+            and (draft.protocol_number or draft.validation_code)
+        ),
+        "reviewed_at": check.get("at") if state == "conferido" else None,
+    }
+
+
+def public_summary(review):
+    summary = {
+        k: review.get(k)
+        for k in ("state", "message", "required", "blocked", "sha256", "file_size", "reviewed_at")
+    }
+    summary["fields"] = {row["key"]: row["state"] for row in review["rows"]}
+    return summary

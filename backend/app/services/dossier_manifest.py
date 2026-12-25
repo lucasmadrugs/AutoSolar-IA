@@ -26,6 +26,9 @@ def readiness_reasons(project, profile, dossier, eng, crosscheck, stale=None):
             current = compute_base_fingerprint(project, profile)
             stale = [key for key, value in generated.items() if value != current]
     reasons = [f"{f.code} · {f.title}" for f in (*eng.blockers, *eng.pronto_blockers)]
+    review = getattr(dossier, "art_review", None) or {}
+    if review.get("blocked", True):
+        reasons.append("ART/TRT · " + review.get("message", "Confira o documento emitido no conselho."))
     reasons.extend(getattr(dossier, "bloqueios_exportacao", []) or [])
     if not getattr(dossier, "apto_para_protocolo", False):
         reasons.append("DOSSIE_NAO_APTO · Dossiê pendente de conferência")
@@ -79,9 +82,20 @@ def build_dossier_manifest(
     ]
 
     reasons = readiness_reasons(project, profile, dossier, eng, crosscheck)
+    from app.services.utility_modules.documents import ART
+
+    review = dict(getattr(dossier, "art_review", {}) or {})
+    if files_bytes is not None:
+        original = files_bytes.get(ART)
+        if review.get("state") == "conferido" and (
+            not original or _sha256_bytes(original) != review.get("sha256")
+        ):
+            reasons.append("ART/TRT · PDF ausente ou alterado no pacote.")
+        review["included"] = bool(original)
     eq = eng.equipment
     return {
         "manifest_version": MANIFEST_VERSION,
+        "art_trt": review,
         "platform_version": settings.app_version,
         "engineering_schema_version": eng.schema_version,
         "engineering_rules_version": eng.rules_version,

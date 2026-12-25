@@ -28,7 +28,7 @@
 | Alternativa | Prós | Contras | Decisão |
 | --- | --- | --- | --- |
 | **A. Recalcular sob demanda em cada serviço compartilhando helpers** | Sem novo campo persistido | Permite divergência silenciosa quando um consumidor usa fallback ou parâmetro diferente | Descartada |
-| **B. Snapshot `EngineeringResult` versionado (`engineering_result_v1`) em `projects.engineering_result` com `input_fingerprint` SHA-256** | Sizing, homologação, memorial, `.xlsm`, CAD, ART e proposta consomem exatamente o mesmo resultado; mudança em entrada invalida o snapshot | Requer regeneração controlada quando entradas mudam | **ADOTADA** |
+| **B. Snapshot `EngineeringResult` versionado (`engineering_result_v1`) em `projects.engineering_result` com `input_fingerprint` SHA-256** | Sizing, homologação, memorial, `.xlsm`, CAD, espelho para emissão da ART/TRT e proposta consomem exatamente o mesmo resultado; mudança em entrada invalida o snapshot | Requer regeneração controlada quando entradas mudam | **ADOTADA** |
 
 ---
 
@@ -106,10 +106,10 @@ Módulos canônicos introduzidos:
 - `backend/app/services/invoice_parser.py` — extração determinística de UC (normalizada/validada por distribuidora), classe/subgrupo, tensão nominal, mês de referência, endereços estruturados, origem por mês do histórico e tipo de tarifa + OCR seguro para PDF escaneado.
 - `backend/app/services/invoice_merge.py` e `backend/app/api/v1/invoice_merge.py` — proveniência `provenance_v1`, proteção de campos confirmados, diff explícito, alerta de fatura divergente e criação de UC beneficiária a partir de fatura.
 - `backend/app/services/canonical_source.py` e `backend/app/schemas/canonical.py` — sincronização e propagação única de titular/UC/contatos/solicitante/modalidade/coordenada/aterramento com invalidação de documentos dependentes.
-- `backend/app/services/engineering_engine.py` e `backend/app/schemas/engineering.py` — snapshot versionado `EngineeringResult` (`eng-bt-v1.0`) com `frozen_inputs` e `input_fingerprint` SHA-256 consumido por sizing, homologação, CAD, ART, proposta e fluxo guiado.
+- `backend/app/services/engineering_engine.py` e `backend/app/schemas/engineering.py` — snapshot versionado `EngineeringResult` (`eng-bt-v1.0`) com `frozen_inputs` e `input_fingerprint` SHA-256 consumido por sizing, homologação, CAD, espelho para emissão da ART/TRT, proposta e fluxo guiado.
 - `backend/app/services/engineering_validations.py` — validações elétricas de fronteira (Vmp quente / janela MPPT, Imp/Isc por MPPT, fusível gPV, coordenação CC, DPS CC/CA, aterramento, curto-circuito/seletividade CA, desequilíbrio de fases e prova documental de equipamento). Detalhes em `docs/energisa/regras-eletricas-recorte.md`.
 - `backend/app/services/dossier_crosscheck.py` e `backend/app/services/dossier_manifest.py` — conferência cruzada automática entre documentos e geração do `00_Manifesto_Dossie.json` (hashes de templates, equipamentos, alertas, bloqueios e versão das regras) + `GET /api/v1/projects/{project_id}/homologation/manifest`.
-- `backend/tests/test_energisa_golden_matrix.py` e `backend/tests/golden/energisa/` — matriz de 12 golden files semânticos cobrindo limites exatos, XLSM/VBA intacto, Anexo III PDF, DXF (`audit_errors: 0`), ART PDF, manifesto e casos fora de escopo.
+- `backend/tests/test_energisa_golden_matrix.py` e `backend/tests/golden/energisa/` — matriz de 12 golden files semânticos cobrindo limites exatos, XLSM/VBA intacto, Anexo III PDF, DXF (`audit_errors: 0`), espelho para emissão, manifesto e casos fora de escopo.
 
 Regras para futuros agentes (não reabrir duplicação):
 1. **Nunca** recalcule elétrica, strings, cabos, quedas ou valor contratual fora de `engineering_engine.py` / `engineering_validations.py`.

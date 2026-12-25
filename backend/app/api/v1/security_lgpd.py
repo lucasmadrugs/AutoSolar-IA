@@ -295,7 +295,7 @@ def anonymize_cliente_lgpd(
             sizing["bom"]["values"]["latitude"] = None
             sizing["bom"]["config"].get("values", {}).pop("latitude", None)
             proj.sizing_details = sizing
-        proj.art_config = {k:v for k,v in (proj.art_config or {}).items() if k not in ("latitude", "longitude")}
+        proj.art_config = {}
         gf = hom_cfg.get("guided_flow")
         if isinstance(gf, dict):
             gf_copy = dict(gf)
@@ -307,6 +307,10 @@ def anonymize_cliente_lgpd(
                         if ref:
                             remove_file(str(ref))
                             deleted_files += 1
+            for prior in gf_copy.pop("art_history", []):
+                if prior.get("storage_key"):
+                    remove_file(prior["storage_key"])
+                    deleted_files += 1
             gf_copy["uploads"] = {}
             gf_copy["module_fields"] = {}
             gf_copy["archived_module_deltas"] = []

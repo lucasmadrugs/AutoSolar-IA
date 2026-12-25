@@ -25,7 +25,6 @@ from app.core.pdf_security import safe_weasyprint_url_fetcher
 from app.api.v1.profile import _is_profile_complete
 from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
-from app.schemas.art import ArtConfigInput
 from app.schemas.cad import UnifilarRequest
 from app.schemas.homologation import (
     ComplianceCheckItem,
@@ -36,7 +35,8 @@ from app.schemas.homologation import (
     HomologationDossierResponse,
 )
 from app.services.bom_documents import appendix, protection, zip_materials
-from app.services.art_service import build_art_draft, generate_art_mirror_pdf
+from app.services.art_service import build_art_draft
+from app.services.art_evidence import public_summary, verified_bytes
 from app.services.bt_entry import POLES, review_entry
 from app.services.normas_seed import utility_key_to_slug
 from engine.unifilar import EQUATORIAL_BT, select_layout
@@ -120,7 +120,6 @@ def evaluate_homologation_dossier(
     """Executa memória de cálculo completa, checklist anti-reprovação e montagem da estrutura do dossiê."""
     cfg = _merge_config(project, config_override)
     rule = get_concessionaria_rule(project.utility_company)
-    art_draft = build_art_draft(project, profile)
     proposal = build_commercial_proposal_analysis(project)
     strings = _compute_strings(project)
 
@@ -169,6 +168,8 @@ def evaluate_homologation_dossier(
         inv_doc=inv_doc,
     )
 
+    art_draft = build_art_draft(project, profile, eng=eng, check_file=True)
+    review = art_draft.review
     nominal_v = eng.ac_circuit.nominal_voltage_v
     voltage_label = "220V / 380V" if nominal_v >= 380 else "127V / 220V"
     entrance_voltage_v = eng.ac_circuit.entrance_voltage_v
@@ -310,33 +311,16 @@ def evaluate_homologation_dossier(
             )
         )
 
-    # 2. Consistência entre ART, Diagrama Unifilar e Memorial
-    art_matches = (
-        abs(art_draft.quantification.system_power_kwp - project.system_power_kwp) < 0.01
-        and abs(art_draft.quantification.inverter_power_kw - project.inverter_power_kw) < 0.01
+    # O PDF externo condiciona o protocolo. Uma pendência ainda admite estudo.
+    checklist.append(
+        ComplianceCheckItem(
+            code="CROSS_DOC_CONSISTENCY",
+            title="ART/TRT emitida no conselho",
+            status="warning" if review["blocked"] else "ok",
+            detail=review["message"],
+            recommendation="Confira a etapa RT e ART/TRT antes do protocolo.",
+        )
     )
-    if art_matches:
-        checklist.append(
-            ComplianceCheckItem(
-                code="CROSS_DOC_CONSISTENCY",
-                title="Consistência entre ART, Unifilar CAD e Memorial",
-                status="ok",
-                detail=(
-                    f"Potências idênticas nos 3 documentos: {_fmt_num(project.system_power_kwp, 2)} kWp (CC) / "
-                    f"{_fmt_num(project.inverter_power_kw, 2)} kW (CA) — {project.utility_company}."
-                ),
-            )
-        )
-    else:
-        checklist.append(
-            ComplianceCheckItem(
-                code="CROSS_DOC_CONSISTENCY",
-                title="Divergência de Potência entre ART e Memorial",
-                status="error",
-                detail="Os valores declarados na ART divergem do dimensionamento atual do projeto.",
-                recommendation="Atualize a aba ART/TRT para sincronizar a quantificação técnica.",
-            )
-        )
 
     # 3. Perfil Técnico Completo (CREA/CFT, RNP e Assinatura PNG)
     profile_ok = _is_profile_complete(profile)
@@ -586,6 +570,8 @@ def evaluate_homologation_dossier(
             if key in config_override.model_fields_set and requested and requested != getattr(cfg, key):
                 protocol["bloqueios_exportacao"].append(f"{key} diverge da fonte canônica. Revise e salve a alteração.")
                 protocol["apto_para_protocolo"] = False
+    if review["blocked"]:
+        protocol["apto_para_protocolo"]=False
     if protocol["bloqueios_exportacao"]:
         checklist.append(ComplianceCheckItem(code="PROTOCOL", title="Exportação bloqueada",
             status="error", detail=" ".join(protocol["bloqueios_exportacao"])))
@@ -601,7 +587,9 @@ def evaluate_homologation_dossier(
             title=f"Formulário de Solicitação de Acesso ({rule.utility_key} · REN 1.000/1.059)",
             file_type="PDF",
             status="ready",
-            note="Inclui Lista de Rateio de Créditos" if cfg.remote_self_consumption else "Modalidade Autoconsumo Local",
+            note="Inclui Lista de Rateio de Créditos"
+            if cfg.remote_self_consumption
+            else "Modalidade Autoconsumo Local",
         ),
         DossierPackageFileItem(
             filename="02_Memorial_Descritivo_Tecnico.pdf",
@@ -625,11 +613,11 @@ def evaluate_homologation_dossier(
             note="Renderização vetorial da prancha DXF completa",
         ),
         DossierPackageFileItem(
-            filename="04_ART_Assinada.pdf",
-            title=f"Espelho de {art_draft.document_type} ({art_draft.council_name})",
+            filename=documents.ART,
+            title="ART/TRT emitida no conselho",
             file_type="PDF",
-            status="ready",
-            note="Preenchida com CREA/CFT, RNP e bloco de assinatura",
+            status="warning" if review["blocked"] else "ready",
+            note=review["message"],
         ),
         DossierPackageFileItem(
             filename="05_Datasheets_e_Inmetro.pdf",
@@ -690,13 +678,10 @@ def evaluate_homologation_dossier(
         if getattr(module, "SHOW_STUDY_BANNER", False):
             for item in package_files:
                 key = item.filename[:2]
-                if key == "04" and getattr(module, "FORCES_ICP_ART", False):
-                    item.filename = documents.ART
                 notes = {
                     "01": "Anexo I · " + documents.GENERIC,
                     "02": "Anexo II · " + documents.GENERIC,
                     "03": protocol["status_desenho"] + " · " + getattr(module, "ICP", ""),
-                    "04": getattr(module, "ICP", ""),
                     "06": getattr(module, "PROXY", ""),
                     "07": getattr(module, "PLATE", "") + " " + getattr(module, "ALERTS", {}).get("placa", ""),
                 }
@@ -751,7 +736,11 @@ def evaluate_homologation_dossier(
         package_files.append(DossierPackageFileItem(filename="Localizacao_SIRGAS2000_Estudo.dxf",
             title="Croqui municipal em UTM", file_type="DXF", status="warning",
             note="Referência geográfica do ZIP. Planta detalhada pendente."))
+    if review["state"] in {"ausente", "indisponivel", "divergente"}:
+        package_files = [item for item in package_files if item.filename != documents.ART]
     return HomologationDossierResponse(
+        art_review=public_summary(review),
+        art_differences=[r["key"] for r in review["rows"] if r["state"] == "divergente"],
         **protocol,
         official_forms_draft=None if protocol.get("official_forms") else cfg.official_forms_draft,
         **cfg.model_dump(include=set(EntryData.model_fields)),
@@ -1402,8 +1391,11 @@ def generate_access_form_pdf(
                        "Substituir minutas e espelhos antes de protocolar.")
     else:
         inmetro = "X" if any(c.code == "INMETRO_DOCS" and c.status == "ok" for c in dossier.checklist) else " "
-        attachments = ("[ X ] Memorial Descritivo Técnico e de Cálculo &nbsp;&nbsp; [ X ] Diagrama Unifilar (CAD/PDF) &nbsp;&nbsp; [ X ] ART/TRT de Projeto e Execução<br/>"
-                       f"[ {inmetro} ] Certificados INMETRO (Portaria 140/2022) e Datasheets &nbsp;&nbsp; [ X ] Procuração do Titular &nbsp;&nbsp; [ {'X' if dossier.remote_self_consumption else ' '} ] Lista de Rateio de Créditos")
+        art_mark = " X " if dossier.art_review.get("state") == "conferido" else "   "
+        attachments = (
+            f"[ X ] Memorial Descritivo Técnico e de Cálculo &nbsp;&nbsp; [ X ] Diagrama Unifilar (CAD/PDF) &nbsp;&nbsp; [{art_mark}] ART/TRT emitida no conselho<br/>"
+            f"[ {inmetro} ] Certificados INMETRO (Portaria 140/2022) e Datasheets &nbsp;&nbsp; [ X ] Procuração do Titular &nbsp;&nbsp; [ {'X' if dossier.remote_self_consumption else ' '} ] Lista de Rateio de Créditos"
+        )
     html_doc = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"/>
 <title>Formulário de Solicitação de Acesso — {_esc(project.code)}</title>
@@ -1669,14 +1661,11 @@ def _build_all_dossier_artifacts(
         includes_comp = bool(mod and getattr(mod, "INCLUDES_SEPARATE_COMPENSATION_PDF", False))
 
         stage = "04 · ART / TRT"
-        art_draft = build_art_draft(
-            project,
-            profile,
-            ArtConfigInput(signature_mode="icp_brasil") if forces_icp else
-            (ArtConfigInput(signature_mode="digitalized") if not project.art_config else None),
-        )
-        art_pdf = generate_art_mirror_pdf(art_draft, profile, font_config=fc)
-
+        art_pdf = None
+        if any(item.filename == documents.ART for item in dossier.package_files):
+            art_pdf = verified_bytes(project)
+            if not art_pdf:
+                raise HTTPException(422, "O PDF da ART/TRT não está disponível. Refaça a conferência.")
         stage = "05 · Datasheets e INMETRO"
         datasheets_pdf = build_datasheets_and_inmetro_bundle_pdf(project, mod_doc, inv_doc)
 
@@ -1694,7 +1683,7 @@ def _build_all_dossier_artifacts(
     files = {
         **(official_files if dossier.official_forms else {"01_Formulario_Solicitacao_Acesso.pdf": form_pdf}),
         "03_Diagrama_Unifilar.pdf": unifilar_pdf,
-        documents.ART if forces_icp else "04_ART_Assinada.pdf": art_pdf,
+        **({documents.ART: art_pdf} if art_pdf else {}),
         "05_Datasheets_e_Inmetro.pdf": datasheets_pdf,
         "06_Procuracao_Cliente.pdf": procuracao_pdf,
         "07_Placa_Advertencia_Padrao.pdf": placa_pdf,
@@ -1753,7 +1742,7 @@ def generate_homologation_zip(
         files["Localizacao_SIRGAS2000_Estudo.dxf"] = drawing
 
     eng = compute_engineering_result(project, db=db, config_override=config_override.model_dump(exclude_unset=True) if config_override else None)
-    art_draft = build_art_draft(project, profile)
+    art_draft = build_art_draft(project, profile, eng=eng)
     proposal = build_commercial_proposal_analysis(project)
     crosscheck = run_dossier_crosscheck(
         project,
@@ -1826,14 +1815,13 @@ def generate_unified_dossier_pdf(
         ("01", "Formulário de Solicitação de Acesso (REN 1.000/1.059)", "01_Formulario_Solicitacao_Acesso.pdf"),
         ("02", "Memorial Descritivo Técnico e de Cálculo (NBR 16690 / NBR 5410)", "02_Memorial_Descritivo_Tecnico.pdf"),
         ("03", f"Diagrama Unifilar Completo — Prancha {rule.default_sheet} ({rule.norm_code})", "03_Diagrama_Unifilar.pdf"),
-        ("04", "Anotação de Responsabilidade Técnica (ART / TRT)", "04_ART_Assinada.pdf"),
+        ("04", "ART/TRT anexada · "+dossier.art_review["state"]+" · cópia para leitura", documents.ART),
         ("05", "Datasheets Técnicos e Certificados INMETRO (Portaria 140/2022)", "05_Datasheets_e_Inmetro.pdf"),
         ("06", "Procuração do Titular da Unidade Consumidora", "06_Procuracao_Cliente.pdf"),
         ("07", "Placa de advertência", "07_Placa_Advertencia_Padrao.pdf"),
     ]
 
     if forces_icp:
-        ordered_specs[3] = ("04", "Espelho ART / TRT · assinatura pendente", documents.ART)
         if dossier.official_forms:
             ordered_specs = module_for(project.utility_company).forms.ordered(ordered_specs, dossier)
         elif includes_comp:
@@ -1861,6 +1849,8 @@ def generate_unified_dossier_pdf(
     ordered_pdfs: list[bytes] = []
     cursor_page = 2  # Página 1 é a Capa + Índice do Dossiê
     for num, title, key in ordered_specs:
+        if key == documents.ART and key not in files:
+            continue
         pdf_bytes = files.pop(key)
         reader = PdfReader(io.BytesIO(pdf_bytes))
         pg_count = len(reader.pages)
@@ -1999,6 +1989,8 @@ def generate_unified_dossier_pdf(
     assert cover_pdf_bytes is not None
 
     writer = PdfWriter()
+    writer.add_metadata({"/ArtSHA256":dossier.art_review.get("sha256") or "",
+                         "/ArtEstado":dossier.art_review["state"]})
     for pg in PdfReader(io.BytesIO(cover_pdf_bytes)).pages:
         writer.add_page(pg)
     del cover_pdf_bytes

@@ -510,7 +510,7 @@ def build_generic_fallback_manifest(rule: Any) -> ManifestoModulo:
                 "01_Formulario_Solicitacao_Acesso.pdf",
                 "02_Memorial_Descritivo_Tecnico.pdf",
                 "03_Diagrama_Unifilar.pdf",
-                "04_Espelho_ART_TRT.pdf",
+                "04_ART_TRT_Emitida.pdf",
                 "05_Datasheets_e_Inmetro.pdf",
                 "06_Procuracao_Cliente.pdf",
                 "07_Placa_Advertencia_Padrao.pdf",

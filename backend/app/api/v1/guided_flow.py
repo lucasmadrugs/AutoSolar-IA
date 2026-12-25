@@ -134,7 +134,7 @@ async def upload_guided_flow_document(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> dict[str, str]:
     """Armazena no cofre privado (com isolamento multi-tenant e cobertura LGPD) anexos exigidos pelas etapas guiadas."""
-    project = get_owned_project_or_403(db, project_id, ctx)
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     saved = await save_uploaded_file(
         file,
         db=db,
@@ -148,6 +148,7 @@ async def upload_guided_flow_document(
     hom_cfg = dict(project.homologation_config or {})
     gf = dict(hom_cfg.get("guided_flow") or {})
     uploads = dict(gf.get("uploads") or {})
+    previous = uploads.get(doc_kind) or {}
     uploads[doc_kind] = {
         "doc_kind": doc_kind,
         "rotulo": UPLOAD_LABELS[doc_kind],
@@ -156,10 +157,31 @@ async def upload_guided_flow_document(
         "original_filename": str(saved["original_filename"]),
         "uploaded_at": now_iso,
     }
+    if doc_kind == "art_assinada":
+        import hashlib
+        from app.services.art_service import build_art_draft
+        from app.services.engineering_engine import compute_engineering_result
+
+        profile = _get_tenant_profile(project, db, ctx.integrador_id)
+        draft = build_art_draft(project, profile, eng=compute_engineering_result(project, db=db))
+        uploads[doc_kind].update(
+            sha256=hashlib.sha256(saved["raw_bytes"]).hexdigest(),
+            file_size=saved["file_size"],
+            uploaded_by=ctx.usuario_id,
+            fields=saved["art_fields"],
+            fingerprint=draft.review["fingerprint"],
+        )
+        if previous:
+            gf["art_history"] = [*gf.get("art_history", []), {k: v for k, v in previous.items() if k != "fields"}]
+        cfg = dict(project.art_config or {})
+        cfg.pop("review", None)
+        if previous:
+            cfg.pop("protocol_number", None)
+            cfg.pop("validation_code", None)
+        project.art_config = cfg
     gf["uploads"] = uploads
     hom_cfg["guided_flow"] = gf
     project.homologation_config = hom_cfg
-    db.commit()
 
     record_audit_log(
         db,
@@ -169,8 +191,14 @@ async def upload_guided_flow_document(
         entidade="projeto",
         entidade_id=project.id,
         ip=ctx.client_ip,
-        detalhes={"doc_kind": doc_kind, "storage_key": saved["storage_key"]},
+        detalhes={
+            "doc_kind": doc_kind,
+            "sha256": uploads[doc_kind].get("sha256"),
+            "previous_sha256": previous.get("sha256"),
+        },
+        commit=False,
     )
+    db.commit()
 
     return {
         "doc_kind": doc_kind,

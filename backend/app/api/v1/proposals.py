@@ -81,6 +81,7 @@ def save_project_proposal_config(
         "base_cost_brl": analysis.base_cost_brl,
         "margin_percent": analysis.margin_percent,
         "final_price_brl": analysis.final_price_brl,
+        "price_entered": bool(payload.final_price_brl and payload.final_price_brl == analysis.final_price_brl),
         "cash_discount_percent": analysis.cash_discount_percent,
         "validity_days": analysis.validity_days,
         "cip_monthly_brl": analysis.cip_monthly_brl,

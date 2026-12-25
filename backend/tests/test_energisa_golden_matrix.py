@@ -17,7 +17,7 @@ from pypdf import PdfReader
 
 from app.models.project import Project
 from app.schemas.homologation import HomologationConfigInput
-from app.services.art_service import build_art_draft, generate_art_mirror_pdf
+from app.services.art_service import build_art_draft
 from app.services.cad_service import generate_unifilar_bundle
 from app.services.dossier_crosscheck import run_dossier_crosscheck
 from app.services.dossier_manifest import build_dossier_manifest
@@ -411,7 +411,7 @@ def _snapshot_case(
     include_xlsm: bool = False,
     include_comp: bool = False,
     include_dxf: bool = False,
-    include_art_pdf: bool = False,
+    include_mirror: bool = False,
 ) -> dict:
     eng = compute_engineering_result(project, mod_doc=mod_doc, inv_doc=inv_doc)
     art = build_art_draft(project, _profile())
@@ -430,6 +430,8 @@ def _snapshot_case(
         calculations=SimpleNamespace(ac_breaker_rating_a=eng.ac_circuit.ac_breaker_rating_a),
     )
     crosscheck = run_dossier_crosscheck(project, dossier_stub, eng, art, proposal)
+    assert art.contract_value_brl is None
+    assert "contract_value_brl" in crosscheck.unverified_fields
     findings = energisa.evaluate_findings(project, "ESS", project.homologation_config, art.client_site, {}, None, [])
     manifest = build_dossier_manifest(project, _profile(), dossier_stub, eng, crosscheck)
     manifest["approval"]["generated_at_utc"] = "<MASKED>"
@@ -481,15 +483,12 @@ def _snapshot_case(
             }
     if include_dxf:
         snap["dxf_semantic"] = _dxf_semantic_summary(project)
-    if include_art_pdf:
-        art_pdf_bytes = generate_art_mirror_pdf(art, _profile())
-        art_reader = PdfReader(io.BytesIO(art_pdf_bytes))
-        art_text = " ".join((p.extract_text() or "") for p in art_reader.pages)
-        snap["art_pdf_semantic"] = {
-            "pages": len(art_reader.pages),
-            "has_client_name": project.client_name in art_text,
-            "has_inverter_model": project.inverter_model in art_text,
-            "has_utility": "Energisa" in art_text,
+    if include_mirror:
+        snap["mirror_semantic"] = {
+            "has_client_name": project.client_name == art.client_site.client_name,
+            "has_inverter_model": project.inverter_model == art.quantification.inverter_model,
+            "has_utility": "Energisa" in art.client_site.utility_company,
+            "attachment": art.review["state"],
         }
     return snap
 
@@ -559,7 +558,9 @@ def _build_scenarios() -> dict[str, dict]:
     }
 
     return {
-        "01_bi_ate_10kw_sem_beneficiarias": _snapshot_case(p1, c1, m1, i1, include_xlsm=True, include_dxf=True, include_art_pdf=True),
+        "01_bi_ate_10kw_sem_beneficiarias": _snapshot_case(
+            p1, c1, m1, i1, include_xlsm=True, include_dxf=True, include_mirror=True
+        ),
         "02_tri_ate_10kw_sem_beneficiarias": _snapshot_case(p2, c2, m2, i2, include_xlsm=True),
         "03_tri_acima_10kw_planta_vista_utm": _snapshot_case(p3, c3, m3, i3, include_xlsm=True),
         "04_tri_com_beneficiarias_e_residuo": _snapshot_case(p4, c4, m4, i4, include_xlsm=True, include_comp=True),
@@ -625,8 +626,8 @@ def _assert_invariants(scenario: str, actual: dict) -> None:
     if scenario == "01_bi_ate_10kw_sem_beneficiarias":
         assert "skipped_reason" not in actual["dxf_semantic"]
         assert actual["dxf_semantic"]["audit_errors"] == 0
-        assert actual["art_pdf_semantic"]["has_client_name"] is True
-        assert actual["art_pdf_semantic"]["has_inverter_model"] is True
+        assert actual["mirror_semantic"]["has_client_name"] is True
+        assert actual["mirror_semantic"]["has_inverter_model"] is True
     elif scenario == "03_tri_acima_10kw_planta_vista_utm":
         assert "ENERGISA_GT10_PRANCHAS" not in actual["finding_codes"]
     elif scenario == "04_tri_com_beneficiarias_e_residuo":

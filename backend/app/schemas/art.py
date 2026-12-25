@@ -1,66 +1,37 @@
-from __future__ import annotations
+"""Espelho de leitura e declaração de conferência do PDF externo."""
 
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-ArtDocumentType = Literal["ART", "TRT"]
-ArtServicePresetKey = Literal[
-    "projeto_execucao",
-    "somente_projeto",
-    "somente_execucao",
-    "projeto_execucao_laudo",
-]
-ArtVoltageOption = Literal["127V/220V", "220V/380V"]
-ArtSignatureMode = Literal["digitalized", "icp_brasil"]
-
 
 class ArtConfigInput(BaseModel):
-    """Parâmetros editáveis pelo responsável técnico para geração da ART/TRT."""
-
-    document_type: ArtDocumentType | None = None
-    council_name: str | None = Field(default=None, max_length=40)
     protocol_number: str = Field(default="", max_length=60)
-    service_preset: ArtServicePresetKey = "projeto_execucao"
-    voltage_level: ArtVoltageOption | None = None
-    contract_value_brl: float | None = Field(default=None, ge=0.0, le=50_000_000.0)
-    start_date: str | None = Field(default=None, max_length=20)
-    expected_end_date: str | None = Field(default=None, max_length=20)
+    validation_code: str = Field(default="", max_length=100)
+    confirm_review: bool = False
+    review_sha256: str = Field(default="", max_length=64)
+    review_fingerprint: str = Field(default="", max_length=64)
+    # Compatibilidade com a edição de coordenadas em projetos antigos.
     latitude: str | None = Field(default=None, max_length=32)
     longitude: str | None = Field(default=None, max_length=32)
-    signature_mode: ArtSignatureMode = "digitalized"
-    technical_observations: str | None = Field(default=None, max_length=3000)
-
-
-class ArtServicePresetInfo(BaseModel):
-    key: ArtServicePresetKey
-    short_label: str
-    full_title: str
-    activities: list[str]
-    tos_reference: str
 
 
 class ArtResponsibleParty(BaseModel):
     engineer_name: str
     professional_title: str
     registration_number: str
+    state: str
     rnp: str
-    company_name: str
-    company_cnpj: str
-    company_phone: str
-    company_address: str
-    has_logo: bool
-    has_signature: bool
-    signature_url: str | None
-    profile_complete: bool
 
 
 class ArtClientSite(BaseModel):
     client_name: str
     client_document: str
+    uc_number: str
     installation_address: str
-    detected_location: str
+    city: str
     detected_state: str
+    postal_code: str
     utility_company: str
     latitude: str
     longitude: str
@@ -68,42 +39,32 @@ class ArtClientSite(BaseModel):
 
 
 class ArtTechnicalQuantification(BaseModel):
-    service_preset: ArtServicePresetKey
-    service_title: str
-    activities: list[str]
-    tos_reference: str
     system_power_kwp: float
     inverter_power_kw: float
     module_count: int
     module_power_wp: int
     module_model: str
     inverter_model: str
-    voltage_level: ArtVoltageOption
+    inverter_quantity: int
+    voltage_level: str
     connection_type: str
-    breaker_specification: str
-    ac_cable_specification: str
-    dc_cable_specification: str
+    breaker_rating_a: float | None
+    strings: int
 
 
 class ArtDraftResponse(BaseModel):
-    status_assinatura: str | None = None
     project_id: str
-    project_code: str
-    document_type: ArtDocumentType
-    document_full_name: str
+    document_type: Literal["ART", "TRT", ""]
     council_name: str
     protocol_number: str
-    contract_value_brl: float
+    validation_code: str
+    contract_value_brl: float | None
+    scheduled_installation: str
     start_date: str
     expected_end_date: str
-    signature_mode: ArtSignatureMode
-    generated_at_br: str
-
     responsible: ArtResponsibleParty
     client_site: ArtClientSite
     quantification: ArtTechnicalQuantification
     technical_observations: str
-
-    available_presets: list[ArtServicePresetInfo]
-    structured_text: str
     structured_json: dict[str, Any]
+    review: dict[str, Any]
