@@ -169,7 +169,7 @@ async def upload_guided_flow_document(
             file_size=saved["file_size"],
             uploaded_by=ctx.usuario_id,
             fields=saved["art_fields"],
-            fingerprint=draft.review["fingerprint"],
+            fingerprint=draft.review["project_fingerprint"],
         )
         if previous:
             gf["art_history"] = [*gf.get("art_history", []), {k: v for k, v in previous.items() if k != "fields"}]

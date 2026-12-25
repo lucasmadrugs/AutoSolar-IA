@@ -75,6 +75,8 @@ def save_project_art_config(
         if key in payload.model_fields_set:
             value = (getattr(payload, key) or "").strip()
             if value != cfg.get(key, ""):
+                if payload.confirm_review:
+                    raise HTTPException(409, "A identificação mudou. Salve e confira os dados novamente.")
                 cfg.pop("review", None)
             cfg[key] = value
     project.art_config = cfg

@@ -77,7 +77,11 @@ def council_for(registration: str, title: str):
     match = re.search(r"\b(CREA|CFT|CRT)(?:[-/ ]+([A-Z]{2})\b)?", registration.upper())
     if match:
         council, state = match[1], match[2] or ""
-        return ("ART" if council == "CREA" else "TRT"), council + ("-" + state if state else ""), state
+        return (
+            ("ART" if council == "CREA" else "TRT"),
+            council + ("-" + state if state else ""),
+            state if state in STATE_COORDINATES else "",
+        )
     if re.search(r"\b(?:t[eé]cnic[oa]|eletrot[eé]cnic[oa])\b", title, re.I):
         return "TRT", "CFT / CRT", ""
     if re.search(r"\bengenheir[oa]\b", title, re.I):

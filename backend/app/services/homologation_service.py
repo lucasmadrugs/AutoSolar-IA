@@ -1787,6 +1787,8 @@ def generate_unified_dossier_pdf(
     project: Project,
     profile: TechnicalProfile | None,
     config_override: HomologationConfigInput | None = None,
+    *,
+    export_mode: str = "estudo",
 ) -> tuple[bytes, str]:
     """Mescla os PDFs do dossiê em um único PDF com capa institucional, declaração de escopo/modelos e índice paginado."""
     fc = FontConfiguration()
@@ -1798,6 +1800,10 @@ def generate_unified_dossier_pdf(
         include_dxf=False,
         font_config=fc,
     )
+    # O fluxo inicial avalia a versão salva. O ZIP também confere o manifesto,
+    # mas o PDF consolidado precisa verificar os dados efetivos antes da montagem.
+    if export_mode == "pronto" and dossier.art_review.get("blocked", True):
+        raise HTTPException(422, ["ART/TRT · " + dossier.art_review.get("message", "Revise o anexo.")])
     rule = get_concessionaria_rule(project.utility_company)
     mod = module_for(project.utility_company)
     forces_icp = bool(mod and getattr(mod, "FORCES_ICP_ART", False))
@@ -1989,8 +1995,10 @@ def generate_unified_dossier_pdf(
     assert cover_pdf_bytes is not None
 
     writer = PdfWriter()
-    writer.add_metadata({"/ArtSHA256":dossier.art_review.get("sha256") or "",
-                         "/ArtEstado":dossier.art_review["state"]})
+    writer.add_metadata({
+        "/ArtSHA256": dossier.art_review.get("sha256") or "",
+        "/ArtEstado": dossier.art_review["state"],
+    })
     for pg in PdfReader(io.BytesIO(cover_pdf_bytes)).pages:
         writer.add_page(pg)
     del cover_pdf_bytes

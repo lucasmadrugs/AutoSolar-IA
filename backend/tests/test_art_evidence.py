@@ -73,6 +73,7 @@ def test_real_attachment_manifest_and_integrity(project, caplog):
         c.put(url + "/art/config", json={"protocol_number": "OUTRO"}).json()["review"]["state"]
         == "divergente"
     )
+    review = c.put(url + "/art/config", json={"protocol_number": "TESTE"}).json()["review"]
     signed = {
         "protocol_number": "TESTE",
         "review_sha256": h,
@@ -207,3 +208,46 @@ def test_project_response_excludes_confidential_art_data(project):
     summary = c.get(url + "/homologation/manifest").json()["art_trt"]
     assert summary["fields"]["validation_code"] == "confere"
     assert "CONTROLETESTE" not in json.dumps(summary)
+
+
+def test_cft_registration_does_not_invent_a_brazilian_state():
+    from app.services.art_service import council_for
+
+    assert council_for("CFT-BR 000000", "") == ("TRT", "CFT-BR", "")
+    assert council_for("CRT-SP 000000", "") == ("TRT", "CRT-SP", "SP")
+    assert council_for("", "") == ("", "", "")
+
+
+def test_parallel_identification_change_rejects_old_confirmation(project):
+    c, _, url = project
+    assert upload(c, url, pdf("ART - CREA")).status_code == 200
+    review = c.put(url + "/art/config", json={"protocol_number": "TESTE"}).json()["review"]
+    accept = {
+        "protocol_number": "TESTE",
+        "confirm_review": True,
+        "review_sha256": review["sha256"],
+        "review_fingerprint": review["fingerprint"],
+    }
+    assert c.put(url + "/art/config", json={"protocol_number": "NOVO"}).status_code == 200
+    assert c.put(url + "/art/config", json=accept).status_code == 409
+    current = c.get(url + "/art").json()
+    assert current["protocol_number"] == "NOVO" and current["review"]["blocked"]
+
+
+def test_unified_pdf_checks_effective_project_after_saved_flow_review(project, monkeypatch):
+    from types import SimpleNamespace
+
+    c, _, url = project
+    assert upload(c, url, pdf("ART - CREA")).status_code == 200
+    r = c.put(url + "/art/config", json={"protocol_number": "TESTE"}).json()["review"]
+    accept = {"confirm_review": True, "review_sha256": r["sha256"], "review_fingerprint": r["fingerprint"]}
+    assert c.put(url + "/art/config", json=accept).json()["review"]["state"] == "conferido"
+    # Isola a segunda barreira. A revisão inicial avalia só a versão salva, antes do override.
+    saved = SimpleNamespace(revisao_final=SimpleNamespace(bloqueado_exportacao_pronto=False))
+    monkeypatch.setattr("app.services.guided_flow_service.build_guided_flow_response", lambda *_: saved)
+    result = c.post(
+        url + "/homologation/dossier/unified-pdf?export_mode=pronto",
+        headers=EXPORT_HEADERS,
+        json={"min_ambient_temp_c": -3.0},
+    )
+    assert result.status_code == 422 and "ART/TRT" in result.text

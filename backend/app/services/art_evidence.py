@@ -178,7 +178,12 @@ def review_attachment(project, draft, eng, *, check_file):
     required = any(
         r.code == "art_trt" and r.requirement_level == "obrigatorio" for r in rule.delivery_requirements
     )
-    fp = project_fingerprint(draft, eng)
+    project_fp = project_fingerprint(draft, eng)
+    # O aceite também identifica os metadados lidos pela aba. A chegada do PDF
+    # registra só a versão do projeto, pois a identificação pode vir depois.
+    fp = hashlib.sha256(
+        json.dumps([project_fp, draft.protocol_number, draft.validation_code]).encode()
+    ).hexdigest()
     current = {
         **draft.client_site.model_dump(),
         **draft.responsible.model_dump(),
@@ -209,6 +214,7 @@ def review_attachment(project, draft, eng, *, check_file):
         )
     check = (project.art_config or {}).get("review") or {}
     digest = meta.get("sha256")
+    changed = check.get("fingerprint") != fp if check else meta.get("fingerprint") != project_fp
     missing = [
         LABELS[k]
         for k in (
@@ -252,7 +258,7 @@ def review_attachment(project, draft, eng, *, check_file):
             "conferido",
             "Conferência manual registrada. Autenticidade e assinatura não verificadas pelo AutoSolar.",
         )
-    elif (check.get("fingerprint") or meta.get("fingerprint")) != fp:
+    elif changed:
         state, message = "revisar", "O projeto mudou. Confira a ART/TRT novamente ou substitua o PDF."
     else:
         state, message = "manual", "ART/TRT anexada, conferência manual necessária."
@@ -266,6 +272,7 @@ def review_attachment(project, draft, eng, *, check_file):
         "rows": rows,
         "required": required,
         "fingerprint": fp,
+        "project_fingerprint": project_fp,
         "blocked": state != "conferido" and (required or bool(meta)),
         "can_confirm": bool(
             check_file
