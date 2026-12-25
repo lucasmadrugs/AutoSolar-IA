@@ -40,6 +40,8 @@ def fixture(large=False, n=1):
     )
     cfg = HomologationConfigInput(
         uc_number="124539",
+        consumer_class="B1 — Residencial",
+        subgroup="B1",
         grid_voltage="127/220",
         entrance_breaker_a=63,
         entrance_environment="urbano_sem_pda",

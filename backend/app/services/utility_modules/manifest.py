@@ -345,6 +345,7 @@ def build_generic_fallback_manifest(rule: Any) -> ManifestoModulo:
             CampoManifesto(
                 id="uc_number",
                 canonico=True,
+                editavel=False,
                 rotulo="Número da Unidade Consumidora (UC)",
                 tipo="text",
                 origem="fatura",
@@ -355,6 +356,7 @@ def build_generic_fallback_manifest(rule: Any) -> ManifestoModulo:
             CampoManifesto(
                 id="consumer_class",
                 canonico=True,
+                editavel=False,
                 rotulo="Classe de consumo",
                 tipo="select",
                 origem="fatura",
@@ -365,6 +367,7 @@ def build_generic_fallback_manifest(rule: Any) -> ManifestoModulo:
             CampoManifesto(
                 id="subgroup",
                 canonico=True,
+                editavel=False,
                 rotulo="Subgrupo tarifário",
                 tipo="select",
                 origem="fatura",
@@ -375,6 +378,7 @@ def build_generic_fallback_manifest(rule: Any) -> ManifestoModulo:
             CampoManifesto(
                 id="remote_self_consumption",
                 canonico=True,
+                editavel=False,
                 rotulo="Modalidade com UCs beneficiárias / autoconsumo remoto",
                 tipo="boolean",
                 origem="manual",
@@ -384,6 +388,7 @@ def build_generic_fallback_manifest(rule: Any) -> ManifestoModulo:
             CampoManifesto(
                 id="credit_allocations",
                 canonico=True,
+                editavel=False,
                 rotulo="Rateio de créditos entre UCs beneficiárias",
                 tipo="credit_allocations",
                 origem="manual",
@@ -395,6 +400,7 @@ def build_generic_fallback_manifest(rule: Any) -> ManifestoModulo:
             CampoManifesto(
                 id="applicant_is_holder",
                 canonico=True,
+                editavel=False,
                 rotulo="O próprio titular assina e protocola a solicitação",
                 tipo="boolean",
                 origem="manual",

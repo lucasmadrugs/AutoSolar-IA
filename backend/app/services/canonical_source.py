@@ -59,20 +59,13 @@ def _norm_class_key(raw: str) -> str:
     return clean.translate(str.maketrans("áàâãäéèêëíìîïóòôõöúùûüç", "aaaaaeeeeiiiiooooouuuuc"))
 
 
-def _allows_legacy_class_normalization(prov_map: dict[str, Any], subgroup: str | None) -> bool:
-    """Impede inferir B1–B4 quando a classe veio de fatura sem subgrupo declarado."""
-    entry = prov_map.get("consumer_class")
-    origin = entry.origem if hasattr(entry, "origem") else (entry.get("origem") if isinstance(entry, dict) else None)
-    if origin == "fatura" and not str(subgroup or "").strip():
-        return False
-    return True
-
-
 def normalize_consumer_class(raw: str | None, *, allow_legacy: bool = True) -> str:
     """Normaliza rótulos com subgrupo explícito; rótulos legados sem subgrupo só com allow_legacy=True."""
     text = str(raw or "").strip()
     if not text:
         return ""
+    if re.fullmatch(r"B[1-4]", text, re.IGNORECASE):
+        return text
     if text in (
         "B1 — Residencial",
         "B2 — Rural",
@@ -121,6 +114,16 @@ def normalize_consumer_class(raw: str | None, *, allow_legacy: bool = True) -> s
     if "residencial" in key:
         return "B1 — Residencial"
     return text
+
+
+def _project_consumer_class(raw: str, subgroup: str, *, allow_legacy: bool = True) -> str:
+    # Só expande um rótulo antigo se o próprio subgrupo confirmar o código.
+    # "Grupo B" por si só não confirma B1, B2, B3 ou B4.
+    if allow_legacy and re.fullmatch(r"B[1-4]", subgroup, re.IGNORECASE):
+        expanded = normalize_consumer_class(raw)
+        if expanded.startswith(subgroup.upper() + " "):
+            return expanded
+    return normalize_consumer_class(raw, allow_legacy=False)
 
 
 def is_grupo_b_subgroup(subgroup: str | None) -> bool:
@@ -340,10 +343,7 @@ def read_canonical_source(project: Any) -> CanonicalSourceSnapshot:
     uc_number = "" if "uc_number" in cleared else str(getattr(project, "uc_number", None) or cfg.get("uc_number") or "").strip()
     raw_class = "" if "consumer_class" in cleared else str(getattr(project, "consumer_class", None) or cfg.get("consumer_class") or "").strip()
     subgroup = "" if "subgroup" in cleared else str(getattr(project, "subgroup", None) or cfg.get("subgroup") or "").strip()
-    consumer_class = normalize_consumer_class(
-        raw_class,
-        allow_legacy=_allows_legacy_class_normalization(prov_map, subgroup),
-    )
+    consumer_class = _project_consumer_class(raw_class, subgroup)
     grid_voltage = "" if "grid_voltage" in cleared else str(getattr(project, "grid_voltage", None) or cfg.get("grid_voltage") or "").strip()
     inst_addr = str(getattr(project, "installation_address", None) or "").strip()
     mailing_addr = str(canonical.get("mailing_address") or loc.get("mailing") or "").strip()
@@ -437,20 +437,14 @@ def apply_canonical_update(
         cleared.discard("subgroup") if sub else cleared.add("subgroup")
 
     if "consumer_class" in updates and updates["consumer_class"] is not None:
-        effective_prov: dict[str, Any] = dict(canonical.get("provenance_v1") or cfg.get("provenance_v1") or {})
-        if isinstance(updates.get("provenance_v1"), dict):
-            effective_prov.update(updates["provenance_v1"])
         eff_sub = (
             str(updates["subgroup"]).strip()
             if "subgroup" in updates and updates["subgroup"] is not None
             else str(getattr(project, "subgroup", None) or cfg.get("subgroup") or "").strip()
         )
-        allow_legacy = (
-            allow_legacy_class
-            if allow_legacy_class is not None
-            else _allows_legacy_class_normalization(effective_prov, eff_sub)
+        cls = _project_consumer_class(
+            str(updates["consumer_class"]), eff_sub, allow_legacy=allow_legacy_class is not False
         )
-        cls = normalize_consumer_class(str(updates["consumer_class"]), allow_legacy=allow_legacy)
         if hasattr(project, "consumer_class"):
             project.consumer_class = cls
         cfg["consumer_class"] = cls

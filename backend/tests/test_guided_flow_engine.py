@@ -312,3 +312,122 @@ def test_legacy_project_without_guided_flow_opens_in_equivalent_step(env):
     # Projeto legado com dados já preenchidos abre com etapas equivalentes desbloqueadas
     assert flow["maior_etapa_desbloqueada"] >= 4
     assert flow["coordenadas_sirgas"]["decimal"]["latitude"] == pytest.approx(-22.9056, abs=1e-4)
+
+
+@pytest.mark.parametrize("utility", ["Energisa Sul-Sudeste", "Copel-DIS"])
+def test_document_fields_follow_client_uc_and_final_review(env, utility):
+    client, _, _ = env
+    base = "/api/v1/projects/" + _create_project(client, utility)["id"]
+
+    def check(consumer_class, subgroup):
+        flow = client.get(base + "/guided-flow").json()
+        fields = {c["id"]: c for sub in flow["subetapas_avaliadas"] for c in sub["campos"]}
+        pending = flow["revisao_final"]["pendencias"]
+        dossier = client.get(base + "/homologation").json()
+        for key, value in (("consumer_class", consumer_class), ("subgroup", subgroup)):
+            field = fields[key]
+            assert field["valor"] == dossier[key] == value
+            assert field["canonico"] and not field["editavel"]
+            assert field["etapa_origem"] == "cliente_uc"
+            assert field["preenchido"] == bool(value)
+            assert any(
+                p["codigo"] == "CAMPO_" + key.upper()
+                and p["etapa_destino"] == "cliente_uc"
+                and p["campo_destino"] == key
+                for p in pending
+            ) == (not value)
+        assert any(p["codigo"] == "SUBGRUPO_NAO_CONFIRMADO" for p in pending) == bool(
+            consumer_class and not subgroup
+        )
+        assert any(c["code"] == "SUBGROUP_CONFIRMATION" for c in dossier["checklist"]) == bool(
+            consumer_class and not subgroup
+        )
+
+    check("", "")
+    for cls, sub in [
+        ("Comercial", ""),
+        ("Comercial", "Grupo B — Baixa Tensão"),
+        ("B1", ""),
+        ("B1 — Residencial", "B1"),
+        ("B2 — Rural", "B2"),
+    ]:
+        saved = client.put(base + "/homologation/config", json={"consumer_class": cls, "subgroup": sub})
+        assert saved.status_code == 200, saved.text
+        check(cls, sub)
+    res = client.put(
+        base + "/guided-flow/state", json={"module_fields": {"consumer_class": "B1", "subgroup": "B1"}}
+    )
+    assert res.status_code == 200
+    assert not {"consumer_class", "subgroup"}.intersection(res.json()["module_fields"])
+    assert (
+        client.put(base + "/homologation/config", json={"remote_self_consumption": False}).status_code == 200
+    )
+    check("B2 — Rural", "B2")
+
+
+def test_editable_manifest_select_accepts_only_recognized_options(env):
+    client, _, _ = env
+    base = "/api/v1/projects/" + _create_project(client)["id"] + "/guided-flow"
+    field = "declaracao_gerador_existente"
+    for value, code in [("Não possui", 200), ("inexistente", 422)]:
+        assert client.put(base + "/state", json={"module_fields": {field: value}}).status_code == code
+    assert client.get(base).json()["module_fields"][field] == "Não possui"
+
+
+def test_legacy_module_values_cannot_mask_canonical_data_or_become_valid_choices(env):
+    client, _, engine = env
+    pid = _create_project(client)["id"]
+    base = f"/api/v1/projects/{pid}"
+    select_id = "declaracao_gerador_existente"
+    with Session(engine) as db:
+        project = db.get(Project, pid)
+        project.consumer_class = "B1"
+        project.subgroup = "B1"
+        project.homologation_config = {
+            **(project.homologation_config or {}),
+            "consumer_class": "Rural",
+            "subgroup": "B2",
+            "guided_flow": {"module_fields": {select_id: "opção removida", "subgroup": "B4"}},
+        }
+        db.commit()
+    flow = client.get(base + "/guided-flow").json()
+    fields = {c["id"]: c for sub in flow["subetapas_avaliadas"] for c in sub["campos"]}
+    dossier = client.get(base + "/homologation").json()
+    for key in ("consumer_class", "subgroup"):
+        assert fields[key]["valor"] == dossier[key] == "B1"
+    assert not fields[select_id]["preenchido"] and fields[select_id]["valor"] is None
+    assert not flow["module_fields"]
+
+
+def test_documents_origin_controls_supply_the_only_values_for_summary(env):
+    client, _, _ = env
+    base = "/api/v1/projects/" + _create_project(client)["id"]
+    allocation = {"uc_number": "1234", "holder_name": "Teste", "percentage": 100}
+    config = {
+        "uc_number": "98765",
+        "entrance_environment": "rural",
+        "generation_installed": False,
+        "remote_self_consumption": True,
+        "credit_allocations": [allocation],
+    }
+    assert client.put(base + "/homologation/config", json=config).status_code == 200
+    expected = {**config, "applicant_is_holder": False}
+    saved = client.put(
+        base + "/guided-flow/state",
+        json={"applicant_is_holder": False, "module_fields": dict.fromkeys(expected, "ignorar")},
+    )
+    assert saved.status_code == 200
+    flow = client.get(base + "/guided-flow").json()
+    fields = {c["id"]: c for sub in flow["subetapas_avaliadas"] for c in sub["campos"]}
+    assert not flow["module_fields"]
+    for key, value in expected.items():
+        origin = (
+            "cliente_uc"
+            if key in {"uc_number", "entrance_environment", "generation_installed"}
+            else "documentos_concessionaria"
+        )
+        assert not fields[key]["editavel"] and fields[key]["etapa_origem"] == origin
+        if key == "credit_allocations":
+            assert fields[key]["valor"][0]["uc_number"] == allocation["uc_number"]
+        else:
+            assert fields[key]["valor"] == value
