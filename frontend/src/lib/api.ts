@@ -1284,9 +1284,11 @@ export async function uploadGuidedFlowDocument(
   projectId: string,
   docKind: GuidedUploadKind,
   file: File,
+  replaceSha256?: string | null,
 ): Promise<{ doc_kind: string; file_url: string; original_filename: string; uploaded_at: string }> {
   const form = new FormData();
   form.append("file", file);
+  if (replaceSha256) form.append("replace_sha256", replaceSha256);
   const res = await apiFetch(`/api/v1/projects/${projectId}/guided-flow/upload/${docKind}`, {
     method: "POST",
     body: form,

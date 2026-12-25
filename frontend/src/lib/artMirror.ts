@@ -1,4 +1,4 @@
-import type { ArtDraft } from "./types";
+import type { ArtDraft, ArtAttestation } from "./types";
 
 type Origin = "perfil" | "cliente_uc" | "equipamentos" | "proposta" | "conselho";
 type MirrorField = { key: string; label: string; value: string; origin: Origin };
@@ -67,7 +67,14 @@ export function mirrorGroups(draft: ArtDraft) {
           draft.contract_value_brl?.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }),
         ),
         ...(draft.scheduled_installation
-          ? [field("conselho", "scheduled_installation", "Instalação agendada no CRM", draft.scheduled_installation)]
+          ? [
+              field(
+                "conselho",
+                "scheduled_installation",
+                "Instalação agendada no CRM",
+                draft.scheduled_installation,
+              ),
+            ]
           : []),
         field("conselho", "start_date", "Início previsto", draft.start_date),
         field("conselho", "expected_end_date", "Término previsto", draft.expected_end_date),
@@ -76,8 +83,37 @@ export function mirrorGroups(draft: ArtDraft) {
   ];
 }
 
+export function activityText(draft: ArtDraft) {
+  return draft.activity_description ?? draft.technical_observations;
+}
+
+export function allowReplacement(review: ArtDraft["review"], ask: (message: string) => boolean) {
+  return (
+    !review.sha256 ||
+    ask(
+      "Substituir este PDF? A identificação e a conferência precisarão ser refeitas. O projeto pode sair do estado pronto. Mantemos até cinco versões anteriores.",
+    )
+  );
+}
+
+export function confirmationReason(review: ArtDraft["review"], dirty: boolean, attested: ArtAttestation[]) {
+  if (dirty) return "Salve o número ou código antes de confirmar.";
+  if (!review.can_confirm) return review.message;
+  if (review.required_attestations.some((key) => !attested.includes(key)))
+    return "Abra o documento e marque cada item conferido antes de confirmar.";
+  return "";
+}
+
+export function omittedFields(groups: ReturnType<typeof mirrorGroups>, description: string) {
+  const missing = groups.flatMap((g) => g.fields.filter((f) => !f.value.trim()).map((f) => f.label));
+  if (!description.trim()) missing.push("Descrição da atividade");
+  return missing;
+}
+
 export function copyBlock(groups: ReturnType<typeof mirrorGroups>, description: string) {
+  const missing = omittedFields(groups, description);
   return [
+    ...(missing.length ? ["Campos omitidos por falta de dados — " + missing.join(", ")] : []),
     ...groups.flatMap((g) => g.fields.filter((f) => f.value).map((f) => f.label + ": " + f.value)),
     description.trim(),
   ]

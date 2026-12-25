@@ -673,7 +673,11 @@ export interface ProposalAnalysis {
   legal_references: string[];
 }
 
+export type ArtAttestation = "document_type" | "identifier" | "client_name" | "engineer_name" | "system_power_kwp";
+
 export interface ArtConfigInput {
+  activity_description?: string;
+  attested_items?: ArtAttestation[];
   protocol_number?: string;
   validation_code?: string;
   confirm_review?: boolean;
@@ -682,6 +686,7 @@ export interface ArtConfigInput {
 }
 
 export interface ArtDraft {
+  activity_description: string | null;
   project_id: string;
   document_type: "ART" | "TRT" | "";
   council_name: string;
@@ -727,6 +732,8 @@ export interface ArtDraft {
     required: boolean;
     blocked: boolean;
     can_confirm: boolean;
+    required_attestations: ArtAttestation[];
+    attested_items: ArtAttestation[];
     message: string;
     fingerprint: string;
     sha256: string | null;

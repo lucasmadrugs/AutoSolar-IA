@@ -44,3 +44,49 @@ test("Fluxo orienta emissão externa, sem gerador ou logs de cópia", () => {
     );
   }
 });
+
+test("Copiar tudo relaciona as pendências e preserva a descrição salva", async () => {
+  const { activityText } = await import("../src/lib/artMirror.ts");
+  const draft = {
+    technical_observations: "Sugestão",
+    activity_description: "Texto salvo",
+    responsible: {},
+    client_site: {},
+    quantification: {},
+  };
+  const block = copyBlock(mirrorGroups(draft), activityText(draft));
+  assert.match(block, /Campos omitidos.*Titular.*CEP/s);
+  assert.match(block, /Texto salvo/);
+  assert.equal(activityText({ ...draft, activity_description: "" }), "");
+  assert.equal(activityText({ ...draft, activity_description: null }), "Sugestão");
+});
+
+test("Substituição pode ser cancelada e atestação incompleta tem orientação", async () => {
+  const { allowReplacement, confirmationReason } = await import("../src/lib/artMirror.ts");
+  const review = {
+    sha256: "test",
+    state: "conferido",
+    required_attestations: ["identifier", "engineer_name"],
+    can_confirm: true,
+  };
+  let message = "";
+  assert.equal(
+    allowReplacement(review, (m) => {
+      message = m;
+      return false;
+    }),
+    false,
+  );
+  assert.match(message, /identificação.*conferência.*pronto/i);
+  assert.equal(
+    allowReplacement(review, () => true),
+    true,
+  );
+  assert.equal(
+    allowReplacement({ sha256: null }, () => false),
+    true,
+  );
+  assert.match(confirmationReason(review, true, []), /Salve.*número/i);
+  assert.match(confirmationReason(review, false, ["identifier"]), /marque/i);
+  assert.equal(confirmationReason(review, false, review.required_attestations), "");
+});

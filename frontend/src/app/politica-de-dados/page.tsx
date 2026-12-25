@@ -123,6 +123,7 @@ const LEGAL_NORMS_SECTIONS = [
       "O espelho para conferência não substitui o registro da responsabilidade técnica no conselho competente.",
     bullets: [
       "O profissional emite a ART/TRT no conselho e anexa o PDF ao projeto. A plataforma registra a identificação do arquivo e a conferência interna.",
+      "Cada projeto guarda o PDF atual e até cinco versões anteriores na cota da integradora. Ao substituir o arquivo, a versão que excede esse limite é excluída. A auditoria registra a ação e o hash, sem o conteúdo do PDF.",
       "A assinatura de memoriais, diagramas e anexos pelo responsável técnico é uma etapa separada.",
       "Carimbo técnico padronizado ABNT nos arquivos CAD (.DXF) contendo nome do RT, registro profissional, RNP e dados da empresa integradora.",
     ],

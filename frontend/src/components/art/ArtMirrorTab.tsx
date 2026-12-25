@@ -7,8 +7,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { getProjectArtDraft, saveProjectArtConfig, uploadGuidedFlowDocument, resolveAssetUrl } from "@/lib/api";
-import { copyBlock, copyValue, mirrorGroups } from "@/lib/artMirror";
-import type { ArtDraft, EtapaDestinoId } from "@/lib/types";
+import {
+  activityText,
+  allowReplacement,
+  confirmationReason,
+  omittedFields,
+  copyBlock,
+  copyValue,
+  mirrorGroups,
+} from "@/lib/artMirror";
+import type { ArtAttestation, ArtDraft, EtapaDestinoId } from "@/lib/types";
 
 interface Props {
   projectId: string;
@@ -24,6 +32,14 @@ const hints = {
   nao_verificado: "Compare manualmente.",
 };
 
+const attestLabels: Record<ArtAttestation, string> = {
+  document_type: "O tipo do documento corresponde à ART ou TRT indicada no espelho.",
+  identifier: "O número ou código informado corresponde ao do documento.",
+  client_name: "O titular ou contratante corresponde ao projeto.",
+  engineer_name: "O responsável técnico e o registro correspondem ao perfil.",
+  system_power_kwp: "A potência instalada corresponde à do projeto.",
+};
+
 export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: Props) {
   const [draft, setDraft] = useState<ArtDraft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,7 +49,9 @@ export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: P
   const [number, setNumber] = useState("");
   const [code, setCode] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [attested, setAttested] = useState<ArtAttestation[]>([]);
   function receive(data: ArtDraft) {
+    setAttested([]);
     setDraft(data);
     setNumber(data.protocol_number);
     setCode(data.validation_code);
@@ -44,7 +62,7 @@ export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: P
       .then((data) => {
         if (active) {
           receive(data);
-          setDescription(data.technical_observations);
+          setDescription(activityText(data));
         }
       })
       .catch(() => {
@@ -64,16 +82,20 @@ export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: P
     }
   }
 
-  async function update(action: "upload" | "save" | "confirm", file?: File) {
+  async function update(action: "upload" | "save" | "confirm" | "description", file?: File) {
     if (!draft || busy) return;
+    if (action === "upload" && !allowReplacement(draft.review, (message) => window.confirm(message))) return;
     setBusy(true);
     setStatus("");
     setError("");
     try {
       if (action === "upload" && file) {
-        await uploadGuidedFlowDocument(projectId, "art_assinada", file);
+        await uploadGuidedFlowDocument(projectId, "art_assinada", file, draft.review.sha256);
         setDraft(null);
         receive(await getProjectArtDraft(projectId));
+      } else if (action === "description") {
+        const saved = await saveProjectArtConfig(projectId, { activity_description: description });
+        setDraft({ ...draft, activity_description: saved.activity_description });
       } else {
         receive(
           await saveProjectArtConfig(
@@ -81,6 +103,7 @@ export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: P
             action === "confirm"
               ? {
                   confirm_review: true,
+                  attested_items: attested,
                   review_sha256: draft.review.sha256 ?? "",
                   review_fingerprint: draft.review.fingerprint,
                   protocol_number: number,
@@ -92,11 +115,13 @@ export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: P
       }
       onDataChanged();
       setStatus(
-        action === "upload"
-          ? "PDF recebido. Confira os dados abaixo."
-          : action === "save"
-            ? "Identificação salva."
-            : "Conferência registrada.",
+        action === "description"
+          ? "Descrição salva no projeto."
+          : action === "upload"
+            ? "PDF recebido. Confira os dados abaixo."
+            : action === "save"
+              ? "Identificação salva."
+              : "Conferência registrada.",
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível concluir. Reabra o projeto para conferir.");
@@ -129,6 +154,9 @@ export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: P
       : null;
   const dirty = number !== draft.protocol_number || code !== draft.validation_code;
   const doc = client_site.client_document;
+  const missing = omittedFields(groups, description);
+  const reason = confirmationReason(review, dirty, attested);
+  const edited = description !== activityText(draft);
   return (
     <div className="space-y-5 text-sm text-[var(--ink)]">
       <section className="surface-sheet space-y-5 p-5">
@@ -149,6 +177,11 @@ export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: P
           A cópia em bloco inclui a descrição e mantém o CPF/CNPJ mascarado. Confira o preço informado com o
           contrato.
         </p>
+        {missing.length > 0 && (
+          <p className="text-xs font-medium text-[var(--amber-700)]">
+            Ao copiar tudo, o bloco indicará os campos omitidos por falta de dados — {missing.join(", ")}.
+          </p>
+        )}
         <div className="grid items-start gap-5 lg:grid-cols-2">
           {groups.map((group) => (
             <div key={group.title} className="rounded-xl border border-[var(--line)] p-4">
@@ -208,16 +241,22 @@ export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: P
         <div className="space-y-2">
           <Label htmlFor="art-description">Descrição da atividade</Label>
           <p id="art-help" className="text-xs">
-            Indique projeto, execução ou ambos conforme o contrato. O texto livre serve apenas para copiar e não
-            fica salvo.
+            Indique projeto, execução ou ambos conforme o contrato. Salve o texto livre para usá-lo quando voltar.
+            Ele não muda o cadastro nem os cálculos.
           </p>
           <Textarea
             id="art-description"
+            maxLength={3000}
+            disabled={busy}
             aria-describedby="art-help"
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
+          <Button size="sm" disabled={busy || !edited} onClick={() => update("description")}>
+            Salvar descrição
+          </Button>
+          {edited && <span className="ml-2 text-xs">Alterações ainda não salvas</span>}
           <Button
             variant="outline"
             size="sm"
@@ -330,10 +369,49 @@ export function ArtMirrorTab({ projectId, onDataChanged, onJump, onProposal }: P
                   </tbody>
                 </table>
               </div>
-              {review.can_confirm && (
-                <Button disabled={dirty} onClick={() => update("confirm")}>
-                  Conferi o PDF com o projeto
-                </Button>
+              {review.state !== "conferido" && (
+                <>
+                  {review.required_attestations.length > 0 && (
+                    <fieldset
+                      className="space-y-2 rounded-lg border border-[var(--line)] p-4"
+                      disabled={dirty || !review.can_confirm}
+                    >
+                      <legend className="font-semibold">Atestação manual do documento</legend>
+                      <p>
+                        Não foi possível identificar o tipo com segurança. Confira cada item no PDF. Se houver
+                        diferença, corrija os dados ou substitua o arquivo.
+                      </p>
+                      {review.required_attestations.map((key) => (
+                        <label key={key} className="flex items-start gap-2">
+                          <input
+                            type="checkbox"
+                            checked={attested.includes(key)}
+                            onChange={(e) =>
+                              setAttested(
+                                e.target.checked ? [...attested, key] : attested.filter((item) => item !== key),
+                              )
+                            }
+                          />
+                          {attestLabels[key]}
+                        </label>
+                      ))}
+                    </fieldset>
+                  )}
+                  {reason && (
+                    <p id="art-confirm-reason" role="status" className="text-xs">
+                      {reason}
+                    </p>
+                  )}
+                  <Button
+                    disabled={Boolean(reason)}
+                    aria-describedby={reason ? "art-confirm-reason" : undefined}
+                    onClick={() => update("confirm")}
+                  >
+                    {review.required_attestations.length
+                      ? "Registrar conferência manual"
+                      : "Conferi o PDF com o projeto"}
+                  </Button>
+                </>
               )}
             </>
           )}
