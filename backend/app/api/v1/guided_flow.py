@@ -21,6 +21,7 @@ from app.models.technical_profile import TechnicalProfile
 from app.schemas.guided_flow import (
     CoordenadasSirgasPayload,
     CoordinatesConvertRequest,
+    EssConfirmation,
     GuidedFlowResponse,
     GuidedFlowStateUpdate,
 )
@@ -30,6 +31,8 @@ from app.services.audit_service import record_audit_log
 from app.services.engineering_engine import compute_engineering_result
 from app.services.guided_flow_service import (
     UPLOAD_LABELS,
+    _guided_state_raw,
+    _set_guided_state_raw,
     build_guided_flow_response,
     generate_module_conference_pdf,
     update_guided_flow_state,
@@ -75,6 +78,32 @@ def get_project_guided_flow(
     """Retorna o estado do fluxo guiado universal, manifesto avaliado, coordenadas SIRGAS2000 e Revisão final."""
     project = get_owned_project_or_403(db, project_id, ctx)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    return build_guided_flow_response(db, project, profile)
+
+
+@router.post("/projects/{project_id}/guided-flow/ess-confirmations", response_model=GuidedFlowResponse)
+def confirm_ess_item(
+    project_id: str,
+    payload: EssConfirmation,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+) -> GuidedFlowResponse:
+    from app.services.ess_review import build_ess_review, confirmation
+
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    report = build_ess_review(project, profile, compute_engineering_result(project, db=db))
+    receipt = confirmation(report, payload, ctx.usuario_id)
+    state = _guided_state_raw(project)
+    state["ess_confirmations"] = {**(state.get("ess_confirmations") or {}), payload.item: receipt}
+    state.setdefault("ess_revision", receipt["revision"])
+    _set_guided_state_raw(project, state)
+    record_audit_log(
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id,
+        acao="CONFIRM_ESS_ITEM", entidade="projeto", entidade_id=project.id, ip=ctx.client_ip,
+        detalhes={k: v for k, v in receipt.items() if k not in ("reference", "by")}, commit=False,
+    )
+    db.commit()
     return build_guided_flow_response(db, project, profile)
 
 

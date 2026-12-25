@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from weasyprint import HTML
 
 from app.api.v1.profile import _is_profile_complete
+from app.services import ess_review
 from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.guided_flow import (
@@ -138,6 +139,8 @@ def compute_base_fingerprint(project: Project, profile: TechnicalProfile | None)
         "module_fields": state.get("module_fields") or {},
         "engineering_fingerprint": _safe_engineering_fingerprint(project),
     }
+    if ess_review.is_ess(project.utility_company):
+        payload["ess_revision"] = ess_review.revision()
     raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
@@ -159,6 +162,8 @@ def record_artifact_generation(
     generated = dict(state.get("generated_fingerprints") or {})
     generated[artifact_key] = fp
     state["generated_fingerprints"] = generated
+    if ess_review.is_ess(project.utility_company):
+        state["ess_revision"] = ess_review.revision()
     _set_guided_state_raw(project, state)
     return fp
 
@@ -178,6 +183,8 @@ def handle_utility_switch(project: Project, old_utility: str, new_utility: str) 
     new_group = new_mod.ID if new_mod else f"generico/{new_utility}"
 
     state = _guided_state_raw(project)
+    state.pop("ess_confirmations", None)
+    state.pop("ess_revision", None)
     all_fields = dict(state.get("module_fields") or {})
     discarded_fields: list[str] = []
 
@@ -677,6 +684,7 @@ def build_guided_flow_response(
         )
 
     readiness = []
+    report = None
     # 6. Validações estruturadas específicas do módulo registrado
     if module and hasattr(module, "evaluate_findings"):
         slug = utility_key_to_slug(rule.utility_key)
@@ -689,12 +697,24 @@ def build_guided_flow_response(
             except Exception:
                 entry_obj = None
         for item in module.evaluate_findings(project, code, hom_cfg, art_draft.client_site, extra_fields, entry_obj, dossier.checklist):
+            # A ESS apresenta uma única pendência de continuação, resolvida pelo recibo abaixo.
+            if code == "ESS" and item["codigo"] == "ENERGISA_ANEXO_III_CONTINUACAO":
+                continue
             add_pendencia(**item)
         if getattr(module, "STRICT_STUDY_BLOCKING", False):
             from app.services.engineering_engine import compute_engineering_result
 
             eng_findings = compute_engineering_result(project, db=db)
-            for pf in eng_findings.pronto_blockers:
+            report = ess_review.build_ess_review(project, profile, eng_findings)
+            for item in report["items"] if report else []:
+                if not item["confirmed"]:
+                    add_pendencia(
+                        codigo="ESS_" + item["id"].upper(), titulo=item["title"],
+                        o_que_falta="Registre a conferência na revisão final.",
+                        por_que_exigido=item["level"], norma_ref=ess_review.POLICY,
+                        severidade="pendencia", etapa_destino="revisao_final",
+                    )
+            for pf in ess_review.effective_pronto(eng_findings, report):
                 add_pendencia(
                     codigo=f"ENG_{pf.code}",
                     titulo=pf.title,
@@ -934,6 +954,7 @@ def build_guided_flow_response(
         project_id=project.id,
         project_code=project.code,
         utility_company=project.utility_company or "",
+        ess_review=report,
         revisao_distribuidora_pendente=pending_utility,
         etapa_atual=etapa_atual,  # type: ignore[arg-type]
         subetapa_atual=state.get("subetapa_atual"),
@@ -983,6 +1004,8 @@ def update_guided_flow_state(
 ) -> GuidedFlowResponse:
     """Atualiza etapa/subetapa respeitando o desbloqueio sequencial, campos extras do manifesto e pino SIRGAS2000."""
     state = _guided_state_raw(project)
+    if ess_review.is_ess(project.utility_company):
+        state.setdefault("ess_revision", ess_review.revision())
     maior = int(state.get("maior_etapa_desbloqueada") or _infer_legacy_unlocked_step(project))
     maior = max(1, min(7, maior))
     visitadas = set(state.get("visitadas") or [])

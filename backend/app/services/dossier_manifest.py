@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.core.config import settings
+from app.services.ess_review import build_ess_review, effective_pronto
 from app.services.dossier_crosscheck import CrossCheckReport
 from app.services.engineering_validations import NORMATIVE_SOURCES
 
@@ -25,7 +26,11 @@ def readiness_reasons(project, profile, dossier, eng, crosscheck, stale=None):
         if generated:
             current = compute_base_fingerprint(project, profile)
             stale = [key for key, value in generated.items() if value != current]
-    reasons = [f"{f.code} · {f.title}" for f in (*eng.blockers, *eng.pronto_blockers)]
+    report = build_ess_review(project, profile, eng)
+    reasons = [f"{f.code} · {f.title}" for f in (*eng.blockers, *effective_pronto(eng, report))]
+    if report:
+        reasons.extend(f"ESS_RATEIO · {error}" for error in report["allocation_errors"])
+        reasons.extend(f"ESS_{i['id'].upper()} · {i['title']}" for i in report["items"] if not i["confirmed"])
     review = getattr(dossier, "art_review", None) or {}
     if review.get("blocked", True):
         reasons.append("ART/TRT · " + review.get("message", "Confira o documento emitido no conselho."))
@@ -92,9 +97,14 @@ def build_dossier_manifest(
         ):
             reasons.append("ART/TRT · PDF ausente ou alterado no pacote.")
         review["included"] = bool(original)
+    report = build_ess_review(project, profile, eng)
+    if report:
+        for item in report["items"]:
+            item.pop("by", None)
     eq = eng.equipment
     return {
         "manifest_version": MANIFEST_VERSION,
+        "ess_review": report,
         "art_trt": review,
         "platform_version": settings.app_version,
         "engineering_schema_version": eng.schema_version,
@@ -132,7 +142,7 @@ def build_dossier_manifest(
         "alerts": [f.model_dump() for f in (eng.alerts or [])],
         "blockers": {
             "hard_blockers": [f.model_dump() for f in (eng.blockers or [])],
-            "pronto_blockers": [f.model_dump() for f in (eng.pronto_blockers or [])],
+            "pronto_blockers": [f.model_dump() for f in effective_pronto(eng, report)],
             "export_blockers": list(getattr(dossier, "bloqueios_exportacao", []) or []),
         },
         "crosscheck": crosscheck.model_dump(),
