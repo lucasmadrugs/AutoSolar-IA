@@ -1,5 +1,6 @@
 "use client";
 
+import { consumerClasses, withSavedValue } from "@/lib/utilityFields";
 import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -82,14 +83,6 @@ interface HomologationDossierTabProps {
   onConfigUpdated?: () => void;
 }
 
-const CONSUMER_CLASS_OPTIONS = [
-  "B1 — Residencial",
-  "B2 — Rural",
-  "B3 — Comercial / Serviços",
-  "B3 — Industrial BT",
-  "B4 — Poder Público",
-];
-
 const SUBGROUP_OPTIONS = [
   "Grupo B — Baixa Tensão",
   "Grupo B1 — Residencial BT",
@@ -130,8 +123,8 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
   const bom = project.sizing_details.bom;
   // Campos de configuração da homologação
   const [ucNumber, setUcNumber] = useState("");
-  const [consumerClass, setConsumerClass] = useState("B1 — Residencial");
-  const [subgroup, setSubgroup] = useState("Grupo B — Baixa Tensão");
+  const [consumerClass, setConsumerClass] = useState("");
+  const [subgroup, setSubgroup] = useState("");
   const [entranceBreakerA, setEntranceBreakerA] = useState<string>("");
   const [phases, setPhases] = useState<HomologationConfigInput["inverter_phases"]>(null);
   const [grid, setGrid] = useState<HomologationConfigInput["grid_voltage"]>(null);
@@ -1204,7 +1197,8 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                     value={consumerClass}
                     onChange={(e) => setConsumerClass(e.target.value)}
                   >
-                    {(forms ? [...CONSUMER_CLASS_OPTIONS,"Serviço Público"] : CONSUMER_CLASS_OPTIONS).map((opt) => (
+                    <option value="">Selecione a classe de consumo</option>
+                    {withSavedValue(forms ? [...consumerClasses, "Serviço Público"] : consumerClasses, consumerClass).map((opt) => (
                       <option key={opt} value={opt}>
                         {opt}
                       </option>
@@ -1221,7 +1215,8 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
                     value={subgroup}
                     onChange={(e) => setSubgroup(e.target.value)}
                   >
-                    {SUBGROUP_OPTIONS.map((opt) => (
+                    <option value="">Selecione o subgrupo</option>
+                    {withSavedValue(SUBGROUP_OPTIONS, subgroup).map((opt) => (
                       <option key={opt} value={opt}>
                         {opt}
                       </option>
