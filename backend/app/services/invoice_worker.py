@@ -189,6 +189,14 @@ def second(a):
 
 
 def run(mode, index, data):
+    if mode in ("art", "art_insert"):
+        # -I exclui o diretório do projeto. Adicionar apenas a raiz conhecida do backend.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+        from app.services import art_pdf_worker
+        if mode == "art_insert":
+            sys.stdout.buffer.write(art_pdf_worker.insert(data, index))
+            raise SystemExit(0)
+        return art_pdf_worker.inspect(data, native)
     from PIL import Image, ImageOps
 
     count = 1

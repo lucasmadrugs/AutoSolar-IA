@@ -4,8 +4,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+Attestation = Literal["document_type", "identifier", "client_name", "engineer_name", "system_power_kwp"]
+
 
 class ArtConfigInput(BaseModel):
+    activity_description: str | None = Field(default=None, max_length=3000)
+    attested_items: list[Attestation] = Field(default_factory=list, max_length=5)
     protocol_number: str = Field(default="", max_length=60)
     validation_code: str = Field(default="", max_length=100)
     confirm_review: bool = False
@@ -65,6 +69,7 @@ class ArtDraftResponse(BaseModel):
     responsible: ArtResponsibleParty
     client_site: ArtClientSite
     quantification: ArtTechnicalQuantification
+    activity_description: str | None = None
     technical_observations: str
     structured_json: dict[str, Any]
     review: dict[str, Any]

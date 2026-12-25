@@ -1,10 +1,12 @@
 """Endpoints do Motor Transversal de Fluxo Guiado Universal (etapas 1–7, SIRGAS2000 e documentos por manifesto)."""
 from __future__ import annotations
 
+import hashlib
+import re
 from datetime import datetime, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -22,8 +24,10 @@ from app.schemas.guided_flow import (
     GuidedFlowResponse,
     GuidedFlowStateUpdate,
 )
-from app.services.quota_service import metered_operation
+from app.services.art_evidence import KIND, attachment
+from app.services.art_service import build_art_draft
 from app.services.audit_service import record_audit_log
+from app.services.engineering_engine import compute_engineering_result
 from app.services.guided_flow_service import (
     UPLOAD_LABELS,
     build_guided_flow_response,
@@ -31,7 +35,8 @@ from app.services.guided_flow_service import (
     update_guided_flow_state,
 )
 from app.services.homologation_service import evaluate_homologation_dossier
-from app.services.storage_service import save_uploaded_file
+from app.services.quota_service import metered_operation
+from app.services.storage_service import delete_private_file, save_uploaded_file
 from app.services.utility_modules.coordinates import format_sirgas_bundle
 from app.services.utility_modules.protocol import require_export
 
@@ -125,16 +130,76 @@ def convert_project_coordinates(
     )
 
 
+MAX_ART_HISTORY = 5
+
+
+def _art_version(project, db, ctx):
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    draft = build_art_draft(project, profile, eng=compute_engineering_result(project, db=db))
+    return (
+        draft.review["project_fingerprint"],
+        draft.review["fingerprint"],
+        attachment(project).get("storage_key"),
+        project.updated_at,
+    )
+
+
+def _purge_history(db, ctx, project, gf):
+    history = gf.get("art_history", [])
+    if len(history) <= MAX_ART_HISTORY:
+        return
+    kept = history[-MAX_ART_HISTORY:]
+    protected = {item.get("storage_key") for item in [*kept, gf["uploads"][KIND]]}
+    prefix = f"tenants/{ctx.integrador_id}/projetos/{project.id}/{KIND}/"
+    for expired in history[:-MAX_ART_HISTORY]:
+        key = expired.get("storage_key", "")
+        if key in protected or not re.fullmatch(
+            re.escape(prefix) + r"[a-f0-9]{32}\.(?:pdf|jpe?g|png|webp)", key
+        ):
+            raise HTTPException(409, "Histórico inconsistente. A substituição foi cancelada.")
+        try:
+            removed = delete_private_file(key, missing_ok=True)
+        except Exception:
+            removed = False
+        if not removed:
+            raise HTTPException(
+                503, "Não foi possível remover a versão mais antiga. O PDF atual foi mantido."
+            )
+        record_audit_log(
+            db,
+            integrador_id=ctx.integrador_id,
+            usuario_id=ctx.usuario_id,
+            ip=ctx.client_ip,
+            acao="ART_HISTORY_PURGED",
+            entidade="projeto",
+            entidade_id=project.id,
+            detalhes={"sha256": expired.get("sha256")},
+            commit=False,
+        )
+    gf["art_history"] = kept
+
+
 @router.post("/projects/{project_id}/guided-flow/upload/{doc_kind}")
 async def upload_guided_flow_document(
     project_id: str,
     doc_kind: GuidedUploadKind,
     file: UploadFile = File(...),
+    replace_sha256: str | None = Form(default=None, max_length=64),
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> dict[str, str]:
     """Armazena no cofre privado (com isolamento multi-tenant e cobertura LGPD) anexos exigidos pelas etapas guiadas."""
-    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    is_art = doc_kind == KIND
+    project = get_owned_project_or_403(db, project_id, ctx, lock=not is_art)
+    version = None
+    if is_art:
+        if project.anonimizado_lgpd:
+            raise HTTPException(422, "Projeto anonimizado.")
+        previous = attachment(project)
+        if (project.art_config or {}).get("review") or replace_sha256:
+            if not replace_sha256 or replace_sha256 != previous.get("sha256"):
+                raise HTTPException(409, "Confirme a substituição do PDF atual antes de enviar.")
+        version = _art_version(project, db, ctx)
     saved = await save_uploaded_file(
         file,
         db=db,
@@ -142,6 +207,29 @@ async def upload_guided_flow_document(
         integrador_id=ctx.integrador_id,
         projeto_id=project.id,
     )
+    try:
+        if is_art:
+            # Sob READ COMMITTED o SELECT com lock deve reler o objeto do banco.
+            db.expire_all()
+            project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+            if project.anonimizado_lgpd or _art_version(project, db, ctx) != version:
+                raise HTTPException(409, "O projeto ou o anexo mudou durante o envio. Reabra a etapa.")
+        uploaded_at = _persist_upload(db, ctx, project, doc_kind, saved, version)
+    except Exception:
+        db.rollback()
+        if is_art:
+            delete_private_file(saved["storage_key"], missing_ok=True)
+        raise
+    db.commit()
+    return {
+        "doc_kind": doc_kind,
+        "file_url": str(saved["file_url"]),
+        "original_filename": str(saved["original_filename"]),
+        "uploaded_at": uploaded_at,
+    }
+
+
+def _persist_upload(db, ctx, project, doc_kind, saved, version):
     file_url = str(saved["file_url"])
     now_iso = datetime.now(timezone.utc).isoformat()
 
@@ -157,22 +245,20 @@ async def upload_guided_flow_document(
         "original_filename": str(saved["original_filename"]),
         "uploaded_at": now_iso,
     }
-    if doc_kind == "art_assinada":
-        import hashlib
-        from app.services.art_service import build_art_draft
-        from app.services.engineering_engine import compute_engineering_result
-
-        profile = _get_tenant_profile(project, db, ctx.integrador_id)
-        draft = build_art_draft(project, profile, eng=compute_engineering_result(project, db=db))
+    if doc_kind == KIND:
         uploads[doc_kind].update(
             sha256=hashlib.sha256(saved["raw_bytes"]).hexdigest(),
             file_size=saved["file_size"],
             uploaded_by=ctx.usuario_id,
             fields=saved["art_fields"],
-            fingerprint=draft.review["project_fingerprint"],
+            page_count=saved["art_pages"],
+            fingerprint=version[0],
         )
         if previous:
-            gf["art_history"] = [*gf.get("art_history", []), {k: v for k, v in previous.items() if k != "fields"}]
+            gf["art_history"] = [
+                *gf.get("art_history", []),
+                {k: v for k, v in previous.items() if k != "fields"},
+            ]
         cfg = dict(project.art_config or {})
         cfg.pop("review", None)
         if previous:
@@ -180,6 +266,8 @@ async def upload_guided_flow_document(
             cfg.pop("validation_code", None)
         project.art_config = cfg
     gf["uploads"] = uploads
+    if doc_kind == KIND:
+        _purge_history(db, ctx, project, gf)
     hom_cfg["guided_flow"] = gf
     project.homologation_config = hom_cfg
 
@@ -198,14 +286,8 @@ async def upload_guided_flow_document(
         },
         commit=False,
     )
-    db.commit()
-
-    return {
-        "doc_kind": doc_kind,
-        "file_url": file_url,
-        "original_filename": str(saved["original_filename"]),
-        "uploaded_at": now_iso,
-    }
+    db.flush()
+    return now_iso
 
 
 @router.post("/projects/{project_id}/guided-flow/module-summary/{doc_id}")

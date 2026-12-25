@@ -175,6 +175,7 @@ def build_art_draft(project, profile, config_override=None, *, eng=None, check_f
         responsible=rt,
         client_site=site,
         quantification=technical,
+        activity_description=cfg.activity_description,
         technical_observations=", ".join(parts) + ".",
         structured_json={
             "obra_servico": {

@@ -584,7 +584,7 @@ def load_private_asset_as_data_uri(
         return None
     validate_tenant_storage_key(key, expected_integrador_id)
     raw = read_private_file_bytes(key)
-    if not raw:
+    if not raw or raw.startswith(b"%PDF-"):
         return None
     verified_mime = sniff_safe_inline_mime(raw)
     if verified_mime not in {"image/png", "image/jpeg", "image/webp"}:
@@ -621,20 +621,23 @@ async def save_uploaded_file(
 
     try:
         raw_bytes = await read_upload_limited(upload, MAX_FILE_SIZE_BYTES)
-        verified_mime = validate_uploaded_file_content(
-            ext, raw_bytes, max_pdf_pages=15 if category=="invoice" else MAX_PDF_PAGES_STANDARD,
-        )
+        art_fields, art_pages = None, None
+        if category == "art_assinada":
+            from app.services.art_evidence import inspect_pdf
+            art_fields, art_pages = await inspect_pdf(raw_bytes, integrador_id)
+            verified_mime = "application/pdf"
+        else:
+            verified_mime = validate_uploaded_file_content(
+                ext, raw_bytes, max_pdf_pages=15 if category=="invoice" else MAX_PDF_PAGES_STANDARD,
+            )
     except HTTPException as exc:
+        if category=="art_assinada" and exc.status_code==400:
+            raise HTTPException(422,exc.detail,headers={"X-Art-Error":"art_pdf_size"}) from exc
         if category=="invoice":
             reason=str(exc.detail)
             code="image_too_large" if "pixels" in reason else "pdf_pages" if "páginas" in reason else "invalid_file"
             exc.detail=f"{code}: {reason}"
         raise
-
-    art_fields = None
-    if category == "art_assinada":
-        from app.services.art_evidence import inspect_pdf
-        art_fields = await inspect_pdf(raw_bytes, integrador_id)
 
     has_transparency: bool | None = None
     warning: str | None = None
@@ -696,6 +699,7 @@ async def save_uploaded_file(
         "storage_key": storage_key,
         "file_url": asset_preview_url,
         "art_fields": art_fields,
+        "art_pages": art_pages,
         "has_transparency": has_transparency,
         "warning": warning,
         "raw_bytes": raw_bytes,

@@ -805,7 +805,7 @@ def delete_project(
     db: DB,
     ctx: Tenant,
 ) -> None:
-    project = get_owned_project_or_403(db, project_id, ctx)
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     code = project.code
 
     for att in project.attachments:

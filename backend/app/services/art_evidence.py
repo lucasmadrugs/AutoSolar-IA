@@ -3,19 +3,21 @@
 from __future__ import annotations
 
 import hashlib
-import io
 import json
 import re
 import time
 import unicodedata
+from contextlib import contextmanager
+from contextvars import ContextVar
 from decimal import Decimal
+from typing import get_args
 
 from fastapi import HTTPException
-from pypdf import PdfReader
 
 from app.core.resource_guards import guarded_operation
+from app.schemas.art import Attestation
 from app.services.concessionarias_rules import get_concessionaria_rule
-from app.services.invoice_pipeline import layout, supervised
+from app.services.invoice_pipeline import execute, layout, supervised
 from app.services.storage_service import read_private_file_bytes
 
 KIND = "art_assinada"
@@ -82,20 +84,23 @@ def normalized(key, value):
 
 def parse_fields(text):
     plain = fold(text)
-    if re.search(r"espelho|rascunho|nao e (?:uma )?(?:art|trt)|autosolar ia|dados para emissao", plain):
+    if re.search(
+        r"(?:espelho|rascunho|dados para emissao).{0,90}autosolar|autosolar.{0,90}(?:espelho|rascunho|dados para emissao)|nao e (?:uma )?(?:art|trt)\b",
+        plain,
+    ):
         raise HTTPException(422, "Anexe o documento emitido no conselho, sem rascunhos ou espelhos.")
     types = set(re.findall(r"\b(art|trt)\b", plain))
+    primary = set(re.findall(r"\b(?:numero da |n[o°] da )(art|trt)\b", plain))
     if "anotacao de responsabilidade tecnica" in plain:
-        types.add("art")
+        primary.add("art")
     if "termo de responsabilidade tecnica" in plain:
-        types.add("trt")
-    if text.strip() and (
-        len(types) != 1 or not re.search(r"\b(crea|cft|crt)\b|responsabilidade tecnica", plain)
-    ):
+        primary.add("trt")
+    types = primary or types
+    if text.strip() and (not types or not re.search(r"\b(crea|cft|crt)\b|responsabilidade tecnica", plain)):
         raise HTTPException(
             422, "O PDF não foi reconhecido como ART ou TRT. Confira o arquivo emitido no conselho."
         )
-    result = {"document_type": [next(iter(types)).upper()]} if types else {}
+    result = {"document_type": [next(iter(types)).upper()]} if len(types) == 1 else {}
     for line in text.splitlines():
         label, sep, value = line.partition(":")
         if not sep or not value.strip():
@@ -110,31 +115,67 @@ def parse_fields(text):
     return result
 
 
+def checked_result(result):
+    error = result.get("error")
+    if error:
+        reason = {"ocr_timeout": "timeout", "memory_limit": "memory_limit"}.get(error, error)
+        if reason not in {
+            "images",
+            "pages",
+            "decoded_limit",
+            "dimensions",
+            "complexity",
+            "empty",
+            "timeout",
+            "memory_limit",
+        }:
+            reason = "invalid"
+        message = {
+            "pages": "O PDF deve ter de 1 a 15 páginas.",
+            "images": "O PDF tem mais de 64 imagens. Envie uma versão simplificada.",
+            "decoded_limit": "As imagens excedem o limite de leitura. Reduza a resolução do PDF.",
+            "empty": "PDF vazio. Anexe o documento emitido no conselho.",
+            "timeout": "A leitura demorou demais. Confira o arquivo ou envie uma versão menor.",
+        }.get(reason, "Não foi possível abrir o PDF com segurança. Confira o documento emitido no conselho.")
+        raise HTTPException(422, message, headers={"X-Art-Error": "art_pdf_" + reason})
+    return result
+
+
 async def inspect_pdf(raw, tenant):
-    """PDF já passou pelo filtro passivo. Somente a camada textual no leitor isolado."""
-    deadline = time.monotonic() + 10
-    pages = []
     with guarded_operation("invoice_native", tenant=tenant, timeout=0):
-        for index in range(15):
-            response = await supervised(raw, "native", index, deadline)
-            if response.get("error"):
-                raise HTTPException(
-                    422, "Não foi possível abrir o PDF. Confira se está legível e tem até 15 páginas."
-                )
-            pages.append(layout(response["boxes"])[:30000])
-            if index + 1 >= response["count"]:
-                break
-    text = "\n".join(pages)
-    if not text.strip():
-        reader = PdfReader(io.BytesIO(raw))
-        if not any(len(page.images) for page in reader.pages):
-            raise HTTPException(422, "PDF vazio. Anexe a ART/TRT emitida.")
-    return parse_fields(text)
+        result = checked_result(await supervised(raw, "art", 0, time.monotonic() + 10))
+    pages = result["pages"]
+    return parse_fields("\n".join(layout(boxes) for boxes in pages)), len(pages)
+
+
+def inspect_stored(raw, tenant):
+    with guarded_operation("invoice_native", tenant=tenant, timeout=0):
+        return checked_result(execute(raw, "art", 0, time.monotonic() + 10))
+
+
+def insert_reading_copy(assembled, raw, position, tenant):
+    with guarded_operation("invoice_native", tenant=tenant, timeout=0):
+        payload = len(raw).to_bytes(4, "big") + raw + assembled
+        result = checked_result(execute(payload, "art_insert", position, time.monotonic() + 10))
+        return result["pdf"]
 
 
 def attachment(project):
     gf = (getattr(project, "homologation_config", None) or {}).get("guided_flow") or {}
     return (gf.get("uploads") or {}).get(KIND) or {}
+
+
+_cache = ContextVar("art_verified", default=None)
+
+
+@contextmanager
+def reuse_verified_pdf():
+    """Só durante a operação síncrona. Nenhum byte é reaproveitado entre requisições."""
+    token = _cache.set({})
+    try:
+        yield
+    finally:
+        _cache.reset(token)
 
 
 def verified_bytes(project):
@@ -143,11 +184,17 @@ def verified_bytes(project):
     prefix = f"tenants/{project.integrador_id}/projetos/{project.id}/{KIND}/"
     if not meta.get("sha256") or not re.fullmatch(re.escape(prefix) + r"[a-f0-9]{32}\.pdf", key):
         return None
+    cache = _cache.get()
+    pair = key, meta["sha256"]
+    if cache is not None and pair in cache:
+        return cache[pair]
     try:
         raw = read_private_file_bytes(key)
     except (HTTPException, OSError, ValueError):
         return None
     if raw and hashlib.sha256(raw).hexdigest() == meta["sha256"]:
+        if cache is not None:
+            cache[pair] = raw
         return raw
     return None
 
@@ -193,6 +240,7 @@ def review_attachment(project, draft, eng, *, check_file):
         "validation_code": draft.validation_code,
     }
     fields = meta.get("fields") or {}
+    attestations = list(get_args(Attestation)) if meta and not fields.get("document_type") else []
     rows = []
     for key, label in LABELS.items():
         values = fields.get(key, [])
@@ -252,6 +300,8 @@ def review_attachment(project, draft, eng, *, check_file):
         check.get("fingerprint") == fp
         and check.get("sha256") == digest
         and check.get("user_id")
+        and check.get("at")
+        and set(attestations).issubset(check.get("attested_items", []))
         and check_file
     ):
         state, message = (
@@ -270,6 +320,8 @@ def review_attachment(project, draft, eng, *, check_file):
         "state": state,
         "message": message,
         "rows": rows,
+        "required_attestations": attestations,
+        "attested_items": check.get("attested_items", []) if state == "conferido" else [],
         "required": required,
         "fingerprint": fp,
         "project_fingerprint": project_fp,
@@ -289,5 +341,6 @@ def public_summary(review):
         k: review.get(k)
         for k in ("state", "message", "required", "blocked", "sha256", "file_size", "reviewed_at")
     }
+    summary["attested_items"] = review["attested_items"]
     summary["fields"] = {row["key"]: row["state"] for row in review["rows"]}
     return summary

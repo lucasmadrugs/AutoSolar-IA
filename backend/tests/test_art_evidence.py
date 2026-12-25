@@ -31,9 +31,11 @@ def project(env):
     return client, engine, url
 
 
-def upload(client, url, raw):
+def upload(client, url, raw, replace=None):
     return client.post(
-        url + "/guided-flow/upload/art_assinada", files={"file": ("teste.pdf", raw, "application/pdf")}
+        url + "/guided-flow/upload/art_assinada",
+        data={"replace_sha256": replace} if replace else {},
+        files={"file": ("teste.pdf", raw, "application/pdf")},
     )
 
 
@@ -141,8 +143,28 @@ def test_scan_requires_human_review_and_replacement_preserves_history(project):
     assert all(row["state"] == "nao_verificado" for row in r["rows"])
     assert c.get(r["file_url"]).content == data
     old = {"confirm_review": True, "review_sha256": r["sha256"], "review_fingerprint": r["fingerprint"]}
-    assert c.put(url + "/art/config", json=old).json()["review"]["state"] == "conferido"
-    assert upload(c, url, pdf("ART - CREA", "Numero da ART: SUBSTITUTA")).status_code == 200
+    assert c.put(url + "/art/config", json=old).status_code == 422
+    items = ["document_type", "identifier", "client_name", "engineer_name", "system_power_kwp"]
+    for item in items:
+        partial = {**old, "attested_items": [i for i in items if i != item]}
+        assert c.put(url + "/art/config", json=partial).status_code == 422
+    old["attested_items"] = items
+    result = c.put(url + "/art/config", json=old).json()["review"]
+    assert result["state"] == "conferido" and not result["blocked"]
+    assert "manual" in result["message"] and "não verificadas" in result["message"]
+    from app.models.audit_log import AuditLog
+
+    with Session(engine) as db:
+        entry = db.query(AuditLog).filter_by(acao="ART_REVIEW").one()
+        assert entry.usuario_id and entry.detalhes["sha256"] == r["sha256"]
+        assert sorted(entry.detalhes["attested_items"]) == sorted(items)
+        assert "TESTE" not in json.dumps(entry.detalhes)
+        review = db.get(Project, url.split("/")[-1]).art_config["review"]
+        assert review["at"] and review["user_id"] == entry.usuario_id
+    replacement = pdf("ART - CREA", "Numero da ART: SUBSTITUTA")
+    assert upload(c, url, replacement).status_code == 409
+    assert upload(c, url, replacement, replace="0" * 64).status_code == 409
+    assert upload(c, url, replacement, replace=r["sha256"]).status_code == 200
     updated = c.get(url + "/art").json()
     assert updated["review"]["blocked"] and not updated["validation_code"]
     assert c.put(url + "/art/config", json=old).status_code == 409
@@ -251,3 +273,184 @@ def test_unified_pdf_checks_effective_project_after_saved_flow_review(project, m
         json={"min_ambient_temp_c": -3.0},
     )
     assert result.status_code == 422 and "ART/TRT" in result.text
+
+
+def scanned(pages=1, images=1, dimensions=(80, 50)):
+    from reportlab.lib.utils import ImageReader
+    from PIL import Image
+
+    stream = io.BytesIO()
+    canvas = Canvas(stream)
+    image = ImageReader(Image.new("RGB", dimensions, "grey"))
+    for _ in range(pages):
+        for i in range(images):
+            canvas.drawImage(image, i, 30, width=80, height=50)
+        canvas.showPage()
+    canvas.save()
+    return stream.getvalue()
+
+
+def test_no_art_reader_inside_api(project, monkeypatch):
+    c, _, url = project
+    raw = scanned()
+    seen = []
+    original = PdfReader.__init__
+
+    def watch(self, stream, *args, **kwargs):
+        if isinstance(stream, io.BytesIO) and stream.getvalue() == raw:
+            seen.append(True)
+        original(self, stream, *args, **kwargs)
+
+    monkeypatch.setattr(PdfReader, "__init__", watch)
+    assert upload(c, url, raw).status_code == 200
+    r = c.get(url + "/art").json()["review"]
+    assert c.get(r["file_url"]).content == raw
+    assert c.post(url + "/homologation/dossier/unified-pdf", headers=EXPORT_HEADERS).status_code == 200
+    assert not seen
+
+
+@pytest.mark.parametrize(
+    "make,code",
+    [
+        (lambda: scanned()[:-30], "art_pdf_invalid"),
+        (lambda: scanned(images=0), "art_pdf_empty"),
+        (lambda: scanned(pages=16), "art_pdf_pages"),
+        (lambda: scanned(pages=2, images=33), "art_pdf_images"),
+        (lambda: scanned(images=5, dimensions=(2200, 1800)), "art_pdf_decoded_limit"),
+    ],
+)
+def test_worker_limits_and_clean_errors(project, make, code):
+    c, _, url = project
+    response = upload(c, url, make())
+    assert response.status_code == 422
+    assert response.headers.get("X-Art-Error") == code
+    assert c.get(url + "/art").json()["review"]["state"] == "ausente"
+
+
+def test_legitimate_art_with_incidental_terms(project):
+    c, _, url = project
+    assert (
+        upload(
+            c, url, pdf("ART - CREA", "Numero da ART: TESTE", "Consultar espelho ou rascunho da TRT anterior")
+        ).status_code
+        == 200
+    )
+    assert upload(c, url, pdf("Espelho de ART - AutoSolar IA", "CREA")).status_code == 422
+    assert (
+        upload(c, url, pdf("ART / TRT - Conselho CREA", "Contratante: Titular Manifesto ESS")).status_code
+        == 200
+    )
+    assert c.get(url + "/art").json()["review"]["required_attestations"]
+
+
+@pytest.mark.parametrize("cleanup", ["delete", "anonymize"])
+def test_retention_quota_and_cleanup(project, cleanup):
+    from app.services.storage_service import tenant_storage_totals
+    from app.models.audit_log import AuditLog
+
+    c, engine, url = project
+    details = c.get(url).json()
+    tenant = details["integrador_id"]
+    before = tenant_storage_totals(tenant)
+    versions = []
+    for i in range(7):
+        raw = pdf("ART - CREA", f"Numero da ART: TESTE{i}")
+        response = upload(c, url, raw)
+        assert response.status_code == 200
+        versions.append((response.json()["file_url"], raw))
+    count, size = tenant_storage_totals(tenant)
+    assert count == before[0] + 6 and size >= before[1] + sum(len(v) for _, v in versions[1:])
+    assert c.get(versions[0][0]).status_code == 404
+    for link, raw in versions[1:]:
+        assert c.get(link).content == raw
+    with Session(engine) as db:
+        p = db.get(Project, details["id"])
+        history = p.homologation_config["guided_flow"]["art_history"]
+        assert [i["sha256"] for i in history] == [
+            hashlib.sha256(raw).hexdigest() for _, raw in versions[1:-1]
+        ]
+        event = db.query(AuditLog).filter_by(acao="ART_HISTORY_PURGED").one()
+        assert event.usuario_id and event.detalhes["sha256"] == hashlib.sha256(versions[0][1]).hexdigest()
+    if cleanup == "delete":
+        assert c.delete(url).status_code == 204
+    else:
+        assert c.post("/api/clientes/" + details["cliente_id"] + "/anonimizar").status_code == 200
+        with Session(engine) as db:
+            p = db.get(Project, details["id"])
+            assert "art_history" not in p.homologation_config["guided_flow"]
+            assert not p.art_config
+    assert tenant_storage_totals(tenant) == before
+
+
+def test_description_is_persisted_without_changing_source(project):
+    c, _, url = project
+    before = c.get(url + "/art").json()
+    text = "Texto livre para transcrição."
+    assert c.put(url + "/art/config", json={"activity_description": text}).status_code == 200
+    result = c.get(url + "/art").json()
+    assert result["activity_description"] == text
+    for key in ["responsible", "client_site", "technical_observations", "quantification", "review"]:
+        assert before[key] == result[key]
+    assert text not in c.get(url).text
+
+
+def test_isolated_timeout_is_a_safe_422(project, monkeypatch):
+    async def timeout(*args):
+        return {"error": "ocr_timeout"}
+
+    monkeypatch.setattr("app.services.art_evidence.supervised", timeout)
+    c, _, url = project
+    res = upload(c, url, scanned())
+    assert res.status_code == 422 and res.headers["X-Art-Error"] == "art_pdf_timeout"
+
+
+def test_conflicting_version_during_upload_is_discarded(project, monkeypatch):
+    from app.api.v1 import guided_flow
+    from app.services.storage_service import tenant_storage_totals
+
+    c, _, url = project
+    tenant = c.get(url).json()["integrador_id"]
+    before = tenant_storage_totals(tenant)
+    original = guided_flow.save_uploaded_file
+
+    async def changed(*args, **kwargs):
+        saved = await original(*args, **kwargs)
+        db = kwargs["db"]
+        db.get(Project, kwargs["projeto_id"]).uc_number = "123000"
+        db.flush()
+        return saved
+
+    monkeypatch.setattr(guided_flow, "save_uploaded_file", changed)
+    assert upload(c, url, pdf("ART - CREA")).status_code == 409
+    assert tenant_storage_totals(tenant) == before
+
+
+def test_failed_purge_keeps_current_and_discards_unlinked_upload(project, monkeypatch):
+    from app.api.v1 import guided_flow
+    from app.services.storage_service import tenant_storage_totals, delete_private_file
+
+    c, engine, url = project
+    tenant = c.get(url).json()["integrador_id"]
+    for i in range(6):
+        assert upload(c, url, pdf("ART - CREA", f"Numero da ART: V{i}")).status_code == 200
+    with Session(engine) as db:
+        p = db.get(Project, url.split("/")[-1])
+        oldest = p.homologation_config["guided_flow"]["art_history"][0]["storage_key"]
+    before = tenant_storage_totals(tenant)
+    current = c.get(url + "/art").json()["review"]
+    monkeypatch.setattr(
+        guided_flow,
+        "delete_private_file",
+        lambda key, **kw: False if key == oldest else delete_private_file(key, **kw),
+    )
+    assert upload(c, url, pdf("ART - CREA", "Numero da ART: V6")).status_code == 503
+    assert c.get(url + "/art").json()["review"] == current
+    assert tenant_storage_totals(tenant) == before
+
+
+def test_anonymized_project_cannot_reacquire_art_data(project):
+    c, _, url = project
+    client = c.get(url).json()["cliente_id"]
+    assert c.post("/api/clientes/" + client + "/anonimizar").status_code == 200
+    assert upload(c, url, pdf("ART - CREA")).status_code == 422
+    assert c.put(url + "/art/config", json={"activity_description": "Nova descrição"}).status_code == 422

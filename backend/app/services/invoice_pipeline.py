@@ -109,7 +109,7 @@ def execute(data, mode, page, deadline):
             env={"PATH": os.defpath},
         ) as process:
             stop = _cancel.get()
-            limit = (128 if mode == "native" else 384) * 1024
+            limit = (128 if mode in ("native", "art", "art_insert") else 384) * 1024
             finished = threading.Event()
             peak = 0
             error = None
@@ -143,6 +143,8 @@ def execute(data, mode, page, deadline):
                 return {"error": error, "peak": peak}
             if process.returncode:
                 return {"error": "ocr_unavailable"}
+            if mode == "art_insert" and out.startswith(b"%PDF-"):
+                return {"pdf":out}
             response = json.loads(out)
             response["peak"] = max(response.get("peak", 0), peak)
             return response

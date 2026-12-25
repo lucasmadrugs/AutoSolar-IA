@@ -15,6 +15,7 @@ from app.core.database import get_db
 from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.art import ArtConfigInput, ArtDraftResponse
+from app.services.art_evidence import reuse_verified_pdf
 from app.services.art_service import build_art_draft
 from app.services.audit_service import record_audit_log
 from app.services.engineering_engine import compute_engineering_result
@@ -63,6 +64,7 @@ def preview_project_art_draft(
 
 
 @router.put("/{project_id}/art/config", response_model=ArtDraftResponse)
+@reuse_verified_pdf()
 def save_project_art_config(
     project_id: str,
     payload: ArtConfigInput,
@@ -70,7 +72,11 @@ def save_project_art_config(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ):
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    if project.anonimizado_lgpd:
+        raise HTTPException(422, "Projeto anonimizado.")
     cfg = dict(project.art_config or {})
+    if "activity_description" in payload.model_fields_set:
+        cfg["activity_description"] = payload.activity_description
     for key in ("protocol_number", "validation_code", "latitude", "longitude"):
         if key in payload.model_fields_set:
             value = (getattr(payload, key) or "").strip()
@@ -87,12 +93,16 @@ def save_project_art_config(
             raise HTTPException(409, "O projeto ou o PDF mudou. Reabra a conferência.")
         if not check["can_confirm"]:
             raise HTTPException(422, check["message"])
+        required = check["required_attestations"]
+        if set(payload.attested_items) != set(required):
+            raise HTTPException(422, "Confira e marque cada item do PDF antes de confirmar.")
         project.art_config = {
             **cfg,
             "review": {
                 "sha256": check["sha256"],
                 "fingerprint": check["fingerprint"],
                 "user_id": ctx.usuario_id,
+                "attested_items": required,
                 "at": datetime.now(timezone.utc).isoformat(),
             },
         }
@@ -105,7 +115,12 @@ def save_project_art_config(
         acao="ART_REVIEW" if payload.confirm_review else "ART_METADATA",
         entidade="projeto",
         entidade_id=project.id,
-        detalhes={"sha256": check["sha256"], "state": draft.review["state"]},
+        detalhes={
+            "sha256": check["sha256"],
+            "state": draft.review["state"],
+            "attested_items": draft.review["attested_items"],
+            "reviewed_at": draft.review["reviewed_at"],
+        },
         commit=False,
     )
     db.commit()

@@ -114,6 +114,14 @@ from app.core.file_security import (
 )
 
 
+def _asset_mime(raw: bytes, key: str):
+    if "/art_assinada/" in key:
+        from app.services.art_evidence import inspect_stored
+        inspect_stored(raw, key.split("/")[1])
+        return "application/pdf"
+    return sniff_safe_inline_mime(raw)
+
+
 @router.get("/storage/signed")
 def serve_local_private_signed_file(
     token: str = Query(..., min_length=10),
@@ -129,7 +137,7 @@ def serve_local_private_signed_file(
     if raw is None:
         raise HTTPException(status_code=404, detail="Arquivo não encontrado ou já excluído (LGPD).")
 
-    verified_mime = sniff_safe_inline_mime(raw)
+    verified_mime = _asset_mime(raw, safe_key)
     allow_inline = bool(inline and verified_mime in SAFE_INLINE_MIMES)
     disposition = "inline" if allow_inline else "attachment"
     response_mime = verified_mime if verified_mime in SAFE_INLINE_MIMES else "application/octet-stream"
@@ -159,7 +167,7 @@ def serve_authenticated_tenant_asset(
     if raw is None:
         raise HTTPException(status_code=404, detail="Recurso privado não encontrado.")
 
-    verified_mime = sniff_safe_inline_mime(raw)
+    verified_mime = _asset_mime(raw, safe_key)
     filename = sanitize_download_filename(safe_key.rsplit("/", 1)[-1])
     if verified_mime in SAFE_INLINE_MIMES:
         disposition = "inline"
@@ -238,6 +246,7 @@ def anonymize_cliente_lgpd(
                 Project.integrador_id == ctx.integrador_id,
                 Project.cliente_id == cliente.id,
             )
+            .with_for_update()
         )
         .scalars()
         .all()

@@ -36,7 +36,7 @@ from app.schemas.homologation import (
 )
 from app.services.bom_documents import appendix, protection, zip_materials
 from app.services.art_service import build_art_draft
-from app.services.art_evidence import public_summary, verified_bytes
+from app.services.art_evidence import attachment, inspect_stored, insert_reading_copy, public_summary, reuse_verified_pdf, verified_bytes
 from app.services.bt_entry import POLES, review_entry
 from app.services.normas_seed import utility_key_to_slug
 from engine.unifilar import EQUATORIAL_BT, select_layout
@@ -1605,6 +1605,7 @@ def generate_unifilar_pdf(
     return dxf_bytes, pdf_bytes
 
 
+@reuse_verified_pdf()
 def _build_all_dossier_artifacts(
     db: Session,
     project: Project,
@@ -1853,15 +1854,24 @@ def generate_unified_dossier_pdf(
     # Conta páginas reais de cada documento para montar o índice paginado exato (Capa+Índice = página 1)
     toc_entries: list[tuple[str, str, int, int]] = []
     ordered_pdfs: list[bytes] = []
+    external_pdf = None
+    insert_at = 0
     cursor_page = 2  # Página 1 é a Capa + Índice do Dossiê
     for num, title, key in ordered_specs:
         if key == documents.ART and key not in files:
             continue
         pdf_bytes = files.pop(key)
-        reader = PdfReader(io.BytesIO(pdf_bytes))
-        pg_count = len(reader.pages)
-        del reader
-        ordered_pdfs.append(pdf_bytes)
+        if key == documents.ART:
+            external_pdf = pdf_bytes
+            insert_at = cursor_page - 1
+            pg_count = attachment(project).get("page_count")
+            if not pg_count:
+                pg_count = len(inspect_stored(pdf_bytes,project.integrador_id)["pages"])
+        else:
+            reader = PdfReader(io.BytesIO(pdf_bytes))
+            pg_count = len(reader.pages)
+            del reader
+            ordered_pdfs.append(pdf_bytes)
         toc_entries.append((num, title, cursor_page, pg_count))
         cursor_page += pg_count
 
@@ -2018,4 +2028,7 @@ def generate_unified_dossier_pdf(
     safe_code = project.code.replace("/", "-")
     safe_util = "".join(c if c.isascii() and (c.isalnum() or c in "-_") else "_" for c in dossier.utility_company).strip("_")
     pdf_name = f"Dossie_Unificado_{safe_util}_{safe_code}.pdf"
-    return out_buf.getvalue(), pdf_name
+    result = out_buf.getvalue()
+    if external_pdf:
+        result = insert_reading_copy(result,external_pdf,insert_at,project.integrador_id)
+    return result, pdf_name
