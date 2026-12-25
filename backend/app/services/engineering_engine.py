@@ -593,7 +593,11 @@ def compute_engineering_result(
             block("ARRANJO_DIVERGENTE", "Revise a distribuição dos módulos por MPPT.")
         if inv_strings_per_mppt and max_parallel > inv_strings_per_mppt:
             block("STRINGS_MPPT_EXCEDIDAS", "Quantidade de strings excede o limite por MPPT.")
-        if gpv_required:
+        if canonical_rule.utility_key == "Energisa Sul-Sudeste":
+            if gpv_required or bom_vals.get("fuse") not in (None, "Sem fusível"):
+                require("gpv", bool(bom_vals.get("fuse") and bom_vals.get("fuse_a") and mod_max_fuse),
+                        "Informe o gPV e o limite de fusível da ficha do módulo para conferir a coordenação.")
+        elif gpv_required:
             require("gpv", False, "Lucas/RT deve confirmar a coordenação gPV. BOM legado 1,4 × Isc e motor 1,5 × Isc.")
 
     mod_has_ds = bool(mod_doc and getattr(mod_doc, "datasheet_url", None))

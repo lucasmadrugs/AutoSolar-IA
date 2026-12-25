@@ -88,7 +88,7 @@ def layout(n, spec, units, m, cold, offset, error, warn):
     return plan
 
 
-def electrical(s, v, fleets, requires_switch, error, warn):
+def electrical(s, v, fleets, requires_switch, error, warn, *, ess=False):
     cold = corrected_module_voc(v["voc"], v["beta_voc"], v["min_temp"])
     gain = 1 + v["gain"] / 100
     module = dict(v, isc=v["isc"] * gain, imp=v["imp"] * gain)
@@ -154,6 +154,12 @@ def electrical(s, v, fleets, requires_switch, error, warn):
     if v["fuse"] != "Sem fusível":
         if not v["max_fuse"]:
             error("fuse_missing", "Informe I MOD MAX FUSE da ficha para validar o gPV.")
+        if ess:
+            # ESS-1: a sugestão de integradores não é um fator normativo da NDU.
+            if v["fuse_a"] > 2.4 * isc + 1e-6:
+                error("ess_gpv", "gPV acima do teto de segurança de 2,4 × Isc. Redimensione a proteção.")
+            elif v["fuse_a"] < 1.5 * isc - 1e-6:
+                warn("ess_gpv", "gPV abaixo da recomendação de 1,5 × Isc. Confira a coordenação com o RT.")
         if v["fuse_a"] < 1.4 * isc or (v["max_fuse"] and v["fuse_a"] > v["max_fuse"]):
             error("fuse_range", f"gPV exige In ≥ {1.4 * isc:.2f} A e ≤ I MOD MAX FUSE.")
     if not micro and (v["dc_v"] < voc or v["dc_poles"] < 2 or v["switch_a"] < 1.25 * isc * parallel):

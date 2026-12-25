@@ -436,7 +436,22 @@ def evaluate_homologation_dossier(
     allows_residual = bool(module and getattr(module, "ALLOWS_RESIDUAL_BENEFICIARY_SUM", False))
     # Formulários oficiais validam percentuais e titularidade no módulo específico.
     if cfg.remote_self_consumption and not cfg.official_forms:
-        if allows_residual and 0.0 < alloc_sum <= 100.05 and len(cfg.credit_allocations) > 0:
+        if module and module.BY_SLUG[slug] == "ESS":
+            from app.services.utility_modules.energisa_anexos.compensation import allocation_summary
+
+            balance, errors = allocation_summary(item.percentage for item in cfg.credit_allocations)
+            if not cfg.credit_allocations:
+                errors.append("Informe as beneficiárias.")
+            checklist.append(ComplianceCheckItem(
+                code="CREDIT_ALLOCATION",
+                title="Rateio de créditos · Anexo III",
+                status="error" if errors else "ok",
+                detail=" ".join(errors) if errors else (
+                    f"Beneficiárias somam {_fmt_num(float(100 - balance), 2)}%. "
+                    f"Saldo de {_fmt_num(float(balance), 2)}% na geradora."
+                ),
+            ))
+        elif allows_residual and 0.0 < alloc_sum <= 100.05 and len(cfg.credit_allocations) > 0:
             residuo = max(0.0, round(100.0 - alloc_sum, 2))
             checklist.append(
                 ComplianceCheckItem(
@@ -879,6 +894,8 @@ def _plaque_data(project: Project) -> tuple[int, int, str, str | None]:
     plate = layout.spec["topologia"]["placa_gd"]
     w, h = (n * 10 for n in plate["dimensoes_cm"])
     instruction = f"{layout.spec['norma_base']} · {plate['referencia']} · {plate['instalacao']}"
+    if canonical.utility_key == "Energisa Sul-Sudeste":
+        instruction += " · Dimensões ilustrativas, confirmar cotas com o RT."
     yellow = "#FFCC24" if w == h else "#FFEF00"
     texts = []
     positions = (.245, .51, .635, .84)

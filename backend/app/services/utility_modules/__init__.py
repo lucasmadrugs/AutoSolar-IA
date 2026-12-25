@@ -51,7 +51,14 @@ def manifest_for(name: str | None, fallback_rule: Any = None) -> ManifestoModulo
     """Retorna o ManifestoModulo registrado ou um manifesto genérico honesto quando houver fallback_rule."""
     module = module_for(name)
     if module is not None:
-        return module.get_manifest()
+        manifest = module.get_manifest()
+        if BY_CODE.get(name.strip().upper(), name.strip()) == "Energisa Sul-Sudeste":
+            from app.services.ess_review import DEADLINES, PORTAL
+            manifest = manifest.model_copy(deep=True)
+            manifest.protocolo.prazos_criticos = ["Expectativas de acompanhamento, sem garantia de prazo.", *DEADLINES]
+            manifest.protocolo.nomes_esperados.append(PORTAL)
+            manifest.identidade.normas[0].vigencia = "01/04/2026"
+        return manifest
     if fallback_rule is not None:
         return build_generic_fallback_manifest(fallback_rule)
     return None
