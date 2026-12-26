@@ -17,6 +17,7 @@ from app.schemas.homologation import EntryData
 from app.services.utility_modules import BY_SLUG, documents, module_for
 from app.services.utility_modules.energisa_anexos import board
 from app.services.location import confirmed, location_dxf, location_svg, read_site
+from app.services.utility_modules.neo_gd import documents as neo_docs
 from app.services.utility_modules.protocol import protocol_status, require_export
 from sqlalchemy.orm import Session
 from weasyprint import HTML
@@ -565,6 +566,10 @@ def evaluate_homologation_dossier(
             )
         )
     protocol = protocol_status(project, module, slug, cfg, layout, entry, supported, art_draft.client_site, checklist)
+    if slug.startswith("neoenergia-") and module:
+        from app.services.utility_modules.neo_gd.evidence import evaluate
+        evaluate(protocol, project, profile, cfg, eng, checklist, entry, supported, review,
+                 not config_override or cfg == _merge_config(project, None))
     if subgroup_pending:
         protocol["apto_para_protocolo"] = False
     if module:
@@ -721,13 +726,18 @@ def evaluate_homologation_dossier(
                 )
                 package_files.append(
                     DossierPackageFileItem(
-                        filename=documents.COMPENSATION,
-                        title="Anexo III · Compensação e rateio",
+                        filename=neo_docs.LIST if slug.startswith("neoenergia-") else documents.COMPENSATION,
+                        title="Lista de compensação" if slug.startswith("neoenergia-") else "Anexo III · Compensação e rateio",
                         file_type="PDF",
                         status="warning" if (cfg.remote_self_consumption or cfg.credit_allocations) else "ready",
                         note=comp_note,
                     )
                 )
+        if protocol.get("neo_review"):
+            package_files.append(DossierPackageFileItem(
+                filename=neo_docs.REPORT, title="Portal GD e diagrama de blocos", file_type="PDF",
+                status="ready" if protocol["apto_para_protocolo"] else "warning",
+                note="Conferir originais separados no ZIP e unifilar completo editável."))
         if cfg.include_trifilar:
             for kind in ("PDF", "DXF"):
                 package_files.append(DossierPackageFileItem(
@@ -1721,7 +1731,11 @@ def _build_all_dossier_artifacts(
             ]).encode()
         return dossier, files
     memorial = ("02_Memorial_Descritivo_Tecnico.pdf", memorial_pdf)
-    if includes_comp:
+    if dossier.sigla_distribuidora in neo_docs.PROFILES:
+        eng = compute_engineering_result(project, db=db, mod_doc=mod_doc, inv_doc=inv_doc,
+            config_override=config_override.model_dump(exclude_unset=True) if config_override else None)
+        neo_docs.add_documents(project, dossier, eng, files, fc)
+    elif includes_comp:
         files[documents.COMPENSATION] = documents.compensation_pdf(project, dossier, fc)
     if includes_excel and include_dxf:
         documents.insert_memorial(files, memorial, (documents.SHEET, documents.memorial_sheet(project, dossier)))
@@ -1869,6 +1883,21 @@ def generate_unified_dossier_pdf(
         if dossier.site_survey:
             index = next(i for i, row in enumerate(ordered_specs) if row[0] == "03")
             ordered_specs.insert(index + 1, ("03B", board.TITLE, board.STEM + ".pdf"))
+    elif neo_docs.LIST in files:
+        ordered_specs.append(("08", "Lista de compensação", neo_docs.LIST))
+        if neo_docs.REPORT in files:
+            ordered_specs.append(("09", "Portal GD e blocos", neo_docs.REPORT))
+        from app.services.dossier_crosscheck import run_dossier_crosscheck
+        from app.services.dossier_manifest import build_dossier_manifest
+        eng = compute_engineering_result(project, db=db,
+            config_override=config_override.model_dump(exclude_unset=True) if config_override else None)
+        check = run_dossier_crosscheck(project, dossier, eng, build_art_draft(project, profile, eng=eng),
+                                       build_commercial_proposal_analysis(project), generated_files=files)
+        package = build_dossier_manifest(project, profile, dossier, eng, check, files_bytes=files, export_mode=export_mode)
+        if export_mode == "pronto" and package["readiness_reasons"]:
+            raise HTTPException(422, package["readiness_reasons"])
+        files[neo_docs.INDEX] = neo_docs.index_pdf(dossier, package, fc)
+        ordered_specs.append(("10", "Manifesto SHA-256", neo_docs.INDEX))
     elif includes_comp:
         comp_label = (
             "Anexo III · Compensação (genérico)"

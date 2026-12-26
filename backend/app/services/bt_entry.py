@@ -94,7 +94,8 @@ def review_entry(project, slug: str, config: dict) -> EntryReview:
     if slug.startswith("neoenergia-"):
         warnings.append(ORDER_REVIEW)
         if slug == "neoenergia-elektro":
-            if config.get("grid_voltage") and grid != "127/220 V":
+            from .utility_modules.neo_gd.validation import exceptional_grid
+            if config.get("grid_voltage") and grid != "127/220 V" and not exceptional_grid(project, config["grid_voltage"]):
                 errors.append("Fora do estudo Elektro em 220/127 V. Conferir a nota 18 e a tabela 4.")
             warnings.append("Conferir carga e demanda. Não aplicar a categorias rurais nem à exceção de tensão.")
         if slug in NEO_TABELA_2 and poles == 1:

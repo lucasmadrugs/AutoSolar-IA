@@ -64,10 +64,12 @@ def generated_allocations_total(files: dict[str, bytes]) -> float | None:
     from pypdf.errors import PdfReadError
     from app.services.utility_modules.energisa_anexos import COMPENSATION
 
-    if COMPENSATION not in files:
+    from app.services.utility_modules.neo_gd.documents import LIST
+    filename = LIST if LIST in files else COMPENSATION
+    if filename not in files:
         return None
     try:
-        reader = PdfReader(io.BytesIO(files[COMPENSATION]))
+        reader = PdfReader(io.BytesIO(files[filename]))
         values = [float(v.replace(",", ".")) for page in reader.pages
                   for v in re.findall(r"\b(\d{1,3},\d{2})%", page.extract_text() or "")]
     except (PdfReadError, ValueError, KeyError):

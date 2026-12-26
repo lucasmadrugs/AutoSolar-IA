@@ -1616,6 +1616,15 @@ export type SeveridadePendencia = "erro_grave" | "pendencia";
 
 export type GuidedUploadKind =
   | "procuracao_assinada"
+  | "neo_formulario"
+  | "neo_memorial"
+  | "neo_simplificado"
+  | "neo_lista"
+  | "neo_contrato"
+  | "neo_ficha_modulo"
+  | "neo_ficha_inversor"
+  | "neo_registro_modulo"
+  | "neo_registro_inversor"
   | "art_assinada"
   | "identificacao_titular"
   | "vista_frontal_padrao"
@@ -1911,6 +1920,14 @@ export interface GuidedFlowResponse {
   coordenadas_sirgas: CoordenadasSirgasPayload;
   applicant_is_holder: boolean;
   credit_change_requested: boolean;
+  neo_review?: {
+    digest: string;
+    installed_kw: number;
+    band: string;
+    documents: Record<string, string>;
+    record: { at: string; actor: string } | null;
+    events: Array<{ neo_etapa: string; at: string; neo_protocolo?: string; neo_devolutiva?: string; neo_correcao?: string }>;
+  } | null;
   module_fields: Record<string, unknown>;
   uploads: Record<string, UploadStatusItem>;
   invalidation: InvalidationStatus;
@@ -1930,6 +1947,7 @@ export interface GuidedFlowStateUpdate {
   marcar_revisao_concluida?: boolean;
   applicant_is_holder?: boolean;
   credit_change_requested?: boolean;
+  neo_confirm_hash?: string;
   module_fields?: Record<string, unknown>;
   latitude?: string;
   longitude?: string;

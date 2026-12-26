@@ -53,6 +53,16 @@ GuidedUploadKind = Literal[
     "vista_frontal_padrao",
     "planta_situacao",
     "ess_ensaio", "ess_certificado", "ess_prancha", "ess_assinatura",
+    "neo_formulario",
+    "neo_memorial",
+    "neo_simplificado",
+    "neo_lista",
+    "neo_contrato",
+    "neo_ficha_modulo",
+    "neo_ficha_inversor",
+    "neo_registro_modulo",
+    "neo_registro_inversor",
+
 ]
 
 
@@ -124,9 +134,9 @@ def save_project_guided_flow_state(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> GuidedFlowResponse:
     """Salva rascunho de etapa/subetapa (sem pular etapa não visitada), campos extras do manifesto e pino SIRGAS2000."""
-    project = get_owned_project_or_403(db, project_id, ctx)
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    response = update_guided_flow_state(db, project, profile, payload)
+    response = update_guided_flow_state(db, project, profile, payload, actor=ctx.usuario_id)
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,
@@ -286,6 +296,7 @@ async def upload_guided_flow_document(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> dict[str, str]:
     """Armazena no cofre privado (com isolamento multi-tenant e cobertura LGPD) anexos exigidos pelas etapas guiadas."""
+    from app.services.utility_modules.neo_gd.evidence import safe_name
     is_art = doc_kind == KIND
     is_evidence = doc_kind in ess_review.EVIDENCE.values()
     project = get_owned_project_or_403(db, project_id, ctx, lock=not (is_art or is_evidence))
@@ -297,6 +308,10 @@ async def upload_guided_flow_document(
         _, _, old_key, previous_sha = version
         if replace_sha256 != previous_sha or (old_key and not replace_sha256):
             raise HTTPException(409, "Confira a versão do anexo antes de substituir.")
+    if doc_kind.startswith("neo_") and (
+        project.utility_company != "Neoenergia Elektro" or project.anonimizado_lgpd or not safe_name(file.filename)
+    ):
+        raise HTTPException(422, "Verifique distribuidora, projeto e nome original do documento.")
     if is_art:
         if project.anonimizado_lgpd:
             raise HTTPException(422, "Projeto anonimizado.")
@@ -361,6 +376,8 @@ def _persist_upload(db, ctx, project, doc_kind, saved, version):
         "storage_key": str(saved["storage_key"]),
         "original_filename": str(saved["original_filename"]),
         "uploaded_at": now_iso,
+        "sha256": hashlib.sha256(saved["raw_bytes"]).hexdigest(),
+        "uploaded_by": ctx.usuario_id,
     }
     if doc_kind in ess_review.EVIDENCE.values():
         uploads[doc_kind].update(sha256=hashlib.sha256(saved["raw_bytes"]).hexdigest(),

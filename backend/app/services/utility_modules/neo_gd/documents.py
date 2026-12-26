@@ -1,0 +1,103 @@
+"""Documentos de apoio gerados localmente. Os originais do portal ficam intactos no ZIP."""
+from html import escape
+
+from weasyprint import HTML
+
+from app.core.pdf_security import safe_weasyprint_url_fetcher
+from app.services.canonical_source import read_canonical_source
+from ..coordinates import format_sirgas_bundle
+from .evidence import collect
+from .profiles import ELEKTRO, PROFILES, REVIEW, SURVEY, TECHNICAL, VERSION
+from .validation import fields
+
+LIST = "08_Lista_Compensacao_Neoenergia.pdf"
+REPORT = "09_Conferencia_Portal_e_Blocos.pdf"
+INDEX = "10_Manifesto_Neoenergia.pdf"
+
+
+def text(value):
+    if isinstance(value, bool):
+        return "Sim" if value else "Não"
+    return escape(str(value if value not in (None, "") else "Pendente"))
+
+
+def table(rows):
+    return "<table>" + "".join(f"<tr><th>{text(k)}</th><td>{text(v)}</td></tr>" for k, v in rows) + "</table>"
+
+
+def pdf(dossier, title, content, fc):
+    profile = PROFILES[dossier.sigla_distribuidora]
+    mode = "Conferência do RT" if dossier.apto_para_protocolo else "Estudo com pendências"
+    return HTML(string=f"""<html lang="pt-BR"><style>
+      @page {{size:A4; margin:18mm; @bottom-right {{content:counter(page); font:9pt sans-serif}}}}
+      body {{font:10pt/1.4 sans-serif;color:#153454}} h1 {{font-size:18pt}} h2 {{font-size:13pt;color:#036864}}
+      table {{width:100%;table-layout:fixed;border-collapse:collapse}} tr {{break-inside:avoid}}
+      th,td {{padding:5pt;text-align:left;vertical-align:top;border-bottom:1px solid #cad9e1;overflow-wrap:anywhere}}
+      th {{width:40%;background:#f0f5f8}} section {{break-inside:avoid;text-align:center}}
+      div {{border:1pt solid #036864;padding:6pt;background:#eef8f6}} h2 {{break-after:avoid}}
+      </style><b>AutoSolar IA · {text(profile.name)} · {mode} · {VERSION}</b>
+      <h1>{text(title)}</h1><p>{text(dossier.project_code)} · UC {text(dossier.uc_number)} · {profile.portal}</p>
+      <p>Documento de apoio. Conferir os modelos e assinaturas no portal da distribuidora.</p>
+      {content}</html>""", url_fetcher=safe_weasyprint_url_fetcher).write_pdf(font_config=fc)
+
+
+def add_documents(project, dossier, eng, files, fc):
+    source = read_canonical_source(project)
+    rows = [(f"UC {row.uc_number} · {row.holder_name}",
+             f"{row.document} · {row.address} · " + f"{row.percentage:.2f}%".replace(".", ","))
+            for row in dossier.credit_allocations]
+    files[LIST] = pdf(dossier, "Lista de compensação", table([
+        ("Titular", source.client_name), ("Modalidade", source.modality),
+        *rows, ("UCs beneficiárias", len(rows))]), fc)
+    if dossier.sigla_distribuidora != ELEKTRO:
+        return
+    values = fields(project)
+    rev = dossier.neo_review
+    eq, dc, ac = eng.equipment, eng.dc_circuit, eng.ac_circuit
+    gms = format_sirgas_bundle(dossier.latitude, dossier.longitude)["gms"] or {}
+    data = [
+        ("Titular", source.client_name), ("CPF ou CNPJ", source.client_document),
+        ("Classe e subgrupo", f"{source.consumer_class} · {source.subgroup}"),
+        ("Local", source.installation_address), ("E-mail", source.contacts.email),
+        ("Telefone", source.contacts.phone or source.contacts.mobile),
+        ("Solicitante", f"{source.applicant.name} · {source.applicant.email}"),
+        ("Coordenada decimal", f"{dossier.latitude} {dossier.longitude}"),
+        ("GMS", " · ".join(gms.values())), ("Ligação", source.connection_type),
+        ("Rede FN/FF (V)", dossier.grid_voltage), ("Disjuntor geral (A)", ac.entrance_breaker_a),
+        ("Fases do inversor", dossier.inverter_phases), ("Disponibilizada (kW)", ac.available_power_kw),
+        ("Instalada (kW)", f"{rev['installed_kw']} · {rev['band']}"),
+        ("Área estimada (m²)", (project.sizing_details or {}).get("estimated_roof_area_m2")),
+        ("Carga instalada (kW)", values.get("neo_carga_instalada_kw")),
+        ("Ramal", values.get("neo_tipo_ramal")), ("Fator de potência", values.get("neo_fator_potencia")),
+        ("Módulos", f"{eq.module_count} × {eq.module_model} · {eng.system_power_kwp} kWp"),
+        ("Inversor", f"{eq.inverter_model} · {eng.inverter_power_kw} kW"),
+        ("Percurso CC / CA (m)", f"{dc.dc_cable_distance_m} / {ac.ac_cable_distance_m}"),
+        ("Proteção CC / CA", f"{dc.dc_spd_spec} · {ac.ac_breaker_spec}"),
+        *[(f"String {s.string_index} · MPPT {s.mppt_index}", f"{s.modules_in_series} módulos · {s.fuse_spec}") for s in eng.strings],
+    ]
+    extra = [(label, values[key]) for key, (label, _) in (SURVEY | TECHNICAL | REVIEW).items() if key in values]
+    diagram = f"""<section><h2>Diagrama de blocos de suporte · BT</h2>
+      <div>Rede ↔ Medição bidirecional ↔ Disjuntor geral</div>↕
+      <div>Barramento da UC → Cargas locais</div>↑
+      <div>Proteções CA · {text(ac.ac_breaker_spec)}</div>↑
+      <div>Inversor · {text(eq.inverter_model)}</div>↑
+      <div>Proteções CC · {text(dc.dc_spd_spec)}</div>↑
+      <div>Arranjo fotovoltaico · {text(eng.system_power_kwp)} kWp</div></section>
+      <p>DIS-NOR-030 §6.12.1.1. Confirmar a divergência com a DIS-NOR-031 §7.8.3 por escrito.
+      O simplificado do portal acompanha o completo editável do projetista.</p>"""
+    files[REPORT] = pdf(dossier, "Portal GD e complemento ao memorial", table(data) + diagram +
+                        "<h2>Verificações do responsável técnico</h2>" + table(extra), fc)
+    _, index, originals = collect(project, source, include_bytes=True)
+    if index != rev["documents"]:
+        from fastapi import HTTPException
+        raise HTTPException(409, "Os anexos mudaram durante a montagem do dossiê.")
+    files.update(originals)
+
+
+def index_pdf(dossier, manifest, fc):
+    rows = [(item["filename"], item["sha256"]) for item in manifest["files"]]
+    rows.extend((key, item["sha256"]) for key, item in manifest["templates"]["sources"].items())
+    return pdf(dossier, "Manifesto de conferência · SHA-256",
+               "<p>Os originais assinados permanecem separados no ZIP. Hashes antes da consolidação.</p>" +
+               table(rows) + "<h2>Pendências</h2>" +
+               "".join(f"<p>{text(reason)}</p>" for reason in manifest["readiness_reasons"]), fc)

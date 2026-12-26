@@ -1,6 +1,9 @@
 """Módulo declarativo Grupo Neoenergia (foco Elektro) — DIS-NOR-031 Rev. 02 / DIS-NOR-030 Rev. 07."""
 from __future__ import annotations
 
+from .neo_gd import profiles
+from .neo_gd.validation import extra_scope, exceptional_grid
+
 ID = "neoenergia/dis-nor-031-rev02"
 CODES = {
     "Neoenergia Elektro": "NEO-ELEKTRO",
@@ -17,10 +20,10 @@ BY_SLUG = {
     "neoenergia-brasilia": "NEO-BSB",
 }
 ENTRY_REFERENCE = "DIS-NOR-031 Rev. 02 / DIS-NOR-030 Rev. 07"
-ICP = "Assinatura digital ICP-Brasil ou gov.br + validação dentro do Portal GD Neoenergia."
+ICP = "Confirmar forma de assinatura no portal local. Conferir a ART/TRT emitida e quitada."
 PROXY = (
     "Procuração exigida quando solicitante ≠ titular no Portal GD Neoenergia "
-    "(assinatura digital gov.br/ICP-Brasil ou reconhecimento de firma conforme exigência do portal + RG/CPF)."
+    "(conferir autenticação em cartório e representação)."
 )
 PLATE = "Placa 25 × 18 cm em PVC, aço inox ou alumínio (Figura 1, §7.11) + placa 10 × 5 cm se houver 2 medidores unidirecionais."
 NORMS = (
@@ -35,7 +38,7 @@ DELIVERABLES = {
 }
 TABLES = {
     "NEO-ELEKTRO": {"redes": ["127/220"], "tabela_entrada": "Tabela 3 (p. 63 / Nota 18)"},
-    "NEO-COELBA": {"redes": ["127/220"], "tabela_entrada": "Tabela 3"},
+    "NEO-COELBA": {"redes": ["127/220"], "tabela_entrada": "Tabela 1"},
     "NEO-CELPE": {"redes": ["220/380"], "tabela_entrada": "Tabela 2"},
     "NEO-COSERN": {"redes": ["220/380"], "tabela_entrada": "Tabela 2"},
     "NEO-BSB": {"redes": ["220/380"], "tabela_entrada": "Tabela 2 + DIS-ETE-145"},
@@ -53,7 +56,7 @@ MANIFEST = {
 
 STRICT_STUDY_BLOCKING = False
 INCLUDES_EXCEL_MEMORIAL = False
-INCLUDES_SEPARATE_COMPENSATION_PDF = False
+INCLUDES_SEPARATE_COMPENSATION_PDF = True
 FORCES_ICP_ART = False
 REQUIRES_MANUAL_COORDS_IN_ART = False
 SHOW_STUDY_BANNER = False
@@ -75,7 +78,11 @@ def entry_voltage(code: str, grid: str | None, poles: int) -> int:
 
 
 def notices(code: str) -> list[str]:
+    profile = profiles.PROFILES[code]
+    if not profile.automatic:
+        return ["Somente estudo. " + profile.entry, profile.portal, profile.designer, profile.documents]
     return [
+        *profiles.DEADLINES,
         "PORTAL GD NEOENERGIA: modelos oficiais (Formulário, Memorial e Unifilar automático) ficam atrás do login do Portal GD; a plataforma gera folha de transcrição/conferência do Passo 1.",
         "CONFLITO NÃO RESOLVIDO: DIS-NOR-031 Rev. 02 §7.8.3 posiciona DJ geral antes do medidor, enquanto DIS-NOR-030 Rev. 07 §6.12.1.1 posiciona depois — confirmar por escrito com a distribuidora.",
         "DIS-NOR-031 Rev. 02 §7.7.1 p. 17: PROIBIDO inversor monofásico em sistema trifásico.",
@@ -111,7 +118,7 @@ def _estimated_unbalance_a(project, cfg: dict) -> float:
 
 
 def scope_errors(project, code: str, data: dict) -> list[str]:
-    errs: list[str] = []
+    errs = extra_scope(project, code, data)
     if float(project.inverter_power_kw or 0.0) > 75.0:
         errs.append("DIS-NOR-031 Rev. 02 / DIS-NOR-033 Rev. 05 · Potência acima de 75 kW (MT) fora do escopo BT.")
     if _is_mono_inverter_in_trifasico(project, data):
@@ -125,13 +132,17 @@ def scope_errors(project, code: str, data: dict) -> list[str]:
         )
     grid = data.get("grid_voltage")
     if grid:
-        if code == "NEO-ELEKTRO" and grid != "127/220":
-            errs.append("DIS-NOR-030 Rev. 07 Tab. 3 / Nota 18 · Rede fora do estudo Elektro 220/127 V (exceção 380/220 V fora do escopo).")
+        if code == "NEO-ELEKTRO" and grid != "127/220" and not exceptional_grid(project, grid):
+            errs.append("DIS-NOR-030 Rev. 07 Tab. 3 / Nota 18 · Rede fora do estudo Elektro 220/127 V (documentar exceção local 380/220 V).")
         elif code in TABELA_2_CODES and grid != "220/380":
             errs.append(f"DIS-NOR-030 Rev. 07 Tab. 2 · Rede {grid} V incompatível com {code} (esperado 220/380 V).")
     if data.get("zero_grid") or data.get("bess"):
         errs.append("DIS-NOR-031 Rev. 02 §7.12 Fig. 6 · Controle de exportação (SCRPI / Zero Grid) e BESS exigem Anexo I específico.")
     return errs
+
+
+def severe_cad_errors(project, code, config, layout):
+    return scope_errors(project, code, config)
 
 
 def severe_errors(project, code: str, cfg: dict, entry, checks) -> list[str]:
@@ -166,21 +177,23 @@ def evaluate_findings(project, code: str, cfg: dict, site, extra_fields: dict, e
             "campo_destino": "inverter_phases" if (is_mono_3f or is_unbal) else ("grid_voltage" if "Rede" in err else None),
         })
 
-    # Conflito de norma NÃO resolvido — SEMPRE declarado explicitamente na Revisão final (nunca escolhido em silêncio)
-    findings.append({
-        "codigo": "NEO_CONFLITO_ORDEM_DJ_MEDIDOR",
-        "titulo": "Conflito normativo não resolvido: ordem Disjuntor Geral × Medidor",
-        "o_que_falta": (
-            "Confirme por escrito com a distribuidora se o disjuntor geral precede o medidor "
-            "(DIS-NOR-031 Rev. 02 §7.8.3) ou fica após o medidor (DIS-NOR-030 Rev. 07 §6.12.1.1)."
-        ),
-        "por_que_exigido": "A plataforma não escolhe um lado em silêncio diante de conflito aberto entre as duas normas vigentes da Neoenergia.",
-        "norma_ref": "DIS-NOR-031 Rev. 02 §7.8.3 vs DIS-NOR-030 Rev. 07 §6.12.1.1",
-        "severidade": "pendencia",
-        "etapa_destino": "diagramas",
-        "subetapa_destino": None,
-        "campo_destino": None,
-    })
+    if code != profiles.ELEKTRO:
+        return findings
+    if not str(extra_fields.get("neo_ordem") or "").strip() or extra_fields.get("neo_diagrama") is not True:
+        findings.append({
+            "codigo": "NEO_CONFLITO_ORDEM_DJ_MEDIDOR",
+            "titulo": "Conflito normativo não resolvido: ordem Disjuntor Geral × Medidor",
+            "o_que_falta": (
+                "Confirme por escrito com a distribuidora se o disjuntor geral precede o medidor "
+                "(DIS-NOR-031 Rev. 02 §7.8.3) ou fica após o medidor (DIS-NOR-030 Rev. 07 §6.12.1.1)."
+            ),
+            "por_que_exigido": "A plataforma não escolhe um lado em silêncio diante de conflito aberto entre as duas normas vigentes da Neoenergia.",
+            "norma_ref": "DIS-NOR-031 Rev. 02 §7.8.3 vs DIS-NOR-030 Rev. 07 §6.12.1.1",
+            "severidade": "pendencia",
+            "etapa_destino": "diagramas",
+            "subetapa_destino": None,
+            "campo_destino": None,
+        })
 
     if not extra_fields.get("neo_protecoes_78_conferidas"):
         findings.append({
@@ -195,24 +208,29 @@ def evaluate_findings(project, code: str, cfg: dict, site, extra_fields: dict, e
             "campo_destino": "neo_protecoes_78_conferidas",
         })
 
-    findings.append({
-        "codigo": "NEO_PORTAL_GD_EXTERNO",
-        "titulo": "Modelos oficiais disponíveis apenas atrás do login no Portal GD Neoenergia",
-        "o_que_falta": (
-            "Utilize a folha de conferência/transcrição do Passo 1 para preencher diretamente o Portal GD Neoenergia "
-            "(Passos 2 e 3 dependem de captura manual futura)."
-        ),
-        "por_que_exigido": "Os formulários e o gerador automático de unifilar residem no Portal GD autenticado; o AutoSolar não promete modelo oficial fora do portal.",
-        "norma_ref": "DIS-NOR-031 Rev. 02 · Portal GD Neoenergia",
-        "severidade": "pendencia",
-        "etapa_destino": "documentos_concessionaria",
-        "subetapa_destino": "neoenergia_portal_gd_passo1",
-        "campo_destino": None,
-    })
+    if extra_fields.get("neo_reanexo") is not True:
+        findings.append({
+            "codigo": "NEO_PORTAL_GD_EXTERNO",
+            "titulo": "Modelos oficiais do Portal GD",
+            "o_que_falta": "Baixe, confira, assine e reanexe os arquivos oficiais na etapa 4.6.",
+            "por_que_exigido": "O unifilar simplificado é complementar ao completo do projetista.",
+            "norma_ref": "Cartilha Elektro p. 8",
+            "severidade": "pendencia",
+            "etapa_destino": "documentos_concessionaria",
+            "subetapa_destino": "neo_oficiais",
+        })
     return findings
 
 
+def manifest_for_code(code):
+    return profiles.configure(_base_manifest(), code)
+
+
 def get_manifest():
+    return manifest_for_code(profiles.ELEKTRO)
+
+
+def _base_manifest():
     from .manifest import (
         CampoManifesto,
         CampoOpcao,
@@ -239,7 +257,7 @@ def get_manifest():
                     codigo="DIS-NOR-031",
                     titulo="Conexão de Micro e Minigeração Distribuída em Baixa Tensão",
                     revisao="Rev. 02",
-                    vigencia="Aprovada em 16/05/2025 (vigência web pendente)",
+                    vigencia="Rev. 02 consultada no site da distribuidora",
                     vigencia_confirmada=False,
                     evidencia="specs/unifilar/neoenergia-elektro.json · SHA-256 2c6a55ee...ab218c",
                     divergencia="Conflito aberto: DIS-NOR-031 §7.8.3 (DJ antes do medidor) vs DIS-NOR-030 §6.12.1.1 (DJ depois).",
@@ -248,7 +266,7 @@ def get_manifest():
                     codigo="DIS-NOR-030",
                     titulo="Fornecimento de Energia Elétrica em Tensão Secundária de Distribuição",
                     revisao="Rev. 07",
-                    vigencia="Referência verificada no acervo",
+                    vigencia="Rev. 07 consultada no site da distribuidora",
                     vigencia_confirmada=False,
                     evidencia="specs/unifilar/neoenergia-elektro.json · SHA-256 45eaeea0...0cc3e",
                 ),
@@ -390,7 +408,7 @@ def get_manifest():
             CampoManifesto(
                 id="neo_cnae",
                 canonico=False,
-                rotulo="CNAE da atividade (ou 0000 para residencial)",
+                rotulo="CNAE da atividade, se solicitado",
                 tipo="text",
                 origem="manual",
                 obrigatorio_quando="sempre",

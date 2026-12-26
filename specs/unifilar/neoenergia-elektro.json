@@ -103,12 +103,13 @@
     "fluxo": "rede_para_geracao",
     "orientacao": "vertical",
     "variantes": [
+      "Monofásico",
       "Bifásico",
       "Trifásico"
     ],
     "ordem_entrada": [
-      "disjuntor geral",
-      "medidor"
+      "medidor",
+      "disjuntor geral"
     ],
     "seccionadora_visivel": null,
     "rele_protecoes": "Interrupção automática por relé ou contator, tabela 1",
@@ -154,7 +155,7 @@
     "CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA"
   ],
   "notas": [
-    "ORDEM PENDENTE / DJ antes do medidor conforme DIS-NOR-031 §7.8.3.",
+    "MEDIDOR ANTES DO DJ / DIS-NOR-030 §6.12.1.1. Confirmar conflito com DIS-NOR-031 §7.8.3.",
     "DIS-NOR-030 §6.12.1.1 indica depois. Confirmar por escrito antes de executar.",
     "Elektro / Tabela 3, p. 63. Fora do escopo rural e da rede 380/220 V.",
     "Verificar ensaios, atuação física de INT e aplicabilidade do item 7.9.3.",

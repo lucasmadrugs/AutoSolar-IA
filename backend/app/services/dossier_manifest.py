@@ -48,6 +48,7 @@ def readiness_reasons(project, profile, dossier, eng, crosscheck, stale=None, *,
     review = getattr(dossier, "art_review", None) or {}
     if review.get("blocked", True):
         reasons.append("ART/TRT · " + review.get("message", "Confira o documento emitido no conselho."))
+    reasons.extend(getattr(dossier, "neo_pending", []) or [])
     reasons.extend(getattr(dossier, "bloqueios_exportacao", []) or [])
     if not getattr(dossier, "apto_para_protocolo", False):
         reasons.append("DOSSIE_NAO_APTO · Dossiê pendente de conferência")
@@ -90,6 +91,17 @@ def build_dossier_manifest(
         if meta.get("uncertainty")
     ]
 
+    from app.services.utility_modules.neo_gd import profiles as neo
+    code = getattr(dossier, "sigla_distribuidora", None)
+    if code in neo.PROFILES:
+        templates = {
+            "version": neo.VERSION, "code": code, "portal": neo.PROFILES[code].portal,
+            "sources": {k: v for k, v in neo.SOURCES.items() if code == neo.ELEKTRO or k in ("030", "031")},
+            "review": dossier.neo_review,
+        }
+        if code == "NEO-BSB":
+            templates["historical"] = neo.BRASILIA_MAP
+
     files_index = [
         {
             "filename": fname,
@@ -111,6 +123,10 @@ def build_dossier_manifest(
 
     review = dict(getattr(dossier, "art_review", {}) or {})
     if files_bytes is not None:
+        if code == neo.ELEKTRO:
+            for path, digest in (dossier.neo_review or {}).get("documents", {}).items():
+                if _sha256_bytes(files_bytes.get(path, b"")) != digest:
+                    reasons.append(f"Anexo ausente ou alterado · {path}")
         original = files_bytes.get(ART)
         if review.get("state") == "conferido" and (
             not original or _sha256_bytes(original) != review.get("sha256")

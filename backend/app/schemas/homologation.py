@@ -181,6 +181,8 @@ class HomologationDossierResponse(EntryData):
     official_forms_draft: OfficialForms | None = None
     form_options: dict | None = None
     revisao_distribuidora_pendente: bool = False
+    neo_pending: list[str] = Field(default_factory=list)
+    neo_review: dict | None = None
     apto_para_protocolo: bool = False
     status_desenho: str
     status_assinatura: str | None = None

@@ -39,6 +39,7 @@ from app.services.homologation_service import evaluate_homologation_dossier
 from app.services.location import Confirmation, SiteUpdate, confirmed, read_site, save_site
 from app.services.normas_seed import utility_key_to_slug
 from app.services.utility_modules import BY_SLUG, manifest_for, module_for
+from app.services.utility_modules.neo_gd import evidence as neo
 from app.services.utility_modules.coordinates import format_sirgas_bundle
 from app.services.utility_modules.manifest import (
     ManifestoModulo,
@@ -61,6 +62,7 @@ STEP_ID_BY_NUMBER: dict[int, str] = {num: sid for sid, num, _, _ in STEP_ORDER}
 STEP_TITLE_BY_ID: dict[str, str] = {sid: title for sid, _, title, _ in STEP_ORDER}
 
 UPLOAD_LABELS: dict[str, str] = {
+    **neo.UPLOADS,
     "procuracao_assinada": "Procuração assinada pelo titular",
     "art_assinada": "PDF da ART/TRT emitida (CREA/CFT)",
     "identificacao_titular": "Documento de identificação do titular (RG/CNH ou Contrato Social PJ)",
@@ -85,7 +87,7 @@ def _guided_state_raw(project: Project) -> dict[str, Any]:
 
 def _set_guided_state_raw(project: Project, state: dict[str, Any]) -> None:
     hom_cfg = dict(project.homologation_config or {})
-    hom_cfg["guided_flow"] = state
+    hom_cfg["guided_flow"] = dict(state)
     project.homologation_config = hom_cfg
 
 
@@ -149,6 +151,9 @@ def compute_base_fingerprint(project: Project, profile: TechnicalProfile | None)
         payload["ess_profile"] = ess_review.profile_digest(profile)
         payload["ess_evidence"] = {k: ((state.get("uploads") or {}).get(k) or {}).get("sha256")
                                    for k in ess_review.EVIDENCE.values()}
+    if project.utility_company == "Neoenergia Elektro":
+        payload["module_fields"] = neo.technical_fields(neo.fields(project))
+        payload["anexos"] = state.get("uploads") or {}
     raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
@@ -196,6 +201,13 @@ def handle_utility_switch(project: Project, old_utility: str, new_utility: str) 
     all_fields = dict(state.get("module_fields") or {})
     discarded_fields: list[str] = []
 
+    if old_group == neo.GROUP:
+        old_group = manifest_for(old_utility).identidade.id
+        state.pop("neo_review", None)
+        state.pop("neo_events", None)
+        state["uploads"] = {k: v for k, v in state.get("uploads", {}).items() if k not in neo.UPLOADS}
+    if new_group == neo.GROUP:
+        new_group = manifest_for(new_utility).identidade.id
     if old_group != new_group:
         old_delta = all_fields.pop(old_group, None)
         # Compatibilidade se salvo de forma plana anteriormente
@@ -278,6 +290,8 @@ def _module_extras(fields: dict[str, Any], manifest: ManifestoModulo, *, writing
                     raise HTTPException(422, f"Escolha uma opção válida para {field.rotulo}.")
                 # Opção legada removida do manifesto volta a ficar pendente.
                 extras.pop(field.id)
+    if writing and manifest.identidade.id.startswith(neo.GROUP):
+        neo.validate_inputs(extras, manifest)
     return extras
 
 
@@ -458,6 +472,8 @@ def build_guided_flow_response(
     for doc_kind, label in UPLOAD_LABELS.items():
         if doc_kind in ess_review.EVIDENCE.values():
             continue  # A revisão ESS exibe somente os itens aplicáveis e o hash conferido.
+        if doc_kind in neo.UPLOADS and manifest.identidade.id != neo.GROUP:
+            continue
         info = raw_uploads.get(doc_kind) or {}
         uploads_map[doc_kind] = UploadStatusItem(
             doc_kind=doc_kind,
@@ -698,6 +714,12 @@ def build_guided_flow_response(
             campo_destino="procuracao_assinada",
         )
 
+    for idx, reason in enumerate(dossier.neo_pending):
+        add_pendencia(
+            codigo=f"NEO_REVISAO_{idx}", titulo=reason, o_que_falta=reason,
+            por_que_exigido="Conferência documental e técnica do projeto.",
+            norma_ref=rule.norm_code, severidade="pendencia", etapa_destino="documentos_concessionaria",
+        )
     readiness = []
     report = None
     # 6. Validações estruturadas específicas do módulo registrado
@@ -716,7 +738,7 @@ def build_guided_flow_response(
             if code == "ESS" and item["codigo"] == "ENERGISA_ANEXO_III_CONTINUACAO":
                 continue
             add_pendencia(**item)
-        if getattr(module, "STRICT_STUDY_BLOCKING", False):
+        if getattr(module, "STRICT_STUDY_BLOCKING", False) or code == neo.ELEKTRO:
             from app.services.engineering_engine import compute_engineering_result
 
             eng_findings = compute_engineering_result(project, db=db)
@@ -983,6 +1005,7 @@ def build_guided_flow_response(
         coordenadas_sirgas=coords_payload,
         applicant_is_holder=app_ctx["applicant_is_holder"],
         credit_change_requested=app_ctx["credit_change_requested"],
+        neo_review=dossier.neo_review,
         module_fields=extra_fields,
         uploads=uploads_map,
         invalidation=InvalidationStatus(
@@ -1019,6 +1042,7 @@ def update_guided_flow_state(
     project: Project,
     profile: TechnicalProfile | None,
     payload: GuidedFlowStateUpdate,
+    *, actor: str | None = None,
 ) -> GuidedFlowResponse:
     """Atualiza etapa/subetapa respeitando o desbloqueio sequencial, campos extras do manifesto e pino SIRGAS2000."""
     state = _guided_state_raw(project)
@@ -1075,6 +1099,7 @@ def update_guided_flow_state(
     if payload.dispensar_aviso_troca:
         state.pop("utility_switch_notice", None)
 
+    previous = neo.fields(project)
     if payload.module_fields is not None:
         all_fields = dict(state.get("module_fields") or {})
         group_id = manifest.identidade.id
@@ -1143,6 +1168,20 @@ def update_guided_flow_state(
     state["maior_etapa_desbloqueada"] = maior
     state["visitadas"] = sorted(visitadas)
     _set_guided_state_raw(project, state)
+    if payload.neo_confirm_hash:
+        if manifest.identidade.id != neo.GROUP or not actor or payload.neo_confirm_hash != neo.review_digest(project, profile):
+            raise HTTPException(409, "A versão mudou. Salve e confira os dados atuais.")
+        state["neo_review"] = {"digest": payload.neo_confirm_hash, "at": _utcnow_iso(), "actor": actor}
+        _set_guided_state_raw(project, dict(state))
+    if manifest.identidade.id == neo.GROUP:
+        event = neo.new_event(previous, neo.fields(project))
+        if event:
+            if event["neo_etapa"] == "Pronto para portal":
+                result = build_guided_flow_response(db, project, profile)
+                if result.revisao_final.bloqueado_exportacao_pronto:
+                    raise HTTPException(422, "Resolva as pendências antes de marcar como pronto.")
+            state["neo_events"] = [*state.get("neo_events", []), dict(event, at=_utcnow_iso(), actor=actor)]
+            _set_guided_state_raw(project, dict(state))
     db.add(project)
     db.commit()
     db.refresh(project)

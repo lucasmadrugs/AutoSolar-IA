@@ -263,6 +263,22 @@ export function UtilityDocumentsStep({
     }
   }
 
+  async function confirmNeoReview() {
+    if (!flow.neo_review) return;
+    setSaving(true);
+    try {
+      const updated = await updateProjectGuidedFlow(project.id, {
+        neo_confirm_hash: flow.neo_review.digest,
+      });
+      onFlowUpdated(updated);
+      setFeedback({ type: "success", text: "Conferência da versão salva registrada. Consulte as pendências na revisão final." });
+    } catch (err) {
+      setFeedback({ type: "error", text: err instanceof Error ? err.message : "Revise os dados salvos." });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleUpload(kind: string, file: File | null) {
     if (!file) return;
     setUploadingKind(kind);
@@ -830,6 +846,37 @@ export function UtilityDocumentsStep({
             )}
 
             {/* Uploads exigidos na subetapa */}
+            {activeSub.id === "neo_oficiais" && flow.neo_review && (
+              <section className="space-y-3 rounded-xl border border-[var(--border)] p-4 text-sm">
+                <h4 className="font-bold">Conferência do RT · {flow.neo_review.installed_kw} kW · {flow.neo_review.band}</h4>
+                <p>Salve as alterações antes de conferir. A revisão abrange os dados salvos, os anexos e a decisão sobre a ordem do medidor. Confira assinaturas e modelos nos originais.</p>
+                <details>
+                  <summary className="cursor-pointer">Versão salva e SHA-256 dos anexos</summary>
+                  <code className="break-all">{flow.neo_review.digest}</code>
+                  {Object.entries(flow.neo_review.documents).map(([name, hash]) => (
+                    <p className="my-2 break-all" key={name}>{name} · <code>{hash}</code></p>
+                  ))}
+                </details>
+                {flow.neo_review.record ? (
+                  <p>Conferência registrada em {new Date(flow.neo_review.record.at).toLocaleString("pt-BR")}.</p>
+                ) : (
+                  <button type="button" className="rounded-lg bg-slate-900 px-3 py-2 text-white"
+                    disabled={saving || !!uploadingKind || JSON.stringify(moduleFields) !== JSON.stringify(flow.module_fields)}
+                    onClick={confirmNeoReview}>Registrar conferência da versão salva</button>
+                )}
+              </section>
+            )}
+            {activeSub.id === "neo_andamento" && flow.neo_review && (
+              <ol className="space-y-2 text-sm">
+                {flow.neo_review.events.map((event) => (
+                  <li key={event.at} className="break-words border-l-2 pl-3">
+                    <strong>{event.neo_etapa}</strong> · {new Date(event.at).toLocaleString("pt-BR")} · {event.neo_protocolo}
+                    {event.neo_etapa === "Devolutiva" && <p>{event.neo_devolutiva}</p>}
+                    {["Correção", "Reenvio"].includes(event.neo_etapa) && <p>{event.neo_correcao}</p>}
+                  </li>
+                ))}
+              </ol>
+            )}
             {activeSub.uploads.length > 0 && (
               <div className="space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
@@ -868,7 +915,7 @@ export function UtilityDocumentsStep({
                         <input
                           id={`field-${up.doc_kind}`}
                           type="file"
-                          accept=".pdf,.jpg,.jpeg,.png,.webp"
+                          accept={up.doc_kind.startsWith("neo_") ? ".pdf" : ".pdf,.jpg,.jpeg,.png,.webp"}
                           className="sr-only"
                           onChange={(e) => handleUpload(up.doc_kind, e.target.files?.[0] ?? null)}
                         />
