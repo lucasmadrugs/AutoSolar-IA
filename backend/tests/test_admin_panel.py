@@ -215,6 +215,53 @@ def test_admin_helpers_masking_escaping_and_metadata_allowlist():
     assert normalize_admin_stage_label("Concluído") == "Concluído"
 
 
+def test_admin_module_isolation_from_utility_and_storage_modules():
+    import ast
+
+    repo_backend = Path(__file__).resolve().parents[1]
+    admin_files = (
+        repo_backend / "app/api/v1/admin.py",
+        repo_backend / "app/schemas/admin.py",
+        repo_backend / "app/services/admin_service.py",
+        repo_backend / "app/services/admin_validators.py",
+    )
+    forbidden_fragments = (
+        "utility_modules",
+        "neo_gd",
+        "neoenergia",
+        "energisa",
+        "ess_review",
+        "storage_service",
+        "dossier_manifest",
+        "guided_flow",
+    )
+    for file_path in admin_files:
+        tree = ast.parse(file_path.read_text(encoding="utf-8"), filename=str(file_path))
+        for node in ast.walk(tree):
+            targets: list[str] = []
+            if isinstance(node, ast.Import):
+                targets.extend(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                if node.module:
+                    targets.append(node.module)
+                targets.extend(alias.name for alias in node.names)
+            for target in targets:
+                for fragment in forbidden_fragments:
+                    assert fragment not in target, (
+                        f"Acoplamento proibido em {file_path.name}: import '{target}' contém '{fragment}'"
+                    )
+
+    utility_root = repo_backend / "app/services/utility_modules"
+    for util_file in utility_root.rglob("*.py"):
+        tree = ast.parse(util_file.read_text(encoding="utf-8"), filename=str(util_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    assert "admin" not in alias.name, f"{util_file} importa módulo admin: {alias.name}"
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                assert "admin" not in node.module, f"{util_file} importa módulo admin: {node.module}"
+
+
 def test_admin_permission_matrix_and_read_only_methods(env):
     with (
         TestClient(app) as anon,

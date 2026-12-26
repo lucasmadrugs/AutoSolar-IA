@@ -13,12 +13,12 @@ from app.core.security_crypto import ANONYMIZED_PLACEHOLDER
 from app.schemas.admin import AdminScalar
 from app.schemas.normas import NORMA_CATEGORIA_LABELS, NORMA_STATUS_LABELS
 from app.services.concessionarias_rules import (
+    BY_CODE,
     CONCESSIONARIAS_CAD_RULES,
     LEGACY_UTILITY_ALIASES,
     resolve_utility_key,
 )
 from app.services.normas_seed import utility_key_to_slug
-from app.services.utility_modules import BY_CODE
 
 GLOBAL_AUDIT_ACTIONS: Final[tuple[str, ...]] = (
     "GLOBAL_CATALOG_SYNC",
