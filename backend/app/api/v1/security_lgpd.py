@@ -307,7 +307,13 @@ def anonymize_cliente_lgpd(
         proj.art_config = {}
         gf = hom_cfg.get("guided_flow")
         if isinstance(gf, dict):
+            from app.services.ess_review import pending_deletes
             gf_copy = dict(gf)
+            for key in pending_deletes(proj, gf_copy):
+                remove_file(key)
+                deleted_files += 1
+            gf_copy.pop("ess_pending_deletes", None)
+            gf_copy.pop("ess_confirmations", None)
             uploads = gf_copy.get("uploads")
             if isinstance(uploads, dict):
                 for item in uploads.values():

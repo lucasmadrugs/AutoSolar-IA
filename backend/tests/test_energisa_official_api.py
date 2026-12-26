@@ -105,7 +105,10 @@ def test_individual_and_validation(account):
     bad = client.post(
         url + "/homologation/document/official_sheet", json={"official_forms": {"city": "Teste"}}
     )
-    assert bad.status_code == 422 and "C9" in bad.text and "52998224725" not in bad.text
+    assert bad.status_code == 422 and "CONFIG_NAO_SALVA" in bad.text and "52998224725" not in bad.text
+    preview = client.post(url + "/homologation/preview", json={"official_forms": {"city": "Teste"}})
+    assert preview.status_code == 200
+    assert "C9" in str(preview.json()["bloqueios_exportacao"])
 
 
 @pytest.mark.skipif(not shutil.which("soffice"), reason="Requer Calc instalado como no Dockerfile")

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.services.utility_modules import code_for
 from app.services.bom_documents import protection
 
 import io
@@ -1241,7 +1242,7 @@ def generate_unifilar_bundle(
             or (project.connection_type == "Trifásico" and min(project.system_power_kwp, project.inverter_power_kw) > 10)
         ))
         or (not getattr(module, "HANDLES_OWN_DISCONNECT_LAYOUT", False) and visible_disconnect != bool(layout.spec["topologia"]["seccionadora_visivel"]))
-        or (module and module.scope_errors(project, module.BY_SLUG[slug], config)
+        or (module and module.scope_errors(project, code_for(module, slug), config)
             and (project.status != "modelo" or (slug == "energisa-sul-sudeste" and project.connection_type == "Monofásico")))
         or utility_key == "Equatorial"
         or (slug in EQUATORIAL_BT and (

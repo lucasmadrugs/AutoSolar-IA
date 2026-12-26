@@ -141,10 +141,13 @@ def checked_result(result):
     return result
 
 
-async def inspect_pdf(raw, tenant):
+async def inspect_passive_pdf(raw, tenant):
     with guarded_operation("invoice_native", tenant=tenant, timeout=0):
-        result = checked_result(await supervised(raw, "art", 0, time.monotonic() + 10))
-    pages = result["pages"]
+        return checked_result(await supervised(raw, "art", 0, time.monotonic() + 10))
+
+
+async def inspect_pdf(raw, tenant):
+    pages = (await inspect_passive_pdf(raw, tenant))["pages"]
     return parse_fields("\n".join(layout(boxes) for boxes in pages)), len(pages)
 
 

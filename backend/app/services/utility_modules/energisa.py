@@ -32,7 +32,7 @@ RETIRED = re.compile(
 DSV = "DSV externo não verificado na NDU 013 v9. Confirmar com a distribuidora. Ver elemento de desconexão na Tabela 11."
 ICP = "aguardando assinatura ICP-Brasil pelo RT"
 PROXY = "Procuração de terceiro em cartório ou ICP-Brasil. Confirmar no portal, item não localizado no recorte da NDU 013."
-PLATE = "NDU 013.13 · 25 × 18 cm junto à medição. PVC ou acrílico ≥ 1 mm, tinta anticorrosiva, sem adesivo."
+PLATE = "NDU 013.13 · junto ao padrão ou caixa de medição (25 × 18 cm como referência). PVC ou acrílico ≥ 1 mm, tinta anticorrosiva, sem adesivo."
 ALERTS = {
     "placa": "O item 7.2.6(c) cita o item 10.8 para a placa. A sinalização aparece no item 11.9, p. 66.",
     "vigencia_001": "NDU 001 v7.0 · vigência informada de 01/11/2024 e histórico da p. 161 de 01/07/2024. Revalidar.",
@@ -971,7 +971,7 @@ def get_manifest():
             dsv_obrigatorio_bt_com_inversor=False,
             dsv_regra=DSV,
             placa_advertencia=PlacaAdvertenciaSpec(
-                dimensoes_mm="250 × 180 mm (25 × 18 cm)",
+                dimensoes_mm="250 × 180 mm (25 × 18 cm, referência gráfica)",
                 texto="CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA",
                 material="PVC ou acrílico ≥ 1 mm, tinta anticorrosiva",
                 quantidade_minima=1,

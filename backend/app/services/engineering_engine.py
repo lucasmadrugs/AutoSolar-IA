@@ -11,6 +11,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.services.utility_modules import code_for
 from app.schemas.engineering import (
     ENGINEERING_RULES_VERSION,
     ENGINEERING_SCHEMA_VERSION,
@@ -353,7 +354,7 @@ def compute_engineering_result(
     nominal_v = int(sizing.get("nominal_voltage_v") or (rule.v_tri if is_tri_inv else rule.v_mono))
     entrance_v = int(rule.v_tri if conn_type == "Trifásico" else rule.v_mono)
     if module and conn_type in POLES:
-        entrance_v = module.entry_voltage(module.BY_SLUG[slug], frozen.get("grid_voltage") or cfg_dict.get("grid_voltage"), POLES[conn_type])
+        entrance_v = module.entry_voltage(code_for(module, slug), frozen.get("grid_voltage") or cfg_dict.get("grid_voltage"), POLES[conn_type])
     elif frozen.get("grid_voltage") and "/" in str(frozen["grid_voltage"]):
         try:
             fn, ff = map(int, str(frozen["grid_voltage"]).split("/", 1))
@@ -593,7 +594,11 @@ def compute_engineering_result(
             block("ARRANJO_DIVERGENTE", "Revise a distribuição dos módulos por MPPT.")
         if inv_strings_per_mppt and max_parallel > inv_strings_per_mppt:
             block("STRINGS_MPPT_EXCEDIDAS", "Quantidade de strings excede o limite por MPPT.")
-        if gpv_required:
+        if canonical_rule.utility_key == "Energisa Sul-Sudeste":
+            if gpv_required or bom_vals.get("fuse") not in (None, "Sem fusível"):
+                require("gpv", bool(bom_vals.get("fuse") and bom_vals.get("fuse_a") and mod_max_fuse),
+                        "Informe o gPV e o limite de fusível da ficha do módulo para conferir a coordenação.")
+        elif gpv_required:
             require("gpv", False, "Lucas/RT deve confirmar a coordenação gPV. BOM legado 1,4 × Isc e motor 1,5 × Isc.")
 
     mod_has_ds = bool(mod_doc and getattr(mod_doc, "datasheet_url", None))

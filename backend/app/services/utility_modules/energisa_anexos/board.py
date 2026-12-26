@@ -164,7 +164,7 @@ def _front(d, s, spec):
     plaque(d, spec, 748, 277, 91)
     for i, t in enumerate(
         [
-            "250 × 180 mm   /   PVC ou acrílico ≥ 1 mm",
+            "Ref. 250 × 180 mm   /   PVC ou acrílico ≥ 1 mm",
             "Tinta anticorrosiva, sem adesivo.",
             "Instalar junto à medição. NDU 013 p. 66.",
         ]

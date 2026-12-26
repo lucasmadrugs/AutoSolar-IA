@@ -39,6 +39,14 @@ def refresh_registry(modules: tuple[Any, ...] | None = None) -> None:
     BY_NAME, BY_CODE, BY_SLUG, BY_GROUP_ID = _build_indexes()
 
 
+def code_for(module, slug):
+    from fastapi import HTTPException
+    code = module.BY_SLUG.get(slug)
+    if not code:
+        raise HTTPException(422, "Confira a distribuidora e o módulo de documentos do projeto.")
+    return code
+
+
 def module_for(name: str | None):
     if not name:
         return None
@@ -51,7 +59,14 @@ def manifest_for(name: str | None, fallback_rule: Any = None) -> ManifestoModulo
     """Retorna o ManifestoModulo registrado ou um manifesto genérico honesto quando houver fallback_rule."""
     module = module_for(name)
     if module is not None:
-        return module.get_manifest()
+        manifest = module.get_manifest()
+        if BY_CODE.get(name.strip().upper(), name.strip()) == "Energisa Sul-Sudeste":
+            from app.services.ess_review import DEADLINES, PORTAL, STUDY_NOTICE
+            manifest = manifest.model_copy(deep=True)
+            manifest.identidade.promessa_honesta = STUDY_NOTICE
+            manifest.protocolo.prazos_criticos = ["Expectativas de acompanhamento, sem garantia de prazo.", *DEADLINES]
+            manifest.protocolo.nomes_esperados.append(PORTAL)
+        return manifest
     if fallback_rule is not None:
         return build_generic_fallback_manifest(fallback_rule)
     return None

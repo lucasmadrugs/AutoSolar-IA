@@ -26,7 +26,7 @@ NORMATIVE_SOURCES: dict[str, dict[str, Any]] = {
         "detail": "Conferir proteção gPV por MPPT e coordenação com módulo e cabo. Fator mínimo pendente.",
         "uncertainty": (
             "bom_electrical.py legado usa 1,4×Isc. Este validador aplica 1,5×Isc (critério conservador). "
-            "Lucas e RT devem confirmar o fator antes da emissão."
+            "Na ESS, a NDU não fixa o fator. Conferir desvios com o RT (prática ESS-1)."
         ),
     },
     "voltage_drop": {
@@ -52,19 +52,13 @@ NORMATIVE_SOURCES: dict[str, dict[str, Any]] = {
     "ess_table5": {
         "norm_ref": "NDU 013 v9.0 §8.2 Tabela 5",
         "detail": "ESS 127/220 V: Mono ≤ 8,80 kW, Bi ≤ 17,70 kW, Tri ≤ 75,00 kW.",
-        "uncertainty": "Redes 254 V (Tabela 8) e 230/115 V (Tabela 4 vs 7) seguem bloqueadas como fora de escopo.",
+        "uncertainty": "Conferir rede 254 V (Tabela 8, até 23 kW mono/bi). O limite elétrico não amplia o escopo dos desenhos.",
     },
     "equipment_docs": {
         "norm_ref": "Portarias INMETRO 140/2022 e 515/2023",
         "detail": "Exige datasheet, certificado INMETRO ativo e modelo idêntico ao projetado.",
         "uncertainty": None,
     },
-}
-
-ESS_TABLE5_MAX_KW: dict[str, float] = {
-    "Monofásico": 8.80,
-    "Bifásico": 17.70,
-    "Trifásico": 75.00,
 }
 
 EPS = 1e-6
@@ -119,6 +113,9 @@ def evaluate_electrical_validations(
     pronto: list[EngineeringFinding] = []
     alerts: list[EngineeringFinding] = []
 
+    from app.services.ess_review import is_ess as matches_ess
+
+    is_ess = matches_ess(eng.utility_company)
     eq = eng.equipment
     dc = eng.dc_circuit
     ac = eng.ac_circuit
@@ -219,23 +216,28 @@ def evaluate_electrical_validations(
         )
 
     # 3. Strings em paralelo (>= 3) e coordenação de fusível gPV
-    if dc.gpv_fuse_required or max_par >= 3:
+    ratings = [(s.mppt_index, _parse_fuse_rating_a(s.fuse_spec)) for s in eng.strings]
+    if dc.gpv_fuse_required or max_par >= 3 or (is_ess and any(a is not None for _, a in ratings)):
         min_gpv = round(1.5 * eq.module_isc_a, 4)
         max_candidates = [v for v in (eq.module_max_fuse_a, dc.dc_ampacity_corrected_a) if v is not None]
+        if is_ess:
+            # ESS-1 · teto de segurança do produto, não um fator prescrito pela NDU.
+            max_candidates.append(2.4 * eq.module_isc_a)
+        below_legacy = False
         max_gpv = min(max_candidates) if max_candidates else None
         has_missing_fuse = False
         has_low_fuse = False
         has_coord_fuse = False
-        for s in eng.strings:
-            if mppt_parallel[s.mppt_index] < 3:
+        for channel, rating in ratings:
+            if mppt_parallel[channel] < 3 and (not is_ess or rating is None):
                 continue
-            rating = _parse_fuse_rating_a(s.fuse_spec)
-            if rating is None:
+            if rating is None or rating <= 0:
                 has_missing_fuse = True
-            elif rating < min_gpv - EPS:
-                has_low_fuse = True
             elif max_gpv is not None and rating > max_gpv + EPS:
                 has_coord_fuse = True
+            elif rating < min_gpv - EPS:
+                has_low_fuse = True
+                below_legacy |= rating < 1.4 * eq.module_isc_a - EPS
         if has_missing_fuse:
             hard.append(
                 EngineeringFinding(
@@ -256,10 +258,14 @@ def evaluate_electrical_validations(
                 EngineeringFinding(
                     code="FUSIVEL_GPV_INSUFICIENTE",
                     title="Fusível gPV abaixo de 1,5 × Isc",
-                    detail=f"Lucas/RT deve decidir entre 1,4 × Isc (BOM legado) e 1,5 × Isc ({min_gpv:.2f} A).",
+                    detail=(
+                        "Abaixo de 1,4 × Isc. Redimensione o fusível. A confirmação não dispensa este piso."
+                        if below_legacy else
+                        f"Entre 1,4 e 1,5 × Isc. Piso recomendado de 1,5 × Isc ({min_gpv:.2f} A). Confirmar com o RT."
+                    ),
                     norm_ref=NORMATIVE_SOURCES["gpv_fuse_factor"]["norm_ref"],
                     severity="pronto_blocker",
-                    source_rule="gpv_fuse_min",
+                    source_rule="gpv_below_floor" if below_legacy else "gpv_fuse_min",
                     uncertainty=NORMATIVE_SOURCES["gpv_fuse_factor"]["uncertainty"],
                 )
             )
@@ -267,8 +273,8 @@ def evaluate_electrical_validations(
             hard.append(
                 EngineeringFinding(
                     code="FUSIVEL_GPV_COORDENACAO",
-                    title="Fusível gPV acima de I_mod_max_fuse ou ampacidade CC",
-                    detail=f"Fusível gPV excede o limite coordenado ({max_gpv:.2f} A) do módulo/cabo CC.",
+                    title="Fusível gPV acima do limite de coordenação",
+                    detail=f"Fusível gPV excede o limite coordenado ({max_gpv:.2f} A)." + (" Verifique 2,4 × Isc, módulo e cabo." if is_ess else ""),
                     norm_ref=NORMATIVE_SOURCES["gpv_fuse_factor"]["norm_ref"],
                     severity="hard_blocker",
                     source_rule="gpv_fuse_max",
@@ -365,7 +371,10 @@ def evaluate_electrical_validations(
             )
         )
     if (
-        not dc.dc_spd_ucpv_v
+        (is_ess and any((v or 0) <= 0 for v in (
+            dc.dc_spd_in_ka, dc.dc_spd_imax_ka, ac.ac_spd_in_ka, ac.ac_spd_imax_ka
+        )))
+        or not dc.dc_spd_ucpv_v
         or not ac.ac_spd_uc_v
         or dc.dc_spd_in_ka is None
         or dc.dc_spd_imax_ka is None
@@ -468,18 +477,28 @@ def evaluate_electrical_validations(
         )
 
     # 8. Limites ESS Tabela 5, potência disponível e compatibilidade de fase
-    is_ess = "sul-sudeste" in eng.utility_company.lower() or eng.utility_company.upper() == "ESS"
-    if is_ess and (not grid or grid == "127/220") and conn_type in ESS_TABLE5_MAX_KW:
-        max_kw = ESS_TABLE5_MAX_KW[conn_type]
-        if eng.inverter_power_kw > max_kw + EPS:
+    if is_ess:
+        from app.services.bt_entry import POLES
+        from app.services.utility_modules.energisa import connection
+
+        network = {"220/127": "127/220", "254": "127/254"}.get(grid, grid or "127/220")
+        match = connection("ESS", network, POLES.get(conn_type))
+        if not match and network == "127/254":
+            hard.append(EngineeringFinding(
+                code="LIGACAO_ESS_254", title="Ligação fora da Tabela 8 (ESS)",
+                detail="Rede de 254 V prevista somente para mono ou bifásico.",
+                norm_ref="NDU 013 v9.0 · Tabela 8", severity="hard_blocker", source_rule="ess_table8_limit",
+            ))
+        if match and eng.inverter_power_kw > match[3] + EPS:
+            table, _, _, max_kw = match
             hard.append(
                 EngineeringFinding(
-                    code="LIMITE_TABELA5_ESS",
-                    title="Potência do inversor excede limite da Tabela 5 (ESS)",
-                    detail=f"{conn_type} 127/220 V: {eng.inverter_power_kw:.2f} kW > {max_kw:.2f} kW.",
-                    norm_ref=NORMATIVE_SOURCES["ess_table5"]["norm_ref"],
+                    code=f"LIMITE_TABELA{table}_ESS",
+                    title=f"Potência do inversor excede limite da Tabela {table} (ESS)",
+                    detail=f"{conn_type} {network} V: {eng.inverter_power_kw:.2f} kW > {max_kw:.2f} kW.",
+                    norm_ref=f"NDU 013 v9.0 §8.2 Tabela {table}",
                     severity="hard_blocker",
-                    source_rule="ess_table5_limit",
+                    source_rule=f"ess_table{table}_limit",
                 )
             )
     if ac.available_power_kw is not None and eng.inverter_power_kw > ac.available_power_kw + EPS:

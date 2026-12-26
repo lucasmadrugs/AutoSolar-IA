@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
+from app.services.utility_modules import code_for
 from app.services.concessionarias_rules import (
     requires_utility_review,
     resolve_utility_key,
@@ -48,7 +49,7 @@ def cad_errors(project, module, slug, config, layout, entry, override) -> list[s
             return ["Sem módulo normativo para o desenho."]
         return []
     strict = getattr(module, "STRICT_STUDY_BLOCKING", False)
-    code = module.BY_SLUG[slug]
+    code = code_for(module, slug)
     errors: list[str] = []
     if strict:
         errors.extend(module.scope_errors(project, code, config))
@@ -96,7 +97,7 @@ def protocol_status(project, module, slug, cfg, layout, entry, supported, site, 
     }
 
     if module:
-        code = module.BY_SLUG[slug]
+        code = code_for(module, slug)
         strict = getattr(module, "STRICT_STUDY_BLOCKING", False)
         reviewed = (layout.spec or {}).get("revisao_visual_humana") is True
         status.update(

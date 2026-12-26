@@ -1,6 +1,7 @@
 """Conferência da entrada em BT para as pranchas com um inversor string."""
 from dataclasses import dataclass
 
+from app.services.utility_modules import code_for
 from app.services.utility_modules import BY_SLUG
 from app.services.solar_engine import inverter_phase_current
 from engine.unifilar import EQ_TABELA_1, EQUATORIAL_BT, NEO_TABELA_2, REGIONAIS_BT, REGIONAIS_FN
@@ -45,7 +46,7 @@ def review_entry(project, slug: str, config: dict) -> EntryReview:
     grid = config.get("grid_voltage")
     voltage = s["nominal_voltage_v"]
     module = BY_SLUG.get(slug)
-    code = module.BY_SLUG[slug] if module else None
+    code = code_for(module, slug) if module else None
     if grid not in (module.available_grids(code) if module else ("127/220", "220/380")):
         grid = "TENSÃO DA REDE PENDENTE"
         warnings.append("Confirmar a tensão da UC com a distribuidora.")

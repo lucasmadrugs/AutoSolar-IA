@@ -808,6 +808,15 @@ def delete_project(
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     code = project.code
 
+    from app.services.ess_review import pending_deletes
+    state = (project.homologation_config or {}).get("guided_flow") or {}
+    for key in pending_deletes(project, state):
+        try:
+            removed = delete_private_file(key, missing_ok=True)
+        except Exception:
+            removed = False
+        if not removed:
+            raise HTTPException(503, "A limpeza de evidências ESS ainda está pendente.")
     for att in project.attachments:
         delete_private_file(att.storage_key or att.file_url)
     hom_cfg = project.homologation_config or {}
