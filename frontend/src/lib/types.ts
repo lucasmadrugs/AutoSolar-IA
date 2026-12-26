@@ -1925,8 +1925,8 @@ export interface GuidedFlowResponse {
     installed_kw: number;
     band: string;
     documents: Record<string, string>;
-    record: { at: string; actor: string } | null;
-    events: Array<{ neo_etapa: string; at: string; neo_protocolo?: string; neo_devolutiva?: string; neo_correcao?: string }>;
+    record: { at: string; actor: string; name?: string | null } | null;
+    events: Array<{ id: string; neo_etapa: string; at: string; neo_protocolo?: string; neo_devolutiva?: string; neo_correcao?: string }>;
   } | null;
   module_fields: Record<string, unknown>;
   uploads: Record<string, UploadStatusItem>;

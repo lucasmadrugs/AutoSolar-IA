@@ -777,7 +777,7 @@ def update_project(
             or payload.location or previous_address != project.installation_address):
         refresh_energy(project)
     if payload.utility_company is not None and old_utility != (project.utility_company or ""):
-        handle_utility_switch(project, old_utility, project.utility_company or "")
+        handle_utility_switch(project, old_utility, project.utility_company or "", db=db, ctx=ctx)
 
     from app.services.engineering_engine import sync_project_engineering_result
 

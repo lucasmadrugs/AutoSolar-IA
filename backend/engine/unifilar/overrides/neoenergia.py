@@ -10,7 +10,7 @@ def render(*, drawer, spec, project, title_block, strings, entry):
     if reviewed:
         spec = dict(spec, notas=[
             "Medidor antes do DJ conforme DIS-NOR-030 §6.12.1.1.",
-            "Divergência com DIS-NOR-031 §7.8.3. Ver decisão escrita no memorial.",
+            "Divergência com DIS-NOR-031 §7.8.3. Conferir decisão escrita.",
             *spec["notas"][2:],
         ])
     panel(d, spec, project, title_block, strings, entry)

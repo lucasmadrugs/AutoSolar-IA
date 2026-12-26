@@ -1776,7 +1776,7 @@ def generate_homologation_zip(
     """Empacota todo o dossiê de homologação em um arquivo .ZIP padronizado com manifesto verificável."""
     import json
     from app.services.dossier_crosscheck import generated_sheet_cells, run_dossier_crosscheck
-    from app.services.dossier_manifest import build_dossier_manifest, reject_unsaved_export
+    from app.services.dossier_manifest import build_dossier_manifest, export_manifest, reject_unsaved_export
     from app.services.ess_review import STUDY_NOTICE, is_ess
 
     reject_unsaved_export(export_mode, config_override)
@@ -1816,7 +1816,7 @@ def generate_homologation_zip(
     )
     if export_mode == "pronto" and manifest["readiness_reasons"]:
         raise HTTPException(422, manifest["readiness_reasons"])
-    files["00_Manifesto_Dossie.json"] = json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8")
+    files["00_Manifesto_Dossie.json"] = json.dumps(export_manifest(manifest), ensure_ascii=False, indent=2).encode("utf-8")
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -1991,7 +1991,7 @@ def generate_unified_dossier_pdf(
     if dossier.sigla_distribuidora in neo_docs.PROFILES:
         scope_summary = manifest.escopo.resumo_suportado
         readiness_label = (
-            "Conferência registrada pelo RT. Originais assinados no ZIP. A distribuidora decide sobre o pedido."
+            "Conferência interna registrada. Originais no ZIP. A distribuidora decide sobre o pedido."
             if export_mode == "pronto" and dossier.apto_para_protocolo else "Estudo para conferência do responsável técnico."
         )
     cover_html = f"""<!DOCTYPE html>

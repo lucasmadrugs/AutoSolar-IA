@@ -107,7 +107,7 @@ SPECIAL = (
     "Zero-grid ou SCRPI", "Bateria ou armazenamento", "Padrão rural ou especial",
 )
 
-# O rótulo descreve a verificação pelo RT. Os dados cadastrais continuam na fonte única.
+# O rótulo descreve a conferência interna. Os dados cadastrais continuam na fonte única.
 SURVEY = {
     "neo_escopo": ("Enquadramento da instalação", ("BT convencional", *SPECIAL)),
     "neo_categoria": ("Categoria real de entrada", tuple(k for table in CATEGORIES.values() for k in table)),
@@ -140,9 +140,9 @@ REVIEW = {
     "neo_versao": ("Versão ou data dos modelos conferidos no portal", "text"),
     "neo_projetista": ("Cadastro do projetista e poderes de representação verificados", "boolean"),
     "neo_art_kw": ("Potência declarada na ART/TRT (kW)", "number"),
-    "neo_quitacao": ("ART/TRT de projeto e execução quitada e assinada pelo cliente e pelo RT", "boolean"),
-    "neo_conferencia": ("RT conferiu modelos exatos, tensão, registro ativo ou certificado aplicável, campos, anexos e assinaturas", "boolean"),
-    "neo_diagrama": ("RT revisou o completo e confirmou a ordem medidor → disjuntor", "boolean"),
+    "neo_quitacao": ("Conferi a ART/TRT de projeto e execução e os requisitos de assinatura e quitação aplicáveis no portal", "boolean"),
+    "neo_conferencia": ("Conferi modelos exatos, tensão, registro ativo ou certificado aplicável, campos, anexos e assinaturas", "boolean"),
+    "neo_diagrama": ("Conferi o unifilar completo e a evidência escrita da ordem medidor → disjuntor", "boolean"),
     "neo_reanexo": ("Conferi os modelos e reanexei os arquivos nos campos corretos do portal", "boolean"),
     "neo_parecer": ("Referência da conferência, condições locais e exigências do portal", "textarea"),
 }
@@ -216,8 +216,8 @@ def configure(manifest, code):
     for idx, (key, title, detail, items, uploads) in enumerate([
         ("campo", "Fatura e padrão real", "Conferir em campo. Demanda somente para trifásico.", SURVEY, []),
         ("protecao", "Arranjo e proteções", "Registrar evidências e decisões técnicas.", TECHNICAL, []),
-        ("oficiais", "Modelos oficiais e revisão do RT",
-         "Baixe no portal, confira, assine e reanexe nos campos correspondentes. Preserve os nomes. "
+        ("oficiais", "Modelos oficiais e conferência interna",
+         "Baixe no portal, confira, obtenha as assinaturas aplicáveis e reanexe nos campos correspondentes. Preserve os nomes. "
          "O simplificado não substitui o unifilar completo do projetista. Envie o contrato social somente para PJ.",
          REVIEW, list(UPLOADS)),
         ("andamento", "Acompanhamento", "Registre eventos reais. " + " ".join(DEADLINES), TRACKING, []),

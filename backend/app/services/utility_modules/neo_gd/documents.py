@@ -27,7 +27,7 @@ def table(rows):
 
 def pdf(dossier, title, content, fc):
     profile = PROFILES[dossier.sigla_distribuidora]
-    mode = "Conferência do RT" if dossier.apto_para_protocolo else "Estudo com pendências"
+    mode = "Conferência interna" if dossier.apto_para_protocolo else "Estudo com pendências"
     return HTML(string=f"""<html lang="pt-BR"><style>
       @page {{size:A4; margin:18mm; @bottom-right {{content:counter(page); font:9pt sans-serif}}}}
       body {{font:10pt/1.4 sans-serif;color:#153454}} h1 {{font-size:18pt}} h2 {{font-size:13pt;color:#036864}}
@@ -77,8 +77,15 @@ def add_documents(project, dossier, eng, files, fc):
         ("Proteção CC / CA", f"{dc.dc_spd_spec} · {ac.ac_breaker_spec}"),
         *[(f"String {s.string_index} · MPPT {s.mppt_index}", f"{s.modules_in_series} módulos · {s.fuse_spec}") for s in eng.strings],
     ]
-    extra = [(label, values[key]) for key, (label, _) in (SURVEY | TECHNICAL | REVIEW).items() if key in values]
-    order = ("Decisão do RT registrada na tabela abaixo." if dossier.apto_para_protocolo else
+    extra = []
+    for key, (label, kind) in (SURVEY | TECHNICAL | REVIEW).items():
+        if key not in values:
+            continue
+        value = values[key]
+        if kind in ("text", "textarea"):
+            value = "Registrado no projeto" if value else "Não informado"
+        extra.append((label, value))
+    order = ("Referência escrita indicada na conferência interna." if dossier.apto_para_protocolo else
              "Confirmar a divergência por escrito com a distribuidora.")
     diagram = f"""<section><h2>Diagrama de blocos de suporte · BT</h2>
       <div>Rede ↔ Medição bidirecional ↔ Disjuntor geral</div>↕
@@ -90,7 +97,7 @@ def add_documents(project, dossier, eng, files, fc):
       <p>DIS-NOR-030 §6.12.1.1 e DIS-NOR-031 §7.8.3 divergem. {order}
       O simplificado do portal acompanha o completo editável do projetista.</p>"""
     files[REPORT] = pdf(dossier, "Portal GD e complemento ao memorial", table(data) + diagram +
-                        "<h2>Verificações do responsável técnico</h2>" + table(extra), fc)
+                        "<h2>Conferência interna</h2>" + table(extra), fc)
     _, index, originals = collect(project, source, include_bytes=True)
     if index != rev["documents"]:
         from fastapi import HTTPException
@@ -107,14 +114,18 @@ def equipment_index(dossier, fc):
 
 
 def index_pdf(dossier, manifest, fc):
-    rows = [(item["filename"], item["sha256"]) for item in manifest["files"]]
-    review = dossier.neo_review or {}
-    record = review.get("record")
-    if record:
-        rows.extend([("Versão revisada", record["digest"]), ("Conferência UTC", record["at"]),
-                     ("Usuário responsável", record["actor"]), ("Modelo do portal", review["version"])])
-    rows.extend((key, item["sha256"]) for key, item in manifest["templates"]["sources"].items())
+    from app.services.dossier_manifest import export_manifest
+
+    public = export_manifest(manifest)
+    if "documents" in public:
+        record = public["review"]
+        rows = [("Versão conferida", record["digest"]), ("Conferência UTC", record["at"]),
+                ("Usuário responsável", record["actor"]), ("Regras", public["rules"]),
+                *public["sources"].items(), *public["documents"].items()]
+    else:
+        rows = [(item["filename"], item["sha256"]) for item in public["files"]]
+        rows.extend((key, item["sha256"]) for key, item in public["templates"]["sources"].items())
     return pdf(dossier, "Manifesto de conferência · SHA-256",
-               "<p>Os originais assinados permanecem separados no ZIP. Hashes antes da consolidação.</p>" +
-               table(rows) + "<h2>Pendências</h2>" +
-               "".join(f"<p>{text(reason)}</p>" for reason in manifest["readiness_reasons"]), fc)
+               "<p>Originais separados no ZIP. Hashes antes da consolidação. "
+               "A conferência interna não autentica assinaturas, quitação ou registros INMETRO.</p>" +
+               table(rows) + "".join(f"<p>{text(reason)}</p>" for reason in public.get("readiness_reasons", [])), fc)

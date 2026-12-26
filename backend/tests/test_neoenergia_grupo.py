@@ -172,7 +172,12 @@ def test_dossie_separa_original_e_completo(client):
                 "Manifesto de conferência" in page.extract_text() for page in reader.pages)
 
 
-def test_versao_conferida_com_anexos_reais(client):
+def assert_no_private_text(raw, markers):
+    text = "".join(page.extract_text() for page in PdfReader(io.BytesIO(raw)).pages)
+    assert not any(marker in text for marker in markers)
+
+
+def test_versao_conferida_com_anexos_reais(client, monkeypatch):
     """Exercita o caminho positivo com PDFs e fotos sintéticos, sem afrouxar o gate do conselho."""
     from PIL import Image
     from test_art_evidence import pdf, upload
@@ -193,7 +198,8 @@ def test_versao_conferida_com_anexos_reais(client):
         "inverter_phases": "L1-L2", "entrance_breaker_a": 63})
     assert res.status_code == 200, res.text
     guided = url + "/guided-flow"
-    values = dict(survey(), neo_art_kw=item["inverter_power_kw"])
+    values = dict(survey(), neo_art_kw=item["inverter_power_kw"], neo_parecer="NOTAPRIVADA",
+                  neo_regularizacao="CADASTROSIGILOSO")
     res = client.put(guided + "/state", json={"latitude": "-22.5647", "longitude": "-47.4017",
                      "coordenada_confirmada": True, "module_fields": values})
     assert res.status_code == 200, res.text
@@ -216,14 +222,41 @@ def test_versao_conferida_com_anexos_reais(client):
         "review_sha256": hashlib.sha256(data).hexdigest(), "review_fingerprint": review["fingerprint"],
         "confirm_review": True})
     assert approval.status_code == 200, approval.text
+    from app.services import storage_service
+
+    reads = []
+    read = storage_service.read_private_file_bytes
+
+    def counted(key):
+        reads.append(key)
+        return read(key)
+
+    monkeypatch.setattr(storage_service, "read_private_file_bytes", counted)
     flow = client.get(guided).json()
     assert flow["revisao_final"]["bloqueado_exportacao_pronto"]
     confirmed = client.put(guided + "/state", json={"neo_confirm_hash": flow["neo_review"]["digest"]})
     assert confirmed.status_code == 200, confirmed.text
+    assert not reads
+    assert confirmed.json()["neo_review"]["record"]["name"] == "Eng. Elektro"
     final = confirmed.json()["revisao_final"]
     assert not final["bloqueado_exportacao_pronto"], ([p["titulo"] for p in final["pendencias"]], final["motivos_pronto"])
     tracked = client.put(guided + "/state", json={"module_fields": {"neo_etapa": "Pronto para portal"}})
     assert tracked.status_code == 200, tracked.text
+    private = ("PROTINTERNO", "DEVOLUCAOPRIVADA", "CORRECAOINTERNA", "privado@example.net",
+               "NOTAPRIVADA", "CADASTROSIGILOSO")
+    tracked = client.put(guided + "/state", json={"module_fields": {
+        "neo_etapa": "Correção", "neo_protocolo": private[0], "neo_devolutiva": private[1],
+        "neo_correcao": private[2] + " " + private[3],
+    }})
+    assert tracked.status_code == 200, tracked.text
+    event = tracked.json()["neo_review"]["events"][-1]
+    assert event["neo_devolutiva"] == private[1] and event["id"]
+    assert client.get(guided).json()["neo_review"]["events"][-1]["id"] == event["id"]
+    public = client.get(url + "/homologation/manifest?export_mode=pronto").json()
+    assert not any(marker in json.dumps(public) for marker in private)
+    assert public["documents"]["neo_lista"] in flow["neo_review"]["documents"].values()
+    assert "events" not in json.dumps(public)
+    assert not reads
     for fmt in ("zip", "unified-pdf"):
         res = client.post(url + "/homologation/dossier/" + fmt + "?export_mode=pronto", headers=EXPORT_HEADERS)
         assert res.status_code == 200, res.text[:500]
@@ -232,7 +265,26 @@ def test_versao_conferida_com_anexos_reais(client):
                 drawing = package.read("03_Diagrama_Unifilar.dxf").decode()
                 assert "ORDEM CONFERIDA" in drawing and "ORDEM PENDENTE" not in drawing
                 assert flow["neo_review"]["digest"] in drawing
-                assert json.loads(package.read("00_Manifesto_Dossie.json"))["apto_para_protocolo"]
+                manifest = json.loads(package.read("00_Manifesto_Dossie.json"))
+                assert set(manifest) == {"review", "rules", "sources", "documents"}
+                assert set(manifest["review"]) == {"digest", "at", "actor"}
+                assert manifest["review"]["digest"] == flow["neo_review"]["digest"]
+                assert "events" not in json.dumps(manifest)
+                for name in package.namelist():
+                    raw = package.read(name)
+                    assert not any(marker.encode() in raw for marker in private)
+                    if name.endswith(".pdf"):
+                        assert_no_private_text(raw, private)
+        else:
+            assert_no_private_text(res.content, private)
+    assert any("/neo_lista/" in k for k in reads)
+    def corrupt(key):
+        return b"%PDF-invalid" if "/neo_lista/" in key else read(key)
+    monkeypatch.setattr(storage_service, "read_private_file_bytes", corrupt)
+    for fmt in ("zip", "unified-pdf"):
+        res = client.post(url + "/homologation/dossier/" + fmt + "?export_mode=pronto", headers=EXPORT_HEADERS)
+        assert res.status_code == 409 and "anexos" in res.text
+    monkeypatch.setattr(storage_service, "read_private_file_bytes", read)
     changed = client.post(guided + "/upload/neo_lista", files={"file": ("lista.pdf", pdf("Outra lista"), "application/pdf")})
     assert changed.status_code == 200
     flow = client.get(guided).json()
@@ -258,9 +310,11 @@ def test_arquivos_de_outro_projeto_e_repetidos(monkeypatch):
     monkeypatch.setattr(storage_service, "read_private_file_bytes", read)
     for kind in ("neo_formulario", "neo_memorial", "neo_lista"):
         folder = "outro" if kind == "neo_lista" else "projeto"
-        uploads[kind] = {"original_filename": "Oficial.pdf", "sha256": hashlib.sha256(data).hexdigest(),
+        uploads[kind] = {"original_filename": "Oficial.pdf", "file_size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
                          "storage_key": f"tenants/tenant/projetos/{folder}/{kind}/{'a' * 32}.pdf"}
     pending, index, _ = evidence.collect(project, source)
+    assert len(index) == 1 and not reads
+    pending, index, _ = evidence.collect(project, source, include_bytes=True)
     assert len(index) == 1 and len(reads) == 2
     assert all("outro" not in key for key in reads)
     assert any("repetido" in problem for problem in pending)
@@ -280,3 +334,10 @@ def test_troca_dentro_do_grupo_preserva_uc_e_isola_modelos():
     assert not updated.get("neo_review") and not updated.get("neo_events")
     assert updated["neo_history"] == list(old.values())
     assert project.homologation_config["uc_number"] == "123"
+
+
+@pytest.mark.parametrize("name", ["X" * 180 + ".pdf", "á" * 91 + ".pdf", "../abc.pdf", "x\\a.pdf",
+                                  "NUL.pdf", "a.pdf:stream", "a\x00.pdf", "a\u202epdf", "a.pdf."])
+def test_nome_inseguro(name):
+    assert not evidence.safe_name(name)
+    assert evidence.safe_name("Memorial São João (1).pdf")

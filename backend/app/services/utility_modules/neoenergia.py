@@ -20,7 +20,7 @@ BY_SLUG = {
     "neoenergia-brasilia": "NEO-BSB",
 }
 ENTRY_REFERENCE = "DIS-NOR-031 Rev. 02 / DIS-NOR-030 Rev. 07"
-ICP = "Confirmar forma de assinatura no portal local. Conferir a ART/TRT emitida e quitada."
+ICP = "Conferir a ART/TRT emitida. Verificar no portal os requisitos de assinatura e comprovação de quitação."
 PROXY = (
     "Procuração exigida quando solicitante ≠ titular no Portal GD Neoenergia "
     "(conferir autenticação em cartório e representação)."
@@ -642,7 +642,7 @@ def _base_manifest():
                 "1. Acessar o Portal GD Neoenergia com login do projetista/acessante",
                 "2. Transcrever os campos do Passo 1 usando a folha de conferência (CNAE, GMS SIRGAS2000, carga, FP, ramal, kA, tecnologia, declarações)",
                 "3. Conferir os Passos 2 e 3 no Portal GD (captura futura pelo integrador/dono)",
-                "4. Anexar ART/TRT assinada, certificados INMETRO, procuração (se terceiro) e confirmar ordem DJ × medidor",
+                "4. Anexar ART/TRT conforme o portal, certificados INMETRO, procuração (se terceiro) e confirmar ordem DJ × medidor",
             ],
             nomes_esperados=[
                 "Conferencia_Neoenergia_Portal_GD_Passo1.pdf",

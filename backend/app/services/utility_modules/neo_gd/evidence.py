@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import unicodedata
 
 from fastapi import HTTPException
 
@@ -45,8 +46,23 @@ def review_digest(project, profile, eng, index):
     return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
 
 
+MAX_NAME_BYTES = 180
+
+
 def safe_name(name):
-    return bool(name and name not in (".", "..") and not re.search(r"[/\\:\x00-\x1f]", name))
+    if not isinstance(name, str) or not name or any(unicodedata.category(c).startswith("C") for c in name):
+        return False
+    normalized = unicodedata.normalize("NFKC", name)
+    return (len(name.encode("utf-8")) <= MAX_NAME_BYTES
+            and normalized == normalized.strip(" .")
+            and not re.search(r'[/\\:*?"<>|]', normalized)
+            and not re.match(r"(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9]) *(\.|$)", normalized))
+
+
+def owns_key(project, kind, key):
+    prefix = f"tenants/{project.integrador_id}/projetos/{project.id}/{kind}/"
+    extension = "pdf" if kind in UPLOADS else "(pdf|jpg|jpeg|png|webp)"
+    return isinstance(key, str) and bool(re.fullmatch(re.escape(prefix) + r"[a-f0-9]{32}\." + extension, key))
 
 
 def collect(project, source, *, include_bytes=False):
@@ -61,24 +77,30 @@ def collect(project, source, *, include_bytes=False):
         labels["procuracao_assinada"] = "Procuração assinada"
     errors, files, index, seen = [], {}, {}, set()
     for kind, label in labels.items():
-        info = state.get("uploads", {}).get(kind, {})
+        cfg = project.homologation_config or {}
         photo = kind.endswith("_photo")
-        key = (extract_storage_key_from_ref((project.homologation_config or {}).get(kind + "_url"))
-               if photo else info.get("storage_key")) or ""
-        name = key.split("/")[-1] if photo else info.get("original_filename")
-        prefix = f"tenants/{project.integrador_id}/projetos/{project.id}/{kind}/"
-        pattern = r"[a-f0-9]{32}\.(pdf|jpg|jpeg|png|webp)"
-        if not safe_name(name) or not re.fullmatch(re.escape(prefix) + pattern, key):
+        info = (cfg.get("neo_photos", {}) if photo else state.get("uploads", {})).get(kind, {})
+        key = info.get("storage_key", "")
+        if not owns_key(project, kind, key) or (photo and key != extract_storage_key_from_ref(cfg.get(kind + "_url"))):
             errors.append(f"Anexar {label}.")
             continue
-        try:
-            raw = read_private_file_bytes(key)
-        except (OSError, ValueError, HTTPException):
-            raw = None
-        digest = hashlib.sha256(raw or b"").hexdigest()
-        if (not raw or (not photo and digest != info.get("sha256"))
-                or (kind in UPLOADS and not raw.startswith(b"%PDF-")) or digest in seen):
-            errors.append(f"Arquivo indisponível, alterado ou repetido · {label}.")
+        name = key.split("/")[-1] if photo else info.get("original_filename")
+        digest = info.get("sha256") or ""
+        size = info.get("file_size")
+        if (not safe_name(name) or not re.fullmatch("[a-f0-9]{64}", digest)
+                or not isinstance(size, int) or size <= 0):
+            errors.append(f"Reanexar {label} com nome seguro e integridade verificável.")
+            continue
+        if include_bytes:
+            try:
+                raw = read_private_file_bytes(key)
+            except (OSError, ValueError, HTTPException):
+                raw = None
+            if (not raw or len(raw) != size or hashlib.sha256(raw).hexdigest() != digest
+                    or (kind in UPLOADS and not raw.startswith(b"%PDF-"))):
+                raise HTTPException(409, f"Verificação dos anexos falhou. Reanexe {label}.")
+        if digest in seen:
+            errors.append(f"Arquivo repetido · {label}.")
             continue
         seen.add(digest)
         path = f"Anexos/{kind}/{name}"
@@ -109,7 +131,8 @@ def evaluate(status, project, profile, cfg, eng, checklist, entry, supported, re
         "digest": token, "record": recorded if valid else None, "documents": index,
         "version": values.get("neo_versao"), "installed_kw": installed,
         "band": "até 10 kW" if installed <= 10 else "acima de 10 até 75 kW",
-        "events": state.get("neo_events", []),
+        "events": [dict(event, id=event.get("id") or f"legacy-{idx}-{event['at']}")
+                   for idx, event in enumerate(state.get("neo_events", []))],
     }
     if not valid:
         pending.append("Salvar os dados e registrar a conferência desta versão na etapa 4.6.")
@@ -139,7 +162,7 @@ def evaluate(status, project, profile, cfg, eng, checklist, entry, supported, re
                                    _estimated_unbalance_a(project, cfg.model_dump())))
     pending.extend(rateio_errors(cfg, source.client_document, source.uc_number))
     pending.extend(f.title for f in (*eng.blockers, *eng.pronto_blockers))
-    # Somente os avisos explicitamente cobertos pela revisão podem ser resolvidos pelo RT.
+    # A conferência cobre apenas os avisos abaixo.
     resolutions = {
         "TECHNICAL_PROFILE": values.get("neo_quitacao") is True,
         "INMETRO_DOCS": sum(k.startswith(("Anexos/neo_registro_", "Anexos/neo_ficha_")) for k in index) == 4,
@@ -153,8 +176,8 @@ def evaluate(status, project, profile, cfg, eng, checklist, entry, supported, re
             pending.append(check.title)
     status["neo_pending"] = list(dict.fromkeys(pending))
     if not pending and not status["bloqueios_exportacao"]:
-        status.update(apto_para_protocolo=True, status_desenho="Completo revisado pelo RT",
-                      status_assinatura="Conferência humana registrada. Originais no ZIP.")
+        status.update(apto_para_protocolo=True, status_desenho="Conferência interna do completo registrada",
+                      status_assinatura="Conferência interna registrada. Não autentica assinaturas, quitação ou registros INMETRO.")
 
 
 def new_event(previous, current):

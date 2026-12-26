@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from urllib.parse import quote
 import logging
@@ -454,7 +455,13 @@ async def upload_homologation_photo(
     """Faz upload privado da foto do Padrão de Entrada ou Disjuntor Geral sob tenants/{tid}/projetos/{pid}/."""
     from app.services.quota_service import record_usage_event
 
-    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    from app.services.utility_modules.neo_gd import retention
+
+    project = get_owned_project_or_403(db, project_id, ctx)
+    if project.utility_company != "Neoenergia Elektro":
+        db.expire_all()
+        project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    version = retention.upload_version(project, photo_type) if project.utility_company == "Neoenergia Elektro" else None
     saved = await save_uploaded_file(
         file,
         db=db,
@@ -464,7 +471,29 @@ async def upload_homologation_photo(
     )
     file_url = str(saved["file_url"])
 
-    cfg = dict(project.homologation_config or {})
+    if version:
+        try:
+            db.expire_all()
+            project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+            if version != retention.upload_version(project, photo_type):
+                raise HTTPException(409, "O projeto mudou durante o envio. Reabra a etapa.")
+            cfg = dict(project.homologation_config or {})
+            photos = dict(cfg.get("neo_photos") or {})
+            if prior := photos.get(photo_type):
+                state = dict(cfg.get("guided_flow") or {})
+                retention.archive(db, ctx, project, state, [prior])
+                cfg["guided_flow"] = state
+            photos[photo_type] = {
+                "doc_kind": photo_type, "storage_key": saved["storage_key"],
+                "sha256": hashlib.sha256(saved["raw_bytes"]).hexdigest(), "file_size": saved["file_size"],
+            }
+            cfg["neo_photos"] = photos
+        except Exception:
+            db.rollback()
+            delete_private_file(saved["storage_key"], missing_ok=True)
+            raise
+    else:
+        cfg = dict(project.homologation_config or {})
     if photo_type == "entrance_photo":
         cfg["entrance_photo_url"] = file_url
     else:
@@ -633,7 +662,7 @@ def get_project_homologation_manifest(
     """Retorna o manifesto verificável do dossiê (versões, hashes de templates, equipamentos, alertas e conferência cruzada)."""
     from app.services.art_service import build_art_draft
     from app.services.dossier_crosscheck import run_dossier_crosscheck
-    from app.services.dossier_manifest import build_dossier_manifest
+    from app.services.dossier_manifest import build_dossier_manifest, export_manifest
     from app.services.engineering_engine import compute_engineering_result
     from app.services.financial_engine import build_commercial_proposal_analysis
 
@@ -644,7 +673,7 @@ def get_project_homologation_manifest(
     art_draft = build_art_draft(project, profile, eng=eng)
     proposal = build_commercial_proposal_analysis(project)
     crosscheck = run_dossier_crosscheck(project, dossier, eng, art_draft, proposal)
-    return build_dossier_manifest(
+    manifest = build_dossier_manifest(
         project,
         profile,
         dossier,
@@ -653,6 +682,7 @@ def get_project_homologation_manifest(
         export_mode=export_mode,
         approved_by=ctx.usuario_nome or ctx.usuario_id,
     )
+    return export_manifest(manifest)
 
 
 def _check_export(db, project, profile, mode, payload):

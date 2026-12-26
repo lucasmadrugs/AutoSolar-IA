@@ -59,6 +59,32 @@ def readiness_reasons(project, profile, dossier, eng, crosscheck, stale=None, *,
     return list(dict.fromkeys(reasons))
 
 
+def review_record(dossier):
+    record = (dossier.neo_review or {}).get("record")
+    return {key: record[key] for key in ("digest", "at", "actor")} if record else None
+
+
+def export_manifest(manifest):
+    """Publicar só provas da revisão. Decisões e diagnósticos são avaliados antes deste filtro."""
+    from app.services.utility_modules.neo_gd.profiles import ELEKTRO
+
+    templates = manifest["templates"]
+    if templates.get("code") != ELEKTRO or manifest["export_mode"] != "pronto":
+        return manifest
+    documents = dict(templates.get("documents", {}))
+    for item in manifest["files"]:
+        # O nome original pode conter dados pessoais. Identificar cada anexo pelo seu campo.
+        name = item["filename"]
+        key = name.split("/")[1] if name.startswith("Anexos/") else name
+        documents[key] = item["sha256"]
+    return {
+        "review": templates["review"],
+        "rules": templates["version"],
+        "sources": {key: source["sha256"] for key, source in templates["sources"].items()},
+        "documents": documents,
+    }
+
+
 def build_dossier_manifest(
     project: Any,
     profile: Any,
@@ -97,7 +123,7 @@ def build_dossier_manifest(
         templates = {
             "version": neo.VERSION, "code": code, "portal": neo.PROFILES[code].portal,
             "sources": {k: v for k, v in neo.SOURCES.items() if code == neo.ELEKTRO or k in ("030", "031")},
-            "review": dossier.neo_review,
+            "review": review_record(dossier),
         }
         if code == "NEO-BSB":
             templates["historical"] = neo.BRASILIA_MAP
@@ -122,6 +148,12 @@ def build_dossier_manifest(
     from app.services.utility_modules.documents import ART
 
     review = dict(getattr(dossier, "art_review", {}) or {})
+    if code == neo.ELEKTRO and files_bytes is None:
+        templates["documents"] = {
+            path.split("/")[1]: digest for path, digest in (dossier.neo_review or {}).get("documents", {}).items()
+        }
+        if review.get("sha256"):
+            templates["documents"][ART] = review["sha256"]
     if files_bytes is not None:
         if code == neo.ELEKTRO:
             for path, digest in (dossier.neo_review or {}).get("documents", {}).items():

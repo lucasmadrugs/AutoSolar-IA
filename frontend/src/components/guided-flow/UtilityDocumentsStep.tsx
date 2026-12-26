@@ -17,6 +17,8 @@ import {
   Upload,
 } from "lucide-react";
 
+import { maskCpfOrCnpj, validateCpfCnpjInline } from "@/lib/formatters";
+import { neoReviewReason } from "@/lib/neoReview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -210,9 +212,17 @@ export function UtilityDocumentsStep({
       }
     }
   }
-  const hasAnyInlineError = Boolean(allocationInlineError) || Object.keys(fieldErrors).length > 0;
+  const documentErrors = flow.neo_review && remoteSelfConsumption
+    ? creditAllocations.map(row => row.document ? validateCpfCnpjInline(row.document) : "Informe o CPF ou CNPJ.")
+    : [];
+  const hasAnyInlineError = Boolean(allocationInlineError) || documentErrors.some(Boolean) || Object.keys(fieldErrors).length > 0;
+  const reviewReason = flow.neo_review ? neoReviewReason({
+    flow, dossier, moduleFields, applicantIsHolder, creditChangeRequested, remoteSelfConsumption,
+    creditAllocations, saving, uploadingKind, hasAnyInlineError,
+  }) : null;
 
   async function persistAll(advance: boolean, nextSubId?: string) {
+    if (flow.neo_review && (!dossier || uploadingKind || saving)) return;
     if (hasAnyInlineError) {
       setFeedback({
         type: "error",
@@ -223,8 +233,9 @@ export function UtilityDocumentsStep({
     setSaving(true);
     setFeedback(null);
     try {
+      let savedDossier = null;
       if (dossier) {
-        const savedDossier = await saveProjectHomologationConfig(project.id, {
+        savedDossier = await saveProjectHomologationConfig(project.id, {
           remote_self_consumption: remoteSelfConsumption,
           credit_allocations: remoteSelfConsumption ? creditAllocations : [],
           entrance_photo_url: dossier.entrance_photo_url,
@@ -237,8 +248,7 @@ export function UtilityDocumentsStep({
           ac_spd_side: acSpdSide,
           include_trifilar: includeTrifilar,
         });
-        setDossier(savedDossier);
-        onProjectUpdated?.();
+
       }
 
       const updatedFlow = await updateProjectGuidedFlow(project.id, {
@@ -249,6 +259,10 @@ export function UtilityDocumentsStep({
         credit_change_requested: creditChangeRequested,
         module_fields: moduleFields,
       });
+      if (savedDossier) {
+        setDossier(savedDossier);
+        onProjectUpdated?.();
+      }
       onFlowUpdated(updatedFlow);
       if (!advance) {
         setFeedback({ type: "success", text: "Dados da subetapa salvos." });
@@ -264,7 +278,7 @@ export function UtilityDocumentsStep({
   }
 
   async function confirmNeoReview() {
-    if (!flow.neo_review) return;
+    if (!flow.neo_review || reviewReason) return;
     setSaving(true);
     try {
       const updated = await updateProjectGuidedFlow(project.id, {
@@ -467,17 +481,27 @@ export function UtilityDocumentsStep({
                       className="grid grid-cols-1 gap-2 sm:grid-cols-12 items-center rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5"
                     >
                       {flow.neo_review && (
+                        <div className="sm:col-span-12">
                         <Input
+                          inputMode="numeric"
+                          aria-invalid={Boolean(documentErrors[idx])}
+                          aria-describedby={documentErrors[idx] ? `beneficiary-error-${idx}` : undefined}
                           aria-label={`CPF ou CNPJ da beneficiária ${idx + 1}`}
                           placeholder="CPF ou CNPJ da beneficiária"
-                          value={row.document ?? ""}
+                          value={maskCpfOrCnpj(row.document ?? "")}
                           onChange={(e) => {
                             const next = [...creditAllocations];
-                            next[idx] = { ...next[idx], document: e.target.value };
+                            next[idx] = { ...next[idx], document: maskCpfOrCnpj(e.target.value) };
                             setCreditAllocations(next);
                           }}
-                          className="sm:col-span-12 min-h-10 text-xs bg-[var(--surface)]"
+                          className="min-h-10 text-xs bg-[var(--surface)] aria-invalid:border-red-600"
                         />
+                        {documentErrors[idx] && (
+                          <p id={`beneficiary-error-${idx}`} className="mt-1 text-xs text-red-700" role="alert">
+                            {documentErrors[idx]}
+                          </p>
+                        )}
+                        </div>
                       )}
                       <Input
                         placeholder="Nº UC beneficiária"
@@ -862,28 +886,30 @@ export function UtilityDocumentsStep({
             {/* Uploads exigidos na subetapa */}
             {activeSub.id === "neo_oficiais" && flow.neo_review && (
               <section className="space-y-3 rounded-xl border border-[var(--border)] p-4 text-sm">
-                <h4 className="font-bold">Conferência do RT · {flow.neo_review.installed_kw} kW · {flow.neo_review.band}</h4>
-                <p>Salve as alterações antes de conferir. A revisão abrange os dados salvos, os anexos e a decisão sobre a ordem do medidor. Confira assinaturas e modelos nos originais.</p>
+                <h4 className="font-bold">Conferência interna · {flow.neo_review.installed_kw} kW · {flow.neo_review.band}</h4>
+                <p>Confira os dados salvos, os anexos e a ordem do medidor. A conferência humana não autentica assinaturas, quitação ou registros INMETRO.</p>
+                <p>Versão {flow.neo_review.record ? "conferida" : "salva"} · <code>{flow.neo_review.digest.slice(0, 12)}</code></p>
+                {flow.neo_review.record && (
+                  <p>Conferida por {flow.neo_review.record.name || flow.neo_review.record.actor} em {new Date(flow.neo_review.record.at).toLocaleString("pt-BR")}.</p>
+                )}
                 <details>
-                  <summary className="cursor-pointer">Versão salva e SHA-256 dos anexos</summary>
+                  <summary className="cursor-pointer">Detalhes avançados · SHA-256 da versão e dos anexos</summary>
                   <code className="break-all">{flow.neo_review.digest}</code>
                   {Object.entries(flow.neo_review.documents).map(([name, hash]) => (
                     <p className="my-2 break-all" key={name}>{name} · <code>{hash}</code></p>
                   ))}
                 </details>
-                {flow.neo_review.record ? (
-                  <p>Conferência registrada em {new Date(flow.neo_review.record.at).toLocaleString("pt-BR")}.</p>
-                ) : (
-                  <button type="button" className="rounded-lg bg-slate-900 px-3 py-2 text-white"
-                    disabled={saving || !!uploadingKind || JSON.stringify(moduleFields) !== JSON.stringify(flow.module_fields)}
-                    onClick={confirmNeoReview}>Registrar conferência da versão salva</button>
-                )}
+                <button type="button" className="rounded-lg bg-slate-900 px-3 py-2 text-white disabled:opacity-60"
+                  aria-describedby={reviewReason ? "neo-review-reason" : undefined}
+                  disabled={Boolean(reviewReason)}
+                  onClick={confirmNeoReview}>Registrar conferência da versão salva</button>
+                <p id="neo-review-reason" role="status">{reviewReason}</p>
               </section>
             )}
             {activeSub.id === "neo_andamento" && flow.neo_review && (
               <ol className="space-y-2 text-sm">
                 {flow.neo_review.events.map((event) => (
-                  <li key={event.at} className="break-words border-l-2 pl-3">
+                  <li key={event.id} className="break-words border-l-2 pl-3">
                     <strong>{event.neo_etapa}</strong> · {new Date(event.at).toLocaleString("pt-BR")} · {event.neo_protocolo}
                     {event.neo_etapa === "Devolutiva" && <p>{event.neo_devolutiva}</p>}
                     {["Correção", "Reenvio"].includes(event.neo_etapa) && <p>{event.neo_correcao}</p>}
@@ -928,6 +954,7 @@ export function UtilityDocumentsStep({
                         {up.enviado ? "Substituir" : "Anexar"}
                         <input
                           id={`field-${up.doc_kind}`}
+                          disabled={Boolean(flow.neo_review && (saving || uploadingKind))}
                           type="file"
                           accept={up.doc_kind.startsWith("neo_") ? ".pdf" : ".pdf,.jpg,.jpeg,.png,.webp"}
                           className="sr-only"

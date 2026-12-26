@@ -288,6 +288,7 @@ def anonymize_cliente_lgpd(
         if hom_cfg.get("credit_allocations"):
             hom_cfg["credit_allocations"] = []
             hom_cfg["remote_self_consumption"] = False
+        hom_cfg.pop("neo_photos", None)
         hom_cfg.pop("localizacao_v1", None)
         hom_cfg.pop("irradiacao_v1", None)
         hom_cfg.pop("official_forms", None)

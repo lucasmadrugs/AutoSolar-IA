@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import html
 import json
+from uuid import uuid4
 from datetime import datetime, timezone
 from typing import Any
 
@@ -181,7 +182,7 @@ def record_artifact_generation(
     return fp
 
 
-def handle_utility_switch(project: Project, old_utility: str, new_utility: str) -> dict[str, Any] | None:
+def handle_utility_switch(project: Project, old_utility: str, new_utility: str, *, db=None, ctx=None) -> dict[str, Any] | None:
     """
     Ao trocar a concessionária do projeto:
     - preserva integralmente todos os dados canônicos (cliente, UC, equipamentos, RT, coordenadas);
@@ -206,8 +207,10 @@ def handle_utility_switch(project: Project, old_utility: str, new_utility: str) 
         state.pop("neo_review", None)
         state.pop("neo_events", None)
         files = state.get("uploads", {})
-        state["neo_history"] = [*state.get("neo_history", []), *(v for k, v in files.items() if k in neo.UPLOADS)]
+        from .utility_modules.neo_gd.retention import archive
+        previous = [v for k, v in files.items() if k in neo.UPLOADS]
         state["uploads"] = {k: v for k, v in files.items() if k not in neo.UPLOADS}
+        archive(db, ctx, project, state, previous)
     if new_group == neo.GROUP:
         new_group = manifest_for(new_utility).identidade.id
     if old_group != new_group:
@@ -1044,7 +1047,7 @@ def update_guided_flow_state(
     project: Project,
     profile: TechnicalProfile | None,
     payload: GuidedFlowStateUpdate,
-    *, actor: str | None = None,
+    *, actor: str | None = None, actor_name: str | None = None,
 ) -> GuidedFlowResponse:
     """Atualiza etapa/subetapa respeitando o desbloqueio sequencial, campos extras do manifesto e pino SIRGAS2000."""
     state = _guided_state_raw(project)
@@ -1174,7 +1177,7 @@ def update_guided_flow_state(
         current = evaluate_homologation_dossier(db, project, profile).neo_review
         if not actor or not current or payload.neo_confirm_hash != current["digest"]:
             raise HTTPException(409, "A versão mudou. Salve e confira os dados atuais.")
-        state["neo_review"] = {"digest": payload.neo_confirm_hash, "at": _utcnow_iso(), "actor": actor}
+        state["neo_review"] = {"digest": payload.neo_confirm_hash, "at": _utcnow_iso(), "actor": actor, "name": actor_name}
         _set_guided_state_raw(project, dict(state))
     if manifest.identidade.id == neo.GROUP:
         event = neo.new_event(previous, neo.fields(project))
@@ -1183,7 +1186,7 @@ def update_guided_flow_state(
                 result = build_guided_flow_response(db, project, profile)
                 if result.revisao_final.bloqueado_exportacao_pronto:
                     raise HTTPException(422, "Resolva as pendências antes de marcar como pronto.")
-            state["neo_events"] = [*state.get("neo_events", []), dict(event, at=_utcnow_iso(), actor=actor)]
+            state["neo_events"] = [*state.get("neo_events", []), dict(event, id=uuid4().hex, at=_utcnow_iso(), actor=actor)]
             _set_guided_state_raw(project, dict(state))
     db.add(project)
     db.commit()
