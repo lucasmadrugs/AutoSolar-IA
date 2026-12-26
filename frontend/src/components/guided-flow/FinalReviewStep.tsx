@@ -111,6 +111,7 @@ export function FinalReviewStep({
   // Agrupa pendências por etapa/documento na ordem do fluxo
   const grouped = rev.pendencias.reduce<Record<string, PendenciaItem[]>>((acc, item) => {
     if (flow.ess_review?.items.some((i) => item.codigo === i.code)) return acc;
+    if (flow.ess_review?.allocation_errors.length && item.codigo === "CHK_CREDIT_ALLOCATION") return acc;
     const key = item.grupo_etapa || "Revisão final";
     if (!acc[key]) acc[key] = [];
     acc[key].push(item);
@@ -216,7 +217,7 @@ export function FinalReviewStep({
 
       {flow.ess_review && (
         <EssReview
-          key={flow.ess_review.fingerprint}
+          key={projectId}
           report={flow.ess_review}
           projectId={projectId}
           deadlines={flow.manifesto.protocolo.prazos_criticos}
@@ -337,7 +338,7 @@ export function FinalReviewStep({
         >
           {rev.bloqueado_exportacao_estudo
             ? "Ver resumo no Dossiê (exportação bloqueada)"
-            : "Confirmar Revisão e Ir para o Dossiê"}
+            : flow.ess_review ? "Ir para o dossiê de estudo" : "Confirmar Revisão e Ir para o Dossiê"}
           <ArrowRight className="h-4 w-4 text-[var(--amber-500)]" aria-hidden={true} />
         </Button>
       </div>

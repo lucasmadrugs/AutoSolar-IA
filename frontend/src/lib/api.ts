@@ -106,6 +106,12 @@ async function apiFetch(path: string, init: RequestInit = {}, allowRetry = true)
   return res;
 }
 
+export class ApiResponseError extends Error {
+  constructor(public readonly status: number, message: string) {
+    super(message);
+  }
+}
+
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
     let detail = `Erro HTTP ${res.status}`;
@@ -119,7 +125,7 @@ async function handleResponse<T>(res: Response): Promise<T> {
     } catch {
       // ignora erro ao ler JSON
     }
-    throw new Error(detail);
+    throw new ApiResponseError(res.status, detail);
   }
   if (res.status === 204) {
     return undefined as T;

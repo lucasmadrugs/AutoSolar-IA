@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { confirmEssItem } from "@/lib/api";
+import { ApiResponseError, confirmEssItem, getProjectGuidedFlow, uploadGuidedFlowDocument } from "@/lib/api";
 import type { EssReviewReport, GuidedFlowResponse } from "@/lib/types";
 
 type Props = {
@@ -12,15 +12,58 @@ type Props = {
   deadlines: string[];
   onFlowUpdated: (flow: GuidedFlowResponse) => void;
 };
+type Item = EssReviewReport["items"][number];
+const actionStyle = "h-auto min-h-11 max-w-full whitespace-normal py-2 [overflow-wrap:anywhere]";
 
 export function EssReview({ projectId, report, deadlines, onFlowUpdated }: Props) {
   const [reference, setReference] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
   const [editing, setEditing] = useState("");
+  const [error, setError] = useState<{ id: string; reload: boolean; message: string } | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const pending = report.items.filter((i) => !i.confirmed).length;
 
-  async function record(item: EssReviewReport["items"][number], choice: string) {
+  function focus(id: string, selector = "h3") {
+    requestAnimationFrame(() => {
+      const root = panel.current;
+      const row = root?.querySelector(`[data-ess="${id}"]`);
+      (row?.querySelector<HTMLElement>(selector) ?? root)?.focus();
+    });
+  }
+
+  function edit(id: string) {
+    setEditing(id);
+    setReference("");
+    setError(null);
+  }
+
+  async function submit(item: Item, work: () => Promise<GuidedFlowResponse>, refresh = false) {
+    if (busy) return;
+    setBusy(item.id);
+    setError(null);
+    try {
+      const next = await work();
+      edit("");
+      onFlowUpdated(next);
+      focus(item.id);
+    } catch (err) {
+      const status = err instanceof ApiResponseError ? err.status : 0;
+      const reload = refresh || status === 409;
+      const message = reload
+        ? "A revisão pode estar desatualizada. Recarregue antes de prosseguir."
+        : status === 403
+          ? "Somente o administrador da integradora pode registrar a conferência."
+          : status === 422 || status === 400
+            ? "Confira o documento, o formato do PDF e os dados deste item."
+            : "Não foi possível salvar. Confira a conexão e tente novamente.";
+      setError({ id: item.id, reload, message });
+      focus(item.id, reload ? "[data-reload]" : "[role=alert]");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  function confirm(item: Item, choice: string) {
     if (
       !window.confirm(
         [item.text, item.choices[choice], "Registrar esta declaração com sua conta e a data de hoje?"].join(
@@ -29,35 +72,47 @@ export function EssReview({ projectId, report, deadlines, onFlowUpdated }: Props
       )
     )
       return;
-    setBusy(true);
-    setError("");
-    try {
-      const next = await confirmEssItem(projectId, {
+    void submit(item, () =>
+      confirmEssItem(projectId, {
         fingerprint: report.fingerprint,
         item: item.id,
         choice,
         reference: choice === "gov_br_aceite" ? reference.trim() : undefined,
-      });
-      setReference("");
-      setEditing("");
-      onFlowUpdated(next);
-    } catch {
-      setError(
-        "Não foi possível confirmar o registro. Reabra a revisão e confira os dados antes de tentar de novo.",
-      );
-    } finally {
-      setBusy(false);
-    }
+      }),
+    );
+  }
+
+  function upload(item: Item, file: File) {
+    const evidence = item.evidence;
+    if (!evidence) return;
+    if (
+      !window.confirm(
+        evidence.present
+          ? "Substituir o PDF anterior e refazer as conferências do projeto?"
+          : "Anexar o PDF? A alteração exigirá nova conferência dos itens já revisados.",
+      )
+    )
+      return;
+    void submit(item, async () => {
+      await uploadGuidedFlowDocument(projectId, evidence.kind, file, evidence.stored_sha256);
+      return getProjectGuidedFlow(projectId);
+    });
   }
 
   return (
-    <Card>
+    <Card ref={panel} tabIndex={-1} className="min-w-0 [overflow-wrap:anywhere]">
       <CardHeader>
         <CardTitle className="text-base">Conferência da Energisa Sul-Sudeste</CardTitle>
+        <p className="text-sm font-semibold">{report.notice}</p>
+        {report.scope_notice && <p role="alert">{report.scope_notice}</p>}
         <CardDescription>
-          {report.sources.norm} · Confirme cada item aplicável com o RT. O registro vale para os dados atuais
-          e não substitui a análise da distribuidora.
+          {report.sources.vigencia ?? report.sources.norm}{" "}
+          {!report.sources.vigencia_confirmada && "Vigência ainda não confirmada."}
         </CardDescription>
+        <p className="text-sm">
+          Anexe os documentos aplicáveis antes de confirmar. A conferência é humana. O sistema verifica o
+          arquivo e registra a declaração, sem autenticar o certificado ou a assinatura.
+        </p>
         <p aria-live="polite" className="text-sm font-semibold">
           {pending} de {report.items.length} por conferir
         </p>
@@ -66,6 +121,16 @@ export function EssReview({ projectId, report, deadlines, onFlowUpdated }: Props
             A norma ou modelo mudou ou a versão anterior não foi registrada. Confira as pendências e gere
             novamente os documentos afetados.
           </p>
+        )}
+        {!!report.allocation_errors?.length && (
+          <div role="alert" className="text-sm text-[var(--danger-text)]">
+            <strong>Corrija o rateio no Anexo III</strong>
+            <ul>
+              {report.allocation_errors.map((e) => (
+                <li key={e}>{e}</li>
+              ))}
+            </ul>
+          </div>
         )}
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
@@ -80,51 +145,127 @@ export function EssReview({ projectId, report, deadlines, onFlowUpdated }: Props
             <p key={d}>{d}</p>
           ))}
         </details>
-        {report.items.map((item) => (
-          <section key={item.id} className="space-y-2 border-t border-[var(--line)] pt-3">
-            <h3 className="font-semibold">
-              {item.title} {item.stale && "· Refazer conferência"}
-            </h3>
-            <p className="text-xs text-[var(--ink-muted)]">{item.level}</p>
-            <p>{item.text}</p>
-            {item.confirmed && item.choice && item.at && (
-              <p className="font-semibold text-[var(--success-text)]">
-                {item.choices[item.choice]} · Registro de {new Date(item.at).toLocaleString("pt-BR")}
-              </p>
-            )}
-            {item.confirmed && editing !== item.id ? (
-              <Button variant="ghost" type="button" disabled={busy} onClick={() => setEditing(item.id)}>
-                Rever declaração
-              </Button>
-            ) : (
-              Object.entries(item.choices).map(([choice, label]) => (
-                <div key={choice} className="space-y-2">
-                  {choice === "gov_br_aceite" && (
-                    <label className="block">
-                      Referência do aceite expresso para gov.br (protocolo, sem dados pessoais)
-                      <input
-                        className="mt-1 block w-full rounded border p-2"
-                        value={reference}
-                        maxLength={100}
-                        onChange={(e) => setReference(e.target.value)}
-                      />
-                    </label>
+        {report.items.map((item) => {
+          const issue = error?.id === item.id ? error : null;
+          const evidence = item.evidence;
+          return (
+            <section
+              key={item.id}
+              data-ess={item.id}
+              aria-busy={busy === item.id}
+              className="min-w-0 space-y-2 border-t border-[var(--line)] pt-3"
+            >
+              <h3 tabIndex={-1} className="font-semibold">
+                {item.title} {item.stale && "· Refazer conferência"}
+              </h3>
+              <p className="text-xs text-[var(--ink-muted)]">{item.level}</p>
+              <p>{item.text}</p>
+              {evidence && (
+                <label className="block text-xs">
+                  {evidence.sha256
+                    ? `PDF vinculado · SHA-256 ${evidence.sha256.slice(0, 12)}… · Substituir`
+                    : evidence.present
+                      ? "PDF indisponível ou alterado. Substitua o arquivo."
+                      : "Anexe um PDF de até 15 páginas para confirmar."}
+                  <input
+                    type="file"
+                    accept="application/pdf"
+                    className="mt-1 block min-h-11 w-full max-w-full file:min-h-11"
+                    disabled={!!busy || !!issue?.reload}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (file) upload(item, file);
+                    }}
+                  />
+                </label>
+              )}
+              {item.confirmed && item.choice && item.at && (
+                <p className="font-semibold text-[var(--success-text)]">
+                  {item.choices[item.choice]} · Registro de {new Date(item.at).toLocaleString("pt-BR")}{" "}
+                  {item.by && <>por {item.actor_name || item.by} (administrador da integradora)</>}
+                  {item.reference && <> · Referência {item.reference}</>}
+                </p>
+              )}
+              {item.confirmed && editing !== item.id ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className={actionStyle}
+                  disabled={!!busy}
+                  onClick={() => edit(item.id)}
+                >
+                  Rever declaração
+                </Button>
+              ) : (
+                <>
+                  {Object.entries(item.choices).map(([choice, label]) => (
+                    <div key={choice} className="space-y-2">
+                      {choice === "gov_br_aceite" && (
+                        <label className="block">
+                          Referência do aceite expresso para gov.br (protocolo, sem dados pessoais)
+                          <input
+                            className="mt-1 block min-h-11 w-full rounded border p-2"
+                            disabled={!!busy}
+                            value={reference}
+                            maxLength={100}
+                            onChange={(e) => setReference(e.target.value)}
+                          />
+                        </label>
+                      )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className={actionStyle}
+                        disabled={
+                          !!busy ||
+                          !!issue?.reload ||
+                          !!(evidence && !evidence.sha256) ||
+                          (item.id === "compensacao" && !!report.allocation_errors?.length) ||
+                          (choice === "gov_br_aceite" && reference.trim().length < 3)
+                        }
+                        onClick={() => confirm(item, choice)}
+                      >
+                        {label}
+                      </Button>
+                    </div>
+                  ))}
+                  {editing === item.id && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={!!busy}
+                      className={actionStyle}
+                      onClick={() => {
+                        edit("");
+                        focus(item.id);
+                      }}
+                    >
+                      Cancelar
+                    </Button>
                   )}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-auto whitespace-normal py-2"
-                    disabled={busy || (choice === "gov_br_aceite" && reference.trim().length < 3)}
-                    onClick={() => record(item, choice)}
-                  >
-                    {label}
-                  </Button>
+                </>
+              )}
+              {busy === item.id && <p role="status">Atualizando conferência…</p>}
+              {issue && (
+                <div tabIndex={-1} role="alert" className="text-[var(--danger-text)]">
+                  {issue.message}
+                  {issue.reload && (
+                    <Button
+                      type="button"
+                      data-reload
+                      className={actionStyle}
+                      disabled={!!busy}
+                      onClick={() => submit(item, () => getProjectGuidedFlow(projectId), true)}
+                    >
+                      Recarregar revisão
+                    </Button>
+                  )}
                 </div>
-              ))
-            )}
-          </section>
-        ))}
-        {error && <p role="alert">{error}</p>}
+              )}
+            </section>
+          );
+        })}
       </CardContent>
     </Card>
   );

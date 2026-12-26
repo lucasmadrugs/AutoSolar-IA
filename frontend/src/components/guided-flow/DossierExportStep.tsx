@@ -88,7 +88,7 @@ export function DossierExportStep({
 
   async function handleExport(kind: "zip" | "unified", mode: "estudo" | "pronto") {
     // Regra central 6.2: tentar exportar sem passar pela Revisão final (ou com stale/bloqueio) leva à Revisão final!
-    if (mustReturnToReview || (mode === "pronto" && rev.bloqueado_exportacao_pronto)) {
+    if (mustReturnToReview || (mode === "pronto" && (flow.ess_review || rev.bloqueado_exportacao_pronto))) {
       onNavigateEtapa("revisao_final");
       return;
     }
@@ -223,7 +223,7 @@ export function DossierExportStep({
               <p className="font-semibold text-[var(--ink-muted)]">
                 Transparência dos modelos e aplicabilidade
               </p>
-              {nonOfficialDocs.length > 0 ? (
+              {flow.ess_review ? <p>{flow.ess_review.notice}</p> : nonOfficialDocs.length > 0 ? (
                 <p className="text-[var(--warning-text)]">
                   <strong>Sem modelo oficial gerado pela plataforma:</strong>{" "}
                   {nonOfficialDocs.map((d) => d.nome_oficial).join("; ")}.
@@ -253,15 +253,15 @@ export function DossierExportStep({
               onChange={(e) => setTechReviewConfirmed(e.target.checked)}
               label={
                 <span className="text-xs leading-relaxed text-[var(--ink)]">
-                  Declaro, como integrador/RT, que conferi os dados técnicos, modelos aplicáveis e
-                  assinaturas exigidas antes de gerar o pacote para revisão e protocolo próprio na
-                  concessionária.
+                  {flow.ess_review
+                    ? "Estou ciente de que o pacote é de estudo e precisa de revisão técnica."
+                    : "Declaro, como integrador/RT, que conferi os dados técnicos, modelos aplicáveis e assinaturas exigidas antes de gerar o pacote para revisão e protocolo próprio na concessionária."}
                 </span>
               }
             />
 
             <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap">
-              {!rev.bloqueado_exportacao_pronto && (
+              {!flow.ess_review && !rev.bloqueado_exportacao_pronto && (
                 <>
                   <Button
                     id="btn-export-pronto-zip"
