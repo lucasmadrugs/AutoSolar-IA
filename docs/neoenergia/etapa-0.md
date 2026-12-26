@@ -66,3 +66,15 @@ Uma implementação comum reduz divergências de cálculo e simplifica regressõ
 - A tabela 1 da DIS-NOR-030 inclui as duas redes da Coelba. A tabela 2 atende Pernambuco, Cosern e Brasília. A tabela 3 da Elektro tem faixas próprias. Não preencher lacunas de M0 ou M2 com a tabela de outra empresa. T5 e ramal de 95 mm² exigem análise de medição indireta.
 - Para reproduzir o caminho positivo, executar `test_versao_conferida_com_anexos_reais` em `backend/tests/test_neoenergia_grupo.py`. O cenário usa dados sintéticos em SQLite. Compare a ordem e a referência da revisão no DXF, os originais por campo no ZIP e os hashes no manifesto. Trocar a lista invalida a conferência. A prévia avulsa permanece estudo.
 - A ART e as consultas externas são conferidas pelo responsável. A plataforma verifica o conteúdo legível da ART, o vínculo, a integridade dos anexos e as declarações salvas. O conteúdo dos modelos do portal e dos comprovantes de equipamento não é validado automaticamente. As versões anteriores ficam no cofre do projeto e participam da limpeza por exclusão ou anonimização.
+
+## Revisão do PR 54 após a integração da Energisa
+
+A revisão usou brainstorming, writing-plans, planning-and-task-breakdown, code-simplification e code-review-and-quality. O diagnóstico inicial acima é histórico. A revisão da exportação identificou eventos no manifesto, textos livres no complemento, leituras repetidas e substituições sem limite. O rebase sobre `e60eddc` preservou as permissões, a revisão e a fila de limpeza da ESS.
+
+O manifesto pronto Elektro inclui digest, data, identificador do usuário, versão das regras, hashes das fontes e dos documentos. A identidade do titular e os dados técnicos necessários continuam nos documentos próprios. Notas, protocolo e devolutivas ficam no projeto. A conferência é interna e não verifica habilitação do usuário como RT.
+
+### Retenção de arquivos privados
+
+- Por campo de anexo Elektro, manter o atual e até cinco anteriores. A política é por quantidade, sem prazo de expiração por idade. Versões anteriores contam nas cotas físicas de arquivos e bytes. A cota precisa comportar o novo envio antes da substituição.
+- Na substituição ou no arquivamento de modelos por troca de distribuidora, expurgar o mais antigo que exceder o teto. Conferir tenant, projeto, tipo e referências em uso. Registrar `NEO_HISTORY_PURGED` com ator, projeto, tipo e hash. A falha de remoção bloqueia a operação. Exclusão e anonimização removem atuais e anteriores.
+- Gravar sem manter a linha do projeto bloqueada, reler a versão sob bloqueio e descartar o novo objeto em conflito. A avaliação usa metadados. Arquivos legados sem integridade verificável exigem reanexo. Na montagem de ZIP ou PDF, comparar tamanho e SHA-256 com o conteúdo real antes de entregar o pacote. Nomes originais de PDF limitados a 180 bytes UTF-8 e a um segmento seguro, sem renomear.

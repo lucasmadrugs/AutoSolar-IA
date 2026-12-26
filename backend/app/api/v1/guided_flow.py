@@ -395,8 +395,6 @@ def _persist_upload(db, ctx, project, doc_kind, saved, version):
         "file_size": saved["file_size"],
     }
     if doc_kind in ess_review.EVIDENCE.values():
-        uploads[doc_kind].update(sha256=hashlib.sha256(saved["raw_bytes"]).hexdigest(),
-                                 file_size=saved["file_size"], uploaded_by=ctx.usuario_id)
         uploads[doc_kind]["metadata_digest"] = ess_review.metadata_digest(uploads[doc_kind])
     if doc_kind == KIND:
         uploads[doc_kind].update(
@@ -416,7 +414,8 @@ def _persist_upload(db, ctx, project, doc_kind, saved, version):
             cfg.pop("validation_code", None)
         project.art_config = cfg
     gf["uploads"] = uploads
-    if previous and project.utility_company == "Neoenergia Elektro" and (doc_kind.startswith("neo_") or doc_kind in retention.SHARED):
+    if (previous and project.utility_company == "Neoenergia Elektro"
+            and (doc_kind.startswith("neo_") or doc_kind in retention.SHARED)):
         retention.archive(db, ctx, project, gf, [previous])
     if doc_kind == KIND:
         _purge_history(db, ctx, project, gf)

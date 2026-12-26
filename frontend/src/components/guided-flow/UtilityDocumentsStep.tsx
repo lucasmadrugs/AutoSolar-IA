@@ -170,6 +170,8 @@ export function UtilityDocumentsStep({
       setSiteSurvey(d.site_survey ?? null);
       setAcSpdSide(d.ac_spd_side ?? null);
       setIncludeTrifilar(Boolean(d.include_trifilar));
+    }).catch(() => {
+      if (mounted) setFeedback({ type: "error", text: "Falha ao carregar os dados do projeto. Recarregue a página." });
     });
     return () => {
       mounted = false;
@@ -222,7 +224,10 @@ export function UtilityDocumentsStep({
   }) : null;
 
   async function persistAll(advance: boolean, nextSubId?: string) {
-    if (flow.neo_review && (!dossier || uploadingKind || saving)) return;
+    if (flow.neo_review && (!dossier || uploadingKind || saving)) {
+      setFeedback({ type: "error", text: reviewReason ?? "Aguarde o carregamento dos dados do projeto." });
+      return;
+    }
     if (hasAnyInlineError) {
       setFeedback({
         type: "error",
@@ -248,7 +253,6 @@ export function UtilityDocumentsStep({
           ac_spd_side: acSpdSide,
           include_trifilar: includeTrifilar,
         });
-
       }
 
       const updatedFlow = await updateProjectGuidedFlow(project.id, {
@@ -298,7 +302,9 @@ export function UtilityDocumentsStep({
     setUploadingKind(kind);
     setFeedback(null);
     try {
-      const res = await uploadGuidedFlowDocument(project.id, kind as GuidedUploadKind, file);
+      const previous = Object.entries(flow.neo_review?.documents ?? {})
+        .find(([path]) => path.startsWith(`Anexos/${kind}/`))?.[1];
+      const res = await uploadGuidedFlowDocument(project.id, kind as GuidedUploadKind, file, previous);
       const refreshed = await updateProjectGuidedFlow(project.id, {
         etapa_atual: "documentos_concessionaria",
         subetapa_atual: activeSubId,
@@ -482,25 +488,25 @@ export function UtilityDocumentsStep({
                     >
                       {flow.neo_review && (
                         <div className="sm:col-span-12">
-                        <Input
-                          inputMode="numeric"
-                          aria-invalid={Boolean(documentErrors[idx])}
-                          aria-describedby={documentErrors[idx] ? `beneficiary-error-${idx}` : undefined}
-                          aria-label={`CPF ou CNPJ da beneficiária ${idx + 1}`}
-                          placeholder="CPF ou CNPJ da beneficiária"
-                          value={maskCpfOrCnpj(row.document ?? "")}
-                          onChange={(e) => {
-                            const next = [...creditAllocations];
-                            next[idx] = { ...next[idx], document: maskCpfOrCnpj(e.target.value) };
-                            setCreditAllocations(next);
-                          }}
-                          className="min-h-10 text-xs bg-[var(--surface)] aria-invalid:border-red-600"
-                        />
-                        {documentErrors[idx] && (
-                          <p id={`beneficiary-error-${idx}`} className="mt-1 text-xs text-red-700" role="alert">
-                            {documentErrors[idx]}
-                          </p>
-                        )}
+                          <Input
+                            inputMode="numeric"
+                            aria-invalid={Boolean(documentErrors[idx])}
+                            aria-describedby={documentErrors[idx] ? `beneficiary-error-${idx}` : undefined}
+                            aria-label={`CPF ou CNPJ da beneficiária ${idx + 1}`}
+                            placeholder="CPF ou CNPJ da beneficiária"
+                            value={maskCpfOrCnpj(row.document ?? "")}
+                            onChange={(e) => {
+                              const next = [...creditAllocations];
+                              next[idx] = { ...next[idx], document: maskCpfOrCnpj(e.target.value) };
+                              setCreditAllocations(next);
+                            }}
+                            className="min-h-10 text-xs bg-[var(--surface)] aria-invalid:border-red-600"
+                          />
+                          {documentErrors[idx] && (
+                            <p id={`beneficiary-error-${idx}`} className="mt-1 text-xs text-red-700" role="alert">
+                              {documentErrors[idx]}
+                            </p>
+                          )}
                         </div>
                       )}
                       <Input
