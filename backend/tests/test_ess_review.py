@@ -77,7 +77,9 @@ def test_receipt_api(env, monkeypatch):
     portal = next(i for i in report()["items"] if i["id"] == "portal")
     assert portal["confirmed"] and portal["at"] and portal["by"]
     manifest = c.get(root + "/homologation/manifest").json()
-    assert manifest["ess_review"]["fingerprint"] == initial["fingerprint"]
+    assert "fingerprint" not in manifest["ess_review"]
+    assert initial["fingerprint"] not in str(manifest)
+    assert report()["fingerprint"] == initial["fingerprint"]
     assert all("by" not in i for i in manifest["ess_review"]["items"])
     reasons = manifest["readiness_reasons"]
     assert any("ESS_PLACA" in r for r in reasons) and not any("ESS_PORTAL" in r for r in reasons)
@@ -182,7 +184,7 @@ def test_assinatura_e_procuracao(monkeypatch):
         accept(p, eng, "assinatura", "gov_br_aceite", "protocolo-teste")
     monkeypatch.setattr(
         "app.services.ess_review.evidence_for",
-        lambda p, kind, uploads: {"kind": kind, "sha256": "a" * 64, "present": True},
+        lambda p, kind, uploads, **kwargs: {"kind": kind, "sha256": "a" * 64, "present": True},
     )
     with pytest.raises(HTTPException):
         accept(p, eng, "assinatura", "gov_br_aceite")

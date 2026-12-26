@@ -250,7 +250,9 @@ def test_signed_pdf_and_replacement(env):
     assert old == hashlib.sha256(data).hexdigest()
     manifest = c.get(root + "/homologation/manifest")
     assert manifest.status_code == 200
-    assert old in manifest.text and all(v not in manifest.text for v in [ref, item["by"], item["actor_name"]])
+    assert all(v not in manifest.text for v in [old, ref, item["by"], item["actor_name"]])
+    public = next(i for i in manifest.json()["ess_review"]["items"] if i["id"] == "assinatura")
+    assert public["confirmed"] and public["evidence"]["kind"] == "ess_assinatura"
     assert upload("ess_assinatura", data, "0" * 64).status_code == 409
     assert upload("ess_assinatura", b"invalid", old).status_code in (400, 415, 422)
     assert signature()["confirmed"]

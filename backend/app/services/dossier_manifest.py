@@ -100,12 +100,12 @@ def build_dossier_manifest(
         if fname != "00_Manifesto_Dossie.json"
     ]
 
-    report = build_ess_review(project, profile, eng)
+    report = build_ess_review(project, profile, eng, verify_files=files_bytes is not None)
     if report:
         crosscheck = crosscheck.model_copy(deep=True)
         for divergence in crosscheck.divergences:
-            if divergence.field in {"client_name","client_document","coordinates","uc_number","installation_address"}:
-                divergence.value_a = divergence.value_b = "valor omitido"
+            # Não reproduzir valores da conferência privada em motivos ou divergências públicas.
+            divergence.value_a = divergence.value_b = "valor omitido"
     reasons = readiness_reasons(project, profile, dossier, eng, crosscheck, ess_report=report)
     from app.services.utility_modules.documents import ART
 
@@ -118,9 +118,15 @@ def build_dossier_manifest(
             reasons.append("ART/TRT · PDF ausente ou alterado no pacote.")
         review["included"] = bool(original)
     if report:
+        report.pop("fingerprint", None)
         for item in report["items"]:
-            if item["evidence"]:
-                item["evidence"].pop("stored_sha256", None)
+            if evidence := item["evidence"]:
+                item["evidence"] = {
+                    "kind": evidence["kind"],
+                    "present": evidence["present"],
+                    "integrity": ("verificado" if evidence["sha256"] else "pendente")
+                    if files_bytes is not None else "não verificado nesta consulta",
+                }
             for private in ("by", "reference", "actor_name"):
                 item.pop(private, None)
     eq = eng.equipment
@@ -131,7 +137,7 @@ def build_dossier_manifest(
         "platform_version": settings.app_version,
         "engineering_schema_version": eng.schema_version,
         "engineering_rules_version": eng.rules_version,
-        "input_fingerprint": eng.input_fingerprint,
+        "input_fingerprint": None if report else eng.input_fingerprint,
         "project_code": getattr(project, "code", ""),
         "utility_company": getattr(project, "utility_company", ""),
         "export_mode": "estudo" if reasons else export_mode,

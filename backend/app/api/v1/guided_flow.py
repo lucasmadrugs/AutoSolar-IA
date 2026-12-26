@@ -217,6 +217,65 @@ def _purge_history(db, ctx, project, gf):
     gf["art_history"] = kept
 
 
+def _ess_upload_version(db, project, ctx, kind):
+    if project.anonimizado_lgpd or not ess_review.is_ess(project.utility_company):
+        raise HTTPException(409, "O projeto não está disponível para esta evidência ESS.")
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    report = ess_review.build_ess_review(project, profile, compute_engineering_result(project, db=db))
+    if not any((i["evidence"] or {}).get("kind") == kind for i in report["items"]):
+        raise HTTPException(422, "Este documento não se aplica ao projeto.")
+    entry = (_guided_state_raw(project).get("uploads") or {}).get(kind)
+    key = ess_review.evidence_key(project, kind, entry)
+    if entry and not key:
+        raise HTTPException(409, "Confira a versão do anexo antes de substituir.")
+    return project.updated_at, report["fingerprint"], key, (entry or {}).get("sha256")
+
+
+def _audit_cleanup(db, ctx, project, action, key):
+    record_audit_log(
+        db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, ip=ctx.client_ip,
+        acao=action, entidade="projeto", entidade_id=project.id,
+        detalhes={"operation_id": ess_review.digest(key)}, commit=False,
+    )
+
+
+def _enqueue_cleanup(db, ctx, project, key):
+    state = _guided_state_raw(project)
+    state["ess_pending_deletes"] = [*state.get("ess_pending_deletes", []), key]
+    ess_review.pending_deletes(project, state)
+    _set_guided_state_raw(project, state)
+    _audit_cleanup(db, ctx, project, "ESS_DELETE_PENDING", key)
+
+
+def _remove_evidence(key):
+    try:
+        return delete_private_file(key, missing_ok=True)
+    except Exception:
+        return False  # A fila permanece disponível para nova tentativa.
+
+
+def _retry_cleanup(db, ctx, project):
+    # Os nomes de objeto são UUIDs novos e nunca voltam a ser usados.
+    # O DELETE remoto ocorre sem lock de projeto e pode ser repetido após uma interrupção.
+    pid = project.id
+    keys = ess_review.pending_deletes(project, _guided_state_raw(project))
+    if not keys:
+        return
+    for key in keys:
+        if not _remove_evidence(key):
+            raise HTTPException(503, "Há um PDF anterior com exclusão pendente. Recarregue a revisão.")
+    db.expire_all()
+    current = get_owned_project_or_403(db, pid, ctx, lock=True)
+    state = _guided_state_raw(current)
+    pending = ess_review.pending_deletes(current, state)
+    for key in set(keys).intersection(pending):
+        _audit_cleanup(db, ctx, current, "ESS_DELETE_DONE", key)
+    state["ess_pending_deletes"] = [key for key in pending if key not in keys]
+    _set_guided_state_raw(current, state)
+    db.commit()
+    db.refresh(project)
+
+
 @router.post("/projects/{project_id}/guided-flow/upload/{doc_kind}")
 async def upload_guided_flow_document(
     project_id: str,
@@ -228,24 +287,16 @@ async def upload_guided_flow_document(
 ) -> dict[str, str]:
     """Armazena no cofre privado (com isolamento multi-tenant e cobertura LGPD) anexos exigidos pelas etapas guiadas."""
     is_art = doc_kind == KIND
-    project = get_owned_project_or_403(db, project_id, ctx, lock=not is_art)
     is_evidence = doc_kind in ess_review.EVIDENCE.values()
-    old_key = None
+    project = get_owned_project_or_403(db, project_id, ctx, lock=not (is_art or is_evidence))
+    version = old_key = None
     if is_evidence:
         ess_review.require_integrator(ctx.role)
-        if project.anonimizado_lgpd or not ess_review.is_ess(project.utility_company):
-            raise HTTPException(422, "Projeto indisponível para esta evidência ESS.")
-        report = ess_review.build_ess_review(project, None, compute_engineering_result(project, db=db))
-        if not any((i["evidence"] or {}).get("kind") == doc_kind for i in report["items"]):
-            raise HTTPException(422, "Este documento não se aplica ao projeto.")
-        previous = (_guided_state_raw(project).get("uploads") or {}).get(doc_kind)
-        if previous:
-            old_key = ess_review.evidence_key(project, doc_kind, previous)
-            if not old_key or not replace_sha256 or replace_sha256 != previous.get("sha256"):
-                raise HTTPException(409, "Confira a versão do anexo antes de substituir.")
-        elif replace_sha256:
-            raise HTTPException(409, "Reabra a revisão antes de enviar.")
-    version = None
+        _retry_cleanup(db, ctx, project)
+        version = _ess_upload_version(db, project, ctx, doc_kind)
+        _, _, old_key, previous_sha = version
+        if replace_sha256 != previous_sha or (old_key and not replace_sha256):
+            raise HTTPException(409, "Confira a versão do anexo antes de substituir.")
     if is_art:
         if project.anonimizado_lgpd:
             raise HTTPException(422, "Projeto anonimizado.")
@@ -262,22 +313,31 @@ async def upload_guided_flow_document(
         projeto_id=project.id,
     )
     try:
-        if is_art:
+        if is_art or is_evidence:
             # Sob READ COMMITTED o SELECT com lock deve reler o objeto do banco.
             db.expire_all()
             project = get_owned_project_or_403(db, project_id, ctx, lock=True)
-            if project.anonimizado_lgpd or _art_version(project, db, ctx) != version:
+            current = _art_version(project, db, ctx) if is_art else _ess_upload_version(db, project, ctx, doc_kind)
+            if project.anonimizado_lgpd or current != version:
                 raise HTTPException(409, "O projeto ou o anexo mudou durante o envio. Reabra a etapa.")
         uploaded_at = _persist_upload(db, ctx, project, doc_kind, saved, version)
+        if old_key:
+            _enqueue_cleanup(db, ctx, project, old_key)
         db.commit()
     except Exception:
         db.rollback()
-        if is_art or is_evidence:
+        if is_art:
             delete_private_file(saved["storage_key"], missing_ok=True)
+        if is_evidence:
+            # Se outro envio venceu, o objeto temporário também precisa de limpeza.
+            key = saved["storage_key"]
+            if not _remove_evidence(key):
+                current = get_owned_project_or_403(db, project_id, ctx, lock=True)
+                _enqueue_cleanup(db, ctx, current, key)
+                db.commit()
         raise
     if old_key:
-        if not delete_private_file(old_key, missing_ok=True):
-            raise HTTPException(503, "Novo anexo salvo. A exclusão da versão anterior ficou pendente.")
+        _retry_cleanup(db, ctx, project)
     return {
         "doc_kind": doc_kind,
         "file_url": str(saved["file_url"]),
@@ -305,6 +365,7 @@ def _persist_upload(db, ctx, project, doc_kind, saved, version):
     if doc_kind in ess_review.EVIDENCE.values():
         uploads[doc_kind].update(sha256=hashlib.sha256(saved["raw_bytes"]).hexdigest(),
                                  file_size=saved["file_size"], uploaded_by=ctx.usuario_id)
+        uploads[doc_kind]["metadata_digest"] = ess_review.metadata_digest(uploads[doc_kind])
     if doc_kind == KIND:
         uploads[doc_kind].update(
             sha256=hashlib.sha256(saved["raw_bytes"]).hexdigest(),

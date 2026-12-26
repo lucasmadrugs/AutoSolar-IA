@@ -48,8 +48,10 @@ export function EssReview({ projectId, report, deadlines, onFlowUpdated }: Props
       focus(item.id);
     } catch (err) {
       const status = err instanceof ApiResponseError ? err.status : 0;
-      const reload = refresh || status === 409;
-      const message = reload
+      const reload = refresh || status === 409 || status === 503;
+      const message = status === 503
+        ? "O serviço está indisponível ou a limpeza do anexo ficou pendente. Recarregue e confira qual PDF está salvo antes de enviar novamente."
+        : reload
         ? "A revisão pode estar desatualizada. Recarregue antes de prosseguir."
         : status === 403
           ? "Somente o administrador da integradora pode registrar a conferência."

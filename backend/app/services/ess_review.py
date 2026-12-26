@@ -106,24 +106,54 @@ def evidence_key(project, kind, upload):
     return None
 
 
-def evidence_for(project, kind, uploads):
-    from app.services.storage_service import read_private_file_bytes
+def pending_deletes(project, state):
+    """A fila privada só admite versões substituídas deste projeto. Nunca remover o anexo vigente."""
+    if not isinstance(state, dict) or "ess_pending_deletes" not in state:
+        return []
+    keys = state["ess_pending_deletes"]
+    uploads = state.get("uploads", {})
+    if not isinstance(uploads, dict) or any(not isinstance(meta, dict) for meta in uploads.values()):
+        raise HTTPException(422, "Confira as referências de limpeza do projeto.")
+    current = [meta.get("storage_key") for meta in uploads.values()]
+    prefix = re.escape(f"tenants/{project.integrador_id}/projetos/{project.id}/")
+    kinds = "|".join(EVIDENCE.values())
+    if not isinstance(keys, list) or any(
+        not isinstance(key, str)
+        or key in current
+        or not re.fullmatch(prefix + rf"({kinds})/[a-f0-9]{{32}}\.pdf", key)
+        for key in keys
+    ):
+        raise HTTPException(422, "Confira as referências de limpeza do projeto.")
+    return keys
 
+
+def metadata_digest(entry):
+    """Confere o vínculo dos metadados salvos. Não autentica o conteúdo do PDF."""
+    return digest([entry[k] for k in ("doc_kind", "storage_key", "sha256", "file_size")])
+
+
+def evidence_for(project, kind, uploads, *, verify_file=False):
     entry = uploads.get(kind)
     result = {"kind": kind, "sha256": None, "present": bool(entry)}
-    if not entry:
-        return result
     key = evidence_key(project, kind, entry)
-    if key:
-        if re.fullmatch(r"[0-9a-f]{64}", str(entry.get("sha256"))):
-            result["stored_sha256"] = entry["sha256"]
+    if not key or not re.fullmatch(r"[0-9a-f]{64}", str(entry.get("sha256"))):
+        return result
+    result["stored_sha256"] = entry["sha256"]
+    if type(entry.get("file_size")) is not int or entry["file_size"] <= 0:
+        return result
+    # Versões anteriores já registravam tipo, tamanho e SHA-256 no JSON protegido.
+    if "metadata_digest" in entry and entry["metadata_digest"] != metadata_digest(entry):
+        return result
+    if verify_file:
+        from app.services.storage_service import read_private_file_bytes
+
         try:
             raw = read_private_file_bytes(key)
         except Exception:
-            # Cofre indisponível ou conteúdo adulterado. Não expor caminhos nem reutilizar o aceite.
-            raw = None
-        if raw and hashlib.sha256(raw).hexdigest() == entry.get("sha256"):
-            result["sha256"] = entry["sha256"]
+            return result
+        if not raw or len(raw) != entry["file_size"] or hashlib.sha256(raw).hexdigest() != entry["sha256"]:
+            return result
+    result["sha256"] = entry["sha256"]
     return result
 
 
@@ -165,7 +195,7 @@ def checked_state(cfg):
     return state, receipts
 
 
-def build_ess_review(project, profile, eng):
+def build_ess_review(project, profile, eng, *, verify_files=False):
     if not is_ess(getattr(project, "utility_company", None)):
         return None
     cfg = getattr(project, "homologation_config", None) or {}
@@ -216,7 +246,11 @@ def build_ess_review(project, profile, eng):
 
     def add(key, title, text, level, choices=None):
         choices = choices or {"confirmar": "Confirmo a conferência deste item"}
-        evidence = evidence_for(project, EVIDENCE[key], state.get("uploads", {})) if key in EVIDENCE else None
+        evidence = (
+            evidence_for(project, EVIDENCE[key], state.get("uploads", {}), verify_file=verify_files)
+            if key in EVIDENCE
+            else None
+        )
         old = receipts.get(key) or {}
         choice = old.get("choice")
         try:
