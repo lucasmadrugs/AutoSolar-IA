@@ -150,6 +150,8 @@ test("AdminOverviewView cobre carregando, vazio, erro e dados", () => {
   assert.match(dataHtml, /25\/12\/2026/);
 });
 
+const { listAdminCompanies, listAdminUsers, listAdminProjects, listAdminAudit } = load("../src/lib/admin-api.ts");
+
 const commonTableProps = {
   searchInput: "",
   onSearchInputChange: noop,
@@ -165,12 +167,14 @@ const commonTableProps = {
   onRetry: noop,
 };
 
-test("Views tabulares cobrem carregando, vazio, erro, acessibilidade de tabela e LGPD", () => {
+test("Views tabulares cobrem carregando, vazio, erro, acessibilidade de tabela, copy honesta e LGPD", () => {
   const companiesData = {
     total: 1,
     page: 1,
     page_size: 20,
     total_pages: 1,
+    search_truncated: false,
+    search_scan_limit: null,
     items: [
       {
         id: "c1",
@@ -201,6 +205,8 @@ test("Views tabulares cobrem carregando, vazio, erro, acessibilidade de tabela e
         page: 1,
         page_size: 20,
         total_pages: 1,
+        search_truncated: false,
+        search_scan_limit: null,
         items: [
           {
             id: "u1",
@@ -212,11 +218,11 @@ test("Views tabulares cobrem carregando, vazio, erro, acessibilidade de tabela e
             platform_role: "platform_admin",
             ativo: true,
             created_at: "2026-12-20T15:00:00Z",
-            last_login_at: null,
+            last_session_at: null,
           },
         ],
       },
-      "Admin da plataforma",
+      "Sessão mais recente",
     ],
     [
       AdminProjectsView,
@@ -237,6 +243,8 @@ test("Views tabulares cobrem carregando, vazio, erro, acessibilidade de tabela e
         page: 1,
         page_size: 20,
         total_pages: 1,
+        search_truncated: false,
+        search_scan_limit: null,
         filters: { utilities: ["CPFL Paulista"], statuses: ["dimensionado"], stages: ["Dimensionado"] },
         items: [
           {
@@ -275,9 +283,8 @@ test("Views tabulares cobrem carregando, vazio, erro, acessibilidade de tabela e
           {
             id: "a1",
             timestamp: "2026-12-25T15:30:00Z",
-            actor_user_id: "u1",
+            actor_user_id: "u1-12345678-abcd",
             actor_name: "Ana Teste",
-            actor_email: "ana@example.org",
             acao: "GLOBAL_CATALOG_SYNC",
             entidade: "equipment_library",
             entidade_id: null,
@@ -317,6 +324,58 @@ test("Views tabulares cobrem carregando, vazio, erro, acessibilidade de tabela e
     if (Component !== AdminAuditView) {
       assert.match(fullHtml, /Sem registro/);
     }
+    if (Component === AdminUsersView) {
+      assert.match(fullHtml, /user_sessions/);
+      assert.match(fullHtml, /email_verified/);
+      assert.doesNotMatch(fullHtml, />Último login</);
+    }
+    if (Component === AdminAuditView) {
+      assert.match(fullHtml, /ID: u1-12345/);
+      assert.match(fullHtml, /não possui coluna de resultado/);
+      assert.doesNotMatch(fullHtml, /ana@example\.org/);
+    }
     assert.doesNotMatch(fullHtml, /Excluir|Bloquear|Banir|Resetar senha/i);
+
+    if (Component !== AdminAuditView) {
+      const truncatedHtml = renderToStaticMarkup(
+        createElement(Component, {
+          ...props,
+          data: { ...data, search_truncated: true, search_scan_limit: 500 },
+          loading: false,
+          error: null,
+        }),
+      );
+      assert.match(truncatedHtml, /role="status"/);
+      assert.match(truncatedHtml, /500/);
+      assert.match(truncatedHtml, /parcial/i);
+    }
   }
+});
+
+test("admin-api envia busca apenas no header X-Admin-Search e nunca na query string", async () => {
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), headers: init?.headers });
+    return new Response(
+      JSON.stringify({ items: [], total: 0, page: 1, page_size: 20, total_pages: 0 }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  };
+  try {
+    await listAdminCompanies({ search: "Solar São João" });
+    await listAdminUsers({ search: "teste@empresa.org", platformRole: "platform_admin" });
+    await listAdminProjects({ search: "AS-2026", utility: "CPFL Paulista" });
+    await listAdminAudit({ search: "GLOBAL_CATALOG_SYNC", action: "GLOBAL_CATALOG_SYNC" });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  assert.equal(calls.length, 4);
+  for (const call of calls) {
+    assert.doesNotMatch(call.url, /[?&]search=/);
+    assert.ok(call.headers?.["X-Admin-Search"], `Faltando X-Admin-Search em ${call.url}`);
+  }
+  assert.equal(calls[0].headers["X-Admin-Search"], encodeURIComponent("Solar São João"));
+  assert.equal(calls[1].headers["X-Admin-Search"], encodeURIComponent("teste@empresa.org"));
 });
