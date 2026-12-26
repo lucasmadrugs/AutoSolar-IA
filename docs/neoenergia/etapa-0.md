@@ -1,10 +1,10 @@
 # Neoenergia no AutoSolar IA
 
-**Não mergear antes do merge da Energisa no PR #53.** Depois dele, atualizar a branch, conferir conflitos de fonte única, anexos, pranchas e prontidão, corrigir e repetir regressões e CI. Sem deploy ou acesso à produção.
+**PR #54 em draft para revisão do Lucas.** A Energisa entrou na main pelo PR #53. Antes de integrar o #54, conferir a atualização da branch, os conflitos, as regressões combinadas, o CI e o preview logado Elektro em sucesso e erro. Sem deploy ou acesso à produção.
 
 ## Etapa 0 • diagnóstico da main 1f5c30a
 
-As skills especializadas em planejamento, brainstorm e melhoria de código estavam indisponíveis. A equipe pode reproduzir a análise diretamente no código e nas fontes abaixo. Leitura estática dos nove anexos, sem executar macros, controles ou fórmulas. O relatório disponível era o PDF de 25/12/2026. Os relatos de Colmeia, Lopes, MCW (partes 1 e 2), Homolog Solar e IF Brasília foram confrontados pelo resumo desse relatório, sem validação independente dos vídeos.
+Na etapa inicial as skills especializadas estavam indisponíveis. A revisão posterior usou as cinco skills listadas no fim do documento. A equipe pode reproduzir a análise diretamente no código e nas fontes abaixo. Leitura estática dos nove anexos, sem executar macros, controles ou fórmulas. O relatório disponível era o PDF de 25/12/2026. Os relatos de Colmeia, Lopes, MCW (partes 1 e 2), Homolog Solar e IF Brasília foram confrontados pelo resumo desse relatório, sem validação independente dos vídeos.
 
 Uma implementação comum reduz divergências de cálculo e simplifica regressões, mas pode transferir exigências indevidas entre portais. Cinco implementações autônomas permitem calendários locais e criam cinco caminhos para validar documentos e segurança. Recomendo uma base versionada com perfis por sigla, regras específicas isoladas e decisão de prontidão por projeto. Somente Elektro pode concluir a revisão neste recorte. A troca de empresa deve invalidar a conferência e os modelos anteriores.
 
@@ -17,7 +17,7 @@ Uma implementação comum reduz divergências de cálculo e simplifica regressõ
 | Ordem dos equipamentos | engine/unifilar/overrides/neoenergia.py desenha DJ antes do medidor | Não se enquadra | Medidor antes do DJ e decisão escrita |
 | Fatura, campo e documentos | guided_flow_service.py conserva campos extras. Identificação e ART já têm upload. Falta conferência do modelo baixado | Parcial | Reusar armazenamento privado e separar etapas |
 | Prontidão | protocol.py exige revisão estática, todos os entregáveis oficiais e ausência de instruções de assinatura. evaluate_findings gera duas pendências permanentes | Não se enquadra | Exigir conferência verificável do projeto e respeitar os bloqueios técnicos |
-| ART/TRT e PDF emitido | art_evidence.py compara hash, titular e projeto | Já se enquadra | Preservar e acrescentar conferência de atividade e quitação |
+| ART/TRT e PDF emitido | art_evidence.py compara hash, titular e projeto | Já se enquadra | Preservar e acrescentar conferência de atividade e dos requisitos aplicáveis de quitação |
 | Pacote | homologation_service.py exporta DXF, PDF, memorial, placa e ART. dossier_manifest.py e dossier_crosscheck.py indexam e comparam saídas | Parcial | Incluir compensação, blocos, modelos separados, fontes e hashes, proteger PDF e ZIP |
 | Acompanhamento | Manifesto sem histórico específico de retorno | Não se enquadra | Registrar etapas e texto efetivo de devolutiva |
 
@@ -78,3 +78,19 @@ O manifesto pronto Elektro inclui digest, data, identificador do usuário, vers�
 - Por campo de anexo Elektro, manter o atual e até cinco anteriores. A política é por quantidade, sem prazo de expiração por idade. Versões anteriores contam nas cotas físicas de arquivos e bytes. A cota precisa comportar o novo envio antes da substituição.
 - Na substituição ou no arquivamento de modelos por troca de distribuidora, expurgar o mais antigo que exceder o teto. Conferir tenant, projeto, tipo e referências em uso. Registrar `NEO_HISTORY_PURGED` com ator, projeto, tipo e hash. A falha de remoção bloqueia a operação. Exclusão e anonimização removem atuais e anteriores.
 - Gravar sem manter a linha do projeto bloqueada, reler a versão sob bloqueio e descartar o novo objeto em conflito. A avaliação usa metadados. Arquivos legados sem integridade verificável exigem reanexo. Na montagem de ZIP ou PDF, comparar tamanho e SHA-256 com o conteúdo real antes de entregar o pacote. Nomes originais de PDF limitados a 180 bytes UTF-8 e a um segmento seguro, sem renomear.
+
+### Preview autenticado da Elektro
+
+Validação em Chromium com o build local do AutoSolar, banco SQLite isolado e conta de teste. As capturas mostram somente a área da conferência e o aviso de conflito. A conferência é uma ação interna da conta autenticada. O exemplo permanece em estudo, com outras pendências e exportação pronta bloqueada.
+
+1. Em um projeto de teste Elektro com a etapa 4 disponível, abrir a subetapa 4.6 em duas abas.
+2. Na primeira aba, habilitar beneficiárias e informar um CPF inválido. Verificar a indicação ao lado do campo e o bloqueio da conferência. Corrigir o CPF e verificar a máscara e o aviso de alterações por salvar. Voltar ao estado original.
+3. Na segunda aba, mudar e salvar a versão dos modelos. Tentar conferir na primeira aba ainda desatualizada. O servidor deve rejeitar a versão antiga com HTTP 409 e a tela deve explicar como prosseguir.
+
+![Aviso de versão alterada no AutoSolar](elektro-conflito.png)
+
+4. Recarregar a primeira aba, conferir os dados atuais e registrar a conferência. Verificar o retorno HTTP 200, recarregar e conferir autor, data e código. O botão deve explicar que a versão já foi conferida. Abrir os detalhes avançados para consultar os hashes.
+
+![Registro interno da versão salva por conta sintética](elektro-conferencia.png)
+
+A consulta do Portal GD autenticado e a conferência de documentos e assinaturas reais continuam pendentes de Lucas, RT e integrador.
