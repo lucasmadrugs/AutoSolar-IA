@@ -1752,6 +1752,8 @@ def generate_homologation_zip(
     from app.services.ess_review import STUDY_NOTICE, is_ess
 
     reject_unsaved_export(export_mode, config_override)
+    if export_mode == "pronto" and is_ess(project.utility_company):
+        raise HTTPException(422, ["ESS_ESTUDO · " + STUDY_NOTICE])
     dossier, files = _build_all_dossier_artifacts(db, project, profile, config_override, include_dxf=True)
     if is_ess(project.utility_company) and "00_Pendencias.txt" in files:
         files["00_Pendencias.txt"] = (STUDY_NOTICE + "\n").encode() + files["00_Pendencias.txt"]

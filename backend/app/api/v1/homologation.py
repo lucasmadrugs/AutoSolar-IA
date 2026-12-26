@@ -512,6 +512,9 @@ def download_individual_homologation_pdf(
     from app.services.quota_service import enforce_operation_quota, record_usage_event
 
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    from app.services.ess_review import is_ess
+    if is_ess(project.utility_company) and payload and payload.model_fields_set:
+        raise HTTPException(422, "CONFIG_NAO_SALVA · Salve e revise os dados da ESS antes de gerar o documento.")
     is_print = doc_key == "official_print" or (
         doc_key in ("access_form", "memorial") and module_for(project.utility_company) is not None
     )

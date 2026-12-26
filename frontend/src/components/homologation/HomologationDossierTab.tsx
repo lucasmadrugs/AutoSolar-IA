@@ -367,10 +367,14 @@ export function HomologationDossierTab({ project, onConfigUpdated }: Homologatio
   };
 
   const handleDownloadSingleDoc = async (docKey: HomologationDocumentKey, label: string) => {
+    const savedOnly = dossier?.sigla_distribuidora === "ESS";
+    if (savedOnly && !window.confirm(
+      "O documento usará os dados salvos no projeto. Se você fez alterações, cancele, salve e confira antes de baixar. Continuar?"
+    )) return;
     setDownloadingKey(docKey);
     setFeedback(null);
     try {
-      const payload = buildPayload();
+      const payload = savedOnly ? undefined : buildPayload();
       const result = await downloadHomologationDocument(project.id, project.code, docKey, payload);
       setFeedback({
         type: "success",
