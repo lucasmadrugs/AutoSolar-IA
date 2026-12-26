@@ -105,6 +105,15 @@ class Settings(BaseSettings):
     global_sync_cooldown_seconds: int = 300
     global_sync_lock_ttl_seconds: int = 300
 
+    # Rate limit e tetos duros do painel administrativo somente leitura (/api/admin/*)
+    admin_rate_limit_window_seconds: int = 60
+    admin_read_rate_limit: int = 120
+    admin_search_rate_limit: int = 30
+    admin_search_max_scan_rows: int = 500
+    admin_search_max_matches: int = 200
+    admin_max_page: int = 500
+    admin_max_offset: int = 10_000
+
     model_config = SettingsConfigDict(
         env_file=str(BACKEND_ROOT / ".env"),
         env_file_encoding="utf-8",

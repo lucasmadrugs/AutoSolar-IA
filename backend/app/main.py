@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.types import ASGIApp
 
-from app.api.v1 import crm, diagram_editor, normas_biblioteca, security_lgpd
+from app.api.v1 import admin, crm, diagram_editor, normas_biblioteca, security_lgpd
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import SessionLocal, engine, init_db, verify_postgres_runtime
@@ -56,7 +56,7 @@ app.add_middleware(
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "Authorization", "X-Declaracao", "X-Requested-With"],
+    allow_headers=["Content-Type", "Authorization", "X-Declaracao", "X-Requested-With", "X-Admin-Search"],
 )
 
 app.add_api_route(
@@ -76,6 +76,7 @@ app.include_router(crm.router, prefix="/api")
 app.include_router(diagram_editor.router, prefix="/api")
 app.include_router(security_lgpd.router, prefix="/api")
 app.include_router(normas_biblioteca.router, prefix="/api")
+app.include_router(admin.router, prefix="/api")
 
 
 @app.get("/health", tags=["Sistema"])

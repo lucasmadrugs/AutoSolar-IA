@@ -11,6 +11,16 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 logger = logging.getLogger(__name__)
 
 
+def _merge_vary_header(existing: str | None, required: tuple[str, ...]) -> str:
+    tokens = [token.strip() for token in (existing or "").split(",") if token.strip()]
+    seen = {token.lower() for token in tokens}
+    for name in required:
+        if name.lower() not in seen:
+            tokens.append(name)
+            seen.add(name.lower())
+    return ", ".join(tokens)
+
+
 class SecurityHeaders:
     def __init__(self, app: ASGIApp, production: bool):
         self.app = app
@@ -41,9 +51,19 @@ class SecurityHeaders:
             await self.app(scope, receive, send)
             return
 
+        path = scope.get("path") or ""
+        is_admin_api = path == "/api/admin" or path.startswith("/api/admin/")
+
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
-                MutableHeaders(scope=message).update(self.headers)
+                headers = MutableHeaders(scope=message)
+                headers.update(self.headers)
+                if is_admin_api:
+                    headers["Cache-Control"] = "private, no-store"
+                    headers["Pragma"] = "no-cache"
+                    headers["Vary"] = _merge_vary_header(
+                        headers.get("vary"), ("Cookie", "Authorization")
+                    )
             await send(message)
 
         await self.app(scope, receive, send_with_headers)

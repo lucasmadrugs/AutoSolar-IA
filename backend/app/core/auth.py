@@ -14,7 +14,11 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
 from app.core.database import apply_postgres_rls_context, get_db
-from app.core.permissions import permissions_for_platform_role
+from app.core.permissions import (
+    PERM_PLATFORM_ADMIN_READ,
+    PLATFORM_ROLE_ADMIN,
+    permissions_for_platform_role,
+)
 from app.models.attachment import ProjectAttachment
 from app.models.cliente import Cliente
 from app.core.security_crypto import email_lookup
@@ -315,6 +319,18 @@ def require_platform_permission(permission: str):
         return ctx
 
     return _dependency
+
+
+def require_platform_admin(
+    ctx: CurrentIntegradorContext = Depends(require_platform_permission(PERM_PLATFORM_ADMIN_READ)),
+) -> CurrentIntegradorContext:
+    """Dependency FastAPI exclusiva de `platform_admin` (rejeita tenant admins e outros papéis de plataforma)."""
+    if ctx.platform_role != PLATFORM_ROLE_ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acesso restrito a administradores da plataforma.",
+        )
+    return ctx
 
 
 def get_owned_project_or_403(

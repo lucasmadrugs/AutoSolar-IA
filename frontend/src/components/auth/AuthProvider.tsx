@@ -62,7 +62,8 @@ function SessionProvider({ children, hasCookie, pathname }: AuthProviderProps & 
 
   const isAuthRoute = PUBLIC_AUTH_ROUTES.has(pathname);
   const isOpenInfoRoute = OPEN_INFO_ROUTES.has(pathname);
-  const needsProfileOnboarding = Boolean(user && !user.profile_complete);
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+  const needsProfileOnboarding = Boolean(user && !user.profile_complete && !isAdminRoute);
   const isAllowedDuringOnboarding = ONBOARDING_ALLOWED_ROUTES.has(pathname);
 
   const refreshUser = useCallback(async () => {
@@ -96,12 +97,12 @@ function SessionProvider({ children, hasCookie, pathname }: AuthProviderProps & 
     if (loading) return;
     if (!user && !isAuthRoute && !isOpenInfoRoute) {
       router.replace("/login");
-    } else if (user && !user.profile_complete && !isAllowedDuringOnboarding) {
+    } else if (user && !user.profile_complete && !isAllowedDuringOnboarding && !isAdminRoute) {
       router.replace("/perfil?onboarding=1");
     } else if (user && user.profile_complete && isAuthRoute) {
       router.replace("/dashboard");
     }
-  }, [loading, user, isAuthRoute, isOpenInfoRoute, isAllowedDuringOnboarding, router]);
+  }, [loading, user, isAuthRoute, isOpenInfoRoute, isAllowedDuringOnboarding, isAdminRoute, router]);
 
   const logout = useCallback(async () => {
     await logoutIntegrador();
@@ -130,6 +131,8 @@ function SessionProvider({ children, hasCookie, pathname }: AuthProviderProps & 
             </div>
           ) : isAuthRoute || (isOpenInfoRoute && !user) ? (
             <div className="min-h-screen bg-[var(--surface-subtle)]">{children}</div>
+          ) : user && isAdminRoute ? (
+            children
           ) : user && needsProfileOnboarding && !isAllowedDuringOnboarding ? (
             <div
               role="status"
