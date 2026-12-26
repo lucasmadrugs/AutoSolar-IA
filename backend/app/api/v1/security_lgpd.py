@@ -322,7 +322,9 @@ def anonymize_cliente_lgpd(
                         if ref:
                             remove_file(str(ref))
                             deleted_files += 1
-            for prior in gf_copy.pop("art_history", []):
+            gf_copy.pop("neo_review", None)
+            gf_copy.pop("neo_events", None)
+            for prior in [*gf_copy.pop("art_history", []), *gf_copy.pop("neo_history", [])]:
                 if prior.get("storage_key"):
                     remove_file(prior["storage_key"])
                     deleted_files += 1

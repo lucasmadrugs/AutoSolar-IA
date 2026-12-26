@@ -424,6 +424,7 @@ export function UtilityDocumentsStep({
                     Unidades Consumidoras Beneficiárias (Rateio de Créditos)
                   </p>
                   <p className="text-[11px] text-[var(--ink-muted)]">
+                    {flow.neo_review && <span>Portal GD · {1 + creditAllocations.length} UC(s) incluindo a geradora. Informe somente as demais abaixo. </span>}
                     Soma atual:{" "}
                     <strong className="font-mono text-[var(--ink)]">
                       {allocationSum.toFixed(1)}%
@@ -465,6 +466,19 @@ export function UtilityDocumentsStep({
                       key={idx}
                       className="grid grid-cols-1 gap-2 sm:grid-cols-12 items-center rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5"
                     >
+                      {flow.neo_review && (
+                        <Input
+                          aria-label={`CPF ou CNPJ da beneficiária ${idx + 1}`}
+                          placeholder="CPF ou CNPJ da beneficiária"
+                          value={row.document ?? ""}
+                          onChange={(e) => {
+                            const next = [...creditAllocations];
+                            next[idx] = { ...next[idx], document: e.target.value };
+                            setCreditAllocations(next);
+                          }}
+                          className="sm:col-span-12 min-h-10 text-xs bg-[var(--surface)]"
+                        />
+                      )}
                       <Input
                         placeholder="Nº UC beneficiária"
                         value={row.uc_number}
@@ -897,7 +911,7 @@ export function UtilityDocumentsStep({
                         <p className="mt-0.5 truncate text-[11px] text-[var(--ink-muted)]">
                           {up.enviado
                             ? `Anexado: ${up.original_filename}`
-                            : "PDF, JPG, PNG ou WEBP."}
+                            : up.doc_kind.startsWith("neo_") ? "PDF original, preserve o nome do arquivo." : "PDF, JPG, PNG ou WEBP."}
                         </p>
                       </div>
                       <label

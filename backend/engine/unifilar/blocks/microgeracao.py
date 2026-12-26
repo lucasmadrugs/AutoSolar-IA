@@ -110,6 +110,8 @@ def panel(d, spec, project, title, strings, entry, *, stamp=None, string_row=Non
         notice = "BLOQUEADO / " + " ".join(entry.errors)
     elif category and project.status == "modelo":
         notice = f"SIMULAÇÃO / Entrada {category} / Dados de ensaio. Não usar para protocolo."
+    elif spec.get("conferencia_rt"):
+        notice = "CONFERÊNCIA DO RT / Versão " + spec["conferencia_rt"][:16] + " / Ver manifesto do dossiê."
     elif entry.warnings:
         notice = "ESTUDO / " + entry.warnings[0]
     else:

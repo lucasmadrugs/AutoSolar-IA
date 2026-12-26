@@ -59,3 +59,10 @@ Uma implementação comum reduz divergências de cálculo e simplifica regressõ
 - Confirmar no Portal GD autenticado as versões, campos e assinaturas, a exigência de certificado acima de 10 kW e o tratamento de casos locais. A conferência é humana e não autentica assinatura digital, quitação ou situação no INMETRO. Não houve envio à distribuidora.
 - Sem texto real de devolutiva, não foi criada regra de reprovação baseada em relato. A extensão das outras quatro distribuidoras depende de documentos locais próprios.
 - Solicitar à Elektro confirmação escrita da ordem de entrada. Revalidar em campo tensão, padrão, topologia e prancha antes de uso. As restrições existentes do gerador de pranchas se aplicam.
+
+## Roteiro para a revisão
+
+- A cartilha, pp. 19–21, conta a geradora na quantidade de UCs. A lista exibe o total e recebe somente as demais linhas. A implementação automática é conservadora e exige 100% nas beneficiárias, com documento idêntico ao titular. Casos de matriz e filial, documentação distinta ou resíduo exigem análise manual. Essa limitação do produto não é regra universal da distribuidora.
+- A tabela 1 da DIS-NOR-030 inclui as duas redes da Coelba. A tabela 2 atende Pernambuco, Cosern e Brasília. A tabela 3 da Elektro tem faixas próprias. Não preencher lacunas de M0 ou M2 com a tabela de outra empresa. T5 e ramal de 95 mm² exigem análise de medição indireta.
+- Para reproduzir o caminho positivo, executar `test_versao_conferida_com_anexos_reais` em `backend/tests/test_neoenergia_grupo.py`. O cenário usa dados sintéticos em SQLite. Compare a ordem e a referência da revisão no DXF, os originais por campo no ZIP e os hashes no manifesto. Trocar a lista invalida a conferência. A prévia avulsa permanece estudo.
+- A ART e as consultas externas são conferidas pelo responsável. A plataforma verifica o conteúdo legível da ART, o vínculo, a integridade dos anexos e as declarações salvas. O conteúdo dos modelos do portal e dos comprovantes de equipamento não é validado automaticamente. As versões anteriores ficam no cofre do projeto e participam da limpeza por exclusão ou anonimização.

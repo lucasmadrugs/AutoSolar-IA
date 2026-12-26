@@ -1174,6 +1174,7 @@ def generate_unifilar_bundle(
     profile: TechnicalProfile | None,
     req: UnifilarRequest,
     *, config_override: dict | None = None, editor: ZoneRegistry | None = None,
+    neo_review_digest: str | None = None,
 ) -> tuple[bytes, UnifilarPreviewResponse]:
     """
     Gera o arquivo DXF nativo (`ezdxf`) com 7 layers organizados (Unifilar Simplificado,
@@ -1365,6 +1366,10 @@ def generate_unifilar_bundle(
             render_spec = dict(render_spec, ac_spd_side=side or "rede",
                                incluir_dsv=visible_disconnect, status_desenho=status_desenho,
                                status_assinatura=module.ICP, official_forms=config.get("official_forms"))
+        if slug == "neoenergia-elektro" and neo_review_digest:
+            metadata["conferencia_rt"] = neo_review_digest
+            metadata["validacao_entrada"] = "conferencia_rt"
+            render_spec = dict(render_spec, conferencia_rt=neo_review_digest)
         layout.render(drawer=drawer, spec=render_spec, project=project, title_block=title_block,
                       strings=strings, entry=entry)
     else:

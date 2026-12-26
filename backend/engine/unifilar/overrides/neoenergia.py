@@ -6,6 +6,13 @@ from ..blocks.microgeracao import (
 
 def render(*, drawer, spec, project, title_block, strings, entry):
     d, s = drawer, project.sizing_details
+    reviewed = spec.get("conferencia_rt")
+    if reviewed:
+        spec = dict(spec, notas=[
+            "Medidor antes do DJ conforme DIS-NOR-030 §6.12.1.1.",
+            "Divergência com DIS-NOR-031 §7.8.3. Ver decisão escrita no memorial.",
+            *spec["notas"][2:],
+        ])
     panel(d, spec, project, title_block, strings, entry)
     supply(d, 55, 251, s)
     d.zone("padrao_entrada", "Padrão de entrada")
@@ -34,7 +41,7 @@ def render(*, drawer, spec, project, title_block, strings, entry):
         label(d, 75, 200, 72, "Energia ativa   /   consumo e injeção", 2.3)
         label(d, 75, 193, 72, "Caixa de medição polifásica", 2.35)
     d.zone("padrao_entrada", "Padrão de entrada")
-    label(d, 17, 181, 34, "ORDEM A VALIDAR", 2.1, (153, 55, 10))
+    label(d, 17, 181, 34, "ORDEM CONFERIDA" if reviewed else "ORDEM A VALIDAR", 2.1, (153, 55, 10))
     plaque(d, spec, 194, 224, 60)
     d.zone("cargas", "Cargas da UC")
     d.wire(55, 194, 55, 175, CA, "trafo", "entre_medicao_e_fv")

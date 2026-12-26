@@ -825,7 +825,7 @@ def delete_project(
             delete_private_file(str(hom_cfg[photo_field]))
     gf = hom_cfg.get("guided_flow")
     if isinstance(gf, dict) and isinstance(gf.get("uploads"), dict):
-        for item in [*gf["uploads"].values(), *gf.get("art_history", [])]:
+        for item in [*gf["uploads"].values(), *gf.get("art_history", []), *gf.get("neo_history", [])]:
             if isinstance(item, dict):
                 ref = item.get("storage_key") or item.get("file_url")
                 if ref:

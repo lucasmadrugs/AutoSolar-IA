@@ -37,8 +37,8 @@ DELIVERABLES = {
     "procuracao": "condicional — solicitante ≠ titular",
 }
 TABLES = {
-    "NEO-ELEKTRO": {"redes": ["127/220"], "tabela_entrada": "Tabela 3 (p. 63 / Nota 18)"},
-    "NEO-COELBA": {"redes": ["127/220"], "tabela_entrada": "Tabela 1"},
+    "NEO-ELEKTRO": {"redes": ["127/220", "220/380"], "tabela_entrada": "Tabela 3 (p. 63 / Nota 18)"},
+    "NEO-COELBA": {"redes": ["127/220", "220/380"], "tabela_entrada": "Tabela 1"},
     "NEO-CELPE": {"redes": ["220/380"], "tabela_entrada": "Tabela 2"},
     "NEO-COSERN": {"redes": ["220/380"], "tabela_entrada": "Tabela 2"},
     "NEO-BSB": {"redes": ["220/380"], "tabela_entrada": "Tabela 2 + DIS-ETE-145"},
@@ -66,8 +66,7 @@ TABELA_2_CODES = {"NEO-CELPE", "NEO-COSERN", "NEO-BSB"}
 
 
 def available_grids(code: str) -> list[str]:
-    # Retorna ambas as redes padrão para que bt_entry valide e gere erro explícito se divergir da Tabela 2 / Tabela 3
-    return ["127/220", "220/380"]
+    return list(profiles.PROFILES[code].grids)
 
 
 def entry_voltage(code: str, grid: str | None, poles: int) -> int:
@@ -317,7 +316,7 @@ def _base_manifest():
                 ),
                 ForaDeEscopoItem(
                     codigo="rural_ou_excecao_380_elektro",
-                    descricao="Categorias rurais ou exceção 380/220 V na Elektro (Tab. 4 / Nota 18).",
+                    descricao="Categorias rurais ou exceção 380/220 V sem evidência local na Elektro (Tab. 4 / Nota 18).",
                     acao_bloqueio="bloquear_exportacao",
                     norma_ref="DIS-NOR-030 Rev. 07 Nota 18 e Tab. 4",
                 ),
@@ -556,12 +555,12 @@ def _base_manifest():
             ),
             DocumentoManifesto(
                 id="neoenergia_unifilar_doc",
-                nome_oficial="Diagrama Unifilar de Estudo (conflito DJ × Medidor declarado)",
+                nome_oficial="Diagrama unifilar completo do projetista (conferência da ordem obrigatória)",
                 anexo_correspondente="DIS-NOR-031 · Estudo BT",
                 aplicabilidade="sempre",
                 status_template="generico_estudo",
                 declaracao_ausencia=(
-                    "O Portal GD Neoenergia gera unifilar próprio. A prancha de estudo destaca o conflito aberto "
+                    "O Portal GD gera o simplificado. O projetista envia também o completo. Conferir o conflito "
                     "entre DIS-NOR-031 §7.8.3 e DIS-NOR-030 §6.12.1.1 sobre a ordem DJ geral × medidor."
                 ),
                 adapter_gerador="unifilar_cad",

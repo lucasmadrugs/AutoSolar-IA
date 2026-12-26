@@ -132,6 +132,10 @@ def evaluate_homologation_dossier(
     slug = utility_key_to_slug(get_concessionaria_rule(project.utility_company, preserve_legacy_key=False).utility_key)
     layout = select_layout(slug, "complete", rule.default_sheet, project.connection_type)
     module = BY_SLUG.get(slug)
+    if slug.startswith("neoenergia-"):
+        # As planilhas, a planta e o trifilar da Energisa nunca são modelos Neoenergia.
+        cfg.official_forms = cfg.official_forms_draft = cfg.site_survey = None
+        cfg.include_trifilar = False
     if not module:
         cfg.official_forms = None
         cfg.site_survey = None
@@ -690,7 +694,10 @@ def evaluate_homologation_dossier(
                 item.note = "Estudo com pendências de entrada. Conferir checklist antes de protocolar."
 
     if module:
-        applicable_norms.extend(getattr(module, "NORMS", ()))
+        norms = getattr(module, "NORMS", ())
+        if slug.startswith("neoenergia-") and slug != "neoenergia-elektro":
+            norms = norms[:2]
+        applicable_norms.extend(norms)
         if getattr(module, "SHOW_STUDY_BANNER", False):
             for item in package_files:
                 key = item.filename[:2]
@@ -1602,6 +1609,7 @@ def generate_unifilar_pdf(
     config_override: HomologationConfigInput | None = None,
     font_config: Any = None,
     trifilar: bool = False,
+    neo_review_digest: str | None = None,
 ) -> tuple[bytes, bytes]:
     """DXF e PDF do mesmo desenho em paisagem."""
     sheet = get_concessionaria_rule(project.utility_company).default_sheet
@@ -1609,6 +1617,7 @@ def generate_unifilar_pdf(
         project=project,
         profile=profile,
         req=UnifilarRequest(mode="multifilar" if trifilar else "complete", sheet_format=sheet),
+        neo_review_digest=neo_review_digest,
         config_override=config_override.model_dump(exclude_unset=True) if config_override else None,
     )
     if cad_preview.bloqueios_exportacao:
@@ -1673,7 +1682,11 @@ def _build_all_dossier_artifacts(
             )
 
         stage = "03 · Diagrama Unifilar (CAD/PDF)"
-        dxf_bytes, unifilar_pdf = generate_unifilar_pdf(project, profile, config_override=config_override, font_config=fc)
+        neo_ready = dossier.apto_para_protocolo and dossier.neo_review
+        dxf_bytes, unifilar_pdf = generate_unifilar_pdf(
+            project, profile, config_override=config_override, font_config=fc,
+            neo_review_digest=dossier.neo_review["digest"] if neo_ready else None,
+        )
         if not include_dxf:
             del dxf_bytes
             dxf_bytes = b""
@@ -1691,7 +1704,8 @@ def _build_all_dossier_artifacts(
             if not art_pdf:
                 raise HTTPException(422, "O PDF da ART/TRT não está disponível. Refaça a conferência.")
         stage = "05 · Datasheets e INMETRO"
-        datasheets_pdf = build_datasheets_and_inmetro_bundle_pdf(project, mod_doc, inv_doc)
+        datasheets_pdf = (neo_docs.equipment_index(dossier, fc) if neo_ready else
+                          build_datasheets_and_inmetro_bundle_pdf(project, mod_doc, inv_doc))
 
         stage = "06 · Procuração do Cliente"
         procuracao_pdf = generate_power_of_attorney_pdf(project, profile, dossier, font_config=fc)
@@ -1974,6 +1988,12 @@ def generate_unified_dossier_pdf(
     if is_ess(project.utility_company):
         readiness_label = STUDY_NOTICE
 
+    if dossier.sigla_distribuidora in neo_docs.PROFILES:
+        scope_summary = manifest.escopo.resumo_suportado
+        readiness_label = (
+            "Conferência registrada pelo RT. Originais assinados no ZIP. A distribuidora decide sobre o pedido."
+            if export_mode == "pronto" and dossier.apto_para_protocolo else "Estudo para conferência do responsável técnico."
+        )
     cover_html = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"/>
 <title>Dossiê Unificado de Homologação — {_esc(project.code)}</title>

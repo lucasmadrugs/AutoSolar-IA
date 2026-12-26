@@ -27,7 +27,7 @@ SOURCES = {
 class Distributor:
     name: str
     channel: str
-    grid: str
+    grids: tuple[str, ...]
     entry: str
     designer: str
     documents: str
@@ -40,24 +40,24 @@ class Distributor:
 
 PROFILES = {
     ELEKTRO: Distributor(
-        "Elektro", "elektro", "127/220", "Tabela 3 e nota 18. Exceção local 220/380.",
+        "Elektro", "elektro", ("127/220", "220/380"), "Tabela 3 e nota 18. Exceção local 220/380.",
         "Confirmar perfil, cadastro do projetista e representação no Portal GD.",
         "Formulário, memorial, unifilar simplificado e lista do portal. Anexar também o completo.", True,
     ),
     "NEO-COELBA": Distributor(
-        "Coelba", "coelba", "127/220", "Tabela 1. Confirmar categoria e rede local.",
+        "Coelba", "coelba", ("127/220", "220/380"), "Tabela 1. Rede 127/220 M0–M1, B0, B2, T0–T5. Rede 220/380 M2–M3, T6–T12. Confirmar enquadramento local.",
         "Validar cadastro do projetista na Coelba.", "Conferir modelos e regras de envio da Bahia.",
     ),
     "NEO-CELPE": Distributor(
-        "Pernambuco", "pernambuco", "220/380", "Tabela 2. Confirmar caixa e categoria locais.",
+        "Pernambuco", "pernambuco", ("220/380",), "Tabela 2, M2–M3 e T6–T12. Confirmar caixa e categoria locais.",
         "Validar cadastro no portal de Pernambuco.", "Confirmar anexos atuais da antiga Celpe.",
     ),
     "NEO-COSERN": Distributor(
-        "Cosern", "cosern", "220/380", "Tabela 2. Confirmar ramal e categoria no RN.",
+        "Cosern", "cosern", ("220/380",), "Tabela 2, M2–M3 e T6–T12. Confirmar ramal e categoria no RN.",
         "Validar cadastro do projetista na Cosern.", "Confirmar modelos, assinaturas e canal do RN.",
     ),
     "NEO-BSB": Distributor(
-        "Brasília", "brasilia", "220/380", "Tabela 2. Verificar DIS-ETE-145 e caixa local.",
+        "Brasília", "brasilia", ("220/380",), "Tabela 2, M2–M3 e T6–T12. Verificar DIS-ETE-145 e caixa local.",
         "Confirmar habilitação do projetista no DF.",
         "Conferir edição da planilha, FSA Micro <=10, FSA Micro >10, FSA Mini, MD, DU, Dados, Modelos e config.",
     ),
@@ -123,6 +123,7 @@ SURVEY = {
     "neo_placa": ("Placa instalada e conferida", "boolean"),
 }
 TECHNICAL = {
+    "neo_area_conferida": ("Área total do arranjo conferida com quantidade e dimensões dos módulos", "boolean"),
     "neo_layout": ("Layout do arranjo e localização do inversor", "textarea"),
     "neo_conexao": ("Ponto de conexão e seccionamento visível ou dispensa justificada", "textarea"),
     "neo_dps": ("Justificativa de DPS CC e CA", "textarea"),
@@ -139,8 +140,8 @@ REVIEW = {
     "neo_versao": ("Versão ou data dos modelos conferidos no portal", "text"),
     "neo_projetista": ("Cadastro do projetista e poderes de representação verificados", "boolean"),
     "neo_art_kw": ("Potência declarada na ART/TRT (kW)", "number"),
-    "neo_quitacao": ("ART/TRT de projeto e execução assinada e quitada", "boolean"),
-    "neo_conferencia": ("Modelos exatos, tensão, anexos, campos e assinaturas conferidos pelo RT", "boolean"),
+    "neo_quitacao": ("ART/TRT de projeto e execução quitada e assinada pelo cliente e pelo RT", "boolean"),
+    "neo_conferencia": ("RT conferiu modelos exatos, tensão, registro ativo ou certificado aplicável, campos, anexos e assinaturas", "boolean"),
     "neo_diagrama": ("RT revisou o completo e confirmou a ordem medidor → disjuntor", "boolean"),
     "neo_reanexo": ("Conferi os modelos e reanexei os arquivos nos campos corretos do portal", "boolean"),
     "neo_parecer": ("Referência da conferência, condições locais e exigências do portal", "textarea"),
@@ -164,6 +165,10 @@ def configure(manifest, code):
 
     profile = PROFILES[code]
     identity = manifest.identidade
+    identity.distribuidoras = {name: value for name, value in identity.distribuidoras.items() if value == code}
+    for norm in identity.normas:
+        ref = SOURCES[norm.codigo[-3:]]
+        norm.evidencia = f"{ref['url']} · SHA-256 {ref['sha256']}"
     identity.grupo = f"Neoenergia {profile.name}"
     identity.fontes = [f"{name} · {d['url']} · SHA-256 {d['sha256']}" for name, d in SOURCES.items()
                        if name in ("030", "031") or profile.automatic]
@@ -175,13 +180,21 @@ def configure(manifest, code):
     portal.passos_externos_integrador = [profile.designer, profile.documents]
     portal.ordem_upload = [profile.designer, profile.documents, "Conferir, assinar e reanexar sem alterar nomes oficiais."]
     manifest.escopo.resumo_suportado = profile.entry
-    manifest.escopo.tensoes_suportadas = {code: list(CATEGORIES) if profile.automatic else [profile.grid]}
+    manifest.escopo.tensoes_suportadas = {code: list(profile.grids)}
     if not profile.automatic:
         identity.id = f"{identity.id}/{code.lower()}"
         identity.status_modulo = "estacionado"
         identity.promessa_honesta = f"Somente estudo em {profile.name}. {profile.entry} {profile.documents}"
         identity.divergencias_registradas = {"local": "Confirmar regras e documentos específicos."}
         manifest.escopo.ligacoes_suportadas = []
+        portal.nomes_esperados = []
+        portal.procuracao_regra = "Confirmar a representação no canal local."
+        portal.procuracao_exige_cartorio_ou_icp = "Confirmação local pendente."
+        manifest.validacoes = []
+        manifest.escopo.fora_de_escopo = [item for item in manifest.escopo.fora_de_escopo if "elektro" not in item.codigo]
+        manifest.diagramas.tipos_exigidos = []
+        manifest.diagramas.tipos_condicionais = {}
+        manifest.diagramas.regras_graficas = [profile.entry, profile.documents]
         manifest.documentos = []
         manifest.campos = []
         manifest.subetapas = [SubetapaDocumento(
@@ -191,6 +204,7 @@ def configure(manifest, code):
         )]
         return manifest
 
+    portal.nomes_esperados.extend(["08_Lista_Compensacao_Neoenergia.pdf", "09_Conferencia_Portal_e_Blocos.pdf"])
     manifest.escopo.ligacoes_suportadas = ["Monofásico", "Bifásico", "Trifásico"]
     manifest.escopo.resumo_suportado = "Elektro BT, até 75 kW, um inversor string. " + profile.entry
     manifest.subetapas[0].descricao = "Transcrever a fonte única. Confirmar no portal CNAE, tecnologia, kA e datum, caso solicitados."

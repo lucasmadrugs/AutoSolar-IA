@@ -48,7 +48,8 @@ def add_documents(project, dossier, eng, files, fc):
             for row in dossier.credit_allocations]
     files[LIST] = pdf(dossier, "Lista de compensação", table([
         ("Titular", source.client_name), ("Modalidade", source.modality),
-        *rows, ("UCs beneficiárias", len(rows))]), fc)
+        *rows, ("UCs beneficiárias", len(rows)),
+        *([("Total do portal incluindo a geradora", len(rows) + 1)] if dossier.sigla_distribuidora == ELEKTRO else [])]), fc)
     if dossier.sigla_distribuidora != ELEKTRO:
         return
     values = fields(project)
@@ -56,6 +57,7 @@ def add_documents(project, dossier, eng, files, fc):
     eq, dc, ac = eng.equipment, eng.dc_circuit, eng.ac_circuit
     gms = format_sirgas_bundle(dossier.latitude, dossier.longitude)["gms"] or {}
     data = [
+        ("UC geradora", source.uc_number),
         ("Titular", source.client_name), ("CPF ou CNPJ", source.client_document),
         ("Classe e subgrupo", f"{source.consumer_class} · {source.subgroup}"),
         ("Local", source.installation_address), ("E-mail", source.contacts.email),
@@ -76,6 +78,8 @@ def add_documents(project, dossier, eng, files, fc):
         *[(f"String {s.string_index} · MPPT {s.mppt_index}", f"{s.modules_in_series} módulos · {s.fuse_spec}") for s in eng.strings],
     ]
     extra = [(label, values[key]) for key, (label, _) in (SURVEY | TECHNICAL | REVIEW).items() if key in values]
+    order = ("Decisão do RT registrada na tabela abaixo." if dossier.apto_para_protocolo else
+             "Confirmar a divergência por escrito com a distribuidora.")
     diagram = f"""<section><h2>Diagrama de blocos de suporte · BT</h2>
       <div>Rede ↔ Medição bidirecional ↔ Disjuntor geral</div>↕
       <div>Barramento da UC → Cargas locais</div>↑
@@ -83,7 +87,7 @@ def add_documents(project, dossier, eng, files, fc):
       <div>Inversor · {text(eq.inverter_model)}</div>↑
       <div>Proteções CC · {text(dc.dc_spd_spec)}</div>↑
       <div>Arranjo fotovoltaico · {text(eng.system_power_kwp)} kWp</div></section>
-      <p>DIS-NOR-030 §6.12.1.1. Confirmar a divergência com a DIS-NOR-031 §7.8.3 por escrito.
+      <p>DIS-NOR-030 §6.12.1.1 e DIS-NOR-031 §7.8.3 divergem. {order}
       O simplificado do portal acompanha o completo editável do projetista.</p>"""
     files[REPORT] = pdf(dossier, "Portal GD e complemento ao memorial", table(data) + diagram +
                         "<h2>Verificações do responsável técnico</h2>" + table(extra), fc)
@@ -94,8 +98,21 @@ def add_documents(project, dossier, eng, files, fc):
     files.update(originals)
 
 
+def equipment_index(dossier, fc):
+    paths = [key for key in dossier.neo_review["documents"] if key.startswith(("Anexos/neo_ficha_", "Anexos/neo_registro_"))]
+    return pdf(dossier, "Datasheets e INMETRO · índice de originais",
+               "<p>Consulte no ZIP os arquivos conferidos para os modelos do memorial. "
+               "A revisão humana não substitui a consulta ao registro.</p>" +
+               table([(key, dossier.neo_review["documents"][key]) for key in paths]), fc)
+
+
 def index_pdf(dossier, manifest, fc):
     rows = [(item["filename"], item["sha256"]) for item in manifest["files"]]
+    review = dossier.neo_review or {}
+    record = review.get("record")
+    if record:
+        rows.extend([("Versão revisada", record["digest"]), ("Conferência UTC", record["at"]),
+                     ("Usuário responsável", record["actor"]), ("Modelo do portal", review["version"])])
     rows.extend((key, item["sha256"]) for key, item in manifest["templates"]["sources"].items())
     return pdf(dossier, "Manifesto de conferência · SHA-256",
                "<p>Os originais assinados permanecem separados no ZIP. Hashes antes da consolidação.</p>" +

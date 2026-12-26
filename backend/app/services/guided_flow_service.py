@@ -205,7 +205,9 @@ def handle_utility_switch(project: Project, old_utility: str, new_utility: str) 
         old_group = manifest_for(old_utility).identidade.id
         state.pop("neo_review", None)
         state.pop("neo_events", None)
-        state["uploads"] = {k: v for k, v in state.get("uploads", {}).items() if k not in neo.UPLOADS}
+        files = state.get("uploads", {})
+        state["neo_history"] = [*state.get("neo_history", []), *(v for k, v in files.items() if k in neo.UPLOADS)]
+        state["uploads"] = {k: v for k, v in files.items() if k not in neo.UPLOADS}
     if new_group == neo.GROUP:
         new_group = manifest_for(new_utility).identidade.id
     if old_group != new_group:
@@ -1169,7 +1171,8 @@ def update_guided_flow_state(
     state["visitadas"] = sorted(visitadas)
     _set_guided_state_raw(project, state)
     if payload.neo_confirm_hash:
-        if manifest.identidade.id != neo.GROUP or not actor or payload.neo_confirm_hash != neo.review_digest(project, profile):
+        current = evaluate_homologation_dossier(db, project, profile).neo_review
+        if not actor or not current or payload.neo_confirm_hash != current["digest"]:
             raise HTTPException(409, "A versão mudou. Salve e confira os dados atuais.")
         state["neo_review"] = {"digest": payload.neo_confirm_hash, "at": _utcnow_iso(), "actor": actor}
         _set_guided_state_raw(project, dict(state))
@@ -1219,6 +1222,22 @@ def generate_module_conference_pdf(
                 f"<td style='font-family:monospace'>{html.escape(str(val_display))}</td></tr>"
             )
 
+    if flow.neo_review:
+        from app.services.canonical_source import read_canonical_source
+        source = read_canonical_source(project)
+        saved = project.homologation_config or {}
+        summary = {
+            "Classe e subgrupo": f"{source.consumer_class} · {source.subgroup}",
+            "E-mail e telefone": f"{source.contacts.email} · {source.contacts.phone or source.contacts.mobile}",
+            "Potência instalada (kW)": f"{flow.neo_review['installed_kw']} · {flow.neo_review['band']}",
+            "Categoria de entrada": flow.module_fields.get("neo_categoria"),
+            "Bitola (mm²)": flow.module_fields.get("neo_bitola"),
+            "Área estimada (m²)": (project.sizing_details or {}).get("estimated_roof_area_m2"),
+            "UCs incluindo a geradora": 1 + len(saved.get("credit_allocations") or []),
+            "Conclusão prevista": flow.module_fields.get("neo_fim"),
+        }
+        rows_html += "".join(f"<tr><td>{label}</td><td>{html.escape(str(value or 'Pendente'))}</td></tr>"
+                             for label, value in summary.items())
     coords = flow.coordenadas_sirgas
     gms_text = f"{coords.gms['latitude']} / {coords.gms['longitude']}" if coords.gms else "Não confirmada"
     utm_text = (

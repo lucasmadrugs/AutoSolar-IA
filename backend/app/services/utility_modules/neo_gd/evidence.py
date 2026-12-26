@@ -31,12 +31,14 @@ def validate_inputs(extras, manifest):
             raise HTTPException(422, f"Revise {allowed[key].rotulo}.")
 
 
-def review_digest(project, profile):
+def review_digest(project, profile, eng, index):
     from app.services.canonical_source import read_canonical_source
     from app.services.guided_flow_service import compute_base_fingerprint
 
     state = state_for(project)
-    payload = [VERSION, SOURCES, project.id, compute_base_fingerprint(project, profile),
+    payload = [VERSION, SOURCES, project.id, eng.input_fingerprint, index,
+               [getattr(profile, key, None) for key in ("company_name", "cnpj", "address", "phone", "professional_title")],
+               compute_base_fingerprint(project, profile),
                read_canonical_source(project).model_dump(mode="json"), state.get("uploads"),
                {k: v for k, v in (project.homologation_config or {}).items() if k != "guided_flow"},
                project.art_config, technical_fields(fields(project))]
@@ -99,7 +101,7 @@ def evaluate(status, project, profile, cfg, eng, checklist, entry, supported, re
     source = read_canonical_source(project)
     state, values = state_for(project), fields(project)
     pending, index, _ = collect(project, source)
-    token = review_digest(project, profile)
+    token = review_digest(project, profile, eng, index)
     recorded = state.get("neo_review") or {}
     valid = recorded.get("digest") == token and bool(recorded.get("actor") and recorded.get("at"))
     installed = min(eng.system_power_kwp, eng.inverter_power_kw)
@@ -122,9 +124,14 @@ def evaluate(status, project, profile, cfg, eng, checklist, entry, supported, re
                 re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", source.contacts.email),
                 len(digits(source.contacts.phone or source.contacts.mobile)) >= 10, cfg.inverter_phases)):
         pending.append("Completar titular, UC, classe, subgrupo, endereço, contatos e fases na fonte única.")
+    from app.services.engineering_validations import INACTIVE_INMETRO_STATUSES
+    if not number((project.sizing_details or {}).get("estimated_roof_area_m2")):
+        pending.append("Área do arranjo ausente. Rever a ficha dos módulos.")
     for kind in ("module", "inverter"):
         model = getattr(eng.equipment, kind + "_model")
         linked = getattr(eng.equipment, kind + "_doc_model")
+        if getattr(eng.equipment, kind + "_inmetro_status").strip().lower() in INACTIVE_INMETRO_STATUSES:
+            pending.append(f"Registro INMETRO não ativo para {model}.")
         if not model or (linked and model.strip().casefold() != linked.strip().casefold()):
             pending.append(f"Rever modelo exato e ficha vinculada ({model} × {linked}).")
     pending.extend(technical_errors(values, cfg, project.connection_type, eng.system_power_kwp,

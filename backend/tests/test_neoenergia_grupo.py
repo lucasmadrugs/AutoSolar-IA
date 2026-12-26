@@ -6,7 +6,6 @@ import zipfile
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
 from pypdf import PdfReader
 from reportlab.pdfgen.canvas import Canvas
 
@@ -171,3 +170,113 @@ def test_dossie_separa_original_e_completo(client):
             reader = PdfReader(io.BytesIO(result.content))
             assert "SHA-256" in reader.pages[-1].extract_text() or any(
                 "Manifesto de conferência" in page.extract_text() for page in reader.pages)
+
+
+def test_versao_conferida_com_anexos_reais(client):
+    """Exercita o caminho positivo com PDFs e fotos sintéticos, sem afrouxar o gate do conselho."""
+    from PIL import Image
+    from test_art_evidence import pdf, upload
+
+    res = client.post("/api/v1/projects", headers={"X-Declaracao": "dados-cliente-v1"}, json={
+        "client_name": "Cliente Elektro Dourado", "client_document": "390.533.447-05",
+        "installation_address": "Rua Boa Morte, 100 - Limeira - SP", "client_phone": "19999998888",
+        "client_email": "projeto@example.org", "utility_company": "Neoenergia Elektro",
+        "connection_type": "Bifásico", "tariff_brl_kwh": 0.91, "uc_number": "8800112233",
+        "consumer_class": "B1 — Residencial", "subgroup": "B1", "grid_voltage": "127/220",
+        "consumption_history": [{"month": "JAN/26", "kwh": 480}], "module_count_override": 8,
+    })
+    assert res.status_code == 201, res.text
+    item = res.json()
+    url = "/api/v1/projects/" + item["id"]
+    res = client.put(url + "/homologation/config", json={
+        "uc_number": "8800112233", "grid_voltage": "127/220", "subgroup": "B1",
+        "inverter_phases": "L1-L2", "entrance_breaker_a": 63})
+    assert res.status_code == 200, res.text
+    guided = url + "/guided-flow"
+    values = dict(survey(), neo_art_kw=item["inverter_power_kw"])
+    res = client.put(guided + "/state", json={"latitude": "-22.5647", "longitude": "-47.4017",
+                     "coordenada_confirmada": True, "module_fields": values})
+    assert res.status_code == 200, res.text
+    for kind, color in (("entrance_photo", "blue"), ("breaker_photo", "grey")):
+        buf = io.BytesIO()
+        Image.new("RGB", (100, 100), color).save(buf, "PNG")
+        res = client.post(url + "/homologation/photo/" + kind, files={"file": ("vista.png", buf.getvalue(), "image/png")})
+        assert res.status_code == 200, res.text
+    for kind in [*profiles.UPLOADS, "identificacao_titular"]:
+        if kind == "neo_contrato":
+            continue
+        raw = pdf("Documento sintetico", kind)
+        res = client.post(guided + "/upload/" + kind, files={"file": (kind + ".pdf", raw, "application/pdf")})
+        assert res.status_code == 200, res.text
+    data = pdf("ART - CREA", "Numero da ART: TESTE", "Titular: Cliente Elektro Dourado")
+    res = upload(client, url, data)
+    assert res.status_code == 200, res.text
+    review = client.put(url + "/art/config", json={"protocol_number": "TESTE"}).json()["review"]
+    approval = client.put(url + "/art/config", json={"protocol_number": "TESTE",
+        "review_sha256": hashlib.sha256(data).hexdigest(), "review_fingerprint": review["fingerprint"],
+        "confirm_review": True})
+    assert approval.status_code == 200, approval.text
+    flow = client.get(guided).json()
+    assert flow["revisao_final"]["bloqueado_exportacao_pronto"]
+    confirmed = client.put(guided + "/state", json={"neo_confirm_hash": flow["neo_review"]["digest"]})
+    assert confirmed.status_code == 200, confirmed.text
+    final = confirmed.json()["revisao_final"]
+    assert not final["bloqueado_exportacao_pronto"], ([p["titulo"] for p in final["pendencias"]], final["motivos_pronto"])
+    tracked = client.put(guided + "/state", json={"module_fields": {"neo_etapa": "Pronto para portal"}})
+    assert tracked.status_code == 200, tracked.text
+    for fmt in ("zip", "unified-pdf"):
+        res = client.post(url + "/homologation/dossier/" + fmt + "?export_mode=pronto", headers=EXPORT_HEADERS)
+        assert res.status_code == 200, res.text[:500]
+        if fmt == "zip":
+            with zipfile.ZipFile(io.BytesIO(res.content)) as package:
+                drawing = package.read("03_Diagrama_Unifilar.dxf").decode()
+                assert "ORDEM CONFERIDA" in drawing and "ORDEM PENDENTE" not in drawing
+                assert flow["neo_review"]["digest"] in drawing
+                assert json.loads(package.read("00_Manifesto_Dossie.json"))["apto_para_protocolo"]
+    changed = client.post(guided + "/upload/neo_lista", files={"file": ("lista.pdf", pdf("Outra lista"), "application/pdf")})
+    assert changed.status_code == 200
+    flow = client.get(guided).json()
+    assert flow["neo_review"]["record"] is None
+    assert flow["revisao_final"]["bloqueado_exportacao_pronto"]
+
+
+def test_arquivos_de_outro_projeto_e_repetidos(monkeypatch):
+    from app.services import storage_service
+    from test_art_evidence import pdf
+
+    source = SimpleNamespace(client_document="39053344705", applicant=SimpleNamespace(role="titular"))
+    uploads = {}
+    project = SimpleNamespace(id="projeto", integrador_id="tenant",
+                              homologation_config={"guided_flow": {"uploads": uploads}})
+    data = pdf("Modelo")
+    reads = []
+
+    def read(key):
+        reads.append(key)
+        return data
+
+    monkeypatch.setattr(storage_service, "read_private_file_bytes", read)
+    for kind in ("neo_formulario", "neo_memorial", "neo_lista"):
+        folder = "outro" if kind == "neo_lista" else "projeto"
+        uploads[kind] = {"original_filename": "Oficial.pdf", "sha256": hashlib.sha256(data).hexdigest(),
+                         "storage_key": f"tenants/tenant/projetos/{folder}/{kind}/{'a' * 32}.pdf"}
+    pending, index, _ = evidence.collect(project, source)
+    assert len(index) == 1 and len(reads) == 2
+    assert all("outro" not in key for key in reads)
+    assert any("repetido" in problem for problem in pending)
+    assert any("Lista oficial" in problem for problem in pending)
+
+
+def test_troca_dentro_do_grupo_preserva_uc_e_isola_modelos():
+    from app.services.guided_flow_service import handle_utility_switch
+
+    old = {"neo_formulario": {"storage_key": "anterior"}}
+    state = {"module_fields": {validation.GROUP: survey()}, "neo_review": {"digest": "antigo"},
+             "uploads": old, "neo_events": [{"neo_etapa": "Coleta"}]}
+    project = SimpleNamespace(homologation_config={"uc_number": "123", "guided_flow": state})
+    handle_utility_switch(project, "Neoenergia Elektro", "Neoenergia Brasília")
+    updated = project.homologation_config["guided_flow"]
+    assert not updated["uploads"] and not updated["module_fields"]
+    assert not updated.get("neo_review") and not updated.get("neo_events")
+    assert updated["neo_history"] == list(old.values())
+    assert project.homologation_config["uc_number"] == "123"

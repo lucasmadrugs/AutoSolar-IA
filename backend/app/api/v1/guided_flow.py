@@ -341,7 +341,7 @@ async def upload_guided_flow_document(
         db.commit()
     except Exception:
         db.rollback()
-        if is_art:
+        if is_art or doc_kind.startswith("neo_"):
             delete_private_file(saved["storage_key"], missing_ok=True)
         if is_evidence:
             # Se outro envio venceu, o objeto temporário também precisa de limpeza.
@@ -403,6 +403,8 @@ def _persist_upload(db, ctx, project, doc_kind, saved, version):
             cfg.pop("protocol_number", None)
             cfg.pop("validation_code", None)
         project.art_config = cfg
+    if doc_kind.startswith("neo_") and previous:
+        gf["neo_history"] = [*gf.get("neo_history", []), previous]
     gf["uploads"] = uploads
     if doc_kind == KIND:
         _purge_history(db, ctx, project, gf)

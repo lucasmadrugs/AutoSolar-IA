@@ -19,7 +19,7 @@ def fields(project):
 
 
 def exceptional_grid(project, grid):
-    address = unicodedata.normalize("NFKD", str(project.installation_address or ""))
+    address = unicodedata.normalize("NFKD", str(getattr(project, "installation_address", "") or ""))
     return bool(grid == "220/380" and "sao joao da boa vista" in address.encode("ascii", "ignore").decode().lower()
                 and str(fields(project).get("neo_rede_excecao") or "").strip())
 
@@ -28,12 +28,16 @@ def extra_scope(project, code, data):
     sizing = project.sizing_details or {}
     values = fields(project)
     errors = []
-    if sizing.get("inverter_type", "string") != "string" or sizing.get("inverter_quantity", 1) != 1:
+    bom = (sizing.get("bom") or {}).get("values") or {}
+    if bom.get("battery") == "Sim" or bom.get("zero") or "Transformador" in str(bom.get("entrance")) or bom.get("entrance") == "Medição indireta TC/TP":
+        errors.append("Configuração especial de equipamento fora do escopo BT automático.")
+    if (sizing.get("inverter_type", "string") != "string" or sizing.get("inverter_quantity", 1) != 1
+            or values.get("neo_tecnologia_conexao") == "fv_microinversor"):
         errors.append("Somente um inversor string no fluxo automático BT.")
     if values.get("neo_escopo") in SPECIAL:
         errors.append(f"{values['neo_escopo']} fora do fluxo automático BT.")
-    if values.get("neo_categoria") == "T5" or data.get("entrance_environment") == "rural":
-        errors.append("Medição indireta T5 ou padrão rural exige análise específica.")
+    if values.get("neo_categoria") == "T5" or number(values.get("neo_bitola")) == 95 or data.get("entrance_environment") == "rural":
+        errors.append("Medição indireta (T5 ou ramal de 95 mm²) ou padrão rural exige análise específica.")
     if str(data.get("subgroup") or "").upper().startswith(("A", "GRUPO A")):
         errors.append("Grupo A fora do escopo BT.")
     for key in ("existing_generation", "emuc", "multiple_units", "coupling_transformer",
@@ -111,13 +115,17 @@ def technical_errors(values, cfg, connection, dc, ac, available, imbalance):
             errors.append("Rever carga ou demanda, categoria e disjuntor na Tabela 3.")
         if min(dc, ac) > high:
             errors.append("Potência instalada acima da categoria de entrada.")
+    if phase == "T" and load and load > 75:
+        errors.append("Carga instalada acima da Tabela 3.")
     if not available or min(dc, ac) > available:
         errors.append("Potência disponibilizada insuficiente ou desconhecida.")
     if number(values.get("neo_art_kw")) not in (number(dc), number(ac)):
         errors.append("Potência da ART/TRT divergente das potências CC e CA.")
     if ac > 10 and not str(values.get("neo_criterio_certificado") or "").strip():
         errors.append("Confirmar certificado do inversor acima de 10 kW com fonte e decisão do RT.")
-    if imbalance and not str(values.get("neo_desequilibrio") or "").strip():
+    if imbalance > 63:
+        errors.append("Desequilíbrio acima de 63 A.")
+    elif imbalance and not str(values.get("neo_desequilibrio") or "").strip():
         errors.append("Documentar o desequilíbrio e a confirmação do RT até 63 A.")
     if (number(values.get("neo_reconexao_s")) or 0) < 180:
         errors.append("Reconexão deve respeitar pelo menos 180 s.")
