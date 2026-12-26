@@ -20,6 +20,7 @@ from app.services.utility_modules import energisa_anexos, manifest_for
     [
         ("127/220", "Monofásico", 8.8),
         ("127/220", "Bifásico", 17.7),
+        ("127/220", "Trifásico", 75),
         ("127/254", "Monofásico", 23),
         ("127/254", "Bifásico", 23),
     ],
@@ -122,7 +123,11 @@ def test_somente_ess_e_faixa_tri():
     p.connection_type = "Trifásico"
     assert "faixa_tri" not in items(p, _base_eng(inverter_power_kw=17.7))
     eng = _base_eng(inverter_power_kw=17.71)
-    assert "faixa_tri" in items(p, eng)
+    assert "faixa_tri" not in items(p, eng)
+    assert "rede_254" in items(project(grid_voltage="127/254"), eng)
+    assert "LIGACAO_ESS_254" in _codes(
+        evaluate_electrical_validations(p, eng, {"grid_voltage": "127/254"})[0]
+    )
     for utility in ("EMT", "CPFL Paulista", "Energisa Sergipe", ""):
         p.utility_company = utility
         assert build_ess_review(p, None, eng) is None
@@ -282,3 +287,24 @@ def test_bom_ess_sinaliza_faixa_e_teto_antes_de_aplicar(env):
         config["values"].update(fuse="Ambos os polos", fuse_a=round(isc * ratio, 2), max_fuse=60)
         result = preview(c, pid, config)
         assert any(x["code"] == "ess_gpv" and x["level"] == level for x in result["alerts"])
+
+
+def test_tabela5_contra_recorte_ess_e_placa_da_prancha():
+    from hashlib import sha256
+    from pathlib import Path
+    import json
+    from pypdf import PdfReader
+
+    root = Path(__file__).resolve().parents[2]
+    spec = json.loads((root / "specs/unifilar/energisa-sul-sudeste.json").read_text())
+    report = build_ess_review(project(), None, _base_eng())
+    pdf = root / "backend/assets/modelos_norma/modelo_diagrama_norma_energisa_sul_sudeste.pdf"
+    text = " ".join(PdfReader(pdf).pages[23].extract_text().split())
+    assert "Até 17,7 Bifásico ou Trifásico" in text and ">17,7 Trifásico" in text
+    assert sha256(pdf.read_bytes()).hexdigest() == report["sources"]["excerpt_sha256"]
+    assert spec["sha256_fonte"] == report["sources"]["sha256"]
+    plate = spec["topologia"]["placa_gd"]
+    assert " ".join(plate["linhas"]) == "CUIDADO RISCO DE CHOQUE ELÉTRICO GERAÇÃO PRÓPRIA"
+    assert all(
+        term in plate["instalacao"] for term in ("medição", "PVC ou acrílico", "1 mm ou mais", "sem adesivo")
+    )

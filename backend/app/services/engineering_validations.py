@@ -52,7 +52,7 @@ NORMATIVE_SOURCES: dict[str, dict[str, Any]] = {
     "ess_table5": {
         "norm_ref": "NDU 013 v9.0 §8.2 Tabela 5",
         "detail": "ESS 127/220 V: Mono ≤ 8,80 kW, Bi ≤ 17,70 kW, Tri ≤ 75,00 kW.",
-        "uncertainty": "Conferir faixa trifásica acima de 17,7 kW e rede 254 V (Tabela 8, até 23 kW mono/bi). O limite elétrico não amplia o escopo dos desenhos.",
+        "uncertainty": "Conferir rede 254 V (Tabela 8, até 23 kW mono/bi). O limite elétrico não amplia o escopo dos desenhos.",
     },
     "equipment_docs": {
         "norm_ref": "Portarias INMETRO 140/2022 e 515/2023",

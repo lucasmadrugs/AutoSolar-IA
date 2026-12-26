@@ -41,6 +41,8 @@ def sources():
         "norm": energisa.NORMS[0],
         "source": energisa.MANIFEST["fontes"][0],
         "sha256": energisa.MANIFEST["sha256_ndu013"],
+        "excerpt": "backend/assets/modelos_norma/modelo_diagrama_norma_energisa_sul_sudeste.pdf",
+        "excerpt_sha256": "9795c1128f11033bbe93f4aca73f95ff1e0dc2e93b41bca6dcd95a4d83d7c1e7",
         "templates": {k: forms[k] for k in ("xlsm", "pdf", "listas_sha256")},
     }
 
@@ -142,7 +144,7 @@ def build_ess_review(project, profile, eng):
     add(
         "placa",
         "Placa de advertência",
-        "Conferi junto ao padrão ou caixa a placa em PVC ou acrílico de pelo menos 1 mm, sem adesivo, com o texto CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA. 25 × 18 cm é apenas referência.",
+        "Conferi junto ao padrão ou caixa a placa em PVC ou acrílico de pelo menos 1 mm, sem adesivo, com tinta anticorrosiva e o texto CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA. 25 × 18 cm é apenas referência.",
         OFFICIAL,
     )
     add(
@@ -214,18 +216,6 @@ def build_ess_review(project, profile, eng):
             "Confirmei com a ESS a rede, categoria, tensão de placa e padrão de entrada específico da Tabela 8.",
             OPEN,
         )
-    if (
-        project.connection_type == "Trifásico"
-        and grid in (None, "", "127/220", "220/127")
-        and eng.inverter_power_kw > 17.7
-    ):
-        add(
-            "faixa_tri",
-            "Faixa trifásica ESS",
-            "Conferi com a ESS a categoria aplicável acima de 17,7 kW na Tabela 5 e a potência disponibilizada.",
-            OPEN,
-        )
-
     ac, dc = eng.ac_circuit, eng.dc_circuit
     values = ((getattr(project, "sizing_details", None) or {}).get("bom") or {}).get("values") or {}
     if (
@@ -243,8 +233,10 @@ def build_ess_review(project, profile, eng):
         if finding.code == "FUSIVEL_GPV_INSUFICIENTE":
             add("gpv", "Coordenação gPV", finding.detail + " Confirmei a seleção com o RT.", PRACTICE)
             break
-    changed = state.get("ess_revision", rev) != rev or any(
-        r.get("revision") != rev for r in receipts.values()
+    changed = (
+        state.get("ess_revision", rev) != rev
+        or bool(state.get("generated_fingerprints") and not state.get("ess_revision"))
+        or any(receipts[i["id"]].get("revision") != rev for i in items if i["stale"])
     )
     return {
         "allocation_errors": errors,

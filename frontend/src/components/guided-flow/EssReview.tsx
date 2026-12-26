@@ -63,7 +63,8 @@ export function EssReview({ projectId, report, deadlines, onFlowUpdated }: Props
         </p>
         {report.revision_changed && (
           <p role="alert">
-            A norma ou modelo mudou. Confira as pendências e gere novamente os documentos afetados.
+            A norma ou modelo mudou ou a versão anterior não foi registrada. Confira as pendências e gere
+            novamente os documentos afetados.
           </p>
         )}
       </CardHeader>
