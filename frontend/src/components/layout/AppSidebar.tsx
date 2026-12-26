@@ -12,6 +12,7 @@ import {
   LogOut,
   Menu,
   PlusCircle,
+  Shield,
   ShieldCheck,
   X,
 } from "lucide-react";
@@ -80,6 +81,7 @@ const POLICY_NAV_ITEM: NavItem = {
 interface SidebarNavProps {
   pathname: string;
   onboardingLocked: boolean;
+  isPlatformAdmin?: boolean;
   isMobileDrawer: boolean;
   onNavigate: () => void;
 }
@@ -87,6 +89,7 @@ interface SidebarNavProps {
 function SidebarNav({
   pathname,
   onboardingLocked,
+  isPlatformAdmin = false,
   isMobileDrawer,
   onNavigate,
 }: SidebarNavProps) {
@@ -281,8 +284,20 @@ function SidebarNav({
         })}
       </div>
 
-      {/* Política de Dados no final da coluna de opções */}
-      <div className="mt-4 border-t border-[var(--surface)]/10 pt-3">
+      {/* Atalho administrativo (somente platform_admin) e Política de Dados */}
+      <div className="mt-4 space-y-1 border-t border-[var(--surface)]/10 pt-3">
+        {isPlatformAdmin && (
+          <Link
+            id={isMobileDrawer ? "nav-painel-admin-mobile" : "nav-painel-admin"}
+            href="/admin"
+            data-active="false"
+            onClick={() => onNavigate()}
+            className="app-focus-dark flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold text-[var(--amber-400)] transition-colors hover:bg-[var(--surface)]/10 hover:text-[var(--amber-bg)]"
+          >
+            <Shield aria-hidden={true} className="h-4 w-4 shrink-0 text-[var(--amber-400)]" />
+            <span>Painel Admin</span>
+          </Link>
+        )}
         {(() => {
           const PolicyIcon = POLICY_NAV_ITEM.icon;
           const isActive = activeHref === POLICY_NAV_ITEM.href;
@@ -378,6 +393,7 @@ export function AppSidebar() {
       <SidebarNav
         pathname={pathname}
         onboardingLocked={onboardingLocked}
+        isPlatformAdmin={user?.platform_role === "platform_admin"}
         isMobileDrawer={isMobileDrawer}
         onNavigate={() => setMobileOpen(false)}
       />
