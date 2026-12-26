@@ -48,6 +48,7 @@ def readiness_reasons(project, profile, dossier, eng, crosscheck, stale=None, *,
     review = getattr(dossier, "art_review", None) or {}
     if review.get("blocked", True):
         reasons.append("ART/TRT · " + review.get("message", "Confira o documento emitido no conselho."))
+    reasons.extend(getattr(dossier, "neo_pending", []) or [])
     reasons.extend(getattr(dossier, "bloqueios_exportacao", []) or [])
     if not getattr(dossier, "apto_para_protocolo", False):
         reasons.append("DOSSIE_NAO_APTO · Dossiê pendente de conferência")
@@ -56,6 +57,89 @@ def readiness_reasons(project, profile, dossier, eng, crosscheck, stale=None, *,
         reasons.extend(f"{d.field} · {d.value_a} × {d.value_b}" for d in crosscheck.divergences)
     reasons.extend(f"STALE_{key.upper()} · Regere o artefato" for key in stale)
     return list(dict.fromkeys(reasons))
+
+
+def review_record(dossier):
+    record = (dossier.neo_review or {}).get("record")
+    return {key: record[key] for key in ("digest", "at", "actor")} if record else None
+
+
+_INTERNAL_STUDY_WARNING = "USO INTERNO — ESTUDO NÃO COMPARTILHÁVEL PARA PROTOCOLO."
+_PII_DIVERGENCE_FIELDS = frozenset(
+    {"client_name", "client_document", "uc_number", "installation_address", "art_rt", "coordinates", "beneficiaries"}
+)
+
+
+def _safe_manifest_filename(name: str) -> str:
+    if name.startswith("Anexos/"):
+        parts = name.split("/")
+        if len(parts) >= 2 and parts[1]:
+            return f"Anexos/{parts[1]}"
+    return name
+
+
+def export_manifest(manifest):
+    """Publicar só provas da revisão no pronto; no estudo, projeção mínima com aviso interno."""
+    from app.services.utility_modules.neo_gd.profiles import ELEKTRO
+
+    templates = manifest.get("templates") or {}
+    if templates.get("code") == ELEKTRO and manifest.get("export_mode") == "pronto":
+        documents = dict(templates.get("documents", {}))
+        for item in manifest.get("files", []):
+            name = item["filename"]
+            key = name.split("/")[1] if name.startswith("Anexos/") else name
+            documents[key] = item["sha256"]
+        return {
+            "review": templates.get("review"),
+            "rules": templates.get("version"),
+            "sources": {key: source["sha256"] for key, source in (templates.get("sources") or {}).items()},
+            "documents": documents,
+        }
+
+    safe_files = [
+        {
+            "filename": _safe_manifest_filename(item["filename"]),
+            "sha256": item["sha256"],
+            "size_bytes": item["size_bytes"],
+        }
+        for item in manifest.get("files", [])
+    ]
+    safe_templates = {
+        k: v for k, v in templates.items() if k not in ("documents", "historical")
+    }
+    if "documents" in templates and isinstance(templates["documents"], dict):
+        safe_templates["documents"] = {
+            (k.split("/")[1] if k.startswith("Anexos/") else k): v
+            for k, v in templates["documents"].items()
+        }
+    return {
+        "manifest_version": manifest.get("manifest_version"),
+        "compartilhavel": False,
+        "aviso_interno": _INTERNAL_STUDY_WARNING,
+        "export_mode": manifest.get("export_mode", "estudo"),
+        "apto_para_protocolo": False,
+        "platform_version": manifest.get("platform_version"),
+        "engineering_schema_version": manifest.get("engineering_schema_version"),
+        "engineering_rules_version": manifest.get("engineering_rules_version"),
+        "input_fingerprint": None,
+        "project_code": manifest.get("project_code"),
+        "utility_company": manifest.get("utility_company"),
+        "norm": manifest.get("norm"),
+        "templates": safe_templates,
+        "equipment": manifest.get("equipment"),
+        "readiness_reasons": list(manifest.get("readiness_reasons") or []),
+        "alerts": list(manifest.get("alerts") or []),
+        "art_trt": manifest.get("art_trt"),
+        "ess_review": manifest.get("ess_review"),
+        "blockers": manifest.get("blockers"),
+        "crosscheck": manifest.get("crosscheck"),
+        "approval": {
+            "approved_by": "Revisão interna de estudo",
+            "declaration": (manifest.get("approval") or {}).get("declaration") or "",
+            "generated_at_utc": (manifest.get("approval") or {}).get("generated_at_utc"),
+        },
+        "files": safe_files,
+    }
 
 
 def build_dossier_manifest(
@@ -90,9 +174,20 @@ def build_dossier_manifest(
         if meta.get("uncertainty")
     ]
 
+    from app.services.utility_modules.neo_gd import profiles as neo
+    code = getattr(dossier, "sigla_distribuidora", None)
+    if code in neo.PROFILES:
+        templates = {
+            "version": neo.VERSION, "code": code, "portal": neo.PROFILES[code].portal,
+            "sources": {k: v for k, v in neo.SOURCES.items() if code == neo.ELEKTRO or k in ("030", "031")},
+            "review": review_record(dossier),
+        }
+        if code == "NEO-BSB":
+            templates["historical"] = neo.BRASILIA_MAP
+
     files_index = [
         {
-            "filename": fname,
+            "filename": _safe_manifest_filename(fname),
             "sha256": _sha256_bytes(raw),
             "size_bytes": len(raw),
         }
@@ -101,16 +196,26 @@ def build_dossier_manifest(
     ]
 
     report = build_ess_review(project, profile, eng, verify_files=files_bytes is not None)
-    if report:
-        crosscheck = crosscheck.model_copy(deep=True)
-        for divergence in crosscheck.divergences:
-            # Não reproduzir valores da conferência privada em motivos ou divergências públicas.
+    crosscheck = crosscheck.model_copy(deep=True)
+    for divergence in crosscheck.divergences:
+        if report or divergence.field in _PII_DIVERGENCE_FIELDS:
             divergence.value_a = divergence.value_b = "valor omitido"
     reasons = readiness_reasons(project, profile, dossier, eng, crosscheck, ess_report=report)
     from app.services.utility_modules.documents import ART
 
     review = dict(getattr(dossier, "art_review", {}) or {})
+    if code == neo.ELEKTRO and files_bytes is None:
+        templates["documents"] = {
+            path.split("/")[1]: digest for path, digest in (dossier.neo_review or {}).get("documents", {}).items()
+        }
+        if review.get("sha256"):
+            templates["documents"][ART] = review["sha256"]
     if files_bytes is not None:
+        if code == neo.ELEKTRO:
+            for path, digest in (dossier.neo_review or {}).get("documents", {}).items():
+                if _sha256_bytes(files_bytes.get(path, b"")) != digest:
+                    safe_kind = path.split("/")[1] if path.startswith("Anexos/") else path
+                    reasons.append(f"Anexo ausente ou alterado · {safe_kind}")
         original = files_bytes.get(ART)
         if review.get("state") == "conferido" and (
             not original or _sha256_bytes(original) != review.get("sha256")
@@ -130,6 +235,7 @@ def build_dossier_manifest(
             for private in ("by", "reference", "actor_name"):
                 item.pop(private, None)
     eq = eng.equipment
+    effective_mode = "estudo" if reasons else export_mode
     return {
         "manifest_version": MANIFEST_VERSION,
         "ess_review": report,
@@ -137,10 +243,12 @@ def build_dossier_manifest(
         "platform_version": settings.app_version,
         "engineering_schema_version": eng.schema_version,
         "engineering_rules_version": eng.rules_version,
-        "input_fingerprint": None if report else eng.input_fingerprint,
+        "input_fingerprint": None if (report or effective_mode != "pronto") else eng.input_fingerprint,
         "project_code": getattr(project, "code", ""),
         "utility_company": getattr(project, "utility_company", ""),
-        "export_mode": "estudo" if reasons else export_mode,
+        "export_mode": effective_mode,
+        "compartilhavel": effective_mode == "pronto" and code == neo.ELEKTRO and not reasons,
+        "aviso_interno": None if (effective_mode == "pronto" and not reasons) else _INTERNAL_STUDY_WARNING,
         "readiness_reasons": reasons,
         "apto_para_protocolo": not reasons,
         "norm": {
@@ -175,7 +283,7 @@ def build_dossier_manifest(
         },
         "crosscheck": crosscheck.model_dump(),
         "approval": {
-            "approved_by": "Revisão de estudo" if report else approved_by or (getattr(profile, "engineer_name", None) if profile else None) or "",
+            "approved_by": "Revisão de estudo" if (report or effective_mode != "pronto") else approved_by or (getattr(profile, "engineer_name", None) if profile else None) or "",
             "declaration": declaration or "",
             "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         },

@@ -17,6 +17,8 @@ import {
   Upload,
 } from "lucide-react";
 
+import { maskCpfOrCnpj, validateCpfCnpjInline } from "@/lib/formatters";
+import { neoReviewReason, validateNeoRateio } from "@/lib/neoReview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,6 +27,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { EnergisaGuidedFormsPanel } from "./EnergisaGuidedFormsPanel";
+import { NeoPortalGdPanel } from "./NeoPortalGdPanel";
 import {
   downloadHomologationDocument,
   downloadModuleConferencePdf,
@@ -168,6 +171,8 @@ export function UtilityDocumentsStep({
       setSiteSurvey(d.site_survey ?? null);
       setAcSpdSide(d.ac_spd_side ?? null);
       setIncludeTrifilar(Boolean(d.include_trifilar));
+    }).catch(() => {
+      if (mounted) setFeedback({ type: "error", text: "Falha ao carregar os dados do projeto. Recarregue a página." });
     });
     return () => {
       mounted = false;
@@ -186,19 +191,24 @@ export function UtilityDocumentsStep({
     return () => clearTimeout(timer);
   }, [focusField, activeSub?.id]);
 
-  // Validação inline do rateio (erro de inconsistência imediato quando % fora de 0..100 ou soma > 100%)
+  // Validação inline do rateio (erro de inconsistência imediato quando % fora de 0..100 ou regra Neoenergia)
   const allocationSum = creditAllocations.reduce(
     (acc, item) => acc + (Number.isFinite(item.percentage) ? item.percentage : 0),
     0,
   );
+  const neoRateioValidation = flow.neo_review && remoteSelfConsumption
+    ? validateNeoRateio(creditAllocations, project.client_document, dossier?.uc_number)
+    : null;
   const hasInvalidRowPct = creditAllocations.some(
     (item) => !Number.isFinite(item.percentage) || item.percentage < 0 || item.percentage > 100,
   );
-  const allocationInlineError = hasInvalidRowPct
-    ? "Cada UC beneficiária deve ter percentual entre 0% e 100%."
-    : allocationSum > 100.01
-      ? `A soma das beneficiárias (${allocationSum.toFixed(1)}%) ultrapassa 100%. Ajuste os percentuais.`
-      : null;
+  const allocationInlineError = neoRateioValidation
+    ? (neoRateioValidation.errors[0] ?? null)
+    : hasInvalidRowPct
+      ? "Cada UC beneficiária deve ter percentual entre 0% e 100%."
+      : allocationSum > 100.01
+        ? `A soma das beneficiárias (${allocationSum.toFixed(1)}%) ultrapassa 100%. Ajuste os percentuais.`
+        : null;
 
   // Validação inline dos campos extras preenchidos na subetapa ativa
   const fieldErrors: Record<string, string> = {};
@@ -210,35 +220,52 @@ export function UtilityDocumentsStep({
       }
     }
   }
-  const hasAnyInlineError = Boolean(allocationInlineError) || Object.keys(fieldErrors).length > 0;
+  const documentErrors = flow.neo_review && remoteSelfConsumption
+    ? creditAllocations.map(row => row.document ? validateCpfCnpjInline(row.document) : "Informe o CPF ou CNPJ.")
+    : [];
+  const hasAnyInlineError = Boolean(allocationInlineError) || documentErrors.some(Boolean) || Object.keys(fieldErrors).length > 0;
+  const reviewReason = flow.neo_review ? neoReviewReason({
+    flow, dossier, moduleFields, applicantIsHolder, creditChangeRequested, remoteSelfConsumption,
+    creditAllocations, saving, uploadingKind, hasAnyInlineError,
+  }) : null;
 
   async function persistAll(advance: boolean, nextSubId?: string) {
+    if (flow.neo_review && (!dossier || uploadingKind || saving)) {
+      setFeedback({ type: "error", text: reviewReason ?? "Aguarde o carregamento dos dados do projeto." });
+      return;
+    }
     if (hasAnyInlineError) {
       setFeedback({
         type: "error",
-        text: "Corrija o erro de formato ou soma acima de 100% antes de salvar.",
+        text: neoRateioValidation && !neoRateioValidation.valid
+          ? neoRateioValidation.errors[0]
+          : "Corrija o erro de formato ou soma acima de 100% antes de salvar.",
       });
       return;
     }
     setSaving(true);
     setFeedback(null);
     try {
+      let savedDossier = null;
       if (dossier) {
-        const savedDossier = await saveProjectHomologationConfig(project.id, {
+        const isEnergisa = Boolean(dossier.form_options);
+        savedDossier = await saveProjectHomologationConfig(project.id, {
           remote_self_consumption: remoteSelfConsumption,
           credit_allocations: remoteSelfConsumption ? creditAllocations : [],
           entrance_photo_url: dossier.entrance_photo_url,
           breaker_photo_url: dossier.breaker_photo_url,
           module_doc_id: dossier.linked_module_doc?.id ?? null,
           inverter_doc_id: dossier.linked_inverter_doc?.id ?? null,
-          official_forms: official ? officialForms : null,
-          official_forms_draft: official ? null : officialForms,
-          site_survey: siteSurvey,
-          ac_spd_side: acSpdSide,
-          include_trifilar: includeTrifilar,
+          ...(isEnergisa
+            ? {
+                official_forms: official ? officialForms : null,
+                official_forms_draft: official ? null : officialForms,
+                site_survey: siteSurvey,
+                ac_spd_side: acSpdSide,
+                include_trifilar: includeTrifilar,
+              }
+            : {}),
         });
-        setDossier(savedDossier);
-        onProjectUpdated?.();
       }
 
       const updatedFlow = await updateProjectGuidedFlow(project.id, {
@@ -246,9 +273,13 @@ export function UtilityDocumentsStep({
         subetapa_atual: nextSubId ?? activeSubId,
         avancar: advance,
         applicant_is_holder: applicantIsHolder,
-        credit_change_requested: creditChangeRequested,
+        ...(flow.neo_review ? {} : { credit_change_requested: creditChangeRequested }),
         module_fields: moduleFields,
       });
+      if (savedDossier) {
+        setDossier(savedDossier);
+        onProjectUpdated?.();
+      }
       onFlowUpdated(updatedFlow);
       if (!advance) {
         setFeedback({ type: "success", text: "Dados da subetapa salvos." });
@@ -263,12 +294,30 @@ export function UtilityDocumentsStep({
     }
   }
 
+  async function confirmNeoReview() {
+    if (!flow.neo_review || reviewReason) return;
+    setSaving(true);
+    try {
+      const updated = await updateProjectGuidedFlow(project.id, {
+        neo_confirm_hash: flow.neo_review.digest,
+      });
+      onFlowUpdated(updated);
+      setFeedback({ type: "success", text: "Conferência da versão salva registrada. Consulte as pendências na revisão final." });
+    } catch (err) {
+      setFeedback({ type: "error", text: err instanceof Error ? err.message : "Revise os dados salvos." });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleUpload(kind: string, file: File | null) {
     if (!file) return;
     setUploadingKind(kind);
     setFeedback(null);
     try {
-      const res = await uploadGuidedFlowDocument(project.id, kind as GuidedUploadKind, file);
+      const previous = Object.entries(flow.neo_review?.documents ?? {})
+        .find(([path]) => path.startsWith(`Anexos/${kind}/`))?.[1];
+      const res = await uploadGuidedFlowDocument(project.id, kind as GuidedUploadKind, file, previous);
       const refreshed = await updateProjectGuidedFlow(project.id, {
         etapa_atual: "documentos_concessionaria",
         subetapa_atual: activeSubId,
@@ -387,19 +436,21 @@ export function UtilityDocumentsStep({
               <span>Possui UCs beneficiárias / rateio de créditos</span>
             </label>
 
-            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
-              <input
-                id="field-credit_change_requested"
-                type="checkbox"
-                checked={creditChangeRequested}
-                onChange={(e) => setCreditChangeRequested(e.target.checked)}
-                className="h-4 w-4 accent-[var(--navy-950)]"
-              />
-              <span>Alteração / descadastramento de compensação</span>
-            </label>
+            {!flow.neo_review && (
+              <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
+                <input
+                  id="field-credit_change_requested"
+                  type="checkbox"
+                  checked={creditChangeRequested}
+                  onChange={(e) => setCreditChangeRequested(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--navy-950)]"
+                />
+                <span>Alteração / descadastramento de compensação</span>
+              </label>
+            )}
           </div>
 
-          {/* Tabela de Beneficiárias (quando aplicável) com validação inline de % */}
+          {/* Tabela de Beneficiárias (quando aplicável) com validação inline */}
           {remoteSelfConsumption && (
             <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -407,16 +458,25 @@ export function UtilityDocumentsStep({
                   <p className="text-xs font-bold text-[var(--ink)]">
                     Unidades Consumidoras Beneficiárias (Rateio de Créditos)
                   </p>
-                  <p className="text-[11px] text-[var(--ink-muted)]">
-                    Soma atual:{" "}
-                    <strong className="font-mono text-[var(--ink)]">
-                      {allocationSum.toFixed(1)}%
-                    </strong>{" "}
-                    · Resíduo na geradora:{" "}
-                    <strong className="font-mono text-[var(--success-text)]">
-                      {Math.max(0, 100 - allocationSum).toFixed(1)}%
-                    </strong>
-                  </p>
+                  {flow.neo_review ? (
+                    <p className="text-[11px] text-[var(--ink-muted)]">
+                      Portal GD · {1 + creditAllocations.length} UC(s) incluindo a geradora. Informe somente as beneficiárias abaixo: todas devem ter o <strong>mesmo CPF/CNPJ</strong> do titular e somar <strong>exatamente 100%</strong> (não há resíduo na geradora). Soma atual:{" "}
+                      <strong className="font-mono text-[var(--ink)]">
+                        {allocationSum.toFixed(1)}%
+                      </strong>
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-[var(--ink-muted)]">
+                      Soma atual:{" "}
+                      <strong className="font-mono text-[var(--ink)]">
+                        {allocationSum.toFixed(1)}%
+                      </strong>{" "}
+                      · Resíduo na geradora:{" "}
+                      <strong className="font-mono text-[var(--success-text)]">
+                        {Math.max(0, 100 - allocationSum).toFixed(1)}%
+                      </strong>
+                    </p>
+                  )}
                 </div>
                 <Button
                   id="btn-add-beneficiary"
@@ -425,10 +485,25 @@ export function UtilityDocumentsStep({
                   variant="outline"
                   className="min-h-10 text-xs"
                   onClick={() =>
-                    setCreditAllocations((prev) => [
-                      ...prev,
-                      { uc_number: "", holder_name: "", address: "", percentage: 0 },
-                    ])
+                    setCreditAllocations((prev) => {
+                      const currentSum = prev.reduce(
+                        (acc, row) => acc + (Number.isFinite(row.percentage) ? row.percentage : 0),
+                        0,
+                      );
+                      const remaining = Math.round((100 - currentSum) * 100) / 100;
+                      return [
+                        ...prev,
+                        {
+                          uc_number: "",
+                          holder_name: flow.neo_review ? project.client_name : "",
+                          address: "",
+                          ...(flow.neo_review && project.client_document
+                            ? { document: maskCpfOrCnpj(project.client_document) }
+                            : {}),
+                          percentage: flow.neo_review ? Math.max(1, remaining) : Math.max(0, remaining),
+                        },
+                      ];
+                    })
                   }
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -449,6 +524,29 @@ export function UtilityDocumentsStep({
                       key={idx}
                       className="grid grid-cols-1 gap-2 sm:grid-cols-12 items-center rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5"
                     >
+                      {flow.neo_review && (
+                        <div className="sm:col-span-12">
+                          <Input
+                            inputMode="numeric"
+                            aria-invalid={Boolean(documentErrors[idx])}
+                            aria-describedby={documentErrors[idx] ? `beneficiary-error-${idx}` : undefined}
+                            aria-label={`CPF ou CNPJ da beneficiária ${idx + 1}`}
+                            placeholder="CPF ou CNPJ da beneficiária"
+                            value={maskCpfOrCnpj(row.document ?? "")}
+                            onChange={(e) => {
+                              const next = [...creditAllocations];
+                              next[idx] = { ...next[idx], document: maskCpfOrCnpj(e.target.value) };
+                              setCreditAllocations(next);
+                            }}
+                            className="min-h-10 text-xs bg-[var(--surface)] aria-invalid:border-red-600"
+                          />
+                          {documentErrors[idx] && (
+                            <p id={`beneficiary-error-${idx}`} className="mt-1 text-xs text-red-700" role="alert">
+                              {documentErrors[idx]}
+                            </p>
+                          )}
+                        </div>
+                      )}
                       <Input
                         placeholder="Nº UC beneficiária"
                         value={row.uc_number}
@@ -544,6 +642,13 @@ export function UtilityDocumentsStep({
                 setRemoteSelfConsumption(true);
                 setCreditAllocations((prev) => [...prev, candidate]);
               }}
+            />
+          )}
+
+          {flow.neo_portal && (
+            <NeoPortalGdPanel
+              sheet={flow.neo_portal}
+              onGoToTracking={() => setActiveSubId("neo_andamento")}
             />
           )}
 
@@ -830,6 +935,39 @@ export function UtilityDocumentsStep({
             )}
 
             {/* Uploads exigidos na subetapa */}
+            {activeSub.id === "neo_oficiais" && flow.neo_review && (
+              <section className="space-y-3 rounded-xl border border-[var(--border)] p-4 text-sm">
+                <h4 className="font-bold">Conferência interna · {flow.neo_review.installed_kw} kW · {flow.neo_review.band}</h4>
+                <p>Confira os dados salvos, os anexos e a ordem do medidor. A conferência humana não autentica assinaturas, quitação ou registros INMETRO.</p>
+                <p>Versão {flow.neo_review.record ? "conferida" : "salva"} · <code>{flow.neo_review.digest.slice(0, 12)}</code></p>
+                {flow.neo_review.record && (
+                  <p>Conferida por {flow.neo_review.record.name || flow.neo_review.record.actor} em {new Date(flow.neo_review.record.at).toLocaleString("pt-BR")}.</p>
+                )}
+                <details>
+                  <summary className="cursor-pointer">Detalhes avançados · SHA-256 da versão e dos anexos</summary>
+                  <code className="break-all">{flow.neo_review.digest}</code>
+                  {Object.entries(flow.neo_review.documents).map(([name, hash]) => (
+                    <p className="my-2 break-all" key={name}>{name} · <code>{hash}</code></p>
+                  ))}
+                </details>
+                <button type="button" className="rounded-lg bg-slate-900 px-3 py-2 text-white disabled:opacity-60"
+                  aria-describedby={reviewReason ? "neo-review-reason" : undefined}
+                  disabled={Boolean(reviewReason)}
+                  onClick={confirmNeoReview}>Registrar conferência da versão salva</button>
+                <p id="neo-review-reason" role="status">{reviewReason}</p>
+              </section>
+            )}
+            {activeSub.id === "neo_andamento" && flow.neo_review && (
+              <ol className="space-y-2 text-sm">
+                {flow.neo_review.events.map((event) => (
+                  <li key={event.id} className="break-words border-l-2 pl-3">
+                    <strong>{event.neo_etapa}</strong> · {new Date(event.at).toLocaleString("pt-BR")} · {event.neo_protocolo}
+                    {event.neo_etapa === "Devolutiva" && <p>{event.neo_devolutiva}</p>}
+                    {["Correção", "Reenvio"].includes(event.neo_etapa) && <p>{event.neo_correcao}</p>}
+                  </li>
+                ))}
+              </ol>
+            )}
             {activeSub.uploads.length > 0 && (
               <div className="space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
@@ -850,7 +988,7 @@ export function UtilityDocumentsStep({
                         <p className="mt-0.5 truncate text-[11px] text-[var(--ink-muted)]">
                           {up.enviado
                             ? `Anexado: ${up.original_filename}`
-                            : "PDF, JPG, PNG ou WEBP."}
+                            : up.doc_kind.startsWith("neo_") ? "PDF original, preserve o nome do arquivo." : "PDF, JPG, PNG ou WEBP."}
                         </p>
                       </div>
                       <label
@@ -867,8 +1005,9 @@ export function UtilityDocumentsStep({
                         {up.enviado ? "Substituir" : "Anexar"}
                         <input
                           id={`field-${up.doc_kind}`}
+                          disabled={Boolean(flow.neo_review && (saving || uploadingKind))}
                           type="file"
-                          accept=".pdf,.jpg,.jpeg,.png,.webp"
+                          accept={up.doc_kind.startsWith("neo_") ? ".pdf" : ".pdf,.jpg,.jpeg,.png,.webp"}
                           className="sr-only"
                           onChange={(e) => handleUpload(up.doc_kind, e.target.files?.[0] ?? null)}
                         />

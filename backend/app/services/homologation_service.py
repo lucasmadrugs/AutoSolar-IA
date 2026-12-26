@@ -17,6 +17,7 @@ from app.schemas.homologation import EntryData
 from app.services.utility_modules import BY_SLUG, documents, module_for
 from app.services.utility_modules.energisa_anexos import board
 from app.services.location import confirmed, location_dxf, location_svg, read_site
+from app.services.utility_modules.neo_gd import documents as neo_docs
 from app.services.utility_modules.protocol import protocol_status, require_export
 from sqlalchemy.orm import Session
 from weasyprint import HTML
@@ -115,6 +116,8 @@ def evaluate_homologation_dossier(
     project: Project,
     profile: TechnicalProfile | None,
     config_override: HomologationConfigInput | None = None,
+    *,
+    verify_art_bytes: bool = False,
 ) -> HomologationDossierResponse:
     """Executa memória de cálculo completa, checklist anti-reprovação e montagem da estrutura do dossiê."""
     cfg = _merge_config(project, config_override)
@@ -131,6 +134,10 @@ def evaluate_homologation_dossier(
     slug = utility_key_to_slug(get_concessionaria_rule(project.utility_company, preserve_legacy_key=False).utility_key)
     layout = select_layout(slug, "complete", rule.default_sheet, project.connection_type)
     module = BY_SLUG.get(slug)
+    if slug.startswith("neoenergia-"):
+        # As planilhas, a planta e o trifilar da Energisa nunca são modelos Neoenergia.
+        cfg.official_forms = cfg.official_forms_draft = cfg.site_survey = None
+        cfg.include_trifilar = False
     if not module:
         cfg.official_forms = None
         cfg.site_survey = None
@@ -167,7 +174,7 @@ def evaluate_homologation_dossier(
         inv_doc=inv_doc,
     )
 
-    art_draft = build_art_draft(project, profile, eng=eng, check_file=True)
+    art_draft = build_art_draft(project, profile, eng=eng, check_file=verify_art_bytes)
     review = art_draft.review
     nominal_v = eng.ac_circuit.nominal_voltage_v
     voltage_label = "220V / 380V" if nominal_v >= 380 else "127V / 220V"
@@ -277,7 +284,7 @@ def evaluate_homologation_dossier(
         avg_monthly_generation_kwh=proposal.avg_monthly_generation_kwh,
     )
 
-    # ===== CHECKLIST ANTI-REPROVAÇÃO AUTOMÁTICO =====
+    # ===== CHECKLIST ANTI-REPROVAÇÃO AUTOMÁTICO (4 GRUPOS: bloqueia_exportacao, bloqueia_protocolo, confirmacao_rt, informacao) =====
     checklist: list[ComplianceCheckItem] = []
 
     # 1. P_geração <= P_disponibilizada (REN 1.000/2021 & Lei 14.300)
@@ -287,10 +294,13 @@ def evaluate_homologation_dossier(
                 code="POWER_LIMIT",
                 title="Potência de Geração ≤ Potência Disponibilizada",
                 status="ok",
+                bucket="informacao",
                 detail=(
                     f"Inversor {_fmt_num(project.inverter_power_kw, 2)} kW ≤ Padrão {entrance_breaker_a}A "
                     f"({_fmt_num(available_power_kw, 2)} kW disponibilizados em {project.connection_type})."
                 ),
+                target_etapa="cliente_uc",
+                target_field="entrance_breaker_a",
             )
         )
     else:
@@ -299,6 +309,7 @@ def evaluate_homologation_dossier(
                 code="POWER_LIMIT",
                 title="Aumento de Carga Obrigatório (P_geração > P_disponibilizada)",
                 status="error",
+                bucket="bloqueia_protocolo",
                 detail=(
                     f"A potência nominal do inversor ({_fmt_num(project.inverter_power_kw, 2)} kW) excede a potência "
                     f"disponibilizada pelo disjuntor geral de {entrance_breaker_a}A ({_fmt_num(available_power_kw, 2)} kW)."
@@ -307,40 +318,120 @@ def evaluate_homologation_dossier(
                     f"Solicite aumento de carga junto à {project.utility_company} (disjuntor geral mínimo recomendado: "
                     f"{rec_min_breaker}A) antes do protocolo de acesso."
                 ),
+                action_label="Revisar disjuntor geral",
+                target_etapa="cliente_uc",
+                target_field="entrance_breaker_a",
             )
         )
 
-    # O PDF externo condiciona o protocolo. Uma pendência ainda admite estudo.
-    checklist.append(
-        ComplianceCheckItem(
-            code="CROSS_DOC_CONSISTENCY",
-            title="ART/TRT emitida no conselho",
-            status="warning" if review["blocked"] else "ok",
-            detail=review["message"],
-            recommendation="Confira a etapa RT e ART/TRT antes do protocolo.",
+    # 2. ART/TRT emitida no conselho (separa ausente, divergente, indisponível, manual/revisar e conferida)
+    art_state = str(review.get("state") or "ausente")
+    if art_state == "ausente":
+        checklist.append(
+            ComplianceCheckItem(
+                code="CROSS_DOC_CONSISTENCY",
+                title="ART/TRT ausente",
+                status="warning",
+                bucket="bloqueia_protocolo",
+                detail=review["message"],
+                recommendation="Anexe o PDF emitido no conselho (CREA/CFT) na etapa RT e ART/TRT.",
+                action_label="Anexar ART/TRT",
+                target_etapa="rt_art",
+            )
         )
-    )
+    elif art_state == "divergente":
+        checklist.append(
+            ComplianceCheckItem(
+                code="CROSS_DOC_CONSISTENCY",
+                title="ART/TRT divergente do projeto",
+                status="error",
+                bucket="bloqueia_protocolo",
+                detail=review["message"],
+                recommendation="Corrija os dados de origem ou substitua o PDF da ART/TRT.",
+                action_label="Corrigir divergência ART",
+                target_etapa="rt_art",
+            )
+        )
+    elif art_state == "indisponivel":
+        checklist.append(
+            ComplianceCheckItem(
+                code="CROSS_DOC_CONSISTENCY",
+                title="ART/TRT indisponível ou alterada",
+                status="error",
+                bucket="bloqueia_protocolo",
+                detail=review["message"],
+                recommendation="Reanexe o PDF íntegro emitido no conselho.",
+                action_label="Reanexar ART/TRT",
+                target_etapa="rt_art",
+            )
+        )
+    elif art_state == "conferido":
+        checklist.append(
+            ComplianceCheckItem(
+                code="CROSS_DOC_CONSISTENCY",
+                title="ART/TRT conferida manualmente",
+                status="ok",
+                bucket="informacao",
+                detail=review["message"],
+                target_etapa="rt_art",
+            )
+        )
+    else:
+        checklist.append(
+            ComplianceCheckItem(
+                code="CROSS_DOC_CONSISTENCY",
+                title="ART/TRT aguardando conferência manual",
+                status="warning",
+                bucket="confirmacao_rt",
+                detail=review["message"],
+                recommendation="Confira o PDF e registre a validação na etapa RT e ART/TRT.",
+                action_label="Conferir ART/TRT",
+                target_etapa="rt_art",
+            )
+        )
 
-    # 3. Perfil Técnico Completo (CREA/CFT, RNP e Assinatura PNG)
+    # 3. Perfil Técnico Completo (RT completo é informação, nunca aviso)
     profile_ok = _is_profile_complete(profile)
     has_sig = bool(profile and profile.signature_url)
     has_rnp = bool(profile and profile.rnp and profile.rnp.strip())
     if module and not profile_ok:
-        checklist.append(ComplianceCheckItem(code="TECHNICAL_PROFILE", title="Responsável técnico",
-            status="error", detail="Complete a identificação da empresa e o registro do RT em Meu Perfil Técnico."))
+        checklist.append(
+            ComplianceCheckItem(
+                code="TECHNICAL_PROFILE",
+                title="Responsável técnico incompleto",
+                status="error",
+                bucket="bloqueia_protocolo",
+                detail="Complete a identificação da empresa e o registro do RT em Meu Perfil Técnico.",
+                action_label="Completar perfil técnico",
+                target_etapa="rt_art",
+            )
+        )
     elif module and profile_ok:
-        checklist.append(ComplianceCheckItem(code="TECHNICAL_PROFILE", title="Responsável técnico",
-            status="warning", detail=module.ICP))
+        checklist.append(
+            ComplianceCheckItem(
+                code="TECHNICAL_PROFILE",
+                title="Responsável técnico completo",
+                status="ok",
+                bucket="informacao",
+                detail=(
+                    f"RT {profile.engineer_name} ({profile.registration_number}"
+                    f"{f' · RNP {profile.rnp}' if has_rnp else ''}). {module.ICP}"
+                ),
+                target_etapa="rt_art",
+            )
+        )
     elif profile_ok and has_sig:
         checklist.append(
             ComplianceCheckItem(
                 code="TECHNICAL_PROFILE",
                 title="Perfil Técnico (CREA/CFT, RNP e Assinatura)",
                 status="ok",
+                bucket="informacao",
                 detail=(
                     f"RT {profile.engineer_name} ({profile.registration_number}"
                     f"{f' · RNP {profile.rnp}' if has_rnp else ''}) e assinatura digitalizada prontos."
                 ),
+                target_etapa="rt_art",
             )
         )
     else:
@@ -349,8 +440,11 @@ def evaluate_homologation_dossier(
                 code="TECHNICAL_PROFILE",
                 title="Campos Pendentes no Perfil Técnico",
                 status="error" if not profile_ok else "warning",
+                bucket="bloqueia_protocolo" if not profile_ok else "confirmacao_rt",
                 detail="Faltam dados obrigatórios do Responsável Técnico ou assinatura PNG transparente.",
                 recommendation="Complete os dados em 'Meu Perfil Técnico' no menu lateral antes de protocolar.",
+                action_label="Abrir RT e ART/TRT",
+                target_etapa="rt_art",
             )
         )
 
@@ -361,20 +455,30 @@ def evaluate_homologation_dossier(
             code="ELECTRICAL_NORMS",
             title="Voc máxima e quedas CC / CA",
             status="ok" if electrical_ok else "error",
+            bucket="informacao" if electrical_ok else "bloqueia_exportacao",
             detail=(
                 f"Voc_max = {_fmt_num(voc_max_corrected, 1)}V (limite CC {dc_limit}V) · "
                 f"ΔV CC = {_fmt_num(dc_dv_pct, 2)}% · ΔV CA = {_fmt_num(ac_dv_pct, 2)}%."
             ),
             recommendation=None if electrical_ok else "Aumente a seção do condutor ou ajuste o número de módulos em série.",
+            action_label=None if electrical_ok else "Revisar equipamentos",
+            target_etapa="equipamentos",
         )
     )
 
     if not ac_design_i <= project.breaker_rating_a <= ac_amp_corr:
-        checklist.append(ComplianceCheckItem(
-            code="AC_AMPACITY", title="Coordenação da proteção CA", status="error",
-            detail=f"Projeto {ac_design_i:g} A · disjuntor {project.breaker_rating_a:g} A · cabo {ac_amp_corr:g} A.",
-            recommendation="Revise a proteção e a seção no configurador de equipamentos. Exige-se Ib ≤ In ≤ Iz.",
-        ))
+        checklist.append(
+            ComplianceCheckItem(
+                code="AC_AMPACITY",
+                title="Coordenação da proteção CA",
+                status="error",
+                bucket="bloqueia_exportacao",
+                detail=f"Projeto {ac_design_i:g} A · disjuntor {project.breaker_rating_a:g} A · cabo {ac_amp_corr:g} A.",
+                recommendation="Revise a proteção e a seção no configurador de equipamentos. Exige-se Ib ≤ In ≤ Iz.",
+                action_label="Revisar proteção CA",
+                target_etapa="equipamentos",
+            )
+        )
 
     # Confira a soma das correntes das strings ligadas à mesma entrada MPPT.
     mppt_limit = eng.equipment.inverter_max_input_current_a
@@ -386,17 +490,31 @@ def evaluate_homologation_dossier(
                 code="MPPT_CURRENT",
                 title="Corrente de entrada do MPPT",
                 status="warning",
+                bucket="confirmacao_rt",
                 detail=(
                     f"Corrente de operação de {_fmt_num(mppt_current, 2)} A por MPPT, "
                     f"acima dos {_fmt_num(float(mppt_limit), 2)} A do inversor."
                 ),
                 recommendation="Revise a distribuição das strings e confira a corrente admissível no datasheet.",
+                action_label="Revisar strings",
+                target_etapa="equipamentos",
             )
         )
 
     if bom:
         for alert in bom["alerts"]:
-            checklist.append(ComplianceCheckItem(code="BOM_"+alert["code"], title="Equipamentos", status=alert["level"], detail=alert["message"]))
+            lvl = alert["level"]
+            checklist.append(
+                ComplianceCheckItem(
+                    code="BOM_" + alert["code"],
+                    title="Equipamentos",
+                    status=lvl,
+                    bucket="bloqueia_exportacao" if lvl == "error" else ("confirmacao_rt" if lvl == "warning" else "informacao"),
+                    detail=alert["message"],
+                    action_label="Revisar equipamentos" if lvl != "ok" else None,
+                    target_etapa="equipamentos",
+                )
+            )
     if module and getattr(module, "STRICT_STUDY_BLOCKING", False):
         existing_codes = {item.code for item in checklist}
         skip_codes = {
@@ -417,15 +535,30 @@ def evaluate_homologation_dossier(
                     code=eng_code,
                     title=finding.title,
                     status="error",
+                    bucket="bloqueia_exportacao",
                     detail=f"{finding.detail} ({finding.norm_ref})",
                     recommendation=finding.uncertainty or "Corrija o parâmetro técnico antes de exportar.",
+                    action_label="Corrigir parâmetro",
+                    target_etapa="equipamentos",
                 )
             )
-    # 5. Datasheets e Certificados INMETRO (Portaria 140/2022)
-    inmetro_ok = all(equipment_documents_linked(project, mod_doc, inv_doc))
+
+    # 5. Datasheets e Certificados INMETRO (Portaria 140/2022) com modelos faltantes e destino exato
+    has_mod_ok, has_inv_ok = equipment_documents_linked(project, mod_doc, inv_doc)
+    inmetro_ok = has_mod_ok and has_inv_ok
+    missing_models: list[str] = []
+    if not has_mod_ok:
+        missing_models.append(f"Módulo: {module_model or 'não identificado'}")
+    if not has_inv_ok:
+        missing_models.append(f"Inversor: {eng.equipment.inverter_model or 'não identificado'}")
+    is_elektro = slug == "neoenergia-elektro"
+    inmetro_target_etapa = "documentos_concessionaria" if is_elektro else "equipamentos"
+    inmetro_target_subetapa = "neo_oficiais" if is_elektro else None
+    inmetro_action = "Anexar ficha/INMETRO na etapa 4.6" if is_elektro else "Vincular na Biblioteca de Equipamentos"
     inmetro_detail = (
         "Fichas e documentos aplicáveis vinculados. Confira a validade dos registros."
-        if inmetro_ok else "Revise os certificados oficiais de cada modelo. Referências do catálogo não comprovam registro."
+        if inmetro_ok
+        else f"Documentos oficiais ausentes para: {'; '.join(missing_models)}. Referências do catálogo não comprovam registro."
     )
     if bom:
         inmetro_detail += " Inversor principal · " + v["inmetro"]
@@ -434,14 +567,23 @@ def evaluate_homologation_dossier(
             code="INMETRO_DOCS",
             title="Datasheets e Registros INMETRO (Portaria 140/2022)",
             status="ok" if inmetro_ok else "warning",
+            bucket="informacao" if inmetro_ok else "bloqueia_protocolo",
             detail=inmetro_detail,
-            recommendation=None if inmetro_ok else "Cadastre os PDFs oficiais na Biblioteca de Equipamentos abaixo.",
+            recommendation=None if inmetro_ok else (
+                "Anexe os PDFs oficiais (datasheet + consulta INMETRO) na etapa 4.6."
+                if is_elektro
+                else "Cadastre os PDFs oficiais na Biblioteca de Equipamentos."
+            ),
+            action_label=None if inmetro_ok else inmetro_action,
+            target_etapa=inmetro_target_etapa,
+            target_subetapa=inmetro_target_subetapa,
         )
     )
 
     # 6. Rateio de Créditos (quando Autoconsumo Remoto ativo)
     alloc_sum = round(sum(item.percentage for item in cfg.credit_allocations), 2)
     allows_residual = bool(module and getattr(module, "ALLOWS_RESIDUAL_BENEFICIARY_SUM", False))
+    is_neo = slug.startswith("neoenergia-")
     # Formulários oficiais validam percentuais e titularidade no módulo específico.
     if cfg.remote_self_consumption and not cfg.official_forms:
         if module and code_for(module, slug) == "ESS":
@@ -450,15 +592,21 @@ def evaluate_homologation_dossier(
             balance, errors = allocation_summary(item.percentage for item in cfg.credit_allocations)
             if not cfg.credit_allocations:
                 errors.append("Informe as beneficiárias.")
-            checklist.append(ComplianceCheckItem(
-                code="CREDIT_ALLOCATION",
-                title="Rateio de créditos · Anexo III",
-                status="error" if errors else "ok",
-                detail=" ".join(errors) if errors else (
-                    f"Beneficiárias somam {_fmt_num(float(100 - balance), 2)}%. "
-                    f"Resíduo de {_fmt_num(float(balance), 2)}% mantido na UC geradora."
-                ),
-            ))
+            checklist.append(
+                ComplianceCheckItem(
+                    code="CREDIT_ALLOCATION",
+                    title="Rateio de créditos · Anexo III",
+                    status="error" if errors else "ok",
+                    bucket="bloqueia_protocolo" if errors else "informacao",
+                    detail=" ".join(errors) if errors else (
+                        f"Beneficiárias somam {_fmt_num(float(100 - balance), 2)}%. "
+                        f"Resíduo de {_fmt_num(float(balance), 2)}% mantido na UC geradora."
+                    ),
+                    action_label="Ajustar rateio" if errors else None,
+                    target_etapa="documentos_concessionaria",
+                    target_field="credit_allocations",
+                )
+            )
         elif allows_residual and 0.0 < alloc_sum <= 100.05 and len(cfg.credit_allocations) > 0:
             residuo = max(0.0, round(100.0 - alloc_sum, 2))
             checklist.append(
@@ -466,10 +614,13 @@ def evaluate_homologation_dossier(
                     code="CREDIT_ALLOCATION",
                     title="Lista de Rateio de Créditos (Autoconsumo Remoto)",
                     status="ok",
+                    bucket="informacao",
                     detail=(
                         f"{len(cfg.credit_allocations)} UC(s) beneficiária(s) somando {_fmt_num(alloc_sum, 1)}% "
                         f"(resíduo de {_fmt_num(residuo, 1)}% mantido na UC geradora)."
                     ),
+                    target_etapa="documentos_concessionaria",
+                    target_field="credit_allocations",
                 )
             )
         elif abs(alloc_sum - 100.0) < 0.05 and len(cfg.credit_allocations) > 0:
@@ -478,56 +629,107 @@ def evaluate_homologation_dossier(
                     code="CREDIT_ALLOCATION",
                     title="Lista de Rateio de Créditos (Autoconsumo Remoto)",
                     status="ok",
+                    bucket="informacao",
                     detail=f"{len(cfg.credit_allocations)} UC(s) beneficiária(s) somando exatamente 100,0%.",
+                    target_etapa="documentos_concessionaria",
+                    target_subetapa="neoenergia_compensacao" if is_neo else None,
+                    target_field="credit_allocations",
                 )
             )
         else:
-            expected_msg = "até 100,0% (com resíduo na geradora)" if allows_residual else "exatamente 100,0%"
+            expected_msg = (
+                "até 100,0% (com resíduo na geradora)"
+                if allows_residual
+                else (
+                    "exatamente 100,0% nas beneficiárias (sem resíduo na geradora) e mesma titularidade CPF/CNPJ"
+                    if is_neo
+                    else "exatamente 100,0%"
+                )
+            )
             checklist.append(
                 ComplianceCheckItem(
                     code="CREDIT_ALLOCATION",
                     title="Soma do Rateio de Créditos Inválida" if allows_residual else "Soma do Rateio de Créditos Divergente de 100%",
                     status="error",
+                    bucket="bloqueia_protocolo",
                     detail=f"Soma atual das UCs beneficiárias: {_fmt_num(alloc_sum, 1)}% (exigido {expected_msg}).",
-                    recommendation="Ajuste os percentuais de rateio na tabela de Autoconsumo Remoto.",
+                    recommendation="Ajuste os percentuais na etapa de rateio (beneficiárias).",
+                    action_label="Ajustar rateio",
+                    target_etapa="documentos_concessionaria",
+                    target_subetapa="neoenergia_compensacao" if is_neo else None,
+                    target_field="credit_allocations",
                 )
             )
 
-    # 7. Anexo Fotográfico (Opcional / Recomendado)
+    # 7. Anexo Fotográfico (natureza da exigência declarada por módulo)
     photos_count = int(bool(cfg.entrance_photo_url)) + int(bool(cfg.breaker_photo_url))
+    if is_elektro:
+        photo_detail = (
+            "Fotos do Padrão de Entrada e do Disjuntor Geral anexadas ao Memorial."
+            if photos_count == 2
+            else f"{photos_count}/2 fotos anexadas (obrigatório no protocolo Neoenergia Elektro)."
+        )
+        photo_bucket = "informacao" if photos_count == 2 else "bloqueia_protocolo"
+        photo_action = None if photos_count == 2 else "Enviar fotos na Etapa 1"
+    else:
+        photo_detail = (
+            "Fotos do Padrão de Entrada e do Disjuntor Geral anexadas ao Memorial."
+            if photos_count == 2
+            else f"{photos_count}/2 fotos anexadas (opcional / recomendado — o Memorial inclui quadros prontos caso ainda não tenha fotografado)."
+        )
+        photo_bucket = "informacao"
+        photo_action = None
     checklist.append(
         ComplianceCheckItem(
             code="SITE_PHOTOS",
             title="Anexo Fotográfico do Padrão de Entrada",
             status="ok" if photos_count == 2 else "warning",
-            detail=(
-                "Fotos do Padrão de Entrada e do Disjuntor Geral anexadas ao Memorial Descritivo."
-                if photos_count == 2
-                else f"{photos_count}/2 fotos anexadas (opcional — o Memorial inclui quadros prontos caso ainda não tenha fotografado)."
-            ),
+            bucket=photo_bucket,
+            detail=photo_detail,
+            action_label=photo_action,
+            target_etapa="cliente_uc",
+            target_field="entrance_photo",
         )
     )
 
     if entry:
-        checklist.append(ComplianceCheckItem(
-            code="BT_ENTRY", title="Fases, tensão e proteção de entrada",
-            status="error" if entry.errors else ("warning" if entry.warnings else "ok"),
-            detail=" ".join((entry.phases, entry.grid, entry.comparison, entry.entrance_spd, *entry.errors, *entry.warnings)),
-            recommendation="Validar a categoria e a proteção com o responsável técnico.",
-        ))
+        bt_bucket = "bloqueia_exportacao" if entry.errors else ("confirmacao_rt" if entry.warnings else "informacao")
+        bt_parts = [f"{project.connection_type}", f"{entry.grid}", f"Disjuntor {entrance_breaker_a} A" if entrance_breaker_a else "Disjuntor pendente"]
+        if entry.errors:
+            bt_parts.extend(entry.errors)
+        elif entry.warnings:
+            bt_parts.extend(entry.warnings)
+        checklist.append(
+            ComplianceCheckItem(
+                code="BT_ENTRY",
+                title="Fases, tensão e proteção de entrada",
+                status="error" if entry.errors else ("warning" if entry.warnings else "ok"),
+                bucket=bt_bucket,
+                detail=" · ".join(p for p in bt_parts if p),
+                recommendation="Validar a categoria e a proteção com o responsável técnico." if (entry.errors or entry.warnings) else None,
+                action_label="Revisar padrão de entrada" if (entry.errors or entry.warnings) else None,
+                target_etapa="cliente_uc",
+                target_field="grid_voltage",
+            )
+        )
         if not cfg.entrance_breaker_a:
             power = next(item for item in checklist if item.code == "POWER_LIMIT")
             power.title = "Potência disponível estimada"
             power.status = "warning"
+            power.bucket = "confirmacao_rt"
             power.detail = "Sem corrente informada. Conferir o disjuntor geral da UC."
             power.recommendation = None
+            power.action_label = "Informar disjuntor geral"
         elif slug in EQUATORIAL_BT:
             power = next(item for item in checklist if item.code == "POWER_LIMIT")
             if power.status == "ok":
                 power.status = "warning"
+                power.bucket = "confirmacao_rt"
                 power.title = "Confirmar o fator de potência da UC"
-                power.detail = ("Estimativa para FP unitário. Aplicar o fator de potência da instalação "
-                                "antes de confirmar o limite em kW (NT.00020, p. 45).")
+                power.detail = (
+                    "Estimativa para FP unitário. Aplicar o fator de potência da instalação "
+                    "antes de confirmar o limite em kW (NT.00020, p. 45)."
+                )
     mod_scope_errs = (
         module.scope_errors(project, code_for(module, slug), cfg.model_dump())
         if module and hasattr(module, "scope_errors") and slug in getattr(module, "BY_SLUG", {})
@@ -548,8 +750,18 @@ def evaluate_homologation_dossier(
     if point and cfg.uc_number.strip() != read_site(project)["uc"]:
         raise HTTPException(422, "Salve a alteração da UC antes de exportar. A localização precisará de nova confirmação.")
     if not point or point["warnings"]:
-        checklist.append(ComplianceCheckItem(code="LOCATION", title="Localização da UC", status="warning",
-            detail="Estudo · confirme ou revise a localização em Cliente e UC antes do protocolo."))
+        checklist.append(
+            ComplianceCheckItem(
+                code="LOCATION",
+                title="Localização da UC",
+                status="warning",
+                bucket="bloqueia_protocolo",
+                detail="Estudo · confirme ou revise a localização em Cliente e UC antes do protocolo.",
+                action_label="Confirmar localização",
+                target_etapa="cliente_uc",
+                target_field="latitude",
+            )
+        )
     subgroup_pending = bool(cfg.consumer_class.strip() and not cfg.subgroup.strip())
     if subgroup_pending:
         checklist.append(
@@ -557,14 +769,24 @@ def evaluate_homologation_dossier(
                 code="SUBGROUP_CONFIRMATION",
                 title="Subgrupo tarifário pendente de confirmação",
                 status="warning",
+                bucket="bloqueia_protocolo",
                 detail=(
                     f"A classe '{cfg.consumer_class}' está sem subgrupo confirmado "
                     "(ex.: B1/B2/B3/B4 ou Grupo A). Nenhum subgrupo foi inferido."
                 ),
                 recommendation="Confirme manualmente o subgrupo tarifário na etapa Cliente e UC antes de protocolar.",
+                action_label="Confirmar subgrupo",
+                target_etapa="cliente_uc",
+                target_field="subgroup",
             )
         )
     protocol = protocol_status(project, module, slug, cfg, layout, entry, supported, art_draft.client_site, checklist)
+    if slug.startswith("neoenergia-") and module:
+        from app.services.utility_modules.neo_gd.evidence import evaluate
+        evaluate(
+            protocol, project, profile, cfg, eng, checklist, entry, supported, review,
+            not config_override or cfg == _merge_config(project, None),
+        )
     if subgroup_pending:
         protocol["apto_para_protocolo"] = False
     if module:
@@ -582,10 +804,19 @@ def evaluate_homologation_dossier(
                 protocol["bloqueios_exportacao"].append(f"{key} diverge da fonte canônica. Revise e salve a alteração.")
                 protocol["apto_para_protocolo"] = False
     if review["blocked"]:
-        protocol["apto_para_protocolo"]=False
+        protocol["apto_para_protocolo"] = False
     if protocol["bloqueios_exportacao"]:
-        checklist.append(ComplianceCheckItem(code="PROTOCOL", title="Exportação bloqueada",
-            status="error", detail=" ".join(protocol["bloqueios_exportacao"])))
+        checklist.append(
+            ComplianceCheckItem(
+                code="PROTOCOL",
+                title="Exportação bloqueada",
+                status="error",
+                bucket="bloqueia_exportacao",
+                detail=" ".join(protocol["bloqueios_exportacao"]),
+                action_label="Ver pendências bloqueantes",
+                target_etapa="revisao_final",
+            )
+        )
     passed_count = sum(1 for item in checklist if item.status == "ok")
     has_blocking = any(item.status == "error" for item in checklist)
 
@@ -685,7 +916,10 @@ def evaluate_homologation_dossier(
                 item.note = "Estudo com pendências de entrada. Conferir checklist antes de protocolar."
 
     if module:
-        applicable_norms.extend(getattr(module, "NORMS", ()))
+        norms = getattr(module, "NORMS", ())
+        if slug.startswith("neoenergia-") and slug != "neoenergia-elektro":
+            norms = norms[:2]
+        applicable_norms.extend(norms)
         if getattr(module, "SHOW_STUDY_BANNER", False):
             for item in package_files:
                 key = item.filename[:2]
@@ -721,13 +955,18 @@ def evaluate_homologation_dossier(
                 )
                 package_files.append(
                     DossierPackageFileItem(
-                        filename=documents.COMPENSATION,
-                        title="Anexo III · Compensação e rateio",
+                        filename=neo_docs.LIST if slug.startswith("neoenergia-") else documents.COMPENSATION,
+                        title="Lista de compensação" if slug.startswith("neoenergia-") else "Anexo III · Compensação e rateio",
                         file_type="PDF",
                         status="warning" if (cfg.remote_self_consumption or cfg.credit_allocations) else "ready",
                         note=comp_note,
                     )
                 )
+        if protocol.get("neo_review"):
+            package_files.append(DossierPackageFileItem(
+                filename=neo_docs.REPORT, title="Portal GD e diagrama de blocos", file_type="PDF",
+                status="ready" if protocol["apto_para_protocolo"] else "warning",
+                note="Conferir originais separados no ZIP e unifilar completo editável."))
         if cfg.include_trifilar:
             for kind in ("PDF", "DXF"):
                 package_files.append(DossierPackageFileItem(
@@ -749,6 +988,66 @@ def evaluate_homologation_dossier(
             note="Referência geográfica do ZIP. Planta detalhada pendente."))
     if review["state"] in {"ausente", "indisponivel", "divergente"}:
         package_files = [item for item in package_files if item.filename != documents.ART]
+    is_neo_mod = slug.startswith("neoenergia-")
+    portal_gd_url = rule.portal_url
+    if is_neo_mod:
+        from app.services.utility_modules.neo_gd.profiles import PROFILES as NEO_PROFILES
+        neo_code = code_for(module, slug) if module else None
+        if neo_code in NEO_PROFILES:
+            portal_gd_url = NEO_PROFILES[neo_code].portal
+
+    entry_summary = {
+        "connection_type": project.connection_type,
+        "grid_voltage": cfg.grid_voltage or "",
+        "voltage_label": voltage_label,
+        "entrance_breaker_a": cfg.entrance_breaker_a,
+        "available_power_kw": available_power_kw,
+        "inverter_phases": cfg.inverter_phases or "",
+        "consumer_class": cfg.consumer_class or "",
+        "subgroup": cfg.subgroup or "",
+        "entrance_environment": cfg.entrance_environment or "",
+        "comparison": entry.comparison if entry else "",
+        "entrance_spd": entry.entrance_spd if entry and slug.startswith("energisa-") else "",
+        "errors": list(entry.errors) if entry else [],
+        "warnings": list(entry.warnings) if entry else [],
+    }
+    if module and hasattr(module, "available_modalities"):
+        available_modalities = module.available_modalities(slug)
+    else:
+        available_modalities = [
+            {"id": "local", "rotulo": "Autoconsumo local", "aplicavel": True, "nota": "Geração consumida na própria UC geradora."},
+            {
+                "id": "remoto",
+                "rotulo": "Autoconsumo remoto (mesmo titular)",
+                "aplicavel": True,
+                "nota": "Exige titularidade compatível e regra de rateio da distribuidora.",
+            },
+            {
+                "id": "compartilhada",
+                "rotulo": "Geração compartilhada / EMUC / múltiplas UCs",
+                "aplicavel": True,
+                "nota": "Conferir aplicabilidade no módulo da distribuidora.",
+            },
+        ]
+    if protocol["bloqueios_exportacao"]:
+        honest_status = {
+            "codigo": "exportacao_bloqueada",
+            "rotulo": "Estudo bloqueado — corrija erros graves antes de exportar",
+            "tom": "error",
+        }
+    elif protocol["apto_para_protocolo"] and not review["blocked"]:
+        honest_status = {
+            "codigo": "apto_protocolo",
+            "rotulo": "Pronto para conferência final e protocolo",
+            "tom": "ok",
+        }
+    else:
+        honest_status = {
+            "codigo": "estudo_exportavel",
+            "rotulo": "Estudo exportável — não pronto para protocolo",
+            "tom": "warning",
+        }
+
     return HomologationDossierResponse(
         art_review=public_summary(review),
         art_differences=[r["key"] for r in review["rows"] if r["state"] == "divergente"],
@@ -780,6 +1079,10 @@ def evaluate_homologation_dossier(
         has_blocking_errors=has_blocking,
         package_files=package_files,
         applicable_norms=applicable_norms,
+        entry_summary=entry_summary,
+        available_modalities=available_modalities,
+        honest_status=honest_status,
+        portal_gd_url=portal_gd_url,
     )
 
 
@@ -1209,7 +1512,7 @@ def generate_technical_memorial_pdf(
   <h2>2. Mapa de Localização e Situação da Unidade Consumidora</h2>
   <div class="box">
     {map_img}
-    {"Localização de referência. Planta 013.11 depende do levantamento da instalação." if show_study or dossier.modulo_normativo else ""}
+    {"Localização de referência. Planta 013.11 depende do levantamento da instalação." if (show_study or dossier.modulo_normativo) and bool(mod and mod.ID.startswith("energisa")) else ""}
   </div>
 
   <h2>3. Fundamentação Normativa e Regulatória Aplicável</h2>
@@ -1592,6 +1895,7 @@ def generate_unifilar_pdf(
     config_override: HomologationConfigInput | None = None,
     font_config: Any = None,
     trifilar: bool = False,
+    neo_review_digest: str | None = None,
 ) -> tuple[bytes, bytes]:
     """DXF e PDF do mesmo desenho em paisagem."""
     sheet = get_concessionaria_rule(project.utility_company).default_sheet
@@ -1599,6 +1903,7 @@ def generate_unifilar_pdf(
         project=project,
         profile=profile,
         req=UnifilarRequest(mode="multifilar" if trifilar else "complete", sheet_format=sheet),
+        neo_review_digest=neo_review_digest,
         config_override=config_override.model_dump(exclude_unset=True) if config_override else None,
     )
     if cad_preview.bloqueios_exportacao:
@@ -1632,7 +1937,7 @@ def _build_all_dossier_artifacts(
     fc = font_config or FontConfiguration()
     stage = "Avaliação do Dossiê"
     try:
-        dossier = evaluate_homologation_dossier(db, project, profile, config_override)
+        dossier = evaluate_homologation_dossier(db, project, profile, config_override, verify_art_bytes=True)
         require_export(dossier)
         proposal = build_commercial_proposal_analysis(project)
         strings = _compute_strings(project)
@@ -1663,7 +1968,11 @@ def _build_all_dossier_artifacts(
             )
 
         stage = "03 · Diagrama Unifilar (CAD/PDF)"
-        dxf_bytes, unifilar_pdf = generate_unifilar_pdf(project, profile, config_override=config_override, font_config=fc)
+        neo_ready = dossier.apto_para_protocolo and dossier.neo_review
+        dxf_bytes, unifilar_pdf = generate_unifilar_pdf(
+            project, profile, config_override=config_override, font_config=fc,
+            neo_review_digest=dossier.neo_review["digest"] if neo_ready else None,
+        )
         if not include_dxf:
             del dxf_bytes
             dxf_bytes = b""
@@ -1681,7 +1990,8 @@ def _build_all_dossier_artifacts(
             if not art_pdf:
                 raise HTTPException(422, "O PDF da ART/TRT não está disponível. Refaça a conferência.")
         stage = "05 · Datasheets e INMETRO"
-        datasheets_pdf = build_datasheets_and_inmetro_bundle_pdf(project, mod_doc, inv_doc)
+        datasheets_pdf = (neo_docs.equipment_index(dossier, fc) if neo_ready else
+                          build_datasheets_and_inmetro_bundle_pdf(project, mod_doc, inv_doc))
 
         stage = "06 · Procuração do Cliente"
         procuracao_pdf = generate_power_of_attorney_pdf(project, profile, dossier, font_config=fc)
@@ -1721,7 +2031,11 @@ def _build_all_dossier_artifacts(
             ]).encode()
         return dossier, files
     memorial = ("02_Memorial_Descritivo_Tecnico.pdf", memorial_pdf)
-    if includes_comp:
+    if dossier.sigla_distribuidora in neo_docs.PROFILES:
+        eng = compute_engineering_result(project, db=db, mod_doc=mod_doc, inv_doc=inv_doc,
+            config_override=config_override.model_dump(exclude_unset=True) if config_override else None)
+        neo_docs.add_documents(project, dossier, eng, files, fc)
+    elif includes_comp:
         files[documents.COMPENSATION] = documents.compensation_pdf(project, dossier, fc)
     if includes_excel and include_dxf:
         documents.insert_memorial(files, memorial, (documents.SHEET, documents.memorial_sheet(project, dossier)))
@@ -1748,7 +2062,7 @@ def generate_homologation_zip(
     """Empacota todo o dossiê de homologação em um arquivo .ZIP padronizado com manifesto verificável."""
     import json
     from app.services.dossier_crosscheck import generated_sheet_cells, run_dossier_crosscheck
-    from app.services.dossier_manifest import build_dossier_manifest, reject_unsaved_export
+    from app.services.dossier_manifest import build_dossier_manifest, export_manifest, reject_unsaved_export
     from app.services.ess_review import STUDY_NOTICE, is_ess
 
     reject_unsaved_export(export_mode, config_override)
@@ -1788,7 +2102,7 @@ def generate_homologation_zip(
     )
     if export_mode == "pronto" and manifest["readiness_reasons"]:
         raise HTTPException(422, manifest["readiness_reasons"])
-    files["00_Manifesto_Dossie.json"] = json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8")
+    files["00_Manifesto_Dossie.json"] = json.dumps(export_manifest(manifest), ensure_ascii=False, indent=2).encode("utf-8")
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -1869,6 +2183,21 @@ def generate_unified_dossier_pdf(
         if dossier.site_survey:
             index = next(i for i, row in enumerate(ordered_specs) if row[0] == "03")
             ordered_specs.insert(index + 1, ("03B", board.TITLE, board.STEM + ".pdf"))
+    elif neo_docs.LIST in files:
+        ordered_specs.append(("08", "Lista de compensação", neo_docs.LIST))
+        if neo_docs.REPORT in files:
+            ordered_specs.append(("09", "Portal GD e blocos", neo_docs.REPORT))
+        from app.services.dossier_crosscheck import run_dossier_crosscheck
+        from app.services.dossier_manifest import build_dossier_manifest
+        eng = compute_engineering_result(project, db=db,
+            config_override=config_override.model_dump(exclude_unset=True) if config_override else None)
+        check = run_dossier_crosscheck(project, dossier, eng, build_art_draft(project, profile, eng=eng),
+                                       build_commercial_proposal_analysis(project), generated_files=files)
+        package = build_dossier_manifest(project, profile, dossier, eng, check, files_bytes=files, export_mode=export_mode)
+        if export_mode == "pronto" and package["readiness_reasons"]:
+            raise HTTPException(422, package["readiness_reasons"])
+        files[neo_docs.INDEX] = neo_docs.index_pdf(dossier, package, fc)
+        ordered_specs.append(("10", "Manifesto SHA-256", neo_docs.INDEX))
     elif includes_comp:
         comp_label = (
             "Anexo III · Compensação (genérico)"
@@ -1945,6 +2274,12 @@ def generate_unified_dossier_pdf(
     if is_ess(project.utility_company):
         readiness_label = STUDY_NOTICE
 
+    if dossier.sigla_distribuidora in neo_docs.PROFILES:
+        scope_summary = manifest.escopo.resumo_suportado
+        readiness_label = (
+            "Conferência interna registrada. Originais no ZIP. A distribuidora decide sobre o pedido."
+            if export_mode == "pronto" and dossier.apto_para_protocolo else "Estudo para conferência do responsável técnico."
+        )
     cover_html = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"/>
 <title>Dossiê Unificado de Homologação — {_esc(project.code)}</title>

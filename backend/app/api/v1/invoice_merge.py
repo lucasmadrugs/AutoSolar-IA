@@ -65,6 +65,7 @@ async def preview_invoice_merge_endpoint(
         integrador_id=ctx.integrador_id,
         projeto_id=project.id,
     )
+    db.commit()
     extracted, _status, method, _confidence, _warnings, _preview = await extract_saved_invoice(db, ctx, saved)
 
     attachment_ref = UploadedFileRef(
@@ -101,6 +102,9 @@ def apply_invoice_merge_endpoint(
     db: Session = Depends(get_db),
 ) -> InvoiceMergeApplyResponse:
     """Aplica decisões explícitas de merge protegendo campos confirmados e isolando tenant."""
+    if payload.attachment and payload.attachment.storage_key:
+        from app.services.quota_service import lock_budget
+        lock_budget(db, ctx.integrador_id, "storage")
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     result = apply_invoice_merge(project, payload, user_id=ctx.usuario_id)
 
@@ -181,6 +185,7 @@ async def extract_beneficiary_from_invoice_endpoint(
         integrador_id=ctx.integrador_id,
         projeto_id=project.id,
     )
+    db.commit()
     extracted, _status, method, _confidence, warnings, _preview = await extract_saved_invoice(db, ctx, saved, keep=False)
     return {
         "uc_number": extracted.uc_number,

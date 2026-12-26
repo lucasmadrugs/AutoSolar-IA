@@ -236,6 +236,8 @@ def anonymize_cliente_lgpd(
     - Substitui nome, CPF/CNPJ, telefone, e-mail e endereço por [ANONIMIZADO_LGPD].
     - Preserva métricas técnicas dos projetos (kWp, concessionária, data) para analytics internos.
     """
+    from app.services.attachment_retention import collect_all_project_file_refs, enqueue_pending_purges
+
     cliente = get_owned_cliente_or_403(db, cliente_id, ctx)
 
     projects = (
@@ -246,41 +248,72 @@ def anonymize_cliente_lgpd(
                 Project.integrador_id == ctx.integrador_id,
                 Project.cliente_id == cliente.id,
             )
+            .order_by(Project.id)
+        )
+        .scalars()
+        .all()
+    )
+
+    storage_error = (
+        "Anonimização incompleta. Não foi possível confirmar a remoção de todos os arquivos. "
+        "As referências foram preservadas e registradas para nova tentativa."
+    )
+    planned: dict[str, list[tuple[str, str]]] = {
+        proj.id: collect_all_project_file_refs(proj) for proj in projects
+    }
+    db.rollback()
+
+    deleted_files = 0
+    failed_by_project: dict[str, list[dict[str, str]]] = {}
+    for proj_id, refs in planned.items():
+        for kind, ref in refs:
+            try:
+                removed = delete_private_file(ref, missing_ok=True)
+            except Exception:
+                removed = False
+            if removed:
+                deleted_files += 1
+            else:
+                failed_by_project.setdefault(proj_id, []).append(
+                    {"storage_key": ref, "doc_kind": kind, "reason": "anonymize_delete_failed"}
+                )
+
+    cliente = get_owned_cliente_or_403(db, cliente_id, ctx)
+    projects = (
+        db.execute(
+            select(Project)
+            .options(selectinload(Project.attachments), selectinload(Project.acompanhamento))
+            .where(
+                Project.integrador_id == ctx.integrador_id,
+                Project.cliente_id == cliente.id,
+            )
+            .order_by(Project.id)
             .with_for_update()
         )
         .scalars()
         .all()
     )
 
-    def remove_file(ref: str | None) -> None:
-        try:
-            if delete_private_file(ref, missing_ok=True):
-                return
-        except Exception as exc:
-            db.rollback()
-            raise HTTPException(status_code=503, detail=storage_error) from exc
-        db.rollback()
+    if failed_by_project:
+        for proj in projects:
+            if proj.id in failed_by_project:
+                enqueue_pending_purges(db, ctx, proj, failed_by_project[proj.id], reason="anonymize_delete_failed")
+        db.commit()
         raise HTTPException(status_code=503, detail=storage_error)
 
-    storage_error = (
-        "Anonimização incompleta. Não foi possível confirmar a remoção de todos os arquivos. "
-        "Alguns podem já ter sido removidos. Tente novamente."
-    )
-    deleted_files = 0
     for proj in projects:
-        # 1. Exclui todos os anexos (faturas e complementares) do bucket privado
+        attempted = {ref for _, ref in planned.get(proj.id, [])}
+        current_refs = collect_all_project_file_refs(proj)
+        if any(ref not in attempted for _, ref in current_refs):
+            db.rollback()
+            raise HTTPException(status_code=409, detail="Novos arquivos foram anexados durante a anonimização. Tente novamente.")
+
+    for proj in projects:
         for att in list(proj.attachments):
-            remove_file(att.storage_key or att.file_url)
-            deleted_files += 1
             db.delete(att)
 
-        # 2. Exclui fotos do padrão de entrada e disjuntor + remove dados pessoais de rateio
         hom_cfg = dict(proj.homologation_config or {})
         for photo_field in ("entrance_photo_url", "breaker_photo_url"):
-            photo_ref = hom_cfg.get(photo_field)
-            if photo_ref:
-                remove_file(str(photo_ref))
-                deleted_files += 1
             if photo_field in hom_cfg:
                 hom_cfg[photo_field] = None
         if hom_cfg.get("uc_number"):
@@ -288,6 +321,8 @@ def anonymize_cliente_lgpd(
         if hom_cfg.get("credit_allocations"):
             hom_cfg["credit_allocations"] = []
             hom_cfg["remote_self_consumption"] = False
+        hom_cfg.pop("neo_photos", None)
+        hom_cfg.pop("photo_history", None)
         hom_cfg.pop("localizacao_v1", None)
         hom_cfg.pop("irradiacao_v1", None)
         hom_cfg.pop("official_forms", None)
@@ -307,33 +342,25 @@ def anonymize_cliente_lgpd(
         proj.art_config = {}
         gf = hom_cfg.get("guided_flow")
         if isinstance(gf, dict):
-            from app.services.ess_review import pending_deletes
             gf_copy = dict(gf)
-            for key in pending_deletes(proj, gf_copy):
-                remove_file(key)
-                deleted_files += 1
-            gf_copy.pop("ess_pending_deletes", None)
-            gf_copy.pop("ess_confirmations", None)
-            uploads = gf_copy.get("uploads")
-            if isinstance(uploads, dict):
-                for item in uploads.values():
-                    if isinstance(item, dict):
-                        ref = item.get("storage_key") or item.get("file_url")
-                        if ref:
-                            remove_file(str(ref))
-                            deleted_files += 1
-            for prior in gf_copy.pop("art_history", []):
-                if prior.get("storage_key"):
-                    remove_file(prior["storage_key"])
-                    deleted_files += 1
+            for key in (
+                "ess_pending_deletes",
+                "ess_confirmations",
+                "neo_review",
+                "neo_events",
+                "art_history",
+                "neo_history",
+                "attachment_history",
+                "pending_purges",
+                "utility_switch_notice",
+            ):
+                gf_copy.pop(key, None)
             gf_copy["uploads"] = {}
             gf_copy["module_fields"] = {}
             gf_copy["archived_module_deltas"] = []
-            gf_copy.pop("utility_switch_notice", None)
             hom_cfg["guided_flow"] = gf_copy
         proj.homologation_config = hom_cfg
 
-        # 3. Substitui campos pessoais no projeto preservando parâmetros técnicos (kWp, concessionária, data)
         proj.client_name = ANONYMIZED_PLACEHOLDER
         proj.client_document = ANONYMIZED_PLACEHOLDER
         proj.installation_address = ANONYMIZED_PLACEHOLDER

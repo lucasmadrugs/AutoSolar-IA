@@ -120,10 +120,30 @@ def zip_materials(project, files):
     ]
     writer.writerow(fields)
     seen = set()
+    bundled_paths: dict[str, str] = {}
     for index, item in enumerate(bom["items"], 1):
+        url = item.get("datasheet_url")
+        safe_ref = "Indisponível"
+        if url:
+            if url in bundled_paths:
+                safe_ref = bundled_paths[url]
+            elif url not in seen:
+                seen.add(url)
+                key = extract_storage_key_from_ref(url)
+                if url.startswith("/equipment-assets/") or (key and key.startswith(f"tenants/{project.integrador_id}/")):
+                    content = _read_equipment_asset_bytes(url)
+                    if content and content.startswith(b"%PDF-"):
+                        zip_path = f"datasheets/item_{index:03}.pdf"
+                        files[zip_path] = content
+                        bundled_paths[url] = zip_path
+                        safe_ref = zip_path
+                    elif url.startswith("/equipment-assets/"):
+                        safe_ref = "Catálogo oficial"
+            elif url.startswith("/equipment-assets/"):
+                safe_ref = "Catálogo oficial"
         row = []
         for k in fields:
-            value = item.get(k)
+            value = safe_ref if k == "datasheet_url" else item.get(k)
             if k == "especificacoes_json":
                 value = json.dumps(value, ensure_ascii=False)
             elif k == "preco_unitario" and value is None:
@@ -134,16 +154,4 @@ def zip_materials(project, files):
                 value = "'" + value
             row.append(value)
         writer.writerow(row)
-        url = item["datasheet_url"]
-        if not url or url in seen:
-            continue
-        seen.add(url)
-        key = extract_storage_key_from_ref(url)
-        if not (
-            url.startswith("/equipment-assets/") or (key and key.startswith(f"tenants/{project.integrador_id}/"))
-        ):
-            continue
-        content = _read_equipment_asset_bytes(url)
-        if content and content.startswith(b"%PDF-"):
-            files[f"datasheets/item_{index:03}.pdf"] = content
     files["bom_materiais.csv"] = out.getvalue().encode("utf-8-sig")

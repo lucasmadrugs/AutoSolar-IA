@@ -42,6 +42,7 @@ from app.services.homologation_service import evaluate_homologation_dossier
 from app.services.quota_service import metered_operation
 from app.services.storage_service import delete_private_file, save_uploaded_file
 from app.services.utility_modules.coordinates import format_sirgas_bundle
+from app.services.utility_modules.neo_gd import retention
 from app.services.utility_modules.protocol import require_export
 
 router = APIRouter(tags=["Fluxo Guiado Universal & Manifestos de Concessionária"])
@@ -53,6 +54,16 @@ GuidedUploadKind = Literal[
     "vista_frontal_padrao",
     "planta_situacao",
     "ess_ensaio", "ess_certificado", "ess_prancha", "ess_assinatura",
+    "neo_formulario",
+    "neo_memorial",
+    "neo_simplificado",
+    "neo_lista",
+    "neo_contrato",
+    "neo_ficha_modulo",
+    "neo_ficha_inversor",
+    "neo_registro_modulo",
+    "neo_registro_inversor",
+
 ]
 
 
@@ -103,7 +114,9 @@ def confirm_ess_item(
     previous = (state.get("ess_confirmations") or {}).get(payload.item)
     if (previous and any(i["id"] == payload.item and i["confirmed"] for i in report["items"])
             and all(previous.get(k) == v for k, v in receipt.items() if k != "at")):
-        return build_guided_flow_response(db, project, profile)
+        db.rollback()
+        fresh_project = get_owned_project_or_403(db, project_id, ctx)
+        return build_guided_flow_response(db, fresh_project, _get_tenant_profile(fresh_project, db, ctx.integrador_id))
     state["ess_confirmations"] = {**(state.get("ess_confirmations") or {}), payload.item: receipt}
     state["ess_revision"] = receipt["revision"]
     _set_guided_state_raw(project, state)
@@ -124,9 +137,9 @@ def save_project_guided_flow_state(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> GuidedFlowResponse:
     """Salva rascunho de etapa/subetapa (sem pular etapa não visitada), campos extras do manifesto e pino SIRGAS2000."""
-    project = get_owned_project_or_403(db, project_id, ctx)
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    response = update_guided_flow_state(db, project, profile, payload)
+    response = update_guided_flow_state(db, project, profile, payload, actor=ctx.usuario_id, actor_name=ctx.usuario_nome)
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,
@@ -286,9 +299,17 @@ async def upload_guided_flow_document(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> dict[str, str]:
     """Armazena no cofre privado (com isolamento multi-tenant e cobertura LGPD) anexos exigidos pelas etapas guiadas."""
+    from app.services.attachment_retention import SHARED_DOC_KINDS, enqueue_pending_purges
+    from app.services.utility_modules.neo_gd.evidence import safe_name
+
     is_art = doc_kind == KIND
     is_evidence = doc_kind in ess_review.EVIDENCE.values()
-    project = get_owned_project_or_403(db, project_id, ctx, lock=not (is_art or is_evidence))
+    candidate = doc_kind.startswith("neo_") or doc_kind in retention.SHARED
+    is_shared = doc_kind in SHARED_DOC_KINDS
+    project = get_owned_project_or_403(db, project_id, ctx, lock=False)
+    is_neo = candidate and project.utility_company == "Neoenergia Elektro"
+    if (doc_kind.startswith("neo_") and not is_neo) or (is_neo and not safe_name(file.filename)):
+        raise HTTPException(422, "Verifique distribuidora, projeto e nome original do documento.")
     version = old_key = None
     if is_evidence:
         ess_review.require_integrator(ctx.role)
@@ -297,7 +318,11 @@ async def upload_guided_flow_document(
         _, _, old_key, previous_sha = version
         if replace_sha256 != previous_sha or (old_key and not replace_sha256):
             raise HTTPException(409, "Confira a versão do anexo antes de substituir.")
-    if is_art:
+    elif is_neo:
+        version = retention.upload_version(project, doc_kind)
+        if replace_sha256 and replace_sha256 != version[-1]:
+            raise HTTPException(409, "O arquivo mudou. Reabra a etapa antes de substituir.")
+    elif is_art:
         if project.anonimizado_lgpd:
             raise HTTPException(422, "Projeto anonimizado.")
         previous = attachment(project)
@@ -305,6 +330,13 @@ async def upload_guided_flow_document(
             if not replace_sha256 or replace_sha256 != previous.get("sha256"):
                 raise HTTPException(409, "Confirme a substituição do PDF atual antes de enviar.")
         version = _art_version(project, db, ctx)
+    else:
+        if project.anonimizado_lgpd:
+            raise HTTPException(422, "Projeto anonimizado.")
+        prev_entry = (_guided_state_raw(project).get("uploads") or {}).get(doc_kind) or {}
+        if replace_sha256 and replace_sha256 != prev_entry.get("sha256"):
+            raise HTTPException(409, "O arquivo mudou. Reabra a etapa antes de substituir.")
+        version = (project.updated_at, project.utility_company, prev_entry.get("storage_key"), prev_entry.get("sha256"))
     saved = await save_uploaded_file(
         file,
         db=db,
@@ -313,27 +345,45 @@ async def upload_guided_flow_document(
         projeto_id=project.id,
     )
     try:
-        if is_art or is_evidence:
-            # Sob READ COMMITTED o SELECT com lock deve reler o objeto do banco.
-            db.expire_all()
-            project = get_owned_project_or_403(db, project_id, ctx, lock=True)
-            current = _art_version(project, db, ctx) if is_art else _ess_upload_version(db, project, ctx, doc_kind)
-            if project.anonimizado_lgpd or current != version:
-                raise HTTPException(409, "O projeto ou o anexo mudou durante o envio. Reabra a etapa.")
-        uploaded_at = _persist_upload(db, ctx, project, doc_kind, saved, version)
+        # Sob READ COMMITTED o SELECT com lock deve reler o objeto do banco,
+        # mantendo sempre a ordem canônica quota:storage -> projects FOR UPDATE.
+        db.expire_all()
+        project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+        if is_art:
+            current = _art_version(project, db, ctx)
+        elif is_evidence:
+            current = _ess_upload_version(db, project, ctx, doc_kind)
+        elif is_neo:
+            if project.utility_company != "Neoenergia Elektro":
+                raise HTTPException(409, "A distribuidora mudou durante o envio. Reabra a etapa.")
+            current = retention.upload_version(project, doc_kind)
+        else:
+            prev_entry = (_guided_state_raw(project).get("uploads") or {}).get(doc_kind) or {}
+            current = (project.updated_at, project.utility_company, prev_entry.get("storage_key"), prev_entry.get("sha256"))
+        if project.anonimizado_lgpd or current != version:
+            raise HTTPException(409, "O projeto ou o anexo mudou durante o envio. Reabra a etapa.")
+        uploaded_at = _persist_upload(db, ctx, project, doc_kind, saved, version, is_shared=is_shared)
         if old_key:
             _enqueue_cleanup(db, ctx, project, old_key)
         db.commit()
     except Exception:
         db.rollback()
-        if is_art:
-            delete_private_file(saved["storage_key"], missing_ok=True)
-        if is_evidence:
-            # Se outro envio venceu, o objeto temporário também precisa de limpeza.
-            key = saved["storage_key"]
-            if not _remove_evidence(key):
+        key = str(saved["storage_key"])
+        try:
+            removed = delete_private_file(key, missing_ok=True)
+        except Exception:
+            removed = False
+        if not removed:
+            if is_evidence:
                 current = get_owned_project_or_403(db, project_id, ctx, lock=True)
                 _enqueue_cleanup(db, ctx, current, key)
+                db.commit()
+            else:
+                current = get_owned_project_or_403(db, project_id, ctx, lock=True)
+                enqueue_pending_purges(
+                    db, ctx, current,
+                    [{"storage_key": key, "doc_kind": doc_kind, "sha256": hashlib.sha256(saved["raw_bytes"]).hexdigest(), "reason": "upload_rollback_failed"}],
+                )
                 db.commit()
         raise
     if old_key:
@@ -346,7 +396,9 @@ async def upload_guided_flow_document(
     }
 
 
-def _persist_upload(db, ctx, project, doc_kind, saved, version):
+def _persist_upload(db, ctx, project, doc_kind, saved, version, *, is_shared: bool = False):
+    from app.services.attachment_retention import SHARED_DOC_KINDS, archive_replaced_version
+
     file_url = str(saved["file_url"])
     now_iso = datetime.now(timezone.utc).isoformat()
 
@@ -361,16 +413,14 @@ def _persist_upload(db, ctx, project, doc_kind, saved, version):
         "storage_key": str(saved["storage_key"]),
         "original_filename": str(saved["original_filename"]),
         "uploaded_at": now_iso,
+        "sha256": hashlib.sha256(saved["raw_bytes"]).hexdigest(),
+        "uploaded_by": ctx.usuario_id,
+        "file_size": saved["file_size"],
     }
     if doc_kind in ess_review.EVIDENCE.values():
-        uploads[doc_kind].update(sha256=hashlib.sha256(saved["raw_bytes"]).hexdigest(),
-                                 file_size=saved["file_size"], uploaded_by=ctx.usuario_id)
         uploads[doc_kind]["metadata_digest"] = ess_review.metadata_digest(uploads[doc_kind])
     if doc_kind == KIND:
         uploads[doc_kind].update(
-            sha256=hashlib.sha256(saved["raw_bytes"]).hexdigest(),
-            file_size=saved["file_size"],
-            uploaded_by=ctx.usuario_id,
             fields=saved["art_fields"],
             page_count=saved["art_pages"],
             fingerprint=version[0],
@@ -387,6 +437,16 @@ def _persist_upload(db, ctx, project, doc_kind, saved, version):
             cfg.pop("validation_code", None)
         project.art_config = cfg
     gf["uploads"] = uploads
+    if previous and project.utility_company == "Neoenergia Elektro" and (doc_kind.startswith("neo_") or doc_kind in retention.SHARED):
+        retention.archive(db, ctx, project, gf, [previous])
+    elif previous and is_shared:
+        archive_replaced_version(
+            db, ctx, project, gf, [previous],
+            history_key="attachment_history",
+            audit_action="ATTACHMENT_HISTORY_PURGED",
+            allowed_kinds=SHARED_DOC_KINDS,
+            delete_fn=delete_private_file,
+        )
     if doc_kind == KIND:
         _purge_history(db, ctx, project, gf)
     hom_cfg["guided_flow"] = gf

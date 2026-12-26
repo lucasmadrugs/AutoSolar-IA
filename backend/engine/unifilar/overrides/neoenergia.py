@@ -6,24 +6,42 @@ from ..blocks.microgeracao import (
 
 def render(*, drawer, spec, project, title_block, strings, entry):
     d, s = drawer, project.sizing_details
+    reviewed = spec.get("conferencia_rt")
+    if reviewed:
+        spec = dict(spec, notas=[
+            "Medidor antes do DJ conforme DIS-NOR-030 §6.12.1.1.",
+            "Divergência com DIS-NOR-031 §7.8.3. Conferir decisão escrita.",
+            *spec["notas"][2:],
+        ])
     panel(d, spec, project, title_block, strings, entry)
     supply(d, 55, 251, s)
     d.zone("padrao_entrada", "Padrão de entrada")
     d.rect(17, 187, 135, 59, FRAME, "DASHED")
     d.line(55, 251, 55, 240, CA)
-    d.zone("disjuntor_geral", "Disjuntor geral")
-    breaker(d, 55, 232)
-    label(d, 75, 236, 73, "DISJUNTOR GERAL   /   BT", 2.9)
-    label(d, 75, 229, 73, "Ramal nos bornes superiores")
-    label(d, 75, 222, 73, entry.general, 2.35)
-    d.line(55, 224, 55, 214, CA)
-    d.zone("medicao", "Medição bidirecional")
-    d.draw_bidirectional_meter(55, 204, 10)
-    label(d, 75, 207, 72, "MEDIÇÃO BIDIRECIONAL", 2.9)
-    label(d, 75, 200, 72, "Energia ativa   /   consumo e injeção", 2.3)
-    label(d, 75, 193, 72, "Caixa de medição polifásica", 2.35)
+    if spec["concessionaria_slug"] == "neoenergia-elektro":
+        d.zone("medicao", "Medição bidirecional")
+        d.draw_bidirectional_meter(55, 230, 10)
+        label(d, 75, 234, 72, "MEDIÇÃO BIDIRECIONAL", 2.9)
+        label(d, 75, 227, 72, "Consumo e injeção", 2.3)
+        d.line(55, 220, 55, 210, CA)
+        d.zone("disjuntor_geral", "Disjuntor geral")
+        breaker(d, 55, 202)
+        label(d, 75, 206, 73, "DISJUNTOR GERAL   /   BT", 2.9)
+        label(d, 75, 199, 73, entry.general, 2.35)
+    else:
+        d.zone("disjuntor_geral", "Disjuntor geral")
+        breaker(d, 55, 232)
+        label(d, 75, 236, 73, "DISJUNTOR GERAL   /   BT", 2.9)
+        label(d, 75, 229, 73, "Ramal nos bornes superiores")
+        label(d, 75, 222, 73, entry.general, 2.35)
+        d.line(55, 224, 55, 214, CA)
+        d.zone("medicao", "Medição bidirecional")
+        d.draw_bidirectional_meter(55, 204, 10)
+        label(d, 75, 207, 72, "MEDIÇÃO BIDIRECIONAL", 2.9)
+        label(d, 75, 200, 72, "Energia ativa   /   consumo e injeção", 2.3)
+        label(d, 75, 193, 72, "Caixa de medição polifásica", 2.35)
     d.zone("padrao_entrada", "Padrão de entrada")
-    label(d, 17, 181, 34, "ORDEM A VALIDAR", 2.1, (153, 55, 10))
+    label(d, 17, 181, 34, "ORDEM CONFERIDA" if reviewed else "ORDEM A VALIDAR", 2.1, (153, 55, 10))
     plaque(d, spec, 194, 224, 60)
     d.zone("cargas", "Cargas da UC")
     d.wire(55, 194, 55, 175, CA, "trafo", "entre_medicao_e_fv")

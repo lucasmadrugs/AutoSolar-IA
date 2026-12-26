@@ -32,7 +32,7 @@ import {
   updateProjectGuidedFlow,
   uploadHomologationPhoto,
 } from "@/lib/api";
-import { formatFileSize } from "@/lib/formatters";
+import { formatFileSize, validateCpfCnpjInline } from "@/lib/formatters";
 import type {
   ConnectionType,
   GuidedFlowResponse,
@@ -49,41 +49,6 @@ interface ClientUcStepProps {
   compactEntryOnly?: boolean;
   onUtilityChanged: (nextUtility: string) => Promise<void>;
   onSaved: (updatedProject: Project, updatedFlow: GuidedFlowResponse) => void;
-}
-
-function validateCpfCnpjInline(raw: string): string | null {
-  const digits = raw.replace(/\D/g, "");
-  if (!digits) return null; // Falta não gera warning inline; só erro de formato
-  if (digits.length !== 11 && digits.length !== 14) {
-    return "CPF deve ter 11 dígitos ou CNPJ deve ter 14 dígitos.";
-  }
-  if (/^(\d)\1+$/.test(digits)) {
-    return "CPF/CNPJ com todos os dígitos repetidos é inválido.";
-  }
-  if (digits.length === 11) {
-    let sum = 0;
-    for (let i = 0; i < 9; i++) sum += Number(digits[i]) * (10 - i);
-    let d1 = (sum * 10) % 11;
-    if (d1 === 10) d1 = 0;
-    if (d1 !== Number(digits[9])) return "Dígito verificador de CPF inválido.";
-    sum = 0;
-    for (let i = 0; i < 10; i++) sum += Number(digits[i]) * (11 - i);
-    let d2 = (sum * 10) % 11;
-    if (d2 === 10) d2 = 0;
-    if (d2 !== Number(digits[10])) return "Dígito verificador de CPF inválido.";
-  } else {
-    const w1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-    const w2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-    let sum = 0;
-    for (let i = 0; i < 12; i++) sum += Number(digits[i]) * w1[i];
-    const d1 = sum % 11 < 2 ? 0 : 11 - (sum % 11);
-    if (d1 !== Number(digits[12])) return "Dígito verificador de CNPJ inválido.";
-    sum = 0;
-    for (let i = 0; i < 13; i++) sum += Number(digits[i]) * w2[i];
-    const d2 = sum % 11 < 2 ? 0 : 11 - (sum % 11);
-    if (d2 !== Number(digits[13])) return "Dígito verificador de CNPJ inválido.";
-  }
-  return null;
 }
 
 export function ClientUcStep({
@@ -609,38 +574,60 @@ export function ClientUcStep({
                   </Select>
                 </div>
 
-                <div>
-                  <Label htmlFor="field-entrance_environment" className="text-xs font-semibold">
-                    Ambiente da instalação (DPS)
-                  </Label>
-                  <Select
-                    id="field-entrance_environment"
-                    value={entranceEnvironment}
-                    onChange={(e) => setEntranceEnvironment(e.target.value)}
-                    className="mt-1 min-h-11"
-                  >
-                    <option value="">Selecione o ambiente</option>
-                    <option value="urbano_sem_pda">Urbano sem SPDA/PDA</option>
-                    <option value="urbano_com_pda">Urbano com SPDA/PDA</option>
-                    <option value="rural">Rural</option>
-                  </Select>
-                </div>
+                {Boolean(flow.manifesto.identidade.id.startsWith("energisa")) && (
+                  <>
+                    <div>
+                      <Label htmlFor="field-entrance_environment" className="text-xs font-semibold">
+                        Ambiente da instalação (DPS)
+                      </Label>
+                      <Select
+                        id="field-entrance_environment"
+                        value={entranceEnvironment}
+                        onChange={(e) => setEntranceEnvironment(e.target.value)}
+                        className="mt-1 min-h-11"
+                      >
+                        <option value="">Selecione o ambiente</option>
+                        <option value="urbano_sem_pda">Urbano sem SPDA/PDA</option>
+                        <option value="urbano_com_pda">Urbano com SPDA/PDA</option>
+                        <option value="rural">Rural</option>
+                      </Select>
+                    </div>
 
-                <div>
-                  <Label htmlFor="field-generation_installed" className="text-xs font-semibold">
-                    Geração já instalada no local?
-                  </Label>
-                  <Select
-                    id="field-generation_installed"
-                    value={generationInstalled}
-                    onChange={(e) => setGenerationInstalled(e.target.value)}
-                    className="mt-1 min-h-11"
-                  >
-                    <option value="">Selecione</option>
-                    <option value="nao">Não (projeto novo)</option>
-                    <option value="sim">Sim (já instalada / expansão)</option>
-                  </Select>
-                </div>
+                    <div>
+                      <Label htmlFor="field-generation_installed" className="text-xs font-semibold">
+                        Geração já instalada no local?
+                      </Label>
+                      <Select
+                        id="field-generation_installed"
+                        value={generationInstalled}
+                        onChange={(e) => setGenerationInstalled(e.target.value)}
+                        className="mt-1 min-h-11"
+                      >
+                        <option value="">Selecione</option>
+                        <option value="nao">Não (projeto novo)</option>
+                        <option value="sim">Sim (já instalada / expansão)</option>
+                      </Select>
+                    </div>
+                  </>
+                )}
+
+                {Boolean(flow.manifesto.identidade.id.startsWith("neoenergia")) && (
+                  <div>
+                    <Label htmlFor="field-entrance_environment" className="text-xs font-semibold">
+                      Ambiente do padrão de entrada (DIS-NOR-030)
+                    </Label>
+                    <Select
+                      id="field-entrance_environment"
+                      value={entranceEnvironment}
+                      onChange={(e) => setEntranceEnvironment(e.target.value)}
+                      className="mt-1 min-h-11"
+                    >
+                      <option value="">Selecione o ambiente</option>
+                      <option value="urbano_sem_pda">Urbano</option>
+                      <option value="rural">Rural — análise específica</option>
+                    </Select>
+                  </div>
+                )}
               </div>
 
               {/* Fotos do Padrão de Entrada e Disjuntor Geral */}

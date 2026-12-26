@@ -525,6 +525,9 @@ def update_project(
     db: DB,
     ctx: Tenant,
 ) -> ProjectResponse:
+    if payload.invoice:
+        from app.services.quota_service import lock_budget
+        lock_budget(db, ctx.integrador_id, "storage")
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     from app.services.invoice_merge import _read_current_values, record_manual_changes
     before = _read_current_values(project)
@@ -777,7 +780,7 @@ def update_project(
             or payload.location or previous_address != project.installation_address):
         refresh_energy(project)
     if payload.utility_company is not None and old_utility != (project.utility_company or ""):
-        handle_utility_switch(project, old_utility, project.utility_company or "")
+        handle_utility_switch(project, old_utility, project.utility_company or "", db=db, ctx=ctx)
 
     from app.services.engineering_engine import sync_project_engineering_result
 
@@ -805,31 +808,36 @@ def delete_project(
     db: DB,
     ctx: Tenant,
 ) -> None:
-    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
-    code = project.code
+    from app.services.attachment_retention import collect_all_project_file_refs, enqueue_pending_purges
 
-    from app.services.ess_review import pending_deletes
-    state = (project.homologation_config or {}).get("guided_flow") or {}
-    for key in pending_deletes(project, state):
+    project = get_owned_project_or_403(db, project_id, ctx, lock=False)
+    code = project.code
+    planned_refs = collect_all_project_file_refs(project)
+    db.rollback()
+
+    failed: list[dict[str, str]] = []
+    for kind, ref in planned_refs:
         try:
-            removed = delete_private_file(key, missing_ok=True)
+            removed = delete_private_file(ref, missing_ok=True)
         except Exception:
             removed = False
         if not removed:
-            raise HTTPException(503, "A limpeza de evidências ESS ainda está pendente.")
-    for att in project.attachments:
-        delete_private_file(att.storage_key or att.file_url)
-    hom_cfg = project.homologation_config or {}
-    for photo_field in ("entrance_photo_url", "breaker_photo_url"):
-        if hom_cfg.get(photo_field):
-            delete_private_file(str(hom_cfg[photo_field]))
-    gf = hom_cfg.get("guided_flow")
-    if isinstance(gf, dict) and isinstance(gf.get("uploads"), dict):
-        for item in [*gf["uploads"].values(), *gf.get("art_history", [])]:
-            if isinstance(item, dict):
-                ref = item.get("storage_key") or item.get("file_url")
-                if ref:
-                    delete_private_file(str(ref))
+            failed.append({"storage_key": ref, "doc_kind": kind, "reason": "project_delete_failed"})
+
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    if failed:
+        enqueue_pending_purges(db, ctx, project, failed, reason="project_delete_failed")
+        db.commit()
+        raise HTTPException(
+            503,
+            "Não foi possível confirmar a exclusão de todos os arquivos. As referências foram preservadas para nova tentativa.",
+        )
+
+    attempted = {ref for _, ref in planned_refs}
+    current_refs = collect_all_project_file_refs(project)
+    if any(ref not in attempted for _, ref in current_refs):
+        db.rollback()
+        raise HTTPException(409, "Novos arquivos foram anexados durante a exclusão. Tente novamente.")
 
     db.delete(project)
     db.commit()

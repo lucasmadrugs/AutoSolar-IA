@@ -45,7 +45,11 @@ def test_geracao(key, slug):
             assert "GERAÇÃO PRÓPRIA" in texts and "MEDIÇÃO BIDIRECIONAL" in texts
             labels = {e.dxf.text.split(" /")[0].strip(): e.dxf.insert.y for e in doc.modelspace().query("TEXT")}
             neo = slug.startswith("neoenergia-")
-            assert (labels["DISJUNTOR GERAL"] > labels["MEDIÇÃO BIDIRECIONAL"]) == neo
+            if slug == "neoenergia-elektro":
+                assert labels["MEDIÇÃO BIDIRECIONAL"] > labels["DISJUNTOR GERAL"]
+                assert "DIS-NOR-030 §6.12.1.1" in texts and "DIS-NOR-031 §7.8.3" in texts
+            else:
+                assert (labels["DISJUNTOR GERAL"] > labels["MEDIÇÃO BIDIRECIONAL"]) == neo
             assert ("25 × 18 cm" if neo else "13 × 13 cm") in texts
             assert project.sizing_details["module_model"] in texts
             assert project.sizing_details["dps_specification"] in texts

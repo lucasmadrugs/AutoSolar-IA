@@ -739,6 +739,9 @@ function ProjectDetailContent() {
               <HomologationDossierTab
                 key={`${project.id}-${project.utility_company}-${project.updated_at}`}
                 project={project}
+                onNavigateEtapa={(step, subetapa, field) =>
+                  handleJumpToIssue(step, subetapa ?? null, field ?? null)
+                }
                 onConfigUpdated={() => {
                   void refreshFlow(project.id);
                   refreshSavedProject();

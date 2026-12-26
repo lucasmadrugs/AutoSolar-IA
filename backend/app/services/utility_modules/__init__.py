@@ -59,6 +59,8 @@ def manifest_for(name: str | None, fallback_rule: Any = None) -> ManifestoModulo
     """Retorna o ManifestoModulo registrado ou um manifesto genérico honesto quando houver fallback_rule."""
     module = module_for(name)
     if module is not None:
+        if hasattr(module, "manifest_for_code"):
+            return module.manifest_for_code(module.CODES[BY_CODE.get(name.strip().upper(), name.strip())])
         manifest = module.get_manifest()
         if BY_CODE.get(name.strip().upper(), name.strip()) == "Energisa Sul-Sudeste":
             from app.services.ess_review import DEADLINES, PORTAL, STUDY_NOTICE
