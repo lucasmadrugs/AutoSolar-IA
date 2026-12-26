@@ -15,3 +15,4 @@ f5584f3f3c0c3f526072d404b06a73275f58fe77:backend/tests/test_postgres_rls.py:gene
 9968ae9339510919e2f8ab5c67739e42a2c19772:docs/auditoria_unifilar/padroes/energisa_ndu013.json:generic-api-key:238
 9968ae9339510919e2f8ab5c67739e42a2c19772:docs/auditoria_unifilar/padroes/cpfl_ged15303.json:generic-api-key:218
 9968ae9339510919e2f8ab5c67739e42a2c19772:docs/auditoria_unifilar/padroes/neoenergia_disnor031.json:generic-api-key:183
+795b6585114a426fe868d217c382a1ece6fbd2a1:backend/tests/test_neoenergia_modularity_hardening.py:generic-api-key:222
