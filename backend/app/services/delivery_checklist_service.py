@@ -43,7 +43,7 @@ def _evaluate_auto_check(
         from sqlalchemy.orm import object_session
 
         review = build_art_draft(
-            project, profile, eng=compute_engineering_result(project, db=object_session(project)), check_file=True
+            project, profile, eng=compute_engineering_result(project, db=object_session(project)), check_file=False
         ).review
         ready = review["state"] == "conferido"
         return ready, "ok" if ready else "pending", review["message"]

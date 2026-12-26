@@ -445,7 +445,14 @@ def delete_private_file(storage_key_or_ref: str | None, *, missing_ok: bool = Fa
                 f"{settings.supabase_storage_bucket}/{_supabase_encoded_key(key)}"
             )
             resp = _supabase_request("DELETE", url, timeout=20.0)
-            return resp.status_code in (200, 204)
+            if resp.status_code in (200, 204):
+                return True
+            if missing_ok and (
+                resp.status_code == 404
+                or (resp.status_code == 400 and "not found" in (resp.text or "").lower())
+            ):
+                return True
+            return False
 
         if backend in ("s3", "supabase"):
             return False  # Sem configuração remota, não confirme uma exclusão local.

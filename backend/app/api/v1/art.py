@@ -38,29 +38,31 @@ def _get_tenant_profile(project: Project, db: Session, integrador_id: str) -> Te
     ).scalar_one_or_none()
 
 
-def _draft(project, db, ctx, override=None):
+def _draft(project, db, ctx, override=None, *, check_file: bool = False):
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     eng = compute_engineering_result(project, db=db)
-    return build_art_draft(project, profile, override, eng=eng, check_file=True)
+    return build_art_draft(project, profile, override, eng=eng, check_file=check_file)
 
 
 @router.get("/{project_id}/art", response_model=ArtDraftResponse)
 def get_project_art_draft(
     project_id: str,
+    verify_integrity: bool = False,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ):
-    return _draft(get_owned_project_or_403(db, project_id, ctx), db, ctx)
+    return _draft(get_owned_project_or_403(db, project_id, ctx), db, ctx, check_file=verify_integrity)
 
 
 @router.post("/{project_id}/art/preview", response_model=ArtDraftResponse)
 def preview_project_art_draft(
     project_id: str,
     payload: ArtConfigInput,
+    verify_integrity: bool = False,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ):
-    return _draft(get_owned_project_or_403(db, project_id, ctx), db, ctx, payload)
+    return _draft(get_owned_project_or_403(db, project_id, ctx), db, ctx, payload, check_file=verify_integrity)
 
 
 @router.put("/{project_id}/art/config", response_model=ArtDraftResponse)
@@ -86,7 +88,7 @@ def save_project_art_config(
                 cfg.pop("review", None)
             cfg[key] = value
     project.art_config = cfg
-    draft = _draft(project, db, ctx)
+    draft = _draft(project, db, ctx, check_file=bool(payload.confirm_review))
     check = draft.review
     if payload.confirm_review:
         if payload.review_sha256 != check["sha256"] or payload.review_fingerprint != check["fingerprint"]:
@@ -106,7 +108,7 @@ def save_project_art_config(
                 "at": datetime.now(timezone.utc).isoformat(),
             },
         }
-        draft = _draft(project, db, ctx)
+        draft = _draft(project, db, ctx, check_file=True)
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,

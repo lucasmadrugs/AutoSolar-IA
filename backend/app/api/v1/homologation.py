@@ -380,8 +380,17 @@ def save_project_homologation_config(
     })
     dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
 
-    existing_cfg = dict(project.homologation_config or {})
-    existing_cfg.update(payload.model_dump(exclude_unset=True, include=set(EntryData.model_fields)))
+    active_module = module_for(project.utility_company)
+    is_energisa = bool(active_module is not None and active_module.ID.startswith("energisa"))
+    previous_cfg = dict(project.homologation_config or {})
+    existing_cfg = dict(previous_cfg)
+    allowed_entry_keys = set(EntryData.model_fields)
+    if not is_energisa:
+        allowed_entry_keys -= {"site_survey", "ac_spd_side", "include_trifilar", "mono_fv_single_pole"}
+    existing_cfg.update(payload.model_dump(exclude_unset=True, include=allowed_entry_keys))
+    if not is_energisa:
+        for eng_key in ("official_forms", "official_forms_draft", "site_survey", "ac_spd_side", "include_trifilar", "mono_fv_single_pole"):
+            existing_cfg.pop(eng_key, None)
     existing_cfg.update(
         {
             "uc_number": dossier.uc_number,
@@ -390,7 +399,6 @@ def save_project_homologation_config(
             "entrance_breaker_a": dossier.declared_entrance_breaker_a,
             "inverter_phases": dossier.inverter_phases,
             "grid_voltage": dossier.grid_voltage,
-            "mono_fv_single_pole": dossier.mono_fv_single_pole,
             "dc_cable_distance_m": dossier.calculations.dc_cable_distance_m,
             "ac_cable_distance_m": dossier.calculations.ac_cable_distance_m,
             "min_ambient_temp_c": dossier.calculations.min_ambient_temp_c,
@@ -402,15 +410,34 @@ def save_project_homologation_config(
             "inverter_doc_id": dossier.linked_inverter_doc.id if dossier.linked_inverter_doc else None,
         }
     )
-    if dossier.official_forms:
-        existing_cfg.pop("official_forms_draft", None)
-        existing_cfg["official_forms"] = dossier.official_forms.model_dump(mode="json")
-    else:
-        existing_cfg.pop("official_forms", None)
-        if payload.official_forms_draft is not None:
-            existing_cfg["official_forms_draft"] = payload.official_forms_draft.model_dump(mode="json")
-        elif "official_forms_draft" in payload.model_fields_set:
+    if is_energisa:
+        existing_cfg["mono_fv_single_pole"] = dossier.mono_fv_single_pole
+        if dossier.official_forms:
             existing_cfg.pop("official_forms_draft", None)
+            existing_cfg["official_forms"] = dossier.official_forms.model_dump(mode="json")
+        else:
+            existing_cfg.pop("official_forms", None)
+            if payload.official_forms_draft is not None:
+                existing_cfg["official_forms_draft"] = payload.official_forms_draft.model_dump(mode="json")
+            elif "official_forms_draft" in payload.model_fields_set:
+                existing_cfg.pop("official_forms_draft", None)
+
+    for photo_field, photo_kind in (("entrance_photo_url", "entrance_photo"), ("breaker_photo_url", "breaker_photo")):
+        old_ref = previous_cfg.get(photo_field)
+        new_ref = existing_cfg.get(photo_field)
+        if old_ref and old_ref != new_ref:
+            neo_photos = dict(existing_cfg.get("neo_photos") or {})
+            if prior := neo_photos.pop(photo_kind, None):
+                existing_cfg["neo_photos"] = neo_photos
+                from app.services.utility_modules.neo_gd import retention
+                gf_state = dict(existing_cfg.get("guided_flow") or {})
+                retention.archive(db, ctx, project, gf_state, [prior])
+                existing_cfg["guided_flow"] = gf_state
+            else:
+                photo_hist = list(existing_cfg.get("photo_history") or [])
+                photo_hist.append({"doc_kind": photo_kind, "file_url": str(old_ref)})
+                existing_cfg["photo_history"] = photo_hist
+
     # Não promova a sugestão exibida no estudo a medição declarada.
     for key in ("min_ambient_temp_c", "dc_cable_distance_m", "ac_cable_distance_m"):
         if key not in updates and key not in (project.homologation_config or {}):
@@ -420,21 +447,24 @@ def save_project_homologation_config(
     ]
     project.homologation_config = existing_cfg
 
-    survey_data = existing_cfg.get("site_survey") if isinstance(existing_cfg.get("site_survey"), dict) else {}
-    apply_canonical_update(
-        project,
-        {
-            "uc_number": dossier.uc_number,
-            "consumer_class": dossier.consumer_class,
-            "subgroup": dossier.subgroup,
-            "grid_voltage": dossier.grid_voltage,
-            "grounding": {
-                "earth_mm2": survey_data.get("earth_mm2"),
-                "rods": survey_data.get("rods"),
-                "resistance_ohm": survey_data.get("resistance"),
-            },
-        },
+    survey_data = (
+        existing_cfg.get("site_survey")
+        if is_energisa and isinstance(existing_cfg.get("site_survey"), dict)
+        else {}
     )
+    canonical_payload = {
+        "uc_number": dossier.uc_number,
+        "consumer_class": dossier.consumer_class,
+        "subgroup": dossier.subgroup,
+        "grid_voltage": dossier.grid_voltage,
+    }
+    if survey_data:
+        canonical_payload["grounding"] = {
+            "earth_mm2": survey_data.get("earth_mm2"),
+            "rods": survey_data.get("rods"),
+            "resistance_ohm": survey_data.get("resistance"),
+        }
+    apply_canonical_update(project, canonical_payload)
     record_manual_changes(project, before, ctx.usuario_id)
     from app.services.engineering_engine import sync_project_engineering_result
 
@@ -453,15 +483,27 @@ async def upload_homologation_photo(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> dict[str, str]:
     """Faz upload privado da foto do Padrão de Entrada ou Disjuntor Geral sob tenants/{tid}/projetos/{pid}/."""
+    from app.services.attachment_retention import (
+        PHOTO_KINDS,
+        archive_replaced_version,
+        enqueue_pending_purges,
+        owns_project_key,
+    )
     from app.services.quota_service import record_usage_event
-
+    from app.services.storage_service import extract_storage_key_from_ref
     from app.services.utility_modules.neo_gd import retention
 
-    project = get_owned_project_or_403(db, project_id, ctx)
-    if project.utility_company != "Neoenergia Elektro":
-        db.expire_all()
-        project = get_owned_project_or_403(db, project_id, ctx, lock=True)
-    version = retention.upload_version(project, photo_type) if project.utility_company == "Neoenergia Elektro" else None
+    project = get_owned_project_or_403(db, project_id, ctx, lock=False)
+    if project.anonimizado_lgpd:
+        raise HTTPException(409, "Projeto anonimizado.")
+    is_elektro = project.utility_company == "Neoenergia Elektro"
+    photo_field = "entrance_photo_url" if photo_type == "entrance_photo" else "breaker_photo_url"
+    if is_elektro:
+        version = retention.upload_version(project, photo_type)
+    else:
+        cfg_prev = project.homologation_config or {}
+        version = (project.updated_at, project.utility_company, cfg_prev.get(photo_field))
+
     saved = await save_uploaded_file(
         file,
         db=db,
@@ -470,44 +512,83 @@ async def upload_homologation_photo(
         projeto_id=project.id,
     )
     file_url = str(saved["file_url"])
+    new_key = str(saved["storage_key"])
+    new_sha = hashlib.sha256(saved["raw_bytes"]).hexdigest()
 
-    if version:
-        try:
-            db.expire_all()
-            project = get_owned_project_or_403(db, project_id, ctx, lock=True)
-            if version != retention.upload_version(project, photo_type):
-                raise HTTPException(409, "O projeto mudou durante o envio. Reabra a etapa.")
-            cfg = dict(project.homologation_config or {})
+    try:
+        # Mantém a ordem canônica quota:storage -> projects FOR UPDATE em todas as distribuidoras.
+        db.expire_all()
+        project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+        if project.anonimizado_lgpd:
+            raise HTTPException(409, "Projeto anonimizado.")
+        is_elektro_now = project.utility_company == "Neoenergia Elektro"
+        if is_elektro != is_elektro_now:
+            raise HTTPException(409, "A distribuidora mudou durante o envio. Reabra a etapa.")
+        if is_elektro_now:
+            current_version = retention.upload_version(project, photo_type)
+        else:
+            cfg_now = project.homologation_config or {}
+            current_version = (project.updated_at, project.utility_company, cfg_now.get(photo_field))
+        if current_version != version:
+            raise HTTPException(409, "O projeto mudou durante o envio. Reabra a etapa.")
+
+        cfg = dict(project.homologation_config or {})
+        state = dict(cfg.get("guided_flow") or {})
+        if is_elektro_now:
             photos = dict(cfg.get("neo_photos") or {})
             if prior := photos.get(photo_type):
-                state = dict(cfg.get("guided_flow") or {})
                 retention.archive(db, ctx, project, state, [prior])
                 cfg["guided_flow"] = state
             photos[photo_type] = {
-                "doc_kind": photo_type, "storage_key": saved["storage_key"],
-                "sha256": hashlib.sha256(saved["raw_bytes"]).hexdigest(), "file_size": saved["file_size"],
+                "doc_kind": photo_type,
+                "storage_key": new_key,
+                "sha256": new_sha,
+                "file_size": saved["file_size"],
             }
             cfg["neo_photos"] = photos
+        else:
+            old_url = cfg.get(photo_field)
+            if old_url:
+                old_key = extract_storage_key_from_ref(str(old_url))
+                if old_key and owns_project_key(project, photo_type, old_key):
+                    archive_replaced_version(
+                        db, ctx, project, state,
+                        [{"doc_kind": photo_type, "storage_key": old_key}],
+                        history_key="attachment_history",
+                        audit_action="ATTACHMENT_HISTORY_PURGED",
+                        allowed_kinds=PHOTO_KINDS,
+                        delete_fn=delete_private_file,
+                    )
+                    cfg["guided_flow"] = state
+                else:
+                    photo_hist = list(cfg.get("photo_history") or [])
+                    photo_hist.append({"doc_kind": photo_type, "file_url": str(old_url)})
+                    cfg["photo_history"] = photo_hist
+        cfg[photo_field] = file_url
+        project.homologation_config = cfg
+        record_usage_event(
+            db,
+            integrador_id=ctx.integrador_id,
+            usuario_id=ctx.usuario_id,
+            operation="upload",
+            bytes_processed=int(saved["file_size"] or 0),
+            commit=False,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        try:
+            removed = delete_private_file(new_key, missing_ok=True)
         except Exception:
-            db.rollback()
-            delete_private_file(saved["storage_key"], missing_ok=True)
-            raise
-    else:
-        cfg = dict(project.homologation_config or {})
-    if photo_type == "entrance_photo":
-        cfg["entrance_photo_url"] = file_url
-    else:
-        cfg["breaker_photo_url"] = file_url
-    project.homologation_config = cfg
-    record_usage_event(
-        db,
-        integrador_id=ctx.integrador_id,
-        usuario_id=ctx.usuario_id,
-        operation="upload",
-        bytes_processed=int(saved["file_size"] or 0),
-        commit=False,
-    )
-    db.commit()
+            removed = False
+        if not removed:
+            current = get_owned_project_or_403(db, project_id, ctx, lock=True)
+            enqueue_pending_purges(
+                db, ctx, current,
+                [{"storage_key": new_key, "doc_kind": photo_type, "sha256": new_sha, "reason": "photo_rollback_failed"}],
+            )
+            db.commit()
+        raise
 
     record_audit_log(
         db,
@@ -517,7 +598,7 @@ async def upload_homologation_photo(
         entidade="projeto",
         entidade_id=project.id,
         ip=ctx.client_ip,
-        detalhes={"photo_type": photo_type, "storage_key": saved["storage_key"]},
+        detalhes={"photo_type": photo_type, "storage_key": new_key},
     )
 
     return {
@@ -540,12 +621,15 @@ def download_individual_homologation_pdf(
     from app.core.resource_guards import guarded_operation
     from app.services.quota_service import enforce_operation_quota, record_usage_event
 
-    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    project = get_owned_project_or_403(db, project_id, ctx, lock=False)
     from app.services.ess_review import is_ess
     if is_ess(project.utility_company) and payload and payload.model_fields_set:
         raise HTTPException(422, "CONFIG_NAO_SALVA · Salve e revise os dados da ESS antes de gerar o documento.")
+    active_module = module_for(project.utility_company)
     is_print = doc_key == "official_print" or (
-        doc_key in ("access_form", "memorial") and module_for(project.utility_company) is not None
+        doc_key in ("access_form", "memorial")
+        and active_module is not None
+        and active_module.ID.startswith("energisa")
     )
     op_kind = "cad" if doc_key.startswith(("cad_", "site_", "tri_")) else ("libreoffice" if is_print else "pdf")
     attempt_id = enforce_operation_quota(
@@ -555,7 +639,7 @@ def download_individual_homologation_pdf(
     started = time.monotonic()
     try:
         with guarded_operation(op_kind, tenant=ctx.integrador_id):
-            dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
+            dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload, verify_art_bytes=True)
             require_export(dossier)
             safe_code = project.code.replace("/", "-")
 
@@ -603,13 +687,18 @@ def download_individual_homologation_pdf(
                 pdf_bytes = generate_warning_plaque_pdf(project, profile)
                 filename = f"07_Placa_Advertencia_{safe_code}.pdf"
             else:
-                mod_doc, inv_doc = match_project_equipment_docs(
-                    db,
-                    project,
-                    module_doc_id=(payload.module_doc_id if payload else None) or (project.homologation_config or {}).get("module_doc_id"),
-                    inverter_doc_id=(payload.inverter_doc_id if payload else None) or (project.homologation_config or {}).get("inverter_doc_id"),
-                )
-                pdf_bytes = build_datasheets_and_inmetro_bundle_pdf(project, mod_doc, inv_doc)
+                if dossier.sigla_distribuidora == "NEO-ELEKTRO" and dossier.apto_para_protocolo:
+                    from weasyprint.text.fonts import FontConfiguration
+                    from app.services.utility_modules.neo_gd import documents as neo_docs
+                    pdf_bytes = neo_docs.equipment_index(dossier, FontConfiguration())
+                else:
+                    mod_doc, inv_doc = match_project_equipment_docs(
+                        db,
+                        project,
+                        module_doc_id=(payload.module_doc_id if payload else None) or (project.homologation_config or {}).get("module_doc_id"),
+                        inverter_doc_id=(payload.inverter_doc_id if payload else None) or (project.homologation_config or {}).get("inverter_doc_id"),
+                    )
+                    pdf_bytes = build_datasheets_and_inmetro_bundle_pdf(project, mod_doc, inv_doc)
                 filename = f"05_Datasheets_e_Inmetro_{safe_code}.pdf"
     except HTTPException:
         raise
@@ -718,7 +807,7 @@ def download_homologation_zip(
     from app.core.resource_guards import guarded_operation
     from app.services.quota_service import enforce_operation_quota, record_usage_event
 
-    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    project = get_owned_project_or_403(db, project_id, ctx, lock=False)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     from app.services.guided_flow_service import record_artifact_generation
 
@@ -747,6 +836,9 @@ def download_homologation_zip(
             detail="Erro ao empacotar Dossiê .ZIP.",
         ) from exc
 
+    db.expire_all()
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
     record_artifact_generation(project, profile, "dossie")
     record_usage_event(
         db,
@@ -796,7 +888,7 @@ def download_homologation_unified_pdf(
     x_declaracao: Literal["revisao-tecnica-v1"] = Header(...),
 ) -> Response:
     """Gera e devolve o Dossiê Unificado em PDF Único com capa e índice paginado."""
-    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    project = get_owned_project_or_403(db, project_id, ctx, lock=False)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     from app.services.guided_flow_service import record_artifact_generation
 
@@ -815,6 +907,9 @@ def download_homologation_unified_pdf(
             detail="Erro ao gerar Dossiê Unificado PDF.",
         ) from exc
 
+    db.expire_all()
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
     record_artifact_generation(project, profile, "dossie")
     db.commit()
 
