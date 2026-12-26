@@ -19,6 +19,7 @@ PERM_GLOBAL_CATALOG_SYNC: Final[str] = "global_catalog:sync"
 PERM_PLATFORM_ROLE_MANAGE: Final[str] = "platform_role:manage"
 PERM_PLATFORM_SUPPORT_READ: Final[str] = "platform_support:read"
 PERM_PLATFORM_BILLING_READ: Final[str] = "platform_billing:read"
+PERM_PLATFORM_ADMIN_READ: Final[str] = "platform_admin:read"
 
 PLATFORM_ROLE_ADMIN: Final[str] = "platform_admin"
 PLATFORM_ROLE_EDITOR: Final[str] = "platform_editor"
@@ -36,6 +37,7 @@ PLATFORM_ROLE_PERMISSIONS: Final[dict[str, frozenset[str]]] = {
             PERM_PLATFORM_ROLE_MANAGE,
             PERM_PLATFORM_SUPPORT_READ,
             PERM_PLATFORM_BILLING_READ,
+            PERM_PLATFORM_ADMIN_READ,
         }
     ),
     PLATFORM_ROLE_EDITOR: frozenset(
