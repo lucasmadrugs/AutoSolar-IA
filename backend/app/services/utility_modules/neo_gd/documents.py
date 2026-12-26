@@ -25,9 +25,11 @@ def table(rows):
     return "<table>" + "".join(f"<tr><th>{text(k)}</th><td>{text(v)}</td></tr>" for k, v in rows) + "</table>"
 
 
-def pdf(dossier, title, content, fc):
+def pdf(dossier, title, content, fc, *, identify_project=True):
     profile = PROFILES[dossier.sigla_distribuidora]
     mode = "Conferência interna" if dossier.apto_para_protocolo else "Estudo com pendências"
+    identification = (f"<p>{text(dossier.project_code)} · UC {text(dossier.uc_number)} · {profile.portal}</p>"
+                      if identify_project else "")
     return HTML(string=f"""<html lang="pt-BR"><style>
       @page {{size:A4; margin:18mm; @bottom-right {{content:counter(page); font:9pt sans-serif}}}}
       body {{font:10pt/1.4 sans-serif;color:#153454}} h1 {{font-size:18pt}} h2 {{font-size:13pt;color:#036864}}
@@ -36,7 +38,7 @@ def pdf(dossier, title, content, fc):
       th {{width:40%;background:#f0f5f8}} section {{break-inside:avoid;text-align:center}}
       div {{border:1pt solid #036864;padding:6pt;background:#eef8f6}} h2 {{break-after:avoid}}
       </style><b>AutoSolar IA · {text(profile.name)} · {mode} · {VERSION}</b>
-      <h1>{text(title)}</h1><p>{text(dossier.project_code)} · UC {text(dossier.uc_number)} · {profile.portal}</p>
+      <h1>{text(title)}</h1>{identification}
       <p>Documento de apoio. Conferir os modelos e assinaturas no portal da distribuidora.</p>
       {content}</html>""", url_fetcher=safe_weasyprint_url_fetcher).write_pdf(font_config=fc)
 
@@ -70,7 +72,7 @@ def add_documents(project, dossier, eng, files, fc):
         ("Instalada (kW)", f"{rev['installed_kw']} · {rev['band']}"),
         ("Área estimada (m²)", (project.sizing_details or {}).get("estimated_roof_area_m2")),
         ("Carga instalada (kW)", values.get("neo_carga_instalada_kw")),
-        ("Ramal", values.get("neo_tipo_ramal")), ("Fator de potência", values.get("neo_fator_potencia")),
+        ("Ramal", {"aereo": "Aéreo", "subterraneo": "Subterrâneo"}.get(values.get("neo_tipo_ramal"))), ("Fator de potência", values.get("neo_fator_potencia")),
         ("Módulos", f"{eq.module_count} × {eq.module_model} · {eng.system_power_kwp} kWp"),
         ("Inversor", f"{eq.inverter_model} · {eng.inverter_power_kw} kW"),
         ("Percurso CC / CA (m)", f"{dc.dc_cable_distance_m} / {ac.ac_cable_distance_m}"),
@@ -128,4 +130,5 @@ def index_pdf(dossier, manifest, fc):
     return pdf(dossier, "Manifesto de conferência · SHA-256",
                "<p>Originais separados no ZIP. Hashes antes da consolidação. "
                "A conferência interna não autentica assinaturas, quitação ou registros INMETRO.</p>" +
-               table(rows) + "".join(f"<p>{text(reason)}</p>" for reason in public.get("readiness_reasons", [])), fc)
+               table(rows) + "".join(f"<p>{text(reason)}</p>" for reason in public.get("readiness_reasons", [])),
+               fc, identify_project=False)

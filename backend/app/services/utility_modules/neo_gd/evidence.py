@@ -24,6 +24,8 @@ def validate_inputs(extras, manifest):
             continue
         if kind == "boolean":
             valid = type(value) is bool
+        elif kind == "select":
+            valid = any(option.valor == value for option in allowed[key].opcoes)
         elif kind == "number":
             valid = number(value) is not None
         else:

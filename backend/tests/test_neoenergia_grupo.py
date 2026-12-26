@@ -117,6 +117,7 @@ def test_revisao_vinculada_e_acompanhamento(client):
     def save(**values):
         return client.put(url + "/state", json={"module_fields": values})
     assert save(neo_diagrama="false").status_code == 422
+    assert save(neo_tipo_ramal="privado@example.net").status_code == 422
     assert save(neo_demanda_kva="NaN").status_code == 422
     assert save(neo_etapa="Pronto para portal").status_code == 422
     assert save(neo_etapa="Devolutiva", neo_protocolo="123").status_code == 422
@@ -277,6 +278,10 @@ def test_versao_conferida_com_anexos_reais(client, monkeypatch):
                         assert_no_private_text(raw, private)
         else:
             assert_no_private_text(res.content, private)
+            pages = [page.extract_text() for page in PdfReader(io.BytesIO(res.content)).pages]
+            index = next(i for i, body in enumerate(pages) if "Manifesto de conferência" in body)
+            assert "8800112233" not in "".join(pages[index:])
+            assert "Usuário responsável" in "".join(pages[index:])
     assert any("/neo_lista/" in k for k in reads)
     def corrupt(key):
         return b"%PDF-invalid" if "/neo_lista/" in key else read(key)
