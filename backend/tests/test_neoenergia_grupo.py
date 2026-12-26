@@ -29,8 +29,9 @@ def test_perfil_local(name, code):
         evidence.evaluate(result, *([None] * 9))
         assert not result["apto_para_protocolo"] and result["neo_pending"]
     else:
-        optional = {c.id for c in manifest.campos if not c.obrigatorio_quando}
-        assert {"neo_cnae", "neo_corrente_interrupcao_ka", "neo_tecnologia_conexao"} <= optional
+        field_ids = {c.id for c in manifest.campos}
+        assert "neo_carga_instalada_kw" in field_ids
+        assert not ({"neo_cnae", "neo_corrente_interrupcao_ka", "neo_tecnologia_conexao"} & field_ids)
 
 
 def survey():
@@ -39,9 +40,8 @@ def survey():
             if k not in profiles.OPTIONAL}
     data.update(neo_escopo="BT convencional", neo_categoria="B1", neo_email=True,
                 neo_carga_instalada_kw="12,5", neo_carga_cadastro=12.5, neo_bitola=16,
-                neo_tipo_ramal="aereo", neo_fator_potencia="0,92", neo_art_kw=10,
-                neo_anti_s=2, neo_reconexao_s=180, neo_fim="01/02/2027",
-                neo_protecoes_78_conferidas=True, neo_declaracoes_portal_gd=True)
+                neo_art_kw=10, neo_anti_s=2, neo_reconexao_s=180, neo_fim="01/02/2027",
+                neo_protecoes_78_conferidas=True)
     return data
 
 
@@ -118,6 +118,7 @@ def test_revisao_vinculada_e_acompanhamento(client):
         return client.put(url + "/state", json={"module_fields": values})
     assert save(neo_diagrama="false").status_code == 422
     assert save(neo_tipo_ramal="privado@example.net").status_code == 422
+    assert save(neo_categoria="invalida").status_code == 422
     assert save(neo_demanda_kva="NaN").status_code == 422
     assert save(neo_etapa="Pronto para portal").status_code == 422
     assert save(neo_etapa="Devolutiva", neo_protocolo="123").status_code == 422
@@ -150,7 +151,7 @@ def test_dossie_separa_original_e_completo(client):
     assert client.post(upload, files={"file": ("../Modelo.pdf", data, "application/pdf")}).status_code == 422
     res = client.post(upload, files={"file": ("Modelo Original.pdf", data, "application/pdf")})
     assert res.status_code == 200, res.text
-    path = "Anexos/neo_simplificado/Modelo Original.pdf"
+    path = "Anexos/neo_simplificado/neo_simplificado.pdf"
     flow = client.get(url + "/guided-flow").json()
     assert flow["neo_review"]["documents"][path] == hashlib.sha256(data).hexdigest()
     assert not flow["revisao_final"]["apto_para_protocolo"]

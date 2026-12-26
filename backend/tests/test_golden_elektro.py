@@ -99,30 +99,27 @@ def test_golden_elektro_portal_gd_step1_single_source_gms_and_dj_conflict(client
             "entrance_breaker_a": 63,
         },
     )
-    client.put(
+    res_state = client.put(
         f"/api/v1/projects/{pid}/guided-flow/state",
         json={
             "latitude": "-22.5647",
             "longitude": "-47.4017",
             "coordenada_confirmada": True,
             "module_fields": {
-                "neo_cnae": "0000",
                 "neo_carga_instalada_kw": 12.5,
-                "neo_fator_potencia": "0,92",
-                "neo_tipo_ramal": "aereo",
-                "neo_corrente_interrupcao_ka": "6 kA",
-                "neo_tecnologia_conexao": "fv_inversor_ongrid",
-                "neo_declaracoes_portal_gd": True,
                 "neo_protecoes_78_conferidas": True,
             },
         },
     )
+    assert res_state.status_code == 200, res_state.text
 
     flow = client.get(f"/api/v1/projects/{pid}/guided-flow").json()
     manifesto = flow["manifesto"]
     assert manifesto["identidade"]["id"] == "neoenergia/dis-nor-031-rev02"
     doc_p1 = next(d for d in manifesto["documentos"] if d["id"] == "neoenergia_passo1_transcricao")
     assert doc_p1["status_template"] == "portal_externo"
+    assert flow["neo_portal"] is not None
+    assert flow["neo_portal"]["portal_url"] == "https://gdneoenergiaelektro.neoenergia.com/"
 
     # Coordenada GMS SIRGAS 2000 é propagada automaticamente da fonte única
     sub_p1 = next(s for s in flow["subetapas_avaliadas"] if s["id"] == "neoenergia_portal_gd_passo1")
@@ -144,7 +141,7 @@ def test_golden_elektro_portal_gd_step1_single_source_gms_and_dj_conflict(client
     reader = PdfReader(io.BytesIO(conf.content))
     text = " ".join(" ".join((p.extract_text() or "").split()) for p in reader.pages)
     assert "Portal GD" in text
-    assert "0000" in text or "CNAE" in text
+    assert "12,5" in text or "12.5" in text or "Carga instalada" in text
 
 
 def test_golden_elektro_blocks_mono_in_trifasico_unbalance_63a_and_wrong_grid(client: TestClient):

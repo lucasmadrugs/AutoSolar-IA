@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { neoReviewReason } from "../src/lib/neoReview.ts";
+import { neoReviewReason, validateNeoRateio } from "../src/lib/neoReview.ts";
 import { maskCpfOrCnpj, validateCpfCnpjInline } from "../src/lib/formatters.ts";
 
 const row = { uc_number: "100", holder_name: "Teste", address: "Rua A", percentage: 50, document: "39053344705" };
@@ -34,4 +34,49 @@ test("Elektro mascara e verifica dígitos do CPF e CNPJ da beneficiária", () =>
   }
   assert.ok(validateCpfCnpjInline("11111111111"));
   assert.ok(validateCpfCnpjInline("1234"));
+});
+
+test("validateNeoRateio exige 100% nas beneficiárias, mesmo titular e UCs únicas", () => {
+  const ok = validateNeoRateio(
+    [
+      { ...row, uc_number: "101", percentage: 60 },
+      { ...row, uc_number: "102", percentage: 40 },
+    ],
+    "390.533.447-05",
+    "999",
+  );
+  assert.equal(ok.valid, true);
+  assert.equal(ok.totalPct, 100);
+  assert.deepEqual(ok.errors, []);
+
+  const empty = validateNeoRateio([], "39053344705", "999");
+  assert.equal(empty.valid, false);
+  assert.match(empty.errors[0], /100%/);
+
+  const shortSum = validateNeoRateio([{ ...row, uc_number: "101", percentage: 70 }], "39053344705", "999");
+  assert.equal(shortSum.valid, false);
+  assert.match(shortSum.errors.join(" "), /sem resíduo/i);
+
+  const wrongDoc = validateNeoRateio(
+    [{ ...row, uc_number: "101", document: "04252011000110", percentage: 100 }],
+    "39053344705",
+    "999",
+  );
+  assert.equal(wrongDoc.valid, false);
+  assert.match(wrongDoc.errors.join(" "), /CPF\/CNPJ/);
+
+  const genUc = validateNeoRateio([{ ...row, uc_number: "999", percentage: 100 }], "39053344705", "999");
+  assert.equal(genUc.valid, false);
+  assert.match(genUc.errors.join(" "), /geradora/i);
+
+  const dupUc = validateNeoRateio(
+    [
+      { ...row, uc_number: "101", percentage: 50 },
+      { ...row, uc_number: "101", percentage: 50 },
+    ],
+    "39053344705",
+    "999",
+  );
+  assert.equal(dupUc.valid, false);
+  assert.match(dupUc.errors.join(" "), /duplicada/i);
 });

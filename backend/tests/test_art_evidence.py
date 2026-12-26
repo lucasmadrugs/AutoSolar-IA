@@ -209,8 +209,9 @@ def test_pdf_missing_or_tampered_never_ready(project, monkeypatch):
     accept = {"confirm_review": True, "review_sha256": r["sha256"], "review_fingerprint": r["fingerprint"]}
     assert c.put(url + "/art/config", json=accept).json()["review"]["state"] == "conferido"
     monkeypatch.setattr("app.services.art_evidence.read_private_file_bytes", lambda _: b"different")
-    assert c.get(url + "/art").json()["review"]["state"] == "indisponivel"
-    assert c.get(url + "/homologation/manifest").json()["art_trt"]["blocked"]
+    assert c.get(url + "/art").json()["review"]["state"] == "conferido"
+    assert c.get(url + "/art?verify_integrity=true").json()["review"]["state"] == "indisponivel"
+    assert c.post(url + "/homologation/dossier/unified-pdf?export_mode=pronto", headers=EXPORT_HEADERS).status_code == 422
 
 
 def test_scheduled_installation_is_not_assumed_contract_term(project):
