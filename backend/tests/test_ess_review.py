@@ -222,9 +222,9 @@ def test_anexo_iii_saldo_e_continuacao():
     eng = _base_eng()
     p = project(credit_allocations=cfg.model_dump()["credit_allocations"])
     assert "49,25%" in str(build_ess_review(p, None, eng)["notices"])
-    assert any("ESS_CONTINUACAO" in r for r in reasons(p, eng))
+    assert any("ENERGISA_ANEXO_III_CONTINUACAO" in r for r in reasons(p, eng))
     accept(p, eng, "continuacao")
-    assert not any("ESS_CONTINUACAO" in r for r in reasons(p, eng))
+    assert not any("ENERGISA_ANEXO_III_CONTINUACAO" in r for r in reasons(p, eng))
     p.homologation_config["credit_allocations"].pop()
     assert "continuacao" not in items(p, eng)
     cfg.credit_allocations[0].percentage = 56.50
@@ -261,6 +261,8 @@ def test_rateio_estudo_sem_tolerancia_e_sem_pendencia_duplicada(env):
         assert check["status"] == status
     assert "0,01%" in check["detail"]
     flow = c.get(url + "/guided-flow").json()
+    codes = [i["codigo"] for i in flow["revisao_final"]["pendencias"] if "CONTINUACAO" in i["codigo"]]
+    assert codes == ["ENERGISA_ANEXO_III_CONTINUACAO"]
     response = c.post(
         url + "/guided-flow/ess-confirmations",
         json={"item": "continuacao", "choice": "confirmar", "fingerprint": flow["ess_review"]["fingerprint"]},

@@ -117,6 +117,7 @@ def build_ess_review(project, profile, eng):
         items.append(
             {
                 "id": key,
+                "code": "ENERGISA_ANEXO_III_CONTINUACAO" if key == "continuacao" else "ESS_" + key.upper(),
                 "title": title,
                 "text": text,
                 "level": level,

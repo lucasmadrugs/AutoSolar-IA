@@ -709,7 +709,7 @@ def build_guided_flow_response(
             for item in report["items"] if report else []:
                 if not item["confirmed"]:
                     add_pendencia(
-                        codigo="ESS_" + item["id"].upper(), titulo=item["title"],
+                        codigo=item["code"], titulo=item["title"],
                         o_que_falta="Registre a conferência na revisão final.",
                         por_que_exigido=item["level"], norma_ref=ess_review.POLICY,
                         severidade="pendencia", etapa_destino="revisao_final",

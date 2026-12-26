@@ -110,7 +110,7 @@ export function FinalReviewStep({
 
   // Agrupa pendências por etapa/documento na ordem do fluxo
   const grouped = rev.pendencias.reduce<Record<string, PendenciaItem[]>>((acc, item) => {
-    if (flow.ess_review?.items.some((i) => item.codigo === `ESS_${i.id.toUpperCase()}`)) return acc;
+    if (flow.ess_review?.items.some((i) => item.codigo === i.code)) return acc;
     const key = item.grupo_etapa || "Revisão final";
     if (!acc[key]) acc[key] = [];
     acc[key].push(item);

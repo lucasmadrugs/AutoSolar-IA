@@ -1874,6 +1874,7 @@ export interface EssReviewReport {
   notices: string[];
   items: {
     id: string;
+    code: string;
     title: string;
     text: string;
     level: string;

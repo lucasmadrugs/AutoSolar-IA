@@ -30,7 +30,7 @@ def readiness_reasons(project, profile, dossier, eng, crosscheck, stale=None):
     reasons = [f"{f.code} · {f.title}" for f in (*eng.blockers, *effective_pronto(eng, report))]
     if report:
         reasons.extend(f"ESS_RATEIO · {error}" for error in report["allocation_errors"])
-        reasons.extend(f"ESS_{i['id'].upper()} · {i['title']}" for i in report["items"] if not i["confirmed"])
+        reasons.extend(f"{i['code']} · {i['title']}" for i in report["items"] if not i["confirmed"])
     review = getattr(dossier, "art_review", None) or {}
     if review.get("blocked", True):
         reasons.append("ART/TRT · " + review.get("message", "Confira o documento emitido no conselho."))

@@ -448,7 +448,7 @@ def evaluate_homologation_dossier(
                 status="error" if errors else "ok",
                 detail=" ".join(errors) if errors else (
                     f"Beneficiárias somam {_fmt_num(float(100 - balance), 2)}%. "
-                    f"Saldo de {_fmt_num(float(balance), 2)}% na geradora."
+                    f"Resíduo de {_fmt_num(float(balance), 2)}% mantido na UC geradora."
                 ),
             ))
         elif allows_residual and 0.0 < alloc_sum <= 100.05 and len(cfg.credit_allocations) > 0:
