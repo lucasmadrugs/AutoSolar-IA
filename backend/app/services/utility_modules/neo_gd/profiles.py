@@ -207,12 +207,7 @@ def configure(manifest, code):
     portal.nomes_esperados.extend(["08_Lista_Compensacao_Neoenergia.pdf", "09_Conferencia_Portal_e_Blocos.pdf"])
     manifest.escopo.ligacoes_suportadas = ["Monofásico", "Bifásico", "Trifásico"]
     manifest.escopo.resumo_suportado = "Elektro BT, até 75 kW, um inversor string. " + profile.entry
-    manifest.subetapas[0].descricao = "Transcrever a fonte única. Confirmar no portal CNAE, tecnologia, kA e datum, caso solicitados."
-    for field in manifest.campos:
-        if field.id in ("neo_cnae", "neo_corrente_interrupcao_ka", "neo_tecnologia_conexao"):
-            field.obrigatorio_quando = None
-            field.dica = "Opcional. Confirmar no portal real."
-            field.norma_ref = "Campo de apoio sem obrigatoriedade confirmada"
+    manifest.subetapas[0].descricao = "Transcrever a fonte única na folha lado a lado. Campos exclusivos do portal (CNAE, tecnologia, kA, ramal, FP e declarações) aparecem como lembretes."
     for idx, (key, title, detail, items, uploads) in enumerate([
         ("campo", "Fatura e padrão real", "Conferir em campo. Demanda somente para trifásico.", SURVEY, []),
         ("protecao", "Arranjo e proteções", "Registrar evidências e decisões técnicas.", TECHNICAL, []),

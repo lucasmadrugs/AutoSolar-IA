@@ -101,8 +101,13 @@ class ComplianceCheckItem(BaseModel):
     code: str
     title: str
     status: Literal["ok", "warning", "error"]
+    bucket: Literal["bloqueia_exportacao", "bloqueia_protocolo", "confirmacao_rt", "informacao"] = "informacao"
     detail: str
     recommendation: str | None = None
+    action_label: str | None = None
+    target_etapa: str | None = None
+    target_subetapa: str | None = None
+    target_field: str | None = None
 
 
 class EngineeringCalculationSummary(BaseModel):
@@ -221,3 +226,7 @@ class HomologationDossierResponse(EntryData):
     has_blocking_errors: bool
     package_files: list[DossierPackageFileItem]
     applicable_norms: list[str]
+    entry_summary: dict = Field(default_factory=dict)
+    available_modalities: list[dict] = Field(default_factory=list)
+    honest_status: dict = Field(default_factory=dict)
+    portal_gd_url: str | None = None

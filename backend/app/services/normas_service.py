@@ -171,6 +171,86 @@ def resolve_concessionaria(db: Session, ref: str) -> Concessionaria | None:
     return None
 
 
+def _norm_source_hashes() -> dict[str, str]:
+    from app.services.utility_modules.neo_gd.profiles import SOURCES
+
+    return {entry["url"]: entry["sha256"] for entry in SOURCES.values() if entry.get("url") and entry.get("sha256")}
+
+
+def _classify_norma_metadata(doc: NormaConcessionariaDocumento) -> tuple[str, float | None, str, str | None]:
+    """Classifica nível de tensão, potência máxima, aplicabilidade e hash verificado sem migração SQL."""
+    hay = _norm_text(" ".join([doc.codigo_norma or "", doc.titulo or "", doc.resumo_exigencias or "", doc.url_oficial or ""]))
+    is_mt = any(tok in hay for tok in ("dis-nor-033", "dis-nor-036", "minigeracao mt", "media tensao", "grupo a"))
+    is_bt = any(tok in hay for tok in ("dis-nor-031", "dis-nor-030", "microgeracao bt", "microgeradores bt", "tensao secundaria", "cartilha_mmgd", "cartilha mmgd", "motivos de reprovacao"))
+
+    if is_mt and not is_bt:
+        nivel = "MT"
+        potencia_max = None
+        aplicabilidade = "MT / minigeração (> 75 kW ou Grupo A)"
+    elif is_bt and not is_mt:
+        nivel = "BT"
+        potencia_max = 75.0
+        aplicabilidade = "BT até 75 kW"
+    elif is_bt and is_mt:
+        nivel = "BT/MT"
+        potencia_max = None
+        aplicabilidade = "BT e MT"
+    else:
+        nivel = "todos"
+        potencia_max = None
+        aplicabilidade = "Geral / confirmar no portal"
+
+    source_hash = _norm_source_hashes().get(doc.url_oficial or "")
+    if not source_hash and doc.observacao_verificacao:
+        import re as _re
+        m = _re.search(r"SHA-256\s+([a-f0-9]{64})", doc.observacao_verificacao, _re.IGNORECASE)
+        if m:
+            source_hash = m.group(1).lower()
+    return nivel, potencia_max, aplicabilidade, source_hash
+
+
+def _has_verified_evidence(
+    *,
+    url_oficial: str | None,
+    revisao: str | None,
+    ultima_verificacao_em: datetime | None,
+    versao_hash: str | None,
+) -> bool:
+    return bool(
+        url_oficial
+        and url_oficial.strip().startswith("https://")
+        and (revisao or "").strip()
+        and ultima_verificacao_em is not None
+        and (versao_hash or "").strip()
+    )
+
+
+def _matches_norma_applicability(
+    doc: NormaDocumentoResponse,
+    *,
+    nivel_tensao: str | None = None,
+    potencia_kw: float | None = None,
+    aplicabilidade: str | None = None,
+) -> bool:
+    if nivel_tensao:
+        nt = nivel_tensao.strip().upper()
+        if nt == "BT":
+            if doc.nivel_tensao == "MT":
+                return False
+        elif nt == "MT":
+            if doc.nivel_tensao == "BT":
+                return False
+    if potencia_kw is not None:
+        if potencia_kw <= 75.0 and doc.nivel_tensao == "MT":
+            return False
+        if doc.potencia_max_kw is not None and potencia_kw > doc.potencia_max_kw:
+            return False
+    if aplicabilidade:
+        if _norm_text(aplicabilidade) not in _norm_text(f"{doc.aplicabilidade} {doc.nivel_tensao} {doc.codigo_norma} {doc.titulo}"):
+            return False
+    return True
+
+
 def _serialize_documento(
     doc: NormaConcessionariaDocumento,
     ctx: CurrentIntegradorContext,
@@ -189,6 +269,15 @@ def _serialize_documento(
         else (doc.tenant_id == ctx.integrador_id)
     )
     has_file = bool(doc.storage_key)
+    nivel_tensao, potencia_max_kw, aplicabilidade, versao_hash = _classify_norma_metadata(doc)
+    effective_status = doc.status_verificacao
+    if effective_status == "oficial_verificado" and not _has_verified_evidence(
+        url_oficial=doc.url_oficial,
+        revisao=doc.revisao,
+        ultima_verificacao_em=doc.ultima_verificacao_em,
+        versao_hash=versao_hash,
+    ):
+        effective_status = "link_portal_sem_pdf" if doc.url_oficial else "pendente_upload_manual"
 
     return NormaDocumentoResponse(
         id=doc.id,
@@ -211,8 +300,12 @@ def _serialize_documento(
         file_size=doc.file_size or 0,
         resumo_exigencias=doc.resumo_exigencias or "",
         notas_praticas=doc.notas_praticas or "",
-        status_verificacao=doc.status_verificacao,  # type: ignore[arg-type]
-        status_label=NORMA_STATUS_LABELS.get(doc.status_verificacao, doc.status_verificacao),
+        status_verificacao=effective_status,  # type: ignore[arg-type]
+        status_label=NORMA_STATUS_LABELS.get(effective_status, effective_status),
+        nivel_tensao=nivel_tensao,  # type: ignore[arg-type]
+        potencia_max_kw=potencia_max_kw,
+        aplicabilidade=aplicabilidade,
+        versao_hash=versao_hash,
         ultima_verificacao_em=doc.ultima_verificacao_em,
         observacao_verificacao=doc.observacao_verificacao or "",
         pode_editar=can_edit,
@@ -312,6 +405,9 @@ def list_concessionarias_with_normas(
     apenas_pendencias: bool = False,
     apenas_no_cofre: bool = False,
     concessionaria_id: str | None = None,
+    nivel_tensao: str | None = None,
+    potencia_kw: float | None = None,
+    aplicabilidade: str | None = None,
 ) -> NormasConcessionariasListResponse:
     _ensure_seeded_if_empty(db)
 
@@ -349,9 +445,11 @@ def list_concessionarias_with_normas(
 
     national_docs_all: list[NormaDocumentoResponse] = []
     docs_by_conc_all: dict[str, list[NormaDocumentoResponse]] = defaultdict(list)
+    serialized_all: list[NormaDocumentoResponse] = []
 
     for doc in all_docs:
         serialized = _serialize_documento(doc, ctx, conc_map)
+        serialized_all.append(serialized)
         if doc.concessionaria_id is None:
             national_docs_all.append(serialized)
         else:
@@ -359,19 +457,20 @@ def list_concessionarias_with_normas(
 
     national_docs_all.sort(key=_category_sort_key)
 
-    # KPIs globais (sempre refletindo o acervo visível para o integrador autenticado)
+    # KPIs globais (sempre refletindo o status efetivo visível para o integrador autenticado)
     status_counter: Counter[str] = Counter()
     concs_with_verified_pdf: set[str] = set()
     concs_with_local_vault: set[str] = set()
     unique_vault_keys: set[str] = set()
-    for doc in all_docs:
-        status_counter[doc.status_verificacao] += 1
+    for doc, serialized in zip(all_docs, serialized_all):
+        eff_status = serialized.status_verificacao
+        status_counter[eff_status] += 1
         if doc.storage_key:
             unique_vault_keys.add(doc.storage_key)
             if doc.concessionaria_id:
                 concs_with_local_vault.add(doc.concessionaria_id)
         if doc.concessionaria_id and (
-            doc.status_verificacao in {"oficial_verificado", "arquivo_proprio"} or doc.storage_key
+            eff_status in {"oficial_verificado", "arquivo_proprio"} or doc.storage_key
         ):
             concs_with_verified_pdf.add(doc.concessionaria_id)
 
@@ -413,8 +512,9 @@ def list_concessionarias_with_normas(
     st_filter = (status_filter or "").strip()
     if st_filter.lower() in {"", "todos", "all"}:
         st_filter = ""
+    has_app_filter = bool((nivel_tensao or "").strip() or potencia_kw is not None or (aplicabilidade or "").strip())
 
-    # Filtra Base Nacional apenas se busca/categoria/status foi aplicado
+    # Filtra Base Nacional quando busca/categoria/status/cofre/aplicabilidade foi aplicado
     filtered_national = []
     for ndoc in national_docs_all:
         if cat_filter and ndoc.categoria != cat_filter:
@@ -422,6 +522,13 @@ def list_concessionarias_with_normas(
         if st_filter and ndoc.status_verificacao != st_filter:
             continue
         if apenas_no_cofre and not ndoc.has_uploaded_file:
+            continue
+        if has_app_filter and not _matches_norma_applicability(
+            ndoc,
+            nivel_tensao=nivel_tensao,
+            potencia_kw=potencia_kw,
+            aplicabilidade=aplicabilidade,
+        ):
             continue
         if query_norm and not _doc_matches_search(ndoc, query_norm, None):
             continue
@@ -463,7 +570,7 @@ def list_concessionarias_with_normas(
         if apenas_no_cofre and local_vault_cnt == 0:
             continue
 
-        # Aplica filtros de categoria/status/busca nos documentos internos
+        # Aplica filtros de categoria/status/busca/aplicabilidade nos documentos internos
         conc_meta_hit = _conc_metadata_matches_search(conc, regras_schema, query_norm)
         filtered_docs: list[NormaDocumentoResponse] = []
         for doc in conc_docs_full:
@@ -475,11 +582,18 @@ def list_concessionarias_with_normas(
                 continue
             if apenas_no_cofre and not doc.has_uploaded_file:
                 continue
+            if has_app_filter and not _matches_norma_applicability(
+                doc,
+                nivel_tensao=nivel_tensao,
+                potencia_kw=potencia_kw,
+                aplicabilidade=aplicabilidade,
+            ):
+                continue
             if query_norm and not conc_meta_hit and not _doc_matches_search(doc, query_norm, conc):
                 continue
             filtered_docs.append(doc)
 
-        if (cat_filter or st_filter or query_norm or apenas_pendencias or apenas_no_cofre) and not filtered_docs:
+        if (cat_filter or st_filter or query_norm or apenas_pendencias or apenas_no_cofre or has_app_filter) and not filtered_docs:
             # Se a busca bateu no cabeçalho da concessionária (ex.: "Cemig") e não há filtro excludente, mantém
             if not (
                 query_norm
@@ -488,6 +602,7 @@ def list_concessionarias_with_normas(
                 and not st_filter
                 and not apenas_pendencias
                 and not apenas_no_cofre
+                and not has_app_filter
             ):
                 continue
             filtered_docs = conc_docs_full
@@ -534,7 +649,7 @@ def list_concessionarias_with_normas(
         kpis=kpis,
         grupos=GROUP_CHIP_ORDER,
         ufs=all_ufs,
-        base_nacional=filtered_national if (query_norm or cat_filter or st_filter or apenas_no_cofre) else national_docs_all,
+        base_nacional=filtered_national if (query_norm or cat_filter or st_filter or apenas_no_cofre or has_app_filter) else national_docs_all,
         concessionarias=summaries,
     )
 
@@ -550,6 +665,9 @@ def list_normas_documentos(
     status_filter: str | None = None,
     busca: str | None = None,
     incluir_nacionais: bool = True,
+    nivel_tensao: str | None = None,
+    potencia_kw: float | None = None,
+    aplicabilidade: str | None = None,
 ) -> NormasDocumentosListResponse:
     _ensure_seeded_if_empty(db)
 
@@ -584,6 +702,7 @@ def list_normas_documentos(
     st_filter = (status_filter or "").strip()
     if st_filter.lower() in {"", "todos", "all"}:
         st_filter = ""
+    has_app_filter = bool((nivel_tensao or "").strip() or potencia_kw is not None or (aplicabilidade or "").strip())
 
     items: list[NormaDocumentoResponse] = []
     for doc in docs:
@@ -610,10 +729,17 @@ def list_normas_documentos(
 
         if cat_filter and doc.categoria != cat_filter:
             continue
-        if st_filter and doc.status_verificacao != st_filter:
-            continue
 
         serialized = _serialize_documento(doc, ctx, conc_map)
+        if st_filter and serialized.status_verificacao != st_filter:
+            continue
+        if has_app_filter and not _matches_norma_applicability(
+            serialized,
+            nivel_tensao=nivel_tensao,
+            potencia_kw=potencia_kw,
+            aplicabilidade=aplicabilidade,
+        ):
+            continue
         if query_norm and not _doc_matches_search(serialized, query_norm, conc):
             continue
         items.append(serialized)
@@ -718,14 +844,36 @@ async def create_norma_documento(
             concessionaria_slug=conc_slug,
         )
 
+    now_utc = datetime.now(timezone.utc)
     if status_verificacao:
         clean_status = _validate_status(status_verificacao)
     elif upload_meta is not None:
-        clean_status = "oficial_verificado" if clean_scope == "global" else "arquivo_proprio"
+        clean_status = "arquivo_proprio"
     elif clean_url:
         clean_status = "link_portal_sem_pdf"
     else:
         clean_status = "pendente_upload_manual"
+
+    clean_revisao = (revisao or "").strip()[:80]
+    clean_obs = (observacao_verificacao or "").strip()
+    if clean_status == "oficial_verificado":
+        import re as _re
+
+        candidate_hash = _norm_source_hashes().get(clean_url or "")
+        if not candidate_hash and clean_obs:
+            m = _re.search(r"SHA-256\s+([a-f0-9]{64})", clean_obs, _re.IGNORECASE)
+            if m:
+                candidate_hash = m.group(1).lower()
+        if not _has_verified_evidence(
+            url_oficial=clean_url,
+            revisao=clean_revisao,
+            ultima_verificacao_em=now_utc,
+            versao_hash=candidate_hash,
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="Status 'oficial_verificado' exige URL oficial https://, revisão, data de verificação e hash SHA-256 (64 hex) em observacao_verificacao.",
+            )
 
     resolved_formato = upload_meta["formato"] if upload_meta else (formato or "PDF").strip().upper()[:24]
 
@@ -735,7 +883,7 @@ async def create_norma_documento(
         categoria=clean_cat,
         titulo=clean_title[:240],
         codigo_norma=(codigo_norma or "").strip()[:120],
-        revisao=(revisao or "").strip()[:80],
+        revisao=clean_revisao,
         data_publicacao=(data_publicacao or "").strip()[:40],
         formato=resolved_formato,
         url_oficial=clean_url,
@@ -746,8 +894,8 @@ async def create_norma_documento(
         resumo_exigencias=(resumo_exigencias or "").strip(),
         notas_praticas=(notas_praticas or "").strip(),
         status_verificacao=clean_status,
-        ultima_verificacao_em=datetime.now(timezone.utc),
-        observacao_verificacao=(observacao_verificacao or "").strip(),
+        ultima_verificacao_em=now_utc,
+        observacao_verificacao=clean_obs,
     )
     db.add(doc)
     db.commit()
@@ -901,12 +1049,32 @@ async def update_norma_documento(
         doc.content_type = None
         doc.file_size = 0
 
+    now_utc = datetime.now(timezone.utc)
     if status_verificacao is not None:
-        doc.status_verificacao = _validate_status(status_verificacao)
-    elif new_upload_performed and doc.status_verificacao in {"pendente_upload_manual", "link_portal_sem_pdf"}:
-        doc.status_verificacao = "oficial_verificado" if doc.tenant_id is None else "arquivo_proprio"
+        clean_status = _validate_status(status_verificacao)
+        if clean_status == "oficial_verificado":
+            import re as _re
 
-    doc.ultima_verificacao_em = datetime.now(timezone.utc)
+            candidate_hash = _norm_source_hashes().get(doc.url_oficial or "")
+            if not candidate_hash and doc.observacao_verificacao:
+                m = _re.search(r"SHA-256\s+([a-f0-9]{64})", doc.observacao_verificacao, _re.IGNORECASE)
+                if m:
+                    candidate_hash = m.group(1).lower()
+            if not _has_verified_evidence(
+                url_oficial=doc.url_oficial,
+                revisao=doc.revisao,
+                ultima_verificacao_em=now_utc,
+                versao_hash=candidate_hash,
+            ):
+                raise HTTPException(
+                    status_code=422,
+                    detail="Status 'oficial_verificado' exige URL oficial https://, revisão, data de verificação e hash SHA-256 (64 hex) em observacao_verificacao.",
+                )
+        doc.status_verificacao = clean_status
+    elif new_upload_performed and doc.status_verificacao in {"pendente_upload_manual", "link_portal_sem_pdf"}:
+        doc.status_verificacao = "arquivo_proprio"
+
+    doc.ultima_verificacao_em = now_utc
     db.commit()
     db.refresh(doc)
 

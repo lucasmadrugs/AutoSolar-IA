@@ -67,7 +67,7 @@ UPLOAD_LABELS: dict[str, str] = {
     "procuracao_assinada": "Procuração assinada pelo titular",
     "art_assinada": "PDF da ART/TRT emitida (CREA/CFT)",
     "identificacao_titular": "Documento de identificação do titular (RG/CNH ou Contrato Social PJ)",
-    "vista_frontal_padrao": "Vista frontal / levantamento real do padrão (013.13)",
+    "vista_frontal_padrao": "Vista frontal / levantamento real do padrão",
     "planta_situacao": "Planta de situação georreferenciada (UTM)",
     "ess_ensaio": "Relatório de ensaio",
     "ess_certificado": "Certificado do inversor",
@@ -196,51 +196,82 @@ def handle_utility_switch(project: Project, old_utility: str, new_utility: str, 
     old_group = old_mod.ID if old_mod else f"generico/{old_utility}"
     new_group = new_mod.ID if new_mod else f"generico/{new_utility}"
 
-    state = _guided_state_raw(project)
+    hom_cfg = dict(project.homologation_config or {})
+    for foreign_key in (
+        "official_forms",
+        "official_forms_draft",
+        "site_survey",
+        "ac_spd_side",
+        "include_trifilar",
+        "mono_fv_single_pole",
+    ):
+        hom_cfg.pop(foreign_key, None)
+    if hom_cfg.get("credit_allocations"):
+        hom_cfg["credit_allocations"] = [
+            {k: v for k, v in row.items() if k != "document"}
+            for row in hom_cfg["credit_allocations"]
+            if isinstance(row, dict)
+        ]
+    project.homologation_config = hom_cfg
+
+    state = dict(hom_cfg.get("guided_flow") or {})
     state.pop("ess_confirmations", None)
     state.pop("ess_revision", None)
+    state.pop("neo_review", None)
+    state.pop("neo_events", None)
+    state.pop("credit_change_requested", None)
     all_fields = dict(state.get("module_fields") or {})
     discarded_fields: list[str] = []
 
     if old_group == neo.GROUP:
         old_group = manifest_for(old_utility).identidade.id
-        state.pop("neo_review", None)
-        state.pop("neo_events", None)
-        files = state.get("uploads", {})
-        from .utility_modules.neo_gd.retention import archive
-        previous = [v for k, v in files.items() if k in neo.UPLOADS]
-        state["uploads"] = {k: v for k, v in files.items() if k not in neo.UPLOADS}
-        archive(db, ctx, project, state, previous)
     if new_group == neo.GROUP:
         new_group = manifest_for(new_utility).identidade.id
-    if old_group != new_group:
-        old_delta = all_fields.pop(old_group, None)
-        # Compatibilidade se salvo de forma plana anteriormente
-        if not old_delta and all_fields:
-            flat_keys = [k for k, v in all_fields.items() if not isinstance(v, dict)]
-            if flat_keys:
-                old_delta = {k: all_fields.pop(k) for k in flat_keys}
-        if isinstance(old_delta, dict) and old_delta:
-            discarded_fields = sorted(str(k) for k, v in old_delta.items() if v not in (None, "", []))
-            archived = list(state.get("archived_module_deltas") or [])
+
+    files = dict(state.get("uploads") or {})
+    neo_previous = [v for k, v in files.items() if k in neo.UPLOADS]
+    ess_previous = [v for k, v in files.items() if k in ess_review.EVIDENCE.values()]
+    if neo_previous:
+        from .utility_modules.neo_gd.retention import archive
+        state["uploads"] = {k: v for k, v in files.items() if k not in neo.UPLOADS}
+        archive(db, ctx, project, state, neo_previous)
+        files = dict(state.get("uploads") or {})
+    if ess_previous:
+        from app.services.attachment_retention import archive_replaced_version
+        state["uploads"] = {k: v for k, v in files.items() if k not in ess_review.EVIDENCE.values()}
+        archive_replaced_version(
+            db, ctx, project, state, ess_previous,
+            history_key="attachment_history",
+            audit_action="ATTACHMENT_HISTORY_PURGED",
+            allowed_kinds=frozenset(ess_review.EVIDENCE.values()),
+        )
+
+    archived = list(state.get("archived_module_deltas") or [])
+    for group_key, group_val in list(all_fields.items()):
+        if isinstance(group_val, dict) and group_val:
+            discarded_fields.extend(sorted(str(k) for k, v in group_val.items() if v not in (None, "", [])))
             archived.append({
                 "utility": old_utility,
-                "module_id": old_group,
+                "module_id": str(group_key),
                 "archived_at": _utcnow_iso(),
-                "fields": old_delta,
+                "fields": group_val,
             })
-            state["archived_module_deltas"] = archived[-10:]
-        state["module_fields"] = all_fields
+        elif group_val not in (None, "", []):
+            discarded_fields.append(str(group_key))
+    if archived:
+        state["archived_module_deltas"] = archived[-10:]
+    # Nunca ressuscitar rascunho de outra distribuidora ao alternar.
+    state["module_fields"] = {}
 
     notice = {
         "anterior": old_utility,
         "atual": new_utility,
-        "campos_descartados": discarded_fields,
+        "campos_descartados": sorted(set(discarded_fields)),
         "mensagem": (
             f"Concessionária alterada de {old_utility} para {new_utility}. "
             "Dados canônicos (cliente, UC, equipamentos, RT e coordenadas) foram preservados. "
             + (
-                f"Campos específicos do módulo anterior arquivados: {', '.join(discarded_fields)}."
+                f"Campos específicos do módulo anterior arquivados: {', '.join(sorted(set(discarded_fields)))}."
                 if discarded_fields
                 else "Nenhum campo específico do módulo anterior precisou ser descartado."
             )
@@ -799,7 +830,7 @@ def build_guided_flow_response(
                 "(ex.: B1, B2, B3, B4 ou Grupo A)."
             ),
             por_que_exigido="A classe sem subgrupo na fatura não pode ser convertida automaticamente em B1–B4.",
-            norma_ref="REN ANEEL 1.000/2021 · NDU 013 v9.0",
+            norma_ref="REN ANEEL 1.000/2021",
             severidade="pendencia",
             etapa_destino="cliente_uc",
             campo_destino="subgroup",
@@ -995,6 +1026,15 @@ def build_guided_flow_response(
             etapa_destino="cliente_uc",
         )
 
+    neo_portal = None
+    if dossier.sigla_distribuidora == neo.ELEKTRO:
+        from app.services.engineering_engine import compute_engineering_result
+        from app.services.utility_modules.neo_gd.portal import build_elektro_portal_sheet
+
+        neo_portal = build_elektro_portal_sheet(
+            project, profile, dossier, compute_engineering_result(project, db=db), coords_bundle
+        )
+
     return GuidedFlowResponse(
         project_id=project.id,
         project_code=project.code,
@@ -1011,6 +1051,7 @@ def build_guided_flow_response(
         applicant_is_holder=app_ctx["applicant_is_holder"],
         credit_change_requested=app_ctx["credit_change_requested"],
         neo_review=dossier.neo_review,
+        neo_portal=neo_portal,
         module_fields=extra_fields,
         uploads=uploads_map,
         invalidation=InvalidationStatus(

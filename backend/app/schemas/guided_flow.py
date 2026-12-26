@@ -180,6 +180,7 @@ class GuidedFlowResponse(BaseModel):
     applicant_is_holder: bool = True
     credit_change_requested: bool = False
     neo_review: dict | None = None
+    neo_portal: dict[str, Any] | None = None
     module_fields: dict[str, Any] = Field(default_factory=dict)
     uploads: dict[str, UploadStatusItem] = Field(default_factory=dict)
     invalidation: InvalidationStatus

@@ -90,6 +90,29 @@ def notices(code: str) -> list[str]:
     ]
 
 
+def available_modalities(slug: str) -> list[dict]:
+    """Modalidades de compensação e aplicabilidade declaradas pelo módulo Neoenergia."""
+    return [
+        {"id": "local", "rotulo": "Autoconsumo local", "aplicavel": True, "nota": "Geração consumida na própria UC geradora."},
+        {
+            "id": "remoto",
+            "rotulo": "Autoconsumo remoto (mesmo titular)",
+            "aplicavel": True,
+            "nota": "No Grupo Neoenergia exige exatamente 100% nas UCs beneficiárias (sem resíduo na geradora) e mesma titularidade (CPF/CNPJ).",
+        },
+        {
+            "id": "compartilhada",
+            "rotulo": "Geração compartilhada / EMUC / múltiplas UCs",
+            "aplicavel": slug != "neoenergia-elektro",
+            "nota": (
+                "Fora do escopo BT automático da Elektro; exige análise específica."
+                if slug == "neoenergia-elektro"
+                else "Conferir aplicabilidade no módulo da distribuidora."
+            ),
+        },
+    ]
+
+
 def review_entry(project, code: str, config: dict, poles: int, warnings: list[str], errors: list[str]) -> tuple[str, str]:
     return "", ""
 
@@ -329,22 +352,16 @@ def _base_manifest():
                 codigo="4.1",
                 titulo="Portal GD Neoenergia — Campos do Passo 1 (Transcrição / Conferência)",
                 descricao=(
-                    "Os modelos oficiais ficam atrás do login no Portal GD Neoenergia. Preencha os campos do Passo 1 "
-                    "(CNAE, coordenadas GMS SIRGAS2000, carga instalada, FP, ramal, corrente de interrupção, tecnologia e declarações) "
-                    "para gerar a folha pronta de transcrição/conferência."
+                    "Os modelos oficiais ficam atrás do login no Portal GD Neoenergia. "
+                    "Use a folha de transcrição lado a lado para copiar os campos a partir da fonte única "
+                    "e confira os lembretes exclusivos do portal (CNAE, ramal, FP, kA, tecnologia e declarações)."
                 ),
                 quando_se_aplica="Sempre aplicável em projetos Neoenergia / Elektro.",
                 aplicabilidade="sempre",
                 campos_ids=[
                     "uc_number",
                     "coordenadas_gms_sirgas",
-                    "neo_cnae",
                     "neo_carga_instalada_kw",
-                    "neo_fator_potencia",
-                    "neo_tipo_ramal",
-                    "neo_corrente_interrupcao_ka",
-                    "neo_tecnologia_conexao",
-                    "neo_declaracoes_portal_gd",
                 ],
                 documentos_ids=["neoenergia_passo1_transcricao"],
                 observacoes_norma=[
@@ -357,7 +374,7 @@ def _base_manifest():
                 ordem=2,
                 codigo="4.2",
                 titulo="UCs de Compensação / Rateio (Portal GD)",
-                descricao="Relação de UCs beneficiárias e percentuais de rateio para transcrição no Portal GD.",
+                descricao="Relação de UCs beneficiárias (100% sem resíduo na geradora, mesma titularidade) para transcrição no Portal GD.",
                 quando_se_aplica="Somente quando houver UCs beneficiárias / autoconsumo remoto.",
                 aplicabilidade="tem_beneficiarias_ou_rateio",
                 campos_ids=["credit_allocations"],
@@ -405,18 +422,6 @@ def _base_manifest():
                 dica="Convertido automaticamente do pino SIRGAS 2000 confirmado na Etapa 1.",
             ),
             CampoManifesto(
-                id="neo_cnae",
-                canonico=False,
-                rotulo="CNAE da atividade, se solicitado",
-                tipo="text",
-                origem="manual",
-                obrigatorio_quando="sempre",
-                validacao_formato="cnae",
-                norma_ref="Portal GD Neoenergia · Passo 1",
-                etapa_origem="documentos_concessionaria",
-                dica="Ex.: 4711-3/02 (comercial/industrial) ou 0000 (residencial).",
-            ),
-            CampoManifesto(
                 id="neo_carga_instalada_kw",
                 canonico=False,
                 rotulo="Carga instalada declarada da UC (kW)",
@@ -425,71 +430,6 @@ def _base_manifest():
                 obrigatorio_quando="sempre",
                 validacao_formato="numero_positivo",
                 norma_ref="Portal GD Neoenergia · Passo 1 / DIS-NOR-030",
-                etapa_origem="documentos_concessionaria",
-            ),
-            CampoManifesto(
-                id="neo_fator_potencia",
-                canonico=False,
-                rotulo="Fator de potência (FP)",
-                tipo="text",
-                origem="manual",
-                obrigatorio_quando="sempre",
-                norma_ref="Portal GD Neoenergia · Passo 1",
-                etapa_origem="documentos_concessionaria",
-                dica="Ex.: 0,92 (mínimo regulatório).",
-            ),
-            CampoManifesto(
-                id="neo_tipo_ramal",
-                canonico=False,
-                rotulo="Tipo de ramal de entrada",
-                tipo="select",
-                origem="manual",
-                opcoes=[
-                    CampoOpcao(valor="aereo", rotulo="Ramal aéreo"),
-                    CampoOpcao(valor="subterraneo", rotulo="Ramal subterrâneo"),
-                ],
-                obrigatorio_quando="sempre",
-                norma_ref="Portal GD Neoenergia · Passo 1 / DIS-NOR-030",
-                etapa_origem="documentos_concessionaria",
-            ),
-            CampoManifesto(
-                id="neo_corrente_interrupcao_ka",
-                canonico=False,
-                rotulo="Corrente de interrupção nominal do disjuntor geral (kA)",
-                tipo="select",
-                origem="manual",
-                opcoes=[
-                    CampoOpcao(valor="3 kA", rotulo="3 kA"),
-                    CampoOpcao(valor="4.5 kA", rotulo="4,5 kA"),
-                    CampoOpcao(valor="6 kA", rotulo="6 kA"),
-                    CampoOpcao(valor="10 kA", rotulo="10 kA"),
-                ],
-                obrigatorio_quando="sempre",
-                norma_ref="Portal GD Neoenergia · Passo 1",
-                etapa_origem="documentos_concessionaria",
-            ),
-            CampoManifesto(
-                id="neo_tecnologia_conexao",
-                canonico=False,
-                rotulo="Tecnologia de conexão / fonte",
-                tipo="select",
-                origem="manual",
-                opcoes=[
-                    CampoOpcao(valor="fv_inversor_ongrid", rotulo="Solar Fotovoltaica — Inversor On-Grid"),
-                    CampoOpcao(valor="fv_microinversor", rotulo="Solar Fotovoltaica — Microinversor (fora do escopo CAD automático)"),
-                ],
-                obrigatorio_quando="sempre",
-                norma_ref="Portal GD Neoenergia · Passo 1",
-                etapa_origem="documentos_concessionaria",
-            ),
-            CampoManifesto(
-                id="neo_declaracoes_portal_gd",
-                canonico=False,
-                rotulo="Declarações do Passo 1 conferidas (ciência de veracidade, ausência de outra GD não informada e conformidade técnica)",
-                tipo="boolean",
-                origem="manual",
-                obrigatorio_quando="sempre",
-                norma_ref="Portal GD Neoenergia · Passo 1",
                 etapa_origem="documentos_concessionaria",
             ),
             CampoManifesto(
@@ -538,7 +478,7 @@ def _base_manifest():
                 adapter_gerador="module_conference_pdf",
                 nome_arquivo_saida="Conferencia_Neoenergia_Portal_GD_Passo1.pdf",
                 assinatura_exigida="Preenchimento autenticado no Portal GD + assinatura do RT/titular.",
-                nao_substitui=["Formulários oficiais gerados no Portal GD Neoenergia", "Projeto MMGD (.xlsm) oficial"],
+                nao_substitui=["Formulários oficiais gerados no Portal GD Neoenergia"],
                 norma_ref="DIS-NOR-031 Rev. 02 · Portal GD Neoenergia",
             ),
             DocumentoManifesto(
