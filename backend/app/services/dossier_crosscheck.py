@@ -276,13 +276,15 @@ def run_dossier_crosscheck(
     if "allocations_sum_pct" in anexo_ov:
         anexo_sum = round(float(anexo_ov["allocations_sum_pct"]), 2)
         if abs(dos_sum - anexo_sum) > 0.01:
+            is_neo = str(getattr(dossier, "sigla_distribuidora", "") or "").startswith("NEO-")
+            list_label = "Lista de compensação" if is_neo else "Anexo III"
             add_div(
                 "beneficiaries",
                 "Dossiê/Rateio Canônico",
                 f"{dos_sum:.2f}%",
-                "Anexo III",
+                list_label,
                 f"{anexo_sum:.2f}%",
-                "Soma percentual das beneficiárias diverge entre rateio canônico e Anexo III.",
+                f"Soma percentual das beneficiárias diverge entre rateio canônico e {list_label}.",
             )
 
     # 16. Valor contratual (Proposta vs ART)

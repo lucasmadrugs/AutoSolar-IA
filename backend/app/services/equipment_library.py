@@ -572,7 +572,7 @@ def build_datasheets_and_inmetro_bundle_pdf(
     writer = PdfWriter()
 
     cover_lines = [
-        f"Projeto: {project.code} — Cliente: {project.client_name}",
+        f"Projeto: {project.code}",
         f"Concessionária: {project.utility_company} · Potência: {project.system_power_kwp:.2f} kWp / {project.inverter_power_kw:.2f} kW",
         "## 1. Módulo Fotovoltaico Vinculado",
         f"Modelo: {module_doc.model_name if module_doc else 'Não vinculado na biblioteca'}",
@@ -580,8 +580,8 @@ def build_datasheets_and_inmetro_bundle_pdf(
         f"Registro INMETRO: {module_doc.inmetro_registry if module_doc else 'Pendente'}",
         *(
             [
-                f"Arquivo Datasheet: {module_doc.datasheet_filename or '-'} ({'PDF Oficial do Fabricante' if module_doc.datasheet_source_type == 'official_pdf' else 'Ficha Técnica'})",
-                f"Arquivo INMETRO: {module_doc.inmetro_filename or '-'}",
+                f"Datasheet técnico: {'PDF Oficial do Fabricante' if module_doc.datasheet_source_type == 'official_pdf' else 'Ficha Técnica'}",
+                "Registro INMETRO: Documento vinculado" if module_doc.inmetro_url else "Registro INMETRO: Pendente",
             ]
             if module_doc
             else ["Cadastre o PDF na Biblioteca de Equipamentos."]
@@ -592,8 +592,8 @@ def build_datasheets_and_inmetro_bundle_pdf(
         f"Registro INMETRO: {inverter_doc.inmetro_registry if inverter_doc else 'Pendente'}",
         *(
             [
-                f"Arquivo Datasheet: {inverter_doc.datasheet_filename or '-'} ({'PDF Oficial do Fabricante' if inverter_doc.datasheet_source_type == 'official_pdf' else 'Ficha Técnica'})",
-                f"Arquivo INMETRO: {inverter_doc.inmetro_filename or '-'}",
+                f"Datasheet técnico: {'PDF Oficial do Fabricante' if inverter_doc.datasheet_source_type == 'official_pdf' else 'Ficha Técnica'}",
+                "Registro INMETRO: Documento vinculado" if inverter_doc.inmetro_url else "Registro INMETRO: Pendente",
             ]
             if inverter_doc
             else ["Cadastre o PDF na Biblioteca de Equipamentos."]

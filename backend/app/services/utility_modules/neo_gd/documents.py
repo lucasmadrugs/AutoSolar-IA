@@ -72,7 +72,6 @@ def add_documents(project, dossier, eng, files, fc):
         ("Instalada (kW)", f"{rev['installed_kw']} · {rev['band']}"),
         ("Área estimada (m²)", (project.sizing_details or {}).get("estimated_roof_area_m2")),
         ("Carga instalada (kW)", values.get("neo_carga_instalada_kw")),
-        ("Ramal", {"aereo": "Aéreo", "subterraneo": "Subterrâneo"}.get(values.get("neo_tipo_ramal"))), ("Fator de potência", values.get("neo_fator_potencia")),
         ("Módulos", f"{eq.module_count} × {eq.module_model} · {eng.system_power_kwp} kWp"),
         ("Inversor", f"{eq.inverter_model} · {eng.inverter_power_kw} kW"),
         ("Percurso CC / CA (m)", f"{dc.dc_cable_distance_m} / {ac.ac_cable_distance_m}"),
@@ -108,26 +107,41 @@ def add_documents(project, dossier, eng, files, fc):
 
 
 def equipment_index(dossier, fc):
-    paths = [key for key in dossier.neo_review["documents"] if key.startswith(("Anexos/neo_ficha_", "Anexos/neo_registro_"))]
+    from .profiles import UPLOADS
+
+    docs = (dossier.neo_review or {}).get("documents") or {}
+    paths = [key for key in docs if key.startswith(("Anexos/neo_ficha_", "Anexos/neo_registro_"))]
+    rows = []
+    for key in paths:
+        parts = key.split("/")
+        kind = parts[1] if len(parts) > 1 else key
+        label = UPLOADS.get(kind, kind)
+        rows.append((f"{label} ({key})", docs[key]))
     return pdf(dossier, "Datasheets e INMETRO · índice de originais",
                "<p>Consulte no ZIP os arquivos conferidos para os modelos do memorial. "
-               "A revisão humana não substitui a consulta ao registro.</p>" +
-               table([(key, dossier.neo_review["documents"][key]) for key in paths]), fc)
+               "A revisão humana não substitui a consulta ao registro oficial.</p>" +
+               table(rows), fc, identify_project=False)
 
 
 def index_pdf(dossier, manifest, fc):
     from app.services.dossier_manifest import export_manifest
 
     public = export_manifest(manifest)
+    warning_html = ""
+    if public.get("aviso_interno"):
+        warning_html = (
+            f"<div><strong>{text(public['aviso_interno'])}</strong></div>"
+        )
     if "documents" in public:
         record = public["review"]
         rows = [("Versão conferida", record["digest"]), ("Conferência UTC", record["at"]),
                 ("Usuário responsável", record["actor"]), ("Regras", public["rules"]),
                 *public["sources"].items(), *public["documents"].items()]
     else:
-        rows = [(item["filename"], item["sha256"]) for item in public["files"]]
-        rows.extend((key, item["sha256"]) for key, item in public["templates"]["sources"].items())
+        rows = [(item["filename"], item["sha256"]) for item in public.get("files", [])]
+        rows.extend((key, item["sha256"]) for key, item in (public.get("templates") or {}).get("sources", {}).items())
     return pdf(dossier, "Manifesto de conferência · SHA-256",
+               warning_html +
                "<p>Originais separados no ZIP. Hashes antes da consolidação. "
                "A conferência interna não autentica assinaturas, quitação ou registros INMETRO.</p>" +
                table(rows) + "".join(f"<p>{text(reason)}</p>" for reason in public.get("readiness_reasons", [])),

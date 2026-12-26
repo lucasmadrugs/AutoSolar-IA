@@ -34,17 +34,69 @@ def validate_inputs(extras, manifest):
             raise HTTPException(422, f"Revise {allowed[key].rotulo}.")
 
 
+_DIGEST_CONFIG_KEYS = (
+    "uc_number",
+    "consumer_class",
+    "subgroup",
+    "grid_voltage",
+    "entrance_breaker_a",
+    "inverter_phases",
+    "entrance_environment",
+    "remote_self_consumption",
+    "credit_allocations",
+)
+_DIGEST_UPLOAD_KINDS = frozenset(UPLOADS.keys()) | {"identificacao_titular", "procuracao_assinada"}
+
+
+def _safe_ext(storage_key: str) -> str:
+    match = re.search(r"\.(pdf|jpg|jpeg|png|webp)$", str(storage_key or "").lower())
+    return match.group(0) if match else ".pdf"
+
+
+def safe_archive_path(kind: str, storage_key: str) -> str:
+    """Caminho interno seguro para o ZIP/índice sem nome original nem PII do arquivo."""
+    safe_kind = re.sub(r"[^a-z0-9_]+", "_", str(kind or "anexo").lower()).strip("_") or "anexo"
+    return f"Anexos/{safe_kind}/{safe_kind}{_safe_ext(storage_key)}"
+
+
 def review_digest(project, profile, eng, index):
     from app.services.canonical_source import read_canonical_source
     from app.services.guided_flow_service import compute_base_fingerprint
 
+    cfg = project.homologation_config or {}
     state = state_for(project)
-    payload = [VERSION, SOURCES, project.id, eng.input_fingerprint, index,
-               [getattr(profile, key, None) for key in ("company_name", "cnpj", "address", "phone", "professional_title")],
-               compute_base_fingerprint(project, profile),
-               read_canonical_source(project).model_dump(mode="json"), state.get("uploads"),
-               {k: v for k, v in (project.homologation_config or {}).items() if k != "guided_flow"},
-               project.art_config, technical_fields(fields(project))]
+    filtered_cfg = {k: cfg.get(k) for k in _DIGEST_CONFIG_KEYS if k in cfg}
+    neo_photos = cfg.get("neo_photos") or {}
+    if isinstance(neo_photos, dict):
+        filtered_cfg["neo_photos"] = {
+            k: {"sha256": v.get("sha256"), "file_size": v.get("file_size")}
+            for k, v in sorted(neo_photos.items())
+            if isinstance(v, dict)
+        }
+    raw_uploads = state.get("uploads") or {}
+    filtered_uploads = {
+        k: {
+            "sha256": v.get("sha256"),
+            "file_size": v.get("file_size"),
+            "storage_key": v.get("storage_key"),
+        }
+        for k, v in sorted(raw_uploads.items())
+        if k in _DIGEST_UPLOAD_KINDS and isinstance(v, dict)
+    }
+    payload = [
+        VERSION,
+        SOURCES,
+        project.id,
+        eng.input_fingerprint,
+        index,
+        [getattr(profile, key, None) for key in ("company_name", "cnpj", "address", "phone", "professional_title")],
+        compute_base_fingerprint(project, profile),
+        read_canonical_source(project).model_dump(mode="json"),
+        filtered_uploads,
+        filtered_cfg,
+        project.art_config,
+        technical_fields(fields(project)),
+    ]
     return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
 
 
@@ -105,7 +157,7 @@ def collect(project, source, *, include_bytes=False):
             errors.append(f"Arquivo repetido · {label}.")
             continue
         seen.add(digest)
-        path = f"Anexos/{kind}/{name}"
+        path = safe_archive_path(kind, key)
         index[path] = digest
         if include_bytes:
             files[path] = raw
@@ -173,6 +225,8 @@ def evaluate(status, project, profile, cfg, eng, checklist, entry, supported, re
     for check in checklist:
         if valid and check.status == "warning" and resolutions.get(check.code):
             check.status = "ok"
+            check.bucket = "informacao"
+            check.action_label = None
             check.detail += " · Conferência humana registrada em " + recorded["at"]
         if check.status != "ok":
             pending.append(check.title)
