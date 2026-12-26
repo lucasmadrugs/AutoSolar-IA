@@ -50,6 +50,10 @@ ALLOWED_EXTENSIONS_BY_CATEGORY: dict[str, set[str]] = {
     "equipment_inmetro": {".pdf"},
     "procuracao_assinada": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
     "art_assinada": {".pdf"},
+    "ess_ensaio": {".pdf"},
+    "ess_certificado": {".pdf"},
+    "ess_prancha": {".pdf"},
+    "ess_assinatura": {".pdf"},
     "identificacao_titular": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
     "vista_frontal_padrao": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
     "planta_situacao": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
@@ -622,7 +626,16 @@ async def save_uploaded_file(
     try:
         raw_bytes = await read_upload_limited(upload, MAX_FILE_SIZE_BYTES)
         art_fields, art_pages = None, None
-        if category == "art_assinada":
+        if category.startswith("ess_") and category in ALLOWED_EXTENSIONS_BY_CATEGORY:
+            from app.services.art_evidence import inspect_passive_pdf
+            try:
+                await inspect_passive_pdf(raw_bytes, integrador_id)
+            except HTTPException as exc:
+                if exc.status_code != 422:
+                    raise
+                raise HTTPException(422, "Envie um PDF legível, sem conteúdo ativo e com até 15 páginas.") from exc
+            verified_mime = "application/pdf"
+        elif category == "art_assinada":
             from app.services.art_evidence import inspect_pdf
             art_fields, art_pages = await inspect_pdf(raw_bytes, integrador_id)
             verified_mime = "application/pdf"

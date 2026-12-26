@@ -106,6 +106,12 @@ async function apiFetch(path: string, init: RequestInit = {}, allowRetry = true)
   return res;
 }
 
+export class ApiResponseError extends Error {
+  constructor(public readonly status: number, message: string) {
+    super(message);
+  }
+}
+
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
     let detail = `Erro HTTP ${res.status}`;
@@ -119,7 +125,7 @@ async function handleResponse<T>(res: Response): Promise<T> {
     } catch {
       // ignora erro ao ler JSON
     }
-    throw new Error(detail);
+    throw new ApiResponseError(res.status, detail);
   }
   if (res.status === 204) {
     return undefined as T;
@@ -1252,6 +1258,18 @@ export async function locationRequest<T>(path: "preview" | "context", data: obje
 export async function getProjectGuidedFlow(projectId: string): Promise<GuidedFlowResponse> {
   const res = await apiFetch(`/api/v1/projects/${projectId}/guided-flow`, {
     cache: "no-store",
+  });
+  return handleResponse<GuidedFlowResponse>(res);
+}
+
+export async function confirmEssItem(
+  projectId: string,
+  payload: { fingerprint: string; item: string; choice: string; reference?: string },
+): Promise<GuidedFlowResponse> {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/guided-flow/ess-confirmations`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
   });
   return handleResponse<GuidedFlowResponse>(res);
 }

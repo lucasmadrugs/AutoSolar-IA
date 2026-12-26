@@ -357,7 +357,9 @@ def simulate(db, project, config, *, legacy=False):
         warn("disconnect_review", module.DSV)
     v["utility_note"] = rules.get("obs_padrao_entrada", "")
     geometry(project, s, v, warn)
-    plan = electrical(s, v, fleets, rules.get("exige_dsv_ca", False), error, warn)
+    from app.services.ess_review import is_ess
+    plan = electrical(s, v, fleets, rules.get("exige_dsv_ca", False), error, warn,
+                      ess=is_ess(project.utility_company))
     if v.get("module_max_v") and s["voc_max_corrected_v"] > v["module_max_v"]:
         error("module_v", "Voc excede a tensão máxima de sistema do módulo.")
     safety(v, warn)

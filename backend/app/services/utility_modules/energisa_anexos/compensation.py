@@ -47,6 +47,20 @@ def valid_id(doc):
     return True
 
 
+def allocation_summary(percentages):
+    """Anexo III · mesmo critério exato para folha oficial e estudo ESS."""
+    total = Decimal(0)
+    errors = []
+    for i, value in enumerate(percentages, 1):
+        pct = Decimal(str(value))
+        if pct <= 0 or pct != pct.quantize(Decimal("0.01")):
+            errors.append(f"Beneficiária {i} · use percentual positivo com até duas casas decimais.")
+        total += pct
+    if total > 100:
+        errors.append("A soma dos percentuais supera 100%.")
+    return 100 - total, errors
+
+
 def checks(project, cfg):
     f = cfg.official_forms
     items = cfg.credit_allocations
@@ -75,7 +89,6 @@ def checks(project, cfg):
     ):
         errors.append("Confira o telefone residencial e, se houver, o comercial.")
     seen = {cfg.uc_number.strip().lstrip("0")}
-    total = Decimal(0)
     for i, row in enumerate(items, 1):
         doc = digits(row.document)
         where = f"Beneficiária {i} · "
@@ -91,13 +104,8 @@ def checks(project, cfg):
             and not (len(owner) == len(doc) == 14 and owner[:8] == doc[:8])
         ):
             errors.append(where + "titularidade incompatível com autoconsumo remoto.")
-        pct = Decimal(str(row.percentage))
-        if pct <= 0 or pct != pct.quantize(Decimal("0.01")):
-            errors.append(where + "use percentual positivo com até duas casas decimais.")
-        total += pct
-    if total > 100:
-        errors.append("A soma dos percentuais supera 100%.")
-    return errors
+    _, percentage_errors = allocation_summary(row.percentage for row in items)
+    return errors + percentage_errors
 
 
 def _write(c, value, left, right, center, lines=1):

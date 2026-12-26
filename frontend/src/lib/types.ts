@@ -1619,7 +1619,8 @@ export type GuidedUploadKind =
   | "art_assinada"
   | "identificacao_titular"
   | "vista_frontal_padrao"
-  | "planta_situacao";
+  | "planta_situacao"
+  | "ess_ensaio" | "ess_certificado" | "ess_prancha" | "ess_assinatura";
 
 export interface NormaCitada {
   codigo: string;
@@ -1867,7 +1868,36 @@ export interface BeneficiaryFromInvoiceCandidate {
   warnings: string[];
 }
 
+export interface EssReviewReport {
+  fingerprint: string;
+  revision_changed: boolean;
+  sources: { norm: string; policy: string; vigencia: string; vigencia_confirmada: boolean };
+  notice: string;
+  study_only: boolean;
+  scope_notice: string;
+  allocation_errors: string[];
+  notices: string[];
+  items: {
+    id: string;
+    code: string;
+    title: string;
+    text: string;
+    level: string;
+    choices: Record<string, string>;
+    choice: string | null;
+    confirmed: boolean;
+    stale: boolean;
+    at: string | null;
+    by: string | null;
+    actor_name: string | null;
+    role: string | null;
+    reference: string | null;
+    evidence: {kind: GuidedUploadKind; sha256: string | null; present: boolean; stored_sha256: string | null} | null;
+  }[];
+}
+
 export interface GuidedFlowResponse {
+  ess_review?: EssReviewReport | null;
   project_id: string;
   project_code: string;
   utility_company: string;

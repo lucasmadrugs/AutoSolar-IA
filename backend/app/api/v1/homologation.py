@@ -512,6 +512,9 @@ def download_individual_homologation_pdf(
     from app.services.quota_service import enforce_operation_quota, record_usage_event
 
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    from app.services.ess_review import is_ess
+    if is_ess(project.utility_company) and payload and payload.model_fields_set:
+        raise HTTPException(422, "CONFIG_NAO_SALVA · Salve e revise os dados da ESS antes de gerar o documento.")
     is_print = doc_key == "official_print" or (
         doc_key in ("access_form", "memorial") and module_for(project.utility_company) is not None
     )
@@ -652,6 +655,25 @@ def get_project_homologation_manifest(
     )
 
 
+def _check_export(db, project, profile, mode, payload):
+    from app.services.dossier_manifest import reject_unsaved_export
+    from app.services.guided_flow_service import build_guided_flow_response
+
+    reject_unsaved_export(mode, payload)
+    if mode != "pronto":
+        return
+    review = build_guided_flow_response(db, project, profile).revisao_final
+    if review.bloqueado_exportacao_pronto:
+        reasons = list(review.motivos_pronto)
+        has_allocation_error = any(reason.startswith("ESS_RATEIO ·") for reason in reasons)
+        reasons.extend(
+            f"{p.codigo} · {p.titulo}" for p in review.pendencias
+            if p.severidade in {"erro_grave", "pendencia"}
+            and not (has_allocation_error and p.codigo == "CHK_CREDIT_ALLOCATION")
+        )
+        raise HTTPException(422, list(dict.fromkeys(reasons)))
+
+
 @router.post("/projects/{project_id}/homologation/dossier/zip")
 def download_homologation_zip(
     project_id: str,
@@ -667,22 +689,13 @@ def download_homologation_zip(
     from app.services.quota_service import enforce_operation_quota, record_usage_event
 
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    from app.services.guided_flow_service import record_artifact_generation
+
+    _check_export(db, project, profile, export_mode, payload)
     attempt_id = enforce_operation_quota(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="zip"
     )
-    profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    from app.services.guided_flow_service import build_guided_flow_response, record_artifact_generation
-
-    if export_mode == "pronto":
-        flow = build_guided_flow_response(db, project, profile)
-        if flow.revisao_final.bloqueado_exportacao_pronto:
-            raise HTTPException(
-                status_code=422,
-                detail=flow.revisao_final.motivos_pronto + [
-                    f"{p.codigo} · {p.titulo}" for p in flow.revisao_final.pendencias
-                    if p.severidade in {"erro_grave", "pendencia"}
-                ],
-            )
     started = time.monotonic()
     try:
         with guarded_operation("zip", tenant=ctx.integrador_id):
@@ -755,18 +768,9 @@ def download_homologation_unified_pdf(
     """Gera e devolve o Dossiê Unificado em PDF Único com capa e índice paginado."""
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    from app.services.guided_flow_service import build_guided_flow_response, record_artifact_generation
+    from app.services.guided_flow_service import record_artifact_generation
 
-    if export_mode == "pronto":
-        flow = build_guided_flow_response(db, project, profile)
-        if flow.revisao_final.bloqueado_exportacao_pronto:
-            raise HTTPException(
-                status_code=422,
-                detail=flow.revisao_final.motivos_pronto + [
-                    f"{p.codigo} · {p.titulo}" for p in flow.revisao_final.pendencias
-                    if p.severidade in {"erro_grave", "pendencia"}
-                ],
-            )
+    _check_export(db, project, profile, export_mode, payload)
     try:
         with metered_operation(db, ctx, "pdf"):
             pdf_bytes, pdf_name = generate_unified_dossier_pdf(

@@ -89,7 +89,10 @@ def test_project_above_10(account):
     ]:
         payload = dict(LARGE, site_survey=dict(SURVEY, **changes))
         r = client.post(base + "/document/site_dxf", json=payload, headers=EXPORT)
-        assert r.status_code == 422 and alert in r.text, r.text[:250]
+        assert r.status_code == 422 and "CONFIG_NAO_SALVA" in r.text
+        preview = client.post(base + "/preview", json=payload)
+        assert preview.status_code == 200
+        assert alert in str(preview.json()["bloqueios_exportacao"]), preview.text[:250]
     r = client.post(base + "/dossier/zip", headers=EXPORT)
     assert r.status_code == 200, r.text[:200]
     with ZipFile(io.BytesIO(r.content)) as z:
@@ -207,10 +210,17 @@ def test_matching_spd_position_in_both_diagrams(account):
     client, url = _study(account)
     base = url + "/homologation"
     r = client.post(base + "/document/tri_dxf", json={"ac_spd_side": None}, headers=EXPORT)
-    assert r.status_code == 422 and "lado do DPS CA" in r.text
+    assert r.status_code == 422 and "CONFIG_NAO_SALVA" in r.text
+    preview = client.post(base + "/preview", json={"ac_spd_side": None})
+    assert preview.status_code == 200
+    assert "lado do DPS CA" in str(preview.json()["bloqueios_exportacao"])
     for side in ("rede", "inversor"):
+        saved = client.put(base + "/config", json=dict(LARGE, ac_spd_side=side))
+        assert saved.status_code == 200 and not saved.json()["bloqueios_exportacao"]
         for key in ("cad_dxf", "tri_dxf"):
-            response = client.post(base + "/document/" + key, json={"ac_spd_side": side}, headers=EXPORT)
+            rejected = client.post(base + "/document/" + key, json={"ac_spd_side": side}, headers=EXPORT)
+            assert rejected.status_code == 422 and "CONFIG_NAO_SALVA" in rejected.text
+            response = client.post(base + "/document/" + key, headers=EXPORT)
             assert response.status_code == 200
             doc, text = _read(response.content)
             assert doc.ezdxf_metadata()["lado_dps_ca"] == side and f"lado {side}" in text

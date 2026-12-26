@@ -157,7 +157,15 @@ class CoordenadasSirgasPayload(BaseModel):
     erro: str | None = None
 
 
+class EssConfirmation(BaseModel, extra="forbid"):
+    item: str = Field(max_length=40)
+    choice: str = Field(max_length=40)
+    fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
+    reference: str | None = Field(default=None, max_length=100)
+
+
 class GuidedFlowResponse(BaseModel):
+    ess_review: dict[str, Any] | None = None
     project_id: str
     project_code: str
     utility_company: str

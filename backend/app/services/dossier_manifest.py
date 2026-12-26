@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.core.config import settings
+from app.services.ess_review import build_ess_review, effective_pronto
 from app.services.dossier_crosscheck import CrossCheckReport
 from app.services.engineering_validations import NORMATIVE_SOURCES
 
@@ -16,7 +17,19 @@ def _sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def readiness_reasons(project, profile, dossier, eng, crosscheck, stale=None):
+def reject_unsaved_export(mode, override):
+    # model_fields_set mantém inclusive campos enviados explicitamente como null.
+    if mode == "pronto" and override is not None and (
+        override if isinstance(override, dict) else override.model_fields_set
+    ):
+        from fastapi import HTTPException
+        raise HTTPException(422, [
+            "CONFIG_NAO_SALVA · Salve as alterações, confira a ART/TRT e refaça a revisão. "
+            "O pacote pronto só aceita dados salvos."
+        ])
+
+
+def readiness_reasons(project, profile, dossier, eng, crosscheck, stale=None, *, ess_report=None):
     """Mesma decisão para revisão, manifesto e pacote final."""
     if stale is None:
         from app.services.guided_flow_service import compute_base_fingerprint, _guided_state_raw
@@ -25,7 +38,13 @@ def readiness_reasons(project, profile, dossier, eng, crosscheck, stale=None):
         if generated:
             current = compute_base_fingerprint(project, profile)
             stale = [key for key, value in generated.items() if value != current]
-    reasons = [f"{f.code} · {f.title}" for f in (*eng.blockers, *eng.pronto_blockers)]
+    report = ess_report or build_ess_review(project, profile, eng)
+    reasons = [f"{f.code} · {f.title}" for f in (*eng.blockers, *effective_pronto(eng, report))]
+    if report:
+        reasons.append("ESS_ESTUDO · " + report["notice"])
+        reasons.extend(f"ESS_RATEIO · {error}" for error in report["allocation_errors"])
+        reasons.extend(f"{i['code']} · {i['title']}" for i in report["items"]
+                       if not i["confirmed"] and not (i["id"] == "compensacao" and report["allocation_errors"]))
     review = getattr(dossier, "art_review", None) or {}
     if review.get("blocked", True):
         reasons.append("ART/TRT · " + review.get("message", "Confira o documento emitido no conselho."))
@@ -36,7 +55,7 @@ def readiness_reasons(project, profile, dossier, eng, crosscheck, stale=None):
         reasons.append("CROSSCHECK · Conferência cruzada incompleta ou divergente")
         reasons.extend(f"{d.field} · {d.value_a} × {d.value_b}" for d in crosscheck.divergences)
     reasons.extend(f"STALE_{key.upper()} · Regere o artefato" for key in stale)
-    return reasons
+    return list(dict.fromkeys(reasons))
 
 
 def build_dossier_manifest(
@@ -81,7 +100,13 @@ def build_dossier_manifest(
         if fname != "00_Manifesto_Dossie.json"
     ]
 
-    reasons = readiness_reasons(project, profile, dossier, eng, crosscheck)
+    report = build_ess_review(project, profile, eng, verify_files=files_bytes is not None)
+    if report:
+        crosscheck = crosscheck.model_copy(deep=True)
+        for divergence in crosscheck.divergences:
+            # Não reproduzir valores da conferência privada em motivos ou divergências públicas.
+            divergence.value_a = divergence.value_b = "valor omitido"
+    reasons = readiness_reasons(project, profile, dossier, eng, crosscheck, ess_report=report)
     from app.services.utility_modules.documents import ART
 
     review = dict(getattr(dossier, "art_review", {}) or {})
@@ -92,14 +117,27 @@ def build_dossier_manifest(
         ):
             reasons.append("ART/TRT · PDF ausente ou alterado no pacote.")
         review["included"] = bool(original)
+    if report:
+        report.pop("fingerprint", None)
+        for item in report["items"]:
+            if evidence := item["evidence"]:
+                item["evidence"] = {
+                    "kind": evidence["kind"],
+                    "present": evidence["present"],
+                    "integrity": ("verificado" if evidence["sha256"] else "pendente")
+                    if files_bytes is not None else "não verificado nesta consulta",
+                }
+            for private in ("by", "reference", "actor_name"):
+                item.pop(private, None)
     eq = eng.equipment
     return {
         "manifest_version": MANIFEST_VERSION,
+        "ess_review": report,
         "art_trt": review,
         "platform_version": settings.app_version,
         "engineering_schema_version": eng.schema_version,
         "engineering_rules_version": eng.rules_version,
-        "input_fingerprint": eng.input_fingerprint,
+        "input_fingerprint": None if report else eng.input_fingerprint,
         "project_code": getattr(project, "code", ""),
         "utility_company": getattr(project, "utility_company", ""),
         "export_mode": "estudo" if reasons else export_mode,
@@ -132,12 +170,12 @@ def build_dossier_manifest(
         "alerts": [f.model_dump() for f in (eng.alerts or [])],
         "blockers": {
             "hard_blockers": [f.model_dump() for f in (eng.blockers or [])],
-            "pronto_blockers": [f.model_dump() for f in (eng.pronto_blockers or [])],
+            "pronto_blockers": [f.model_dump() for f in effective_pronto(eng, report)],
             "export_blockers": list(getattr(dossier, "bloqueios_exportacao", []) or []),
         },
         "crosscheck": crosscheck.model_dump(),
         "approval": {
-            "approved_by": approved_by or (getattr(profile, "engineer_name", None) if profile else None) or "",
+            "approved_by": "Revisão de estudo" if report else approved_by or (getattr(profile, "engineer_name", None) if profile else None) or "",
             "declaration": declaration or "",
             "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         },

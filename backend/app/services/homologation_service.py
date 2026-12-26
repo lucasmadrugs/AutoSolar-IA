@@ -12,6 +12,7 @@ from typing import Any
 
 from fastapi import HTTPException
 from pypdf import PdfReader, PdfWriter
+from app.services.utility_modules import code_for
 from app.schemas.homologation import EntryData
 from app.services.utility_modules import BY_SLUG, documents, module_for
 from app.services.utility_modules.energisa_anexos import board
@@ -85,6 +86,9 @@ def _merge_config(project: Project, config_override: HomologationConfigInput | N
     saved = project.homologation_config or {}
     from app.services.canonical_source import read_canonical_source
 
+    from app.services.ess_review import is_ess, checked_state
+    if is_ess(project.utility_company):
+        checked_state(saved)
     source = read_canonical_source(project)
     merged = dict(saved, uc_number=source.uc_number, consumer_class=source.consumer_class, subgroup=source.subgroup)
     if config_override is not None:
@@ -95,7 +99,11 @@ def _merge_config(project: Project, config_override: HomologationConfigInput | N
                 merged.setdefault(key, sizing[key])
         for key in ("module_doc_id", "inverter_doc_id"):
             merged.setdefault(key, sizing.get("selected_" + key))
-    cfg = HomologationConfigInput(**merged)
+    from pydantic import ValidationError
+    try:
+        cfg = HomologationConfigInput(**merged)
+    except ValidationError as exc:
+        raise HTTPException(422, "Confira os dados salvos do formulário, da vistoria e do rateio.") from exc
     if "energisa" in project.utility_company.lower():
         from app.services.canonical_source import resolve_energisa_effective_forms
         return resolve_energisa_effective_forms(project, cfg)
@@ -132,7 +140,7 @@ def evaluate_homologation_dossier(
             alloc.document = ""
     entry = None
     if module:
-        entrance_voltage_v = module.entry_voltage(module.BY_SLUG[slug], cfg.grid_voltage, POLES[project.connection_type])
+        entrance_voltage_v = module.entry_voltage(code_for(module, slug), cfg.grid_voltage, POLES[project.connection_type])
     from app.services.canonical_source import is_grupo_b_subgroup
 
     if ((module or layout.render) and (not (layout.spec or {}).get("somente_estudo") or project.status == "modelo")
@@ -436,7 +444,22 @@ def evaluate_homologation_dossier(
     allows_residual = bool(module and getattr(module, "ALLOWS_RESIDUAL_BENEFICIARY_SUM", False))
     # Formulários oficiais validam percentuais e titularidade no módulo específico.
     if cfg.remote_self_consumption and not cfg.official_forms:
-        if allows_residual and 0.0 < alloc_sum <= 100.05 and len(cfg.credit_allocations) > 0:
+        if module and code_for(module, slug) == "ESS":
+            from app.services.utility_modules.energisa_anexos.compensation import allocation_summary
+
+            balance, errors = allocation_summary(item.percentage for item in cfg.credit_allocations)
+            if not cfg.credit_allocations:
+                errors.append("Informe as beneficiárias.")
+            checklist.append(ComplianceCheckItem(
+                code="CREDIT_ALLOCATION",
+                title="Rateio de créditos · Anexo III",
+                status="error" if errors else "ok",
+                detail=" ".join(errors) if errors else (
+                    f"Beneficiárias somam {_fmt_num(float(100 - balance), 2)}%. "
+                    f"Resíduo de {_fmt_num(float(balance), 2)}% mantido na UC geradora."
+                ),
+            ))
+        elif allows_residual and 0.0 < alloc_sum <= 100.05 and len(cfg.credit_allocations) > 0:
             residuo = max(0.0, round(100.0 - alloc_sum, 2))
             checklist.append(
                 ComplianceCheckItem(
@@ -506,7 +529,7 @@ def evaluate_homologation_dossier(
                 power.detail = ("Estimativa para FP unitário. Aplicar o fator de potência da instalação "
                                 "antes de confirmar o limite em kW (NT.00020, p. 45).")
     mod_scope_errs = (
-        module.scope_errors(project, module.BY_SLUG[slug], cfg.model_dump())
+        module.scope_errors(project, code_for(module, slug), cfg.model_dump())
         if module and hasattr(module, "scope_errors") and slug in getattr(module, "BY_SLUG", {})
         else []
     )
@@ -879,6 +902,8 @@ def _plaque_data(project: Project) -> tuple[int, int, str, str | None]:
     plate = layout.spec["topologia"]["placa_gd"]
     w, h = (n * 10 for n in plate["dimensoes_cm"])
     instruction = f"{layout.spec['norma_base']} · {plate['referencia']} · {plate['instalacao']}"
+    if canonical.utility_key == "Energisa Sul-Sudeste":
+        instruction += " · Dimensões ilustrativas, confirmar cotas com o RT."
     yellow = "#FFCC24" if w == h else "#FFEF00"
     texts = []
     positions = (.245, .51, .635, .84)
@@ -1723,9 +1748,15 @@ def generate_homologation_zip(
     """Empacota todo o dossiê de homologação em um arquivo .ZIP padronizado com manifesto verificável."""
     import json
     from app.services.dossier_crosscheck import generated_sheet_cells, run_dossier_crosscheck
-    from app.services.dossier_manifest import build_dossier_manifest
+    from app.services.dossier_manifest import build_dossier_manifest, reject_unsaved_export
+    from app.services.ess_review import STUDY_NOTICE, is_ess
 
+    reject_unsaved_export(export_mode, config_override)
+    if export_mode == "pronto" and is_ess(project.utility_company):
+        raise HTTPException(422, ["ESS_ESTUDO · " + STUDY_NOTICE])
     dossier, files = _build_all_dossier_artifacts(db, project, profile, config_override, include_dxf=True)
+    if is_ess(project.utility_company) and "00_Pendencias.txt" in files:
+        files["00_Pendencias.txt"] = (STUDY_NOTICE + "\n").encode() + files["00_Pendencias.txt"]
     zip_materials(project, files)
     if drawing := location_dxf(project):
         files["Localizacao_SIRGAS2000_Estudo.dxf"] = drawing
@@ -1780,6 +1811,12 @@ def generate_unified_dossier_pdf(
     export_mode: str = "estudo",
 ) -> tuple[bytes, str]:
     """Mescla os PDFs do dossiê em um único PDF com capa institucional, declaração de escopo/modelos e índice paginado."""
+    from app.services.dossier_manifest import reject_unsaved_export
+    from app.services.ess_review import STUDY_NOTICE, is_ess
+
+    reject_unsaved_export(export_mode, config_override)
+    if export_mode == "pronto" and is_ess(project.utility_company):
+        raise HTTPException(422, ["ESS_ESTUDO · " + STUDY_NOTICE])
     fc = FontConfiguration()
     dossier, files = _build_all_dossier_artifacts(
         db,
@@ -1904,6 +1941,9 @@ def generate_unified_dossier_pdf(
         if dossier.apto_para_protocolo
         else "PACOTE DE ESTUDO / CONFERÊNCIA — substituir modelos ausentes e revisar pendências antes do protocolo"
     )
+
+    if is_ess(project.utility_company):
+        readiness_label = STUDY_NOTICE
 
     cover_html = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"/>

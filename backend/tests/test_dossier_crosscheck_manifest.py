@@ -201,7 +201,10 @@ def test_clean_crosscheck_and_five_planted_divergences(env):
                 crosscheck_overrides={"art": {"system_power_kwp": 9.99}},
             )
         assert exc.value.status_code == 422
-        assert "9.99" in str(exc.value.detail)
+        assert "ESS_ESTUDO" in str(exc.value.detail)
+        # A recusa ESS antecede a montagem. O diagnóstico interno ainda identifica a potência divergente.
+        from app.services.dossier_manifest import readiness_reasons
+        assert any("9.99" in reason for reason in readiness_reasons(project, profile, dossier, eng, r1))
 
 
 def test_zip_manifest_endpoint_tenant_isolation_and_no_pii_logs(env, caplog):
