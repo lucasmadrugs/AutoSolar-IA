@@ -7,6 +7,7 @@ import { AdminDataTable, type AdminColumn } from "@/components/admin/AdminDataTa
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { StatusAlert } from "@/components/ui/status-alert";
 import {
   formatAdminInteger,
   formatDateTimeSaoPaulo,
@@ -137,7 +138,7 @@ export function AdminCompaniesView({
             Empresas
           </h1>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">
-            Integradoras cadastradas com contagem de membros, projetos e última atividade registrada. CNPJs exibidos de forma mascarada (LGPD).
+            Integradoras cadastradas com contagem de membros e projetos. Última atividade agrega projetos, sessões e logs de auditoria. CNPJs exibidos de forma mascarada (LGPD).
           </p>
         </div>
         {onRetry && (
@@ -179,6 +180,14 @@ export function AdminCompaniesView({
           )}
         </div>
       </form>
+
+      {data?.search_truncated && (
+        <StatusAlert
+          severity="warning"
+          title="Busca parcial (limite de varredura atingido)"
+          description={`Para proteger o servidor ao buscar em nomes criptografados, apenas os ${formatAdminInteger(data.search_scan_limit)} registros mais recentes (ou o teto de correspondências) foram avaliados. Refine o termo para restringir os resultados.`}
+        />
+      )}
 
       <AdminDataTable
         caption="Empresas integradoras cadastradas"

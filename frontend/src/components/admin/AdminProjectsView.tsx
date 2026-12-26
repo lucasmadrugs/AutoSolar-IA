@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { StatusAlert } from "@/components/ui/status-alert";
 import {
   formatAdminInteger,
   formatDateTimeSaoPaulo,
@@ -278,6 +279,14 @@ export function AdminProjectsView({
           </div>
         </div>
       </form>
+
+      {data?.search_truncated && (
+        <StatusAlert
+          severity="warning"
+          title="Busca por empresa parcial (limite de varredura atingido)"
+          description={`A busca no nome das empresas avaliou os ${formatAdminInteger(data.search_scan_limit)} registros mais recentes (ou o teto de correspondências). Para localizar um projeto específico fora dessa janela, busque pelo código ou filtre por concessionária/etapa.`}
+        />
+      )}
 
       <AdminDataTable
         caption="Projetos cadastrados (sem dados do cliente final)"

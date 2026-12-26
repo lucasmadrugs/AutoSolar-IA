@@ -8,7 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { StatusAlert } from "@/components/ui/status-alert";
 import {
+  formatAdminInteger,
   formatDateTimeSaoPaulo,
   formatPlatformRole,
   formatTenantRole,
@@ -97,12 +99,12 @@ const COLUMNS: AdminColumn<AdminUserItem, AdminUserSortBy>[] = [
     ),
   },
   {
-    key: "last_login_at",
-    label: "Último login",
-    sortKey: "last_login_at",
+    key: "last_session_at",
+    label: "Sessão mais recente",
+    sortKey: "last_session_at",
     render: (row) => (
       <span className="whitespace-nowrap font-mono text-xs text-[var(--ink-muted)]">
-        {formatDateTimeSaoPaulo(row.last_login_at)}
+        {formatDateTimeSaoPaulo(row.last_session_at)}
       </span>
     ),
   },
@@ -136,7 +138,8 @@ export function AdminUsersView({
             Usuários
           </h1>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">
-            Contas cadastradas, empresa vinculada, papéis e último login registrado em sessão. Verificação de e-mail não existe no cadastro atual e foi omitida.
+            Contas cadastradas, empresa vinculada e papéis. A coluna &quot;Sessão mais recente&quot; vem de{" "}
+            <span className="font-mono text-[13px]">user_sessions</span> (não existe coluna dedicada de último login). Verificação de e-mail (<span className="font-mono text-[13px]">email_verified</span>) não existe no cadastro atual e foi omitida.
           </p>
         </div>
         {onRetry && (
@@ -156,7 +159,7 @@ export function AdminUsersView({
       >
         <div className="space-y-1.5">
           <label htmlFor="admin-users-search" className="text-xs font-semibold text-[var(--ink-muted)]">
-            Buscar por nome ou e-mail
+            Buscar por nome ou e-mail (e-mail completo usa índice cego)
           </label>
           <Input
             id="admin-users-search"
@@ -195,6 +198,14 @@ export function AdminUsersView({
           )}
         </div>
       </form>
+
+      {data?.search_truncated && (
+        <StatusAlert
+          severity="warning"
+          title="Busca parcial (limite de varredura atingido)"
+          description={`Para proteger o servidor ao buscar em campos criptografados, apenas os ${formatAdminInteger(data.search_scan_limit)} registros mais recentes (ou o teto de correspondências) foram avaliados. Para localizar uma conta fora dessa janela, informe o e-mail completo exato.`}
+        />
+      )}
 
       <AdminDataTable
         caption="Usuários cadastrados na plataforma"

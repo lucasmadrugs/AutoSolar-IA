@@ -73,6 +73,8 @@ const PROJECT_STATUS_LABELS: Record<string, string> = {
   concluído: "Concluído",
   cancelado: "Cancelado",
   arquivado: "Arquivado",
+  nao_informado: "Não informado",
+  outro_status: "Outro status",
 };
 
 export function formatProjectStatus(status: string | null | undefined): string {
@@ -109,5 +111,6 @@ export function formatAuditMetadata(metadata: Record<string, AdminMetadataValue>
 export function formatPlanLabel(plan: string | null | undefined): string {
   if (!plan) return "Sem plano";
   if (plan === "free_dev") return "Beta / Free Dev";
+  if (plan === "outro") return "Outro";
   return plan;
 }

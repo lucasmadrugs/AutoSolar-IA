@@ -55,6 +55,8 @@ export interface AdminCompanyListResponse {
   page: number;
   page_size: number;
   total_pages: number;
+  search_truncated: boolean;
+  search_scan_limit: number | null;
 }
 
 export interface AdminUserItem {
@@ -67,7 +69,7 @@ export interface AdminUserItem {
   platform_role: string | null;
   ativo: boolean;
   created_at: string;
-  last_login_at: string | null;
+  last_session_at: string | null;
 }
 
 export interface AdminUserListResponse {
@@ -76,6 +78,8 @@ export interface AdminUserListResponse {
   page: number;
   page_size: number;
   total_pages: number;
+  search_truncated: boolean;
+  search_scan_limit: number | null;
 }
 
 export interface AdminProjectFilterOptions {
@@ -106,6 +110,8 @@ export interface AdminProjectListResponse {
   page_size: number;
   total_pages: number;
   filters: AdminProjectFilterOptions;
+  search_truncated: boolean;
+  search_scan_limit: number | null;
 }
 
 export type AdminMetadataValue = string | number | boolean | null;
@@ -115,7 +121,6 @@ export interface AdminAuditItem {
   timestamp: string;
   actor_user_id: string | null;
   actor_name: string | null;
-  actor_email: string | null;
   acao: string;
   entidade: string;
   entidade_id: string | null;
@@ -145,7 +150,7 @@ export type AdminUserSortBy =
   | "role"
   | "platform_role"
   | "ativo"
-  | "last_login_at";
+  | "last_session_at";
 
 export type AdminProjectSortBy =
   | "created_at"

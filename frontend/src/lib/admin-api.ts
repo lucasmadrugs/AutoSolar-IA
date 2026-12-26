@@ -54,17 +54,29 @@ function safeErrorMessage(status: number): string {
   if (status === 401) return "Sua sessão expirou. Faça login novamente.";
   if (status === 403) return "Acesso restrito a administradores da plataforma.";
   if (status === 422) return "Os filtros ou a ordenação informados são inválidos.";
+  if (status === 429) return "Muitas consultas em sequência. Aguarde alguns segundos e tente novamente.";
   if (status >= 500) return "Erro interno ao consultar o painel administrativo. Tente novamente.";
   return "Não foi possível carregar os dados administrativos.";
 }
 
-async function adminGet<T>(path: string, allowRetry = true): Promise<T> {
+function buildSearchHeaders(search?: string): Record<string, string> | undefined {
+  const trimmed = search?.trim();
+  if (!trimmed) return undefined;
+  return { "X-Admin-Search": encodeURIComponent(trimmed) };
+}
+
+async function adminGet<T>(
+  path: string,
+  extraHeaders?: Record<string, string>,
+  allowRetry = true,
+): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {
       method: "GET",
       credentials: "include",
       cache: "no-store",
+      headers: extraHeaders,
     });
   } catch {
     throw new AdminApiError(0, "Falha de comunicação com o servidor. Tente novamente.");
@@ -72,7 +84,7 @@ async function adminGet<T>(path: string, allowRetry = true): Promise<T> {
 
   if (res.status === 401 && allowRetry) {
     const refreshed = await attemptRefresh();
-    if (refreshed) return adminGet<T>(path, false);
+    if (refreshed) return adminGet<T>(path, extraHeaders, false);
   }
 
   if (!res.ok) {
@@ -108,12 +120,12 @@ export function listAdminCompanies(
 ): Promise<AdminCompanyListResponse> {
   return adminGet<AdminCompanyListResponse>(
     `/api/admin/companies${buildQuery({
-      search: params.search?.trim() || undefined,
       page: params.page ?? 1,
       page_size: params.pageSize ?? 20,
       sort_by: params.sortBy ?? "created_at",
       sort_dir: params.sortDir ?? "desc",
     })}`,
+    buildSearchHeaders(params.search),
   );
 }
 
@@ -129,13 +141,13 @@ export interface ListUsersParams {
 export function listAdminUsers(params: ListUsersParams = {}): Promise<AdminUserListResponse> {
   return adminGet<AdminUserListResponse>(
     `/api/admin/users${buildQuery({
-      search: params.search?.trim() || undefined,
       platform_role: params.platformRole && params.platformRole !== "all" ? params.platformRole : undefined,
       page: params.page ?? 1,
       page_size: params.pageSize ?? 20,
       sort_by: params.sortBy ?? "created_at",
       sort_dir: params.sortDir ?? "desc",
     })}`,
+    buildSearchHeaders(params.search),
   );
 }
 
@@ -156,7 +168,6 @@ export function listAdminProjects(
 ): Promise<AdminProjectListResponse> {
   return adminGet<AdminProjectListResponse>(
     `/api/admin/projects${buildQuery({
-      search: params.search?.trim() || undefined,
       utility: params.utility && params.utility !== "ALL" ? params.utility : undefined,
       status: params.status && params.status !== "ALL" ? params.status : undefined,
       stage: params.stage && params.stage !== "ALL" ? params.stage : undefined,
@@ -166,6 +177,7 @@ export function listAdminProjects(
       sort_by: params.sortBy ?? "updated_at",
       sort_dir: params.sortDir ?? "desc",
     })}`,
+    buildSearchHeaders(params.search),
   );
 }
 
@@ -181,12 +193,12 @@ export interface ListAuditParams {
 export function listAdminAudit(params: ListAuditParams = {}): Promise<AdminAuditListResponse> {
   return adminGet<AdminAuditListResponse>(
     `/api/admin/audit${buildQuery({
-      search: params.search?.trim() || undefined,
       action: params.action && params.action !== "ALL" ? params.action : undefined,
       page: params.page ?? 1,
       page_size: params.pageSize ?? 20,
       sort_by: params.sortBy ?? "timestamp",
       sort_dir: params.sortDir ?? "desc",
     })}`,
+    buildSearchHeaders(params.search),
   );
 }

@@ -58,8 +58,10 @@ const COLUMNS: AdminColumn<AdminAuditItem, AdminAuditSortBy>[] = [
     render: (row) => (
       <div className="min-w-[170px]">
         <p className="font-medium text-[var(--ink)]">{row.actor_name ?? "Sistema"}</p>
-        {row.actor_email && (
-          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{row.actor_email}</p>
+        {row.actor_user_id && (
+          <p className="mt-0.5 font-mono text-[11px] text-[var(--ink-muted)]">
+            ID: {row.actor_user_id.slice(0, 8)}
+          </p>
         )}
       </div>
     ),
@@ -91,7 +93,7 @@ const COLUMNS: AdminColumn<AdminAuditItem, AdminAuditSortBy>[] = [
   {
     key: "resultado",
     label: "Resultado",
-    render: () => <Badge variant="emerald">Registrado</Badge>,
+    render: () => <Badge variant="outline">Registrado</Badge>,
   },
   {
     key: "metadata",
@@ -134,8 +136,8 @@ export function AdminAuditView({
             Auditoria global
           </h1>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">
-            Ações efetivadas em normas globais, catálogo global e papéis da plataforma. A tabela{" "}
-            <span className="font-mono text-[13px]">audit_logs</span> não armazena coluna de resultado separado (registra apenas eventos concluídos).
+            Eventos gravados em normas globais, catálogo global e papéis da plataforma. A tabela{" "}
+            <span className="font-mono text-[13px]">audit_logs</span> não possui coluna de resultado nem registra tentativas que falharam; o selo &quot;Registrado&quot; indica apenas que a linha foi gravada. O nome do ator é mantido no beta fechado para distinguir os 2 sócios operadores (e-mail omitido).
           </p>
         </div>
         {onRetry && (

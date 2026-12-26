@@ -248,7 +248,7 @@ export function AdminOverviewView({
                       {formatAdminInteger(data.totals.stale_projects_7d)}
                     </p>
                     <p className="mt-1 text-xs text-[var(--ink-muted)]">
-                      Não concluídos ·{" "}
+                      Não concluídos (sem inferir motivo) ·{" "}
                       <Link
                         href="/admin/projetos?stale=1"
                         className="app-focus rounded-[var(--radius-stamp)] font-semibold text-[var(--amber-700)] underline underline-offset-2 hover:text-[var(--ink)]"
@@ -273,7 +273,7 @@ export function AdminOverviewView({
                       {formatAdminInteger(data.totals.dossier_exports_total)}
                     </p>
                     <p className="mt-1 text-xs text-[var(--ink-muted)]">
-                      Em {formatAdminInteger(data.totals.projects_with_dossier_export)} projetos (ZIP/PDF)
+                      Downloads ZIP/PDF registrados em audit_logs ({formatAdminInteger(data.totals.projects_with_dossier_export)} projetos)
                     </p>
                   </div>
                   <FileDown className="h-5 w-5 text-[var(--success)]" aria-hidden="true" />
