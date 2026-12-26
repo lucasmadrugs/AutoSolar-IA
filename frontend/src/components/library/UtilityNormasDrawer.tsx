@@ -25,10 +25,18 @@ import { NORMA_CATEGORIA_MAP, NORMA_STATUS_META } from "./normasConstants";
 interface UtilityNormasDrawerProps {
   open: boolean;
   utilityKey: string;
+  nivelTensao?: string;
+  potenciaKw?: number;
   onClose: () => void;
 }
 
-export function UtilityNormasDrawer({ open, utilityKey, onClose }: UtilityNormasDrawerProps) {
+export function UtilityNormasDrawer({
+  open,
+  utilityKey,
+  nivelTensao,
+  potenciaKw,
+  onClose,
+}: UtilityNormasDrawerProps) {
   const [conc, setConc] = useState<ConcessionariaNormasSummary | null>(null);
   const [baseNacional, setBaseNacional] = useState<NormaDocumento[]>([]);
   const [loading, setLoading] = useState(false);
@@ -43,7 +51,11 @@ export function UtilityNormasDrawer({ open, utilityKey, onClose }: UtilityNormas
           setLoading(true);
           setErrorMsg(null);
         }
-        return listNormasConcessionarias({ concessionaria_id: utilityKey });
+        return listNormasConcessionarias({
+          concessionaria_id: utilityKey,
+          nivel_tensao: nivelTensao,
+          potencia_kw: potenciaKw,
+        });
       })
       .then((res) => {
         if (!active) return;
@@ -63,7 +75,7 @@ export function UtilityNormasDrawer({ open, utilityKey, onClose }: UtilityNormas
     return () => {
       active = false;
     };
-  }, [open, utilityKey]);
+  }, [open, utilityKey, nivelTensao, potenciaKw]);
 
   const r = conc?.regras_projeto;
 

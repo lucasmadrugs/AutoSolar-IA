@@ -37,3 +37,70 @@ export function neoReviewReason(draft: ReviewDraft): string | null {
   }
   return flow.neo_review?.record ? "Esta versão já foi conferida." : null;
 }
+
+export interface NeoRateioValidationResult {
+  valid: boolean;
+  totalPct: number;
+  errors: string[];
+}
+
+function onlyDigits(value: string | null | undefined): string {
+  return (value ?? "").replace(/\D/g, "");
+}
+
+export function validateNeoRateio(
+  rows: CreditAllocationItem[],
+  generatorDocument: string | null | undefined,
+  generatorUc: string | null | undefined,
+): NeoRateioValidationResult {
+  const errors: string[] = [];
+  if (!rows.length) {
+    return {
+      valid: false,
+      totalPct: 0,
+      errors: ["Na Neoenergia Elektro, adicione ao menos uma UC beneficiária e some exatamente 100% (não há resíduo na geradora)."],
+    };
+  }
+  const genDoc = onlyDigits(generatorDocument);
+  const genUc = onlyDigits(generatorUc);
+  const seenUcs = new Set<string>();
+  let totalPct = 0;
+
+  rows.forEach((row, index) => {
+    const label = `Beneficiária #${index + 1}`;
+    const pct = Number(row.percentage);
+    if (!Number.isFinite(pct) || pct <= 0 || pct > 100) {
+      errors.push(`${label}: percentual deve ser maior que 0% e no máximo 100%.`);
+    } else {
+      totalPct += pct;
+    }
+    const ucDigits = onlyDigits(row.uc_number);
+    if (!ucDigits) {
+      errors.push(`${label}: informe o número da UC beneficiária.`);
+    } else {
+      if (genUc && ucDigits === genUc) {
+        errors.push(`${label}: a UC beneficiária não pode ser a mesma UC geradora.`);
+      }
+      if (seenUcs.has(ucDigits)) {
+        errors.push(`${label}: UC beneficiária duplicada.`);
+      }
+      seenUcs.add(ucDigits);
+    }
+    const rowDoc = onlyDigits(row.document);
+    if (!genDoc || (rowDoc.length !== 11 && rowDoc.length !== 14) || rowDoc !== genDoc) {
+      errors.push(`${label}: CPF/CNPJ deve ser idêntico ao da titular da UC geradora.`);
+    }
+  });
+
+  const roundedTotal = Math.round(totalPct * 100) / 100;
+  if (Math.abs(roundedTotal - 100) > 0.01) {
+    errors.push(
+      `Soma atual: ${roundedTotal.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}%. Na Neoenergia Elektro a soma das beneficiárias deve fechar exatamente 100% (sem resíduo na geradora).`,
+    );
+  }
+  return {
+    valid: errors.length === 0,
+    totalPct: roundedTotal,
+    errors,
+  };
+}

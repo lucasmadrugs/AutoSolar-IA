@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 
 import { maskCpfOrCnpj, validateCpfCnpjInline } from "@/lib/formatters";
-import { neoReviewReason } from "@/lib/neoReview";
+import { neoReviewReason, validateNeoRateio } from "@/lib/neoReview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,6 +27,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { EnergisaGuidedFormsPanel } from "./EnergisaGuidedFormsPanel";
+import { NeoPortalGdPanel } from "./NeoPortalGdPanel";
 import {
   downloadHomologationDocument,
   downloadModuleConferencePdf,
@@ -190,19 +191,24 @@ export function UtilityDocumentsStep({
     return () => clearTimeout(timer);
   }, [focusField, activeSub?.id]);
 
-  // Validação inline do rateio (erro de inconsistência imediato quando % fora de 0..100 ou soma > 100%)
+  // Validação inline do rateio (erro de inconsistência imediato quando % fora de 0..100 ou regra Neoenergia)
   const allocationSum = creditAllocations.reduce(
     (acc, item) => acc + (Number.isFinite(item.percentage) ? item.percentage : 0),
     0,
   );
+  const neoRateioValidation = flow.neo_review && remoteSelfConsumption
+    ? validateNeoRateio(creditAllocations, project.client_document, dossier?.uc_number)
+    : null;
   const hasInvalidRowPct = creditAllocations.some(
     (item) => !Number.isFinite(item.percentage) || item.percentage < 0 || item.percentage > 100,
   );
-  const allocationInlineError = hasInvalidRowPct
-    ? "Cada UC beneficiária deve ter percentual entre 0% e 100%."
-    : allocationSum > 100.01
-      ? `A soma das beneficiárias (${allocationSum.toFixed(1)}%) ultrapassa 100%. Ajuste os percentuais.`
-      : null;
+  const allocationInlineError = neoRateioValidation
+    ? (neoRateioValidation.errors[0] ?? null)
+    : hasInvalidRowPct
+      ? "Cada UC beneficiária deve ter percentual entre 0% e 100%."
+      : allocationSum > 100.01
+        ? `A soma das beneficiárias (${allocationSum.toFixed(1)}%) ultrapassa 100%. Ajuste os percentuais.`
+        : null;
 
   // Validação inline dos campos extras preenchidos na subetapa ativa
   const fieldErrors: Record<string, string> = {};
@@ -231,7 +237,9 @@ export function UtilityDocumentsStep({
     if (hasAnyInlineError) {
       setFeedback({
         type: "error",
-        text: "Corrija o erro de formato ou soma acima de 100% antes de salvar.",
+        text: neoRateioValidation && !neoRateioValidation.valid
+          ? neoRateioValidation.errors[0]
+          : "Corrija o erro de formato ou soma acima de 100% antes de salvar.",
       });
       return;
     }
@@ -240,6 +248,7 @@ export function UtilityDocumentsStep({
     try {
       let savedDossier = null;
       if (dossier) {
+        const isEnergisa = Boolean(dossier.form_options);
         savedDossier = await saveProjectHomologationConfig(project.id, {
           remote_self_consumption: remoteSelfConsumption,
           credit_allocations: remoteSelfConsumption ? creditAllocations : [],
@@ -247,11 +256,15 @@ export function UtilityDocumentsStep({
           breaker_photo_url: dossier.breaker_photo_url,
           module_doc_id: dossier.linked_module_doc?.id ?? null,
           inverter_doc_id: dossier.linked_inverter_doc?.id ?? null,
-          official_forms: official ? officialForms : null,
-          official_forms_draft: official ? null : officialForms,
-          site_survey: siteSurvey,
-          ac_spd_side: acSpdSide,
-          include_trifilar: includeTrifilar,
+          ...(isEnergisa
+            ? {
+                official_forms: official ? officialForms : null,
+                official_forms_draft: official ? null : officialForms,
+                site_survey: siteSurvey,
+                ac_spd_side: acSpdSide,
+                include_trifilar: includeTrifilar,
+              }
+            : {}),
         });
       }
 
@@ -260,7 +273,7 @@ export function UtilityDocumentsStep({
         subetapa_atual: nextSubId ?? activeSubId,
         avancar: advance,
         applicant_is_holder: applicantIsHolder,
-        credit_change_requested: creditChangeRequested,
+        ...(flow.neo_review ? {} : { credit_change_requested: creditChangeRequested }),
         module_fields: moduleFields,
       });
       if (savedDossier) {
@@ -423,19 +436,21 @@ export function UtilityDocumentsStep({
               <span>Possui UCs beneficiárias / rateio de créditos</span>
             </label>
 
-            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
-              <input
-                id="field-credit_change_requested"
-                type="checkbox"
-                checked={creditChangeRequested}
-                onChange={(e) => setCreditChangeRequested(e.target.checked)}
-                className="h-4 w-4 accent-[var(--navy-950)]"
-              />
-              <span>Alteração / descadastramento de compensação</span>
-            </label>
+            {!flow.neo_review && (
+              <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
+                <input
+                  id="field-credit_change_requested"
+                  type="checkbox"
+                  checked={creditChangeRequested}
+                  onChange={(e) => setCreditChangeRequested(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--navy-950)]"
+                />
+                <span>Alteração / descadastramento de compensação</span>
+              </label>
+            )}
           </div>
 
-          {/* Tabela de Beneficiárias (quando aplicável) com validação inline de % */}
+          {/* Tabela de Beneficiárias (quando aplicável) com validação inline */}
           {remoteSelfConsumption && (
             <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -443,17 +458,25 @@ export function UtilityDocumentsStep({
                   <p className="text-xs font-bold text-[var(--ink)]">
                     Unidades Consumidoras Beneficiárias (Rateio de Créditos)
                   </p>
-                  <p className="text-[11px] text-[var(--ink-muted)]">
-                    {flow.neo_review && <span>Portal GD · {1 + creditAllocations.length} UC(s) incluindo a geradora. Informe somente as demais abaixo. </span>}
-                    Soma atual:{" "}
-                    <strong className="font-mono text-[var(--ink)]">
-                      {allocationSum.toFixed(1)}%
-                    </strong>{" "}
-                    · Resíduo na geradora:{" "}
-                    <strong className="font-mono text-[var(--success-text)]">
-                      {Math.max(0, 100 - allocationSum).toFixed(1)}%
-                    </strong>
-                  </p>
+                  {flow.neo_review ? (
+                    <p className="text-[11px] text-[var(--ink-muted)]">
+                      Portal GD · {1 + creditAllocations.length} UC(s) incluindo a geradora. Informe somente as beneficiárias abaixo: todas devem ter o <strong>mesmo CPF/CNPJ</strong> do titular e somar <strong>exatamente 100%</strong> (não há resíduo na geradora). Soma atual:{" "}
+                      <strong className="font-mono text-[var(--ink)]">
+                        {allocationSum.toFixed(1)}%
+                      </strong>
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-[var(--ink-muted)]">
+                      Soma atual:{" "}
+                      <strong className="font-mono text-[var(--ink)]">
+                        {allocationSum.toFixed(1)}%
+                      </strong>{" "}
+                      · Resíduo na geradora:{" "}
+                      <strong className="font-mono text-[var(--success-text)]">
+                        {Math.max(0, 100 - allocationSum).toFixed(1)}%
+                      </strong>
+                    </p>
+                  )}
                 </div>
                 <Button
                   id="btn-add-beneficiary"
@@ -462,10 +485,25 @@ export function UtilityDocumentsStep({
                   variant="outline"
                   className="min-h-10 text-xs"
                   onClick={() =>
-                    setCreditAllocations((prev) => [
-                      ...prev,
-                      { uc_number: "", holder_name: "", address: "", percentage: 0 },
-                    ])
+                    setCreditAllocations((prev) => {
+                      const currentSum = prev.reduce(
+                        (acc, row) => acc + (Number.isFinite(row.percentage) ? row.percentage : 0),
+                        0,
+                      );
+                      const remaining = Math.round((100 - currentSum) * 100) / 100;
+                      return [
+                        ...prev,
+                        {
+                          uc_number: "",
+                          holder_name: flow.neo_review ? project.client_name : "",
+                          address: "",
+                          ...(flow.neo_review && project.client_document
+                            ? { document: maskCpfOrCnpj(project.client_document) }
+                            : {}),
+                          percentage: flow.neo_review ? Math.max(1, remaining) : Math.max(0, remaining),
+                        },
+                      ];
+                    })
                   }
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -604,6 +642,13 @@ export function UtilityDocumentsStep({
                 setRemoteSelfConsumption(true);
                 setCreditAllocations((prev) => [...prev, candidate]);
               }}
+            />
+          )}
+
+          {flow.neo_portal && (
+            <NeoPortalGdPanel
+              sheet={flow.neo_portal}
+              onGoToTracking={() => setActiveSubId("neo_andamento")}
             />
           )}
 

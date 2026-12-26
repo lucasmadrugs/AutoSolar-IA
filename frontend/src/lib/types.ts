@@ -1060,12 +1060,52 @@ export interface EquipmentLibraryQuery {
   popular_only?: boolean;
 }
 
+export type AuditBucket =
+  | "bloqueia_exportacao"
+  | "bloqueia_protocolo"
+  | "confirmacao_rt"
+  | "informacao";
+
 export interface ComplianceCheckItem {
   code: string;
   title: string;
   status: ComplianceStatus;
   detail: string;
   recommendation: string | null;
+  bucket?: AuditBucket;
+  action_label?: string | null;
+  target_etapa?: EtapaDestinoId | null;
+  target_subetapa?: string | null;
+  target_field?: string | null;
+}
+
+export interface EntrySummary {
+  connection_type?: string | null;
+  grid_voltage?: string | null;
+  voltage_label?: string | null;
+  entrance_breaker_a?: number | null;
+  available_power_kw?: number | null;
+  inverter_phases?: string | null;
+  consumer_class?: string | null;
+  subgroup?: string | null;
+  entrance_environment?: string | null;
+  comparison?: string | null;
+  entrance_spd?: string | null;
+  errors?: string[];
+  warnings?: string[];
+}
+
+export interface ModalityOption {
+  id: string;
+  rotulo: string;
+  aplicavel: boolean;
+  nota?: string | null;
+}
+
+export interface HonestStatus {
+  codigo: string;
+  rotulo: string;
+  tom: "error" | "ok" | "warning";
 }
 
 export interface EngineeringCalculationSummary {
@@ -1138,6 +1178,10 @@ export interface HomologationDossier extends EntryData {
   form_options?: { declarations: Record<string,string>; filenames: Record<string,string> } | null;
   revisao_distribuidora_pendente: boolean;
   apto_para_protocolo: boolean;
+  honest_status?: HonestStatus | null;
+  portal_gd_url?: string | null;
+  entry_summary?: EntrySummary | null;
+  available_modalities?: ModalityOption[];
   status_desenho: string;
   status_assinatura: string | null;
   modulo_normativo: string | null;
@@ -1480,6 +1524,10 @@ export interface NormaDocumento {
   notas_praticas: string;
   status_verificacao: NormaStatusVerificacao;
   status_label: string;
+  nivel_tensao?: "BT" | "MT" | "BT/MT" | "todos";
+  potencia_max_kw?: number | null;
+  aplicabilidade?: string;
+  versao_hash?: string | null;
   ultima_verificacao_em?: string | null;
   observacao_verificacao: string;
   pode_editar: boolean;
@@ -1905,6 +1953,33 @@ export interface EssReviewReport {
   }[];
 }
 
+export interface NeoPortalSheet {
+  distribuidora: string;
+  portal_url: string;
+  aviso: string;
+  sections: Array<{
+    id: string;
+    titulo: string;
+    campos: Array<{ id: string; rotulo: string; valor: string }>;
+  }>;
+  lembretes_portal: Array<{ id: string; titulo: string; detalhe: string }>;
+  checklist_anexos: Array<{
+    doc_kind: string;
+    rotulo: string;
+    aplicavel: boolean;
+    status: "pronto" | "pendente" | "nao_aplicavel";
+    safe_filename?: string | null;
+    sha256_short?: string | null;
+  }>;
+  acompanhamento: {
+    etapa: string;
+    protocolo: string;
+    devolutiva: string;
+    correcao: string;
+    eventos: Array<{ id: string; etapa: string; protocolo: string; at: string }>;
+  };
+}
+
 export interface GuidedFlowResponse {
   ess_review?: EssReviewReport | null;
   project_id: string;
@@ -1920,6 +1995,7 @@ export interface GuidedFlowResponse {
   coordenadas_sirgas: CoordenadasSirgasPayload;
   applicant_is_holder: boolean;
   credit_change_requested: boolean;
+  neo_portal?: NeoPortalSheet | null;
   neo_review?: {
     digest: string;
     installed_kw: number;

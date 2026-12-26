@@ -574,38 +574,60 @@ export function ClientUcStep({
                   </Select>
                 </div>
 
-                <div>
-                  <Label htmlFor="field-entrance_environment" className="text-xs font-semibold">
-                    Ambiente da instalação (DPS)
-                  </Label>
-                  <Select
-                    id="field-entrance_environment"
-                    value={entranceEnvironment}
-                    onChange={(e) => setEntranceEnvironment(e.target.value)}
-                    className="mt-1 min-h-11"
-                  >
-                    <option value="">Selecione o ambiente</option>
-                    <option value="urbano_sem_pda">Urbano sem SPDA/PDA</option>
-                    <option value="urbano_com_pda">Urbano com SPDA/PDA</option>
-                    <option value="rural">Rural</option>
-                  </Select>
-                </div>
+                {Boolean(flow.manifesto.identidade.id.startsWith("energisa")) && (
+                  <>
+                    <div>
+                      <Label htmlFor="field-entrance_environment" className="text-xs font-semibold">
+                        Ambiente da instalação (DPS)
+                      </Label>
+                      <Select
+                        id="field-entrance_environment"
+                        value={entranceEnvironment}
+                        onChange={(e) => setEntranceEnvironment(e.target.value)}
+                        className="mt-1 min-h-11"
+                      >
+                        <option value="">Selecione o ambiente</option>
+                        <option value="urbano_sem_pda">Urbano sem SPDA/PDA</option>
+                        <option value="urbano_com_pda">Urbano com SPDA/PDA</option>
+                        <option value="rural">Rural</option>
+                      </Select>
+                    </div>
 
-                <div>
-                  <Label htmlFor="field-generation_installed" className="text-xs font-semibold">
-                    Geração já instalada no local?
-                  </Label>
-                  <Select
-                    id="field-generation_installed"
-                    value={generationInstalled}
-                    onChange={(e) => setGenerationInstalled(e.target.value)}
-                    className="mt-1 min-h-11"
-                  >
-                    <option value="">Selecione</option>
-                    <option value="nao">Não (projeto novo)</option>
-                    <option value="sim">Sim (já instalada / expansão)</option>
-                  </Select>
-                </div>
+                    <div>
+                      <Label htmlFor="field-generation_installed" className="text-xs font-semibold">
+                        Geração já instalada no local?
+                      </Label>
+                      <Select
+                        id="field-generation_installed"
+                        value={generationInstalled}
+                        onChange={(e) => setGenerationInstalled(e.target.value)}
+                        className="mt-1 min-h-11"
+                      >
+                        <option value="">Selecione</option>
+                        <option value="nao">Não (projeto novo)</option>
+                        <option value="sim">Sim (já instalada / expansão)</option>
+                      </Select>
+                    </div>
+                  </>
+                )}
+
+                {Boolean(flow.manifesto.identidade.id.startsWith("neoenergia")) && (
+                  <div>
+                    <Label htmlFor="field-entrance_environment" className="text-xs font-semibold">
+                      Ambiente do padrão de entrada (DIS-NOR-030)
+                    </Label>
+                    <Select
+                      id="field-entrance_environment"
+                      value={entranceEnvironment}
+                      onChange={(e) => setEntranceEnvironment(e.target.value)}
+                      className="mt-1 min-h-11"
+                    >
+                      <option value="">Selecione o ambiente</option>
+                      <option value="urbano_sem_pda">Urbano</option>
+                      <option value="rural">Rural — análise específica</option>
+                    </Select>
+                  </div>
+                )}
               </div>
 
               {/* Fotos do Padrão de Entrada e Disjuntor Geral */}
