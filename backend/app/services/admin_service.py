@@ -2,16 +2,20 @@
 from __future__ import annotations
 
 import math
-import re
+from collections import defaultdict
 from collections.abc import Generator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Final
 
+from fastapi import HTTPException
 from sqlalchemy import and_, case, exists, func, or_, select, text, union_all
 from sqlalchemy.orm import Session
 
-from app.core.security_crypto import ANONYMIZED_PLACEHOLDER
+from app.core.auth import CurrentIntegradorContext
+from app.core.config import settings
+from app.core.security_crypto import email_lookup
 from app.models.audit_log import AuditLog
 from app.models.integrador import Integrador, UserSession, Usuario
 from app.models.project import Project
@@ -28,59 +32,39 @@ from app.schemas.admin import (
     AdminProjectFilterOptions,
     AdminProjectItem,
     AdminProjectListResponse,
-    AdminScalar,
     AdminUserItem,
     AdminUserListResponse,
 )
-
-GLOBAL_AUDIT_ACTIONS: Final[tuple[str, ...]] = (
-    "GLOBAL_CATALOG_SYNC",
-    "GLOBAL_NORMA_DOCUMENTO_ATUALIZADO",
-    "GLOBAL_NORMA_DOCUMENTO_CRIADO",
-    "GLOBAL_NORMA_DOCUMENTO_EXCLUIDO",
-    "GLOBAL_NORMA_REGRAS_ATUALIZADAS",
-    "PLATFORM_ROLE_CHANGED",
-    "PLATFORM_ROLE_GRANTED",
-    "PLATFORM_ROLE_REVOKED",
+from app.services.admin_validators import (
+    CONCLUDED_PROJECT_STATUSES,
+    DEFAULT_STAGE_LABEL,
+    DOSSIER_EXPORT_ACTIONS,
+    GLOBAL_AUDIT_ACTIONS,
+    KNOWN_CRM_STAGES,
+    KNOWN_PROJECT_STATUSES,
+    escape_like,
+    mask_cnpj_lgpd,
+    matching_catalog_utility_values,
+    normalize_admin_plan_label,
+    normalize_admin_stage_label,
+    normalize_admin_status_label,
+    normalize_admin_utility_label,
+    sanitize_audit_entity,
+    sanitize_audit_entity_id,
+    sanitize_audit_metadata,
+    utility_filter_candidates,
 )
+from app.services.concessionarias_rules import resolve_utility_key
+from app.services.rate_limit_service import consume_fixed_window
 
-DOSSIER_EXPORT_ACTIONS: Final[tuple[str, ...]] = (
-    "DOWNLOAD_DOSSIER_ZIP",
-    "DOWNLOAD_DOSSIER_UNIFIED_PDF",
-)
+_STALE_DAYS: Final[int] = 7
 
-CONCLUDED_PROJECT_STATUSES: Final[tuple[str, ...]] = (
-    "concluido",
-    "concluído",
-    "homologado",
-    "cancelado",
-    "arquivado",
-)
 
-ALLOWED_AUDIT_METADATA_KEYS: Final[frozenset[str]] = frozenset(
-    {
-        "escopo",
-        "platform_role",
-        "concessionaria",
-        "concessionaria_id",
-        "categoria",
-        "has_file",
-        "new_upload",
-        "status",
-        "total_synced",
-        "official_datasheets_count",
-        "target_usuario_id",
-        "target_integrador_id",
-        "old_platform_role",
-        "new_platform_role",
-        "via",
-    }
-)
-
-_MAX_METADATA_STR_LEN = 160
-_DEFAULT_STAGE_LABEL = "Dimensionado"
-_STALE_DAYS = 7
-_SCAN_BATCH_SIZE = 200
+@dataclass(frozen=True)
+class BoundedSearchResult:
+    matched_ids: list[str]
+    truncated: bool
+    scan_limit: int | None
 
 
 @contextmanager
@@ -99,6 +83,58 @@ def open_admin_read_session(request_db: Session) -> Generator[Session, None, Non
         yield request_db
 
 
+def enforce_admin_rate_limit(
+    request_db: Session,
+    *,
+    ctx: CurrentIntegradorContext,
+    is_search: bool,
+) -> None:
+    """Aplica janela fixa em auth_rate_limits (fora da role autosolar_tenant e fora de READ ONLY)."""
+    window = max(1, int(settings.admin_rate_limit_window_seconds))
+    read_limit = max(1, int(settings.admin_read_rate_limit))
+    search_limit = max(1, int(settings.admin_search_rate_limit))
+
+    bind = request_db.get_bind()
+    use_service_session = bind.dialect.name == "postgresql"
+    rl_db = Session(bind=bind, autoflush=False, expire_on_commit=False) if use_service_session else request_db
+    denied_retry_after: int | None = None
+    denied_detail = ""
+    try:
+        read_decision = consume_fixed_window(
+            rl_db,
+            scope=f"admin_read:{ctx.usuario_id}",
+            limit=read_limit,
+            window_seconds=window,
+        )
+        if not read_decision.allowed:
+            denied_retry_after = read_decision.retry_after
+            denied_detail = "Limite de consultas administrativas atingido. Aguarde antes de tentar novamente."
+        elif is_search:
+            search_decision = consume_fixed_window(
+                rl_db,
+                scope=f"admin_search:{ctx.usuario_id}",
+                limit=search_limit,
+                window_seconds=window,
+            )
+            if not search_decision.allowed:
+                denied_retry_after = search_decision.retry_after
+                denied_detail = "Limite de buscas administrativas atingido. Aguarde antes de tentar novamente."
+        rl_db.commit()
+    except Exception:
+        rl_db.rollback()
+        raise
+    finally:
+        if use_service_session:
+            rl_db.close()
+
+    if denied_retry_after is not None:
+        raise HTTPException(
+            status_code=429,
+            detail=denied_detail,
+            headers={"Retry-After": str(denied_retry_after)},
+        )
+
+
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -112,8 +148,7 @@ def _as_utc_datetime(value: datetime | str | None) -> datetime | None:
             return None
         if normalized.endswith("Z"):
             normalized = normalized[:-1] + "+00:00"
-        parsed = datetime.fromisoformat(normalized)
-        value = parsed
+        value = datetime.fromisoformat(normalized)
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
     return value.astimezone(timezone.utc)
@@ -125,45 +160,8 @@ def _total_pages(total: int, page_size: int) -> int:
     return math.ceil(total / page_size)
 
 
-def escape_like(term: str) -> str:
-    """Escapa metacaracteres curinga do LIKE/ILIKE usando barra invertida."""
-    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-
-
-def mask_cnpj_lgpd(raw: str | None) -> str | None:
-    """Mascara CNPJ/CPF para exibição administrativa sem expor documento completo."""
-    if not raw:
-        return None
-    cleaned = raw.strip()
-    if not cleaned or cleaned == ANONYMIZED_PLACEHOLDER:
-        return None
-    digits = re.sub(r"\D+", "", cleaned)
-    if not digits:
-        return None
-    if len(digits) == 14:
-        return f"{digits[:2]}.***.***/****-{digits[-2:]}"
-    if len(digits) == 11:
-        return f"{digits[:3]}.***.***-{digits[-2:]}"
-    return "***"
-
-
-def sanitize_audit_metadata(raw: dict[str, Any] | None) -> dict[str, AdminScalar]:
-    """Filtra metadados da auditoria por lista branca explícita e valores escalares curtos."""
-    if not isinstance(raw, dict):
-        return {}
-    cleaned: dict[str, AdminScalar] = {}
-    for key, value in raw.items():
-        if key not in ALLOWED_AUDIT_METADATA_KEYS:
-            continue
-        if value is None or isinstance(value, (bool, int, float)):
-            cleaned[key] = value
-        elif isinstance(value, str):
-            cleaned[key] = value[:_MAX_METADATA_STR_LEN]
-    return cleaned
-
-
 def _stage_expr():
-    return func.coalesce(ProjetoAcompanhamento.etapa_atual, _DEFAULT_STAGE_LABEL)
+    return func.coalesce(ProjetoAcompanhamento.etapa_atual, DEFAULT_STAGE_LABEL)
 
 
 def _not_concluded_expr(stage_expr):
@@ -190,24 +188,93 @@ def _order_clause(column: Any, sort_dir: str, tie_breaker: Any, *, nullable: boo
     return clauses
 
 
-def _find_matching_company_ids(db: Session, term: str) -> list[str]:
+def _find_matching_company_ids(db: Session, term: str) -> BoundedSearchResult:
+    """Busca em nome_empresa criptografado com teto duro de linhas decifradas e resultados."""
+    max_scan = max(1, int(settings.admin_search_max_scan_rows))
+    max_matches = max(1, int(settings.admin_search_max_matches))
     needle = term.lower()
+
+    rows = db.execute(
+        select(Integrador.id, Integrador.nome_empresa)
+        .order_by(Integrador.created_at.desc(), Integrador.id.desc())
+        .limit(max_scan)
+    ).all()
+
     matched: list[str] = []
-    stmt = select(Integrador.id, Integrador.nome_empresa).execution_options(yield_per=_SCAN_BATCH_SIZE)
-    for company_id, company_name in db.execute(stmt):
+    truncated = False
+    for company_id, company_name in rows:
         if needle in (company_name or "").lower():
+            if len(matched) >= max_matches:
+                truncated = True
+                break
             matched.append(company_id)
-    return matched
+
+    if not truncated and len(rows) == max_scan:
+        has_more = (
+            db.scalar(
+                select(Integrador.id)
+                .order_by(Integrador.created_at.desc(), Integrador.id.desc())
+                .offset(max_scan)
+                .limit(1)
+            )
+            is not None
+        )
+        truncated = has_more
+
+    return BoundedSearchResult(matched_ids=matched, truncated=truncated, scan_limit=max_scan)
 
 
-def _find_matching_user_ids(db: Session, term: str) -> list[str]:
-    needle = term.lower()
+def _find_matching_user_ids(db: Session, term: str) -> BoundedSearchResult:
+    """Prioriza índice cego HMAC para e-mail exato; caso contrário aplica varredura com teto duro."""
+    cleaned = term.strip()
+    if "@" in cleaned and " " not in cleaned:
+        exact_id = db.scalar(
+            select(Usuario.id).where(Usuario.email_hash == email_lookup(cleaned)).limit(1)
+        )
+        if exact_id is not None:
+            return BoundedSearchResult(matched_ids=[exact_id], truncated=False, scan_limit=None)
+
+    max_scan = max(1, int(settings.admin_search_max_scan_rows))
+    max_matches = max(1, int(settings.admin_search_max_matches))
+    needle = cleaned.lower()
+
+    rows = db.execute(
+        select(Usuario.id, Usuario.nome, Usuario.email)
+        .order_by(Usuario.created_at.desc(), Usuario.id.desc())
+        .limit(max_scan)
+    ).all()
+
     matched: list[str] = []
-    stmt = select(Usuario.id, Usuario.nome, Usuario.email).execution_options(yield_per=_SCAN_BATCH_SIZE)
-    for user_id, user_name, user_email in db.execute(stmt):
+    truncated = False
+    for user_id, user_name, user_email in rows:
         if needle in (user_name or "").lower() or needle in (user_email or "").lower():
+            if len(matched) >= max_matches:
+                truncated = True
+                break
             matched.append(user_id)
-    return matched
+
+    if not truncated and len(rows) == max_scan:
+        has_more = (
+            db.scalar(
+                select(Usuario.id)
+                .order_by(Usuario.created_at.desc(), Usuario.id.desc())
+                .offset(max_scan)
+                .limit(1)
+            )
+            is not None
+        )
+        truncated = has_more
+
+    return BoundedSearchResult(matched_ids=matched, truncated=truncated, scan_limit=max_scan)
+
+
+def _aggregate_breakdown(rows: list[Any], normalizer) -> list[AdminBreakdownItem]:
+    totals: dict[str, int] = defaultdict(int)
+    for raw_label, cnt in rows:
+        safe_label = normalizer(raw_label)
+        totals[safe_label] += int(cnt or 0)
+    ordered = sorted(totals.items(), key=lambda item: (-item[1], item[0]))
+    return [AdminBreakdownItem(label=label, count=count) for label, count in ordered]
 
 
 def _company_last_activity_subquery():
@@ -321,14 +388,12 @@ def get_admin_overview(db: Session) -> AdminOverviewResponse:
     )
 
     utility_rows = db.execute(
-        select(Project.utility_company, func.count(Project.id).label("cnt"))
-        .group_by(Project.utility_company)
-        .order_by(func.count(Project.id).desc(), Project.utility_company.asc())
+        select(Project.utility_company, func.count(Project.id).label("cnt")).group_by(
+            Project.utility_company
+        )
     ).all()
     status_rows = db.execute(
-        select(Project.status, func.count(Project.id).label("cnt"))
-        .group_by(Project.status)
-        .order_by(func.count(Project.id).desc(), Project.status.asc())
+        select(Project.status, func.count(Project.id).label("cnt")).group_by(Project.status)
     ).all()
     stage_rows = db.execute(
         select(stage.label("stage_label"), func.count(Project.id).label("cnt"))
@@ -341,7 +406,6 @@ def get_admin_overview(db: Session) -> AdminOverviewResponse:
             ),
         )
         .group_by(stage)
-        .order_by(func.count(Project.id).desc(), stage.asc())
     ).all()
 
     return AdminOverviewResponse(
@@ -358,18 +422,9 @@ def get_admin_overview(db: Session) -> AdminOverviewResponse:
             projects_with_dossier_export=projects_with_dossier_export,
         ),
         signups=signups,
-        projects_by_utility=[
-            AdminBreakdownItem(label=str(label or "Não informada"), count=int(cnt))
-            for label, cnt in utility_rows
-        ],
-        projects_by_status=[
-            AdminBreakdownItem(label=str(label or "Não informado"), count=int(cnt))
-            for label, cnt in status_rows
-        ],
-        projects_by_stage=[
-            AdminBreakdownItem(label=str(label or _DEFAULT_STAGE_LABEL), count=int(cnt))
-            for label, cnt in stage_rows
-        ],
+        projects_by_utility=_aggregate_breakdown(utility_rows, normalize_admin_utility_label),
+        projects_by_status=_aggregate_breakdown(status_rows, normalize_admin_status_label),
+        projects_by_stage=_aggregate_breakdown(stage_rows, normalize_admin_stage_label),
     )
 
 
@@ -383,12 +438,24 @@ def list_admin_companies(
     sort_dir: str = "desc",
 ) -> AdminCompanyListResponse:
     clean_search = (search or "").strip()
+    search_truncated = False
+    search_scan_limit: int | None = None
     filters = []
     if clean_search:
-        matching_ids = _find_matching_company_ids(db, clean_search)
-        if not matching_ids:
-            return AdminCompanyListResponse(items=[], total=0, page=page, page_size=page_size, total_pages=0)
-        filters.append(Integrador.id.in_(matching_ids))
+        company_search = _find_matching_company_ids(db, clean_search)
+        search_truncated = company_search.truncated
+        search_scan_limit = company_search.scan_limit
+        if not company_search.matched_ids:
+            return AdminCompanyListResponse(
+                items=[],
+                total=0,
+                page=page,
+                page_size=page_size,
+                total_pages=0,
+                search_truncated=search_truncated,
+                search_scan_limit=search_scan_limit,
+            )
+        filters.append(Integrador.id.in_(company_search.matched_ids))
 
     members_sq = (
         select(Usuario.integrador_id, func.count(Usuario.id).label("members_count"))
@@ -418,7 +485,15 @@ def list_admin_companies(
 
     total = int(db.scalar(select(func.count(Integrador.id)).where(*filters)) or 0)
     if total == 0:
-        return AdminCompanyListResponse(items=[], total=0, page=page, page_size=page_size, total_pages=0)
+        return AdminCompanyListResponse(
+            items=[],
+            total=0,
+            page=page,
+            page_size=page_size,
+            total_pages=0,
+            search_truncated=search_truncated,
+            search_scan_limit=search_scan_limit,
+        )
 
     stmt = (
         select(
@@ -446,7 +521,7 @@ def list_admin_companies(
             id=row.id,
             nome_empresa=row.nome_empresa,
             cnpj_masked=mask_cnpj_lgpd(row.cnpj),
-            plano=row.plano,
+            plano=normalize_admin_plan_label(row.plano),
             ativo=bool(row.ativo),
             created_at=_as_utc_datetime(row.created_at) or _utcnow(),
             members_count=int(row.members_count or 0),
@@ -461,6 +536,8 @@ def list_admin_companies(
         page=page,
         page_size=page_size,
         total_pages=_total_pages(total, page_size),
+        search_truncated=search_truncated,
+        search_scan_limit=search_scan_limit,
     )
 
 
@@ -475,12 +552,24 @@ def list_admin_users(
     sort_dir: str = "desc",
 ) -> AdminUserListResponse:
     filters = []
+    search_truncated = False
+    search_scan_limit: int | None = None
     clean_search = (search or "").strip()
     if clean_search:
-        matching_ids = _find_matching_user_ids(db, clean_search)
-        if not matching_ids:
-            return AdminUserListResponse(items=[], total=0, page=page, page_size=page_size, total_pages=0)
-        filters.append(Usuario.id.in_(matching_ids))
+        user_search = _find_matching_user_ids(db, clean_search)
+        search_truncated = user_search.truncated
+        search_scan_limit = user_search.scan_limit
+        if not user_search.matched_ids:
+            return AdminUserListResponse(
+                items=[],
+                total=0,
+                page=page,
+                page_size=page_size,
+                total_pages=0,
+                search_truncated=search_truncated,
+                search_scan_limit=search_scan_limit,
+            )
+        filters.append(Usuario.id.in_(user_search.matched_ids))
 
     if platform_role:
         clean_role = platform_role.strip().lower()
@@ -489,28 +578,36 @@ def list_admin_users(
         elif clean_role != "all":
             filters.append(Usuario.platform_role == clean_role)
 
-    last_login_sq = (
+    last_session_sq = (
         select(
             UserSession.usuario_id,
-            func.max(UserSession.created_at).label("last_login_at"),
+            func.max(UserSession.created_at).label("last_session_at"),
         )
         .group_by(UserSession.usuario_id)
-        .subquery("admin_user_last_login")
+        .subquery("admin_user_last_session")
     )
-    last_login_col = last_login_sq.c.last_login_at
+    last_session_col = last_session_sq.c.last_session_at
 
     sort_map = {
         "created_at": (Usuario.created_at, False),
         "role": (Usuario.role, False),
         "platform_role": (Usuario.platform_role, True),
         "ativo": (Usuario.ativo, False),
-        "last_login_at": (last_login_col, True),
+        "last_session_at": (last_session_col, True),
     }
     sort_col, nullable = sort_map[sort_by]
 
     total = int(db.scalar(select(func.count(Usuario.id)).where(*filters)) or 0)
     if total == 0:
-        return AdminUserListResponse(items=[], total=0, page=page, page_size=page_size, total_pages=0)
+        return AdminUserListResponse(
+            items=[],
+            total=0,
+            page=page,
+            page_size=page_size,
+            total_pages=0,
+            search_truncated=search_truncated,
+            search_scan_limit=search_scan_limit,
+        )
 
     stmt = (
         select(
@@ -523,10 +620,10 @@ def list_admin_users(
             Usuario.ativo,
             Usuario.created_at,
             Integrador.nome_empresa.label("company_name"),
-            last_login_col.label("last_login_at"),
+            last_session_col.label("last_session_at"),
         )
         .join(Integrador, Integrador.id == Usuario.integrador_id)
-        .outerjoin(last_login_sq, last_login_sq.c.usuario_id == Usuario.id)
+        .outerjoin(last_session_sq, last_session_sq.c.usuario_id == Usuario.id)
         .where(*filters)
         .order_by(*_order_clause(sort_col, sort_dir, Usuario.id, nullable=nullable))
         .offset((page - 1) * page_size)
@@ -544,7 +641,7 @@ def list_admin_users(
             platform_role=row.platform_role,
             ativo=bool(row.ativo),
             created_at=_as_utc_datetime(row.created_at) or _utcnow(),
-            last_login_at=_as_utc_datetime(row.last_login_at),
+            last_session_at=_as_utc_datetime(row.last_session_at),
         )
         for row in db.execute(stmt).all()
     ]
@@ -554,44 +651,39 @@ def list_admin_users(
         page=page,
         page_size=page_size,
         total_pages=_total_pages(total, page_size),
+        search_truncated=search_truncated,
+        search_scan_limit=search_scan_limit,
     )
 
 
 def _project_filter_options(db: Session, stage_expr) -> AdminProjectFilterOptions:
-    utilities = sorted(
-        {
-            str(u)
-            for u in db.scalars(
-                select(Project.utility_company).distinct().where(Project.utility_company != "")
-            ).all()
-            if u
-        }
-    )
+    raw_utilities = db.scalars(
+        select(Project.utility_company).distinct().where(Project.utility_company != "")
+    ).all()
+    utilities = sorted({resolved for u in raw_utilities if (resolved := resolve_utility_key(u))})
+
+    raw_statuses = db.scalars(select(Project.status).distinct().where(Project.status != "")).all()
     statuses = sorted(
         {
-            str(s)
-            for s in db.scalars(select(Project.status).distinct().where(Project.status != "")).all()
-            if s
+            norm
+            for s in raw_statuses
+            if (norm := normalize_admin_status_label(s)) in KNOWN_PROJECT_STATUSES
         }
     )
-    stages = sorted(
-        {
-            str(st)
-            for st in db.scalars(
-                select(stage_expr.label("stage_label"))
-                .select_from(Project)
-                .outerjoin(
-                    ProjetoAcompanhamento,
-                    and_(
-                        ProjetoAcompanhamento.projeto_id == Project.id,
-                        ProjetoAcompanhamento.tenant_id == Project.integrador_id,
-                    ),
-                )
-                .distinct()
-            ).all()
-            if st
-        }
-    )
+
+    raw_stages = db.scalars(
+        select(stage_expr.label("stage_label"))
+        .select_from(Project)
+        .outerjoin(
+            ProjetoAcompanhamento,
+            and_(
+                ProjetoAcompanhamento.projeto_id == Project.id,
+                ProjetoAcompanhamento.tenant_id == Project.integrador_id,
+            ),
+        )
+        .distinct()
+    ).all()
+    stages = sorted({str(st).strip() for st in raw_stages if st and str(st).strip() in KNOWN_CRM_STAGES})
     return AdminProjectFilterOptions(utilities=utilities, statuses=statuses, stages=stages)
 
 
@@ -614,24 +706,73 @@ def list_admin_projects(
     filter_options = _project_filter_options(db, stage_expr)
 
     filters = []
+    search_truncated = False
+    search_scan_limit: int | None = None
+
     clean_search = (search or "").strip()
     if clean_search:
         pattern = f"%{escape_like(clean_search)}%"
-        matching_company_ids = _find_matching_company_ids(db, clean_search)
-        search_clauses = [
-            Project.code.ilike(pattern, escape="\\"),
-            Project.utility_company.ilike(pattern, escape="\\"),
-        ]
-        if matching_company_ids:
-            search_clauses.append(Project.integrador_id.in_(matching_company_ids))
+        company_search = _find_matching_company_ids(db, clean_search)
+        search_truncated = company_search.truncated
+        search_scan_limit = company_search.scan_limit
+        search_clauses = [Project.code.ilike(pattern, escape="\\")]
+        catalog_matches = matching_catalog_utility_values(clean_search)
+        if catalog_matches:
+            search_clauses.append(Project.utility_company.in_(catalog_matches))
+        if company_search.matched_ids:
+            search_clauses.append(Project.integrador_id.in_(company_search.matched_ids))
         filters.append(or_(*search_clauses))
 
     if utility and utility.strip() and utility.strip().upper() != "ALL":
-        filters.append(Project.utility_company == utility.strip())
+        canonical = resolve_utility_key(utility)
+        if not canonical:
+            return AdminProjectListResponse(
+                items=[],
+                total=0,
+                page=page,
+                page_size=page_size,
+                total_pages=0,
+                filters=filter_options,
+                search_truncated=search_truncated,
+                search_scan_limit=search_scan_limit,
+            )
+        filters.append(Project.utility_company.in_(utility_filter_candidates(canonical)))
+
     if status_filter and status_filter.strip() and status_filter.strip().upper() != "ALL":
-        filters.append(Project.status == status_filter.strip())
+        norm_status = status_filter.strip().lower()
+        if norm_status == "concluído":
+            norm_status = "concluido"
+        if norm_status not in KNOWN_PROJECT_STATUSES:
+            return AdminProjectListResponse(
+                items=[],
+                total=0,
+                page=page,
+                page_size=page_size,
+                total_pages=0,
+                filters=filter_options,
+                search_truncated=search_truncated,
+                search_scan_limit=search_scan_limit,
+            )
+        if norm_status == "concluido":
+            filters.append(func.lower(Project.status).in_(("concluido", "concluído")))
+        else:
+            filters.append(func.lower(Project.status) == norm_status)
+
     if stage_filter and stage_filter.strip() and stage_filter.strip().upper() != "ALL":
-        filters.append(stage_expr == stage_filter.strip())
+        clean_stage = stage_filter.strip()
+        if clean_stage not in KNOWN_CRM_STAGES:
+            return AdminProjectListResponse(
+                items=[],
+                total=0,
+                page=page,
+                page_size=page_size,
+                total_pages=0,
+                filters=filter_options,
+                search_truncated=search_truncated,
+                search_scan_limit=search_scan_limit,
+            )
+        filters.append(stage_expr == clean_stage)
+
     if stale_only:
         filters.append(Project.updated_at < cutoff_7d)
         filters.append(_not_concluded_expr(stage_expr))
@@ -672,6 +813,8 @@ def list_admin_projects(
             page_size=page_size,
             total_pages=0,
             filters=filter_options,
+            search_truncated=search_truncated,
+            search_scan_limit=search_scan_limit,
         )
 
     stmt = (
@@ -709,11 +852,11 @@ def list_admin_projects(
     for row in db.execute(stmt).all():
         updated_utc = _as_utc_datetime(row.updated_at) or now
         created_utc = _as_utc_datetime(row.created_at) or now
-        stage_label = str(row.stage or _DEFAULT_STAGE_LABEL)
+        raw_stage = str(row.stage or DEFAULT_STAGE_LABEL)
         is_concluded = (
             bool(row.crm_concluido)
             or (row.status or "").strip().lower() in CONCLUDED_PROJECT_STATUSES
-            or stage_label.strip().lower() == "concluído"
+            or raw_stage.strip().lower() == "concluído"
         )
         items.append(
             AdminProjectItem(
@@ -721,9 +864,9 @@ def list_admin_projects(
                 code=row.code,
                 integrador_id=row.integrador_id,
                 company_name=row.company_name,
-                utility_company=row.utility_company,
-                status=row.status,
-                stage=stage_label,
+                utility_company=normalize_admin_utility_label(row.utility_company),
+                status=normalize_admin_status_label(row.status),
+                stage=normalize_admin_stage_label(raw_stage),
                 is_stale_7d=(not is_concluded and updated_utc < cutoff_7d),
                 created_at=created_utc,
                 updated_at=updated_utc,
@@ -739,6 +882,8 @@ def list_admin_projects(
         page_size=page_size,
         total_pages=_total_pages(total, page_size),
         filters=filter_options,
+        search_truncated=search_truncated,
+        search_scan_limit=search_scan_limit,
     )
 
 
@@ -774,7 +919,7 @@ def list_admin_audit(
             or_(
                 AuditLog.acao.ilike(pattern, escape="\\"),
                 AuditLog.entidade.ilike(pattern, escape="\\"),
-                AuditLog.entidade_id.ilike(pattern, escape="\\"),
+                AuditLog.entidade_id == clean_search,
             )
         )
 
@@ -806,7 +951,6 @@ def list_admin_audit(
             AuditLog.entidade_id,
             AuditLog.detalhes,
             Usuario.nome.label("actor_name"),
-            Usuario.email.label("actor_email"),
         )
         .select_from(AuditLog)
         .outerjoin(Usuario, Usuario.id == AuditLog.usuario_id)
@@ -822,10 +966,9 @@ def list_admin_audit(
             timestamp=_as_utc_datetime(row.timestamp) or _utcnow(),
             actor_user_id=row.usuario_id,
             actor_name=row.actor_name,
-            actor_email=row.actor_email,
             acao=row.acao,
-            entidade=row.entidade,
-            entidade_id=row.entidade_id,
+            entidade=sanitize_audit_entity(row.entidade),
+            entidade_id=sanitize_audit_entity_id(row.entidade, row.entidade_id),
             resultado="registrado",
             metadata=sanitize_audit_metadata(row.detalhes),
         )

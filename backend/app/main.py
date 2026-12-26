@@ -56,7 +56,7 @@ app.add_middleware(
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "Authorization", "X-Declaracao", "X-Requested-With"],
+    allow_headers=["Content-Type", "Authorization", "X-Declaracao", "X-Requested-With", "X-Admin-Search"],
 )
 
 app.add_api_route(

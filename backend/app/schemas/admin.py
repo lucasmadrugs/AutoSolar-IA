@@ -66,6 +66,8 @@ class AdminCompanyListResponse(_StrictAdminModel):
     page: int
     page_size: int
     total_pages: int
+    search_truncated: bool = False
+    search_scan_limit: int | None = None
 
 
 class AdminUserItem(_StrictAdminModel):
@@ -78,7 +80,7 @@ class AdminUserItem(_StrictAdminModel):
     platform_role: str | None = None
     ativo: bool
     created_at: datetime
-    last_login_at: datetime | None = None
+    last_session_at: datetime | None = None
 
 
 class AdminUserListResponse(_StrictAdminModel):
@@ -87,6 +89,8 @@ class AdminUserListResponse(_StrictAdminModel):
     page: int
     page_size: int
     total_pages: int
+    search_truncated: bool = False
+    search_scan_limit: int | None = None
 
 
 class AdminProjectFilterOptions(_StrictAdminModel):
@@ -117,14 +121,16 @@ class AdminProjectListResponse(_StrictAdminModel):
     page_size: int
     total_pages: int
     filters: AdminProjectFilterOptions
+    search_truncated: bool = False
+    search_scan_limit: int | None = None
 
 
 class AdminAuditItem(_StrictAdminModel):
     id: str
     timestamp: datetime
     actor_user_id: str | None = None
+    # Mantido no beta fechado para distinguir os 2 sócios operadores na auditoria global.
     actor_name: str | None = None
-    actor_email: str | None = None
     acao: str
     entidade: str
     entidade_id: str | None = None
