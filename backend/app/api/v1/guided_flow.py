@@ -26,6 +26,7 @@ from app.schemas.guided_flow import (
     GuidedFlowStateUpdate,
 )
 from app.services.art_evidence import KIND, attachment
+from app.services import ess_review
 from app.services.art_service import build_art_draft
 from app.services.audit_service import record_audit_log
 from app.services.engineering_engine import compute_engineering_result
@@ -51,6 +52,7 @@ GuidedUploadKind = Literal[
     "identificacao_titular",
     "vista_frontal_padrao",
     "planta_situacao",
+    "ess_ensaio", "ess_certificado", "ess_prancha", "ess_assinatura",
 ]
 
 
@@ -92,16 +94,23 @@ def confirm_ess_item(
 
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    ess_review.require_integrator(ctx.role)
+    if project.anonimizado_lgpd:
+        raise HTTPException(422, "Projeto anonimizado.")
     report = build_ess_review(project, profile, compute_engineering_result(project, db=db))
-    receipt = confirmation(report, payload, ctx.usuario_id)
+    receipt = confirmation(report, payload, ctx.usuario_id, ctx.role, ctx.usuario_nome)
     state = _guided_state_raw(project)
+    previous = (state.get("ess_confirmations") or {}).get(payload.item)
+    if (previous and any(i["id"] == payload.item and i["confirmed"] for i in report["items"])
+            and all(previous.get(k) == v for k, v in receipt.items() if k != "at")):
+        return build_guided_flow_response(db, project, profile)
     state["ess_confirmations"] = {**(state.get("ess_confirmations") or {}), payload.item: receipt}
-    state.setdefault("ess_revision", receipt["revision"])
+    state["ess_revision"] = receipt["revision"]
     _set_guided_state_raw(project, state)
     record_audit_log(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id,
         acao="CONFIRM_ESS_ITEM", entidade="projeto", entidade_id=project.id, ip=ctx.client_ip,
-        detalhes={k: v for k, v in receipt.items() if k not in ("reference", "by")}, commit=False,
+        detalhes={k: v for k, v in receipt.items() if k not in ("reference", "by", "actor_name")}, commit=False,
     )
     db.commit()
     return build_guided_flow_response(db, project, profile)
@@ -220,6 +229,22 @@ async def upload_guided_flow_document(
     """Armazena no cofre privado (com isolamento multi-tenant e cobertura LGPD) anexos exigidos pelas etapas guiadas."""
     is_art = doc_kind == KIND
     project = get_owned_project_or_403(db, project_id, ctx, lock=not is_art)
+    is_evidence = doc_kind in ess_review.EVIDENCE.values()
+    old_key = None
+    if is_evidence:
+        ess_review.require_integrator(ctx.role)
+        if project.anonimizado_lgpd or not ess_review.is_ess(project.utility_company):
+            raise HTTPException(422, "Projeto indisponível para esta evidência ESS.")
+        report = ess_review.build_ess_review(project, None, compute_engineering_result(project, db=db))
+        if not any((i["evidence"] or {}).get("kind") == doc_kind for i in report["items"]):
+            raise HTTPException(422, "Este documento não se aplica ao projeto.")
+        previous = (_guided_state_raw(project).get("uploads") or {}).get(doc_kind)
+        if previous:
+            old_key = ess_review.evidence_key(project, doc_kind, previous)
+            if not old_key or not replace_sha256 or replace_sha256 != previous.get("sha256"):
+                raise HTTPException(409, "Confira a versão do anexo antes de substituir.")
+        elif replace_sha256:
+            raise HTTPException(409, "Reabra a revisão antes de enviar.")
     version = None
     if is_art:
         if project.anonimizado_lgpd:
@@ -244,12 +269,15 @@ async def upload_guided_flow_document(
             if project.anonimizado_lgpd or _art_version(project, db, ctx) != version:
                 raise HTTPException(409, "O projeto ou o anexo mudou durante o envio. Reabra a etapa.")
         uploaded_at = _persist_upload(db, ctx, project, doc_kind, saved, version)
+        db.commit()
     except Exception:
         db.rollback()
-        if is_art:
+        if is_art or is_evidence:
             delete_private_file(saved["storage_key"], missing_ok=True)
         raise
-    db.commit()
+    if old_key:
+        if not delete_private_file(old_key, missing_ok=True):
+            raise HTTPException(503, "Novo anexo salvo. A exclusão da versão anterior ficou pendente.")
     return {
         "doc_kind": doc_kind,
         "file_url": str(saved["file_url"]),
@@ -274,6 +302,9 @@ def _persist_upload(db, ctx, project, doc_kind, saved, version):
         "original_filename": str(saved["original_filename"]),
         "uploaded_at": now_iso,
     }
+    if doc_kind in ess_review.EVIDENCE.values():
+        uploads[doc_kind].update(sha256=hashlib.sha256(saved["raw_bytes"]).hexdigest(),
+                                 file_size=saved["file_size"], uploaded_by=ctx.usuario_id)
     if doc_kind == KIND:
         uploads[doc_kind].update(
             sha256=hashlib.sha256(saved["raw_bytes"]).hexdigest(),

@@ -107,7 +107,7 @@ def items(p, eng):
 def accept(p, eng, key, choice="confirmar", ref=None):
     report = build_ess_review(p, None, eng)
     payload = EssConfirmation(item=key, choice=choice, reference=ref, fingerprint=report["fingerprint"])
-    receipt = confirmation(report, payload, "integrador-teste")
+    receipt = confirmation(report, payload, "integrador-teste", "admin", "Conta de teste")
     p.homologation_config.setdefault("guided_flow", {}).setdefault("ess_confirmations", {})[key] = receipt
     return receipt
 
@@ -168,7 +168,7 @@ def test_aceite_gpv_nao_remove_sobrecorrente():
     assert any("FUSIVEL_GPV_COORDENACAO" in r for r in reasons(p, eng))
 
 
-def test_assinatura_e_procuracao():
+def test_assinatura_e_procuracao(monkeypatch):
     p = project(guided_flow={"applicant_is_holder": False})
     assert "assinatura" not in items(p, _base_eng(inverter_power_kw=10))
     eng = _base_eng(inverter_power_kw=10.01)
@@ -178,6 +178,14 @@ def test_assinatura_e_procuracao():
             accept(p, eng, "assinatura", choice)
         assert e.value.status_code == 422
     assert any("ESS_ASSINATURA" in r for r in reasons(p, eng))
+    with pytest.raises(HTTPException):
+        accept(p, eng, "assinatura", "gov_br_aceite", "protocolo-teste")
+    monkeypatch.setattr(
+        "app.services.ess_review.evidence_for",
+        lambda p, kind, uploads: {"kind": kind, "sha256": "a" * 64, "present": True},
+    )
+    with pytest.raises(HTTPException):
+        accept(p, eng, "assinatura", "gov_br_aceite")
     accept(p, eng, "assinatura", "gov_br_aceite", "protocolo-teste")
     assert items(p, eng)["assinatura"]["choice"] == "gov_br_aceite"
     accept(p, eng, "assinatura", "icp_brasil")

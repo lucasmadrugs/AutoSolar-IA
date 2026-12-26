@@ -259,12 +259,13 @@ def evaluate_electrical_validations(
                     code="FUSIVEL_GPV_INSUFICIENTE",
                     title="Fusível gPV abaixo de 1,5 × Isc",
                     detail=(
-                        ("Abaixo de 1,4 × Isc. " if below_legacy else "Entre 1,4 e 1,5 × Isc. ")
-                        + f"Piso recomendado de 1,5 × Isc ({min_gpv:.2f} A). Confirmar com o RT."
+                        "Abaixo de 1,4 × Isc. Redimensione o fusível. A confirmação não dispensa este piso."
+                        if below_legacy else
+                        f"Entre 1,4 e 1,5 × Isc. Piso recomendado de 1,5 × Isc ({min_gpv:.2f} A). Confirmar com o RT."
                     ),
                     norm_ref=NORMATIVE_SOURCES["gpv_fuse_factor"]["norm_ref"],
                     severity="pronto_blocker",
-                    source_rule="gpv_fuse_min",
+                    source_rule="gpv_below_floor" if below_legacy else "gpv_fuse_min",
                     uncertainty=NORMATIVE_SOURCES["gpv_fuse_factor"]["uncertainty"],
                 )
             )

@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from weasyprint import HTML
 
+from app.services.utility_modules import code_for
 from app.api.v1.profile import _is_profile_complete
 from app.services import ess_review
 from app.models.project import Project
@@ -65,6 +66,10 @@ UPLOAD_LABELS: dict[str, str] = {
     "identificacao_titular": "Documento de identificação do titular (RG/CNH ou Contrato Social PJ)",
     "vista_frontal_padrao": "Vista frontal / levantamento real do padrão (013.13)",
     "planta_situacao": "Planta de situação georreferenciada (UTM)",
+    "ess_ensaio": "Relatório de ensaio",
+    "ess_certificado": "Certificado do inversor",
+    "ess_prancha": "Prancha A1 com planta UTM e vista",
+    "ess_assinatura": "PDF assinado pelo RT",
 }
 
 
@@ -141,6 +146,9 @@ def compute_base_fingerprint(project: Project, profile: TechnicalProfile | None)
     }
     if ess_review.is_ess(project.utility_company):
         payload["ess_revision"] = ess_review.revision()
+        payload["ess_profile"] = ess_review.profile_digest(profile)
+        payload["ess_evidence"] = {k: ((state.get("uploads") or {}).get(k) or {}).get("sha256")
+                                   for k in ess_review.EVIDENCE.values()}
     raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
@@ -433,6 +441,11 @@ def build_guided_flow_response(
 
     extra_fields = _active_module_fields(state, manifest)
     app_ctx = _build_applicability_context(project, hom_cfg, state, extra_fields)
+    if ess_review.is_ess(project.utility_company):
+        holder, modality = ess_review.applicability(project)
+        app_ctx["applicant_is_holder"] = holder
+        app_ctx["remote_self_consumption"] |= modality != "local"
+        state["applicant_is_holder"] = holder
 
     # Fingerprints e detecção de artefatos desatualizados (stale)
     base_fp = compute_base_fingerprint(project, profile)
@@ -443,6 +456,8 @@ def build_guided_flow_response(
     raw_uploads = dict(state.get("uploads") or {})
     uploads_map: dict[str, UploadStatusItem] = {}
     for doc_kind, label in UPLOAD_LABELS.items():
+        if doc_kind in ess_review.EVIDENCE.values():
+            continue  # A revisão ESS exibe somente os itens aplicáveis e o hash conferido.
         info = raw_uploads.get(doc_kind) or {}
         uploads_map[doc_kind] = UploadStatusItem(
             doc_kind=doc_kind,
@@ -688,7 +703,7 @@ def build_guided_flow_response(
     # 6. Validações estruturadas específicas do módulo registrado
     if module and hasattr(module, "evaluate_findings"):
         slug = utility_key_to_slug(rule.utility_key)
-        code = module.BY_SLUG[slug]
+        code = code_for(module, slug)
         sizing = project.sizing_details or {}
         entry_obj = None
         if sizing.get("breaker_specification") and sizing.get("nominal_voltage_v"):
@@ -707,10 +722,13 @@ def build_guided_flow_response(
             eng_findings = compute_engineering_result(project, db=db)
             report = ess_review.build_ess_review(project, profile, eng_findings)
             for item in report["items"] if report else []:
+                if item["id"] == "compensacao" and report["allocation_errors"]:
+                    continue
                 if not item["confirmed"]:
                     add_pendencia(
                         codigo=item["code"], titulo=item["title"],
-                        o_que_falta="Registre a conferência na revisão final.",
+                        o_que_falta="Anexe o PDF na revisão final." if item["evidence"] and not item["evidence"]["sha256"]
+                        else "Registre a conferência na revisão final.",
                         por_que_exigido=item["level"], norma_ref=ess_review.POLICY,
                         severidade="pendencia", etapa_destino="revisao_final",
                     )
@@ -730,7 +748,7 @@ def build_guided_flow_response(
             proposal_cc = build_commercial_proposal_analysis(project)
             crosscheck = run_dossier_crosscheck(project, dossier, eng_findings, art_draft, proposal_cc)
             from app.services.dossier_manifest import readiness_reasons
-            readiness = readiness_reasons(project, profile, dossier, eng_findings, crosscheck, stale_keys)
+            readiness = readiness_reasons(project, profile, dossier, eng_findings, crosscheck, stale_keys, ess_report=report)
             for div in crosscheck.divergences:
                 if div.field.startswith("art_"):
                     continue  # pendência de protocolo já direcionada ao RT

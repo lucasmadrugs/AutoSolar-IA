@@ -11,6 +11,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.services.utility_modules import code_for
 from app.schemas.engineering import (
     ENGINEERING_RULES_VERSION,
     ENGINEERING_SCHEMA_VERSION,
@@ -353,7 +354,7 @@ def compute_engineering_result(
     nominal_v = int(sizing.get("nominal_voltage_v") or (rule.v_tri if is_tri_inv else rule.v_mono))
     entrance_v = int(rule.v_tri if conn_type == "Trifásico" else rule.v_mono)
     if module and conn_type in POLES:
-        entrance_v = module.entry_voltage(module.BY_SLUG[slug], frozen.get("grid_voltage") or cfg_dict.get("grid_voltage"), POLES[conn_type])
+        entrance_v = module.entry_voltage(code_for(module, slug), frozen.get("grid_voltage") or cfg_dict.get("grid_voltage"), POLES[conn_type])
     elif frozen.get("grid_voltage") and "/" in str(frozen["grid_voltage"]):
         try:
             fn, ff = map(int, str(frozen["grid_voltage"]).split("/", 1))
