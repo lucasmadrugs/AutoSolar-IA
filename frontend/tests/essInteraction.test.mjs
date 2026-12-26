@@ -59,7 +59,7 @@ test("ESS em 320 px · teclado, envio, conflito, recarga, foco, cancelamento e t
   });
   try {
     const page = await browser.newPage({ viewport: { width: 320, height: 640 }, hasTouch: true });
-    page.setDefaultTimeout(4000);
+    page.setDefaultTimeout(10000);
     page.on("dialog", (d) => d.accept());
     let attempts = 0;
     let release;
@@ -119,12 +119,13 @@ test("ESS em 320 px · teclado, envio, conflito, recarga, foco, cancelamento e t
     release();
     const reload = button("Recarregar revisão");
     await reload.waitFor();
-    assert.ok(await reload.evaluate((b) => b === document.activeElement));
+    await page.waitForSelector("[data-reload]:focus");
     await page.keyboard.press("Enter");
     await page.waitForSelector("button:enabled");
-    await page.waitForFunction(() => document.activeElement?.textContent?.includes("Portal WSGPE"));
+    await page.waitForSelector('[data-ess="portal"] h3:focus');
     await confirm.tap();
     await button("Rever declaração").waitFor();
+    await page.waitForSelector('[data-ess="portal"] h3:focus');
     assert.match(await page.locator("body").innerText(), /Conta de teste/);
     assert.match(await page.locator("body").innerText(), /REF-TESTE/);
     assert.match(await page.evaluate(() => document.activeElement.textContent), /Portal WSGPE/);

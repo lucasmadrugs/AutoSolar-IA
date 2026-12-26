@@ -16,7 +16,7 @@ from test_ess_review import project, items, accept, reasons, _base_eng
 from app.models.audit_log import AuditLog
 from app.models.integrador import Usuario
 from app.models.project import Project
-from app.services.ess_review import build_ess_review
+from app.services.ess_review import build_ess_review, effective_pronto
 from app.services.engineering_validations import evaluate_electrical_validations
 from app.services.utility_modules import manifest_for, energisa
 
@@ -74,6 +74,9 @@ def test_13A_never_waived():
         accept(p, eng, "gpv")
     assert err.value.status_code == 422
     assert any("FUSIVEL_GPV" in r for r in reasons(p, eng))
+    # Mesmo um relatório antigo que já indique aceite não dispensa o piso.
+    legacy = {"items": [{"id": "gpv", "confirmed": True}]}
+    assert any(f.code == "FUSIVEL_GPV_INSUFICIENTE" for f in effective_pronto(eng, legacy))
 
 
 def test_canonical_applicant_modality_and_dps():
