@@ -5,6 +5,7 @@ from app.services.utility_modules import energisa
 import re
 import uuid
 from datetime import datetime, timezone
+from functools import lru_cache as _lru_cache
 from typing import Any
 
 from sqlalchemy import select
@@ -54,6 +55,10 @@ def _doc(
     status_verificacao: str = "pendente_upload_manual",
     observacao_verificacao: str = "",
     key_suffix: str = "main",
+    nivel_tensao: str = "todos",
+    potencia_max_kw: float | None = None,
+    aplicabilidade: str = "",
+    versao_hash: str | None = None,
 ) -> dict[str, Any]:
     return {
         "categoria": categoria,
@@ -67,6 +72,10 @@ def _doc(
         "status_verificacao": status_verificacao,
         "observacao_verificacao": observacao_verificacao,
         "key_suffix": key_suffix,
+        "nivel_tensao": nivel_tensao,
+        "potencia_max_kw": potencia_max_kw,
+        "aplicabilidade": aplicabilidade,
+        "versao_hash": versao_hash,
     }
 
 
@@ -714,6 +723,10 @@ def _build_elektro_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             resumo_exigencias="Norma BT aplicável a microgeração distribuída até 75 kW (incluindo §7.6 desequilíbrio ≤ 63 A, §7.7.1 proibição mono em 3F, §7.8 proteções e §7.12.8 diagramas).",
             status_verificacao="oficial_verificado",
             observacao_verificacao=f"SHA-256 {SOURCES['031']['sha256']}. Para MT/minigeração (>75 kW), consultar norma específica no portal.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
+            versao_hash=SOURCES["031"]["sha256"],
         ),
         _doc(
             "padrao_entrada",
@@ -726,6 +739,10 @@ def _build_elektro_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             resumo_exigencias="Padrão de entrada em tensão secundária BT. Elektro Tabela 3: bifásicas B0 (50 A) e B1 (63 A); verificar categoria exata e exceção local 220/380 V.",
             status_verificacao="oficial_verificado",
             observacao_verificacao=f"SHA-256 {SOURCES['030']['sha256']}. Confirmar ordem medidor × disjuntor por escrito (§6.12.1.1 vs DIS-NOR-031 §7.8.3).",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
+            versao_hash=SOURCES["030"]["sha256"],
         ),
         _doc(
             "memorial",
@@ -738,6 +755,9 @@ def _build_elektro_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             resumo_exigencias="Os modelos oficiais da Elektro nascem dentro do Portal GD autenticado (não usar planilha .xlsm de Brasília). Baixar, conferir, assinar e reanexar sem alterar os nomes.",
             status_verificacao="link_portal_sem_pdf",
             observacao_verificacao="Acesso autenticado exigido no Portal GD Elektro.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
         ),
         _doc(
             "formularios",
@@ -750,6 +770,10 @@ def _build_elektro_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             resumo_exigencias="Guia visual oficial de envio no Portal GD Elektro, documentação necessária e orientações de rateio de créditos.",
             status_verificacao="oficial_verificado",
             observacao_verificacao=f"SHA-256 {SOURCES['cartilha']['sha256']}.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
+            versao_hash=SOURCES["cartilha"]["sha256"],
         ),
         _doc(
             "procuracao",
@@ -762,6 +786,9 @@ def _build_elektro_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             resumo_exigencias="Quando solicitante ≠ titular, anexar procuração assinada pelo titular (e contrato/estatuto social para PJ).",
             status_verificacao="link_portal_sem_pdf",
             observacao_verificacao="Confirmar exigência de firma ou assinatura digital (gov.br / ICP-Brasil) diretamente no Portal GD Elektro.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW (solicitante ≠ titular)",
         ),
         _doc(
             "cad_unifilar",
@@ -774,6 +801,10 @@ def _build_elektro_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             resumo_exigencias="Orientações de diagrama unifilar para microgeração BT (≤ 75 kW). O simplificado do portal não substitui o diagrama completo do projetista.",
             status_verificacao="oficial_verificado",
             observacao_verificacao=f"SHA-256 {SOURCES['031']['sha256']}.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
+            versao_hash=SOURCES["031"]["sha256"],
         ),
         _doc(
             "termos_vistoria",
@@ -786,6 +817,10 @@ def _build_elektro_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             resumo_exigencias="Lista oficial dos erros mais comuns de reprovação em projetos fotovoltaicos na área de concessão da Elektro.",
             status_verificacao="oficial_verificado",
             observacao_verificacao=f"SHA-256 {SOURCES['motivos']['sha256']}.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
+            versao_hash=SOURCES["motivos"]["sha256"],
         ),
         _doc(
             "portal_canal",
@@ -798,6 +833,9 @@ def _build_elektro_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             resumo_exigencias="Canal direto para solicitação de acesso, consulta de modelos e acompanhamento de protocolos da Elektro.",
             status_verificacao="link_portal_sem_pdf",
             observacao_verificacao="Acesso direto ao Portal GD Elektro (SP/MS).",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
         ),
     ]
     regras = {
@@ -862,6 +900,10 @@ def _build_neoenergia_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             resumo_exigencias="Norma unificada BT do Grupo Neoenergia para microgeração (≤ 75 kW). Módulo desta distribuidora está em estudo.",
             status_verificacao="oficial_verificado",
             observacao_verificacao=f"SHA-256 {SOURCES['031']['sha256']}.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
+            versao_hash=SOURCES["031"]["sha256"],
         ),
         _doc(
             "padrao_entrada",
@@ -874,6 +916,10 @@ def _build_neoenergia_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             resumo_exigencias="Padrão de entrada em tensão secundária BT. Conferir tabela regional específica da distribuidora antes de protocolar.",
             status_verificacao="oficial_verificado",
             observacao_verificacao=f"SHA-256 {SOURCES['030']['sha256']}.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
+            versao_hash=SOURCES["030"]["sha256"],
         ),
         _doc(
             "memorial",
@@ -898,6 +944,9 @@ def _build_neoenergia_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             ),
             status_verificacao="link_portal_sem_pdf",
             observacao_verificacao="Confirmação local obrigatória no portal da distribuidora.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT (em estudo — confirmar no portal local)",
         ),
         _doc(
             "formularios",
@@ -914,6 +963,9 @@ def _build_neoenergia_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             resumo_exigencias="Guia visual e formulários de solicitação de acesso específicos da distribuidora.",
             status_verificacao="link_portal_sem_pdf",
             observacao_verificacao="Confirmar edição vigente no portal da distribuidora.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT (confirmar no portal local)",
         ),
         _doc(
             "procuracao",
@@ -926,6 +978,8 @@ def _build_neoenergia_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             resumo_exigencias="Procuração outorgada pelo titular PF ou representante legal PJ (com contrato/estatuto social).",
             status_verificacao="link_portal_sem_pdf",
             observacao_verificacao="Confirmar exigência de firma ou assinatura digital (gov.br / ICP-Brasil) diretamente no Portal GD.",
+            nivel_tensao="todos",
+            aplicabilidade="Representação por terceiros (confirmar no portal local)",
         ),
         _doc(
             "cad_unifilar",
@@ -935,9 +989,13 @@ def _build_neoenergia_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             data_publicacao="2025-05-27",
             formato="PDF",
             url_oficial=SOURCES["031"]["url"],
-            resumo_exigencias="Diagramas unifilares orientativos de microgeração BT (≤ 75 kW). Minigeração MT requer norma separada (DIS-NOR-033).",
+            resumo_exigencias="Diagramas unifilares orientativos de microgeração BT (≤ 75 kW). Minigeração MT requer norma separada no portal.",
             status_verificacao="oficial_verificado",
             observacao_verificacao=f"SHA-256 {SOURCES['031']['sha256']}.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
+            versao_hash=SOURCES["031"]["sha256"],
         ),
         _doc(
             "termos_vistoria",
@@ -950,6 +1008,9 @@ def _build_neoenergia_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             resumo_exigencias="Requisitos técnicos de controle de redução da potência injetável (SCRPI) quando aplicável.",
             status_verificacao="link_portal_sem_pdf",
             observacao_verificacao="Confirmar aplicabilidade e hash da revisão vigente no portal local.",
+            nivel_tensao="MT",
+            potencia_max_kw=None,
+            aplicabilidade="MT / SCRPI (fora do caminho BT)",
         ),
         _doc(
             "portal_canal",
@@ -962,6 +1023,8 @@ def _build_neoenergia_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             resumo_exigencias="Central oficial de normas DIS-NOR e protocolo digital da distribuidora.",
             status_verificacao="link_portal_sem_pdf",
             observacao_verificacao="Módulo desta distribuidora permanece em estudo.",
+            nivel_tensao="todos",
+            aplicabilidade="Geral / confirmar no portal local",
         ),
     ]
 
@@ -3155,12 +3218,15 @@ def ensure_normas_concessionarias_seeded(db: Session) -> dict[str, int]:
                 existing.ultima_verificacao_em = VERIFIED_AT
                 existing.observacao_verificacao = item["observacao_verificacao"]
 
-    # Remove eventuais registros seeded antigos divergentes na Elektro (ex.: DIS-NOR-033 MT ou .xlsm Brasília)
+    # Remove eventuais registros seeded antigos divergentes na Elektro (ex.: DIS-NOR-033/036/082 MT ou .xlsm Brasília)
     for doc_id, doc_row in list(existing_global_docs.items()):
         if doc_row.concessionaria_id == "neoenergia-elektro":
             url_l = (doc_row.url_oficial or "").lower()
             cod_l = (doc_row.codigo_norma or "").lower()
-            if "brasilia" in url_l or "dis-nor-033" in cod_l or "dis-nor-033" in url_l:
+            if (
+                "brasilia" in url_l
+                or any(tok in cod_l or tok in url_l for tok in ("dis-nor-033", "dis-nor-036", "dis-nor-082"))
+            ):
                 db.delete(doc_row)
 
     db.commit()
@@ -3169,3 +3235,33 @@ def ensure_normas_concessionarias_seeded(db: Session) -> dict[str, int]:
         "documentos_added": added_docs,
         "regras_added": added_rules,
     }
+
+
+def get_seeded_doc_metadata() -> dict[str, dict[str, Any]]:
+    """Mapa determinístico de aplicabilidade e hash verificado por ID seeded (sem heurística de texto nem migração SQL)."""
+    return _build_seeded_doc_metadata_cached()
+
+
+@_lru_cache(maxsize=1)
+def _build_seeded_doc_metadata_cached() -> dict[str, dict[str, Any]]:
+    meta: dict[str, dict[str, Any]] = {}
+    for item in NATIONAL_REGULATORY_DOCS:
+        doc_id = _seed_doc_id(None, item["categoria"], item["key_suffix"])
+        meta[doc_id] = {
+            "nivel_tensao": item.get("nivel_tensao") or "todos",
+            "potencia_max_kw": item.get("potencia_max_kw"),
+            "aplicabilidade": item.get("aplicabilidade") or "",
+            "versao_hash": item.get("versao_hash"),
+        }
+    for rule in CONCESSIONARIAS_CAD_RULES.values():
+        conc_id = utility_key_to_slug(rule.utility_key)
+        profile = _build_profile_for_rule(rule)
+        for item in profile["documentos"]:
+            doc_id = _seed_doc_id(conc_id, item["categoria"], item["key_suffix"])
+            meta[doc_id] = {
+                "nivel_tensao": item.get("nivel_tensao") or "todos",
+                "potencia_max_kw": item.get("potencia_max_kw"),
+                "aplicabilidade": item.get("aplicabilidade") or "",
+                "versao_hash": item.get("versao_hash"),
+            }
+    return meta

@@ -91,24 +91,22 @@ def notices(code: str) -> list[str]:
 
 
 def available_modalities(slug: str) -> list[dict]:
-    """Modalidades de compensação e aplicabilidade declaradas pelo módulo Neoenergia."""
+    """Modalidades de compensação declaradas pelo módulo Neoenergia (somente Elektro tem regras validadas)."""
+    if slug != "neoenergia-elektro":
+        return []
     return [
         {"id": "local", "rotulo": "Autoconsumo local", "aplicavel": True, "nota": "Geração consumida na própria UC geradora."},
         {
             "id": "remoto",
             "rotulo": "Autoconsumo remoto (mesmo titular)",
             "aplicavel": True,
-            "nota": "No Grupo Neoenergia exige exatamente 100% nas UCs beneficiárias (sem resíduo na geradora) e mesma titularidade (CPF/CNPJ).",
+            "nota": "Na Neoenergia Elektro exige exatamente 100% nas UCs beneficiárias (sem resíduo na geradora) e mesma titularidade (CPF/CNPJ).",
         },
         {
             "id": "compartilhada",
             "rotulo": "Geração compartilhada / EMUC / múltiplas UCs",
-            "aplicavel": slug != "neoenergia-elektro",
-            "nota": (
-                "Fora do escopo BT automático da Elektro; exige análise específica."
-                if slug == "neoenergia-elektro"
-                else "Conferir aplicabilidade no módulo da distribuidora."
-            ),
+            "aplicavel": False,
+            "nota": "Fora do escopo BT automático da Elektro; exige análise específica.",
         },
     ]
 
@@ -179,6 +177,8 @@ def severe_errors(project, code: str, cfg: dict, entry, checks) -> list[str]:
 
 
 def evaluate_findings(project, code: str, cfg: dict, site, extra_fields: dict, entry, checks) -> list[dict]:
+    from .neo_gd.validation import has_structured_meter_breaker_evidence
+
     findings: list[dict] = []
     for err in scope_errors(project, code, cfg):
         is_mono_3f = "monofásico em ligação trifásica" in err.lower()
@@ -201,32 +201,32 @@ def evaluate_findings(project, code: str, cfg: dict, site, extra_fields: dict, e
 
     if code != profiles.ELEKTRO:
         return findings
-    if not str(extra_fields.get("neo_ordem") or "").strip() or extra_fields.get("neo_diagrama") is not True:
+    if not has_structured_meter_breaker_evidence(extra_fields) or extra_fields.get("neo_diagrama") is not True:
         findings.append({
             "codigo": "NEO_CONFLITO_ORDEM_DJ_MEDIDOR",
             "titulo": "Conflito normativo não resolvido: ordem Disjuntor Geral × Medidor",
             "o_que_falta": (
-                "Confirme por escrito com a distribuidora se o disjuntor geral precede o medidor "
-                "(DIS-NOR-031 Rev. 02 §7.8.3) ou fica após o medidor (DIS-NOR-030 Rev. 07 §6.12.1.1)."
+                "Registre a confirmação escrita estruturada (disposição, canal, referência e data) no Bloco 2 (Conferir documentos): "
+                "DIS-NOR-031 Rev. 02 §7.8.3 (DJ antes do medidor) vs DIS-NOR-030 Rev. 07 §6.12.1.1 (DJ depois do medidor)."
             ),
             "por_que_exigido": "A plataforma não escolhe um lado em silêncio diante de conflito aberto entre as duas normas vigentes da Neoenergia.",
             "norma_ref": "DIS-NOR-031 Rev. 02 §7.8.3 vs DIS-NOR-030 Rev. 07 §6.12.1.1",
             "severidade": "pendencia",
-            "etapa_destino": "diagramas",
-            "subetapa_destino": None,
-            "campo_destino": None,
+            "etapa_destino": "documentos_concessionaria",
+            "subetapa_destino": "neo_conferencia_docs",
+            "campo_destino": "neo_ordem_disposicao",
         })
 
     if not extra_fields.get("neo_protecoes_78_conferidas"):
         findings.append({
             "codigo": "NEO_PROTECOES_78",
             "titulo": "Conferência de anti-ilhamento (≤ 2 s), reconexão (≥ 180 s) e injeção CC (≤ 0,5%)",
-            "o_que_falta": "Confirme os parâmetros de interface do inversor na subetapa 4.3 (DIS-NOR-031 §7.8).",
+            "o_que_falta": "Confirme os parâmetros de interface do inversor no Bloco 2 (Conferir documentos) — DIS-NOR-031 §7.8.",
             "por_que_exigido": "Requisitos de proteção obrigatórios para conexão BT no Grupo Neoenergia.",
             "norma_ref": "DIS-NOR-031 Rev. 02 §7.8 pp. 18–23",
             "severidade": "pendencia",
             "etapa_destino": "documentos_concessionaria",
-            "subetapa_destino": "neoenergia_complementares",
+            "subetapa_destino": "neo_conferencia_docs",
             "campo_destino": "neo_protecoes_78_conferidas",
         })
 
@@ -234,12 +234,12 @@ def evaluate_findings(project, code: str, cfg: dict, site, extra_fields: dict, e
         findings.append({
             "codigo": "NEO_PORTAL_GD_EXTERNO",
             "titulo": "Modelos oficiais do Portal GD",
-            "o_que_falta": "Baixe, confira, assine e reanexe os arquivos oficiais na etapa 4.6.",
+            "o_que_falta": "Baixe no portal, confira, assine e reanexe os arquivos oficiais no Bloco 2 (Conferir documentos).",
             "por_que_exigido": "O unifilar simplificado é complementar ao completo do projetista.",
             "norma_ref": "Cartilha Elektro p. 8",
             "severidade": "pendencia",
             "etapa_destino": "documentos_concessionaria",
-            "subetapa_destino": "neo_oficiais",
+            "subetapa_destino": "neo_conferencia_docs",
         })
     return findings
 
@@ -345,125 +345,8 @@ def _base_manifest():
                 ),
             ],
         ),
-        subetapas=[
-            SubetapaDocumento(
-                id="neoenergia_portal_gd_passo1",
-                ordem=1,
-                codigo="4.1",
-                titulo="Portal GD Neoenergia — Campos do Passo 1 (Transcrição / Conferência)",
-                descricao=(
-                    "Os modelos oficiais ficam atrás do login no Portal GD Neoenergia. "
-                    "Use a folha de transcrição lado a lado para copiar os campos a partir da fonte única "
-                    "e confira os lembretes exclusivos do portal (CNAE, ramal, FP, kA, tecnologia e declarações)."
-                ),
-                quando_se_aplica="Sempre aplicável em projetos Neoenergia / Elektro.",
-                aplicabilidade="sempre",
-                campos_ids=[
-                    "uc_number",
-                    "coordenadas_gms_sirgas",
-                    "neo_carga_instalada_kw",
-                ],
-                documentos_ids=["neoenergia_passo1_transcricao"],
-                observacoes_norma=[
-                    "A plataforma NÃO promete gerar anexo oficial do Portal GD (acesso restrito por login).",
-                    "Coordenadas GMS SIRGAS 2000 vêm automaticamente da fonte única confirmada na Etapa 1.",
-                ],
-            ),
-            SubetapaDocumento(
-                id="neoenergia_compensacao",
-                ordem=2,
-                codigo="4.2",
-                titulo="UCs de Compensação / Rateio (Portal GD)",
-                descricao="Relação de UCs beneficiárias (100% sem resíduo na geradora, mesma titularidade) para transcrição no Portal GD.",
-                quando_se_aplica="Somente quando houver UCs beneficiárias / autoconsumo remoto.",
-                aplicabilidade="tem_beneficiarias_ou_rateio",
-                campos_ids=["credit_allocations"],
-                documentos_ids=["neoenergia_compensacao_doc"],
-            ),
-            SubetapaDocumento(
-                id="neoenergia_complementares",
-                ordem=3,
-                codigo="4.3",
-                titulo="ART/TRT · Procuração · Proteções §7.8 (Anti-ilhamento / Reconexão)",
-                descricao="Conferência das proteções de interface §7.8, ART/TRT, certificados INMETRO e procuração condicional.",
-                quando_se_aplica="ART/TRT e proteções sempre; procuração somente quando solicitante ≠ titular.",
-                aplicabilidade="sempre",
-                campos_ids=["applicant_is_holder", "neo_protecoes_78_conferidas"],
-                documentos_ids=["neoenergia_unifilar_doc", "neoenergia_procuracao_doc"],
-                uploads_ids=["procuracao_assinada", "art_assinada", "identificacao_titular"],
-                observacoes_norma=[
-                    "DIS-NOR-031 §7.8 pp. 18–23: anti-ilhamento ≤ 2 s, reconexão ≥ 180 s, injeção CC ≤ 0,5% em 1 s.",
-                    PROXY,
-                ],
-            ),
-        ],
-        campos=[
-            CampoManifesto(
-                id="uc_number",
-                canonico=True,
-                rotulo="Código da Unidade Consumidora (UC)",
-                tipo="text",
-                origem="fatura",
-                editavel=False,
-                obrigatorio_quando="sempre",
-                norma_ref="Portal GD Neoenergia · Passo 1",
-                etapa_origem="cliente_uc",
-            ),
-            CampoManifesto(
-                id="coordenadas_gms_sirgas",
-                canonico=True,
-                rotulo="Coordenadas GMS SIRGAS 2000 (fonte única)",
-                tipo="coords",
-                origem="fatura",
-                editavel=False,
-                obrigatorio_quando="sempre",
-                norma_ref="Portal GD Neoenergia · Passo 1",
-                etapa_origem="cliente_uc",
-                dica="Convertido automaticamente do pino SIRGAS 2000 confirmado na Etapa 1.",
-            ),
-            CampoManifesto(
-                id="neo_carga_instalada_kw",
-                canonico=False,
-                rotulo="Carga instalada declarada da UC (kW)",
-                tipo="number",
-                origem="manual",
-                obrigatorio_quando="sempre",
-                validacao_formato="numero_positivo",
-                norma_ref="Portal GD Neoenergia · Passo 1 / DIS-NOR-030",
-                etapa_origem="documentos_concessionaria",
-            ),
-            CampoManifesto(
-                id="credit_allocations",
-                canonico=True,
-                rotulo="UCs de compensação / rateio",
-                tipo="credit_allocations",
-                origem="manual",
-                editavel=False,
-                obrigatorio_quando="tem_beneficiarias_ou_rateio",
-                norma_ref="Portal GD Neoenergia · Compensação",
-                etapa_origem="documentos_concessionaria",
-            ),
-            CampoManifesto(
-                id="applicant_is_holder",
-                canonico=True,
-                rotulo="Solicitante é o próprio titular da UC?",
-                tipo="boolean",
-                origem="manual",
-                editavel=False,
-                norma_ref="Portal GD Neoenergia",
-                etapa_origem="documentos_concessionaria",
-            ),
-            CampoManifesto(
-                id="neo_protecoes_78_conferidas",
-                canonico=False,
-                rotulo="Proteções §7.8 verificadas (anti-ilhamento ≤ 2 s, reconexão ≥ 180 s, injeção CC ≤ 0,5%)",
-                tipo="boolean",
-                origem="manual",
-                obrigatorio_quando="sempre",
-                norma_ref="DIS-NOR-031 Rev. 02 §7.8 pp. 18–23",
-                etapa_origem="documentos_concessionaria",
-            ),
-        ],
+        subetapas=[],
+        campos=[],
         documentos=[
             DocumentoManifesto(
                 id="neoenergia_passo1_transcricao",

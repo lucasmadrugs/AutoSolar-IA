@@ -1367,9 +1367,24 @@ def generate_unifilar_bundle(
                                incluir_dsv=visible_disconnect, status_desenho=status_desenho,
                                status_assinatura=module.ICP, official_forms=config.get("official_forms"))
         if slug == "neoenergia-elektro" and neo_review_digest:
+            from app.services.utility_modules.neo_gd.validation import fields as neo_fields, meter_breaker_summary
+
+            mb = meter_breaker_summary(neo_fields(project))
             metadata["conferencia_rt"] = neo_review_digest
             metadata["validacao_entrada"] = "conferencia_rt"
-            render_spec = dict(render_spec, conferencia_rt=neo_review_digest)
+            if mb["disposicao"]:
+                metadata["ordem_disposicao"] = mb["disposicao"]
+            if mb["canal"]:
+                metadata["ordem_canal"] = mb["canal"]
+            if mb["data"]:
+                metadata["ordem_data"] = mb["data"]
+            render_spec = dict(
+                render_spec,
+                conferencia_rt=neo_review_digest,
+                ordem_disposicao=mb["disposicao"],
+                ordem_canal=mb["canal"],
+                ordem_data=mb["data"],
+            )
         layout.render(drawer=drawer, spec=render_spec, project=project, title_block=title_block,
                       strings=strings, entry=entry)
     else:

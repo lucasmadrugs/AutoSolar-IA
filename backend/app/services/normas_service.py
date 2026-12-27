@@ -178,35 +178,26 @@ def _norm_source_hashes() -> dict[str, str]:
 
 
 def _classify_norma_metadata(doc: NormaConcessionariaDocumento) -> tuple[str, float | None, str, str | None]:
-    """Classifica nível de tensão, potência máxima, aplicabilidade e hash verificado sem migração SQL."""
-    hay = _norm_text(" ".join([doc.codigo_norma or "", doc.titulo or "", doc.resumo_exigencias or "", doc.url_oficial or ""]))
-    is_mt = any(tok in hay for tok in ("dis-nor-033", "dis-nor-036", "minigeracao mt", "media tensao", "grupo a"))
-    is_bt = any(tok in hay for tok in ("dis-nor-031", "dis-nor-030", "microgeracao bt", "microgeradores bt", "tensao secundaria", "cartilha_mmgd", "cartilha mmgd", "motivos de reprovacao"))
+    """Lê aplicabilidade estruturada (seed determinístico) e hash SHA-256 explícito sem heurística de texto livre."""
+    import re as _re
+    from app.services.normas_seed import get_seeded_doc_metadata
 
-    if is_mt and not is_bt:
-        nivel = "MT"
-        potencia_max = None
-        aplicabilidade = "MT / minigeração (> 75 kW ou Grupo A)"
-    elif is_bt and not is_mt:
-        nivel = "BT"
-        potencia_max = 75.0
-        aplicabilidade = "BT até 75 kW"
-    elif is_bt and is_mt:
-        nivel = "BT/MT"
-        potencia_max = None
-        aplicabilidade = "BT e MT"
-    else:
-        nivel = "todos"
-        potencia_max = None
-        aplicabilidade = "Geral / confirmar no portal"
-
-    source_hash = _norm_source_hashes().get(doc.url_oficial or "")
-    if not source_hash and doc.observacao_verificacao:
-        import re as _re
+    seeded = get_seeded_doc_metadata().get(doc.id)
+    explicit_hash = (seeded or {}).get("versao_hash") or _norm_source_hashes().get(doc.url_oficial or "")
+    if not explicit_hash and doc.observacao_verificacao:
         m = _re.search(r"SHA-256\s+([a-f0-9]{64})", doc.observacao_verificacao, _re.IGNORECASE)
         if m:
-            source_hash = m.group(1).lower()
-    return nivel, potencia_max, aplicabilidade, source_hash
+            explicit_hash = m.group(1).lower()
+
+    if seeded is not None:
+        nivel = str(seeded.get("nivel_tensao") or "todos")
+        potencia_max = seeded.get("potencia_max_kw")
+        aplicabilidade = str(seeded.get("aplicabilidade") or "").strip() or (
+            "BT até 75 kW" if nivel == "BT" else ("MT / minigeração (> 75 kW)" if nivel == "MT" else "Geral / confirmar no portal")
+        )
+        return nivel, potencia_max, aplicabilidade, explicit_hash
+
+    return "todos", None, "Confirmar aplicabilidade no portal", explicit_hash
 
 
 def _has_verified_evidence(
@@ -216,12 +207,15 @@ def _has_verified_evidence(
     ultima_verificacao_em: datetime | None,
     versao_hash: str | None,
 ) -> bool:
+    import re as _re
+
+    digest = (versao_hash or "").strip().lower()
     return bool(
         url_oficial
         and url_oficial.strip().startswith("https://")
         and (revisao or "").strip()
         and ultima_verificacao_em is not None
-        and (versao_hash or "").strip()
+        and _re.fullmatch(r"[a-f0-9]{64}", digest)
     )
 
 

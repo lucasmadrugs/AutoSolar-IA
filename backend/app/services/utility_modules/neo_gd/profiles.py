@@ -107,44 +107,40 @@ SPECIAL = (
     "Zero-grid ou SCRPI", "Bateria ou armazenamento", "Padrão rural ou especial",
 )
 
-# O rótulo descreve a conferência interna. Os dados cadastrais continuam na fonte única.
-SURVEY = {
+# Somente campos com uso interno provado em cálculo, escopo, diagrama, conferência ou acompanhamento.
+# Campos exclusivos do Portal GD (CNAE, carga, demanda, ramal, FP, kA, tecnologia, declarações) vivem apenas como lembretes.
+ORDER_DISPOSITIONS = (
+    ("medidor_antes_disjuntor", "Medidor → Disjuntor geral (DIS-NOR-030 §6.12.1.1)"),
+    ("disjuntor_antes_medidor", "Disjuntor geral → Medidor (DIS-NOR-031 §7.8.3)"),
+)
+ORDER_CHANNELS = (
+    "Portal GD / Protocolo",
+    "E-mail oficial Neoenergia",
+    "Parecer técnico / Carta",
+    "Norma local formalizada",
+)
+SCOPE_AND_TECH = {
     "neo_escopo": ("Enquadramento da instalação", ("BT convencional", *SPECIAL)),
-    "neo_categoria": ("Categoria real de entrada", tuple(k for table in CATEGORIES.values() for k in table)),
-    "neo_demanda_kva": ("Demanda trifásica (kVA)", "number"),
-    "neo_carga_cadastro": ("Carga cadastrada na distribuidora (kW)", "number"),
-    "neo_bitola": ("Bitola do ramal em campo (mm²)", "number"),
-    "neo_rede_excecao": ("Evidência da rede excepcional em São João da Boa Vista", "text"),
-    "neo_fatura": ("Titular, documento, UC, classe e endereço coincidem com a fatura", "boolean"),
-    "neo_email": ("E-mail conferido com o cadastro do solicitante", "boolean"),
-    "neo_regularizacao": ("Referência da regularização de e-mail ou carga, se divergentes", "text"),
-    "neo_padrao": ("Padrão, ramal e disjuntor iguais ao pedido, sem troca irregular", "boolean"),
-    "neo_acesso": ("Acesso livre ao padrão e ao inversor", "boolean"),
-    "neo_placa": ("Placa instalada e conferida", "boolean"),
-}
-TECHNICAL = {
-    "neo_area_conferida": ("Área total do arranjo conferida com quantidade e dimensões dos módulos", "boolean"),
-    "neo_layout": ("Layout do arranjo e localização do inversor", "textarea"),
-    "neo_conexao": ("Ponto de conexão e seccionamento visível ou dispensa justificada", "textarea"),
-    "neo_dps": ("Justificativa de DPS CC e CA", "textarea"),
-    "neo_gpv": ("Justificativa dos fusíveis gPV ou da dispensa", "textarea"),
-    "neo_terra": ("Aterramento, aterramento do neutro e inspeção", "textarea"),
+    "neo_categoria": ("Categoria real de entrada (Tabela 3)", tuple(k for table in CATEGORIES.values() for k in table)),
+    "neo_rede_excecao": ("Evidência da rede excepcional 220/380 V (São João da Boa Vista)", "text"),
+    "neo_protecoes_78_conferidas": ("Proteções §7.8 conferidas (anti-ilhamento, reconexão e injeção CC)", "boolean"),
     "neo_reconexao_s": ("Tempo de reconexão (s)", "number"),
     "neo_anti_s": ("Tempo de anti-ilhamento (s)", "number"),
-    "neo_ordem": ("Evidência escrita da ordem medidor → disjuntor geral (referência e data)", "text"),
-    "neo_desequilibrio": ("Evidência e decisão do RT para desequilíbrio entre fases", "text"),
-    "neo_criterio_certificado": ("Acima de 10 kW, fonte e decisão do RT sobre certificado do inversor", "text"),
-    "neo_fim": ("Data prevista de conclusão (DD/MM/AAAA)", "text"),
+    "neo_desequilibrio": ("Evidência e decisão do RT para desequilíbrio entre fases (até 63 A)", "text"),
+    "neo_criterio_certificado": ("Acima de 10 kW: fonte e decisão do RT sobre certificado do inversor", "text"),
+}
+METER_BREAKER_EVIDENCE = {
+    "neo_ordem_disposicao": ("Disposição confirmada (medidor × disjuntor geral)", ORDER_DISPOSITIONS),
+    "neo_ordem_canal": ("Canal da confirmação escrita (medidor × disjuntor)", ORDER_CHANNELS),
+    "neo_ordem_referencia": ("Referência escrita da confirmação (nº protocolo/ofício)", "text"),
+    "neo_ordem_data": ("Data da confirmação escrita (DD/MM/AAAA)", "text"),
 }
 REVIEW = {
-    "neo_versao": ("Versão ou data dos modelos conferidos no portal", "text"),
-    "neo_projetista": ("Cadastro do projetista e poderes de representação verificados", "boolean"),
     "neo_art_kw": ("Potência declarada na ART/TRT (kW)", "number"),
-    "neo_quitacao": ("Conferi a ART/TRT de projeto e execução e os requisitos de assinatura e quitação aplicáveis no portal", "boolean"),
-    "neo_conferencia": ("Conferi modelos exatos, tensão, registro ativo ou certificado aplicável, campos, anexos e assinaturas", "boolean"),
-    "neo_diagrama": ("Conferi o unifilar completo e a evidência escrita da ordem medidor → disjuntor", "boolean"),
-    "neo_reanexo": ("Conferi os modelos e reanexei os arquivos nos campos corretos do portal", "boolean"),
-    "neo_parecer": ("Referência da conferência, condições locais e exigências do portal", "textarea"),
+    "neo_quitacao": ("Conferi a ART/TRT e os requisitos de assinatura e quitação aplicáveis no portal", "boolean"),
+    "neo_conferencia": ("Conferi modelos exatos, tensão, registro INMETRO/certificado, anexos e assinaturas", "boolean"),
+    "neo_diagrama": ("Conferi o unifilar completo e a evidência escrita medidor × disjuntor", "boolean"),
+    "neo_reanexo": ("Baixei os modelos do portal, conferi, assinei e reanexei sem mudar nomes", "boolean"),
 }
 TRACKING = {
     "neo_etapa": ("Situação do pedido", STAGES),
@@ -198,7 +194,7 @@ def configure(manifest, code):
         manifest.documentos = []
         manifest.campos = []
         manifest.subetapas = [SubetapaDocumento(
-            id="neo_estudo", ordem=1, codigo="4.1", titulo=f"{profile.name} · estudo",
+            id="neo_estudo", ordem=1, codigo="Estudo", titulo=f"{profile.name} · estudo",
             descricao=identity.promessa_honesta, quando_se_aplica="Aguardando validação local",
             observacoes_norma=[profile.portal, profile.designer, profile.documents],
         )]
@@ -207,31 +203,69 @@ def configure(manifest, code):
     portal.nomes_esperados.extend(["08_Lista_Compensacao_Neoenergia.pdf", "09_Conferencia_Portal_e_Blocos.pdf"])
     manifest.escopo.ligacoes_suportadas = ["Monofásico", "Bifásico", "Trifásico"]
     manifest.escopo.resumo_suportado = "Elektro BT, até 75 kW, um inversor string. " + profile.entry
-    manifest.subetapas[0].descricao = "Transcrever a fonte única na folha lado a lado. Campos exclusivos do portal (CNAE, tecnologia, kA, ramal, FP e declarações) aparecem como lembretes."
-    for idx, (key, title, detail, items, uploads) in enumerate([
-        ("campo", "Fatura e padrão real", "Conferir em campo. Demanda somente para trifásico.", SURVEY, []),
-        ("protecao", "Arranjo e proteções", "Registrar evidências e decisões técnicas.", TECHNICAL, []),
-        ("oficiais", "Modelos oficiais e conferência interna",
-         "Baixe no portal, confira, obtenha as assinaturas aplicáveis e reanexe nos campos correspondentes. Preserve os nomes. "
-         "O simplificado não substitui o unifilar completo do projetista. Envie o contrato social somente para PJ.",
-         REVIEW, list(UPLOADS)),
-        ("andamento", "Acompanhamento", "Registre eventos reais. " + " ".join(DEADLINES), TRACKING, []),
-    ], start=4):
-        manifest.subetapas.append(SubetapaDocumento(
-            id=f"neo_{key}", ordem=idx, codigo=f"4.{idx}", titulo=title, descricao=detail,
-            quando_se_aplica="Elektro BT", campos_ids=list(items), uploads_ids=uploads,
+    conference_fields = SCOPE_AND_TECH | METER_BREAKER_EVIDENCE | REVIEW
+    manifest.subetapas = [
+        SubetapaDocumento(
+            id="neo_portal_gd",
+            ordem=1,
+            codigo="Bloco 1",
+            titulo="Copiar pro Portal GD",
+            descricao=(
+                "Folha assistida apenas com dados já nascidos no projeto (UC, titular, endereço/SIRGAS, "
+                "equipamentos, diagrama, ART e beneficiárias). Campos exclusivos do portal aparecem só como lembretes."
+            ),
+            quando_se_aplica="Elektro BT",
+            campos_ids=list(TRACKING),
+            documentos_ids=["neoenergia_passo1_transcricao"],
+            observacoes_norma=[profile.portal, *DEADLINES],
+        ),
+        SubetapaDocumento(
+            id="neo_conferencia_docs",
+            ordem=2,
+            codigo="Bloco 2",
+            titulo="Conferir documentos",
+            descricao=(
+                "Envie os modelos oficiais baixados do portal, ART/TRT, procuração (quando solicitante ≠ titular), "
+                "INMETRO/datasheets e registre a confirmação escrita da ordem medidor × disjuntor."
+            ),
+            quando_se_aplica="Elektro BT",
+            campos_ids=list(conference_fields),
+            documentos_ids=["neoenergia_unifilar_doc", "neoenergia_procuracao_doc"],
+            uploads_ids=[*UPLOADS, "identificacao_titular", "procuracao_assinada", "art_assinada"],
             observacoes_norma=[profile.portal],
-        ))
-        for name, (label, kind) in items.items():
-            select = isinstance(kind, tuple)
+        ),
+        SubetapaDocumento(
+            id="neo_pendencias",
+            ordem=3,
+            codigo="Bloco 3",
+            titulo="Pendências da concessionária",
+            descricao="Regras ativas da Neoenergia Elektro com severidade clara e link direto para correção.",
+            quando_se_aplica="Elektro BT",
+            campos_ids=[],
+            documentos_ids=[],
+            uploads_ids=[],
+            observacoes_norma=[profile.portal],
+        ),
+    ]
+    manifest.campos = []
+    for group in (TRACKING, conference_fields):
+        for name, (label, kind) in group.items():
+            if isinstance(kind, tuple) and kind and isinstance(kind[0], tuple):
+                options = [CampoOpcao(valor=val, rotulo=opt_label) for val, opt_label in kind]
+                field_type = "select"
+            elif isinstance(kind, tuple):
+                options = [CampoOpcao(valor=v, rotulo=v) for v in kind]
+                field_type = "select"
+            else:
+                options = []
+                field_type = kind
             manifest.campos.append(CampoManifesto(
-                id=name, rotulo=label, canonico=False, origem="manual", tipo="select" if select else kind,
-                opcoes=[CampoOpcao(valor=v, rotulo=v) for v in kind] if select else [],
+                id=name, rotulo=label, canonico=False, origem="manual", tipo=field_type,
+                opcoes=options,
                 norma_ref="Conferência de projeto · Elektro",
-                obrigatorio_quando=None if items is TRACKING or name in OPTIONAL else "sempre",
+                obrigatorio_quando=None if group is TRACKING or name in OPTIONAL else "sempre",
             ))
     return manifest
 
 
-OPTIONAL = {"neo_demanda_kva", "neo_rede_excecao", "neo_regularizacao", "neo_desequilibrio",
-            "neo_criterio_certificado", "neo_email"}
+OPTIONAL = {"neo_rede_excecao", "neo_desequilibrio", "neo_criterio_certificado"}

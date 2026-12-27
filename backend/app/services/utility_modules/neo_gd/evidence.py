@@ -174,6 +174,8 @@ def evaluate(status, project, profile, cfg, eng, checklist, entry, supported, re
         status["neo_pending"] = ["Somente estudo. " + PROFILES[code].documents]
         status["entregaveis"] = {"estudo": PROFILES[code].documents}
         return
+    from .validation import has_structured_meter_breaker_evidence, meter_breaker_summary
+
     source = read_canonical_source(project)
     state, values = state_for(project), fields(project)
     pending, index, _ = collect(project, source)
@@ -181,15 +183,17 @@ def evaluate(status, project, profile, cfg, eng, checklist, entry, supported, re
     recorded = state.get("neo_review") or {}
     valid = recorded.get("digest") == token and bool(recorded.get("actor") and recorded.get("at"))
     installed = min(eng.system_power_kwp, eng.inverter_power_kw)
+    mb_summary = meter_breaker_summary(values)
     status["neo_review"] = {
         "digest": token, "record": recorded if valid else None, "documents": index,
-        "version": values.get("neo_versao"), "installed_kw": installed,
+        "installed_kw": installed,
         "band": "até 10 kW" if installed <= 10 else "acima de 10 até 75 kW",
+        "meter_breaker_evidence": mb_summary,
         "events": [dict(event, id=event.get("id") or f"legacy-{idx}-{event['at']}")
                    for idx, event in enumerate(state.get("neo_events", []))],
     }
     if not valid:
-        pending.append("Salvar os dados e registrar a conferência desta versão na etapa 4.6.")
+        pending.append("Salvar os dados e registrar a conferência desta versão no Bloco 2 (Conferir documentos).")
     if not supported or not entry or entry.errors:
         pending.append("Validar padrão de entrada e prancha BT com topologia suportada.")
     if not saved:
@@ -220,7 +224,7 @@ def evaluate(status, project, profile, cfg, eng, checklist, entry, supported, re
     resolutions = {
         "TECHNICAL_PROFILE": values.get("neo_quitacao") is True,
         "INMETRO_DOCS": sum(k.startswith(("Anexos/neo_registro_", "Anexos/neo_ficha_")) for k in index) == 4,
-        "BT_ENTRY": entry and not entry.errors and values.get("neo_ordem") and values.get("neo_diagrama"),
+        "BT_ENTRY": entry and not entry.errors and has_structured_meter_breaker_evidence(values) and values.get("neo_diagrama") is True,
     }
     for check in checklist:
         if valid and check.status == "warning" and resolutions.get(check.code):

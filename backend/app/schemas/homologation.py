@@ -101,7 +101,7 @@ class ComplianceCheckItem(BaseModel):
     code: str
     title: str
     status: Literal["ok", "warning", "error"]
-    bucket: Literal["bloqueia_exportacao", "bloqueia_protocolo", "confirmacao_rt", "informacao"] = "informacao"
+    bucket: Literal["bloqueia_exportacao", "bloqueia_protocolo", "confirmacao_rt", "informacao"]
     detail: str
     recommendation: str | None = None
     action_label: str | None = None

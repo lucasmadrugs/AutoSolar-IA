@@ -4,9 +4,21 @@ import unicodedata
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
-from .profiles import CATEGORIES, ELEKTRO, OPTIONAL, REVIEW, SPECIAL, SURVEY, TECHNICAL
+from .profiles import (
+    CATEGORIES,
+    ELEKTRO,
+    METER_BREAKER_EVIDENCE,
+    OPTIONAL,
+    ORDER_CHANNELS,
+    ORDER_DISPOSITIONS,
+    REVIEW,
+    SCOPE_AND_TECH,
+    SPECIAL,
+)
 
 GROUP = "neoenergia/dis-nor-031-rev02"
+VALID_ORDER_DISPOSITIONS = frozenset(val for val, _ in ORDER_DISPOSITIONS)
+VALID_ORDER_CHANNELS = frozenset(ORDER_CHANNELS)
 
 _MODALITY_LABELS_PT = {
     "existing_generation": "geração existente no local",
@@ -33,6 +45,39 @@ def fields(project):
         return scoped
     # Compatibilidade somente com chaves neo_* planas legadas; nunca expor rascunho de outra distribuidora.
     return {k: v for k, v in raw.items() if not isinstance(v, dict) and str(k).startswith("neo_")}
+
+
+def meter_breaker_evidence_errors(values: dict) -> list[str]:
+    """Valida evidência escrita estruturada da ordem medidor × disjuntor geral."""
+    errors: list[str] = []
+    if values.get("neo_ordem_disposicao") not in VALID_ORDER_DISPOSITIONS:
+        errors.append("Selecionar a disposição confirmada (medidor × disjuntor geral).")
+    if values.get("neo_ordem_canal") not in VALID_ORDER_CHANNELS:
+        errors.append("Selecionar o canal da confirmação escrita (medidor × disjuntor).")
+    if len(str(values.get("neo_ordem_referencia") or "").strip()) < 3:
+        errors.append("Informar a referência escrita da confirmação (mínimo 3 caracteres).")
+    raw_date = str(values.get("neo_ordem_data") or "").strip()
+    try:
+        datetime.strptime(raw_date, "%d/%m/%Y")
+    except ValueError:
+        errors.append("Informar data válida da confirmação escrita (DD/MM/AAAA).")
+    return errors
+
+
+def has_structured_meter_breaker_evidence(values: dict) -> bool:
+    return len(meter_breaker_evidence_errors(values)) == 0
+
+
+def meter_breaker_summary(values: dict) -> dict:
+    errs = meter_breaker_evidence_errors(values)
+    return {
+        "confirmed": not errs,
+        "disposicao": values.get("neo_ordem_disposicao") if values.get("neo_ordem_disposicao") in VALID_ORDER_DISPOSITIONS else None,
+        "canal": values.get("neo_ordem_canal") if values.get("neo_ordem_canal") in VALID_ORDER_CHANNELS else None,
+        "referencia": str(values.get("neo_ordem_referencia") or "").strip() or None,
+        "data": str(values.get("neo_ordem_data") or "").strip() or None,
+        "errors": errs,
+    }
 
 
 def exceptional_grid(project, grid):
@@ -62,10 +107,9 @@ def extra_scope(project, code, data):
         errors.append(f"{values['neo_escopo']} fora do fluxo automático BT.")
     if code == ELEKTRO and (
         values.get("neo_categoria") == "T5"
-        or number(values.get("neo_bitola")) == 95
         or data.get("entrance_environment") == "rural"
     ):
-        errors.append("Medição indireta (T5 ou ramal de 95 mm²) ou padrão rural exige análise específica.")
+        errors.append("Medição indireta (T5) ou padrão rural exige análise específica.")
     elif code != ELEKTRO and data.get("entrance_environment") == "rural":
         errors.append("Padrão rural exige análise específica.")
     if str(data.get("subgroup") or "").upper().startswith(("A", "GRUPO A")):
@@ -100,7 +144,7 @@ def rateio_errors(cfg, owner, uc):
     seen = {digits(uc)}
     for row in rows:
         key = digits(row.uc_number)
-        if not key or key in seen or not row.address.strip() or not row.holder_name.strip():
+        if not key or key in seen or not row.address.strip() or len(row.holder_name.strip()) < 2:
             errors.append("UC beneficiária repetida, igual à geradora ou incompleta.")
         seen.add(key)
         if not digits(owner) or digits(row.document) != digits(owner):
@@ -110,43 +154,33 @@ def rateio_errors(cfg, owner, uc):
 
 def technical_errors(values, cfg, connection, dc, ac, available, imbalance):
     errors = []
-    for key, (label, kind) in (SURVEY | TECHNICAL | REVIEW).items():
-        value = values.get(key)
-        if key in OPTIONAL:
+    for key, (label, kind) in (SCOPE_AND_TECH | METER_BREAKER_EVIDENCE | REVIEW).items():
+        if key in OPTIONAL or key in METER_BREAKER_EVIDENCE:
             continue
-        if (
+        value = values.get(key)
+        if isinstance(kind, tuple) and kind and isinstance(kind[0], tuple):
+            valid_vals = {v for v, _ in kind}
+            if value not in valid_vals:
+                errors.append(label)
+        elif (
             kind == "boolean" and value is not True
             or kind == "number" and not number(value)
             or isinstance(kind, tuple) and value not in kind
             or not str(value or "").strip()
         ):
             errors.append(label)
-    try:
-        datetime.strptime(str(values.get("neo_fim")), "%d/%m/%Y")
-    except ValueError:
-        errors.append("Conferir a data prevista de conclusão.")
-    if not values.get("neo_protecoes_78_conferidas"):
-        errors.append("Confirmar proteções §7.8 (anti-ilhamento, reconexão e injeção CC).")
-    load = number(values.get("neo_carga_instalada_kw"))
-    if not load:
-        errors.append("Informar carga instalada em kW.")
-    if values.get("neo_email") is not True or load != number(values.get("neo_carga_cadastro")):
-        if not str(values.get("neo_regularizacao") or "").strip():
-            errors.append("E-mail ou carga divergente. Registrar regularização junto à distribuidora.")
+    errors.extend(meter_breaker_evidence_errors(values))
     cat = values.get("neo_categoria", "")
     limits = CATEGORIES.get(cfg.grid_voltage, {}).get(cat)
     phase = {"Monofásico": "M", "Bifásico": "B", "Trifásico": "T"}.get(connection)
     if not limits or cat[0] != phase:
         errors.append("Categoria incompatível com ligação ou tensão da Tabela 3.")
     else:
-        low, high, breaker = limits
-        amount = number(values.get("neo_demanda_kva")) if phase == "T" else load
-        if not amount or not Decimal(str(low)) <= amount <= high or breaker != cfg.entrance_breaker_a:
-            errors.append("Rever carga ou demanda, categoria e disjuntor na Tabela 3.")
+        _low, high, breaker = limits
+        if breaker != cfg.entrance_breaker_a:
+            errors.append("Rever categoria e disjuntor na Tabela 3.")
         if min(dc, ac) > high:
             errors.append("Potência instalada acima da categoria de entrada.")
-    if phase == "T" and load and load > 75:
-        errors.append("Carga instalada acima da Tabela 3.")
     if not available or min(dc, ac) > available:
         errors.append("Potência disponibilizada insuficiente ou desconhecida.")
     if number(values.get("neo_art_kw")) not in (number(dc), number(ac)):

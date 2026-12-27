@@ -188,6 +188,7 @@ class GuidedFlowResponse(BaseModel):
     revisao_final: RevisaoFinalPayload
     estado_fluxo: EstadoFluxo = "estudo_com_pendencias"
     rotulo_estado_fluxo: str = "Estudo com pendências"
+    honest_status: dict[str, str] = Field(default_factory=dict)
     proxima_acao: ProximaAcaoPayload | None = None
     consequencia_estado: str = ""
     pendencias_por_etapa: dict[str, list[PendenciaItem]] = Field(default_factory=dict)

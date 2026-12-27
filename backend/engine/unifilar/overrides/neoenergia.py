@@ -7,18 +7,27 @@ from ..blocks.microgeracao import (
 def render(*, drawer, spec, project, title_block, strings, entry):
     d, s = drawer, project.sizing_details
     reviewed = spec.get("conferencia_rt")
+    disposition = spec.get("ordem_disposicao") or "medidor_antes_disjuntor"
+    canal = spec.get("ordem_canal") or ""
+    data_conf = spec.get("ordem_data") or ""
     if reviewed:
-        spec = dict(spec, notas=[
-            "Medidor antes do DJ conforme DIS-NOR-030 §6.12.1.1.",
-            "Divergência com DIS-NOR-031 §7.8.3. Conferir decisão escrita.",
-            *spec["notas"][2:],
-        ])
+        suffix = f" ({canal}, {data_conf})" if (canal and data_conf) else ""
+        if disposition == "disjuntor_antes_medidor":
+            first_note = f"DJ antes do medidor conforme DIS-NOR-031 §7.8.3{suffix}."
+            second_note = "Divergência registrada com DIS-NOR-030 §6.12.1.1."
+        else:
+            first_note = f"Medidor antes do DJ conforme DIS-NOR-030 §6.12.1.1{suffix}."
+            second_note = "Divergência registrada com DIS-NOR-031 §7.8.3."
+        spec = dict(spec, notas=[first_note, second_note, *spec["notas"][2:]])
     panel(d, spec, project, title_block, strings, entry)
     supply(d, 55, 251, s)
     d.zone("padrao_entrada", "Padrão de entrada")
     d.rect(17, 187, 135, 59, FRAME, "DASHED")
     d.line(55, 251, 55, 240, CA)
-    if spec["concessionaria_slug"] == "neoenergia-elektro":
+    meter_first = spec["concessionaria_slug"] == "neoenergia-elektro" and (
+        not reviewed or disposition == "medidor_antes_disjuntor"
+    )
+    if meter_first:
         d.zone("medicao", "Medição bidirecional")
         d.draw_bidirectional_meter(55, 230, 10)
         label(d, 75, 234, 72, "MEDIÇÃO BIDIRECIONAL", 2.9)

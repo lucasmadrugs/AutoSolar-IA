@@ -7,12 +7,13 @@ from app.core.pdf_security import safe_weasyprint_url_fetcher
 from app.services.canonical_source import read_canonical_source
 from ..coordinates import format_sirgas_bundle
 from .evidence import collect
-from .profiles import ELEKTRO, PROFILES, REVIEW, SURVEY, TECHNICAL, VERSION
+from .profiles import ELEKTRO, METER_BREAKER_EVIDENCE, ORDER_DISPOSITIONS, PROFILES, REVIEW, SCOPE_AND_TECH, VERSION
 from .validation import fields
 
 LIST = "08_Lista_Compensacao_Neoenergia.pdf"
 REPORT = "09_Conferencia_Portal_e_Blocos.pdf"
 INDEX = "10_Manifesto_Neoenergia.pdf"
+_DISPOSITION_LABELS = dict(ORDER_DISPOSITIONS)
 
 
 def text(value):
@@ -71,7 +72,6 @@ def add_documents(project, dossier, eng, files, fc):
         ("Fases do inversor", dossier.inverter_phases), ("Disponibilizada (kW)", ac.available_power_kw),
         ("Instalada (kW)", f"{rev['installed_kw']} · {rev['band']}"),
         ("Área estimada (m²)", (project.sizing_details or {}).get("estimated_roof_area_m2")),
-        ("Carga instalada (kW)", values.get("neo_carga_instalada_kw")),
         ("Módulos", f"{eq.module_count} × {eq.module_model} · {eng.system_power_kwp} kWp"),
         ("Inversor", f"{eq.inverter_model} · {eng.inverter_power_kw} kW"),
         ("Percurso CC / CA (m)", f"{dc.dc_cable_distance_m} / {ac.ac_cable_distance_m}"),
@@ -79,14 +79,18 @@ def add_documents(project, dossier, eng, files, fc):
         *[(f"String {s.string_index} · MPPT {s.mppt_index}", f"{s.modules_in_series} módulos · {s.fuse_spec}") for s in eng.strings],
     ]
     extra = []
-    for key, (label, kind) in (SURVEY | TECHNICAL | REVIEW).items():
+    for key, (label, kind) in (SCOPE_AND_TECH | METER_BREAKER_EVIDENCE | REVIEW).items():
         if key not in values:
             continue
         value = values[key]
-        if kind in ("text", "textarea"):
+        if key == "neo_ordem_disposicao":
+            value = _DISPOSITION_LABELS.get(str(value), value)
+        elif key in ("neo_ordem_referencia", "neo_rede_excecao", "neo_desequilibrio", "neo_criterio_certificado"):
+            value = "Registrada na conferência interna" if value else "Não informado"
+        elif kind in ("text", "textarea"):
             value = "Registrado no projeto" if value else "Não informado"
         extra.append((label, value))
-    order = ("Referência escrita indicada na conferência interna." if dossier.apto_para_protocolo else
+    order = ("Evidência escrita estruturada registrada na conferência interna." if dossier.apto_para_protocolo else
              "Confirmar a divergência por escrito com a distribuidora.")
     diagram = f"""<section><h2>Diagrama de blocos de suporte · BT</h2>
       <div>Rede ↔ Medição bidirecional ↔ Disjuntor geral</div>↕

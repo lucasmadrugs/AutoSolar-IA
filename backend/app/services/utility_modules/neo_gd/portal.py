@@ -15,9 +15,14 @@ _PORTAL_REMINDERS = (
         "detalhe": "Se solicitado pelo Portal GD para UC comercial/industrial (ou código residencial aplicável).",
     },
     {
+        "id": "carga_instalada",
+        "titulo": "Carga instalada / demanda cadastrada",
+        "detalhe": "Conferir e informar diretamente no Portal GD conforme fatura e levantamento da UC.",
+    },
+    {
         "id": "ramal",
-        "titulo": "Tipo de ramal (aéreo ou subterrâneo)",
-        "detalhe": "Selecionar conforme o levantamento real do padrão de entrada (DIS-NOR-030).",
+        "titulo": "Tipo e bitola do ramal",
+        "detalhe": "Selecionar aéreo/subterrâneo e bitola real conforme o padrão de entrada (DIS-NOR-030).",
     },
     {
         "id": "fator_potencia",
@@ -37,7 +42,7 @@ _PORTAL_REMINDERS = (
     {
         "id": "declaracoes_portal",
         "titulo": "Declarações e assinaturas no Portal GD",
-        "detalhe": "Ler e marcar as declarações do Passo 1 e confirmar diretamente no portal se a assinatura gov.br/ICP-Brasil é exigida.",
+        "detalhe": "Ler e marcar as declarações no portal e confirmar se a assinatura gov.br/ICP-Brasil é exigida.",
     },
 )
 
@@ -59,6 +64,9 @@ def build_elektro_portal_sheet(
     coords_bundle: dict[str, Any],
 ) -> dict[str, Any]:
     """Constrói a folha assistida de transcrição para NEO-ELEKTRO a partir da fonte única."""
+    from .profiles import ORDER_DISPOSITIONS
+    from .validation import meter_breaker_summary
+
     source = read_canonical_source(project)
     cfg = project.homologation_config or {}
     state = state_for(project)
@@ -67,6 +75,31 @@ def build_elektro_portal_sheet(
     gms = coords_bundle.get("gms") or {}
     utm = coords_bundle.get("utm") or {}
     is_holder = bool(state.get("applicant_is_holder", True))
+    raw_allocations = list(cfg.get("credit_allocations") or [])
+    beneficiarias = [
+        {
+            "uc_number": str(row.get("uc_number") or ""),
+            "holder_name": str(row.get("holder_name") or ""),
+            "document": str(row.get("document") or ""),
+            "address": str(row.get("address") or ""),
+            "percentage": float(row.get("percentage") or 0),
+        }
+        for row in raw_allocations
+        if isinstance(row, dict)
+    ]
+    mb = meter_breaker_summary(values)
+    disp_label = dict(ORDER_DISPOSITIONS).get(mb["disposicao"] or "", "")
+    diagram_status = (
+        f"Confirmado ({disp_label})"
+        if mb["confirmed"] and disp_label
+        else "Ordem medidor × disjuntor pendente de confirmação escrita"
+    )
+    strings_summary = "; ".join(
+        f"S{s.string_index}/MPPT{s.mppt_index}: {s.modules_in_series} mód."
+        for s in (eng.strings or [])
+    )
+    art_review = getattr(dossier, "art_review", None) or {}
+    art_state = str(art_review.get("state") or "ausente")
 
     sections = [
         {
@@ -108,13 +141,12 @@ def build_elektro_portal_sheet(
                 {"id": "grid_voltage", "rotulo": "Tensão FN / FF (V)", "valor": dossier.grid_voltage or ""},
                 {"id": "entrance_breaker_a", "rotulo": "Disjuntor geral (A)", "valor": f"{ac.entrance_breaker_a}" if ac.entrance_breaker_a else ""},
                 {"id": "available_power_kw", "rotulo": "Potência disponibilizada (kW)", "valor": _fmt_num(ac.available_power_kw)},
-                {"id": "neo_carga_instalada_kw", "rotulo": "Carga instalada (kW)", "valor": _fmt_num(values.get("neo_carga_instalada_kw"))},
                 {"id": "neo_categoria", "rotulo": "Categoria Tabela 3 (DIS-NOR-030)", "valor": str(values.get("neo_categoria") or "")},
             ],
         },
         {
             "id": "sistema_fv",
-            "titulo": "5. Sistema Fotovoltaico e Proteções",
+            "titulo": "5. Sistema FV, Equipamentos e Diagrama",
             "campos": [
                 {"id": "system_power_kwp", "rotulo": "Potência CC dos módulos (kWp)", "valor": _fmt_num(eng.system_power_kwp)},
                 {"id": "modules", "rotulo": "Módulos", "valor": f"{eq.module_count} × {eq.module_model}".strip(" ×")},
@@ -123,6 +155,9 @@ def build_elektro_portal_sheet(
                 {"id": "inverter_phases", "rotulo": "Fases do inversor", "valor": dossier.inverter_phases or ""},
                 {"id": "ac_breaker", "rotulo": "Proteção CA", "valor": ac.ac_breaker_spec or ""},
                 {"id": "dc_spd", "rotulo": "Proteção CC", "valor": dc.dc_spd_spec or ""},
+                {"id": "cables", "rotulo": "Cabos CC / CA", "valor": f"CC {_fmt_num(dc.dc_cable_section_mm2, 1)} mm² ({_fmt_num(dc.dc_cable_distance_m, 1)} m) · CA {_fmt_num(ac.ac_cable_section_mm2, 1)} mm² ({_fmt_num(ac.ac_cable_distance_m, 1)} m)"},
+                {"id": "strings", "rotulo": "Arranjo / Strings", "valor": strings_summary},
+                {"id": "diagrama_ordem", "rotulo": "Diagrama / ordem medidor × DJ", "valor": diagram_status},
             ],
         },
         {
@@ -130,8 +165,8 @@ def build_elektro_portal_sheet(
             "titulo": "6. Compensação de Créditos",
             "campos": [
                 {"id": "modality", "rotulo": "Modalidade", "valor": "Autoconsumo remoto (100% beneficiárias)" if cfg.get("remote_self_consumption") else "Autoconsumo local"},
-                {"id": "beneficiaries_count", "rotulo": "Beneficiárias", "valor": str(len(cfg.get("credit_allocations") or []))},
-                {"id": "total_ucs", "rotulo": "Total no portal (incl. geradora)", "valor": str(1 + len(cfg.get("credit_allocations") or []))},
+                {"id": "beneficiaries_count", "rotulo": "Beneficiárias", "valor": str(len(beneficiarias))},
+                {"id": "total_ucs", "rotulo": "Total no portal (incl. geradora)", "valor": str(1 + len(beneficiarias))},
             ],
         },
         {
@@ -141,6 +176,7 @@ def build_elektro_portal_sheet(
                 {"id": "engineer_name", "rotulo": "Responsável técnico", "valor": getattr(profile, "engineer_name", "") or ""},
                 {"id": "registration_number", "rotulo": "Registro CREA/CFT", "valor": getattr(profile, "registration_number", "") or ""},
                 {"id": "art_protocol", "rotulo": "Número / protocolo ART/TRT", "valor": str((project.art_config or {}).get("protocol_number") or "")},
+                {"id": "art_state", "rotulo": "Situação da ART/TRT", "valor": art_state},
                 {"id": "neo_art_kw", "rotulo": "Potência declarada na ART/TRT (kW)", "valor": _fmt_num(values.get("neo_art_kw"))},
             ],
         },
@@ -180,6 +216,7 @@ def build_elektro_portal_sheet(
             "não captura credenciais e não envia protocolos automaticamente."
         ),
         "sections": sections,
+        "beneficiarias": beneficiarias,
         "lembretes_portal": list(_PORTAL_REMINDERS),
         "checklist_anexos": checklist_anexos,
         "acompanhamento": {
