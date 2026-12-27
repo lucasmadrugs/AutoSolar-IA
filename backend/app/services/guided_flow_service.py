@@ -196,7 +196,15 @@ def handle_utility_switch(project: Project, old_utility: str, new_utility: str, 
     old_group = old_mod.ID if old_mod else f"generico/{old_utility}"
     new_group = new_mod.ID if new_mod else f"generico/{new_utility}"
 
+    from app.services.storage_service import extract_storage_key_from_ref
+
     hom_cfg = dict(project.homologation_config or {})
+    live_photo_keys = {
+        extract_storage_key_from_ref(str(hom_cfg.get(f)))
+        for f in ("entrance_photo_url", "breaker_photo_url")
+        if hom_cfg.get(f)
+    }
+    prior_neo_photos = hom_cfg.pop("neo_photos", None)
     for foreign_key in (
         "official_forms",
         "official_forms_draft",
@@ -230,6 +238,10 @@ def handle_utility_switch(project: Project, old_utility: str, new_utility: str, 
 
     files = dict(state.get("uploads") or {})
     neo_previous = [v for k, v in files.items() if k in neo.UPLOADS]
+    if isinstance(prior_neo_photos, dict):
+        for kind, entry in prior_neo_photos.items():
+            if isinstance(entry, dict) and entry.get("storage_key") and entry["storage_key"] not in live_photo_keys:
+                neo_previous.append({"doc_kind": kind, **entry})
     ess_previous = [v for k, v in files.items() if k in ess_review.EVIDENCE.values()]
     if neo_previous:
         from .utility_modules.neo_gd.retention import archive
@@ -700,7 +712,10 @@ def build_guided_flow_response(
     for chk in dossier.checklist:
         if chk.code in ("PROTOCOL", "SITE_PHOTOS") or chk.status == "ok":
             continue
-        etapa_dest, campo_dest = check_dest_map.get(chk.code, ("equipamentos", None))
+        fallback_etapa, fallback_campo = check_dest_map.get(chk.code, ("equipamentos", None))
+        etapa_dest = chk.target_etapa or fallback_etapa
+        subetapa_dest = chk.target_subetapa
+        campo_dest = chk.target_field or fallback_campo
         add_pendencia(
             codigo=f"CHK_{chk.code}",
             titulo=chk.title,
@@ -711,6 +726,7 @@ def build_guided_flow_response(
             else f"{rule.norm_code} · ABNT NBR 16690 / NBR 5410",
             severidade="erro_grave" if chk.status == "error" else "pendencia",
             etapa_destino=etapa_dest,
+            subetapa_destino=subetapa_dest,
             campo_destino=campo_dest,
         )
 
@@ -1035,6 +1051,21 @@ def build_guided_flow_response(
             project, profile, dossier, compute_engineering_result(project, db=db), coords_bundle
         )
 
+    from app.services.homologation_service import compute_honest_status
+
+    unified_honest = dict(dossier.honest_status or compute_honest_status(
+        bloqueios_exportacao=dossier.bloqueios_exportacao,
+        apto_para_protocolo=apto_final,
+        art_blocked=bool(dossier.art_review.get("blocked", True)),
+    ))
+    rotulo_estado_fluxo = unified_honest["rotulo"]
+    if not bloqueado_estudo and not apto_final and total_erros_graves == 0 and not fora_do_escopo:
+        rotulo_prontidao = unified_honest["rotulo"]
+    elif bloqueado_estudo or total_erros_graves > 0:
+        rotulo_prontidao = unified_honest["rotulo"]
+    elif apto_final and not pendencias:
+        rotulo_prontidao = unified_honest["rotulo"]
+
     return GuidedFlowResponse(
         project_id=project.id,
         project_code=project.code,
@@ -1077,6 +1108,7 @@ def build_guided_flow_response(
         ),
         estado_fluxo=estado_fluxo,
         rotulo_estado_fluxo=rotulo_estado_fluxo,
+        honest_status=unified_honest,
         proxima_acao=proxima_acao,
         consequencia_estado=consequencia_estado,
         pendencias_por_etapa=pendencias_por_etapa,
@@ -1270,15 +1302,17 @@ def generate_module_conference_pdf(
         from app.services.canonical_source import read_canonical_source
         source = read_canonical_source(project)
         saved = project.homologation_config or {}
+        mb = flow.neo_review.get("meter_breaker_evidence") or {}
         summary = {
             "Classe e subgrupo": f"{source.consumer_class} · {source.subgroup}",
             "E-mail e telefone": f"{source.contacts.email} · {source.contacts.phone or source.contacts.mobile}",
             "Potência instalada (kW)": f"{flow.neo_review['installed_kw']} · {flow.neo_review['band']}",
             "Categoria de entrada": flow.module_fields.get("neo_categoria"),
-            "Bitola (mm²)": flow.module_fields.get("neo_bitola"),
             "Área estimada (m²)": (project.sizing_details or {}).get("estimated_roof_area_m2"),
             "UCs incluindo a geradora": 1 + len(saved.get("credit_allocations") or []),
-            "Conclusão prevista": flow.module_fields.get("neo_fim"),
+            "Ordem medidor × disjuntor": (
+                f"Confirmada ({mb.get('canal')}, {mb.get('data')})" if mb.get("confirmed") else "Pendente de confirmação escrita"
+            ),
         }
         rows_html += "".join(f"<tr><td>{label}</td><td>{html.escape(str(value or 'Pendente'))}</td></tr>"
                              for label, value in summary.items())

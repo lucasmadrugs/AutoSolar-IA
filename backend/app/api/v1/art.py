@@ -73,6 +73,21 @@ def save_project_art_config(
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ):
+    from app.services.art_evidence import attachment, verified_bytes
+
+    if payload.confirm_review:
+        # Leitura remota / verificação de bytes ocorre estritamente fora do lock de projeto.
+        unlocked = get_owned_project_or_403(db, project_id, ctx, lock=False)
+        if unlocked.anonimizado_lgpd:
+            raise HTTPException(422, "Projeto anonimizado.")
+        meta_unlocked = attachment(unlocked)
+        if not meta_unlocked or payload.review_sha256 != meta_unlocked.get("sha256"):
+            raise HTTPException(409, "O projeto ou o PDF mudou. Reabra a conferência.")
+        if verified_bytes(unlocked) is None:
+            raise HTTPException(422, "Arquivo antigo, ausente ou alterado. Anexe novamente o PDF emitido.")
+        db.rollback()
+        db.expire_all()
+
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     if project.anonimizado_lgpd:
         raise HTTPException(422, "Projeto anonimizado.")
@@ -88,7 +103,7 @@ def save_project_art_config(
                 cfg.pop("review", None)
             cfg[key] = value
     project.art_config = cfg
-    draft = _draft(project, db, ctx, check_file=bool(payload.confirm_review))
+    draft = _draft(project, db, ctx, check_file=False)
     check = draft.review
     if payload.confirm_review:
         if payload.review_sha256 != check["sha256"] or payload.review_fingerprint != check["fingerprint"]:
@@ -108,7 +123,7 @@ def save_project_art_config(
                 "at": datetime.now(timezone.utc).isoformat(),
             },
         }
-        draft = _draft(project, db, ctx, check_file=True)
+        draft = _draft(project, db, ctx, check_file=False)
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,

@@ -202,31 +202,37 @@ def _purge_history(db, ctx, project, gf):
     kept = history[-MAX_ART_HISTORY:]
     protected = {item.get("storage_key") for item in [*kept, gf["uploads"][KIND]]}
     prefix = f"tenants/{ctx.integrador_id}/projetos/{project.id}/{KIND}/"
+    queue = [dict(x) for x in (gf.get("pending_purges") or []) if isinstance(x, dict)]
+    existing_keys = {str(x.get("storage_key") or "") for x in queue}
     for expired in history[:-MAX_ART_HISTORY]:
         key = expired.get("storage_key", "")
         if key in protected or not re.fullmatch(
             re.escape(prefix) + r"[a-f0-9]{32}\.(?:pdf|jpe?g|png|webp)", key
         ):
             raise HTTPException(409, "Histórico inconsistente. A substituição foi cancelada.")
-        try:
-            removed = delete_private_file(key, missing_ok=True)
-        except Exception:
-            removed = False
-        if not removed:
-            raise HTTPException(
-                503, "Não foi possível remover a versão mais antiga. O PDF atual foi mantido."
-            )
+        if key in existing_keys:
+            continue
+        existing_keys.add(key)
+        queue.append({
+            "storage_key": key,
+            "doc_kind": KIND,
+            "sha256": expired.get("sha256"),
+            "reason": "history_cap_exceeded",
+            "audit_action": "ART_HISTORY_PURGED",
+            "queued_at": datetime.now(timezone.utc).isoformat(),
+        })
         record_audit_log(
             db,
             integrador_id=ctx.integrador_id,
             usuario_id=ctx.usuario_id,
             ip=ctx.client_ip,
-            acao="ART_HISTORY_PURGED",
+            acao="STORAGE_PURGE_PENDING",
             entidade="projeto",
             entidade_id=project.id,
-            detalhes={"sha256": expired.get("sha256")},
+            detalhes={"doc_kind": KIND, "sha256": expired.get("sha256"), "reason": "history_cap_exceeded"},
             commit=False,
         )
+    gf["pending_purges"] = queue
     gf["art_history"] = kept
 
 
@@ -299,7 +305,11 @@ async def upload_guided_flow_document(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> dict[str, str]:
     """Armazena no cofre privado (com isolamento multi-tenant e cobertura LGPD) anexos exigidos pelas etapas guiadas."""
-    from app.services.attachment_retention import SHARED_DOC_KINDS, enqueue_pending_purges
+    from app.services.attachment_retention import (
+        SHARED_DOC_KINDS,
+        drain_project_pending_purges,
+        enqueue_pending_purges,
+    )
     from app.services.utility_modules.neo_gd.evidence import safe_name
 
     is_art = doc_kind == KIND
@@ -388,6 +398,12 @@ async def upload_guided_flow_document(
         raise
     if old_key:
         _retry_cleanup(db, ctx, project)
+    drain_project_pending_purges(
+        db,
+        ctx,
+        project_id,
+        delete_fn=retention.delete_private_file if is_neo else delete_private_file,
+    )
     return {
         "doc_kind": doc_kind,
         "file_url": str(saved["file_url"]),

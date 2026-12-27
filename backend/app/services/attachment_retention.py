@@ -99,6 +99,111 @@ def collect_all_project_file_refs(project: Any) -> list[tuple[str, str]]:
     return refs
 
 
+def cap_photo_history_with_evicted(
+    cfg: dict[str, Any],
+    doc_kind: str,
+    entry: dict[str, Any],
+    *,
+    max_previous: int = MAX_PREVIOUS,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Adiciona entrada ao photo_history mantendo no máximo max_previous itens por doc_kind e retorna excedentes."""
+    history = [dict(x) for x in (cfg.get("photo_history") or []) if isinstance(x, dict)]
+    history.append({"doc_kind": doc_kind, **entry})
+    counts: Counter[str] = Counter()
+    kept_rev: list[dict[str, Any]] = []
+    evicted: list[dict[str, Any]] = []
+    for item in reversed(history):
+        kind = str(item.get("doc_kind") or "")
+        counts[kind] += 1
+        if counts[kind] <= max_previous:
+            kept_rev.append(item)
+        else:
+            evicted.append(item)
+    return list(reversed(kept_rev)), evicted
+
+
+def cap_photo_history(
+    cfg: dict[str, Any],
+    doc_kind: str,
+    entry: dict[str, Any],
+    *,
+    max_previous: int = MAX_PREVIOUS,
+) -> list[dict[str, Any]]:
+    """Adiciona entrada ao photo_history mantendo no máximo max_previous itens por doc_kind."""
+    kept, _evicted = cap_photo_history_with_evicted(cfg, doc_kind, entry, max_previous=max_previous)
+    return kept
+
+
+def enqueue_evicted_photo_purges(
+    db: Session,
+    ctx: Any,
+    project: Any,
+    cfg: dict[str, Any],
+    evicted: list[dict[str, Any]],
+) -> bool:
+    """Enfileira chaves privadas dos itens expulsos de photo_history em cfg['guided_flow']['pending_purges']."""
+    if not evicted:
+        return False
+    protected: set[str] = set()
+    for photo_field in ("entrance_photo_url", "breaker_photo_url"):
+        raw = cfg.get(photo_field)
+        if raw:
+            key = extract_storage_key_from_ref(str(raw))
+            if key:
+                protected.add(key)
+    for item in cfg.get("photo_history") or []:
+        if isinstance(item, dict):
+            ref = _ref_from_entry(item)
+            if ref:
+                key = extract_storage_key_from_ref(ref)
+                if key:
+                    protected.add(key)
+    neo_photos = cfg.get("neo_photos")
+    if isinstance(neo_photos, dict):
+        for entry in neo_photos.values():
+            if isinstance(entry, dict) and entry.get("storage_key"):
+                protected.add(str(entry["storage_key"]))
+
+    gf = dict(cfg.get("guided_flow") or {})
+    queue = [dict(x) for x in (gf.get("pending_purges") or []) if isinstance(x, dict)]
+    existing_keys = {str(x.get("storage_key") or "") for x in queue}
+    queued_any = False
+    for item in evicted:
+        ref = _ref_from_entry(item)
+        if not ref:
+            continue
+        key = extract_storage_key_from_ref(ref)
+        kind = str(item.get("doc_kind") or "photo")
+        if not key or key in protected or key in existing_keys or not owns_project_key(project, kind, key):
+            continue
+        existing_keys.add(key)
+        sha256 = item.get("sha256")
+        queue.append({
+            "storage_key": key,
+            "doc_kind": kind,
+            "sha256": sha256,
+            "reason": "photo_history_cap_exceeded",
+            "audit_action": "ATTACHMENT_HISTORY_PURGED",
+            "queued_at": _utcnow_iso(),
+        })
+        record_audit_log(
+            db,
+            integrador_id=ctx.integrador_id,
+            usuario_id=ctx.usuario_id,
+            ip=ctx.client_ip,
+            acao="STORAGE_PURGE_PENDING",
+            entidade="projeto",
+            entidade_id=project.id,
+            detalhes={"doc_kind": kind, "sha256": sha256, "reason": "photo_history_cap_exceeded"},
+            commit=False,
+        )
+        queued_any = True
+    if queued_any:
+        gf["pending_purges"] = queue
+        cfg["guided_flow"] = gf
+    return queued_any
+
+
 def archive_replaced_version(
     db: Session,
     ctx: Any,
@@ -111,11 +216,15 @@ def archive_replaced_version(
     allowed_kinds: frozenset[str] | set[str] | None = None,
     delete_fn: Callable[..., bool] | None = None,
 ) -> None:
-    """Mantém até MAX_PREVIOUS versões anteriores por doc_kind e expurga o excedente com auditoria."""
+    """
+    Mantém até MAX_PREVIOUS versões anteriores por doc_kind de forma atômica no banco
+    (SEM I/O remoto sob lock). Versões excedentes entram em state['pending_purges'] para
+    drenagem fora de lock por drain_project_pending_purges.
+    """
+    del delete_fn  # Mantido apenas por compatibilidade de assinatura; exclusão ocorre fora de lock.
     clean_prev = [item for item in previous if isinstance(item, dict) and item.get("storage_key")]
     if not clean_prev:
         return
-    deleter = delete_fn or delete_private_file
     allowed = allowed_kinds if allowed_kinds is not None else ALL_MANAGED_KINDS
     history = [*list(state.get(history_key) or []), *clean_prev]
     counts: Counter[str] = Counter()
@@ -151,25 +260,36 @@ def archive_replaced_version(
         ):
             raise HTTPException(409, "Referência de histórico inválida. Revise os anexos.")
 
-    for item in expired:
-        key = str(item["storage_key"])
-        try:
-            removed = deleter(key, missing_ok=True)
-        except Exception:
-            removed = False
-        if not removed:
-            raise HTTPException(503, "Falha ao expurgar a versão anterior. Anexo atual preservado.")
-        record_audit_log(
-            db,
-            integrador_id=ctx.integrador_id,
-            usuario_id=ctx.usuario_id,
-            ip=ctx.client_ip,
-            acao=audit_action,
-            entidade="projeto",
-            entidade_id=project.id,
-            detalhes={"doc_kind": item.get("doc_kind"), "sha256": item.get("sha256")},
-            commit=False,
-        )
+    if expired:
+        queue = [dict(x) for x in (state.get("pending_purges") or []) if isinstance(x, dict)]
+        existing_keys = {str(x.get("storage_key") or "") for x in queue}
+        for item in expired:
+            key = str(item["storage_key"])
+            if key in existing_keys:
+                continue
+            existing_keys.add(key)
+            kind = str(item.get("doc_kind") or "attachment")
+            sha256 = item.get("sha256")
+            queue.append({
+                "storage_key": key,
+                "doc_kind": kind,
+                "sha256": sha256,
+                "reason": "history_cap_exceeded",
+                "audit_action": audit_action,
+                "queued_at": _utcnow_iso(),
+            })
+            record_audit_log(
+                db,
+                integrador_id=ctx.integrador_id,
+                usuario_id=ctx.usuario_id,
+                ip=ctx.client_ip,
+                acao="STORAGE_PURGE_PENDING",
+                entidade="projeto",
+                entidade_id=project.id,
+                detalhes={"doc_kind": kind, "sha256": sha256, "reason": "history_cap_exceeded"},
+                commit=False,
+            )
+        state["pending_purges"] = queue
     state[history_key] = list(reversed(kept))
 
 
@@ -196,13 +316,16 @@ def enqueue_pending_purges(
         existing_keys.add(raw_ref)
         kind = str(item.get("doc_kind") or "attachment")
         sha256 = item.get("sha256")
-        queue.append({
+        entry: dict[str, Any] = {
             "storage_key": raw_ref,
             "doc_kind": kind,
             "sha256": sha256,
             "reason": str(item.get("reason") or reason),
             "queued_at": _utcnow_iso(),
-        })
+        }
+        if item.get("audit_action"):
+            entry["audit_action"] = str(item["audit_action"])
+        queue.append(entry)
         record_audit_log(
             db,
             integrador_id=ctx.integrador_id,
@@ -220,6 +343,66 @@ def enqueue_pending_purges(
     project.homologation_config = hom_cfg
 
 
+def _protected_live_keys(project: Any) -> set[str]:
+    cfg = project.homologation_config or {}
+    protected: set[str] = set()
+    for photo_field in ("entrance_photo_url", "breaker_photo_url"):
+        raw = cfg.get(photo_field)
+        if raw:
+            key = extract_storage_key_from_ref(str(raw))
+            if key:
+                protected.add(key)
+    neo_photos = cfg.get("neo_photos")
+    if isinstance(neo_photos, dict):
+        for entry in neo_photos.values():
+            if isinstance(entry, dict) and entry.get("storage_key"):
+                protected.add(str(entry["storage_key"]))
+    gf = cfg.get("guided_flow")
+    if isinstance(gf, dict):
+        for entry in (gf.get("uploads") or {}).values():
+            if isinstance(entry, dict) and entry.get("storage_key"):
+                protected.add(str(entry["storage_key"]))
+        for hist_key in ("art_history", "neo_history", "attachment_history"):
+            for entry in gf.get(hist_key) or []:
+                if isinstance(entry, dict) and entry.get("storage_key"):
+                    protected.add(str(entry["storage_key"]))
+    return protected
+
+
+def _record_purge_done_audits(
+    db: Session,
+    ctx: Any,
+    project_id: str,
+    purged_items: list[dict[str, Any]],
+) -> None:
+    for item in purged_items:
+        detalhes = {"doc_kind": item.get("doc_kind"), "sha256": item.get("sha256")}
+        record_audit_log(
+            db,
+            integrador_id=ctx.integrador_id,
+            usuario_id=ctx.usuario_id,
+            ip=ctx.client_ip,
+            acao="STORAGE_PURGE_DONE",
+            entidade="projeto",
+            entidade_id=project_id,
+            detalhes=detalhes,
+            commit=False,
+        )
+        extra_action = item.get("audit_action")
+        if extra_action and extra_action != "STORAGE_PURGE_DONE":
+            record_audit_log(
+                db,
+                integrador_id=ctx.integrador_id,
+                usuario_id=ctx.usuario_id,
+                ip=ctx.client_ip,
+                acao=str(extra_action),
+                entidade="projeto",
+                entidade_id=project_id,
+                detalhes=detalhes,
+                commit=False,
+            )
+
+
 def drain_pending_purges(
     db: Session,
     ctx: Any,
@@ -233,16 +416,23 @@ def drain_pending_purges(
     queue = [dict(x) for x in (gf.get("pending_purges") or []) if isinstance(x, dict) and x.get("storage_key")]
     if not queue:
         return []
+    protected = _protected_live_keys(project)
     succeeded: set[str] = set()
+    purged_items: list[dict[str, Any]] = []
     failed: list[dict[str, Any]] = []
     for item in queue:
         key = str(item["storage_key"])
+        norm_key = extract_storage_key_from_ref(key) or key
+        if key in protected or norm_key in protected:
+            succeeded.add(key)
+            continue
         try:
             removed = deleter(key, missing_ok=True)
         except Exception:
             removed = False
         if removed:
             succeeded.add(key)
+            purged_items.append(item)
         else:
             failed.append(item)
 
@@ -255,17 +445,64 @@ def drain_pending_purges(
         ]
         hom_cfg["guided_flow"] = gf_upd
         project.homologation_config = hom_cfg
-        for item in queue:
-            if str(item["storage_key"]) in succeeded:
-                record_audit_log(
-                    db,
-                    integrador_id=ctx.integrador_id,
-                    usuario_id=ctx.usuario_id,
-                    ip=ctx.client_ip,
-                    acao="STORAGE_PURGE_DONE",
-                    entidade="projeto",
-                    entidade_id=project.id,
-                    detalhes={"doc_kind": item.get("doc_kind"), "sha256": item.get("sha256")},
-                    commit=False,
-                )
+        _record_purge_done_audits(db, ctx, project.id, purged_items)
+    return failed
+
+
+def drain_project_pending_purges(
+    db: Session,
+    ctx: Any,
+    project_id: str,
+    *,
+    delete_fn: Callable[..., bool] | None = None,
+) -> list[dict[str, Any]]:
+    """
+    Caller de produção lock-free: lê a fila sem lock, encerra transação antes do I/O remoto,
+    remove os arquivos fora de lock e re-adquire lock apenas para limpar os itens concluídos e auditar.
+    """
+    from app.core.auth import get_owned_project_or_403
+
+    deleter = delete_fn or delete_private_file
+    project = get_owned_project_or_403(db, project_id, ctx, lock=False)
+    gf = (project.homologation_config or {}).get("guided_flow") or {}
+    queue = [dict(x) for x in (gf.get("pending_purges") or []) if isinstance(x, dict) and x.get("storage_key")]
+    protected = _protected_live_keys(project)
+    db.rollback()
+    if not queue:
+        return []
+
+    succeeded: set[str] = set()
+    purged_items: list[dict[str, Any]] = []
+    failed: list[dict[str, Any]] = []
+    for item in queue:
+        key = str(item["storage_key"])
+        norm_key = extract_storage_key_from_ref(key) or key
+        if key in protected or norm_key in protected:
+            succeeded.add(key)
+            continue
+        try:
+            removed = deleter(key, missing_ok=True)
+        except Exception:
+            removed = False
+        if removed:
+            succeeded.add(key)
+            purged_items.append(item)
+        else:
+            failed.append(item)
+
+    if succeeded:
+        db.expire_all()
+        locked = get_owned_project_or_403(db, project_id, ctx, lock=True)
+        hom_cfg = dict(locked.homologation_config or {})
+        gf_upd = dict(hom_cfg.get("guided_flow") or {})
+        current_queue = [dict(x) for x in (gf_upd.get("pending_purges") or []) if isinstance(x, dict)]
+        still_present = {str(x.get("storage_key") or "") for x in current_queue}
+        to_audit = [item for item in purged_items if str(item["storage_key"]) in still_present]
+        gf_upd["pending_purges"] = [
+            x for x in current_queue if str(x.get("storage_key") or "") not in succeeded
+        ]
+        hom_cfg["guided_flow"] = gf_upd
+        locked.homologation_config = hom_cfg
+        _record_purge_done_audits(db, ctx, locked.id, to_audit)
+        db.commit()
     return failed

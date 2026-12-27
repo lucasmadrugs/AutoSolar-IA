@@ -779,7 +779,8 @@ def update_project(
     if (recalculate or payload.tariff_brl_kwh is not None or payload.irradiation
             or payload.location or previous_address != project.installation_address):
         refresh_energy(project)
-    if payload.utility_company is not None and old_utility != (project.utility_company or ""):
+    utility_changed = bool(payload.utility_company is not None and old_utility != (project.utility_company or ""))
+    if utility_changed:
         handle_utility_switch(project, old_utility, project.utility_company or "", db=db, ctx=ctx)
 
     from app.services.engineering_engine import sync_project_engineering_result
@@ -799,6 +800,11 @@ def update_project(
         ip=ctx.client_ip,
     )
     db.commit()
+    if utility_changed:
+        from app.services.attachment_retention import drain_project_pending_purges
+        from app.services.utility_modules.neo_gd import retention
+
+        drain_project_pending_purges(db, ctx, project.id, delete_fn=retention.delete_private_file)
     return response
 
 

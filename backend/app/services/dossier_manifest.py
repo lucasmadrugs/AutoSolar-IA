@@ -79,11 +79,12 @@ def _safe_manifest_filename(name: str) -> str:
 
 
 def export_manifest(manifest):
-    """Publicar só provas da revisão no pronto; no estudo, projeção mínima com aviso interno."""
+    """Publicar só provas da revisão no pronto Elektro; preservar pronto completo nas demais; estudo com aviso interno."""
     from app.services.utility_modules.neo_gd.profiles import ELEKTRO
 
     templates = manifest.get("templates") or {}
-    if templates.get("code") == ELEKTRO and manifest.get("export_mode") == "pronto":
+    is_ready = manifest.get("export_mode") == "pronto" and not manifest.get("readiness_reasons")
+    if templates.get("code") == ELEKTRO and is_ready:
         documents = dict(templates.get("documents", {}))
         for item in manifest.get("files", []):
             name = item["filename"]
@@ -112,6 +113,33 @@ def export_manifest(manifest):
             (k.split("/")[1] if k.startswith("Anexos/") else k): v
             for k, v in templates["documents"].items()
         }
+
+    if is_ready and manifest.get("apto_para_protocolo") is True:
+        return {
+            "manifest_version": manifest.get("manifest_version"),
+            "compartilhavel": True,
+            "aviso_interno": None,
+            "export_mode": "pronto",
+            "apto_para_protocolo": True,
+            "platform_version": manifest.get("platform_version"),
+            "engineering_schema_version": manifest.get("engineering_schema_version"),
+            "engineering_rules_version": manifest.get("engineering_rules_version"),
+            "input_fingerprint": manifest.get("input_fingerprint"),
+            "project_code": manifest.get("project_code"),
+            "utility_company": manifest.get("utility_company"),
+            "norm": manifest.get("norm"),
+            "templates": safe_templates,
+            "equipment": manifest.get("equipment"),
+            "readiness_reasons": [],
+            "alerts": list(manifest.get("alerts") or []),
+            "art_trt": manifest.get("art_trt"),
+            "ess_review": manifest.get("ess_review"),
+            "blockers": manifest.get("blockers"),
+            "crosscheck": manifest.get("crosscheck"),
+            "approval": dict(manifest.get("approval") or {}),
+            "files": safe_files,
+        }
+
     return {
         "manifest_version": manifest.get("manifest_version"),
         "compartilhavel": False,
@@ -247,7 +275,7 @@ def build_dossier_manifest(
         "project_code": getattr(project, "code", ""),
         "utility_company": getattr(project, "utility_company", ""),
         "export_mode": effective_mode,
-        "compartilhavel": effective_mode == "pronto" and code == neo.ELEKTRO and not reasons,
+        "compartilhavel": effective_mode == "pronto" and not reasons,
         "aviso_interno": None if (effective_mode == "pronto" and not reasons) else _INTERNAL_STUDY_WARNING,
         "readiness_reasons": reasons,
         "apto_para_protocolo": not reasons,

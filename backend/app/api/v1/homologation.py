@@ -368,29 +368,46 @@ def save_project_homologation_config(
         from app.services.bom_service import refresh_energy
         invalidate(project)
         refresh_energy(project)
+    active_module = module_for(project.utility_company)
+    is_energisa = bool(active_module is not None and active_module.ID.startswith("energisa"))
+    is_neo_mod = bool(active_module is not None and active_module.ID.startswith("neoenergia"))
     updates = payload.model_dump(exclude_unset=True, mode="json")
     if "grid_voltage" in updates and updates["grid_voltage"] is None:
         updates["grid_voltage"] = ""
-    forms = updates.get("official_forms") or {}
-    survey = updates.get("site_survey") or {}
-    apply_canonical_update(project, {
-        **updates, "loads": forms.get("loads"), "declarations": forms.get("declarations"),
-        "grounding": {"earth_mm2": survey.get("earth_mm2", forms.get("earth_mm2")),
-                      "resistance_ohm": survey.get("resistance"), "rods": survey.get("rods")},
-    })
+    if not is_energisa:
+        for eng_field in ("official_forms", "official_forms_draft", "site_survey", "ac_spd_side", "include_trifilar", "mono_fv_single_pole"):
+            updates.pop(eng_field, None)
+    if is_neo_mod:
+        updates.pop("entrance_environment", None)
+        updates.pop("generation_installed", None)
+    forms = (updates.get("official_forms") or {}) if is_energisa else {}
+    survey = (updates.get("site_survey") or {}) if is_energisa else {}
+    canonical_in = {**updates}
+    if is_energisa:
+        canonical_in["loads"] = forms.get("loads")
+        canonical_in["declarations"] = forms.get("declarations")
+        canonical_in["grounding"] = {
+            "earth_mm2": survey.get("earth_mm2", forms.get("earth_mm2")),
+            "resistance_ohm": survey.get("resistance"),
+            "rods": survey.get("rods"),
+        }
+    apply_canonical_update(project, canonical_in)
     dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
 
-    active_module = module_for(project.utility_company)
-    is_energisa = bool(active_module is not None and active_module.ID.startswith("energisa"))
     previous_cfg = dict(project.homologation_config or {})
     existing_cfg = dict(previous_cfg)
     allowed_entry_keys = set(EntryData.model_fields)
     if not is_energisa:
         allowed_entry_keys -= {"site_survey", "ac_spd_side", "include_trifilar", "mono_fv_single_pole"}
+    if is_neo_mod:
+        allowed_entry_keys -= {"entrance_environment", "generation_installed"}
     existing_cfg.update(payload.model_dump(exclude_unset=True, include=allowed_entry_keys))
     if not is_energisa:
         for eng_key in ("official_forms", "official_forms_draft", "site_survey", "ac_spd_side", "include_trifilar", "mono_fv_single_pole"):
             existing_cfg.pop(eng_key, None)
+    if is_neo_mod:
+        existing_cfg.pop("entrance_environment", None)
+        existing_cfg.pop("generation_installed", None)
     existing_cfg.update(
         {
             "uc_number": dossier.uc_number,
@@ -422,6 +439,19 @@ def save_project_homologation_config(
             elif "official_forms_draft" in payload.model_fields_set:
                 existing_cfg.pop("official_forms_draft", None)
 
+    from app.services.attachment_retention import (
+        PHOTO_KINDS,
+        archive_replaced_version,
+        cap_photo_history_with_evicted,
+        drain_project_pending_purges,
+        enqueue_evicted_photo_purges,
+        owns_project_key,
+    )
+    from app.services.storage_service import extract_storage_key_from_ref
+    from app.services.utility_modules.neo_gd import retention
+
+    is_elektro_now = project.utility_company == "Neoenergia Elektro"
+    needs_purge = False
     for photo_field, photo_kind in (("entrance_photo_url", "entrance_photo"), ("breaker_photo_url", "breaker_photo")):
         old_ref = previous_cfg.get(photo_field)
         new_ref = existing_cfg.get(photo_field)
@@ -429,14 +459,30 @@ def save_project_homologation_config(
             neo_photos = dict(existing_cfg.get("neo_photos") or {})
             if prior := neo_photos.pop(photo_kind, None):
                 existing_cfg["neo_photos"] = neo_photos
-                from app.services.utility_modules.neo_gd import retention
                 gf_state = dict(existing_cfg.get("guided_flow") or {})
                 retention.archive(db, ctx, project, gf_state, [prior])
                 existing_cfg["guided_flow"] = gf_state
+                needs_purge = needs_purge or bool(gf_state.get("pending_purges"))
             else:
-                photo_hist = list(existing_cfg.get("photo_history") or [])
-                photo_hist.append({"doc_kind": photo_kind, "file_url": str(old_ref)})
-                existing_cfg["photo_history"] = photo_hist
+                old_key = extract_storage_key_from_ref(str(old_ref))
+                if old_key and owns_project_key(project, photo_kind, old_key):
+                    gf_state = dict(existing_cfg.get("guided_flow") or {})
+                    archive_replaced_version(
+                        db, ctx, project, gf_state,
+                        [{"doc_kind": photo_kind, "storage_key": old_key}],
+                        history_key="attachment_history",
+                        audit_action="ATTACHMENT_HISTORY_PURGED",
+                        allowed_kinds=PHOTO_KINDS,
+                    )
+                    existing_cfg["guided_flow"] = gf_state
+                    needs_purge = needs_purge or bool(gf_state.get("pending_purges"))
+                else:
+                    kept_hist, evicted_hist = cap_photo_history_with_evicted(
+                        existing_cfg, photo_kind, {"file_url": str(old_ref)}
+                    )
+                    existing_cfg["photo_history"] = kept_hist
+                    if enqueue_evicted_photo_purges(db, ctx, project, existing_cfg, evicted_hist):
+                        needs_purge = True
 
     # Não promova a sugestão exibida no estudo a medição declarada.
     for key in ("min_ambient_temp_c", "dc_cable_distance_m", "ac_cable_distance_m"):
@@ -470,6 +516,13 @@ def save_project_homologation_config(
 
     sync_project_engineering_result(project, db=db)
     db.commit()
+    if needs_purge:
+        drain_project_pending_purges(
+            db,
+            ctx,
+            project_id,
+            delete_fn=retention.delete_private_file if is_elektro_now else delete_private_file,
+        )
     db.refresh(project)
     return dossier
 
@@ -486,6 +539,9 @@ async def upload_homologation_photo(
     from app.services.attachment_retention import (
         PHOTO_KINDS,
         archive_replaced_version,
+        cap_photo_history_with_evicted,
+        drain_project_pending_purges,
+        enqueue_evicted_photo_purges,
         enqueue_pending_purges,
         owns_project_key,
     )
@@ -561,9 +617,11 @@ async def upload_homologation_photo(
                     )
                     cfg["guided_flow"] = state
                 else:
-                    photo_hist = list(cfg.get("photo_history") or [])
-                    photo_hist.append({"doc_kind": photo_type, "file_url": str(old_url)})
-                    cfg["photo_history"] = photo_hist
+                    kept_hist, evicted_hist = cap_photo_history_with_evicted(
+                        cfg, photo_type, {"file_url": str(old_url)}
+                    )
+                    cfg["photo_history"] = kept_hist
+                    enqueue_evicted_photo_purges(db, ctx, project, cfg, evicted_hist)
         cfg[photo_field] = file_url
         project.homologation_config = cfg
         record_usage_event(
@@ -590,6 +648,12 @@ async def upload_homologation_photo(
             db.commit()
         raise
 
+    drain_project_pending_purges(
+        db,
+        ctx,
+        project_id,
+        delete_fn=retention.delete_private_file if is_elektro_now else delete_private_file,
+    )
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,

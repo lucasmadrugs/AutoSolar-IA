@@ -65,6 +65,32 @@ def _esc(val: str | None) -> str:
     return html.escape(val or "")
 
 
+def compute_honest_status(
+    *,
+    bloqueios_exportacao: list[str] | tuple[str, ...],
+    apto_para_protocolo: bool,
+    art_blocked: bool = False,
+) -> dict[str, str]:
+    """Rótulo único honesto compartilhado por toda a jornada (StatusBar, Revisão final, Dossiê e Avançado)."""
+    if bloqueios_exportacao:
+        return {
+            "codigo": "exportacao_bloqueada",
+            "rotulo": "Estudo bloqueado — corrija erros graves antes de exportar",
+            "tom": "error",
+        }
+    if apto_para_protocolo and not art_blocked:
+        return {
+            "codigo": "apto_protocolo",
+            "rotulo": "Pronto para conferência final e protocolo",
+            "tom": "ok",
+        }
+    return {
+        "codigo": "estudo_exportavel",
+        "rotulo": "Estudo exportável — não pronto para protocolo",
+        "tom": "warning",
+    }
+
+
 def _default_entrance_breaker(project: Project, nominal_v: int) -> int:
     """Shim legado para delivery_checklist_service e projetos sem módulo normativo.
 
@@ -553,8 +579,8 @@ def evaluate_homologation_dossier(
         missing_models.append(f"Inversor: {eng.equipment.inverter_model or 'não identificado'}")
     is_elektro = slug == "neoenergia-elektro"
     inmetro_target_etapa = "documentos_concessionaria" if is_elektro else "equipamentos"
-    inmetro_target_subetapa = "neo_oficiais" if is_elektro else None
-    inmetro_action = "Anexar ficha/INMETRO na etapa 4.6" if is_elektro else "Vincular na Biblioteca de Equipamentos"
+    inmetro_target_subetapa = "neo_conferencia_docs" if is_elektro else None
+    inmetro_action = "Anexar ficha/INMETRO em Conferir documentos" if is_elektro else "Vincular na Biblioteca de Equipamentos"
     inmetro_detail = (
         "Fichas e documentos aplicáveis vinculados. Confira a validade dos registros."
         if inmetro_ok
@@ -570,7 +596,7 @@ def evaluate_homologation_dossier(
             bucket="informacao" if inmetro_ok else "bloqueia_protocolo",
             detail=inmetro_detail,
             recommendation=None if inmetro_ok else (
-                "Anexe os PDFs oficiais (datasheet + consulta INMETRO) na etapa 4.6."
+                "Anexe os PDFs oficiais (datasheet + consulta INMETRO) no Bloco 2 (Conferir documentos)."
                 if is_elektro
                 else "Cadastre os PDFs oficiais na Biblioteca de Equipamentos."
             ),
@@ -632,7 +658,7 @@ def evaluate_homologation_dossier(
                     bucket="informacao",
                     detail=f"{len(cfg.credit_allocations)} UC(s) beneficiária(s) somando exatamente 100,0%.",
                     target_etapa="documentos_concessionaria",
-                    target_subetapa="neoenergia_compensacao" if is_neo else None,
+                    target_subetapa="neo_conferencia_docs" if is_elektro else None,
                     target_field="credit_allocations",
                 )
             )
@@ -656,7 +682,7 @@ def evaluate_homologation_dossier(
                     recommendation="Ajuste os percentuais na etapa de rateio (beneficiárias).",
                     action_label="Ajustar rateio",
                     target_etapa="documentos_concessionaria",
-                    target_subetapa="neoenergia_compensacao" if is_neo else None,
+                    target_subetapa="neo_conferencia_docs" if is_elektro else None,
                     target_field="credit_allocations",
                 )
             )
@@ -985,7 +1011,7 @@ def evaluate_homologation_dossier(
     if point and point["city_code"]:
         package_files.append(DossierPackageFileItem(filename="Localizacao_SIRGAS2000_Estudo.dxf",
             title="Croqui municipal em UTM", file_type="DXF", status="warning",
-            note="Referência geográfica do ZIP. Planta detalhada pendente."))
+            note="Somente no pacote de estudo (não entra no ZIP pronto). Planta detalhada pendente."))
     if review["state"] in {"ausente", "indisponivel", "divergente"}:
         package_files = [item for item in package_files if item.filename != documents.ART]
     is_neo_mod = slug.startswith("neoenergia-")
@@ -1005,7 +1031,7 @@ def evaluate_homologation_dossier(
         "inverter_phases": cfg.inverter_phases or "",
         "consumer_class": cfg.consumer_class or "",
         "subgroup": cfg.subgroup or "",
-        "entrance_environment": cfg.entrance_environment or "",
+        "entrance_environment": "" if is_neo_mod else (cfg.entrance_environment or ""),
         "comparison": entry.comparison if entry else "",
         "entrance_spd": entry.entrance_spd if entry and slug.startswith("energisa-") else "",
         "errors": list(entry.errors) if entry else [],
@@ -1014,39 +1040,12 @@ def evaluate_homologation_dossier(
     if module and hasattr(module, "available_modalities"):
         available_modalities = module.available_modalities(slug)
     else:
-        available_modalities = [
-            {"id": "local", "rotulo": "Autoconsumo local", "aplicavel": True, "nota": "Geração consumida na própria UC geradora."},
-            {
-                "id": "remoto",
-                "rotulo": "Autoconsumo remoto (mesmo titular)",
-                "aplicavel": True,
-                "nota": "Exige titularidade compatível e regra de rateio da distribuidora.",
-            },
-            {
-                "id": "compartilhada",
-                "rotulo": "Geração compartilhada / EMUC / múltiplas UCs",
-                "aplicavel": True,
-                "nota": "Conferir aplicabilidade no módulo da distribuidora.",
-            },
-        ]
-    if protocol["bloqueios_exportacao"]:
-        honest_status = {
-            "codigo": "exportacao_bloqueada",
-            "rotulo": "Estudo bloqueado — corrija erros graves antes de exportar",
-            "tom": "error",
-        }
-    elif protocol["apto_para_protocolo"] and not review["blocked"]:
-        honest_status = {
-            "codigo": "apto_protocolo",
-            "rotulo": "Pronto para conferência final e protocolo",
-            "tom": "ok",
-        }
-    else:
-        honest_status = {
-            "codigo": "estudo_exportavel",
-            "rotulo": "Estudo exportável — não pronto para protocolo",
-            "tom": "warning",
-        }
+        available_modalities = []
+    honest_status = compute_honest_status(
+        bloqueios_exportacao=protocol["bloqueios_exportacao"],
+        apto_para_protocolo=protocol["apto_para_protocolo"],
+        art_blocked=review["blocked"],
+    )
 
     return HomologationDossierResponse(
         art_review=public_summary(review),
@@ -2061,6 +2060,7 @@ def generate_homologation_zip(
 ) -> tuple[bytes, str]:
     """Empacota todo o dossiê de homologação em um arquivo .ZIP padronizado com manifesto verificável."""
     import json
+    import re as _re
     from app.services.dossier_crosscheck import generated_sheet_cells, run_dossier_crosscheck
     from app.services.dossier_manifest import build_dossier_manifest, export_manifest, reject_unsaved_export
     from app.services.ess_review import STUDY_NOTICE, is_ess
@@ -2069,11 +2069,24 @@ def generate_homologation_zip(
     if export_mode == "pronto" and is_ess(project.utility_company):
         raise HTTPException(422, ["ESS_ESTUDO · " + STUDY_NOTICE])
     dossier, files = _build_all_dossier_artifacts(db, project, profile, config_override, include_dxf=True)
-    if is_ess(project.utility_company) and "00_Pendencias.txt" in files:
-        files["00_Pendencias.txt"] = (STUDY_NOTICE + "\n").encode() + files["00_Pendencias.txt"]
-    zip_materials(project, files)
-    if drawing := location_dxf(project):
-        files["Localizacao_SIRGAS2000_Estudo.dxf"] = drawing
+    if export_mode != "pronto":
+        if is_ess(project.utility_company) and "00_Pendencias.txt" in files:
+            files["00_Pendencias.txt"] = (STUDY_NOTICE + "\n").encode() + files["00_Pendencias.txt"]
+        zip_materials(project, files)
+        if drawing := location_dxf(project):
+            files["Localizacao_SIRGAS2000_Estudo.dxf"] = drawing
+    else:
+        safe_annex_re = _re.compile(r"^Anexos/[a-z0-9_]+/[a-z0-9_]+\.(pdf|jpg|jpeg|png|webp)$")
+        allowed_pronto = {
+            item.filename
+            for item in dossier.package_files
+            if item.filename != "Localizacao_SIRGAS2000_Estudo.dxf"
+        }
+        files = {
+            fname: content
+            for fname, content in files.items()
+            if fname in allowed_pronto or safe_annex_re.fullmatch(fname)
+        }
 
     eng = compute_engineering_result(project, db=db, config_override=config_override.model_dump(exclude_unset=True) if config_override else None)
     art_draft = build_art_draft(project, profile, eng=eng)
