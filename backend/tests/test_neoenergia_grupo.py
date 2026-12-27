@@ -29,19 +29,46 @@ def test_perfil_local(name, code):
         evidence.evaluate(result, *([None] * 9))
         assert not result["apto_para_protocolo"] and result["neo_pending"]
     else:
+        assert [s.id for s in manifest.subetapas] == [
+            "neo_portal_gd",
+            "neo_conferencia_docs",
+            "neo_pendencias",
+        ]
         field_ids = {c.id for c in manifest.campos}
-        assert "neo_carga_instalada_kw" in field_ids
-        assert not ({"neo_cnae", "neo_corrente_interrupcao_ka", "neo_tecnologia_conexao"} & field_ids)
+        assert {
+            "neo_ordem_disposicao",
+            "neo_ordem_canal",
+            "neo_ordem_referencia",
+            "neo_ordem_data",
+        } <= field_ids
+        assert not ({
+            "neo_carga_instalada_kw",
+            "neo_bitola",
+            "neo_demanda_kva",
+            "neo_cnae",
+            "neo_corrente_interrupcao_ka",
+            "neo_tecnologia_conexao",
+            "neo_fator_potencia",
+            "neo_tipo_ramal",
+        } & field_ids)
 
 
 def survey():
     data = {k: True if t == "boolean" else "Conferido em campo"
-            for k, (_, t) in (profiles.SURVEY | profiles.TECHNICAL | profiles.REVIEW).items()
+            for k, (_, t) in (profiles.SCOPE_AND_TECH | profiles.METER_BREAKER_EVIDENCE | profiles.REVIEW).items()
             if k not in profiles.OPTIONAL}
-    data.update(neo_escopo="BT convencional", neo_categoria="B1", neo_email=True,
-                neo_carga_instalada_kw="12,5", neo_carga_cadastro=12.5, neo_bitola=16,
-                neo_art_kw=10, neo_anti_s=2, neo_reconexao_s=180, neo_fim="01/02/2027",
-                neo_protecoes_78_conferidas=True)
+    data.update(
+        neo_escopo="BT convencional",
+        neo_categoria="B1",
+        neo_art_kw=10,
+        neo_anti_s=2,
+        neo_reconexao_s=180,
+        neo_protecoes_78_conferidas=True,
+        neo_ordem_disposicao="medidor_antes_disjuntor",
+        neo_ordem_canal="E-mail oficial Neoenergia",
+        neo_ordem_referencia="PROT-2026-01",
+        neo_ordem_data="26/12/2026",
+    )
     return data
 
 
@@ -52,8 +79,8 @@ def survey():
     ("Trifásico", "220/380", "T12", 125, 75, 75),
 ])
 def test_faixas_tabela_3(connection, grid, cat, breaker, load, kw):
-    data = dict(survey(), neo_categoria=cat, neo_art_kw=kw, neo_demanda_kva=load,
-                neo_carga_cadastro=load, neo_carga_instalada_kw=load)
+    del load
+    data = dict(survey(), neo_categoria=cat, neo_art_kw=kw)
     cfg = HomologationConfigInput(grid_voltage=grid, entrance_breaker_a=breaker)
     def check():
         return validation.technical_errors(data, cfg, connection, kw, kw, kw, 0)
@@ -66,11 +93,11 @@ def test_faixas_tabela_3(connection, grid, cat, breaker, load, kw):
 
 
 @pytest.mark.parametrize("key,value", [
-    ("neo_fatura", False), ("neo_email", False), ("neo_carga_cadastro", 8),
-    ("neo_padrao", False), ("neo_placa", False), ("neo_acesso", False),
     ("neo_reconexao_s", 179), ("neo_anti_s", 2.1), ("neo_art_kw", 4),
-    ("neo_terra", ""), ("neo_dps", ""), ("neo_gpv", ""), ("neo_quitacao", False),
-    ("neo_reanexo", False), ("neo_ordem", ""), ("neo_diagrama", False),
+    ("neo_quitacao", False), ("neo_reanexo", False), ("neo_conferencia", False),
+    ("neo_diagrama", False), ("neo_protecoes_78_conferidas", False),
+    ("neo_ordem_disposicao", ""), ("neo_ordem_canal", ""),
+    ("neo_ordem_referencia", "ab"), ("neo_ordem_data", "2026-12-26"),
 ])
 def test_impedimentos(key, value):
     cfg = HomologationConfigInput(grid_voltage="127/220", entrance_breaker_a=63)
@@ -120,6 +147,7 @@ def test_revisao_vinculada_e_acompanhamento(client):
     assert save(neo_tipo_ramal="privado@example.net").status_code == 422
     assert save(neo_categoria="invalida").status_code == 422
     assert save(neo_demanda_kva="NaN").status_code == 422
+    assert save(neo_art_kw="NaN").status_code == 422
     assert save(neo_etapa="Pronto para portal").status_code == 422
     assert save(neo_etapa="Devolutiva", neo_protocolo="123").status_code == 422
     response = save(**survey())
@@ -133,7 +161,7 @@ def test_revisao_vinculada_e_acompanhamento(client):
     assert confirmed.json()["neo_review"]["record"]["actor"]
     tracked = save(neo_etapa="Protocolado", neo_protocolo="123").json()["neo_review"]
     assert tracked["record"] and tracked["events"][0]["neo_protocolo"] == "123"
-    assert save(neo_placa=False).json()["neo_review"]["record"] is None
+    assert save(neo_diagrama=False).json()["neo_review"]["record"] is None
     assert client.put(url + "/state", json={"neo_confirm_hash": digest}).status_code == 409
 
 
@@ -200,8 +228,7 @@ def test_versao_conferida_com_anexos_reais(client, monkeypatch):
         "inverter_phases": "L1-L2", "entrance_breaker_a": 63})
     assert res.status_code == 200, res.text
     guided = url + "/guided-flow"
-    values = dict(survey(), neo_art_kw=item["inverter_power_kw"], neo_parecer="NOTAPRIVADA",
-                  neo_regularizacao="CADASTROSIGILOSO")
+    values = dict(survey(), neo_art_kw=item["inverter_power_kw"], neo_ordem_referencia="REFPRIVADA123")
     res = client.put(guided + "/state", json={"latitude": "-22.5647", "longitude": "-47.4017",
                      "coordenada_confirmada": True, "module_fields": values})
     assert res.status_code == 200, res.text
@@ -245,7 +272,7 @@ def test_versao_conferida_com_anexos_reais(client, monkeypatch):
     tracked = client.put(guided + "/state", json={"module_fields": {"neo_etapa": "Pronto para portal"}})
     assert tracked.status_code == 200, tracked.text
     private = ("PROTINTERNO", "DEVOLUCAOPRIVADA", "CORRECAOINTERNA", "privado@example.net",
-               "NOTAPRIVADA", "CADASTROSIGILOSO")
+               "REFPRIVADA123")
     tracked = client.put(guided + "/state", json={"module_fields": {
         "neo_etapa": "Correção", "neo_protocolo": private[0], "neo_devolutiva": private[1],
         "neo_correcao": private[2] + " " + private[3],

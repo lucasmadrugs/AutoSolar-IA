@@ -79,4 +79,34 @@ test("validateNeoRateio exige 100% nas beneficiárias, mesmo titular e UCs únic
   );
   assert.equal(dupUc.valid, false);
   assert.match(dupUc.errors.join(" "), /duplicada/i);
+
+  const shortHolder = validateNeoRateio(
+    [{ ...row, uc_number: "101", holder_name: "A", percentage: 100 }],
+    "39053344705",
+    "999",
+  );
+  assert.equal(shortHolder.valid, false);
+  assert.match(shortHolder.errors.join(" "), /titular|nome/i);
+
+  const emptyAddress = validateNeoRateio(
+    [{ ...row, uc_number: "101", address: "   ", percentage: 100 }],
+    "39053344705",
+    "999",
+  );
+  assert.equal(emptyAddress.valid, false);
+  assert.match(emptyAddress.errors.join(" "), /endereço/i);
+});
+
+test("hasUnsavedDocumentChanges detecta divergência entre rascunho local e snapshot salvo", async () => {
+  const { hasUnsavedDocumentChanges } = await import("../src/lib/neoReview.ts");
+  assert.equal(hasUnsavedDocumentChanges(current), false);
+  assert.equal(hasUnsavedDocumentChanges({ ...current, moduleFields: { x: false, y: "A" } }), true);
+  assert.equal(
+    hasUnsavedDocumentChanges({
+      ...current,
+      creditAllocations: [{ ...row, percentage: 100 }],
+    }),
+    true,
+  );
+  assert.equal(hasUnsavedDocumentChanges({ ...current, dossier: null }), false);
 });

@@ -87,21 +87,47 @@ def test_neo_concorrencia_e_versao_antiga(project, monkeypatch):
 
 
 def test_neo_falha_expurgo_preserva_atual(project, monkeypatch):
+    from types import SimpleNamespace
+    from app.services.attachment_retention import drain_project_pending_purges
     from app.services.utility_modules.neo_gd import retention
 
-    c, _, url, details = project
-    for i in range(6):
+    c, engine, url, details = project
+    first = send(c, url, 0).json()["file_url"]
+    current = first
+    for i in range(1, 6):
         current = send(c, url, i).json()["file_url"]
-    before = tenant_storage_totals(details["integrador_id"])
     monkeypatch.setattr(retention, "delete_private_file", lambda *_a, **_kw: False)
-    assert send(c, url, 6).status_code == 503
+    res7 = send(c, url, 6)
+    assert res7.status_code == 200, res7.text
+    latest = res7.json()["file_url"]
     assert c.get(current).status_code == 200
-    assert tenant_storage_totals(details["integrador_id"]) == before
+    assert c.get(latest).status_code == 200
+    with Session(engine) as db:
+        proj = db.get(Project, details["id"])
+        pending = (proj.homologation_config or {}).get("guided_flow", {}).get("pending_purges") or []
+        assert len(pending) == 1
+        queued_key = pending[0]["storage_key"]
+    # Recupera storage e drena via caller de produção fora de lock
+    orig_delete = retention.delete_private_file
+    monkeypatch.undo()
+    ctx = SimpleNamespace(integrador_id=details["integrador_id"], usuario_id=None, client_ip=None)
+    with Session(engine) as db:
+        failed = drain_project_pending_purges(db, ctx, details["id"])
+        assert failed == []
+    with Session(engine) as db:
+        proj = db.get(Project, details["id"])
+        assert not ((proj.homologation_config or {}).get("guided_flow", {}).get("pending_purges") or [])
+        assert queued_key
+    assert c.get(first).status_code == 404
+    assert c.get(current).status_code == 200
+    assert c.get(latest).status_code == 200
+    del orig_delete
 
 
 def test_neo_troca_expurga_por_tipo_e_recusa_chave_alheia(project, monkeypatch):
     from types import SimpleNamespace
     from fastapi import HTTPException
+    from app.services.attachment_retention import drain_project_pending_purges
     from app.services.guided_flow_service import handle_utility_switch
     from app.services.utility_modules.neo_gd import retention
 
@@ -122,5 +148,17 @@ def test_neo_troca_expurga_por_tipo_e_recusa_chave_alheia(project, monkeypatch):
         removed = []
         monkeypatch.setattr(retention, "delete_private_file", lambda key, **kw: removed.append(key) or True)
         handle_utility_switch(p, "Neoenergia Elektro", "Neoenergia Brasília", db=db, ctx=ctx)
-        assert removed == [original]
+        # Sem I/O remoto durante a troca/lock de banco: apenas enfileira
+        assert removed == []
+        pending = p.homologation_config["guided_flow"].get("pending_purges") or []
+        assert [item["storage_key"] for item in pending] == [original]
         assert len(p.homologation_config["guided_flow"]["neo_history"]) == 5
+        db.commit()
+    with Session(engine) as db:
+        failed = drain_project_pending_purges(db, ctx, details["id"], delete_fn=retention.delete_private_file)
+        assert failed == []
+        assert removed == [original]
+    with Session(engine) as db:
+        p_after = db.get(Project, details["id"])
+        assert not (p_after.homologation_config["guided_flow"].get("pending_purges") or [])
+
