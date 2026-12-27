@@ -1,21 +1,34 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, ClipboardCopy, ExternalLink, FileCheck2, Info, ShieldAlert } from "lucide-react";
+import { AlertTriangle, Check, ClipboardCopy, ExternalLink, FileCheck2, Info, Save, ShieldAlert } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { maskCpfOrCnpj } from "@/lib/formatters";
 import type { NeoPortalSheet } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 interface NeoPortalGdPanelProps {
   sheet: NeoPortalSheet;
+  hasUnsavedChanges?: boolean;
+  saving?: boolean;
+  onSaveNow?: () => void;
+  trackingSlot?: React.ReactNode;
   onGoToTracking?: () => void;
 }
 
-export function NeoPortalGdPanel({ sheet, onGoToTracking }: NeoPortalGdPanelProps) {
+export function NeoPortalGdPanel({
+  sheet,
+  hasUnsavedChanges = false,
+  saving = false,
+  onSaveNow,
+  trackingSlot,
+  onGoToTracking,
+}: NeoPortalGdPanelProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const beneficiarias = sheet.beneficiarias ?? [];
 
   async function handleCopy(id: string, value: string) {
     if (!value) return;
@@ -34,7 +47,7 @@ export function NeoPortalGdPanel({ sheet, onGoToTracking }: NeoPortalGdPanelProp
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <CardTitle className="flex items-center gap-2 font-sans text-base">
-              Portal GD Neoenergia Elektro — Transcrição assistida
+              1. Copiar pro Portal GD — Neoenergia Elektro
               <Badge variant="outline" className="font-mono text-[10px]">
                 {sheet.distribuidora}
               </Badge>
@@ -42,7 +55,7 @@ export function NeoPortalGdPanel({ sheet, onGoToTracking }: NeoPortalGdPanelProp
             <CardDescription className="text-xs">{sheet.aviso}</CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {onGoToTracking && (
+            {onGoToTracking && !trackingSlot && (
               <Button type="button" size="sm" variant="outline" onClick={onGoToTracking} className="min-h-10 text-xs">
                 Registrar protocolo / devolutiva
               </Button>
@@ -61,6 +74,34 @@ export function NeoPortalGdPanel({ sheet, onGoToTracking }: NeoPortalGdPanelProp
       </CardHeader>
 
       <CardContent className="space-y-5 p-4 sm:p-5">
+        {hasUnsavedChanges && (
+          <div
+            role="alert"
+            data-testid="neo-unsaved-snapshot-warning"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-sheet)] border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3.5 py-2.5 text-xs text-[var(--warning-text)]"
+          >
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                <strong>Salve antes de copiar ou conferir.</strong> Existem alterações locais ainda não salvas — a folha abaixo reflete o último snapshot salvo.
+              </span>
+            </div>
+            {onSaveNow && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={saving}
+                onClick={onSaveNow}
+                className="min-h-9 shrink-0 bg-[var(--surface)] text-xs"
+              >
+                <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                Salvar agora
+              </Button>
+            )}
+          </div>
+        )}
+
         {/* Seções campo a campo copiáveis da fonte única */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {sheet.sections.map((section) => (
@@ -109,6 +150,57 @@ export function NeoPortalGdPanel({ sheet, onGoToTracking }: NeoPortalGdPanelProp
                   );
                 })}
               </dl>
+
+              {section.id === "compensacao" && beneficiarias.length > 0 && (
+                <div className="space-y-2 border-t border-[var(--border)] pt-2.5" data-testid="neo-portal-beneficiaries">
+                  <p className="text-[11px] font-bold text-[var(--ink)]">
+                    UCs beneficiárias salvas (copiar campo a campo)
+                  </p>
+                  {beneficiarias.map((row, idx) => {
+                    const pctStr = `${row.percentage.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}%`;
+                    const docMasked = row.document ? maskCpfOrCnpj(row.document) : "";
+                    const items = [
+                      { id: `uc-${idx}`, label: "UC", value: row.uc_number },
+                      { id: `pct-${idx}`, label: "%", value: pctStr },
+                      { id: `doc-${idx}`, label: "CPF/CNPJ", value: docMasked },
+                    ];
+                    return (
+                      <div
+                        key={`${row.uc_number}-${idx}`}
+                        className="space-y-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] p-2.5 text-xs"
+                      >
+                        <p className="font-semibold text-[var(--ink)]">
+                          #{idx + 1} · {row.holder_name || "Titular não informado"}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {items.map((item) => {
+                            const key = `ben:${item.id}`;
+                            const isCopied = copiedId === key;
+                            return (
+                              <button
+                                key={key}
+                                type="button"
+                                disabled={!item.value}
+                                onClick={() => void handleCopy(key, item.value)}
+                                aria-label={`Copiar ${item.label} da beneficiária ${idx + 1}`}
+                                className="inline-flex min-h-8 items-center gap-1 rounded border border-[var(--border)] bg-[var(--surface-subtle)] px-2 text-[10.5px] font-mono font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--amber-600)]"
+                              >
+                                <span className="font-sans text-[var(--ink-muted)]">{item.label}:</span>
+                                <span>{item.value || "Pendente"}</span>
+                                {isCopied ? (
+                                  <Check className="h-3 w-3 text-[var(--success-text)]" aria-hidden="true" />
+                                ) : (
+                                  <ClipboardCopy className="h-3 w-3" aria-hidden="true" />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -178,22 +270,25 @@ export function NeoPortalGdPanel({ sheet, onGoToTracking }: NeoPortalGdPanelProp
           </div>
         </div>
 
-        {/* Resumo interno de acompanhamento */}
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 text-[var(--ink)]">
-            <ShieldAlert className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
-            <span>
-              Acompanhamento interno:{" "}
-              <strong>{sheet.acompanhamento.etapa}</strong>
-              {sheet.acompanhamento.protocolo
-                ? ` · Protocolo ${sheet.acompanhamento.protocolo}`
-                : " · Sem protocolo registrado"}
-              {` · ${sheet.acompanhamento.eventos.length} evento(s)`}
+        {/* Resumo interno de acompanhamento + formulário inline opcional */}
+        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-[var(--ink)]">
+              <ShieldAlert className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
+              <span>
+                Acompanhamento interno:{" "}
+                <strong>{sheet.acompanhamento.etapa}</strong>
+                {sheet.acompanhamento.protocolo
+                  ? ` · Protocolo ${sheet.acompanhamento.protocolo}`
+                  : " · Sem protocolo registrado"}
+                {` · ${sheet.acompanhamento.eventos.length} evento(s)`}
+              </span>
+            </div>
+            <span className="text-[11px] text-[var(--ink-muted)]">
+              Eventos e devolutivas não entram no manifesto pronto compartilhável.
             </span>
           </div>
-          <span className="text-[11px] text-[var(--ink-muted)]">
-            Eventos e devolutivas não entram no manifesto pronto compartilhável.
-          </span>
+          {trackingSlot}
         </div>
       </CardContent>
     </Card>

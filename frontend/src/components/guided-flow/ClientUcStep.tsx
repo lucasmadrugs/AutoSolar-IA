@@ -219,6 +219,7 @@ export function ClientUcStep({
         connection_type: connectionType,
       });
 
+      const isEnergisaStep = flow.manifesto.identidade.id.startsWith("energisa");
       const homPayload: HomologationConfigInput = {
         uc_number: ucNumber.trim(),
         consumer_class: consumerClass,
@@ -226,9 +227,13 @@ export function ClientUcStep({
         entrance_breaker_a: breakerNum ? Math.round(breakerNum) : null,
         grid_voltage: (gridVoltage || null) as HomologationConfigInput["grid_voltage"],
         inverter_phases: (inverterPhases || null) as HomologationConfigInput["inverter_phases"],
-        entrance_environment: (entranceEnvironment || null) as HomologationConfigInput["entrance_environment"],
-        generation_installed:
-          generationInstalled === "sim" ? true : generationInstalled === "nao" ? false : null,
+        ...(isEnergisaStep
+          ? {
+              entrance_environment: (entranceEnvironment || null) as HomologationConfigInput["entrance_environment"],
+              generation_installed:
+                generationInstalled === "sim" ? true : generationInstalled === "nao" ? false : null,
+            }
+          : {}),
         dc_cable_distance_m: dossier?.calculations.dc_cable_distance_m ?? 12,
         ac_cable_distance_m: dossier?.calculations.ac_cable_distance_m ?? 15,
         min_ambient_temp_c: dossier?.calculations.min_ambient_temp_c ?? 5,
@@ -609,24 +614,6 @@ export function ClientUcStep({
                       </Select>
                     </div>
                   </>
-                )}
-
-                {Boolean(flow.manifesto.identidade.id.startsWith("neoenergia")) && (
-                  <div>
-                    <Label htmlFor="field-entrance_environment" className="text-xs font-semibold">
-                      Ambiente do padrão de entrada (DIS-NOR-030)
-                    </Label>
-                    <Select
-                      id="field-entrance_environment"
-                      value={entranceEnvironment}
-                      onChange={(e) => setEntranceEnvironment(e.target.value)}
-                      className="mt-1 min-h-11"
-                    >
-                      <option value="">Selecione o ambiente</option>
-                      <option value="urbano_sem_pda">Urbano</option>
-                      <option value="rural">Rural — análise específica</option>
-                    </Select>
-                  </div>
                 )}
               </div>
 

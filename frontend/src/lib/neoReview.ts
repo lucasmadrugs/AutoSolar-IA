@@ -19,23 +19,34 @@ function sameAllocation(row: CreditAllocationItem, saved: CreditAllocationItem) 
     && (row.document ?? "").replace(/\D/g, "") === (saved.document ?? "").replace(/\D/g, "");
 }
 
-export function neoReviewReason(draft: ReviewDraft): string | null {
+export function hasUnsavedDocumentChanges(draft: Pick<
+  ReviewDraft,
+  "flow" | "dossier" | "moduleFields" | "applicantIsHolder" | "creditChangeRequested" | "remoteSelfConsumption" | "creditAllocations"
+>): boolean {
   const { flow, dossier, moduleFields, creditAllocations } = draft;
-  if (!dossier) return "Aguarde o carregamento dos dados do projeto.";
+  if (!dossier) return false;
+  const saved = dossier.credit_allocations;
+  const keys = new Set([...Object.keys(moduleFields), ...Object.keys(flow.module_fields)]);
+  return (
+    draft.applicantIsHolder !== flow.applicant_is_holder ||
+    draft.creditChangeRequested !== flow.credit_change_requested ||
+    draft.remoteSelfConsumption !== dossier.remote_self_consumption ||
+    [...keys].some((key) => moduleFields[key] !== flow.module_fields[key]) ||
+    (draft.remoteSelfConsumption &&
+      (creditAllocations.length !== saved.length ||
+        creditAllocations.some((row, i) => !sameAllocation(row, saved[i]))))
+  );
+}
+
+export function neoReviewReason(draft: ReviewDraft): string | null {
+  if (!draft.dossier) return "Aguarde o carregamento dos dados do projeto.";
   if (draft.uploadingKind) return "Aguarde o envio do anexo.";
   if (draft.saving) return "Aguarde o salvamento.";
   if (draft.hasAnyInlineError) return "Corrija os campos destacados antes de conferir.";
-  const saved = dossier.credit_allocations;
-  const keys = new Set([...Object.keys(moduleFields), ...Object.keys(flow.module_fields)]);
-  if (draft.applicantIsHolder !== flow.applicant_is_holder ||
-      draft.creditChangeRequested !== flow.credit_change_requested ||
-      draft.remoteSelfConsumption !== dossier.remote_self_consumption ||
-      [...keys].some(key => moduleFields[key] !== flow.module_fields[key]) ||
-      (draft.remoteSelfConsumption && (creditAllocations.length !== saved.length ||
-        creditAllocations.some((row, i) => !sameAllocation(row, saved[i]))))) {
+  if (hasUnsavedDocumentChanges(draft)) {
     return "Salve as alterações dos campos e das beneficiárias antes de conferir.";
   }
-  return flow.neo_review?.record ? "Esta versão já foi conferida." : null;
+  return draft.flow.neo_review?.record ? "Esta versão já foi conferida." : null;
 }
 
 export interface NeoRateioValidationResult {
@@ -58,7 +69,7 @@ export function validateNeoRateio(
     return {
       valid: false,
       totalPct: 0,
-      errors: ["Na Neoenergia Elektro, adicione ao menos uma UC beneficiária e some exatamente 100% (não há resíduo na geradora)."],
+      errors: ["No Grupo Neoenergia, adicione ao menos uma UC beneficiária e some exatamente 100% (não há resíduo na geradora)."],
     };
   }
   const genDoc = onlyDigits(generatorDocument);
@@ -86,6 +97,12 @@ export function validateNeoRateio(
       }
       seenUcs.add(ucDigits);
     }
+    if ((row.holder_name ?? "").trim().length < 2) {
+      errors.push(`${label}: informe o nome do titular da beneficiária.`);
+    }
+    if (!(row.address ?? "").trim()) {
+      errors.push(`${label}: informe o endereço da UC beneficiária.`);
+    }
     const rowDoc = onlyDigits(row.document);
     if (!genDoc || (rowDoc.length !== 11 && rowDoc.length !== 14) || rowDoc !== genDoc) {
       errors.push(`${label}: CPF/CNPJ deve ser idêntico ao da titular da UC geradora.`);
@@ -95,7 +112,7 @@ export function validateNeoRateio(
   const roundedTotal = Math.round(totalPct * 100) / 100;
   if (Math.abs(roundedTotal - 100) > 0.01) {
     errors.push(
-      `Soma atual: ${roundedTotal.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}%. Na Neoenergia Elektro a soma das beneficiárias deve fechar exatamente 100% (sem resíduo na geradora).`,
+      `Soma atual: ${roundedTotal.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}%. No Grupo Neoenergia a soma das beneficiárias deve fechar exatamente 100% (sem resíduo na geradora).`,
     );
   }
   return {

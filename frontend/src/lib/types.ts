@@ -1072,7 +1072,7 @@ export interface ComplianceCheckItem {
   status: ComplianceStatus;
   detail: string;
   recommendation: string | null;
-  bucket?: AuditBucket;
+  bucket: AuditBucket;
   action_label?: string | null;
   target_etapa?: EtapaDestinoId | null;
   target_subetapa?: string | null;
@@ -1962,6 +1962,13 @@ export interface NeoPortalSheet {
     titulo: string;
     campos: Array<{ id: string; rotulo: string; valor: string }>;
   }>;
+  beneficiarias?: Array<{
+    uc_number: string;
+    holder_name: string;
+    document: string;
+    address: string;
+    percentage: number;
+  }>;
   lembretes_portal: Array<{ id: string; titulo: string; detalhe: string }>;
   checklist_anexos: Array<{
     doc_kind: string;
@@ -2001,6 +2008,14 @@ export interface GuidedFlowResponse {
     installed_kw: number;
     band: string;
     documents: Record<string, string>;
+    meter_breaker_evidence?: {
+      confirmed: boolean;
+      disposicao: string | null;
+      canal: string | null;
+      referencia: string | null;
+      data: string | null;
+      errors: string[];
+    };
     record: { at: string; actor: string; name?: string | null } | null;
     events: Array<{ id: string; neo_etapa: string; at: string; neo_protocolo?: string; neo_devolutiva?: string; neo_correcao?: string }>;
   } | null;
@@ -2011,6 +2026,11 @@ export interface GuidedFlowResponse {
   revisao_final: RevisaoFinalPayload;
   estado_fluxo?: EstadoFluxo;
   rotulo_estado_fluxo?: string;
+  honest_status?: {
+    codigo: string;
+    rotulo: string;
+    tom: "ok" | "warning" | "error";
+  };
   proxima_acao?: ProximaAcaoPayload | null;
   consequencia_estado?: string;
   pendencias_por_etapa?: Record<string, PendenciaItem[]>;

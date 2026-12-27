@@ -159,7 +159,7 @@ export function FinalReviewStep({
                 </span>
               </div>
               <h2 className="font-sans text-lg font-bold tracking-[-0.02em] text-[var(--ink)]">
-                {rev.rotulo_prontidao}
+                {flow.honest_status?.rotulo ?? rev.rotulo_prontidao}
               </h2>
               <p className="text-xs leading-relaxed text-[var(--ink)]/85">{style.description}</p>
             </div>

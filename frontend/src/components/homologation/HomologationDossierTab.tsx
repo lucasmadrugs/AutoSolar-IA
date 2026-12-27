@@ -6,12 +6,9 @@ import {
   ArrowUpRight,
   BookOpenCheck,
   CheckCircle2,
-  Download,
   ExternalLink,
   Eye,
   FileCheck2,
-  FileText,
-  FolderArchive,
   Loader2,
   RefreshCw,
   Scale,
@@ -33,18 +30,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import {
-  downloadHomologationDocument,
-  downloadHomologationUnifiedPdf,
-  downloadHomologationZip,
   getProjectHomologation,
   listNormasConcessionarias,
 } from "@/lib/api";
-import { formatFileSize, formatNumberBR } from "@/lib/formatters";
+import { formatNumberBR } from "@/lib/formatters";
 import type {
   ConcessionariaNormasSummary,
   EquipmentDocument,
   EtapaDestinoId,
-  HomologationDocumentKey,
   HomologationDossier,
   Project,
 } from "@/lib/types";
@@ -69,64 +62,6 @@ function deriveVoltageLevel(dossier: HomologationDossier): "BT" | "MT" {
     return "MT";
   }
   return "BT";
-}
-
-function getDirectDownloadMeta(
-  dossier: HomologationDossier,
-  filename: string,
-): { key: HomologationDocumentKey; btnId: string; label: string } | null {
-  if (dossier.form_options) {
-    const found = Object.entries(dossier.form_options.filenames).find(([, name]) => name === filename);
-    if (found) {
-      return { key: found[0] as HomologationDocumentKey, btnId: `btn-${found[0]}`, label: filename };
-    }
-    if (filename.startsWith("03C_")) {
-      return { key: filename.endsWith(".pdf") ? "tri_pdf" : "tri_dxf", btnId: `btn-${filename}`, label: filename };
-    }
-    if (filename.startsWith("03B_")) {
-      return { key: filename.endsWith(".pdf") ? "site_pdf" : "site_dxf", btnId: `btn-${filename}`, label: filename };
-    }
-    if (filename.startsWith("03_")) {
-      return { key: filename.endsWith(".pdf") ? "cad_pdf" : "cad_dxf", btnId: `btn-${filename}`, label: filename };
-    }
-  }
-  if (!filename.endsWith(".pdf")) return null;
-  if (filename.startsWith("01_")) {
-    return {
-      key: "access_form",
-      btnId: "btn-download-access-form-pdf",
-      label: "Formulário de Solicitação de Acesso",
-    };
-  }
-  if (filename.startsWith("02_")) {
-    return {
-      key: "memorial",
-      btnId: "btn-download-memorial-pdf",
-      label: "Memorial Descritivo Técnico",
-    };
-  }
-  if (filename.startsWith("05_")) {
-    return {
-      key: "datasheets",
-      btnId: "btn-download-datasheets-pdf",
-      label: "Datasheets e INMETRO",
-    };
-  }
-  if (filename.startsWith("06_")) {
-    return {
-      key: "procuracao",
-      btnId: "btn-download-procuracao-pdf",
-      label: "Procuração do Cliente",
-    };
-  }
-  if (filename.startsWith("07_")) {
-    return {
-      key: "plaque",
-      btnId: "btn-download-plaque-pdf",
-      label: "Placa de advertência",
-    };
-  }
-  return null;
 }
 
 function sourceTypeLabel(sourceType?: string): string {
@@ -206,9 +141,6 @@ export function HomologationDossierTab({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<SectionId>("audit");
-  const [acknowledged, setAcknowledged] = useState(false);
-  const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [normasDrawerOpen, setNormasDrawerOpen] = useState(false);
   const [datasheetPreview, setDatasheetPreview] = useState<DatasheetPreviewTarget | null>(null);
   const [previewInitialTab, setPreviewInitialTab] = useState<"datasheet" | "inmetro">("datasheet");
@@ -252,64 +184,6 @@ export function HomologationDossierTab({
       active = false;
     };
   }, [loadData]);
-
-  const handleDownloadSingleDoc = async (docKey: HomologationDocumentKey, label: string) => {
-    setDownloadingKey(docKey);
-    setFeedback(null);
-    try {
-      const result = await downloadHomologationDocument(project.id, project.code, docKey);
-      setFeedback({
-        type: "success",
-        text: `${label} gerado com os dados salvos: ${result.filename} (${formatFileSize(result.size)}).`,
-      });
-    } catch (err) {
-      setFeedback({
-        type: "error",
-        text: err instanceof Error ? err.message : `Erro ao gerar ${label}.`,
-      });
-    } finally {
-      setDownloadingKey(null);
-    }
-  };
-
-  const handleDownloadZip = async () => {
-    if (!dossier) return;
-    setDownloadingKey("zip");
-    setFeedback(null);
-    try {
-      const result = await downloadHomologationZip(acknowledged, project.id, project.code);
-      setFeedback({
-        type: "success",
-        text: `Dossiê (.ZIP) gerado com os dados salvos (${dossier.package_files.length} arquivos listados no pacote): ${result.filename} (${formatFileSize(result.size)}).`,
-      });
-    } catch (err) {
-      setFeedback({
-        type: "error",
-        text: err instanceof Error ? err.message : "Erro ao empacotar Dossiê (.ZIP).",
-      });
-    } finally {
-      setDownloadingKey(null);
-    }
-  };
-
-  const handleDownloadUnifiedPdf = async () => {
-    setDownloadingKey("unified");
-    setFeedback(null);
-    try {
-      const result = await downloadHomologationUnifiedPdf(acknowledged, project.id, project.code);
-      setFeedback({
-        type: "success",
-        text: `Dossiê Unificado (PDF) gerado com os dados salvos: ${result.filename} (${formatFileSize(result.size)}).`,
-      });
-    } catch (err) {
-      setFeedback({
-        type: "error",
-        text: err instanceof Error ? err.message : "Erro ao gerar Dossiê Unificado (PDF).",
-      });
-    } finally {
-      setDownloadingKey(null);
-    }
-  };
 
   if (loading) {
     return (
@@ -415,66 +289,26 @@ export function HomologationDossierTab({
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               )}
-              <Button
-                id="btn-download-dossier-unified-pdf"
-                type="button"
-                variant="navy"
-                size="sm"
-                onClick={() => void handleDownloadUnifiedPdf()}
-                disabled={blocked || !acknowledged || downloadingKey !== null}
-              >
-                {downloadingKey === "unified" ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <FileText className="h-3.5 w-3.5 text-[var(--amber-500)]" />
-                )}
-                PDF Unificado
-              </Button>
-              <Button
-                id="btn-download-dossier-zip"
-                type="button"
-                size="sm"
-                onClick={() => void handleDownloadZip()}
-                disabled={blocked || !acknowledged || downloadingKey !== null}
-                className="font-bold"
-              >
-                {downloadingKey === "zip" ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <FolderArchive className="h-3.5 w-3.5" />
-                )}
-                Baixar Dossiê (.ZIP)
-              </Button>
+              {onNavigateEtapa && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => onNavigateEtapa("revisao_final")}
+                  className="font-bold"
+                >
+                  Ir para Dossiê / Revisão final
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+              )}
             </div>
           </div>
 
           <Separator />
 
-          <label className="flex items-start gap-2.5 text-xs text-[var(--ink)] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={acknowledged}
-              onChange={(e) => setAcknowledged(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[var(--navy-950)]"
-            />
-            <span>
-              Declaro que conferi os dados salvos do projeto e compreendo que este pacote é exportado em modo de estudo até que todas as conferências obrigatórias sejam concluídas.
-            </span>
-          </label>
-
-          {feedback && (
-            <p
-              role={feedback.type === "error" ? "alert" : "status"}
-              className={cn(
-                "rounded-lg border px-3 py-2 text-xs font-medium",
-                feedback.type === "success"
-                  ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]"
-                  : "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]",
-              )}
-            >
-              {feedback.text}
-            </p>
-          )}
+          <p className="text-xs text-[var(--ink-muted)]">
+            Esta aba é somente leitura para auditoria técnica. Para exportar o dossiê (.ZIP ou PDF unificado), acesse a etapa{" "}
+            <strong className="text-[var(--ink)]">Dossiê / Revisão final</strong> no fluxo guiado.
+          </p>
 
           {blocked && (
             <section
@@ -632,7 +466,7 @@ export function HomologationDossierTab({
                   Arquivos do Dossiê ({dossier.package_files.length} itens)
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Baixe qualquer documento avulso ou exporte o pacote completo com os dados já salvos.
+                  Relação somente leitura dos arquivos previstos no pacote. A exportação fica exclusivamente na etapa Dossiê / Revisão final.
                 </CardDescription>
               </div>
               <Badge variant="emerald" className="text-[10px]">
@@ -643,56 +477,40 @@ export function HomologationDossierTab({
           </CardHeader>
           <CardContent className="p-0">
             <div className="divide-y divide-[var(--border)]">
-              {dossier.package_files.map((item) => {
-                const dl = getDirectDownloadMeta(dossier, item.filename);
-                const isBusy = dl !== null && downloadingKey === dl.key;
-                return (
-                  <div
-                    key={item.filename}
-                    className="flex flex-col gap-2.5 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between hover:bg-[var(--surface-subtle)] transition-colors"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge
-                          variant={item.file_type === "DXF" ? "navy" : "amber"}
-                          className="font-mono text-[10px] shrink-0"
-                        >
-                          {item.file_type}
-                        </Badge>
-                        <p className="font-mono text-xs font-bold text-[var(--ink)] truncate">
-                          {item.filename}
-                        </p>
-                      </div>
-                      <p className="text-xs font-semibold text-[var(--ink)]">{item.title}</p>
-                      <p className="text-[11px] text-[var(--ink-muted)]">{item.note}</p>
+              {dossier.package_files.map((item) => (
+                <div
+                  key={item.filename}
+                  className="flex flex-col gap-2.5 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between hover:bg-[var(--surface-subtle)] transition-colors"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        variant={item.file_type === "DXF" ? "navy" : "amber"}
+                        className="font-mono text-[10px] shrink-0"
+                      >
+                        {item.file_type}
+                      </Badge>
+                      <p className="font-mono text-xs font-bold text-[var(--ink)] truncate">
+                        {item.filename}
+                      </p>
                     </div>
-                    <div className="shrink-0">
-                      {dl ? (
-                        <Button
-                          id={dl.btnId}
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-8 text-xs bg-[var(--surface)]"
-                          disabled={blocked || downloadingKey !== null}
-                          onClick={() => void handleDownloadSingleDoc(dl.key, dl.label)}
-                        >
-                          {isBusy ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--amber-500)]" />
-                          ) : (
-                            <Download className="h-3.5 w-3.5 text-[var(--amber-500)]" />
-                          )}
-                          Baixar {item.file_type}
-                        </Button>
-                      ) : (
-                        <Badge variant="outline" className="text-[10px] bg-[var(--surface)]">
-                          {item.file_type === "PDF" ? "No ZIP e PDF" : "No ZIP"}
-                        </Badge>
-                      )}
-                    </div>
+                    <p className="text-xs font-semibold text-[var(--ink)]">{item.title}</p>
+                    <p className="text-[11px] text-[var(--ink-muted)]">{item.note}</p>
                   </div>
-                );
-              })}
+                  <div className="shrink-0">
+                    <Badge
+                      variant={blocked ? "amber" : "outline"}
+                      className="text-[10px] bg-[var(--surface)]"
+                    >
+                      {blocked
+                        ? "Conferir"
+                        : item.file_type === "PDF"
+                          ? "No ZIP e PDF"
+                          : "No ZIP"}
+                    </Badge>
+                  </div>
+                </div>
+              ))}
             </div>
           </CardContent>
         </Card>

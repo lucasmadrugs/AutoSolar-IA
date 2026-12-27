@@ -30,11 +30,18 @@ export const AUDIT_BUCKET_META: Array<{ bucket: AuditBucket; label: string; desc
   },
 ];
 
+const VALID_BUCKETS = new Set<AuditBucket>([
+  "bloqueia_exportacao",
+  "bloqueia_protocolo",
+  "confirmacao_rt",
+  "informacao",
+]);
+
 export function resolveAuditBucket(item: ComplianceCheckItem): AuditBucket {
-  if (item.bucket) return item.bucket;
-  if (item.status === "error") return "bloqueia_protocolo";
-  if (item.status === "warning") return "confirmacao_rt";
-  return "informacao";
+  if (!item.bucket || !VALID_BUCKETS.has(item.bucket)) {
+    throw new Error(`Item de auditoria sem bucket explícito válido: ${item.code}`);
+  }
+  return item.bucket;
 }
 
 export function groupAuditChecklist(items: ComplianceCheckItem[]): AuditBucketGroup[] {

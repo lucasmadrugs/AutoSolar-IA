@@ -712,7 +712,7 @@ function ProjectDetailContent() {
                   )}
                   aria-hidden="true"
                 />
-                Conferência avançada e anexos
+                Conferência avançada (técnica)
               </button>
             </div>
 
