@@ -48,6 +48,7 @@ class EtapaResumo(BaseModel):
     estado: EstadoEtapa
     desbloqueada: bool
     visitada: bool
+    concluida: bool = False  # Independente da indicação visual de etapa atual.
     opcional: bool = False
 
 

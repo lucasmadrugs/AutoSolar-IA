@@ -1803,6 +1803,7 @@ export interface EtapaResumo {
   estado: EstadoEtapa;
   desbloqueada: boolean;
   visitada: boolean;
+  concluida?: boolean;
   opcional: boolean;
 }
 

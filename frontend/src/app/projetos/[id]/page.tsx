@@ -22,7 +22,7 @@ import { UnifilarCadTab } from "@/components/cad/UnifilarCadTab";
 import { ClientUcStep } from "@/components/guided-flow/ClientUcStep";
 import { DossierExportStep } from "@/components/guided-flow/DossierExportStep";
 import { FinalReviewStep } from "@/components/guided-flow/FinalReviewStep";
-import { GuidedFlowStatusBar } from "@/components/guided-flow/GuidedFlowStatusBar";
+import { canVisit, destination, journey } from "@/lib/journey";
 import { GuidedFlowStepper } from "@/components/guided-flow/GuidedFlowStepper";
 import { ProjectOverviewHub } from "@/components/guided-flow/ProjectOverviewHub";
 import { UtilityDocumentsStep } from "@/components/guided-flow/UtilityDocumentsStep";
@@ -53,7 +53,6 @@ import {
 } from "@/lib/api";
 import { formatDateBR } from "@/lib/formatters";
 import type {
-  EtapaDestinoId,
   EtapaFluxoId,
   GuidedFlowResponse,
   Project,
@@ -74,16 +73,6 @@ function mapLegacyTabParam(tabParam: string | null): EtapaFluxoId | null {
   return null;
 }
 
-const STEP_NUM_BY_ID: Partial<Record<EtapaFluxoId, number>> = {
-  cliente_uc: 1,
-  equipamentos: 2,
-  rt_art: 3,
-  documentos_concessionaria: 4,
-  diagramas: 5,
-  revisao_final: 6,
-  dossie: 7,
-};
-
 function ProjectDetailContent() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
@@ -93,7 +82,7 @@ function ProjectDetailContent() {
   const [flow, setFlow] = useState<GuidedFlowResponse | null>(null);
   const [activeEtapa, setActiveEtapa] = useState<EtapaFluxoId>("visao_geral");
   const [etapa4View, setEtapa4View] = useState<"documentos" | "avancado">("documentos");
-  const [focusSubetapa, setFocusSubetapa] = useState<string | null>(null);
+  const [focusSubetapa, setFocusSubetapa] = useState<{ id: string } | null>(null);
   const [focusField, setFocusField] = useState<string | null>(null);
   const [siteNotice, setSiteNotice] = useState("");
 
@@ -149,16 +138,7 @@ function ProjectDetailContent() {
         setFlow(flowData);
 
         const requested = mapLegacyTabParam(tabParam);
-        if (requested) {
-          const reqNum = STEP_NUM_BY_ID[requested];
-          if (!reqNum || reqNum <= flowData.maior_etapa_desbloqueada) {
-            setActiveEtapa(requested);
-          } else {
-            setActiveEtapa(flowData.etapa_atual);
-          }
-        } else {
-          setActiveEtapa(flowData.etapa_atual);
-        }
+        setActiveEtapa(requested && canVisit(flowData, requested) ? requested : flowData.etapa_atual);
       })
       .catch((err) => {
         if (mounted) setError(err instanceof Error ? err.message : "Erro ao carregar projeto.");
@@ -171,20 +151,28 @@ function ProjectDetailContent() {
     };
   }, [params?.id, tabParam]);
 
-  async function handleSelectEtapa(next: EtapaFluxoId) {
+  async function handleSelectEtapa(next: EtapaFluxoId, sub?: string | null, field?: string | null) {
     if (!project || !flow) return;
-    const reqNum = STEP_NUM_BY_ID[next];
-    if (reqNum && reqNum > flow.maior_etapa_desbloqueada) {
-      return; // Bloqueia pulo para etapa não visitada
-    }
-    setFocusField(null);
-    setFocusSubetapa(null);
-    setActiveEtapa(next);
+    const target = destination(flow, next, sub, field);
+    if (!target) return;
+    if (target.id === "documentos_concessionaria") setEtapa4View("documentos");
+    setFocusField(target.field);
+    setFocusSubetapa(target.sub ? { id: target.sub } : null);
+    setActiveEtapa(target.id);
+    requestAnimationFrame(() => {
+      const control = target.field && document.getElementById(`field-${target.field}`);
+      const anchor = document.getElementById(target.id === "visao_geral" ? "project-journey" : "journey-content");
+      const element = control || anchor;
+      element?.focus({ preventScroll: true });
+      element?.scrollIntoView({ block: control ? "center" : "start" });
+    });
     try {
-      const updated = await updateProjectGuidedFlow(project.id, { etapa_atual: next });
+      const updated = await updateProjectGuidedFlow(project.id, {
+        etapa_atual: target.id, subetapa_atual: target.sub ?? undefined,
+      });
       setFlow(updated);
     } catch {
-      // mantém estado local em caso de erro transitório
+      setFeedback({ type: "error", text: "Não foi possível registrar a mudança de etapa. Tente novamente." });
     }
   }
 
@@ -209,35 +197,6 @@ function ProjectDetailContent() {
       });
     } finally {
       setAdvancingStep(false);
-    }
-  }
-
-  function handleContinueWhereLeftOff() {
-    if (!flow) return;
-    const target = flow.etapas.find((e) => e.numero === flow.maior_etapa_desbloqueada);
-    handleSelectEtapa(target ? target.id : "cliente_uc");
-  }
-
-  async function handleJumpToIssue(
-    etapa: EtapaDestinoId,
-    subetapa?: string | null,
-    campo?: string | null,
-  ) {
-    if (!project || !flow) return;
-    if (etapa === "documentos_concessionaria") {
-      setEtapa4View("documentos");
-    }
-    setFocusSubetapa(subetapa ?? null);
-    setFocusField(campo ?? null);
-    setActiveEtapa(etapa);
-    try {
-      const updated = await updateProjectGuidedFlow(project.id, {
-        etapa_atual: etapa,
-        subetapa_atual: subetapa ?? undefined,
-      });
-      setFlow(updated);
-    } catch {
-      // ignora erro secundário de persistência da navegação
     }
   }
 
@@ -375,9 +334,6 @@ function ProjectDetailContent() {
               Meus Projetos
             </Link>
           </Button>
-          <Badge variant="outline" className="font-mono text-[11.5px]">
-            {flow.manifesto.identidade.grupo} · {flow.manifesto.identidade.normas[0]?.codigo || "ABNT"}
-          </Badge>
         </div>
 
         {justCreated && (
@@ -493,23 +449,10 @@ function ProjectDetailContent() {
           </div>
         </section>
 
-        {/* Stepper Universal do Fluxo Guiado (Visão geral + Etapas 1–7 + Proposta opcional) */}
-        <GuidedFlowStepper
-          etapas={flow.etapas}
-          etapaAtual={activeEtapa}
-          onSelectEtapa={handleSelectEtapa}
-          disabled={advancingStep || updatingUtility}
-        />
-        <GuidedFlowStatusBar
-          flow={flow}
-          activeEtapa={activeEtapa}
-          onJumpTo={(etapa, subetapa, campo) => {
-            if (campo) setFocusField(campo);
-            if (subetapa) setFocusSubetapa(subetapa);
-            handleSelectEtapa(etapa);
-          }}
-        />
+        <GuidedFlowStepper flow={flow} active={activeEtapa} navigate={handleSelectEtapa}
+          disabled={advancingStep || updatingUtility} />
 
+        <div id="journey-content" tabIndex={-1} className="space-y-5 focus:outline-none">
         {/* CRM preservado na Visão geral */}
         <div hidden={activeEtapa !== "visao_geral"}>
           <ProjectCrmCard key={`${project.id}-${project.anonimizado_lgpd}`} projectId={project.id} />
@@ -524,7 +467,6 @@ function ProjectDetailContent() {
               openingDocId={openingDocId}
               confirmAnonymize={confirmAnonymize}
               anonymizing={anonymizing}
-              onContinueWhereLeftOff={handleContinueWhereLeftOff}
               onSelectEtapa={handleSelectEtapa}
               onOpenSignedDocument={handleOpenSignedDocument}
               onSetConfirmAnonymize={setConfirmAnonymize}
@@ -626,7 +568,7 @@ function ProjectDetailContent() {
             <div className="space-y-5">
               <ArtMirrorTab
                 projectId={project.id}
-                onJump={(step, field) => handleJumpToIssue(step, null, field)}
+                onJump={(step, field) => handleSelectEtapa(step, null, field)}
                 onProposal={() => handleSelectEtapa("proposta")}
                 onDataChanged={() => {
                   refreshFlow(project.id);
@@ -723,7 +665,7 @@ function ProjectDetailContent() {
                 flow={flow}
                 focusSubetapa={focusSubetapa}
                 focusField={focusField}
-                onNavigateEtapa={(step, field) => handleJumpToIssue(step, null, field)}
+                onNavigateEtapa={(step, field) => handleSelectEtapa(step, null, field)}
                 onFlowUpdated={(nextFlow) => {
                   setFlow(nextFlow);
                   if (nextFlow.etapa_atual !== activeEtapa) {
@@ -740,7 +682,7 @@ function ProjectDetailContent() {
                 key={`${project.id}-${project.utility_company}-${project.updated_at}`}
                 project={project}
                 onNavigateEtapa={(step, subetapa, field) =>
-                  handleJumpToIssue(step, subetapa ?? null, field ?? null)
+                  handleSelectEtapa(step, subetapa ?? null, field ?? null)
                 }
                 onConfigUpdated={() => {
                   void refreshFlow(project.id);
@@ -827,7 +769,7 @@ function ProjectDetailContent() {
           <FinalReviewStep
             projectId={project.id}
             flow={flow}
-            onJumpToIssue={handleJumpToIssue}
+            onJumpToIssue={handleSelectEtapa}
             onNavigateEtapa={handleSelectEtapa}
             onFlowUpdated={(nextFlow) => {
               setFlow(nextFlow);
@@ -862,7 +804,7 @@ function ProjectDetailContent() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={handleContinueWhereLeftOff}
+                  onClick={() => handleSelectEtapa(journey(flow).next?.id ?? "visao_geral")}
                   className="min-h-11 text-xs"
                 >
                   Voltar ao fluxo de homologação
@@ -877,6 +819,7 @@ function ProjectDetailContent() {
             />
           </div>
         )}
+        </div>
       </div>
 
       <DatasheetPreviewModal

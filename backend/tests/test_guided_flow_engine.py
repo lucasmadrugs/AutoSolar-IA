@@ -128,6 +128,8 @@ def test_sequential_navigation_no_skip_and_resume_state(env):
     assert step1.status_code == 200
     data1 = step1.json()
     assert data1["etapa_atual"] == "equipamentos"
+    equipment = next(s for s in data1["etapas"] if s["id"] == "equipamentos")
+    assert equipment["estado"] == "em_andamento" and equipment["concluida"] is True
     assert data1["maior_etapa_desbloqueada"] == 2
 
     # Voltar para etapa 1 é livre e preserva maior_etapa_desbloqueada == 2
