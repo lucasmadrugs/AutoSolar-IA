@@ -32,7 +32,7 @@ SITE_FIELDS = (
 WORK_FIELDS = (*SITE_FIELDS, "roof", "site", "ac_distance", "dc_distance", "feed_distance", "voltage",
                "shade", "azimuth", "tilt", "pe_length", "soil", "polarized", "exempt", "foundation",
                "salinity", "ac_group", "dc_group", "method", "orientation", "gap", "rows", "per_table",
-               "curve_note", "dr_note", "cert")
+               "curve_note", "dr_note", "cert", "entrance", "kva", "ratio")
 
 
 def get_owned_kit(db: Session, tenant: str, kit_id: str, version: int | None = None) -> BomKit:

@@ -4,11 +4,11 @@ from math import isfinite
 from typing import Annotated
 
 from fastapi import HTTPException
-from pydantic import Field
+from pydantic import Field, ValidationError
 from sqlalchemy import select
 
 from app.models.bom import CatalogItem
-from app.schemas.bom import Configuration, Key, Price, Strict
+from app.schemas.bom import SERVICES, Configuration, Key, Price, Strict
 from app.services.bom_electrical import layout
 from app.services.bom_materials import money
 from app.services.company_catalog import reference
@@ -82,6 +82,47 @@ def validate_document(doc):
         raise HTTPException(422, "Potência fora do intervalo do dimensionamento.")
 
 
+def component_settings(items, lines, issues):
+    """Ativar funções do motor só onde a composição determina a escolha."""
+    values = {}
+    seen = set()
+    protections = {"spd_dc", "spd_ac", "gpv", "holder"}
+    for item in items:
+        role = item.subcategoria
+        if role == "entrance":
+            raise HTTPException(422, "Defina o padrão de entrada no projeto de destino.")
+        if role in ("eps", "eps_breaker"):
+            raise HTTPException(422, "Configure o quadro EPS e as cargas de backup no projeto.")
+        if role in protections or role in SERVICES or role in ("battery", "bms", "rack", "labor"):
+            if role in seen:
+                raise HTTPException(422, f"Função duplicada para {item.modelo}. Use uma linha com a quantidade total.")
+            seen.add(role)
+        if role == "battery":
+            quantity = lines[item.chave]["quantidade"]
+            if not quantity.is_integer() or quantity > 1000:
+                raise HTTPException(422, "Use de 1 a 1.000 módulos de bateria.")
+            values.update(battery="Sim", batteries=int(quantity))
+            fields = ("chemistry", "battery_v", "kwh")
+            values.update({k: item.especificacoes_json[k] for k in fields if item.especificacoes_json.get(k) is not None})
+            if not all(k in values for k in fields):
+                issues.append("Ficha da bateria incompleta. Confira tecnologia, tensão e capacidade no projeto.")
+            issues.append("Confira a compatibilidade com o inversor, o BMS e a certificação da bateria no projeto.")
+        elif role in SERVICES or role in ("bms", "rack"):
+            values[role] = True
+        elif role == "labor":
+            mode = {"vb": "Fechada", "un": "Por módulo", "kWp": "Por kWp"}.get(item.unidade)
+            if not mode:
+                raise HTTPException(422, "Confira a unidade da mão de obra.")
+            values["labor"] = mode
+        elif role == "frame" and item.unidade == "kit":
+            values["pricing"] = "Kit"
+    if seen & {"bms", "rack"} and "battery" not in seen:
+        raise HTTPException(422, "Inclua a bateria para dimensionar os componentes de armazenamento.")
+    if seen & protections:
+        issues.append("Confira DPS, fusíveis e proteções integradas na prévia para evitar duplicidade.")
+    return values
+
+
 def compose(db, kit, parts):
     items = {r.id: r for r in db.scalars(select(CatalogItem).filter_by(tenant_id=kit.tenant_id)
              .where(CatalogItem.id.in_([p.id for p in parts])).order_by(CatalogItem.id).with_for_update())}
@@ -135,14 +176,17 @@ def compose(db, kit, parts):
     config = dict(module_doc_id=module.id, inverter_doc_id=main.id, values=dict(modules=count, units=units),
                   inverters=[dict(doc_id=d.id, units=u, modules=m) for d, u, m in fleet[1:]],
                   extras=extras, lines=lines)
-    if any(r.subcategoria == "frame" and r.unidade == "kit" for r in items.values()):
-        config["values"]["pricing"] = "Kit"
-    kit.config = Configuration.model_validate(config).model_dump(exclude_unset=True)
+    issues = check_specs(module, fleet, kwp, kw)
+    config["values"].update(component_settings(items.values(), lines, issues))
+    try:
+        kit.config = Configuration.model_validate(config).model_dump(exclude_unset=True)
+    except ValidationError as exc:
+        raise HTTPException(422, "Confira os parâmetros dos componentes do kit.") from exc
     kit.resumo = dict(
         kwp=round(kwp, 4), kw=round(kw, 4), modulo=module.model_name, modulos=count,
         inversores=[dict(modelo=d.model_name, quantidade=n) for d, n, _ in fleet],
         estrutura="Definir no projeto", arranjo="Verificar no projeto", fase=main.specs_json.get("phase") or "",
         tensao=main.specs_json.get("voltage_v"), bateria=any(i.subcategoria == "battery" for i in items.values()),
         itens=len(items), sem_preco=missing, custo=float(total), valor=float(total),
-        composicao=saved, alertas=check_specs(module, fleet, kwp, kw),
+        composicao=saved, alertas=issues,
     )

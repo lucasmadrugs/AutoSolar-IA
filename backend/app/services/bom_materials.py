@@ -325,7 +325,9 @@ def materialize(s, v, config, catalog, docs, plan, error, warn):
         qty, unit = {"Fechada": (1, "vb"), "Por módulo": (n, "un"), "Por kWp": (wp / 1000, "kWp")}[v["labor"]]
         add(8, "labor", "Instalação elétrica e mecânica", qty, unit)
     for key, item in pending.items():
-        if item.subcategoria != "extra":
+        if item.subcategoria in ("spd_dc", "spd_ac", "gpv", "holder"):
+            error("protecao_" + key, f"{item.modelo} fora do arranjo calculado. Confira DPS integrado e fusíveis ou remova a duplicidade.")
+        elif item.subcategoria != "extra":
             warn("complemento_" + key, f"{item.modelo} como complemento. Confira a necessidade na obra.")
         add(
             CATEGORIES.index(item.categoria) + 2,

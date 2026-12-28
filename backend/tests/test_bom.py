@@ -931,3 +931,80 @@ def test_certified_and_in_use_documents_reject_replacement(users):
     assert a.post(CAT + "/" + item["chave"] + "/pdf", files={"file": file}).status_code == 409
     assert a.put(CAT + "/precos", json=[dict(id=item["id"], preco_unitario=0)]).is_success
     assert a.get(url).json()["modelo"] == fields["modelo"]
+
+
+def test_direct_kit_maps_storage_services_and_guards_duplicates(users):
+    from app.models.bom import BomKit
+
+    a, _, _, create = users
+    parts = []
+    inventory = a.get(CAT).json()["items"]
+    for name, qty in [("555W TOPCon", 10), ("MIN 5000TL-X", 1)]:
+        row = next(i for i in inventory if name in i["modelo"])
+        item_id = row["id"] or a.post(CAT + "/vinculos", json={"chave": row["chave"]}).json()["id"]
+        parts.append(dict(id=item_id, quantidade=qty, preco_unitario=0))
+
+    def component(category, role, unit, qty=1, **params):
+        item = create_item(a, categoria=category, subcategoria=role, unidade=unit,
+                           modelo=role, especificacoes_json=params)
+        return dict(id=item["id"], quantidade=qty, preco_unitario=10)
+
+    storage = "Armazenamento/Padrão"
+    services = "Logística & Serviços"
+    battery = component(storage, "battery", "un", 2, kwh=5, chemistry="Íon-lítio", battery_v="HV")
+    parts.extend([battery, component(services, "freight", "vb"), component(services, "labor", "vb")])
+    data = dict(nome="Com armazenamento", composicao=parts)
+    result = a.post(KITS, json=data)
+    assert result.status_code == 201, result.text
+    kit = result.json()
+    with next(app.dependency_overrides[database.get_db]()) as db:
+        config = db.get(BomKit, kit["id"]).config
+        assert config["values"]["battery"] == "Sim" and config["values"]["freight"] is True
+    simulation = a.post(f"{KITS}/{kit['id']}/simular", json=dict(project_id=create(), versao=1, precos="kit"))
+    assert simulation.is_success, simulation.text
+    bom = simulation.json()["bom"]
+    assert bom["values"]["energy"] == 10 and bom["values"]["chemistry"] == "Íon-lítio"
+    assert bom["values"]["battery_v"] == "HV" and bom["values"]["labor"] == "Fechada"
+    assert bom["totals"]["cost"] == 40
+    assert any(alert["code"] == "battery" for alert in bom["alerts"])
+    for role in ("battery", "freight", "labor"):
+        assert sum(i["subcategoria"] == role for i in bom["items"]) == 1
+    # O kit já referencia a bateria, mesmo sem nenhum projeto aplicado.
+    url = CAT + "/itens/" + battery["id"]
+    row = a.get(url).json()
+    edit = {k: row[k] for k in ("chave", "categoria", "subcategoria", "modelo", "unidade")}
+    edit["especificacoes_json"] = {"kwh": 99}
+    assert a.put(url, json=edit).status_code == 409
+    assert a.put(CAT, json=[edit]).status_code == 409
+    for role in ("spd_dc", "spd_ac", "gpv"):
+        protections = [component("Proteção CC/CA", role, "un") for _ in range(2)]
+        response = a.post(KITS, json=dict(nome="Duplicado " + role, composicao=parts + protections))
+        assert response.status_code == 422 and "duplicad" in response.text
+    entrance = component(storage, "entrance", "vb")
+    blocked = a.post(KITS, json=dict(nome="Entrada", composicao=parts + [entrance]))
+    assert blocked.status_code == 422 and "entrada" in blocked.text
+
+
+def test_captured_kit_excludes_origin_entrance_and_preserves_destination(users):
+    from app.models.bom import BomKit
+
+    a, _, _, create = users
+    source, destination = create(), create()
+    config = preview(a, source)["config"]
+    config["values"].update(entrance="Transformador elevador", kva=25, ratio="220/380")
+    row = next(i for i in preview(a, source, config)["items"] if i["subcategoria"] == "entrance")
+    config["lines"] = {row["chave"]: {"preco_unitario": 999}}
+    response = a.post(KITS, json=dict(nome="Sem padrão", project_id=source, config=config))
+    assert response.status_code == 201, response.text
+    kit = response.json()
+    assert kit["resumo"]["custo"] == 0
+    with next(app.dependency_overrides[database.get_db]()) as db:
+        stored = db.get(BomKit, kit["id"]).config
+        assert not {"entrance", "kva", "ratio"} & stored["values"].keys()
+        assert row["chave"] not in stored["lines"]
+    target = preview(a, destination)["config"]
+    target["values"].update(entrance="Transformador isolador", kva=15, ratio="destino")
+    assert a.patch("/api/v1/projects/" + destination, json={"bom": target}).is_success
+    result = a.post(f"{KITS}/{kit['id']}/simular", json=dict(versao=1, project_id=destination, precos="kit"))
+    values = result.json()["bom"]["values"]
+    assert (values["entrance"], values["kva"], values["ratio"]) == ("Transformador isolador", 15, "destino")

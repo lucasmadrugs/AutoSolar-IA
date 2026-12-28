@@ -21,6 +21,7 @@ from app.models.project import Project
 from app.schemas.bom import Configuration, Key, Strict
 from app.schemas.project import KitPreview
 from app.schemas.sizing import ConnectionType
+from app.services.bom_materials import totals
 from app.services.bom_service import legacy_configuration, simulate
 from app.services.company_catalog import require_manager, audit
 from app.services.kit_composition import Component, Composition, compose
@@ -125,10 +126,16 @@ def capture(db, ctx, source, kit):
     settings.update(modules=values["modules"], units=values["units"])
     for key in WORK_FIELDS:
         settings.pop(key, None)
+    # A adequação do padrão e seu orçamento pertencem só ao destino.
+    local_keys = {row["chave"] for row in bom["items"] if row["subcategoria"] == "entrance"}
+    items = [row for row in bom["items"] if row["chave"] not in local_keys]
+    if local_keys:
+        config["extras"] = [key for key in config.get("extras", []) if key not in local_keys]
+    prices = totals(items, values, sizing["module_count"] * sizing["module_power_wp"], None)
     edits = config.get("lines", {})
     config["lines"] = {
         row["chave"]: {**edits.get(row["chave"], {}), "preco_unitario": row["preco_unitario"]}
-        for row in bom["items"]
+        for row in items
     }
     kit.config = config
     kit.resumo = {
@@ -138,7 +145,7 @@ def capture(db, ctx, source, kit):
         "modulos": sizing["module_count"],
         "inversores": [
             {"modelo": r["modelo"], "quantidade": r["quantidade"]}
-            for r in bom["items"]
+            for r in items
             if r["subcategoria"] == "inverter"
         ],
         "estrutura": "Definir no projeto",
@@ -146,10 +153,10 @@ def capture(db, ctx, source, kit):
         "arranjo": sizing["string_configuration"],
         "fase": sizing["inverter_phase"],
         "tensao": values["voltage"],
-        "itens": len(bom["items"]),
-        "sem_preco": bom["totals"]["unpriced"],
-        "custo": bom["totals"]["cost"],
-        "valor": bom["totals"]["final"],
+        "itens": len(items),
+        "sem_preco": prices["unpriced"],
+        "custo": prices["cost"],
+        "valor": prices["final"],
     }
 
 
