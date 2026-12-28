@@ -316,3 +316,18 @@ def test_postgres_quota_races(engine, monkeypatch, tmp_path, kind):
     finally:
         client.close()
         parallel.dispose()
+
+
+def test_catalog_migration_reversible(engine):
+    root = Path(__file__).resolve().parents[1] / "migrations/sql"
+    name = "009_catalogo_empresa.sql"
+    with engine.connect() as conn:
+        conn.execute(text((root / "down" / name).read_text()))
+        columns = text("SELECT column_name FROM information_schema.columns WHERE table_name='bom_catalogo_itens'")
+        assert "ativo" not in conn.scalars(columns).all()
+        for _ in range(2):
+            conn.execute(text((root / name).read_text()))
+        assert {"ativo", "favorito", "observacao", "fornecedor"} <= set(conn.scalars(columns))
+        assert conn.scalar(text("SELECT relrowsecurity FROM pg_class WHERE oid='bom_catalogo_itens'::regclass"))
+        assert {"bom_read", "bom_write"} <= set(conn.scalars(text(
+            "SELECT policyname FROM pg_policies WHERE tablename='bom_catalogo_itens'")))

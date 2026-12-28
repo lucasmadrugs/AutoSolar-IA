@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import ClassVar
 
 from sqlalchemy import JSON, DateTime, ForeignKey, Numeric, String, UniqueConstraint
@@ -22,7 +23,11 @@ class CatalogItem(Base):
     codigo_sku: Mapped[str | None] = mapped_column(String(120))
     unidade: Mapped[str] = mapped_column(String(12))
     especificacoes_json: Mapped[dict] = mapped_column(JSON)
-    preco_unitario: Mapped[float | None] = mapped_column(Numeric(16, 4))
+    preco_unitario: Mapped[Decimal | None] = mapped_column(Numeric(16, 4))
+    ativo: Mapped[bool] = mapped_column(default=True, server_default="true")
+    favorito: Mapped[bool] = mapped_column(default=False, server_default="false")
+    observacao: Mapped[str | None] = mapped_column(String(400))
+    fornecedor: Mapped[str | None] = mapped_column(String(120))
     datasheet_url: Mapped[str | None] = mapped_column(String(500))
     certificacao_ref: Mapped[str | None] = mapped_column(String(180))
 

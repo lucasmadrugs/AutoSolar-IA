@@ -16,18 +16,34 @@ def materialize(s, v, config, catalog, docs, plan, error, warn):
     n, wp = s["module_count"], s["module_count"] * s["module_power_wp"]
     units = s["inverter_quantity"]
 
+    # Um componente da mesma função substitui a linha calculada. Conservar os
+    # mínimos e as verificações do motor, inclusive para itens de kits antigos.
+    pending = {}
+    for item_key in dict.fromkeys(config.extras):
+        component = catalog.get(item_key)
+        if not component or component.subcategoria in ("module", "inverter"):
+            raise HTTPException(422, "Componente adicional indisponível.")
+        pending[item_key] = component
+
     def add(
         section, role, model, quantity=1, unit="un", *, spec="", doc=None, key=None, flexible=False, cert=None
     ):
         if quantity <= 0:
             return
         category = CATEGORIES[max(0, section - 2)]
+        if not doc and not key and role != "extra":
+            key = next((k for k, x in pending.items() if (x.categoria, x.subcategoria, x.unidade)
+                        == (category, role, unit)), None)
+            if key:
+                pending.pop(key)
         params = {k: v[k] for k in spec.split()}
         # Chave interna independente de quantidade, metragem, fabricante e preço. Não é um SKU.
         identity = str((model, unit, params)).encode()
         key = key or (f"{role}:{doc.id}" if doc else f"{role}:{sha256(identity).hexdigest()[:16]}")
         edit = config.lines.get(key, LineEdit())
         selected = catalog.get(edit.catalogo or key)
+        if selected and not selected.ativo and not (config.kit_id or edit.catalogo or key in config.extras):
+            selected = None
         if edit.catalogo and not selected:
             raise HTTPException(422, "Item de catálogo indisponível para esta empresa.")
         if selected and (
@@ -36,7 +52,7 @@ def materialize(s, v, config, catalog, docs, plan, error, warn):
             raise HTTPException(422, f"Categoria, função ou unidade incompatível com {model}.")
         if doc and edit.catalogo:
             raise HTTPException(422, "Troque o equipamento na biblioteca de geração.")
-        if selected and (edit.catalogo or section in (4, 5)):
+        if selected and (edit.catalogo or key in config.extras or section in (4, 5)):
             for param, value in selected.especificacoes_json.items():
                 if param in params and params[param] != value:
                     error(
@@ -72,16 +88,16 @@ def materialize(s, v, config, catalog, docs, plan, error, warn):
                 "modelo": doc.model_name if doc else selected.modelo if selected else model,
                 "fabricante": doc.brand if doc else selected.fabricante if selected else "",
                 "codigo_sku": selected.codigo_sku if selected else None,
-                "especificacoes_json": {**(selected.especificacoes_json if selected else {}), **params},
+                "especificacoes_json": {**(selected.especificacoes_json if selected and not doc else {}), **params},
                 "modo_selecao": "manual"
                 if edit.model_fields_set or config.values.keys() & params.keys()
                 else "auto",
                 "preco_unitario": float(price) if price is not None else None,
                 "origem_preco": origin if price is not None else "nao_precificado",
                 "incluir_na_proposta": edit.incluir_na_proposta,
-                "datasheet_url": (selected.datasheet_url if selected else None)
+                "datasheet_url": (selected.datasheet_url if selected and not doc else None)
                 or (doc.datasheet_url if doc else None),
-                "certificacao_ref": (selected.certificacao_ref if selected else None)
+                "certificacao_ref": (selected.certificacao_ref if selected and not doc else None)
                 or cert
                 or (doc.inmetro_registry if doc and doc.integrador_id else None),
                 "subtotal": float(total) if total is not None else None,
@@ -308,10 +324,11 @@ def materialize(s, v, config, catalog, docs, plan, error, warn):
     if v["labor"] != "Não incluir":
         qty, unit = {"Fechada": (1, "vb"), "Por módulo": (n, "un"), "Por kWp": (wp / 1000, "kWp")}[v["labor"]]
         add(8, "labor", "Instalação elétrica e mecânica", qty, unit)
-    for key in dict.fromkeys(config.extras):
-        item = catalog.get(key)
-        if not item or item.categoria not in CATEGORIES or item.subcategoria != "extra":
-            raise HTTPException(422, "Componente adicional indisponível.")
+    for key, item in pending.items():
+        if item.subcategoria in ("spd_dc", "spd_ac", "gpv", "holder"):
+            error("protecao_" + key, f"{item.modelo} fora do arranjo calculado. Confira DPS integrado e fusíveis ou remova a duplicidade.")
+        elif item.subcategoria != "extra":
+            warn("complemento_" + key, f"{item.modelo} como complemento. Confira a necessidade na obra.")
         add(
             CATEGORIES.index(item.categoria) + 2,
             item.subcategoria,

@@ -24,7 +24,17 @@ def catalog_for(db, tenant):
     rows = db.scalars(
         select(CatalogItem).where(or_(CatalogItem.tenant_id == tenant, CatalogItem.tenant_id.is_(None)))
     )
-    return {r.chave: r for r in sorted(rows, key=lambda x: x.tenant_id is not None)}
+    merged = {}
+    for row in sorted(rows, key=lambda x: x.tenant_id is not None):
+        source = merged.get(row.chave)
+        if source and row.tenant_id:
+            # A projeção não altera a linha global nem replica sua ficha no banco.
+            row = CatalogItem(**{
+                name: getattr(row if name in ("id", "tenant_id", "preco_unitario", "ativo", "codigo_sku") else source, name)
+                for name in CatalogItem.__table__.columns.keys()
+            })
+        merged[row.chave] = row
+    return merged
 
 
 def utility_rules(db, project):
@@ -325,6 +335,10 @@ def simulate(db, project, config, *, legacy=False):
         s["inverter_model"] += f" + {extra.units}× {doc.model_name}"
         s["inverter_quantity"] += extra.units
         s["inverter_power_kw"] += extra.units * spec["power_kw"]
+    from app.services.engineering_validations import active_certificate
+    for doc in docs:
+        if doc and doc.integrador_id and not (doc.datasheet_url and active_certificate(doc, doc.model_name)):
+            warn("documento_" + doc.category, f"{doc.model_name} · Confira datasheet e INMETRO antes do protocolo.")
     if (
         v["architecture"] == "Microinversor"
         and i.get("modules_per_unit")

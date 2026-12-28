@@ -248,7 +248,7 @@ export function Presets({
             type="button"
             variant="outline"
             size="sm"
-            disabled={pending}
+            disabled={pending || library.can_edit === false}
             className="h-auto whitespace-normal py-2 text-xs"
             onClick={() => setEditing(true)}
           >
@@ -477,6 +477,7 @@ export function BomEditor(
             {inverters
               .filter(
                 (d) =>
+                  !library.archived?.includes(`inverter:${d.id}`) &&
                   d.id !== s.selected_inverter_doc_id &&
                   !fleet.some((f) => f.doc_id === d.id),
               )
@@ -633,18 +634,22 @@ function Materials({
   async function publish() {
     setBusy(true);
     try {
-      const rows = lines.map((l) => ({
-        chave: config.lines?.[l.chave]?.catalogo || l.chave,
-        categoria: l.categoria,
-        subcategoria: l.subcategoria,
-        modelo: l.modelo,
-        fabricante: l.fabricante,
-        unidade: l.unidade,
-        preco_unitario: l.preco_unitario,
-        codigo_sku: l.codigo_sku,
-        certificacao_ref: l.certificacao_ref,
-        especificacoes_json: l.especificacoes_json,
-      }));
+      const existing = new Map(library.catalog.map((row) => [row.chave, row]));
+      const rows = lines.map((line) => {
+        const key = config.lines?.[line.chave]?.catalogo || line.chave;
+        const l = existing.get(key) ?? line;
+        return {
+          chave: key,
+          categoria: l.categoria,
+          subcategoria: l.subcategoria,
+          modelo: l.modelo,
+          fabricante: l.fabricante,
+          unidade: l.unidade,
+          preco_unitario: line.preco_unitario,
+          codigo_sku: l.codigo_sku,
+          especificacoes_json: line.section <= 2 ? {} : l.especificacoes_json,
+        };
+      });
       await saveMaterials(rows);
       await reload();
       notify("Preços da seção salvos no catálogo da empresa.");
@@ -664,7 +669,7 @@ function Materials({
         <Button
           variant="outline"
           size="sm"
-          disabled={!lines.length || busy || pending}
+          disabled={library.can_edit === false || !lines.length || busy || pending}
           className="text-xs"
           onClick={publish}
         >
@@ -717,7 +722,7 @@ function Materials({
                     Datasheet PDF
                   </a>
                 )}
-                {l.subcategoria === "extra" ? (
+                {l.subcategoria === "extra" || config.extras?.includes(l.chave) ? (
                   <button
                     className="ml-2 text-[var(--danger-text)]"
                     aria-label="Remover material"
@@ -864,7 +869,6 @@ export function NewMaterial({
           unidade: line?.unidade || get("unidade"),
           codigo_sku: get("sku") || null,
           preco_unitario: get("preco") ? Number(get("preco")) : null,
-          certificacao_ref: get("cert") || null,
           especificacoes_json: line?.especificacoes_json,
         };
         setBusy(true);
@@ -948,10 +952,6 @@ export function NewMaterial({
         <label className={label}>
           SKU opcional
           <Input className={input} name="sku" />
-        </label>
-        <label className={label}>
-          Certificação opcional
-          <Input className={input} name="cert" />
         </label>
         <label className={label}>
           Datasheet PDF

@@ -261,6 +261,10 @@ def _find_matching_library_doc(
         )
     else:
         stmt = stmt.where(EquipmentDocument.integrador_id.is_(None))
+    if integrador_id:
+        from app.models.bom import CatalogItem
+        archived = select(CatalogItem.chave).filter_by(tenant_id=integrador_id, ativo=False)
+        stmt = stmt.where((category + ":" + EquipmentDocument.id).not_in(archived))
     docs = db.execute(stmt).scalars().all()
     if not docs:
         return None
