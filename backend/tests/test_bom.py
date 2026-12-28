@@ -683,6 +683,8 @@ def create_item(client, **fields):
 
 def test_catalog_crud_prices_and_isolation(users):
     a, b, _, _ = users
+    for route in (CAT, KITS, "/api/v1/bom"):
+        assert a.get(route).headers["Cache-Control"] == "private, no-store"
     item = create_item(a, preco_unitario="1.3456")
     path = CAT + "/itens/" + item["id"]
     data = a.get(path).json()

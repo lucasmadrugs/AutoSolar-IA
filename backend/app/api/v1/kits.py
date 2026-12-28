@@ -76,6 +76,7 @@ class EditKit(Strict):
 
 
 class Destination(Strict):
+    local: Configuration | None = None
     project_id: Key
     versao: Version
     precos: Literal["kit", "catalogo"] = "kit"
@@ -287,7 +288,10 @@ def delete_kit(kit_id: str, versao: Annotated[int, Query(ge=1)], db: DB, ctx: Te
 def use_kit(kit_id: str, data: Destination, db: DB, ctx: Tenant):
     kit = get_owned_kit(db, ctx.integrador_id, kit_id, data.versao)
     project = get_owned_project_or_403(db, data.project_id, ctx)
-    sizing = simulate(db, project, kit_configuration(kit, project, data.precos))
+    config = kit_configuration(kit, project, data.precos)
+    if data.local:
+        config.values.update({k: v for k, v in data.local.values.items() if k in WORK_FIELDS})
+    sizing = simulate(db, project, config)
     # Congelar também a escolha "catálogo atual" entre esta prévia e o PATCH.
     bom = sizing["bom"]
     for row in bom["items"]:

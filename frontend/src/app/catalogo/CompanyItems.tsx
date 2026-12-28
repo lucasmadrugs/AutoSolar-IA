@@ -20,7 +20,7 @@ export function CompanyItems(props: Actions & { global?: boolean; navigate: (n: 
   const [deleting, remove] = useState<Item>();
   const dirty = Object.keys(changes).length;
   const list = filterItems(
-    data.items.filter((i) => (global ? !i.proprio : !!i.id && i.ativo !== archived)),
+    data.items.filter((i) => (global ? !i.proprio : (!!i.id || i.proprio) && i.ativo !== archived)),
     search,
     category,
     order,
@@ -176,7 +176,7 @@ export function CompanyItems(props: Actions & { global?: boolean; navigate: (n: 
                       : "Global com preço da empresa"}
                 </span>
               </div>
-              {global ? (
+              {global || !i.id ? (
                 <div className="col-span-2 flex items-center justify-end md:col-span-2">
                   {i.id ? (
                     <Button variant="ghost" size="sm" onClick={() => navigate(1)}>

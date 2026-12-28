@@ -65,7 +65,7 @@ export function KitPicker({
         <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-[var(--ink-muted)]">
           {inProject
             ? "Salve a seleção atual para usá-la em outras obras."
-            : "Comece no modo automático ou manual. Depois, em Equipamentos, abra Configurações salvas para guardar seu primeiro kit."}
+            : "Monte seu primeiro kit no Catálogo da Empresa ou comece no modo automático."}
         </p>
       </div>
     );
@@ -136,7 +136,7 @@ export function KitPicker({
             onChange={(e) => setVoltage(e.target.value)}
           >
             <option value="">Todas as tensões</option>
-            {[...new Set(kits.map((k) => k.resumo.tensao))].map((v) => (
+            {[...new Set(kits.map((k) => k.resumo.tensao).filter((v) => v !== null))].map((v) => (
               <option key={v} value={v}>
                 {v} V
               </option>
@@ -237,7 +237,7 @@ export function KitPicker({
                 {item.nome}
               </strong>
               <span className="block">
-                {s.estrutura} · {s.tensao} V{s.bateria && " · Bateria"}
+                {s.estrutura}{s.tensao ? ` · ${s.tensao} V` : ""}{s.bateria && " · Bateria"}
               </span>
               <span className="block leading-relaxed">
                 {s.modulos} × {s.modulo} ·{" "}
@@ -245,6 +245,11 @@ export function KitPicker({
                   .map((i) => i.quantidade + " × " + i.modelo)
                   .join(" + ")}
               </span>
+              {s.sem_preco > 0 && (
+                <span className="inline-block rounded-md bg-[var(--amber-bg)] px-2 py-1 text-[var(--amber-700)]">
+                  {s.sem_preco} sem preço
+                </span>
+              )}
               {item.alerta_ligacao && (
                 <span className="block font-semibold text-[var(--amber-700)]">
                   {item.alerta_ligacao}

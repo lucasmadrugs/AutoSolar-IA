@@ -279,6 +279,7 @@ export function CompleteSizingTab({
   const filteredModules = useMemo(() => {
     const q = moduleSearch.trim().toLowerCase();
     return allModules.filter((doc) => {
+      if (bomLib?.archived?.includes(`${doc.category}:${doc.id}`)) return false;
       if (selectedSupplier !== "ALL") {
         const supMatch = (doc.suppliers_json || []).some((s) =>
           s.toLowerCase().includes(selectedSupplier.toLowerCase()),
@@ -296,6 +297,7 @@ export function CompleteSizingTab({
     });
   }, [
     allModules,
+    bomLib,
     selectedSupplier,
     moduleBrand,
     modulePopularOnly,
@@ -305,6 +307,7 @@ export function CompleteSizingTab({
   const filteredInverters = useMemo(() => {
     const q = inverterSearch.trim().toLowerCase();
     return allInverters.filter((doc) => {
+      if (bomLib?.archived?.includes(`${doc.category}:${doc.id}`)) return false;
       if (selectedSupplier !== "ALL") {
         const supMatch = (doc.suppliers_json || []).some((s) =>
           s.toLowerCase().includes(selectedSupplier.toLowerCase()),
@@ -326,6 +329,7 @@ export function CompleteSizingTab({
     });
   }, [
     allInverters,
+    bomLib,
     selectedSupplier,
     inverterBrand,
     inverterPopularOnly,
@@ -683,6 +687,7 @@ export function CompleteSizingTab({
                   connection={project.connection_type}
                   presets={(close) => <Presets {...editor} close={close} />}
                   config={config}
+                  current={liveSizing}
                   blocked={!!blocked}
                   pending={calculating || saving}
                   dirty={dirty}
@@ -912,6 +917,7 @@ export function CompleteSizingTab({
               )}
               <Button
                 id="btn-open-custom-equipment"
+                disabled={bomLib?.can_edit === false}
                 type="button"
                 variant="outline"
                 size="sm"

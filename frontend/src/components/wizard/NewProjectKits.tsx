@@ -24,7 +24,7 @@ export function useNewProjectKits(
   target?: number,
 ) {
   const [id, setId] = useState(initialKit);
-  const [prices, setPrices] = useState<KitSelection["precos"]>("kit");
+  const [prices, setPrices] = useState<KitSelection["precos"] | "">("");
   const [retry, setRetry] = useState(0);
   const [list, setList] = useState<Result<Query, SolarKit[]>>();
   const [preview, setPreview] =
@@ -52,7 +52,7 @@ export function useNewProjectKits(
   const kit = result?.data?.find((k) => k.id === id);
   const request = useMemo(
     () =>
-      kit
+      kit && prices
         ? {
             selection: { id: kit.id, versao: kit.versao, precos: prices },
             site,
@@ -96,7 +96,7 @@ export function useNewProjectKits(
     reload: () => setRetry((n) => n + 1),
     choose: (item?: SolarKit) => {
       setId(item?.id ?? null);
-      setPrices("kit");
+      setPrices("");
     },
     missingSite,
     loading: active && (!result || (!!request && !response && !missingSite)),
@@ -150,7 +150,7 @@ export function NewProjectKits({
             {kit.descricao && <p>{kit.descricao}</p>}
             <p className="font-semibold text-[var(--ink)]">
               <span className="font-mono">{formatKwpBR(kit.resumo.kwp)} kWp</span> ·{" "}
-              <span className="font-mono">{kit.resumo.tensao} V</span> · {kit.resumo.estrutura}
+              {kit.resumo.tensao ? `${kit.resumo.tensao} V · ` : ""}{kit.resumo.estrutura}
               {kit.resumo.bateria && " · Bateria"}
             </p>
             {target && (
@@ -159,6 +159,8 @@ export function NewProjectKits({
                 {connection}
               </p>
             )}
+            {kit.precos_divergentes && <p>Os preços deste kit diferem do catálogo atual.</p>}
+            {kit.resumo.alertas?.map((message) => <p key={message} className="text-[var(--warning-text)]">{message}</p>)}
             {kit.alerta_ligacao && (
               <p className="font-medium text-[var(--warning-text)]">{kit.alerta_ligacao}</p>
             )}
@@ -170,6 +172,7 @@ export function NewProjectKits({
               value={prices}
               onChange={(e) => setPrices(e.target.value === "catalogo" ? "catalogo" : "kit")}
             >
+              <option value="" disabled>Escolha a fonte de preços</option>
               <option value="kit">Manter os preços do kit</option>
               <option value="catalogo">Usar a tabela atual da empresa</option>
             </Select>

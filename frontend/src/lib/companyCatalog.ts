@@ -57,7 +57,7 @@ export async function catalogRequest<T = unknown>(
           : "Não foi possível acessar o catálogo.",
     );
   }
-  return result.status === 204 ? undefined : result.json();
+  return result.status === 204 ? (undefined as T) : result.json();
 }
 
 export const functionsByCategory: Record<string, Record<string, string>> = {

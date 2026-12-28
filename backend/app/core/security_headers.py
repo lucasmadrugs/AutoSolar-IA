@@ -52,13 +52,14 @@ class SecurityHeaders:
             return
 
         path = scope.get("path") or ""
-        is_admin_api = path == "/api/admin" or path.startswith("/api/admin/")
+        private_api = any(path == prefix or path.startswith(prefix + "/")
+                          for prefix in ("/api/admin", "/api/v1/bom"))
 
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
                 headers.update(self.headers)
-                if is_admin_api:
+                if private_api:
                     headers["Cache-Control"] = "private, no-store"
                     headers["Pragma"] = "no-cache"
                     headers["Vary"] = _merge_vary_header(

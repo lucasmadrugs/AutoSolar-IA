@@ -477,6 +477,7 @@ export function BomEditor(
             {inverters
               .filter(
                 (d) =>
+                  !library.archived?.includes(`inverter:${d.id}`) &&
                   d.id !== s.selected_inverter_doc_id &&
                   !fleet.some((f) => f.doc_id === d.id),
               )
@@ -664,7 +665,7 @@ function Materials({
         <Button
           variant="outline"
           size="sm"
-          disabled={!lines.length || busy || pending}
+          disabled={library.can_edit === false || !lines.length || busy || pending}
           className="text-xs"
           onClick={publish}
         >
