@@ -568,6 +568,7 @@ function ProjectDetailContent() {
             <div className="space-y-5">
               <ArtMirrorTab
                 projectId={project.id}
+                focusField={focusField}
                 onJump={(step, field) => handleSelectEtapa(step, null, field)}
                 onProposal={() => handleSelectEtapa("proposta")}
                 onDataChanged={() => {
