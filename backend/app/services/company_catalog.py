@@ -95,6 +95,10 @@ def store_item(db, ctx, key, *, source=None, data: CatalogInput | None = None, i
             data.categoria, data.subcategoria, data.unidade
         ):
             raise HTTPException(422, "Preserve a categoria, a função e a unidade deste item.")
+        if data and not source and any(
+            getattr(data, k) != getattr(item, k) for k in ("modelo", "fabricante", "especificacoes_json")
+        ):
+            require_editable_sheet(db, item)
         audit(db, ctx, "CATALOGO_EDITAR", item)
     if source:
         # Campos de identificação obrigatórios do esquema legado. A leitura resolve a ficha viva.
@@ -137,6 +141,8 @@ def used(db, tenant, key):
         if not sizing:
             continue
         bom = sizing.get("bom") or {}
+        if any(line.get("chave") == key for line in bom.get("items", [])):
+            return True
         if references(bom.get("config", {})) or any(
             key == f"{role}:{sizing.get('selected_' + role + '_doc_id')}" for role in ("module", "inverter")
         ):
@@ -148,3 +154,10 @@ def require_unlinked(db, tenant, doc):
     key = f"{doc.category}:{doc.id}"
     if db.scalar(select(CatalogItem.id).filter_by(tenant_id=tenant, chave=key)) or used(db, tenant, key):
         raise HTTPException(409, "Equipamento em uso. Arquive o item no Catálogo da Empresa.")
+
+
+def require_editable_sheet(db, item, doc=None):
+    if item.certificacao_ref or (doc and (doc.inmetro_url or doc.inmetro_registry or doc.inmetro_filename)):
+        raise HTTPException(409, "Ficha com registro ou certificado. Cadastre uma nova ficha ou edite só o preço.")
+    if used(db, item.tenant_id, item.chave):
+        raise HTTPException(409, "Ficha em uso. Cadastre outra para novos projetos ou edite só o preço na tabela.")

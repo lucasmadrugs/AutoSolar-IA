@@ -879,3 +879,55 @@ def test_shared_writes_require_manager_and_audit_without_values(users):
         ).all()
         assert {e.acao for e in events} == {"CREATE_CUSTOM_EQUIPMENT", "DELETE_CUSTOM_EQUIPMENT", "BOM_PRESET_SALVAR"}
         assert all(e.entidade_id and not e.detalhes and e.integrador_id == me["integrador_id"] for e in events)
+
+
+def test_legacy_import_validates_role_specs_certificate_and_real_bom(users):
+    a, _, _, create = users
+    row = dict(chave="legacy-valid", categoria="Cabos & Infra", subcategoria="cable_dc",
+               unidade="m", modelo="Cabo teste", especificacoes_json={"dc_section": 6})
+    for change in (dict(subcategoria="inexistente"), dict(unidade="un"), dict(categoria="Estrutura"),
+                   dict(especificacoes_json={"ac_section": 6}), dict(especificacoes_json={"dc_section": 5}),
+                   dict(especificacoes_json={"inmetro_status": "ativo"}), dict(certificacao_ref="inventada")):
+        bad = dict(row, **change, chave="legacy-invalid")
+        assert a.put(CAT, json=[row, bad]).status_code == 422
+    assert not any(r["chave"].startswith("legacy-") for r in a.get(CAT).json()["items"])
+    assert a.put(CAT, json=[row]).is_success
+    bom = preview(a, create())
+    fields = ("chave", "categoria", "subcategoria", "modelo", "unidade", "fabricante")
+    rows = [dict({k: item[k] for k in fields}, especificacoes_json={} if item["section"] <= 2
+                 else item["especificacoes_json"]) for item in bom["items"]]
+    result = a.put(CAT, json=rows)
+    assert result.is_success, result.text
+    panel = next(r for r in rows if r["subcategoria"] == "module")
+    assert a.put(CAT, json=[dict(panel, subcategoria="inverter")]).status_code == 422
+
+
+def test_certified_and_in_use_documents_reject_replacement(users):
+    from pypdf import PdfWriter
+
+    a, _, _, create = users
+    pdf = io.BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    writer.write(pdf)
+    file = ("teste.pdf", pdf.getvalue(), "application/pdf")
+    doc = a.post("/api/v1/equipment-library", data=dict(category="module", brand="Teste",
+                 model_name="Certificado", inmetro_registry="teste"),
+                 files={"inmetro_file": file, "datasheet_file": file}).json()
+    key = "module:" + doc["id"]
+    linked = a.post(CAT + "/vinculos", json={"chave": key}).json()
+    assert a.post(f"{CAT}/{key}/pdf", files={"file": file}).status_code == 409
+    assert a.get(CAT + "/itens/" + linked["id"]).json()["datasheet_url"] == doc["datasheet_url"]
+    fields = dict(categoria="Geração", subcategoria="module", modelo="Painel protegido", unidade="un",
+                  especificacoes_json=dict(power_wp=555, width=1134, length=2278, voc=50, vmpp=42,
+                                           isc=14, imp=13, beta_voc=-0.25))
+    item = create_item(a, **fields)
+    pid = create()
+    config = preview(a, pid)["config"]
+    config.update(module_doc_id=item["chave"].split(":")[1], values={"modules": 10, "units": 1})
+    assert a.patch("/api/v1/projects/" + pid, json={"bom": config}).is_success
+    url = CAT + "/itens/" + item["id"]
+    assert a.put(url, json=dict(fields, modelo="Outro modelo")).status_code == 409
+    assert a.post(CAT + "/" + item["chave"] + "/pdf", files={"file": file}).status_code == 409
+    assert a.put(CAT + "/precos", json=[dict(id=item["id"], preco_unitario=0)]).is_success
+    assert a.get(url).json()["modelo"] == fields["modelo"]

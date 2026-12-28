@@ -11,9 +11,10 @@ from app.core.auth import CurrentIntegradorContext, get_current_integrador
 from app.core.database import get_db
 from app.models.bom import CatalogItem
 from app.models.equipment_document import EquipmentDocument
-from app.schemas.bom import CATEGORIES, FIELDS, CatalogInput, Configuration, Key, Price, Strict
+from app.schemas.bom import CATEGORIES, FIELDS, SERVICES, STRUCTURE, CatalogInput, Configuration, Key, Price, Strict
 from app.services.company_catalog import (
-    as_item, audit, commit_items, inventory, owned_item, reference, require_manager, set_price, store_item, used,
+    as_item, audit, commit_items, description, inventory, owned_item, reference, require_editable_sheet,
+    require_manager, set_price, store_item, used,
 )
 
 router = APIRouter(prefix="/catalogo")
@@ -71,6 +72,68 @@ EXTRA_FIELDS = {
     "phase": dict(label="Fase", kind="select", options=["Monofásico/Bifásico", "Trifásico"]),
     "inverter_type": dict(label="Tipo", kind="select", options=["string", "hybrid", "micro", "mlpe"]),
 }
+
+
+# O editor também publica linhas calculadas que não são opções de cadastro livre.
+PUBLISHED_UNITS = {
+    (category, role): {unit}
+    for category, functions in FUNCTIONS.items()
+    for role, (_, unit) in functions.items()
+}
+for category, unit, roles in (
+    (1, "un", "mini joints end middle screws epdm".split()),
+    (1, "kit", ["foundation"]), (1, "vb", STRUCTURE),
+    (2, "un", "box switch holder dc_breaker board idr disconnect relay".split()),
+    (2, "kit", ["meter"]),
+    (3, "kit", ["plug", "tape"]), (3, "un", "y gland term clamp boxes".split()),
+    (4, "un", "bond inspection clips afci rsd emergency".split()),
+    (4, "kit", ["upgrade", "signage", "labels"]),
+    (5, "un", "bms rack eps_breaker logger station".split()), (5, "kit", ["eps", "smart"]),
+    (6, "vb", SERVICES),
+):
+    for role in roles:
+        PUBLISHED_UNITS[CATEGORIES[category], role] = {unit}
+PUBLISHED_UNITS[CATEGORIES[1], "frame"].update(("un", "Wp"))
+PUBLISHED_UNITS[CATEGORIES[6], "labor"].update(("un", "kWp"))
+PUBLISHED_PARAMETERS = {
+    **PARAMETERS,
+    "frame": "roof material rail foundation", "supports": "material foundation roof",
+    "mini": "material roof", "screws": "material", "joints": "material", "end": "material", "middle": "material",
+    "box": "box inputs outputs", "switch": "switch_a dc_v dc_poles", "holder": "fuse_a dc_v",
+    "dc_breaker": "dc_breaker dc_breaker_v", "breaker": "breaker_type breaker poles curve icu dr_ma dr_type",
+    "branch": "poles curve icu", "idr": "dr_type dr_ma dr_a poles", "disconnect": "poles breaker",
+    "plug": "male female",
+}
+
+
+def validate_published(data, source):
+    role = data.subcategoria
+    if data.categoria not in CATEGORIES or data.certificacao_ref is not None:
+        raise HTTPException(422, "Categoria inválida ou certificação fora da biblioteca técnica.")
+    if source:
+        original = description(source)
+        if any(getattr(data, k) != original[k] for k in ("categoria", "subcategoria", "unidade")):
+            raise HTTPException(422, "Função ou unidade diferente da referência.")
+    units = PUBLISHED_UNITS.get((data.categoria, role), set())
+    if data.categoria == CATEGORIES[2] and role in {f"branch_{i}" for i in range(11)}:
+        role, units = "branch", {"un"}
+    if role != "extra" and data.unidade not in units:
+        raise HTTPException(422, "Função ou unidade incompatível com a categoria.")
+    if role in ("module", "inverter"):
+        if not isinstance(source, EquipmentDocument):
+            raise HTTPException(422, "Selecione o documento técnico na biblioteca.")
+        # O documento fornece a ficha. Nunca gravar parâmetros de projeto sobre ela.
+        specs(data)
+        return
+    if data.especificacoes_json.keys() - set(PUBLISHED_PARAMETERS.get(role, "").split()):
+        raise HTTPException(422, f"Especificação inválida para a função {role}.")
+    try:
+        # O motor deixa nulos os parâmetros opcionais ainda não determinados.
+        data.especificacoes_json = Configuration(
+            values={k: v for k, v in data.especificacoes_json.items() if v is not None}
+        ).values
+    except ValidationError as exc:
+        raise HTTPException(422, "Verifique as especificações informadas.") from exc
 
 
 def specs(data):
@@ -137,6 +200,8 @@ def write_item(data: ItemInput, db: DB, ctx: Tenant, item_id: str | None = None)
     source = reference(db, tenant, key) if row else None
     if row and (data.categoria, data.subcategoria, data.unidade) != (row.categoria, row.subcategoria, row.unidade):
         raise HTTPException(422, "Preserve categoria, função e unidade nas referências existentes.")
+    if data.certificacao_ref is not None:
+        raise HTTPException(422, "Informe a certificação na biblioteca técnica.")
     if data.categoria not in CATEGORIES:
         raise HTTPException(422, "Categoria inválida.")
     if not row and data.subcategoria != "extra":
@@ -152,8 +217,8 @@ def write_item(data: ItemInput, db: DB, ctx: Tenant, item_id: str | None = None)
                 source = EquipmentDocument(id=str(uuid4()), integrador_id=tenant, category=data.subcategoria)
                 key = f"{source.category}:{source.id}"
                 db.add(source)
-            if source.inmetro_url:
-                raise HTTPException(409, "Preserve a ficha com certificado. Altere o preço na tabela.")
+            if row:
+                require_editable_sheet(db, row, source)
             source.brand, source.model_name = data.fabricante, data.modelo
             source.specs_json = {k: v for k, v in (source.specs_json or {}).items()
                                  if k not in PARAMETERS[data.subcategoria].split() and k != "voltage_v"}

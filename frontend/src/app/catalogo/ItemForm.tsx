@@ -77,8 +77,9 @@ export function ItemForm({
               body.set("file", pdf);
               try {
                 await catalogRequest("catalogo/" + saved.chave + "/pdf", "POST", body);
-              } catch {
-                throw new Error("Item salvo. Confira o PDF e salve novamente para concluir o anexo.");
+              } catch (error) {
+                const reason = error instanceof Error ? error.message : "Confira o PDF.";
+                throw new Error(`Item salvo sem substituir o anexo. ${reason}`);
               }
             }
           }, "Item salvo.").then((ok) => {

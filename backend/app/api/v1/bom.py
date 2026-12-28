@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.api.v1 import catalog
 from app.models.equipment_document import EquipmentDocument
-from app.services.company_catalog import audit, commit_items, reference, require_manager, store_item
+from app.services.company_catalog import audit, commit_items, reference, require_editable_sheet, require_manager, store_item
 from app.core.auth import (
     CurrentIntegradorContext,
     get_current_integrador,
@@ -58,12 +58,12 @@ def import_catalog(rows: Annotated[list[CatalogInput], Body(min_length=1, max_le
             select(CatalogItem)
             .filter_by(tenant_id=ctx.integrador_id)
             .where(CatalogItem.chave.in_([r.chave for r in rows]))
+            .order_by(CatalogItem.id).with_for_update()
         )
     }
     for data in rows:
-        if data.categoria not in CATEGORIES:
-            raise HTTPException(422, "Categoria inválida.")
         source = reference(db, ctx.integrador_id, data.chave)
+        catalog.validate_published(data, source)
         store_item(db, ctx, data.chave, data=data, source=source, item=owned.get(data.chave))
     commit_items(db)
     return {"updated": len(rows)}
@@ -72,12 +72,13 @@ def import_catalog(rows: Annotated[list[CatalogInput], Body(min_length=1, max_le
 @router.post("/catalogo/{key}/pdf")
 async def attach_pdf(key: str, file: UploadFile, db: DB, ctx: Tenant):
     require_manager(ctx)
-    row = db.scalar(select(CatalogItem).filter_by(tenant_id=ctx.integrador_id, chave=key))
+    row = db.scalar(select(CatalogItem).filter_by(tenant_id=ctx.integrador_id, chave=key).with_for_update())
     if not row:
         raise HTTPException(404, "Item indisponível.")
     source = reference(db, ctx.integrador_id, key)
     if source and (not isinstance(source, EquipmentDocument) or source.integrador_id is None):
         raise HTTPException(403, "Ficha global protegida.")
+    require_editable_sheet(db, row, source)
     filename, url = await save_equipment_pdf(file, "datasheet", db=db, integrador_id=ctx.integrador_id)
     if source:
         source.datasheet_filename, source.datasheet_url = filename, url
