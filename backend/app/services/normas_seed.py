@@ -96,6 +96,8 @@ NATIONAL_REGULATORY_DOCS: list[dict[str, Any]] = [
         status_verificacao="oficial_verificado",
         observacao_verificacao="Texto integral também disponível em https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2022/lei/l14300.htm.",
         key_suffix="lei_14300",
+        nivel_tensao="BT/MT",
+        aplicabilidade="Micro e minigeração (BT e MT)",
     ),
     _doc(
         "norma_mmgd",
@@ -109,6 +111,8 @@ NATIONAL_REGULATORY_DOCS: list[dict[str, Any]] = [
         status_verificacao="oficial_verificado",
         observacao_verificacao="Página oficial ANEEL: https://www.gov.br/aneel/pt-br/assuntos/campanhas/resolucao-1000-da-aneel-seus-direitos-sobre-energia-eletrica-agora-num-so-lugar-2022.",
         key_suffix="ren_1000",
+        nivel_tensao="BT/MT",
+        aplicabilidade="Conexão e SCEE (BT e MT)",
     ),
     _doc(
         "norma_mmgd",
@@ -122,6 +126,8 @@ NATIONAL_REGULATORY_DOCS: list[dict[str, Any]] = [
         status_verificacao="link_portal_sem_pdf",
         observacao_verificacao="Consultar revisão vigente do Módulo 3 do PRODIST no portal oficial da ANEEL e anexar PDF consolidado caso queira consulta offline.",
         key_suffix="prodist_mod3",
+        nivel_tensao="BT/MT",
+        aplicabilidade="Acesso ao sistema de distribuição (BT e MT)",
     ),
     _doc(
         "cad_unifilar",
@@ -135,6 +141,8 @@ NATIONAL_REGULATORY_DOCS: list[dict[str, Any]] = [
         status_verificacao="pendente_upload_manual",
         observacao_verificacao="Norma protegida por direitos autorais da ABNT (aquisição no Catálogo ABNT). Anexe aqui a cópia licenciada do escritório integrador.",
         key_suffix="abnt_nbr_16690",
+        nivel_tensao="BT/MT",
+        aplicabilidade="Arranjos fotovoltaicos (BT e MT)",
     ),
     _doc(
         "padrao_entrada",
@@ -148,6 +156,8 @@ NATIONAL_REGULATORY_DOCS: list[dict[str, Any]] = [
         status_verificacao="pendente_upload_manual",
         observacao_verificacao="Norma protegida por direitos autorais da ABNT. Anexe a cópia licenciada do escritório para consulta interna na plataforma.",
         key_suffix="abnt_nbr_5410",
+        nivel_tensao="BT",
+        aplicabilidade="Instalações elétricas de baixa tensão (BT)",
     ),
     _doc(
         "termos_vistoria",
@@ -161,6 +171,8 @@ NATIONAL_REGULATORY_DOCS: list[dict[str, Any]] = [
         status_verificacao="link_portal_sem_pdf",
         observacao_verificacao="Íntegra oficial disponível em http://www.inmetro.gov.br/legislacao/detalhe.asp?seq_classe=1&seq_ato=2957. Baixar PDF do DOU caso deseje cópia local.",
         key_suffix="inmetro_140",
+        nivel_tensao="BT/MT",
+        aplicabilidade="Equipamentos fotovoltaicos (BT e MT)",
     ),
 ]
 
@@ -3248,7 +3260,10 @@ def _build_seeded_doc_metadata_cached() -> dict[str, dict[str, Any]]:
     for item in NATIONAL_REGULATORY_DOCS:
         doc_id = _seed_doc_id(None, item["categoria"], item["key_suffix"])
         meta[doc_id] = {
-            "nivel_tensao": item.get("nivel_tensao") or "todos",
+            "concessionaria_id": None,
+            "url_oficial": item.get("url_oficial"),
+            "revisao": item.get("revisao") or "",
+            "nivel_tensao": item.get("nivel_tensao") or "BT/MT",
             "potencia_max_kw": item.get("potencia_max_kw"),
             "aplicabilidade": item.get("aplicabilidade") or "",
             "versao_hash": item.get("versao_hash"),
@@ -3256,10 +3271,20 @@ def _build_seeded_doc_metadata_cached() -> dict[str, dict[str, Any]]:
     for rule in CONCESSIONARIAS_CAD_RULES.values():
         conc_id = utility_key_to_slug(rule.utility_key)
         profile = _build_profile_for_rule(rule)
+        default_nivel = "todos" if conc_id.startswith("neoenergia-") else "BT/MT"
         for item in profile["documentos"]:
             doc_id = _seed_doc_id(conc_id, item["categoria"], item["key_suffix"])
+            raw_nivel = item.get("nivel_tensao") or "todos"
+            resolved_nivel = (
+                default_nivel
+                if (raw_nivel == "todos" and not conc_id.startswith("neoenergia-"))
+                else raw_nivel
+            )
             meta[doc_id] = {
-                "nivel_tensao": item.get("nivel_tensao") or "todos",
+                "concessionaria_id": conc_id,
+                "url_oficial": item.get("url_oficial"),
+                "revisao": item.get("revisao") or "",
+                "nivel_tensao": resolved_nivel,
                 "potencia_max_kw": item.get("potencia_max_kw"),
                 "aplicabilidade": item.get("aplicabilidade") or "",
                 "versao_hash": item.get("versao_hash"),

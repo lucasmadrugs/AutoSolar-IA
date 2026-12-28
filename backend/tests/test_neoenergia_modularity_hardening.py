@@ -1044,3 +1044,687 @@ def test_structured_meter_breaker_evidence_validation_and_dxf(env):
         assert "ORDEM CONFERIDA" in dxf_text
         assert "PROT-2026-01" not in dxf_text
 
+
+def _preview_invoice_for_project(client: TestClient, pid: str) -> dict:
+    from app.services.invoice_extractor import generate_sample_invoice_pdf
+
+    pdf_bytes, filename = generate_sample_invoice_pdf("energisa_ess_bifasico")
+    res = client.post(
+        f"/api/v1/projects/{pid}/invoice/preview-merge",
+        headers={"X-Declaracao": "dados-cliente-v1+leitura-automatica-v1"},
+        files={"file": (filename, pdf_bytes, "application/pdf")},
+    )
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def _upload_draft_invoice(client: TestClient) -> dict:
+    res = client.post(
+        "/api/v1/extraction/invoice",
+        headers={"X-Declaracao": "dados-cliente-v1+leitura-automatica-v1"},
+        files={"file": ("fatura_rascunho.pdf", pdf("FATURA-RASCUNHO-TESTE"), "application/pdf")},
+    )
+    assert res.status_code in (200, 201), res.text
+    return res.json()
+
+
+def test_invoice_merge_promotion_runs_outside_db_lock_and_blocks_concurrent_duplicate(env, monkeypatch):
+    import threading
+    from app.api.v1 import invoice_merge as invoice_merge_api
+    from app.models.attachment import ProjectAttachment
+    from app.services import storage_service
+
+    client, SessionMaker = env
+    proj = _create_elektro(client)
+    pid = proj["id"]
+    url = f"/api/v1/projects/{pid}"
+    preview = _preview_invoice_for_project(client, pid)
+    draft_ref = dict(preview["attachment"])
+    # Move o arquivo salvo do preview para a chave de rascunho para exercitar promoção real.
+    old_key = draft_ref["storage_key"]
+    draft_key = storage_service.build_tenant_storage_key(
+        integrador_id=proj["integrador_id"],
+        projeto_id="rascunho",
+        tipo_documento="invoice",
+        stored_filename=draft_ref["stored_filename"],
+    )
+    src = storage_service._resolve_local_private_path(old_key)
+    dst = storage_service._resolve_local_private_path(draft_key)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    src.replace(dst)
+    draft_ref["storage_key"] = draft_key
+    draft_ref["file_url"] = f"/api/v1/storage/asset?key={draft_key}"
+    # Re-assina a prévia para a nova chave de rascunho.
+    from app.schemas.extraction import ExtractedInvoiceData, UploadedFileRef
+    from app.schemas.provenance import FieldProvenance
+    from app.services.invoice_merge import sign_preview
+
+    signed_ref = UploadedFileRef(**draft_ref)
+    sign_preview(
+        proj["integrador_id"],
+        pid,
+        signed_ref,
+        {k: FieldProvenance(**v) for k, v in preview["field_provenance"].items()},
+        preview.get("extraction_method") or "pdf_text",
+        ExtractedInvoiceData(**preview["extracted"]),
+    )
+    apply_payload = {
+        "extracted": preview["extracted"],
+        "field_provenance": preview["field_provenance"],
+        "attachment": signed_ref.model_dump(mode="json"),
+        "confirmar_fatura_divergente": True,
+        "decisions": [],
+    }
+
+    active_sessions = threading.local()
+    orig_override = app.dependency_overrides[database.get_db]
+
+    def tracked_get_db():
+        for db in orig_override():
+            active_sessions.current = db
+            yield db
+
+    monkeypatch.setitem(app.dependency_overrides, database.get_db, tracked_get_db)
+
+    entered = threading.Event()
+    release = threading.Event()
+    observed: dict = {}
+    orig_promote = storage_service.promote_draft_storage_key
+
+    def blocked_promote(**kwargs):
+        sess = getattr(active_sessions, "current", None)
+        observed["db_arg"] = kwargs.get("db")
+        observed["in_transaction"] = bool(sess.in_transaction()) if sess is not None else False
+        entered.set()
+        assert release.wait(timeout=5.0), "timeout aguardando liberação do teste"
+        return orig_promote(**kwargs)
+
+    monkeypatch.setattr(invoice_merge_api, "promote_draft_storage_key", blocked_promote)
+
+    cookies = dict(client.cookies)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        def run_first():
+            with TestClient(app, cookies=cookies) as c1:
+                return c1.post(url + "/invoice/apply-merge", json=apply_payload)
+
+        fut_first = pool.submit(run_first)
+        assert entered.wait(timeout=5.0), "promoção não iniciou"
+
+        # Enquanto a promoção remota está em andamento:
+        # 1) atualização não-conflitante do projeto deve prosseguir sem lock preso
+        with TestClient(app, cookies=cookies) as c_note:
+            note_res = c_note.patch(url, json={"notes": "Atualização concorrente sem lock"})
+            assert note_res.status_code == 200, note_res.text
+
+        # 2) segunda tentativa concorrente para o mesmo rascunho deve receber 409 Conflict
+        with TestClient(app, cookies=cookies) as c_dup:
+            dup_res = c_dup.post(url + "/invoice/apply-merge", json=apply_payload)
+            assert dup_res.status_code == 409, dup_res.text
+
+        release.set()
+        res_first = fut_first.result(timeout=5.0)
+        assert res_first.status_code == 200, res_first.text
+
+    assert observed["db_arg"] is None
+    assert observed["in_transaction"] is False
+
+    with SessionMaker() as db:
+        proj_db = db.get(Project, pid)
+        assert proj_db.notes == "Atualização concorrente sem lock"
+        gf = (proj_db.homologation_config or {}).get("guided_flow") or {}
+        assert not gf.get("pending_promotions")
+        atts = db.query(ProjectAttachment).filter_by(project_id=pid, category="invoice").all()
+        assert len(atts) == 1
+        assert atts[0].storage_key.startswith(f"tenants/{proj['integrador_id']}/projetos/{pid}/invoice/")
+
+
+def test_invoice_promotion_failure_leaves_zero_broken_refs_and_reverts_on_commit_error(env, monkeypatch):
+    from fastapi import HTTPException
+    from app.api.v1 import invoice_merge as invoice_merge_api
+    from app.api.v1 import projects as projects_api
+    from app.models.attachment import ProjectAttachment
+    from app.services import engineering_engine, storage_service
+
+    client, SessionMaker = env
+    proj = _create_elektro(client)
+    pid = proj["id"]
+    url = f"/api/v1/projects/{pid}"
+
+    # Prepara fatura de rascunho para PATCH e POST
+    ext_patch = _upload_draft_invoice(client)
+    draft_patch = ext_patch["attachment"]
+    draft_patch_path = storage_service._resolve_local_private_path(draft_patch["storage_key"])
+    assert draft_patch_path.is_file()
+
+    def fail_remote(**_kwargs):
+        raise HTTPException(502, "Falha simulada no storage remoto.")
+
+    # (a) Falha na Fase 2 em PATCH /projects/{id} -> 502, sem referência quebrada e sem reserva presa
+    with monkeypatch.context() as mp:
+        mp.setattr(projects_api, "promote_draft_storage_key", fail_remote)
+        res = client.patch(url, json={"invoice": draft_patch})
+        assert res.status_code == 502
+    assert draft_patch_path.is_file()
+    with SessionMaker() as db:
+        p = db.get(Project, pid)
+        assert not ((p.homologation_config or {}).get("guided_flow") or {}).get("pending_promotions")
+        assert db.query(ProjectAttachment).filter_by(project_id=pid).count() == 0
+
+    # (b) Falha na Fase 3 em PATCH /projects/{id} após move físico -> reverte arquivo de volta para rascunho
+    def boom_sync(*_args, **_kwargs):
+        raise RuntimeError("Falha simulada no commit")
+
+    with monkeypatch.context() as mp:
+        mp.setattr(engineering_engine, "sync_project_engineering_result", boom_sync)
+        with pytest.raises(RuntimeError, match="Falha simulada"):
+            client.patch(url, json={"invoice": draft_patch})
+    assert draft_patch_path.is_file()
+    with SessionMaker() as db:
+        p = db.get(Project, pid)
+        assert not ((p.homologation_config or {}).get("guided_flow") or {}).get("pending_promotions")
+        assert db.query(ProjectAttachment).filter_by(project_id=pid).count() == 0
+
+    # Retry após falha deve funcionar perfeitamente
+    retry_res = client.patch(url, json={"invoice": draft_patch})
+    assert retry_res.status_code == 200, retry_res.text
+    assert not draft_patch_path.exists()
+    with SessionMaker() as db:
+        assert db.query(ProjectAttachment).filter_by(project_id=pid, category="invoice").count() == 1
+
+    # (c) Falha na Fase 2 e na Fase 3 em POST /projects com anexo
+    ext_create = _upload_draft_invoice(client)
+    draft_create = ext_create["attachment"]
+    draft_create_path = storage_service._resolve_local_private_path(draft_create["storage_key"])
+    create_payload = {
+        "client_name": "Cliente Falha Create",
+        "client_document": "390.533.447-05",
+        "installation_address": "Limeira - SP",
+        "utility_company": "Neoenergia Elektro",
+        "connection_type": "Bifásico",
+        "tariff_brl_kwh": 0.90,
+        "consumption_history": [{"month": "JAN/26", "kwh": 450}],
+        "module_count_override": 8,
+        "attachments": [draft_create],
+        "field_provenance": ext_create["field_provenance"],
+    }
+    with monkeypatch.context() as mp:
+        mp.setattr(projects_api, "promote_draft_storage_key", fail_remote)
+        res_c = client.post("/api/v1/projects", headers={"X-Declaracao": "dados-cliente-v1"}, json=create_payload)
+        assert res_c.status_code == 502
+    assert draft_create_path.is_file()
+    with SessionMaker() as db:
+        assert db.query(Project).filter_by(client_name="Cliente Falha Create").count() == 0
+
+    with monkeypatch.context() as mp:
+        mp.setattr(engineering_engine, "sync_project_engineering_result", boom_sync)
+        with pytest.raises(RuntimeError, match="Falha simulada"):
+            client.post("/api/v1/projects", headers={"X-Declaracao": "dados-cliente-v1"}, json=create_payload)
+    assert draft_create_path.is_file()
+    with SessionMaker() as db:
+        assert db.query(Project).filter_by(client_name="Cliente Falha Create").count() == 0
+
+    # (d) Falha na Fase 2 em apply-merge -> 502, sem referência quebrada e sem reserva presa
+    preview = _preview_invoice_for_project(client, pid)
+    draft_merge = dict(preview["attachment"])
+    draft_merge_key = storage_service.build_tenant_storage_key(
+        integrador_id=proj["integrador_id"],
+        projeto_id="rascunho",
+        tipo_documento="invoice",
+        stored_filename=draft_merge["stored_filename"],
+    )
+    src = storage_service._resolve_local_private_path(draft_merge["storage_key"])
+    dst = storage_service._resolve_local_private_path(draft_merge_key)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    src.replace(dst)
+    draft_merge["storage_key"] = draft_merge_key
+    draft_merge["file_url"] = f"/api/v1/storage/asset?key={draft_merge_key}"
+    from app.schemas.extraction import ExtractedInvoiceData, UploadedFileRef
+    from app.schemas.provenance import FieldProvenance
+    from app.services.invoice_merge import sign_preview
+
+    signed_merge = UploadedFileRef(**draft_merge)
+    sign_preview(
+        proj["integrador_id"],
+        pid,
+        signed_merge,
+        {k: FieldProvenance(**v) for k, v in preview["field_provenance"].items()},
+        preview.get("extraction_method") or "pdf_text",
+        ExtractedInvoiceData(**preview["extracted"]),
+    )
+    with monkeypatch.context() as mp:
+        mp.setattr(invoice_merge_api, "promote_draft_storage_key", fail_remote)
+        res_m = client.post(
+            url + "/invoice/apply-merge",
+            json={
+                "extracted": preview["extracted"],
+                "field_provenance": preview["field_provenance"],
+                "attachment": signed_merge.model_dump(mode="json"),
+                "confirmar_fatura_divergente": True,
+                "decisions": [],
+            },
+        )
+        assert res_m.status_code == 502
+    assert dst.is_file()
+    with SessionMaker() as db:
+        p = db.get(Project, pid)
+        assert not ((p.homologation_config or {}).get("guided_flow") or {}).get("pending_promotions")
+
+
+def test_neoenergia_responses_omit_energisa_fields_even_with_legacy_db_values_while_energisa_preserves_them(env):
+    client, SessionMaker = env
+    energisa_only = (
+        "ac_spd_side",
+        "mono_fv_single_pole",
+        "entrance_environment",
+        "generation_installed",
+    )
+
+    for utility, addr in (
+        ("Neoenergia Elektro", "Limeira - SP"),
+        ("Neoenergia Coelba", "Salvador - BA"),
+    ):
+        res_p = client.post(
+            "/api/v1/projects",
+            headers={"X-Declaracao": "dados-cliente-v1"},
+            json={
+                "client_name": f"Cliente Legado {utility}",
+                "client_document": "390.533.447-05",
+                "installation_address": addr,
+                "utility_company": utility,
+                "connection_type": "Bifásico",
+                "tariff_brl_kwh": 0.90,
+                "consumption_history": [{"month": "JAN/26", "kwh": 450}],
+                "module_count_override": 8,
+            },
+        )
+        assert res_p.status_code == 201, res_p.text
+        pid = res_p.json()["id"]
+        url = f"/api/v1/projects/{pid}"
+
+        # Planta valores legados da Energisa diretamente no banco.
+        with SessionMaker() as db:
+            proj = db.get(Project, pid)
+            cfg = dict(proj.homologation_config or {})
+            cfg.update(
+                {
+                    "ac_spd_side": "rede",
+                    "mono_fv_single_pole": True,
+                    "entrance_environment": "rural",
+                    "generation_installed": True,
+                    "include_trifilar": True,
+                    "official_forms_draft": {"signing_city": "Palmas"},
+                    "site_survey": {"uc": "999", "conduit": "PVC"},
+                }
+            )
+            proj.homologation_config = cfg
+            db.commit()
+
+        proj_json = client.get(url).json()
+        for key in (*energisa_only, "official_forms", "official_forms_draft", "site_survey", "include_trifilar"):
+            assert key not in (proj_json.get("homologation_config") or {}), f"{utility}: {key} vazou em GET /projects"
+
+        hom_get = client.get(url + "/homologation").json()
+        hom_prev = client.post(
+            url + "/homologation/preview",
+            json={
+                "ac_spd_side": "inversor",
+                "mono_fv_single_pole": True,
+                "entrance_environment": "rural",
+                "generation_installed": True,
+            },
+        ).json()
+        hom_put = client.put(
+            url + "/homologation/config",
+            json={
+                "uc_number": "8800112233",
+                "grid_voltage": "127/220" if utility == "Neoenergia Elektro" else "220/380",
+                "ac_spd_side": "inversor",
+                "mono_fv_single_pole": True,
+                "entrance_environment": "rural",
+                "generation_installed": True,
+            },
+        ).json()
+        for label, payload_body in (("GET", hom_get), ("PREVIEW", hom_prev), ("PUT", hom_put)):
+            for field in energisa_only:
+                assert field not in payload_body, f"{utility} {label}: {field} vazou"
+            summary = payload_body.get("entry_summary") or {}
+            assert "entrance_environment" not in summary
+            assert "entrance_spd" not in summary
+
+        flow = client.get(url + "/guided-flow").json()
+        assert not ({"ac_spd_side", "mono_fv_single_pole", "entrance_environment", "generation_installed"} & set(flow.keys()))
+
+    # Energisa preserva os seus campos exclusivamente no módulo Energisa.
+    res_eng = client.post(
+        "/api/v1/projects",
+        headers={"X-Declaracao": "dados-cliente-v1"},
+        json={
+            "client_name": "Cliente Energisa Contrato",
+            "client_document": "390.533.447-05",
+            "installation_address": "Presidente Prudente - SP",
+            "utility_company": "Energisa Sul-Sudeste",
+            "connection_type": "Monofásico",
+            "tariff_brl_kwh": 0.90,
+            "consumption_history": [{"month": "JAN/26", "kwh": 350}],
+            "module_count_override": 6,
+        },
+    )
+    assert res_eng.status_code == 201, res_eng.text
+    epid = res_eng.json()["id"]
+    eurl = f"/api/v1/projects/{epid}"
+    e_put = client.put(
+        eurl + "/homologation/config",
+        json={
+            "uc_number": "11223344",
+            "grid_voltage": "127/220",
+            "ac_spd_side": "rede",
+            "mono_fv_single_pole": True,
+            "entrance_environment": "urbano_sem_pda",
+            "generation_installed": False,
+        },
+    )
+    assert e_put.status_code == 200, e_put.text
+    for body in (
+        e_put.json(),
+        client.get(eurl + "/homologation").json(),
+        client.post(eurl + "/homologation/preview", json={}).json(),
+    ):
+        assert body["ac_spd_side"] == "rede"
+        assert body["mono_fv_single_pole"] is True
+        assert body["entrance_environment"] == "urbano_sem_pda"
+        assert body["generation_installed"] is False
+    e_proj_cfg = client.get(eurl).json()["homologation_config"]
+    assert e_proj_cfg["ac_spd_side"] == "rede"
+    assert e_proj_cfg["mono_fv_single_pole"] is True
+    assert e_proj_cfg["entrance_environment"] == "urbano_sem_pda"
+    assert e_proj_cfg["generation_installed"] is False
+
+    # Ao trocar da Energisa para Neoenergia Elektro, todas as chaves exclusivas da Energisa são removidas do banco.
+    sw_res = client.patch(eurl, json={"utility_company": "Neoenergia Elektro"})
+    assert sw_res.status_code == 200, sw_res.text
+    with SessionMaker() as db:
+        switched = db.get(Project, epid)
+        switched_cfg = switched.homologation_config or {}
+        for key in (*energisa_only, "official_forms", "official_forms_draft", "site_survey", "include_trifilar"):
+            assert key not in switched_cfg, f"switch Energisa->Elektro deixou {key} no banco"
+
+
+def test_normas_bt_filter_excludes_todos_mt_and_unseeded_brasilia_from_elektro(env):
+    from app.schemas.normas import NormaDocumentoResponse
+    from app.services import normas_service
+
+    client, SessionMaker = env
+    with SessionMaker() as db:
+        normas_seed.ensure_normas_concessionarias_seeded(db)
+        for doc_id, title, code, url_val in (
+            (
+                "unseeded-bsb-xlsm-elektro",
+                "Planilha Brasília não seeded",
+                "Modelo Brasília",
+                "https://www.neoenergia.com/documents/d/brasilia/planilha-extra.xlsm",
+            ),
+            (
+                "unseeded-mt-dis-nor-033-elektro",
+                "DIS-NOR-033 MT não seeded",
+                "DIS-NOR-033",
+                "https://www.neoenergia.com/documents/d/sp/dis-nor-033-extra.pdf",
+            ),
+            (
+                "unseeded-generic-todos-elektro",
+                "Guia genérico sem nível",
+                "GUIA-01",
+                "https://example.com/guia-generico.pdf",
+            ),
+        ):
+            db.merge(
+                NormaConcessionariaDocumento(
+                    id=doc_id,
+                    tenant_id=None,
+                    concessionaria_id="neoenergia-elektro",
+                    categoria="norma_mmgd",
+                    titulo=title,
+                    codigo_norma=code,
+                    url_oficial=url_val,
+                    status_verificacao="link_portal_sem_pdf",
+                )
+            )
+        db.commit()
+
+    # Filtro estruturado rejeita "todos", "MT", outra distribuidora e potência acima do limite.
+    base_doc = NormaDocumentoResponse(
+        id="t1",
+        escopo="global",
+        concessionaria_id="neoenergia-elektro",
+        categoria="norma_mmgd",
+        categoria_label="Norma MMGD",
+        titulo="Teste",
+        codigo_norma="T-1",
+        revisao="Rev 01",
+        data_publicacao="2026",
+        formato="PDF",
+        resumo_exigencias="",
+        status_verificacao="link_portal_sem_pdf",
+        status_label="Link Oficial",
+        nivel_tensao="todos",
+    )
+    assert normas_service._matches_norma_applicability(base_doc, nivel_tensao="BT") is False
+    assert normas_service._matches_norma_applicability(
+        base_doc.model_copy(update={"nivel_tensao": "MT"}), nivel_tensao="BT"
+    ) is False
+    assert normas_service._matches_norma_applicability(
+        base_doc.model_copy(update={"nivel_tensao": "BT", "concessionaria_id": "neoenergia-brasilia"}),
+        concessionaria_id="neoenergia-elektro",
+        nivel_tensao="BT",
+    ) is False
+    assert normas_service._matches_norma_applicability(
+        base_doc.model_copy(update={"nivel_tensao": "BT", "potencia_max_kw": 75.0}),
+        concessionaria_id="neoenergia-elektro",
+        nivel_tensao="BT",
+        potencia_kw=80.0,
+    ) is False
+
+    res_conc = client.get(
+        "/api/biblioteca/normas/concessionarias",
+        params={"concessionaria_id": "Neoenergia Elektro", "nivel_tensao": "BT", "potencia_kw": 10},
+    )
+    assert res_conc.status_code == 200, res_conc.text
+    docs_conc = res_conc.json()["concessionarias"][0]["documentos"]
+    ids_conc = {d["id"] for d in docs_conc}
+    assert "unseeded-bsb-xlsm-elektro" not in ids_conc
+    assert "unseeded-mt-dis-nor-033-elektro" not in ids_conc
+    assert "unseeded-generic-todos-elektro" not in ids_conc
+    assert docs_conc and all(d["nivel_tensao"] == "BT" for d in docs_conc)
+    codes = " ".join(d["codigo_norma"] for d in docs_conc)
+    assert "DIS-NOR-031" in codes and "DIS-NOR-030" in codes
+
+    res_list = client.get(
+        "/api/biblioteca/normas",
+        params={
+            "concessionaria_id": "Neoenergia Elektro",
+            "nivel_tensao": "BT",
+            "potencia_kw": 10,
+            "incluir_nacionais": False,
+        },
+    )
+    assert res_list.status_code == 200, res_list.text
+    ids_list = {d["id"] for d in res_list.json()["items"]}
+    assert "unseeded-bsb-xlsm-elektro" not in ids_list
+    assert "unseeded-mt-dis-nor-033-elektro" not in ids_list
+    assert "unseeded-generic-todos-elektro" not in ids_list
+
+    res_over = client.get(
+        "/api/biblioteca/normas",
+        params={
+            "concessionaria_id": "Neoenergia Elektro",
+            "nivel_tensao": "BT",
+            "potencia_kw": 100,
+            "incluir_nacionais": False,
+        },
+    )
+    assert res_over.status_code == 200
+    assert res_over.json()["items"] == []
+
+    # Regressão Energisa: normas seeded não-Neoenergia continuam visíveis em BT.
+    res_eng = client.get(
+        "/api/biblioteca/normas/concessionarias",
+        params={"concessionaria_id": "Energisa Sul-Sudeste", "nivel_tensao": "BT", "potencia_kw": 10},
+    )
+    assert res_eng.status_code == 200
+    assert res_eng.json()["concessionarias"][0]["documentos"]
+
+
+def test_normas_oficial_verificado_rejects_typed_sha_and_loses_badge_on_url_or_revision_change(env):
+    from app.models.integrador import Usuario
+
+    client, SessionMaker = env
+    with SessionMaker() as db:
+        normas_seed.ensure_normas_concessionarias_seeded(db)
+
+    # (a) SHA-256 digitado em texto livre sem arquivo nem catálogo -> 422
+    fake_sha_res = client.post(
+        "/api/biblioteca/normas",
+        data={
+            "categoria": "norma_mmgd",
+            "titulo": "Norma com hash falso digitado",
+            "url_oficial": "https://example.com/norma-falsa.pdf",
+            "revisao": "Rev 01",
+            "status_verificacao": "oficial_verificado",
+            "observacao_verificacao": "SHA-256 " + ("a" * 64),
+            "escopo": "privado",
+        },
+    )
+    assert fake_sha_res.status_code == 422, fake_sha_res.text
+
+    # (b) Tentativa de forjar tag interna do servidor -> 422
+    forged_tag_res = client.post(
+        "/api/biblioteca/normas",
+        data={
+            "categoria": "norma_mmgd",
+            "titulo": "Norma com tag forjada",
+            "url_oficial": "https://example.com/norma-tag.pdf",
+            "revisao": "Rev 01",
+            "status_verificacao": "oficial_verificado",
+            "observacao_verificacao": f"[verificacao-servidor:sha256={'b' * 64}:sig={'c' * 32}]",
+            "escopo": "privado",
+        },
+    )
+    assert forged_tag_res.status_code == 422, forged_tag_res.text
+
+    # (c) Upload real de PDF -> hash calculado pelo servidor aceito; tag interna não vaza na resposta
+    raw_pdf_1 = pdf("NORMA-OFICIAL-REAL-V1")
+    sha_1 = hashlib.sha256(raw_pdf_1).hexdigest()
+    created_res = client.post(
+        "/api/biblioteca/normas",
+        data={
+            "categoria": "norma_mmgd",
+            "titulo": "Norma Real Verificada",
+            "url_oficial": "https://example.com/norma-real-v1.pdf",
+            "revisao": "Rev 01",
+            "status_verificacao": "oficial_verificado",
+            "observacao_verificacao": "Conferida no portal",
+            "escopo": "privado",
+        },
+        files={"arquivo": ("norma_v1.pdf", raw_pdf_1, "application/pdf")},
+    )
+    assert created_res.status_code == 201, created_res.text
+    created = created_res.json()
+    doc_id = created["id"]
+    assert created["status_verificacao"] == "oficial_verificado"
+    assert created["versao_hash"] == sha_1
+    assert "verificacao-servidor" not in created["observacao_verificacao"]
+
+    # (d) Trocar URL sem revalidar remove o selo oficial_verificado e zera versao_hash
+    url_upd = client.put(
+        f"/api/biblioteca/normas/{doc_id}",
+        data={"url_oficial": "https://example.com/norma-real-v2.pdf"},
+    )
+    assert url_upd.status_code == 200, url_upd.text
+    assert url_upd.json()["status_verificacao"] != "oficial_verificado"
+    assert url_upd.json()["versao_hash"] is None
+
+    # (e) Trocar revisão sem revalidar remove o selo oficial_verificado
+    raw_pdf_2 = pdf("NORMA-OFICIAL-REAL-V2")
+    created_2 = client.post(
+        "/api/biblioteca/normas",
+        data={
+            "categoria": "norma_mmgd",
+            "titulo": "Norma Real Rev",
+            "url_oficial": "https://example.com/norma-rev.pdf",
+            "revisao": "Rev 01",
+            "status_verificacao": "oficial_verificado",
+            "escopo": "privado",
+        },
+        files={"arquivo": ("norma_rev.pdf", raw_pdf_2, "application/pdf")},
+    )
+    assert created_2.status_code == 201, created_2.text
+    doc2_id = created_2.json()["id"]
+    rev_upd = client.put(
+        f"/api/biblioteca/normas/{doc2_id}",
+        data={"revisao": "Rev 02"},
+    )
+    assert rev_upd.status_code == 200, rev_upd.text
+    assert rev_upd.json()["status_verificacao"] != "oficial_verificado"
+    assert rev_upd.json()["versao_hash"] is None
+
+    # (f) Trocar URL pedindo oficial_verificado sem novo arquivo -> 422
+    bad_upd = client.put(
+        f"/api/biblioteca/normas/{doc2_id}",
+        data={
+            "url_oficial": "https://example.com/outra-sem-arquivo.pdf",
+            "status_verificacao": "oficial_verificado",
+        },
+    )
+    assert bad_upd.status_code == 422, bad_upd.text
+
+    # (g) Trocar URL + enviar novo arquivo + pedir oficial_verificado -> revalidado com novo hash real
+    raw_pdf_3 = pdf("NORMA-OFICIAL-REAL-V3")
+    sha_3 = hashlib.sha256(raw_pdf_3).hexdigest()
+    good_upd = client.put(
+        f"/api/biblioteca/normas/{doc2_id}",
+        data={
+            "url_oficial": "https://example.com/norma-rev-v3.pdf",
+            "revisao": "Rev 03",
+            "status_verificacao": "oficial_verificado",
+        },
+        files={"arquivo": ("norma_v3.pdf", raw_pdf_3, "application/pdf")},
+    )
+    assert good_upd.status_code == 200, good_upd.text
+    assert good_upd.json()["status_verificacao"] == "oficial_verificado"
+    assert good_upd.json()["versao_hash"] == sha_3
+
+    # (h) Norma seeded oficial_verificado (DIS-NOR-031) perde o selo ao alterar revisão sem revalidar
+    me = client.get("/api/v1/auth/me").json()["user"]
+    with SessionMaker() as db:
+        u = db.get(Usuario, me["usuario_id"])
+        u.platform_role = "platform_admin"
+        db.commit()
+    elektro_docs = client.get(
+        "/api/biblioteca/normas",
+        params={"concessionaria_id": "Neoenergia Elektro", "incluir_nacionais": False},
+    ).json()["items"]
+    dis_031 = next(d for d in elektro_docs if d["codigo_norma"] == "DIS-NOR-031")
+    assert dis_031["status_verificacao"] == "oficial_verificado"
+    seed_upd = client.put(
+        f"/api/biblioteca/normas/{dis_031['id']}",
+        data={"revisao": "Revisão 99 (não conferida)"},
+    )
+    assert seed_upd.status_code == 200, seed_upd.text
+    assert seed_upd.json()["status_verificacao"] != "oficial_verificado"
+    assert seed_upd.json()["versao_hash"] is None
+
+    # (i) URL+revisão verificadas de outra distribuidora (Elektro) não podem conceder selo em Brasília -> 422
+    cross_dist_res = client.post(
+        "/api/biblioteca/normas",
+        data={
+            "concessionaria_id": "neoenergia-brasilia",
+            "categoria": "norma_mmgd",
+            "titulo": "Empréstimo indevido de hash Elektro em Brasília",
+            "url_oficial": "https://www.neoenergia.com/documents/d/sp/cartilha_mmgd_interativa_elektro_a4-pdf",
+            "revisao": "2025",
+            "status_verificacao": "oficial_verificado",
+            "escopo": "privado",
+        },
+    )
+    assert cross_dist_res.status_code == 422, cross_dist_res.text
+
+

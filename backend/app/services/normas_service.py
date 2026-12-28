@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hmac
+import re
 import unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -11,6 +13,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.auth import CurrentIntegradorContext
+from app.core.config import settings
 from app.core.permissions import (
     PERM_GLOBAL_NORMA_CREATE,
     PERM_GLOBAL_NORMA_DELETE,
@@ -171,33 +174,120 @@ def resolve_concessionaria(db: Session, ref: str) -> Concessionaria | None:
     return None
 
 
-def _norm_source_hashes() -> dict[str, str]:
-    from app.services.utility_modules.neo_gd.profiles import SOURCES
+_SERVER_VERIF_TAG_RE = re.compile(r"\s*\[verificacao-servidor:sha256=([a-f0-9]{64}):sig=([a-f0-9]{32})\]")
+_ANY_SERVER_TAG_RE = re.compile(r"\s*\[verificacao-servidor:[^\]]*\]")
+_SHA256_RE = re.compile(r"[a-f0-9]{64}")
 
-    return {entry["url"]: entry["sha256"] for entry in SOURCES.values() if entry.get("url") and entry.get("sha256")}
+
+def _strip_server_verification_tag(text: str | None) -> str:
+    if not text:
+        return ""
+    return _ANY_SERVER_TAG_RE.sub("", text).strip()
+
+
+def _sign_norma_verification(storage_key: str, url_oficial: str, revisao: str, sha256_hex: str) -> str:
+    import hashlib
+
+    key = (settings.jwt_secret_key or "").encode("utf-8")
+    msg = f"autosolar:norma-verified:v1:{storage_key}|{url_oficial}|{revisao}|{sha256_hex}".encode("utf-8")
+    return hmac.new(key, msg, hashlib.sha256).hexdigest()[:32]
+
+
+def _attach_server_verification_tag(
+    base_obs: str,
+    *,
+    storage_key: str,
+    url_oficial: str,
+    revisao: str,
+    sha256_hex: str,
+) -> str:
+    clean_base = _strip_server_verification_tag(base_obs)
+    sig = _sign_norma_verification(storage_key, url_oficial.strip(), revisao.strip(), sha256_hex.lower())
+    tag = f"[verificacao-servidor:sha256={sha256_hex.lower()}:sig={sig}]"
+    return f"{clean_base}\n{tag}" if clean_base else tag
+
+
+def _extract_verified_upload_hash(doc: NormaConcessionariaDocumento) -> str | None:
+    if not doc.storage_key or not doc.url_oficial or not doc.url_oficial.strip().startswith("https://"):
+        return None
+    clean_rev = (doc.revisao or "").strip()
+    if not clean_rev or not doc.observacao_verificacao:
+        return None
+    match = _SERVER_VERIF_TAG_RE.search(doc.observacao_verificacao)
+    if not match:
+        return None
+    sha_hex, sig = match.group(1).lower(), match.group(2).lower()
+    expected = _sign_norma_verification(doc.storage_key, doc.url_oficial.strip(), clean_rev, sha_hex)
+    return sha_hex if hmac.compare_digest(sig, expected) else None
+
+
+def _lookup_verified_catalog_hash(
+    *,
+    url_oficial: str | None,
+    revisao: str | None,
+    concessionaria_id: str | None = None,
+    doc_id: str | None = None,
+) -> str | None:
+    from app.services.normas_seed import get_seeded_doc_metadata
+
+    clean_url = (url_oficial or "").strip()
+    clean_rev = (revisao or "").strip()
+    if not clean_url.startswith("https://") or not clean_rev:
+        return None
+
+    seeded_map = get_seeded_doc_metadata()
+    if doc_id and doc_id in seeded_map:
+        entry = seeded_map[doc_id]
+        digest = str(entry.get("versao_hash") or "").strip().lower()
+        if (
+            _SHA256_RE.fullmatch(digest)
+            and entry.get("concessionaria_id") == concessionaria_id
+            and (entry.get("url_oficial") or "").strip() == clean_url
+            and (entry.get("revisao") or "").strip() == clean_rev
+        ):
+            return digest
+        return None
+
+    for entry in seeded_map.values():
+        digest = str(entry.get("versao_hash") or "").strip().lower()
+        if not _SHA256_RE.fullmatch(digest):
+            continue
+        if (entry.get("url_oficial") or "").strip() != clean_url:
+            continue
+        if (entry.get("revisao") or "").strip() != clean_rev:
+            continue
+        entry_conc = entry.get("concessionaria_id")
+        if entry_conc == concessionaria_id:
+            return digest
+    return None
 
 
 def _classify_norma_metadata(doc: NormaConcessionariaDocumento) -> tuple[str, float | None, str, str | None]:
-    """Lê aplicabilidade estruturada (seed determinístico) e hash SHA-256 explícito sem heurística de texto livre."""
-    import re as _re
+    """Lê aplicabilidade estruturada (seed determinístico) e hash verificado por catálogo ou upload assinado pelo servidor."""
     from app.services.normas_seed import get_seeded_doc_metadata
 
     seeded = get_seeded_doc_metadata().get(doc.id)
-    explicit_hash = (seeded or {}).get("versao_hash") or _norm_source_hashes().get(doc.url_oficial or "")
-    if not explicit_hash and doc.observacao_verificacao:
-        m = _re.search(r"SHA-256\s+([a-f0-9]{64})", doc.observacao_verificacao, _re.IGNORECASE)
-        if m:
-            explicit_hash = m.group(1).lower()
+    verified_hash = _extract_verified_upload_hash(doc) or _lookup_verified_catalog_hash(
+        url_oficial=doc.url_oficial,
+        revisao=doc.revisao,
+        concessionaria_id=doc.concessionaria_id,
+        doc_id=doc.id,
+    )
 
-    if seeded is not None:
+    seeded_matches = (
+        seeded is not None
+        and seeded.get("concessionaria_id") == doc.concessionaria_id
+        and (seeded.get("url_oficial") or "").strip() == (doc.url_oficial or "").strip()
+    )
+    if seeded_matches and seeded is not None:
         nivel = str(seeded.get("nivel_tensao") or "todos")
         potencia_max = seeded.get("potencia_max_kw")
         aplicabilidade = str(seeded.get("aplicabilidade") or "").strip() or (
             "BT até 75 kW" if nivel == "BT" else ("MT / minigeração (> 75 kW)" if nivel == "MT" else "Geral / confirmar no portal")
         )
-        return nivel, potencia_max, aplicabilidade, explicit_hash
+        return nivel, potencia_max, aplicabilidade, verified_hash
 
-    return "todos", None, "Confirmar aplicabilidade no portal", explicit_hash
+    return "todos", None, "Confirmar aplicabilidade no portal", verified_hash
 
 
 def _has_verified_evidence(
@@ -207,32 +297,33 @@ def _has_verified_evidence(
     ultima_verificacao_em: datetime | None,
     versao_hash: str | None,
 ) -> bool:
-    import re as _re
-
     digest = (versao_hash or "").strip().lower()
     return bool(
         url_oficial
         and url_oficial.strip().startswith("https://")
         and (revisao or "").strip()
         and ultima_verificacao_em is not None
-        and _re.fullmatch(r"[a-f0-9]{64}", digest)
+        and _SHA256_RE.fullmatch(digest)
     )
 
 
 def _matches_norma_applicability(
     doc: NormaDocumentoResponse,
     *,
+    concessionaria_id: str | None = None,
     nivel_tensao: str | None = None,
     potencia_kw: float | None = None,
     aplicabilidade: str | None = None,
 ) -> bool:
+    if concessionaria_id and doc.concessionaria_id is not None and doc.concessionaria_id != concessionaria_id:
+        return False
     if nivel_tensao:
         nt = nivel_tensao.strip().upper()
         if nt == "BT":
-            if doc.nivel_tensao == "MT":
+            if doc.nivel_tensao not in {"BT", "BT/MT"}:
                 return False
         elif nt == "MT":
-            if doc.nivel_tensao == "BT":
+            if doc.nivel_tensao not in {"MT", "BT/MT"}:
                 return False
     if potencia_kw is not None:
         if potencia_kw <= 75.0 and doc.nivel_tensao == "MT":
@@ -243,6 +334,24 @@ def _matches_norma_applicability(
         if _norm_text(aplicabilidade) not in _norm_text(f"{doc.aplicabilidade} {doc.nivel_tensao} {doc.codigo_norma} {doc.titulo}"):
             return False
     return True
+
+
+def _effective_status_for_doc(doc: NormaConcessionariaDocumento) -> tuple[str, str, float | None, str, str | None]:
+    nivel_tensao, potencia_max_kw, aplicabilidade, versao_hash = _classify_norma_metadata(doc)
+    effective_status = doc.status_verificacao
+    if effective_status == "oficial_verificado" and not _has_verified_evidence(
+        url_oficial=doc.url_oficial,
+        revisao=doc.revisao,
+        ultima_verificacao_em=doc.ultima_verificacao_em,
+        versao_hash=versao_hash,
+    ):
+        if doc.storage_key:
+            effective_status = "arquivo_proprio"
+        elif doc.url_oficial:
+            effective_status = "link_portal_sem_pdf"
+        else:
+            effective_status = "pendente_upload_manual"
+    return effective_status, nivel_tensao, potencia_max_kw, aplicabilidade, versao_hash
 
 
 def _serialize_documento(
@@ -263,15 +372,7 @@ def _serialize_documento(
         else (doc.tenant_id == ctx.integrador_id)
     )
     has_file = bool(doc.storage_key)
-    nivel_tensao, potencia_max_kw, aplicabilidade, versao_hash = _classify_norma_metadata(doc)
-    effective_status = doc.status_verificacao
-    if effective_status == "oficial_verificado" and not _has_verified_evidence(
-        url_oficial=doc.url_oficial,
-        revisao=doc.revisao,
-        ultima_verificacao_em=doc.ultima_verificacao_em,
-        versao_hash=versao_hash,
-    ):
-        effective_status = "link_portal_sem_pdf" if doc.url_oficial else "pendente_upload_manual"
+    effective_status, nivel_tensao, potencia_max_kw, aplicabilidade, versao_hash = _effective_status_for_doc(doc)
 
     return NormaDocumentoResponse(
         id=doc.id,
@@ -301,7 +402,7 @@ def _serialize_documento(
         aplicabilidade=aplicabilidade,
         versao_hash=versao_hash,
         ultima_verificacao_em=doc.ultima_verificacao_em,
-        observacao_verificacao=doc.observacao_verificacao or "",
+        observacao_verificacao=_strip_server_verification_tag(doc.observacao_verificacao),
         pode_editar=can_edit,
         pode_excluir=can_delete,
         created_at=doc.created_at,
@@ -578,6 +679,7 @@ def list_concessionarias_with_normas(
                 continue
             if has_app_filter and not _matches_norma_applicability(
                 doc,
+                concessionaria_id=conc.id,
                 nivel_tensao=nivel_tensao,
                 potencia_kw=potencia_kw,
                 aplicabilidade=aplicabilidade,
@@ -729,6 +831,7 @@ def list_normas_documentos(
             continue
         if has_app_filter and not _matches_norma_applicability(
             serialized,
+            concessionaria_id=target_conc_id,
             nivel_tensao=nivel_tensao,
             potencia_kw=potencia_kw,
             aplicabilidade=aplicabilidade,
@@ -849,24 +952,40 @@ async def create_norma_documento(
         clean_status = "pendente_upload_manual"
 
     clean_revisao = (revisao or "").strip()[:80]
-    clean_obs = (observacao_verificacao or "").strip()
+    clean_obs = _strip_server_verification_tag(observacao_verificacao)
     if clean_status == "oficial_verificado":
-        import re as _re
-
-        candidate_hash = _norm_source_hashes().get(clean_url or "")
-        if not candidate_hash and clean_obs:
-            m = _re.search(r"SHA-256\s+([a-f0-9]{64})", clean_obs, _re.IGNORECASE)
-            if m:
-                candidate_hash = m.group(1).lower()
+        via_upload = upload_meta is not None
+        verified_hash = (
+            str(upload_meta["sha256"])
+            if upload_meta is not None
+            else _lookup_verified_catalog_hash(
+                url_oficial=clean_url,
+                revisao=clean_revisao,
+                concessionaria_id=resolved_conc_id,
+            )
+        )
         if not _has_verified_evidence(
             url_oficial=clean_url,
             revisao=clean_revisao,
             ultima_verificacao_em=now_utc,
-            versao_hash=candidate_hash,
+            versao_hash=verified_hash,
         ):
+            if upload_meta is not None:
+                delete_private_file(upload_meta["storage_key"], missing_ok=True)
             raise HTTPException(
                 status_code=422,
-                detail="Status 'oficial_verificado' exige URL oficial https://, revisão, data de verificação e hash SHA-256 (64 hex) em observacao_verificacao.",
+                detail=(
+                    "Status 'oficial_verificado' exige URL oficial https://, revisão e arquivo oficial enviado "
+                    "(hash calculado pelo servidor) ou fonte oficial verificada do catálogo."
+                ),
+            )
+        if via_upload and upload_meta is not None and clean_url and verified_hash:
+            clean_obs = _attach_server_verification_tag(
+                clean_obs,
+                storage_key=upload_meta["storage_key"],
+                url_oficial=clean_url,
+                revisao=clean_revisao,
+                sha256_hex=verified_hash,
             )
 
     resolved_formato = upload_meta["formato"] if upload_meta else (formato or "PDF").strip().upper()[:24]
@@ -979,6 +1098,13 @@ async def update_norma_documento(
         required_global_permission=PERM_GLOBAL_NORMA_EDIT,
     )
 
+    prev_url = (doc.url_oficial or "").strip()
+    prev_revisao = (doc.revisao or "").strip()
+    prev_was_verified = doc.status_verificacao == "oficial_verificado"
+    prev_upload_hash = _extract_verified_upload_hash(doc)
+    raw_obs = observacao_verificacao if observacao_verificacao is not None else doc.observacao_verificacao
+    base_obs = _strip_server_verification_tag(raw_obs)
+
     if categoria is not None:
         doc.categoria = _validate_categoria(categoria)
     if titulo is not None:
@@ -1000,11 +1126,11 @@ async def update_norma_documento(
         doc.resumo_exigencias = resumo_exigencias.strip()
     if notas_praticas is not None:
         doc.notas_praticas = notas_praticas.strip()
-    if observacao_verificacao is not None:
-        doc.observacao_verificacao = observacao_verificacao.strip()
 
     old_key = doc.storage_key
     new_upload_performed = False
+    new_upload_sha256: str | None = None
+    new_upload_key: str | None = None
     if arquivo is not None and (arquivo.filename or "").strip():
         scope = "global" if doc.tenant_id is None else "privado"
         upload_meta = await save_norma_uploaded_file(
@@ -1014,22 +1140,103 @@ async def update_norma_documento(
             tenant_id=doc.tenant_id,
             concessionaria_slug=doc.concessionaria_id or "nacional",
         )
-        doc.storage_key = upload_meta["storage_key"]
+        new_upload_key = upload_meta["storage_key"]
+        new_upload_sha256 = str(upload_meta["sha256"])
+        doc.storage_key = new_upload_key
         doc.original_filename = upload_meta["original_filename"]
         doc.content_type = upload_meta["content_type"]
         doc.file_size = upload_meta["file_size"]
         doc.formato = upload_meta["formato"]
         new_upload_performed = True
-        if old_key and old_key != doc.storage_key:
-            refs = db.execute(
-                select(NormaConcessionariaDocumento.id).where(
-                    NormaConcessionariaDocumento.storage_key == old_key,
-                    NormaConcessionariaDocumento.id != doc.id,
-                ).limit(1)
-            ).scalar_one_or_none()
-            if refs is None:
-                delete_private_file(old_key)
     elif remover_arquivo and old_key:
+        doc.storage_key = None
+        doc.original_filename = None
+        doc.content_type = None
+        doc.file_size = 0
+
+    url_changed = (doc.url_oficial or "").strip() != prev_url
+    revisao_changed = (doc.revisao or "").strip() != prev_revisao
+    source_changed = url_changed or revisao_changed or (remover_arquivo and bool(old_key)) or new_upload_performed
+
+    now_utc = datetime.now(timezone.utc)
+    if status_verificacao is not None:
+        clean_status = _validate_status(status_verificacao)
+        if clean_status == "oficial_verificado":
+            via_upload = False
+            verified_hash: str | None = None
+            if new_upload_performed and new_upload_sha256:
+                verified_hash = new_upload_sha256
+                via_upload = True
+            elif not source_changed and prev_upload_hash and doc.storage_key:
+                verified_hash = prev_upload_hash
+                via_upload = True
+            else:
+                verified_hash = _lookup_verified_catalog_hash(
+                    url_oficial=doc.url_oficial,
+                    revisao=doc.revisao,
+                    concessionaria_id=doc.concessionaria_id,
+                    doc_id=doc.id,
+                )
+            if not _has_verified_evidence(
+                url_oficial=doc.url_oficial,
+                revisao=doc.revisao,
+                ultima_verificacao_em=now_utc,
+                versao_hash=verified_hash,
+            ):
+                if new_upload_key:
+                    delete_private_file(new_upload_key, missing_ok=True)
+                db.rollback()
+                raise HTTPException(
+                    status_code=422,
+                    detail=(
+                        "Alterar URL oficial ou revisão exige revalidação com arquivo oficial enviado "
+                        "(hash calculado pelo servidor) ou fonte oficial verificada para manter 'oficial_verificado'."
+                    ),
+                )
+            doc.status_verificacao = "oficial_verificado"
+            if via_upload and doc.storage_key and doc.url_oficial and verified_hash:
+                doc.observacao_verificacao = _attach_server_verification_tag(
+                    base_obs,
+                    storage_key=doc.storage_key,
+                    url_oficial=doc.url_oficial,
+                    revisao=doc.revisao or "",
+                    sha256_hex=verified_hash,
+                )
+            else:
+                doc.observacao_verificacao = base_obs
+        else:
+            doc.status_verificacao = clean_status
+            doc.observacao_verificacao = base_obs
+    elif prev_was_verified:
+        if source_changed:
+            # Trocar URL, revisão ou arquivo sem revalidar remove imediatamente o selo oficial_verificado.
+            if doc.storage_key:
+                doc.status_verificacao = "arquivo_proprio"
+            elif doc.url_oficial:
+                doc.status_verificacao = "link_portal_sem_pdf"
+            else:
+                doc.status_verificacao = "pendente_upload_manual"
+            doc.observacao_verificacao = base_obs
+        elif prev_upload_hash and doc.storage_key and doc.url_oficial:
+            doc.observacao_verificacao = _attach_server_verification_tag(
+                base_obs,
+                storage_key=doc.storage_key,
+                url_oficial=doc.url_oficial,
+                revisao=doc.revisao or "",
+                sha256_hex=prev_upload_hash,
+            )
+        else:
+            doc.observacao_verificacao = base_obs
+    else:
+        doc.observacao_verificacao = base_obs
+        if new_upload_performed and doc.status_verificacao in {"pendente_upload_manual", "link_portal_sem_pdf"}:
+            doc.status_verificacao = "arquivo_proprio"
+
+    doc.ultima_verificacao_em = now_utc
+    db.commit()
+    db.refresh(doc)
+
+    if old_key and old_key != doc.storage_key and (new_upload_performed or remover_arquivo):
         refs = db.execute(
             select(NormaConcessionariaDocumento.id).where(
                 NormaConcessionariaDocumento.storage_key == old_key,
@@ -1038,39 +1245,6 @@ async def update_norma_documento(
         ).scalar_one_or_none()
         if refs is None:
             delete_private_file(old_key)
-        doc.storage_key = None
-        doc.original_filename = None
-        doc.content_type = None
-        doc.file_size = 0
-
-    now_utc = datetime.now(timezone.utc)
-    if status_verificacao is not None:
-        clean_status = _validate_status(status_verificacao)
-        if clean_status == "oficial_verificado":
-            import re as _re
-
-            candidate_hash = _norm_source_hashes().get(doc.url_oficial or "")
-            if not candidate_hash and doc.observacao_verificacao:
-                m = _re.search(r"SHA-256\s+([a-f0-9]{64})", doc.observacao_verificacao, _re.IGNORECASE)
-                if m:
-                    candidate_hash = m.group(1).lower()
-            if not _has_verified_evidence(
-                url_oficial=doc.url_oficial,
-                revisao=doc.revisao,
-                ultima_verificacao_em=now_utc,
-                versao_hash=candidate_hash,
-            ):
-                raise HTTPException(
-                    status_code=422,
-                    detail="Status 'oficial_verificado' exige URL oficial https://, revisão, data de verificação e hash SHA-256 (64 hex) em observacao_verificacao.",
-                )
-        doc.status_verificacao = clean_status
-    elif new_upload_performed and doc.status_verificacao in {"pendente_upload_manual", "link_portal_sem_pdf"}:
-        doc.status_verificacao = "arquivo_proprio"
-
-    doc.ultima_verificacao_em = now_utc
-    db.commit()
-    db.refresh(doc)
 
     is_global = doc.tenant_id is None
     record_audit_log(
@@ -1287,7 +1461,8 @@ def generate_auditoria_markdown(db: Session) -> str:
         if d.concessionaria_id:
             docs_by_conc[d.concessionaria_id].append(d)
 
-    status_counts = Counter(d.status_verificacao for d in global_docs)
+    effective_status_by_id = {d.id: _effective_status_for_doc(d)[0] for d in global_docs}
+    status_counts = Counter(effective_status_by_id[d.id] for d in global_docs)
 
     high_verified: list[tuple[Concessionaria, int, int, int]] = []
     partial_verified: list[tuple[Concessionaria, int, int, int]] = []
@@ -1295,9 +1470,9 @@ def generate_auditoria_markdown(db: Session) -> str:
 
     for c in concs:
         cdocs = docs_by_conc.get(c.id, [])
-        verif = sum(1 for d in cdocs if d.status_verificacao == "oficial_verificado")
-        links = sum(1 for d in cdocs if d.status_verificacao == "link_portal_sem_pdf")
-        pend = sum(1 for d in cdocs if d.status_verificacao in {"pendente_upload_manual", "revisao_antiga"})
+        verif = sum(1 for d in cdocs if effective_status_by_id[d.id] == "oficial_verificado")
+        links = sum(1 for d in cdocs if effective_status_by_id[d.id] == "link_portal_sem_pdf")
+        pend = sum(1 for d in cdocs if effective_status_by_id[d.id] in {"pendente_upload_manual", "revisao_antiga"})
         if pend == 0 and verif >= 3:
             high_verified.append((c, verif, links, pend))
         elif verif >= 1 or links >= 4:
@@ -1336,7 +1511,7 @@ def generate_auditoria_markdown(db: Session) -> str:
     ]
     for nd in national_docs:
         url_cell = f"[Abrir fonte]({nd.url_oficial})" if nd.url_oficial else "Upload local / ABNT"
-        lines.append(f"| `{nd.codigo_norma}` | {nd.titulo} | `{nd.status_verificacao}` | {url_cell} |")
+        lines.append(f"| `{nd.codigo_norma}` | {nd.titulo} | `{effective_status_by_id[nd.id]}` | {url_cell} |")
 
     lines.extend(
         [
@@ -1407,7 +1582,7 @@ def generate_auditoria_markdown(db: Session) -> str:
             verified_docs = [
                 d
                 for d in docs_by_conc.get(c.id, [])
-                if d.status_verificacao == "oficial_verificado" and d.url_oficial
+                if effective_status_by_id[d.id] == "oficial_verificado" and d.url_oficial
             ]
             if not verified_docs:
                 continue
