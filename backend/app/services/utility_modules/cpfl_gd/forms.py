@@ -571,9 +571,34 @@ def generate_package_files(
     return result
 
 
-def package_items(items: list[Any], cfg: Any, state: dict[str, Any] | None = None, code: str = "CPFL-P") -> list[Any]:
+def uses_official_bt_templates(project: Any, cfg: Any, code: str) -> bool:
+    """Usa E/F/G oficiais apenas para CPFL SP dentro do escopo BT (sem bateria/indireta/out-of-scope)."""
+    if not is_sp_automatic(code):
+        return False
+    cfg_dict = cfg.model_dump() if hasattr(cfg, "model_dump") else dict(cfg or {})
+    bom_vals = ((getattr(project, "sizing_details", None) or {}).get("bom") or {}).get("values") or {}
+    if str(bom_vals.get("battery") or "").strip().lower() == "sim":
+        return False
+    if "indireta" in str(bom_vals.get("entrance") or "").lower():
+        return False
+    from .validation import out_of_scope_reasons
+
+    if out_of_scope_reasons(project, code, cfg_dict):
+        return False
+    return True
+
+
+def package_items(
+    items: list[Any],
+    cfg: Any,
+    state: dict[str, Any] | None = None,
+    code: str = "CPFL-P",
+    project: Any = None,
+) -> list[Any]:
     """Substitui 01/02 genéricos pelos modelos oficiais CPFL SP (nunca duplica memorial genérico + Anexo F)."""
     if not is_sp_automatic(code):
+        return items
+    if project is not None and not uses_official_bt_templates(project, cfg, code):
         return items
     from app.schemas.homologation import DossierPackageFileItem
 

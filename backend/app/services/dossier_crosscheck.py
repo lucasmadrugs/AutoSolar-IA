@@ -105,7 +105,8 @@ def generated_cpfl_fields(files: dict[str, bytes]) -> dict[str, Any] | None:
     anexo_e_name = "Formul_rio__Anexo_E_-_GED_15303.docx"
     anexo_f_name = "Formul_rio_Anexo_F_-_GED_15303.xlsx"
     anexo_g1_name = "Anexo_G.1_-_Formulário_de_Cadastro_de_Beneficiárias_participantes_do_SCEE.xlsx"
-    if not any(n in files for n in (anexo_e_name, anexo_f_name, anexo_g1_name)):
+    anexo_g2_name = "GED15303_Anexo_G.2.docx"
+    if not any(n in files for n in (anexo_e_name, anexo_f_name, anexo_g1_name, anexo_g2_name)):
         return None
     out: dict[str, Any] = {}
     if anexo_e_name in files:
@@ -146,6 +147,13 @@ def generated_cpfl_fields(files: dict[str, bytes]) -> dict[str, Any] | None:
             }
         except Exception:
             out["anexo_g1_error"] = True
+    if anexo_g2_name in files:
+        try:
+            with ZipFile(BytesIO(files[anexo_g2_name])) as z:
+                root = ElementTree.fromstring(z.read("word/document.xml"))
+            out["anexo_g2_text"] = "".join(root.itertext())
+        except (BadZipFile, KeyError, ElementTree.ParseError):
+            out["anexo_g2_error"] = True
     return out
 
 
@@ -171,6 +179,8 @@ def run_dossier_crosscheck(
         if (total := generated_allocations_total(generated_files)) is not None:
             anexo_ov["allocations_sum_pct"] = total
     cpfl_data = generated_cpfl_fields(generated_files) if generated_files is not None else None
+    if cpfl_data and cpfl_data.get("anexo_g1"):
+        anexo_ov["allocations_sum_pct"] = cpfl_data["anexo_g1"]["sum_pct"]
     md_ov = ov.get("md_solar") or {}
 
     checked: list[str] = []
@@ -331,8 +341,13 @@ def run_dossier_crosscheck(
     if "allocations_sum_pct" in anexo_ov:
         anexo_sum = round(float(anexo_ov["allocations_sum_pct"]), 2)
         if abs(dos_sum - anexo_sum) > 0.01:
-            is_neo = str(getattr(dossier, "sigla_distribuidora", "") or "").startswith("NEO-")
-            list_label = "Lista de compensação" if is_neo else "Anexo III"
+            sigla = str(getattr(dossier, "sigla_distribuidora", "") or "")
+            if sigla.startswith(("CPFL-", "RGE")):
+                list_label = "Anexo G.1 CPFL"
+            elif sigla.startswith("NEO-"):
+                list_label = "Lista de compensação"
+            else:
+                list_label = "Anexo III"
             add_div(
                 "beneficiaries",
                 "Dossiê/Rateio Canônico",
@@ -373,7 +388,12 @@ def run_dossier_crosscheck(
     compared = {
         "client_name": canon_name and art_name,
         "client_document": canon_doc and art_doc,
-        "uc_number": uc_dossier and (dxf_uc or m or sheet.get("C7")),
+        "uc_number": uc_dossier and (
+            dxf_uc
+            or m
+            or sheet.get("C7")
+            or (cpfl_data and (cpfl_data.get("anexo_f") or cpfl_data.get("anexo_e_text") is not None))
+        ),
         "installation_address": addr_proj and addr_art,
         "utility_company": util_proj and util_art,
         "grid_voltage": sheet.get("J15") and getattr(dossier, "grid_voltage", None),
@@ -385,7 +405,7 @@ def run_dossier_crosscheck(
         "strings": total_mod_eng and sum_strings,
         "art_rt": rt_name and art_ov.get("engineer_name"),
         "coordinates": canon_coord and md_coord,
-        "beneficiaries": "allocations_sum_pct" in anexo_ov,
+        "beneficiaries": "allocations_sum_pct" in anexo_ov or bool(cpfl_data and cpfl_data.get("anexo_g2_text") is not None),
         "contract_value_brl": (art_val is not None and prop_val is not None) or (
             art_val is None and prop_val is None and eng_val is not None and art_c and float(art_c) > 0),
     }
@@ -397,6 +417,14 @@ def run_dossier_crosscheck(
     if xlsm_cells is not None:
         required.update(("uc_number", "grid_voltage"))
     if cpfl_data is not None:
+        if cpfl_data.get("anexo_e_error"):
+            add_div("anexo_e", "Anexo E (.docx)", "ilegível", "Dossiê/Projeto", "válido", "Arquivo Anexo E (.docx) corrompido ou ilegível.")
+        if cpfl_data.get("anexo_f_error"):
+            add_div("anexo_f", "Anexo F (.xlsx)", "ilegível", "Dossiê/Projeto", "válido", "Arquivo Anexo F (.xlsx) corrompido ou ilegível.")
+        if cpfl_data.get("anexo_g1_error"):
+            add_div("beneficiaries", "Anexo G.1 (.xlsx)", "ilegível", "Rateio Canônico", f"{dos_sum:.2f}%", "Arquivo Anexo G.1 (.xlsx) corrompido ou ilegível.")
+        if cpfl_data.get("anexo_g2_error"):
+            add_div("beneficiaries", "Anexo G.2 (.docx)", "ilegível", "Rateio Canônico", f"{dos_sum:.2f}%", "Arquivo Anexo G.2 (.docx) corrompido ou ilegível.")
         if cpfl_data.get("anexo_f"):
             af = cpfl_data["anexo_f"]
             if uc_dossier and af["uc"] and _digits(af["uc"]) != _digits(uc_dossier):
@@ -417,10 +445,12 @@ def run_dossier_crosscheck(
             ag = cpfl_data["anexo_g1"]
             if uc_dossier and ag["uc"] and _digits(ag["uc"]) != _digits(uc_dossier):
                 add_div("uc_number", "Dossiê/Projeto", uc_dossier, "Anexo G.1!B3", ag["uc"], "UC geradora no Anexo G.1 diverge da UC canônica.")
-            if abs(float(ag["sum_pct"]) - dos_sum) > 0.01:
-                add_div("beneficiaries", "Rateio Canônico", f"{dos_sum:.2f}%", "Anexo G.1 (B7:B50,D7:D50)", f"{ag['sum_pct']:.2f}%", "Soma das beneficiárias no Anexo G.1 diverge do rateio canônico.")
             if ag["formula"] != "=SUM(B7:B50,D7:D50)":
                 add_div("beneficiaries", "Template G.1", "=SUM(B7:B50,D7:D50)", "Anexo G.1!D51", str(ag["formula"]), "Fórmula oficial de somatória do Anexo G.1 foi alterada.")
+        if cpfl_data.get("anexo_g2_text") is not None:
+            g2_txt = cpfl_data["anexo_g2_text"]
+            if uc_dossier and _digits(uc_dossier) and _digits(uc_dossier) not in re.sub(r"\D", "", g2_txt):
+                add_div("uc_number", "Dossiê/Projeto", uc_dossier, "Anexo G.2 (.docx)", "ausente/divergente", "UC geradora não localizada no Anexo G.2 preenchido.")
         if dxf_bytes and str(getattr(dossier, "sigla_distribuidora", "") or "").startswith(("CPFL-", "RGE")):
             dxf_blob = _extract_dxf_text_blob(dxf_bytes)
             if dxf_blob:

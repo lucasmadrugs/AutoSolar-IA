@@ -1,11 +1,13 @@
-"""Projetos dourados da Fase 3 — Grupo CPFL Energia (GED 15303 v13.0 / GED 13 v44.0 / GED 15578)."""
+"""Projetos dourados — Grupo CPFL Energia (GED 15303 v13.0 / GED 13 v46.0 tab. conf. v44.0 / GED 15578)."""
 from __future__ import annotations
 
 import io
+import zipfile
 from pathlib import Path
 from uuid import uuid4
 
 import ezdxf
+import openpyxl
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -15,6 +17,7 @@ from app.core import database
 from app.core.config import settings
 from app.main import app
 from app.services.equipment_library import ensure_default_equipment_library
+from app.services.utility_modules.cpfl_gd import FILES
 
 CREATE_HEADERS = {"X-Declaracao": "dados-cliente-v1"}
 EXPORT_HEADERS = {"X-Declaracao": "revisao-tecnica-v1"}
@@ -66,15 +69,15 @@ def client(tmp_path: Path):
     engine.dispose()
 
 
-def _create_cpfl(client: TestClient, *, connection: str = "Bifásico", modules: int = 8, kwh: int = 480) -> dict:
+def _create_cpfl(client: TestClient, *, utility: str = "CPFL Paulista", connection: str = "Bifásico", modules: int = 8, kwh: int = 480) -> dict:
     res = client.post(
         "/api/v1/projects",
         headers=CREATE_HEADERS,
         json={
             "client_name": "Cliente CPFL Dourado",
             "client_document": "390.533.447-05",
-            "installation_address": "Av. Brasil, 500 - Campinas - SP",
-            "utility_company": "CPFL Paulista",
+            "installation_address": "Av. Brasil, 500 - Campinas - SP 13000-000",
+            "utility_company": utility,
             "connection_type": connection,
             "tariff_brl_kwh": 0.92,
             "consumption_history": [{"month": "JAN/26", "kwh": kwh}],
@@ -85,8 +88,8 @@ def _create_cpfl(client: TestClient, *, connection: str = "Bifásico", modules: 
     return res.json()
 
 
-def test_golden_cpfl_substeps_e_f_g_h_and_conference_pdf(client: TestClient):
-    """Dourado CPFL 1: E e F aplicáveis (F substitui memorial); G e H não aplicáveis sem rateio/1F-em-3F; conferência rotulada."""
+def test_golden_cpfl_official_templates_e_f_replace_memorial_and_hide_g(client: TestClient):
+    """Dourado CPFL 1: E e F oficiais preenchidos (F substitui memorial genérico); G some sem beneficiárias."""
     proj = _create_cpfl(client, connection="Bifásico", modules=8, kwh=450)
     pid = proj["id"]
     client.put(
@@ -100,27 +103,42 @@ def test_golden_cpfl_substeps_e_f_g_h_and_conference_pdf(client: TestClient):
             "credit_allocations": [],
         },
     )
+    client.put(
+        f"/api/v1/projects/{pid}/guided-flow/state",
+        json={"module_fields": {"cpfl_categoria_ged13": "B1", "cpfl_tipo_atendimento": "Aéreo"}},
+    )
 
     flow = client.get(f"/api/v1/projects/{pid}/guided-flow").json()
     assert flow["manifesto"]["identidade"]["id"] == "cpfl/ged-15303-v13"
+    assert flow["cpfl_portal"] is not None
     subs = {s["id"]: s for s in flow["subetapas_avaliadas"]}
     assert subs["cpfl_anexo_e"]["aplicavel"] is True
     assert subs["cpfl_anexo_f"]["aplicavel"] is True
     assert subs["cpfl_anexo_g"]["aplicavel"] is False
-    assert subs["cpfl_anexo_h"]["aplicavel"] is False
+    assert "cpfl_anexo_h" not in subs  # Anexo H é tabela normativa, não formulário
 
     anexo_f_doc = next(d for d in flow["manifesto"]["documentos"] if d["id"] == "cpfl_anexo_f_doc")
+    assert anexo_f_doc["status_template"] == "oficial_preenchido"
     assert "memorial_generico" in anexo_f_doc["substitui"]
-    assert anexo_f_doc["declaracao_ausencia"]
 
-    # Folha de conferência rotulada funciona (sem documento falso)
-    conf = client.post(f"/api/v1/projects/{pid}/guided-flow/module-summary/cpfl_anexo_f_doc")
-    assert conf.status_code == 200
-    assert conf.content.startswith(b"%PDF-")
+    # ZIP de estudo contém Anexos E e F oficiais, sem memorial genérico duplicado e sem G vazio
+    zip_res = client.post(f"/api/v1/projects/{pid}/homologation/dossier/zip", headers=EXPORT_HEADERS)
+    assert zip_res.status_code == 200, zip_res.text
+    with zipfile.ZipFile(io.BytesIO(zip_res.content)) as zf:
+        names = set(zf.namelist())
+        assert FILES["anexo_e"] in names
+        assert FILES["anexo_f"] in names
+        assert FILES["anexo_g1"] not in names
+        assert "02_Memorial_Descritivo_Tecnico.pdf" not in names
+        assert "01_Formulario_Solicitacao_Acesso.pdf" not in names
+        wb = openpyxl.load_workbook(io.BytesIO(zf.read(FILES["anexo_f"])), data_only=False)
+        assert wb["Suspensa"].sheet_state == "hidden"
+        assert wb["Anexo F - GED 15303"]["B6"].value == "400981234"
+        assert wb["Anexo F - GED 15303"]["B21"].value == "B1"
 
 
 def test_golden_cpfl_monofasico_renderer_uses_cpfl_layout_with_anexo_c_plaque(client: TestClient):
-    """Dourado CPFL 2: Monofásico usa renderer próprio cpfl.render (não cai para base universal) com placa 13 × 13 cm."""
+    """Dourado CPFL 2: Monofásico usa renderer próprio cpfl.render (1F+N+PE, 1P) com placa 13 × 13 cm."""
     proj = _create_cpfl(client, connection="Monofásico", modules=6, kwh=320)
     pid = proj["id"]
     client.put(
@@ -129,8 +147,12 @@ def test_golden_cpfl_monofasico_renderer_uses_cpfl_layout_with_anexo_c_plaque(cl
             "uc_number": "400112233",
             "grid_voltage": "220/380",
             "inverter_phases": "L1",
-            "entrance_breaker_a": 50,
+            "entrance_breaker_a": 63,
         },
+    )
+    client.put(
+        f"/api/v1/projects/{pid}/guided-flow/state",
+        json={"module_fields": {"cpfl_categoria_ged13": "A4"}},
     )
     prev = client.post(f"/api/v1/projects/{pid}/cad/unifilar/preview", json={"mode": "complete", "sheet_format": "A3"})
     assert prev.status_code == 200
@@ -145,10 +167,13 @@ def test_golden_cpfl_monofasico_renderer_uses_cpfl_layout_with_anexo_c_plaque(cl
     texts = "\n".join(e.dxf.text for e in doc.modelspace().query("TEXT"))
     assert "13 × 13 cm" in texts
     assert "ANEXO B.1" in texts
+    assert "MONOFÁSICO" in texts
+    assert "1F+N+PE" in texts
+    assert "1P" in texts
 
 
-def test_golden_cpfl_mono_inverter_in_trifasico_activates_anexo_h_and_severe_blocks(client: TestClient):
-    """Dourado CPFL 3: Inversor monofásico em UC trifásica ativa Anexo H; DJ > 100 A bloqueia exportação citando GED 13."""
+def test_golden_cpfl_mono_inverter_in_trifasico_anexo_h_and_severe_blocks(client: TestClient):
+    """Dourado CPFL 3: Anexo H bloqueia inversor acima do limite FN/FF/FFFN; DJ > 100 A bloqueia citando GED 13."""
     proj = _create_cpfl(client, connection="Trifásico", modules=8, kwh=450)
     pid = proj["id"]
     client.put(
@@ -160,12 +185,15 @@ def test_golden_cpfl_mono_inverter_in_trifasico_activates_anexo_h_and_severe_blo
             "entrance_breaker_a": 63,
         },
     )
+    client.put(
+        f"/api/v1/projects/{pid}/guided-flow/state",
+        json={"module_fields": {"cpfl_categoria_ged13": "C1"}},
+    )
     flow = client.get(f"/api/v1/projects/{pid}/guided-flow").json()
-    subs = {s["id"]: s for s in flow["subetapas_avaliadas"]}
-    assert subs["cpfl_anexo_h"]["aplicavel"] is True
-    assert any(p["codigo"] == "CPFL_ANEXO_H_DESEQUILIBRIO" for p in flow["revisao_final"]["pendencias"])
+    assert flow["cpfl_portal"]["anexo_h"]["inv_conn_kind"] == "FN"
+    assert flow["cpfl_portal"]["anexo_h"]["limit_kw"] == 6.0
 
-    # Erro grave: DJ > 100 A bloqueia exportação citando GED 13 §6.12.3
+    # Erro grave: DJ > 100 A bloqueia exportação citando GED 13
     client.put(
         f"/api/v1/projects/{pid}/homologation/config",
         json={

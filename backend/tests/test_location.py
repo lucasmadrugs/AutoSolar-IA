@@ -162,7 +162,7 @@ def test_zip_with_confirmed_geodata(users):
     from pypdf import PdfReader
 
     client, _, _ = users
-    path = create(client, location=SITE)
+    path = create(client, utility_company="Enel SP", location=SITE)
     result = client.post(path + "/homologation/dossier/zip", headers={"X-Declaracao": "revisao-tecnica-v1"})
     assert result.status_code == 200, result.text[:200]
     with zipfile.ZipFile(io.BytesIO(result.content)) as z:

@@ -489,7 +489,7 @@ $SKPOLY
   9
 $TDCREATE
  40
-2461403.8480208335
+2461403.8530092593
   9
 $TDUCREATE
  40
@@ -497,7 +497,7 @@ $TDUCREATE
   9
 $TDUPDATE
  40
-2461403.8480208335
+2461403.8530092593
   9
 $TDUUPDATE
  40
@@ -929,11 +929,11 @@ $PSTYLEMODE
   9
 $FINGERPRINTGUID
   2
-{A4FE2CFA-FD17-4F23-AEA8-DFFA804C0C8D}
+{2A30A886-2CC5-448B-A5B5-BAC9ABE64DED}
   9
 $VERSIONGUID
   2
-{A0EA5927-0B4D-4199-BAB0-678AC43A51DE}
+{4B70D4EF-39B5-4F7D-89FA-BF2130642758}
   9
 $EXTNAMES
 290
@@ -1323,9 +1323,9 @@ ISM
   0
 CLASS
   1
-ACDBPLACEHOLDER
+LAYOUT
   2
-AcDbPlaceHolder
+AcDbLayout
   3
 ObjectDBX Classes
  90
@@ -1339,9 +1339,9 @@ ObjectDBX Classes
   0
 CLASS
   1
-LAYOUT
+ACDBPLACEHOLDER
   2
-AcDbLayout
+AcDbPlaceHolder
   3
 ObjectDBX Classes
  90
@@ -5817,7 +5817,7 @@ AcDbText
  40
 2.45
   1
-18 × 650 Wp / Referência preliminar 650 Wp
+20 × 585 Wp / Trina Vertex N 585W N-Type Bifacial
   7
 AUTOSOLAR
  11
@@ -6503,7 +6503,7 @@ AcDbText
  40
 2.45
   1
-CA ΔV = 0.54% / CC ΔV = 0.36%
+CA ΔV = 0.54% / CC ΔV = 0.32%
   7
 AUTOSOLAR
  11
@@ -6697,7 +6697,7 @@ AcDbText
  40
 2.55
   1
-S1 MPPT 1 / 9 em série / Vmpp 378 V / Voc 450 V / Imp 15.48 A
+S1 MPPT 1 / 10 em série / Vmpp 399 V / Voc 478 V / Imp 14.66 A
   7
 AUTOSOLAR
  11
@@ -6733,7 +6733,7 @@ AcDbText
  40
 2.55
   1
-S2 MPPT 2 / 9 em série / Vmpp 378 V / Voc 450 V / Imp 15.48 A
+S2 MPPT 2 / 10 em série / Vmpp 399 V / Voc 478 V / Imp 14.66 A
   7
 AUTOSOLAR
  11
@@ -7107,7 +7107,7 @@ AcDbText
  40
 2.35
   1
-ESTUDO / Validar categoria, proteção, dados da UC e vigência com o RT.
+SIMULAÇÃO / Entrada C1 / Dados de ensaio. Não usar para protocolo.
   7
 AUTOSOLAR
  11
@@ -7299,7 +7299,7 @@ AcDbText
  40
 2.45
   1
-400112233
+Conferir cadastro
   7
 AUTOSOLAR
  11
@@ -8171,7 +8171,7 @@ AcDbText
  40
 2.2
   1
-Cat, C1 (GED 13) / Pot, Instalada: 10,00 kW
+Cat. C1 (GED 13) / Pot. Instalada: 10,00 kW
   7
 AUTOSOLAR
  11
@@ -8359,9 +8359,9 @@ AcDbEntity
 100
 AcDbText
  10
-57.0
+56.0
  20
-241.0
+238.5
  30
 0.0
  40
@@ -8371,9 +8371,9 @@ AcDbText
   7
 AUTOSOLAR
  11
-57.0
+56.0
  21
-241.0
+238.5
  31
 0.0
 100
@@ -9525,7 +9525,7 @@ AcDbText
  40
 2.0
   1
-Tipo II / 175 V ou 275 V
+Tipo II / 275 V (ou 175 V)
   7
 AUTOSOLAR
  11
@@ -11451,7 +11451,7 @@ AcDbText
  40
 2.35
   1
-18 × 650 Wp
+20 × 585 Wp
   7
 AUTOSOLAR
  11
@@ -12921,7 +12921,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-28T20:21:09.076596+00:00
+1.4.5 @ 2026-12-28T20:28:20.461217+00:00
   0
 VISUALSTYLE
   5
@@ -13789,7 +13789,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-28T20:21:09.122133+00:00
+1.4.5 @ 2026-12-28T20:28:20.509950+00:00
   0
 ENDSEC
   0

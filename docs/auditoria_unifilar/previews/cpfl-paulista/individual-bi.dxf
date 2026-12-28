@@ -489,7 +489,7 @@ $SKPOLY
   9
 $TDCREATE
  40
-2461403.847986111
+2461403.852962963
   9
 $TDUCREATE
  40
@@ -497,7 +497,7 @@ $TDUCREATE
   9
 $TDUPDATE
  40
-2461403.847986111
+2461403.852962963
   9
 $TDUUPDATE
  40
@@ -929,11 +929,11 @@ $PSTYLEMODE
   9
 $FINGERPRINTGUID
   2
-{52E8069C-F3F1-47D9-A761-5C2ED5858F2E}
+{4B61091D-2CEB-402E-B71E-6A487873AD20}
   9
 $VERSIONGUID
   2
-{915719B1-B1CE-4F61-AE68-A8CE8927773E}
+{298D5011-9CA9-4212-8282-ADB6DFA086A8}
   9
 $EXTNAMES
 290
@@ -1323,9 +1323,9 @@ ISM
   0
 CLASS
   1
-ACDBPLACEHOLDER
+LAYOUT
   2
-AcDbPlaceHolder
+AcDbLayout
   3
 ObjectDBX Classes
  90
@@ -1339,9 +1339,9 @@ ObjectDBX Classes
   0
 CLASS
   1
-LAYOUT
+ACDBPLACEHOLDER
   2
-AcDbLayout
+AcDbPlaceHolder
   3
 ObjectDBX Classes
  90
@@ -7107,7 +7107,7 @@ AcDbText
  40
 2.35
   1
-ESTUDO / Validar categoria, proteção, dados da UC e vigência com o RT.
+SIMULAÇÃO / Entrada B1 / Dados de ensaio. Não usar para protocolo.
   7
 AUTOSOLAR
  11
@@ -7299,7 +7299,7 @@ AcDbText
  40
 2.45
   1
-400112233
+Conferir cadastro
   7
 AUTOSOLAR
  11
@@ -8171,7 +8171,7 @@ AcDbText
  40
 2.2
   1
-Cat, B1 (GED 13) / Pot, Instalada: 4,00 kW
+Cat. B1 (GED 13) / Pot. Instalada: 4,00 kW
   7
 AUTOSOLAR
  11
@@ -8359,9 +8359,9 @@ AcDbEntity
 100
 AcDbText
  10
-57.0
+56.0
  20
-241.0
+238.5
  30
 0.0
  40
@@ -8371,9 +8371,9 @@ AcDbText
   7
 AUTOSOLAR
  11
-57.0
+56.0
  21
-241.0
+238.5
  31
 0.0
 100
@@ -9525,7 +9525,7 @@ AcDbText
  40
 2.0
   1
-Tipo II / 175 V ou 275 V
+Tipo II / 275 V (ou 175 V)
   7
 AUTOSOLAR
  11
@@ -12921,7 +12921,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-28T20:21:06.547703+00:00
+1.4.5 @ 2026-12-28T20:28:16.723336+00:00
   0
 VISUALSTYLE
   5
@@ -13789,7 +13789,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-28T20:21:06.592860+00:00
+1.4.5 @ 2026-12-28T20:28:16.802178+00:00
   0
 ENDSEC
   0

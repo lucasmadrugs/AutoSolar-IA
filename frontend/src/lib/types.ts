@@ -1169,7 +1169,7 @@ export interface EngineeringCalculationSummary {
 export interface DossierPackageFileItem {
   filename: string;
   title: string;
-  file_type: "PDF" | "DXF" | "XLSX" | "XLSM";
+  file_type: "PDF" | "DXF" | "XLSX" | "XLSM" | "DOCX";
   status: "ready" | "warning";
   note: string;
 }

@@ -16,14 +16,19 @@ from app.core.database import Base, get_db
 from app.main import app
 from app.services.invoice_extractor import generate_sample_invoice_pdf
 
+from app.services.utility_modules.cpfl_gd import FILES as CPFL_FILES, PORTAL_MIRROR_PDF
+
 EXPECTED_ZIP_FILES = {
-    "01_Formulario_Solicitacao_Acesso.pdf",
-    "02_Memorial_Descritivo_Tecnico.pdf",
+    CPFL_FILES["anexo_e"],
+    CPFL_FILES["anexo_f"],
+    CPFL_FILES["anexo_g1"],
+    PORTAL_MIRROR_PDF,
     "03_Diagrama_Unifilar.dxf",
     "03_Diagrama_Unifilar.pdf",
     "05_Datasheets_e_Inmetro.pdf",
     "06_Procuracao_Cliente.pdf",
     "07_Placa_Advertencia_Padrao.pdf",
+    "00_Pendencias.txt",
 }
 
 
@@ -170,7 +175,10 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
             assert hom["has_blocking_errors"] is False
             assert hom["linked_module_doc"] is not None
             assert hom["linked_inverter_doc"] is not None
-            assert len(hom["package_files"]) == 7
+            assert len(hom["package_files"]) == 8
+            pkg_names = {item["filename"] for item in hom["package_files"]}
+            assert "02_Memorial_Descritivo_Tecnico.pdf" not in pkg_names
+            assert CPFL_FILES["anexo_f"] in pkg_names
 
             # 5. Testa Checklist Anti-Reprovação: Disjuntor 20A (P_disp = 4,4 kW < 5,0 kW) + Rateio != 100%
             bad_preview = client.post(
@@ -384,7 +392,8 @@ def test_unified_dossier_with_nullable_client_document_and_minimal_profile(tmp_p
             assert unified_res.status_code == 200, unified_res.text
             assert unified_res.content.startswith(b"%PDF-")
             reader = PdfReader(io.BytesIO(unified_res.content))
-            assert len(reader.pages) >= 10  # sem as duas páginas do espelho antigo
+            # Anexos E/F oficiais são .docx/.xlsx editáveis no ZIP; o PDF unificado inclui 08_Espelho_Portal_Servico60_CPFL.pdf.
+            assert len(reader.pages) >= 6
             assert reader.metadata["/ArtEstado"] == "ausente"
             assert reader.metadata["/ArtSHA256"] == ""
     finally:

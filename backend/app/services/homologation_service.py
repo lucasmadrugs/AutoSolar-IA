@@ -971,7 +971,7 @@ def evaluate_homologation_dossier(
         elif module.ID == "cpfl/ged-15303-v13" and slug != "rge-sul":
             from app.services.utility_modules.cpfl_gd import forms as cpfl_forms
             cpfl_state = (project.homologation_config or {}).get("guided_flow") or {}
-            package_files = cpfl_forms.package_items(package_files, cfg, cpfl_state, code_for(module, slug))
+            package_files = cpfl_forms.package_items(package_files, cfg, cpfl_state, code_for(module, slug), project=project)
         else:
             if getattr(module, "INCLUDES_EXCEL_MEMORIAL", False):
                 package_files.append(
@@ -1958,7 +1958,11 @@ def _build_all_dossier_artifacts(
             inverter_doc_id=(config_override.inverter_doc_id if config_override else None) or (project.homologation_config or {}).get("inverter_doc_id"),
         )
 
-        is_cpfl_sp = dossier.sigla_distribuidora in ("CPFL-P", "CPFL-PIR", "CPFL-SC")
+        from app.services.utility_modules.cpfl_gd import forms as cpfl_forms
+
+        is_cpfl_sp = cpfl_forms.uses_official_bt_templates(
+            project, _merge_config(project, config_override), dossier.sigla_distribuidora
+        )
         cpfl_official_files: dict[str, bytes] = {}
         if dossier.official_forms:
             stage = "Anexos oficiais"
@@ -1966,7 +1970,6 @@ def _build_all_dossier_artifacts(
             official_files = module.forms.generate(project, _merge_config(project, config_override), dossier.sigla_distribuidora)
         elif is_cpfl_sp:
             stage = "Anexos oficiais CPFL (GED 15303 v13.0)"
-            from app.services.utility_modules.cpfl_gd import forms as cpfl_forms
             from app.services.utility_modules.coordinates import format_sirgas_bundle
             eng_cpfl = compute_engineering_result(project, db=db, mod_doc=mod_doc, inv_doc=inv_doc,
                 config_override=config_override.model_dump(exclude_unset=True) if config_override else None)
@@ -2228,6 +2231,8 @@ def generate_unified_dossier_pdf(
         ("07", "Placa de advertência", "07_Placa_Advertencia_Padrao.pdf"),
     ]
 
+    from app.services.utility_modules.cpfl_gd import PORTAL_MIRROR_PDF
+
     if forces_icp:
         if dossier.official_forms:
             ordered_specs = module_for(project.utility_company).forms.ordered(ordered_specs, dossier)
@@ -2244,8 +2249,7 @@ def generate_unified_dossier_pdf(
         if dossier.site_survey:
             index = next(i for i, row in enumerate(ordered_specs) if row[0] == "03")
             ordered_specs.insert(index + 1, ("03B", board.TITLE, board.STEM + ".pdf"))
-    elif dossier.sigla_distribuidora in ("CPFL-P", "CPFL-PIR", "CPFL-SC"):
-        from app.services.utility_modules.cpfl_gd import PORTAL_MIRROR_PDF
+    elif PORTAL_MIRROR_PDF in files:
         ordered_specs = [row for row in ordered_specs if row[0] not in ("01", "02")]
         ordered_specs.insert(0, ("08", "Espelho Assistido · Serviço 60 CPFL (editáveis E/F/G no ZIP)", PORTAL_MIRROR_PDF))
     elif neo_docs.LIST in files:

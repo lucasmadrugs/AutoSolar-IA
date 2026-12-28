@@ -49,7 +49,7 @@ def _render_body(*, d, spec, project, s, entry, heading_suffix, wire_desc, poles
     grid = str(cfg.get("grid_voltage") or ("220/380" if "380" in entry.grid else "127/220"))
     cat = _category_for_project(project)
     p_inst = installed_power_kw(project)
-    dps_label = "Tipo II / 275 V" if "380" in grid else "Tipo II / 175 V ou 275 V"
+    dps_label = "Tipo II / 275 V" if "380" in grid else "Tipo II / 275 V (ou 175 V)"
     icc_txt = _icc_label(grid, cfg.get("entrance_breaker_a"))
     inv_kind = resolve_inverter_connection_kind(
         project.connection_type,
@@ -61,10 +61,11 @@ def _render_body(*, d, spec, project, s, entry, heading_suffix, wire_desc, poles
     supply(d, 84, 251, s)
     d.zone("titulo_modelo", group="prancha")
     label(d, 118, 255, 114, f"BT  /  ANEXO B.1  —  {heading_suffix}", 2.65)
+    p_inst_br = f"{p_inst:.2f}".replace(".", ",")
     cat_line = (
-        f"Cat. {cat.code} (GED 13)   /   Pot. Instalada: {p_inst:.2f} kW".replace(".", ",")
+        f"Cat. {cat.code} (GED 13)   /   Pot. Instalada: {p_inst_br} kW"
         if cat
-        else f"Pot. Instalada: {p_inst:.2f} kW   /   Cat. GED 13 pendente".replace(".", ",")
+        else f"Pot. Instalada: {p_inst_br} kW   /   Cat. GED 13 pendente"
     )
     label(d, 118, 249.5, 114, cat_line, 2.2)
 
@@ -76,9 +77,9 @@ def _render_body(*, d, spec, project, s, entry, heading_suffix, wire_desc, poles
     d.line(84, 251, 84, 237, CA)
     if is_mono:
         # Marcação explícita de 2 condutores (1F+N) no ramal de entrada monofásico
-        label(d, 61, 241, 21, "1F + N", 1.95)
+        label(d, 58, 238.5, 22, "1F + N", 1.95)
     else:
-        label(d, 57, 241, 25, wire_desc.replace(" + PE", ""), 1.85)
+        label(d, 56, 238.5, 24, wire_desc.replace(" + PE", ""), 1.85)
     d.zone("medicao", "Medição bidirecional")
     d.draw_bidirectional_meter(84, 227, 10)
     label(d, 106, 231, 110, "MEDIÇÃO BIDIRECIONAL", 2.95)
