@@ -95,6 +95,60 @@ def generated_sheet_cells(files):
     return None
 
 
+def generated_cpfl_fields(files: dict[str, bytes]) -> dict[str, Any] | None:
+    """Lê apenas XML/xlsx gerados localmente para CPFL (E, F e G.1), sem executar macros."""
+    from io import BytesIO
+    from zipfile import BadZipFile, ZipFile
+    from xml.etree import ElementTree
+    import openpyxl
+
+    anexo_e_name = "Formul_rio__Anexo_E_-_GED_15303.docx"
+    anexo_f_name = "Formul_rio_Anexo_F_-_GED_15303.xlsx"
+    anexo_g1_name = "Anexo_G.1_-_Formulário_de_Cadastro_de_Beneficiárias_participantes_do_SCEE.xlsx"
+    if not any(n in files for n in (anexo_e_name, anexo_f_name, anexo_g1_name)):
+        return None
+    out: dict[str, Any] = {}
+    if anexo_e_name in files:
+        try:
+            with ZipFile(BytesIO(files[anexo_e_name])) as z:
+                root = ElementTree.fromstring(z.read("word/document.xml"))
+            blob = "".join(root.itertext())
+            out["anexo_e_text"] = blob
+        except (BadZipFile, KeyError, ElementTree.ParseError):
+            out["anexo_e_error"] = True
+    if anexo_f_name in files:
+        try:
+            wb = openpyxl.load_workbook(BytesIO(files[anexo_f_name]), data_only=False)
+            ws = wb["Anexo F - GED 15303"]
+            out["anexo_f"] = {
+                "uc": str(ws["B6"].value or "").strip(),
+                "breaker_a": ws["B27"].value,
+                "kwp": ws["D67"].value,
+                "inv_kw": ws["D68"].value,
+                "inv_model": str(ws["D66"].value or "").strip(),
+            }
+        except Exception:
+            out["anexo_f_error"] = True
+    if anexo_g1_name in files:
+        try:
+            wb = openpyxl.load_workbook(BytesIO(files[anexo_g1_name]), data_only=False)
+            ws = wb.active
+            vals = []
+            for r in range(7, 51):
+                for col in ("B", "D"):
+                    v = ws[f"{col}{r}"].value
+                    if isinstance(v, (int, float)):
+                        vals.append(float(v))
+            out["anexo_g1"] = {
+                "uc": str(ws["B3"].value or "").strip(),
+                "sum_pct": round(sum(vals), 2) if vals else 0.0,
+                "formula": ws["D51"].value,
+            }
+        except Exception:
+            out["anexo_g1_error"] = True
+    return out
+
+
 def run_dossier_crosscheck(
     project: Any,
     dossier: Any,
@@ -116,6 +170,7 @@ def run_dossier_crosscheck(
     if generated_files is not None:
         if (total := generated_allocations_total(generated_files)) is not None:
             anexo_ov["allocations_sum_pct"] = total
+    cpfl_data = generated_cpfl_fields(generated_files) if generated_files is not None else None
     md_ov = ov.get("md_solar") or {}
 
     checked: list[str] = []
@@ -341,6 +396,39 @@ def run_dossier_crosscheck(
         required.add("beneficiaries")
     if xlsm_cells is not None:
         required.update(("uc_number", "grid_voltage"))
+    if cpfl_data is not None:
+        if cpfl_data.get("anexo_f"):
+            af = cpfl_data["anexo_f"]
+            if uc_dossier and af["uc"] and _digits(af["uc"]) != _digits(uc_dossier):
+                add_div("uc_number", "Dossiê/Projeto", uc_dossier, "Anexo F!B6", af["uc"], "UC no Anexo F diverge da UC canônica.")
+            if af["kwp"] is not None and abs(float(af["kwp"]) - kwp_eng) > 0.01:
+                add_div("system_power_kwp", "EngineeringResult", f"{kwp_eng:.2f} kWp", "Anexo F!D67", f"{float(af['kwp']):.2f} kWp", "Potência CC no Anexo F diverge do cálculo.")
+            if af["inv_kw"] is not None and abs(float(af["inv_kw"]) - kw_eng) > 0.01:
+                add_div("inverter_power_kw", "EngineeringResult", f"{kw_eng:.2f} kW", "Anexo F!D68", f"{float(af['inv_kw']):.2f} kW", "Potência CA no Anexo F diverge do cálculo.")
+        if cpfl_data.get("anexo_e_text") is not None:
+            e_txt = cpfl_data["anexo_e_text"]
+            if uc_dossier and _digits(uc_dossier) and _digits(uc_dossier) not in re.sub(r"\D", "", e_txt):
+                add_div("uc_number", "Dossiê/Projeto", uc_dossier, "Anexo E (.docx)", "ausente/divergente", "UC não localizada no Anexo E preenchido.")
+            p_inst_cpfl = min(kwp_eng, kw_eng) if (kwp_eng > 0 and kw_eng > 0) else max(kwp_eng, kw_eng)
+            expected_e_kw = f"{p_inst_cpfl:.2f}".replace(".", ",") + " kW"
+            if p_inst_cpfl > 0 and expected_e_kw not in e_txt:
+                add_div("inverter_power_kw", "EngineeringResult", expected_e_kw, "Anexo E (.docx)", "divergente", "Potência instalada (menor entre módulos e inversor) no Anexo E diverge do cálculo.")
+        if cpfl_data.get("anexo_g1"):
+            ag = cpfl_data["anexo_g1"]
+            if uc_dossier and ag["uc"] and _digits(ag["uc"]) != _digits(uc_dossier):
+                add_div("uc_number", "Dossiê/Projeto", uc_dossier, "Anexo G.1!B3", ag["uc"], "UC geradora no Anexo G.1 diverge da UC canônica.")
+            if abs(float(ag["sum_pct"]) - dos_sum) > 0.01:
+                add_div("beneficiaries", "Rateio Canônico", f"{dos_sum:.2f}%", "Anexo G.1 (B7:B50,D7:D50)", f"{ag['sum_pct']:.2f}%", "Soma das beneficiárias no Anexo G.1 diverge do rateio canônico.")
+            if ag["formula"] != "=SUM(B7:B50,D7:D50)":
+                add_div("beneficiaries", "Template G.1", "=SUM(B7:B50,D7:D50)", "Anexo G.1!D51", str(ag["formula"]), "Fórmula oficial de somatória do Anexo G.1 foi alterada.")
+        if dxf_bytes and str(getattr(dossier, "sigla_distribuidora", "") or "").startswith(("CPFL-", "RGE")):
+            dxf_blob = _extract_dxf_text_blob(dxf_bytes)
+            if dxf_blob:
+                p_inst_cpfl = min(kwp_eng, kw_eng) if (kwp_eng > 0 and kw_eng > 0) else max(kwp_eng, kw_eng)
+                expected_dxf = f"{p_inst_cpfl:.2f}".replace(".", ",")
+                if p_inst_cpfl > 0 and expected_dxf not in dxf_blob:
+                    add_div("inverter_power_kw", "EngineeringResult", f"{expected_dxf} kW", "DXF Unifilar CPFL", "divergente", "Potência instalada exibida no DXF CPFL diverge do cálculo.")
+
     return CrossCheckReport(
         unverified_fields=unverified,
         passed=not divergences and required.issubset(checked) and (xlsm_cells is None or bool(sheet.get("C7"))),
