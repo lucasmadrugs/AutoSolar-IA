@@ -1,5 +1,27 @@
 import { ApiResponseError, getAuthSession } from "./api";
-import type { Field, Material, SolarKit } from "./bom";
+import type { Field, Library, Material, SolarKit } from "./bom";
+import type { EquipmentDocument } from "./types";
+
+export async function projectEquipment(
+  library: Promise<EquipmentDocument[]>,
+  bom: Promise<Pick<Library, "archived">>,
+) {
+  const [docs, catalog] = await Promise.allSettled([library, bom]);
+  if (docs.status === "rejected") {
+    return { documents: null, warning: "Não foi possível carregar a biblioteca de equipamentos. Tente novamente." };
+  }
+  if (catalog.status === "rejected") {
+    return {
+      documents: docs.value,
+      warning: "Não foi possível consultar o catálogo da empresa. A lista pode incluir equipamentos arquivados.",
+    };
+  }
+  const archived = new Set(catalog.value.archived);
+  return {
+    documents: docs.value.filter((doc) => !archived.has(`${doc.category}:${doc.id}`)),
+    warning: null,
+  };
+}
 
 export type Item = Material & {
   id: string | null;

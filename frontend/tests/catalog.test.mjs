@@ -94,3 +94,20 @@ test("erro HTTP apresenta motivo sem incluir o conteúdo do catálogo", async (t
   const { catalogRequest } = load("../src/lib/companyCatalog.ts");
   await assert.rejects(catalogRequest("catalogo"), /Item indisponível/);
 });
+
+test("Novo Projeto preserva equipamentos e avisa quando só o BOM falha", async () => {
+  const { projectEquipment } = load("../src/lib/companyCatalog.ts");
+  const docs = [{ category: "module", id: "a" }, { category: "inverter", id: "b" }];
+  const failed = await projectEquipment(Promise.resolve(docs), Promise.reject(new Error("privado")));
+  assert.deepEqual(failed.documents, docs);
+  assert.match(failed.warning, /arquivados/);
+  assert.doesNotMatch(failed.warning, /privado/);
+  const ready = await projectEquipment(Promise.resolve(docs), Promise.resolve({ archived: ["module:a"] }));
+  assert.deepEqual(ready.documents, [docs[1]]);
+  assert.equal(ready.warning, null);
+  const offline = await projectEquipment(Promise.reject(new Error()), Promise.resolve({}));
+  assert.equal(offline.documents, null);
+  assert.match(offline.warning, /biblioteca de equipamentos/);
+  const page = readFileSync(new URL("../src/app/projetos/novo/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /role="alert"[^>]*>\s*\{libraryWarning\}/);
+});

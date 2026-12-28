@@ -26,6 +26,7 @@ import {
   Zap,
 } from "lucide-react";
 
+import { projectEquipment } from "@/lib/companyCatalog";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { UtilityNormasDrawer } from "@/components/library/UtilityNormasDrawer";
 import {
@@ -173,6 +174,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
     inverterQuantity: null,
     structureType: "Telhado Cerâmico",
   });
+  const [libraryWarning, setLibraryWarning] = useState<string | null>(null);
   const [library, setLibrary] = useState<EquipmentDocument[]>([]);
   const [libLoading, setLibLoading] = useState(true);
   const [syncingSuppliers, setSyncingSuppliers] = useState(false);
@@ -195,16 +197,12 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
 
   useEffect(() => {
     let active = true;
-    Promise.all([listEquipmentLibrary(), bomLibrary()])
-      .then(([docs, bom]) => {
-        if (active) setLibrary(docs.filter(d => !bom.archived?.includes(`${d.category}:${d.id}`)));
-      })
-      .catch(() => {
-        // fallback silencioso
-      })
-      .finally(() => {
-        if (active) setLibLoading(false);
-      });
+    projectEquipment(listEquipmentLibrary(), bomLibrary()).then(({ documents, warning }) => {
+      if (!active) return;
+      if (documents) setLibrary(documents);
+      setLibraryWarning(warning);
+      setLibLoading(false);
+    });
     return () => {
       active = false;
     };
@@ -454,8 +452,10 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
     setSyncNotice(null);
     try {
       const res = await syncEquipmentSuppliers();
-      const [updated, bom] = await Promise.all([listEquipmentLibrary(), bomLibrary()]);
-      setLibrary(updated.filter(d => !bom.archived?.includes(`${d.category}:${d.id}`)));
+      const { documents, warning } = await projectEquipment(listEquipmentLibrary(), bomLibrary());
+      setLibraryWarning(warning);
+      if (!documents) return;
+      setLibrary(documents);
       setSyncNotice(
         `${res.total_synced} equipamentos atualizados com ${res.official_datasheets_count} datasheets oficiais de ${res.suppliers_count} distribuidores BR.`,
       );
@@ -993,6 +993,9 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                 </div>
               </CardHeader>
               <CardContent className="space-y-5">
+                {libraryWarning && (
+                  <p role="alert" className="text-sm text-[var(--warning-text)]">{libraryWarning}</p>
+                )}
                 <div className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-1">
                   {([
                     ["auto", "quick", Zap, "Automático"],
