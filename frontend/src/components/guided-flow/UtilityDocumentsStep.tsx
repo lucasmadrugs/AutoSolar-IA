@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { CpflGuidedBlocks } from "./CpflGuidedBlocks";
 import { EnergisaGuidedFormsPanel } from "./EnergisaGuidedFormsPanel";
 import { NeoElektroBlocks } from "./NeoElektroBlocks";
 import {
@@ -734,6 +735,22 @@ export function UtilityDocumentsStep({
           onUpload={(kind, file) => void handleUpload(kind, file)}
           onConfirmReview={() => void confirmNeoReview()}
           onNavigateEtapa={onNavigateEtapa}
+        />
+      )}
+
+      {/* CPFL SP: modelos oficiais, espelho Serviço 60 e checklist PF/PJ */}
+      {flow.cpfl_portal && (
+        <CpflGuidedBlocks
+          portal={flow.cpfl_portal}
+          downloadingDoc={downloadingDoc}
+          onDownload={(docKey) => {
+            setDownloadingDoc(docKey);
+            setFeedback(null);
+            downloadHomologationDocument(project.id, project.code, docKey)
+              .then((res) => setFeedback({ type: "success", text: `Arquivo baixado: ${res.filename}` }))
+              .catch((err) => setFeedback({ type: "error", text: err instanceof Error ? err.message : "Erro ao gerar documento CPFL." }))
+              .finally(() => setDownloadingDoc(null));
+          }}
         />
       )}
 

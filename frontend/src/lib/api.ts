@@ -772,7 +772,16 @@ export async function downloadHomologationDocument(
     throw new Error(detail);
   }
   const blob = await res.blob();
-  const extension = docKey === "official_sheet" ? "xlsm" : docKey.endsWith("_dxf") ? "dxf" : "pdf";
+  const extension =
+    docKey === "official_sheet"
+      ? "xlsm"
+      : docKey === "cpfl_anexo_e" || docKey === "cpfl_anexo_g2"
+        ? "docx"
+        : docKey === "cpfl_anexo_f" || docKey === "cpfl_anexo_g1"
+          ? "xlsx"
+          : docKey.endsWith("_dxf")
+            ? "dxf"
+            : "pdf";
   const fallback = `${docKey}_${projectCode}.${extension}`;
   const filename = decodeURIComponent(res.headers.get("X-Homologation-Filename") || fallback);
   return triggerBrowserDownload(blob, filename);

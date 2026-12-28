@@ -914,7 +914,9 @@ export type OfficialForms = Partial<{
 }>;
 
 export type HomologationDocumentKey =
-  | "official_print" | "official_sheet" | "official_compensation" | "cad_pdf" | "cad_dxf" | "site_pdf" | "site_dxf" | "tri_pdf" | "tri_dxf"
+  | "official_print" | "official_sheet" | "official_compensation"
+  | "cpfl_anexo_e" | "cpfl_anexo_f" | "cpfl_anexo_g1" | "cpfl_anexo_g2" | "cpfl_portal_mirror"
+  | "cad_pdf" | "cad_dxf" | "site_pdf" | "site_dxf" | "tri_pdf" | "tri_dxf"
   | "memorial"
   | "access_form"
   | "procuracao"
@@ -1677,7 +1679,8 @@ export type GuidedUploadKind =
   | "identificacao_titular"
   | "vista_frontal_padrao"
   | "planta_situacao"
-  | "ess_ensaio" | "ess_certificado" | "ess_prancha" | "ess_assinatura";
+  | "ess_ensaio" | "ess_certificado" | "ess_prancha" | "ess_assinatura"
+  | "cpfl_certidao_rt" | "cpfl_certificado_inversor" | "cpfl_contrato_social_pj";
 
 export interface NormaCitada {
   codigo: string;
@@ -1987,6 +1990,42 @@ export interface NeoPortalSheet {
   };
 }
 
+export interface CpflPortalSheet {
+  distribuidora: string;
+  distribuidora_nome: string;
+  portal_url: string;
+  g2_email: string;
+  aviso: string;
+  g2_vigencia_alerta?: string | null;
+  sections: Array<{
+    id: string;
+    titulo: string;
+    campos: Array<{ id: string; rotulo: string; valor: string }>;
+  }>;
+  beneficiarias: Array<{
+    uc_number: string;
+    holder_name: string;
+    percentage: number;
+  }>;
+  anexo_h: {
+    category: string | null;
+    inv_conn_kind: string | null;
+    limit_kw: number | null;
+    total_inv_kw: number;
+    ok: boolean;
+    error: string | null;
+  };
+  checklist_anexos: Array<{
+    doc_kind: string;
+    rotulo: string;
+    aplicavel: boolean;
+    status: "pronto" | "pendente" | "nao_aplicavel";
+    nota?: string;
+  }>;
+  is_alteration: boolean;
+  pendencias_externas_servico60: string[];
+}
+
 export interface GuidedFlowResponse {
   ess_review?: EssReviewReport | null;
   project_id: string;
@@ -2003,6 +2042,7 @@ export interface GuidedFlowResponse {
   applicant_is_holder: boolean;
   credit_change_requested: boolean;
   neo_portal?: NeoPortalSheet | null;
+  cpfl_portal?: CpflPortalSheet | null;
   neo_review?: {
     digest: string;
     installed_kw: number;
