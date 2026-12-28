@@ -40,6 +40,8 @@ export interface Material {
   datasheet_url?: string | null;
 }
 export interface Library {
+  archived?: string[];
+  can_edit?: boolean;
   fields: Record<string, Field>;
   categories: string[];
   catalog: Material[];
@@ -73,7 +75,15 @@ export type KitSelection = {
   precos: "kit" | "catalogo";
 };
 
+export type ComponentPrice = {
+  id: string;
+  quantidade: number;
+  preco_unitario: number | null;
+  modulos?: number | null;
+};
+
 export interface SolarKit {
+  precos_divergentes?: boolean;
   projetos?: number;
   distancia_kwp?: number;
   alerta_ligacao?: string;
@@ -84,6 +94,8 @@ export interface SolarKit {
   atualizado_em: string;
   versao: number;
   resumo: {
+    composicao?: ComponentPrice[];
+    alertas?: string[];
     kwp: number;
     kw: number;
     modulo: string;
@@ -93,7 +105,7 @@ export interface SolarKit {
     bateria: boolean;
     arranjo: string;
     fase?: string;
-    tensao: number;
+    tensao: number | null;
     itens: number;
     sem_preco: number;
     custo: number;
