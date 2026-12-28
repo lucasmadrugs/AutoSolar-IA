@@ -16,12 +16,26 @@ def materialize(s, v, config, catalog, docs, plan, error, warn):
     n, wp = s["module_count"], s["module_count"] * s["module_power_wp"]
     units = s["inverter_quantity"]
 
+    # Um componente da mesma função substitui a linha calculada. Conservar os
+    # mínimos e as verificações do motor, inclusive para itens de kits antigos.
+    pending = {}
+    for item_key in dict.fromkeys(config.extras):
+        component = catalog.get(item_key)
+        if not component or component.subcategoria in ("module", "inverter"):
+            raise HTTPException(422, "Componente adicional indisponível.")
+        pending[item_key] = component
+
     def add(
         section, role, model, quantity=1, unit="un", *, spec="", doc=None, key=None, flexible=False, cert=None
     ):
         if quantity <= 0:
             return
         category = CATEGORIES[max(0, section - 2)]
+        if not doc and not key and role != "extra":
+            key = next((k for k, x in pending.items() if (x.categoria, x.subcategoria, x.unidade)
+                        == (category, role, unit)), None)
+            if key:
+                pending.pop(key)
         params = {k: v[k] for k in spec.split()}
         # Chave interna independente de quantidade, metragem, fabricante e preço. Não é um SKU.
         identity = str((model, unit, params)).encode()
@@ -38,7 +52,7 @@ def materialize(s, v, config, catalog, docs, plan, error, warn):
             raise HTTPException(422, f"Categoria, função ou unidade incompatível com {model}.")
         if doc and edit.catalogo:
             raise HTTPException(422, "Troque o equipamento na biblioteca de geração.")
-        if selected and (edit.catalogo or section in (4, 5)):
+        if selected and (edit.catalogo or key in config.extras or section in (4, 5)):
             for param, value in selected.especificacoes_json.items():
                 if param in params and params[param] != value:
                     error(
@@ -310,10 +324,9 @@ def materialize(s, v, config, catalog, docs, plan, error, warn):
     if v["labor"] != "Não incluir":
         qty, unit = {"Fechada": (1, "vb"), "Por módulo": (n, "un"), "Por kWp": (wp / 1000, "kWp")}[v["labor"]]
         add(8, "labor", "Instalação elétrica e mecânica", qty, unit)
-    for key in dict.fromkeys(config.extras):
-        item = catalog.get(key)
-        if not item or item.categoria not in CATEGORIES or item.subcategoria != "extra":
-            raise HTTPException(422, "Componente adicional indisponível.")
+    for key, item in pending.items():
+        if item.subcategoria != "extra":
+            warn("complemento_" + key, f"{item.modelo} como complemento. Confira a necessidade na obra.")
         add(
             CATEGORIES.index(item.categoria) + 2,
             item.subcategoria,

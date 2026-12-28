@@ -1,5 +1,6 @@
 """Kits da integradora. A prévia nunca grava no projeto de destino."""
 
+from uuid import uuid4
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -15,14 +16,16 @@ from app.core.auth import (
     get_owned_project_or_403,
 )
 from app.core.database import get_db
-from app.models.bom import BomKit
+from app.models.bom import BomKit, CatalogItem
 from app.models.project import Project
 from app.schemas.bom import Configuration, Key, Strict
 from app.schemas.project import KitPreview
 from app.schemas.sizing import ConnectionType
 from app.services.bom_service import legacy_configuration, simulate
+from app.services.company_catalog import require_manager, audit
+from app.services.kit_composition import Composition, compose
 from app.services.kit_service import (
-    SITE_FIELDS,
+    WORK_FIELDS,
     STALE,
     get_owned_kit,
     kit_configuration,
@@ -48,7 +51,23 @@ class Create(Source):
     favorito: bool = False
 
 
+class Direct(Strict):
+    nome: Name
+    descricao: Description = ""
+    favorito: bool = False
+    composicao: Composition
+
+
+class CopyKit(Strict):
+    id: Key
+    versao: Version
+    nome: Name
+    descricao: Description = ""
+    favorito: bool = False
+
+
 class EditKit(Strict):
+    composicao: Composition | None = None
     versao: Version
     nome: Name | None = None
     descricao: Description | None = None
@@ -103,7 +122,7 @@ def capture(db, ctx, source, kit):
     )
     settings = config.setdefault("values", {})
     settings.update(modules=values["modules"], units=values["units"])
-    for key in SITE_FIELDS:
+    for key in WORK_FIELDS:
         settings.pop(key, None)
     edits = config.get("lines", {})
     config["lines"] = {
@@ -121,7 +140,7 @@ def capture(db, ctx, source, kit):
             for r in bom["items"]
             if r["subcategoria"] == "inverter"
         ],
-        "estrutura": values["roof"],
+        "estrutura": "Definir no projeto",
         "bateria": values["battery"] == "Sim",
         "arranjo": sizing["string_configuration"],
         "fase": sizing["inverter_phase"],
@@ -162,9 +181,16 @@ def list_kits(
         .filter_by(tenant_id=ctx.integrador_id)
         .order_by(BomKit.favorito.desc(), BomKit.atualizado_em.desc(), BomKit.nome)
     )
+    prices = dict(db.execute(select(CatalogItem.id, CatalogItem.preco_unitario)
+                             .filter_by(tenant_id=ctx.integrador_id)).all())
     results = []
     for kit in rows:
         info = describe(kit)
+        info["precos_divergentes"] = any(
+            part["id"] not in prices or part["preco_unitario"] != (
+                float(prices[part["id"]]) if prices[part["id"]] is not None else None
+            ) for part in kit.resumo.get("composicao", [])
+        )
         info["projetos"] = counts.get(kit.id, 0)
         if alvo_kwp is not None and kit.resumo.get("kwp") is not None:
             info["distancia_kwp"] = round(abs(kit.resumo["kwp"] - alvo_kwp), 4)
@@ -194,23 +220,47 @@ def project_choices(db: DB, ctx: Tenant):
 
 
 @router.post("", status_code=201)
-def create_kit(data: Create, db: DB, ctx: Tenant):
+def create_kit(data: Create | Direct | CopyKit, db: DB, ctx: Tenant):
+    require_manager(ctx)
     kit = BomKit(
+        id=str(uuid4()),
         tenant_id=ctx.integrador_id,
         nome=data.nome,
         nome_normalizado=data.nome.casefold(),
         descricao=data.descricao,
         favorito=data.favorito,
     )
-    capture(db, ctx, data, kit)
+    if isinstance(data, CopyKit):
+        original = get_owned_kit(db, ctx.integrador_id, data.id, data.versao)
+        config = Configuration.model_validate(original.config).model_dump(exclude_unset=True)
+        for key in WORK_FIELDS:
+            config.get("values", {}).pop(key, None)
+        kit.config = config
+        kit.resumo = {**original.resumo, "estrutura": "Definir no projeto"}
+    elif isinstance(data, Direct):
+        compose(db, kit, data.composicao)
+    else:
+        capture(db, ctx, data, kit)
+    audit(db, ctx, "KIT_CRIAR", kit)
     db.add(kit)
     save(db)
     return describe(kit)
 
 
+@router.get("/{kit_id}")
+def get_kit(kit_id: str, db: DB, ctx: Tenant):
+    return describe(get_owned_kit(db, ctx.integrador_id, kit_id))
+
+
 @router.patch("/{kit_id}")
 def edit_kit(kit_id: str, data: EditKit, db: DB, ctx: Tenant):
+    require_manager(ctx)
     kit = get_owned_kit(db, ctx.integrador_id, kit_id, data.versao)
+    if data.composicao:
+        if data.origem:
+            raise HTTPException(422, "Escolha uma única origem para a composição.")
+        compose(db, kit, data.composicao)
+    audit(db, ctx, "KIT_EDITAR", kit)
     if data.origem is not None:
         capture(db, ctx, data.origem, kit)
     if data.nome is not None:
@@ -226,7 +276,10 @@ def edit_kit(kit_id: str, data: EditKit, db: DB, ctx: Tenant):
 
 @router.delete("/{kit_id}", status_code=204)
 def delete_kit(kit_id: str, versao: Annotated[int, Query(ge=1)], db: DB, ctx: Tenant):
-    db.delete(get_owned_kit(db, ctx.integrador_id, kit_id, versao))
+    require_manager(ctx)
+    kit = get_owned_kit(db, ctx.integrador_id, kit_id, versao)
+    audit(db, ctx, "KIT_EXCLUIR", kit)
+    db.delete(kit)
     save(db)
 
 
@@ -234,4 +287,9 @@ def delete_kit(kit_id: str, versao: Annotated[int, Query(ge=1)], db: DB, ctx: Te
 def use_kit(kit_id: str, data: Destination, db: DB, ctx: Tenant):
     kit = get_owned_kit(db, ctx.integrador_id, kit_id, data.versao)
     project = get_owned_project_or_403(db, data.project_id, ctx)
-    return simulate(db, project, kit_configuration(kit, project, data.precos))
+    sizing = simulate(db, project, kit_configuration(kit, project, data.precos))
+    # Congelar também a escolha "catálogo atual" entre esta prévia e o PATCH.
+    bom = sizing["bom"]
+    for row in bom["items"]:
+        bom["config"].setdefault("lines", {}).setdefault(row["chave"], {})["preco_unitario"] = row["preco_unitario"]
+    return sizing

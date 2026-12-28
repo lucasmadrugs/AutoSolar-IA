@@ -335,6 +335,10 @@ def simulate(db, project, config, *, legacy=False):
         s["inverter_model"] += f" + {extra.units}× {doc.model_name}"
         s["inverter_quantity"] += extra.units
         s["inverter_power_kw"] += extra.units * spec["power_kw"]
+    from app.services.engineering_validations import active_certificate
+    for doc in docs:
+        if doc and doc.integrador_id and not (doc.datasheet_url and active_certificate(doc, doc.model_name)):
+            warn("documento_" + doc.category, f"{doc.model_name} · Confira datasheet e INMETRO antes do protocolo.")
     if (
         v["architecture"] == "Microinversor"
         and i.get("modules_per_unit")

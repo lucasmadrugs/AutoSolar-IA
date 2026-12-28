@@ -78,7 +78,10 @@ def specs(data):
         Configuration(values=values)
     except ValidationError as exc:
         raise HTTPException(422, "Verifique as especificações informadas.") from exc
-    return {("voltage_v" if k == "voltage" else k): v for k, v in data.especificacoes_json.items()}
+    technical = {("voltage_v" if k == "voltage" else k): v for k, v in data.especificacoes_json.items()}
+    if "phase" in technical and "voltage_v" in technical:
+        technical["phase"] += f" {technical['voltage_v']}V"
+    return technical
 
 
 @router.get("")

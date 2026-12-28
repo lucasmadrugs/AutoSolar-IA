@@ -28,6 +28,13 @@ SITE_FIELDS = (
 )
 
 
+# Condições do destino, separadas das preferências que presets podem guardar.
+WORK_FIELDS = (*SITE_FIELDS, "roof", "site", "ac_distance", "dc_distance", "feed_distance", "voltage",
+               "shade", "azimuth", "tilt", "pe_length", "soil", "polarized", "exempt", "foundation",
+               "salinity", "ac_group", "dc_group", "method", "orientation", "gap", "rows", "per_table",
+               "curve_note", "dr_note", "cert")
+
+
 def get_owned_kit(db: Session, tenant: str, kit_id: str, version: int | None = None) -> BomKit:
     kit = db.scalar(select(BomKit).filter_by(tenant_id=tenant, id=kit_id))
     if kit is None:
@@ -43,8 +50,22 @@ def kit_configuration(kit: BomKit, project: Project, precos: Literal["kit", "cat
         for line in config.get("lines", {}).values():
             line.pop("preco_unitario", None)
     target = (project.sizing_details or {}).get("bom")
-    local = target["config"].get("values", {}) if target else legacy_configuration(project).values
-    config.setdefault("values", {}).update({key: local[key] for key in SITE_FIELDS if key in local})
+    if target:
+        local = target["config"].get("values", {})
+    else:
+        local = legacy_configuration(project).values
+        if not project.created_at and local.get("roof") == FIELDS["roof"]["default"]:
+            local.pop("roof")
+        defaults = (project.homologation_config or {}).get("study_defaults", [])
+        for name, key in (("dc_cable_distance_m", "dc_distance"), ("ac_cable_distance_m", "ac_distance"),
+                          ("min_ambient_temp_c", "min_temp")):
+            if name in defaults or not project.sizing_details:
+                local.pop(key, None)
+    values = config.setdefault("values", {})
+    for key in WORK_FIELDS:
+        values.pop(key, None)
+        if key in local:
+            values[key] = local[key]
     return Configuration.model_validate({**config, "kit_id": kit.id})
 
 

@@ -31,6 +31,8 @@ def library(db: DB, ctx: Tenant):
     presets = db.scalars(select(BomPreset).filter_by(tenant_id=ctx.integrador_id).order_by(BomPreset.nome))
     return {
         "fields": FIELDS,
+        "archived": [row.chave for row in rows if not row.ativo],
+        "can_edit": ctx.role in ("admin", "owner"),
         "categories": CATEGORIES,
         "catalog": [
             {
