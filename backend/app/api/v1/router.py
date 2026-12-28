@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
 from app.api.v1 import (
     art,
     auth,
     bom,
     cad,
-    catalog,
     concessionarias,
     extraction,
     guided_flow,
@@ -35,7 +34,7 @@ api_router.include_router(invoice_merge.router)
 api_router.include_router(proposals.router)
 api_router.include_router(art.router)
 api_router.include_router(cad.router)
-api_router.include_router(homologation.router, dependencies=[Depends(catalog.protect_equipment_link)])
+api_router.include_router(homologation.router)
 api_router.include_router(guided_flow.router)
 api_router.include_router(kits.router)
 api_router.include_router(bom.router)

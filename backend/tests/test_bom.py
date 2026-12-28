@@ -840,3 +840,42 @@ def test_catalog_audit_and_batch_rollback(users):
         assert {e.acao for e in events} == {"CATALOGO_CRIAR", "CATALOGO_PRECO", "CATALOGO_ARQUIVAR"}
         assert all(not e.detalhes and e.integrador_id == user["integrador_id"]
                    and e.usuario_id == user["usuario_id"] for e in events)
+
+
+def test_shared_writes_require_manager_and_audit_without_values(users):
+    from app.models.audit_log import AuditLog
+    from app.models.integrador import Usuario
+
+    a, b, _, _ = users
+    library = "/api/v1/equipment-library"
+    payload = dict(category="module", brand="Teste", model_name="Ficha privada", inmetro_registry="teste")
+    preset = dict(nome="Compartilhado", config={"lines": {"item": {"preco_unitario": 75}}})
+    path = "/api/v1/bom/presets"
+    me = a.get("/api/v1/auth/me").json()["user"]
+    result = a.post(library, data=payload)
+    assert result.status_code == 201
+    doc_id = result.json()["id"]
+    url = f"{library}/{doc_id}"
+    assert b.delete(url).status_code in (403, 404)
+    assert a.put(path, json=preset).is_success
+    with next(app.dependency_overrides[database.get_db]()) as db:
+        user = db.get(Usuario, me["usuario_id"])
+        user.role = "member"
+        db.commit()
+        try:
+            assert a.put(path, json={**preset, "config": {}}).status_code == 403
+            for field in ("inmetro_file", "datasheet_file"):
+                assert a.post(library, data=payload, files={field: ("teste.pdf", b"invalid")}).status_code == 403
+            assert a.post(library, data=payload).status_code == 403
+            assert a.delete(url).status_code == 403
+            shared = next(p for p in a.get("/api/v1/bom").json()["presets"] if p["nome"] == preset["nome"])
+            assert shared["config"]["lines"]["item"]["preco_unitario"] == 75
+        finally:
+            user.role = "admin"
+            db.commit()
+        assert a.delete(url).status_code == 204
+        events = db.query(AuditLog).filter_by(usuario_id=me["usuario_id"]).filter(
+            (AuditLog.entidade_id == doc_id) | (AuditLog.acao == "BOM_PRESET_SALVAR")
+        ).all()
+        assert {e.acao for e in events} == {"CREATE_CUSTOM_EQUIPMENT", "DELETE_CUSTOM_EQUIPMENT", "BOM_PRESET_SALVAR"}
+        assert all(e.entidade_id and not e.detalhes and e.integrador_id == me["integrador_id"] for e in events)

@@ -91,11 +91,14 @@ async def attach_pdf(key: str, file: UploadFile, db: DB, ctx: Tenant):
 
 @router.put("/presets")
 def save_preset(payload: Preset, db: DB, ctx: Tenant):
+    require_manager(ctx)
     row = db.scalar(select(BomPreset).filter_by(tenant_id=ctx.integrador_id, nome=payload.nome))
     if row is None:
         row = BomPreset(tenant_id=ctx.integrador_id, nome=payload.nome)
         db.add(row)
     row.config = preset_preferences(payload.config.model_dump(exclude_unset=True))
+    db.flush()
+    audit(db, ctx, "BOM_PRESET_SALVAR", row)
     db.commit()
     return {"nome": payload.nome}
 

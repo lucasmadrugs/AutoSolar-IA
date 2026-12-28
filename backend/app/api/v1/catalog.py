@@ -2,7 +2,7 @@
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -200,18 +200,3 @@ def remove(item_id: str, db: DB, ctx: Tenant):
     audit(db, ctx, "CATALOGO_EXCLUIR", item)
     db.delete(item)
     commit_items(db)
-
-
-def protect_equipment_link(request: Request, db: DB, ctx: Tenant):
-    """Proteger a referência antes de a biblioteca remover o PDF e o documento."""
-    if request.method != "DELETE" or "doc_id" not in request.path_params:
-        return
-    doc_id = request.path_params["doc_id"]
-    doc = db.scalar(select(EquipmentDocument).filter_by(id=doc_id, integrador_id=ctx.integrador_id)
-                    .with_for_update())
-    if doc:
-        key = f"{doc.category}:{doc.id}"
-        if db.scalar(select(CatalogItem.id).filter_by(tenant_id=ctx.integrador_id, chave=key)) or used(
-            db, ctx.integrador_id, key
-        ):
-            raise HTTPException(409, "Equipamento em uso. Arquive o item no Catálogo da Empresa.")

@@ -142,3 +142,9 @@ def used(db, tenant, key):
         ):
             return True
     return False
+
+
+def require_unlinked(db, tenant, doc):
+    key = f"{doc.category}:{doc.id}"
+    if db.scalar(select(CatalogItem.id).filter_by(tenant_id=tenant, chave=key)) or used(db, tenant, key):
+        raise HTTPException(409, "Equipamento em uso. Arquive o item no Catálogo da Empresa.")

@@ -248,7 +248,7 @@ export function Presets({
             type="button"
             variant="outline"
             size="sm"
-            disabled={pending}
+            disabled={pending || library.can_edit === false}
             className="h-auto whitespace-normal py-2 text-xs"
             onClick={() => setEditing(true)}
           >
