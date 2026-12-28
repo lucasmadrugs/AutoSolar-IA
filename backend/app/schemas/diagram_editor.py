@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.schemas.cad import SheetFormat, UnifilarRequest
+from app.schemas.cad import SheetFormat, UnifilarMode, UnifilarPreviewResponse, UnifilarRequest
 
 Key = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240,
@@ -98,3 +98,27 @@ class EditorManifest(BaseModel):
     preview: Image
     alertas_normativos: list[str]
     overrides_ativos: dict[str, ZoneEdit]
+
+
+class PreviewZone(BaseModel):
+    zone_id: str
+    label: str
+    bbox: Box
+    z_index: int
+    state: Literal["ativo", "opcional_oculto", "slot_insercao"]
+
+
+class PreviewMap(BaseModel):
+    """Geometria do próprio SVG, sem valores de edição, histórico ou segunda cópia da imagem."""
+    projeto_id: str
+    concessionaria_slug: str
+    modelo_id: str
+    variante: str
+    revisao: int
+    canvas: Canvas
+    mode: UnifilarMode
+    zones: list[PreviewZone]
+
+
+class InteractivePreview(UnifilarPreviewResponse):
+    manifest: PreviewMap

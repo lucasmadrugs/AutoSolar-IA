@@ -12,7 +12,9 @@ from app.core.auth import (
 from app.core.database import get_db
 from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
-from app.schemas.cad import UnifilarPreviewResponse, UnifilarRequest
+from app.schemas.cad import UnifilarRequest
+from app.schemas.diagram_editor import InteractivePreview, PreviewMap
+from engine.unifilar.editor_manifest import ZoneRegistry
 from app.services.audit_service import record_audit_log
 from app.services.cad_service import generate_unifilar_bundle
 from app.services.utility_modules.protocol import require_export
@@ -35,13 +37,13 @@ def _get_tenant_profile(project: Project, db: Session, integrador_id: str) -> Te
     ).scalar_one_or_none()
 
 
-@router.post("/{project_id}/cad/unifilar/preview", response_model=UnifilarPreviewResponse)
+@router.post("/{project_id}/cad/unifilar/preview", response_model=InteractivePreview)
 def preview_unifilar_cad(
     project_id: str,
     payload: UnifilarRequest | None = None,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
-) -> UnifilarPreviewResponse:
+) -> InteractivePreview:
     """Gera o diagrama unifilar CAD (ezdxf) e retorna a pré-visualização vetorial SVG + metadados."""
     import time
     from app.core.resource_guards import guarded_operation
@@ -54,7 +56,16 @@ def preview_unifilar_cad(
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     started = time.monotonic()
     with guarded_operation("cad", tenant=ctx.integrador_id):
-        _, preview = generate_unifilar_bundle(project=project, profile=profile, req=payload or UnifilarRequest())
+        registry = ZoneRegistry()
+        _, preview = generate_unifilar_bundle(
+            project=project, profile=profile, req=payload or UnifilarRequest(), editor=registry,
+        )
+        model = registry.result
+        manifest = PreviewMap.model_validate({
+            "projeto_id": model.projeto_id, "concessionaria_slug": model.concessionaria_slug,
+            "modelo_id": model.modelo_id, "variante": model.variante, "revisao": model.revisao,
+            "canvas": model.canvas, "mode": preview.mode, "zones": model.zones,
+        }, from_attributes=True)
     record_usage_event(
         db,
         attempt_id=attempt_id,
@@ -64,7 +75,7 @@ def preview_unifilar_cad(
         bytes_processed=len(preview.svg_preview.encode("utf-8")),
         duration_ms=int((time.monotonic() - started) * 1000),
     )
-    return preview
+    return InteractivePreview(**preview.model_dump(), manifest=manifest)
 
 
 @router.post("/{project_id}/cad/unifilar/dxf")
