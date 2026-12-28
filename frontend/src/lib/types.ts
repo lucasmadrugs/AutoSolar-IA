@@ -866,7 +866,14 @@ export interface UnifilarTitleBlockData {
   issue_date_br: string;
 }
 
+export type SheetZone = Pick<DiagramZone, "zone_id" | "label" | "bbox" | "z_index" | "state">;
+export type SheetManifest = Pick<EditorManifest,
+  "projeto_id" | "concessionaria_slug" | "modelo_id" | "variante" | "revisao" | "canvas"
+> & { mode: UnifilarMode; zones: SheetZone[] };
+
 export interface UnifilarPreview {
+  concessionaria_slug: string;
+  manifest?: SheetManifest;
   status_desenho: string;
   bloqueios_exportacao: string[];
   pendencias_entrada: string[];

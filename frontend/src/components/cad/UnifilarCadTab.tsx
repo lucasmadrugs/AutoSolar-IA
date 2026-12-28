@@ -11,16 +11,15 @@ import {
   Image as ImageIcon,
   Layers,
   Loader2,
-  Maximize2,
   PencilRuler,
   Search,
   ShieldAlert,
   Sparkles,
-  ZoomIn,
-  ZoomOut,
 } from "lucide-react";
 
 import dynamic from "next/dynamic";
+import { DiagramViewport } from "./DiagramViewport";
+import { previewMap } from "@/lib/diagramView";
 import { UtilitySearchCombobox } from "@/components/utilities/UtilitySearchCombobox";
 
 const DiagramBoard = dynamic(
@@ -78,12 +77,12 @@ export function UnifilarCadTab({
     include_string_box: includeStringBox,
     orientacao: orientation,
   }), [mode, sheetFormat, utilityRule, includeStringBox, orientation]);
-  const [zoomPct, setZoomPct] = useState<number>(100);
 
   const [preview, setPreview] = useState<UnifilarPreview | null>(null);
   const [displayedOptions, setDisplayedOptions] = useState<typeof options>();
   const [fetching, setLoading] = useState<boolean>(true);
   const loading = fetching || options !== displayedOptions;
+  const map = preview && !loading ? previewMap(preview, options, project.id) : null;
   const [downloadingDxf, setDownloadingDxf] = useState<boolean>(false);
   const [downloadingSvg, setDownloadingSvg] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
@@ -112,6 +111,7 @@ export function UnifilarCadTab({
         }
       } catch (err) {
         if (!cancelled) {
+          setPreview(null);
           setFeedback({
             type: "error",
             text: err instanceof Error ? err.message : "Erro ao gerar pré-visualização CAD.",
@@ -477,60 +477,20 @@ export function UnifilarCadTab({
               onClick={() => setEditing(true)}>
               <PencilRuler /> Editar Diagrama
             </Button>
-            <button
-              type="button"
-              onClick={() => setZoomPct((z) => Math.max(70, z - 20))}
-              className="rounded-md bg-[var(--surface)]/10 p-1.5 text-[var(--surface)]/85 hover:bg-[var(--surface)]/20 cursor-pointer"
-              title="Diminuir zoom"
-            >
-              <ZoomOut className="h-3.5 w-3.5" />
-            </button>
-            <span className="min-w-[44px] text-center font-mono text-xs font-semibold text-[var(--surface)]/85">
-              {zoomPct}%
-            </span>
-            <button
-              type="button"
-              onClick={() => setZoomPct((z) => Math.min(200, z + 20))}
-              className="rounded-md bg-[var(--surface)]/10 p-1.5 text-[var(--surface)]/85 hover:bg-[var(--surface)]/20 cursor-pointer"
-              title="Aumentar zoom"
-            >
-              <ZoomIn className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setZoomPct(100)}
-              className="ml-1 rounded-md bg-[var(--surface)]/10 p-1.5 text-[var(--surface)]/85 hover:bg-[var(--surface)]/20 cursor-pointer"
-              title="Ajustar à tela"
-            >
-              <Maximize2 className="h-3.5 w-3.5" />
-            </button>
           </div>
         </div>
-
-        <CardContent className="p-3.5 bg-[var(--border)]/55">
-          {!preview ? (
-            <div className="flex items-center justify-center py-24 text-sm text-[var(--ink-muted)] gap-2">
-              <Loader2 className="h-5 w-5 animate-spin text-[var(--amber-500)]" />
-              Renderizando prancha CAD...
+        <div id="cad-svg-canvas" className="h-[clamp(360px,68dvh,720px)]">
+          {loading || !preview ? (
+            <div className="flex h-full items-center justify-center gap-2 text-sm text-[var(--ink-muted)]">
+              {fetching && <Loader2 className="size-5 animate-spin" />}
+              {fetching ? "Renderizando prancha CAD…" : "Prévia indisponível para esta prancha."}
             </div>
           ) : (
-            <div className="overflow-auto rounded-lg border border-[var(--line)] bg-[var(--surface)] max-h-[600px]">
-              <div
-                id="cad-svg-canvas"
-                className="mx-auto transition-[width] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)] motion-reduce:transition-none p-2 [&_img]:w-full [&_img]:h-auto [&_img]:block"
-                style={{ width: `${zoomPct}%` }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.svg_preview)}`}
-                  alt={`Prévia CAD ${preview.dxf_filename}`}
-                  className="block h-auto w-full select-none"
-                  draggable={false}
-                />
-              </div>
-            </div>
+            <DiagramViewport key={map?.variante ?? "sem-mapa"} svg={preview.svg_preview}
+              alt={`Prévia CAD ${preview.dxf_filename}`} zones={map?.zones ?? []}
+              ratio={map?.canvas.aspect_ratio ?? (orientation === "retrato" ? 1 / Math.SQRT2 : Math.SQRT2)} />
           )}
-        </CardContent>
+        </div>
       </Card>
 
       {editing && preview && (

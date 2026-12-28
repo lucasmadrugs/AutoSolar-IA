@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { DiagramViewport } from "./DiagramViewport";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle, ArrowLeft, Check, ChevronRight, Eye, EyeOff, Layers, Loader2,
-  LockKeyhole, Maximize2, Minus, PencilRuler, Plus, Redo2, RotateCcw, Save,
+  LockKeyhole, PencilRuler, Plus, Redo2, RotateCcw, Save,
   Search, Trash2, Undo2, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,6 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { getDiagramEditor, getDiagramRevision, renderDiagramEdit } from "@/lib/api";
 import type { DiagramEdits, DiagramZone, EditorManifest, UnifilarRequest, ZoneEdit } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 interface BoardProps {
   projectId: string;
@@ -28,79 +27,6 @@ const origins = {
   conforme_texto_norma: "Conforme texto da norma",
   universal_fallback: "Base universal",
 };
-
-function Sheet({ model, selected, select, insert, zoom, showSlots, busy }: {
-  model: EditorManifest;
-  selected: string;
-  select: (id: string) => void;
-  insert: (id: string) => void;
-  zoom: number;
-  showSlots: boolean;
-  busy: boolean;
-}) {
-  // Isola as classes de estilo geradas pelo ezdxf das demais prévias da página.
-  const svg = useMemo(() => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(model.preview.data), [model.preview.data]);
-  const drag = useRef<{ x: number; y: number; active: boolean } | null>(null);
-
-  return (
-    <div
-      className="min-h-0 min-w-0 overflow-auto overscroll-contain bg-[var(--surface-subtle)] [container-type:size]"
-      style={{ backgroundImage: "radial-gradient(var(--line) 0.8px, transparent 0.8px)", backgroundSize: "16px 16px" }}
-      onPointerDown={(event) => {
-        if (event.pointerType === "mouse" && event.button === 0) {
-          drag.current = { x: event.clientX, y: event.clientY, active: false };
-        }
-      }}
-      onPointerMove={(event) => {
-        const last = drag.current;
-        if (!last || event.buttons !== 1 || zoom <= 100) return;
-        const dx = last.x - event.clientX;
-        const dy = last.y - event.clientY;
-        if (!last.active && Math.hypot(dx, dy) < 4) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
-        event.currentTarget.scrollBy(dx, dy);
-        drag.current = { x: event.clientX, y: event.clientY, active: true };
-      }}
-      onPointerUp={() => { drag.current = null; }}
-      onPointerCancel={() => { drag.current = null; }}
-    >
-      <div className="flex min-h-full w-max min-w-full select-none p-3 sm:p-5">
-        <div
-          className={cn("relative m-auto isolate shrink-0 bg-white shadow-lg", zoom > 100 && "cursor-grab active:cursor-grabbing")}
-          style={{
-            width: `calc(min(100cqw - 40px, (100cqh - 40px) * ${model.canvas.aspect_ratio}) * ${zoom / 100})`,
-            aspectRatio: model.canvas.aspect_ratio,
-          }}
-        >
-          <Image fill unoptimized loading="eager" src={svg} alt="Prévia vetorial do diagrama"
-            className="pointer-events-none" />
-          {model.zones.filter(z => z.state === "ativo").map(z => (
-            <button key={z.zone_id} type="button" title={z.label} aria-label={z.label}
-              data-zone={z.zone_id} aria-pressed={z.zone_id === selected}
-              onClick={() => select(z.zone_id)}
-              className={cn("absolute cursor-pointer rounded-[2px] hover:bg-[var(--amber-500)]/15 hover:ring-1 hover:ring-[var(--navy-950)] focus-visible:outline-[2px] focus-visible:outline-[var(--navy-950)]",
-                z.zone_id === selected && "bg-[var(--amber-500)]/20 ring-2 ring-[var(--amber-500)]")}
-              style={{
-                left: `${z.bbox.x * 100}%`, top: `${z.bbox.y * 100}%`,
-                width: `${z.bbox.w * 100}%`, height: `${z.bbox.h * 100}%`, zIndex: z.z_index,
-              }} />
-          ))}
-          {showSlots && model.insert_slots.map(slot => (
-            <button type="button" key={slot.slot_id} title={slot.label} aria-label={slot.label}
-              disabled={busy} onClick={() => insert(slot.zone_type)}
-              className="group absolute flex size-5 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--success)] bg-[var(--success-bg)] text-[var(--success-text)] shadow-sm hover:bg-[var(--success-text)] hover:text-[var(--surface)] focus-visible:ring-2 disabled:opacity-50"
-              style={{ left: `${slot.anchor.x * 100}%`, top: `${slot.anchor.y * 100}%`, zIndex: model.zones.length + 1 }}>
-              <Plus size={14} />
-              <span className="pointer-events-none absolute bottom-full mb-1 hidden w-max rounded bg-[var(--navy-950)] px-2 py-1 text-xs text-[var(--surface)] group-hover:block group-focus-visible:block">
-                {slot.label}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function Inspector({ zone, edit, update, back }: {
   zone: DiagramZone;
@@ -228,7 +154,6 @@ export function DiagramBoard({ projectId, filename, options, onClose, onSaved }:
   const [saving, setSaving] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [selected, setSelected] = useState("");
-  const [zoom, setZoom] = useState(100);
   const [showSlots, setShowSlots] = useState(true);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const edits = history[index];
@@ -375,19 +300,22 @@ export function DiagramBoard({ projectId, filename, options, onClose, onSaved }:
                 className={showSlots ? "bg-[var(--success-bg)] text-[var(--success-text)]" : ""} onClick={() => setShowSlots(!showSlots)}>
                 {showSlots ? <Eye /> : <EyeOff />} <span className="hidden sm:inline">Inserções</span>
               </Button>
-              <div className="ml-auto flex items-center">
-                <Button type="button" variant="ghost" size="icon" title="Diminuir zoom" disabled={zoom <= 50}
-                  onClick={() => setZoom(zoom-25)}><Minus /></Button>
-                <span className="w-12 text-center font-mono text-xs">{zoom}%</span>
-                <Button type="button" variant="ghost" size="icon" title="Aumentar zoom" disabled={zoom >= 400}
-                  onClick={() => setZoom(zoom+25)}><Plus /></Button>
-                <Button type="button" variant="ghost" size="icon" title="Ajustar à tela"
-                  onClick={() => setZoom(100)}><Maximize2 /></Button>
-              </div>
             </div>
-            <div className="grid min-h-0 flex-1">
-              <Sheet model={model} selected={selected} select={setSelected} insert={insert}
-                zoom={zoom} showSlots={showSlots} busy={pending || saving} />
+            <div className="min-h-0 flex-1">
+              <DiagramViewport key={model.variante} svg={model.preview.data} alt="Prévia vetorial do diagrama"
+                zones={model.zones} ratio={model.canvas.aspect_ratio} selected={selected} onSelect={setSelected}>
+                {showSlots && model.insert_slots.map(slot => (
+                  <button type="button" key={slot.slot_id} title={slot.label} aria-label={slot.label}
+                    disabled={pending || saving} onClick={() => insert(slot.zone_type)}
+                    className="group absolute flex size-5 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--success)] bg-[var(--success-bg)] text-[var(--success-text)] shadow-sm hover:bg-[var(--success-text)] hover:text-[var(--surface)] focus-visible:ring-2 disabled:opacity-50"
+                    style={{ left: `${slot.anchor.x * 100}%`, top: `${slot.anchor.y * 100}%`, zIndex: model.zones.length + 1 }}>
+                    <Plus size={14} />
+                    <span className="pointer-events-none absolute bottom-full mb-1 hidden w-max rounded bg-[var(--navy-950)] px-2 py-1 text-xs text-[var(--surface)] group-hover:block group-focus-visible:block">
+                      {slot.label}
+                    </span>
+                  </button>
+                ))}
+              </DiagramViewport>
             </div>
             <footer className="flex items-center justify-between gap-2 border-t px-4 py-2 text-[11px] text-[var(--ink-muted)]" aria-live="polite">
               <span>{model.canvas.formato} · {model.canvas.width_mm} × {model.canvas.height_mm} mm · {model.canvas.entity_count} entidades</span>
