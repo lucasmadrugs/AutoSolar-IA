@@ -197,11 +197,20 @@ def init_db() -> None:
             if "official_source_url" not in cols:
                 conn.execute(text("ALTER TABLE equipment_documents ADD COLUMN official_source_url VARCHAR(500)"))
 
+        if conn.dialect.name == "sqlite" and "bom_catalogo_itens" in tables:
+            cols = {col["name"] for col in inspector.get_columns("bom_catalogo_itens")}
+            for name, definition in (
+                ("ativo", "BOOLEAN DEFAULT 1 NOT NULL"), ("favorito", "BOOLEAN DEFAULT 0 NOT NULL"),
+                ("observacao", "VARCHAR(400)"), ("fornecedor", "VARCHAR(120)"),
+            ):
+                if name not in cols:
+                    conn.exec_driver_sql(f"ALTER TABLE bom_catalogo_itens ADD COLUMN {name} {definition}")
         migrate_sensitive_data(conn, Base.metadata)
         if conn.dialect.name == "postgresql":
             policy = Path(__file__).resolve().parents[2] / "migrations/sql/rls_autosolar.sql"
             conn.execute(text(policy.read_text(encoding="utf-8")))
             conn.execute(text((policy.parents[1] / "add_projeto_bom_detalhado.sql").read_text(encoding="utf-8")))
+            conn.execute(text((policy.parent / "009_catalogo_empresa.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parents[1] / "add_projeto_diagrama_overrides.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parent / "008_canonical_energisa_source.sql").read_text(encoding="utf-8")))
 
@@ -215,6 +224,7 @@ def verify_postgres_runtime(connection) -> None:
     connection.exec_driver_sql("SELECT id FROM user_sessions LIMIT 0")
     connection.exec_driver_sql("SELECT bucket FROM auth_rate_limits LIMIT 0")
     connection.exec_driver_sql("SET LOCAL ROLE autosolar_tenant")
+    connection.exec_driver_sql("SELECT ativo, favorito, observacao, fornecedor FROM bom_catalogo_itens LIMIT 0")
     connection.exec_driver_sql("SELECT id FROM tenant_usage_events LIMIT 0")
     connection.exec_driver_sql("SELECT lock_key FROM operation_locks LIMIT 0")
     connection.exec_driver_sql(

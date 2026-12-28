@@ -23,6 +23,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { catalogRequest } from "@/lib/companyCatalog";
 import { kitApi } from "@/lib/api";
 import type { QuickSizingResponse } from "@/lib/types";
 import type { Configuration, SolarKit } from "@/lib/bom";
@@ -38,6 +40,7 @@ type Draft = {
   connection: string;
   presets: (close: () => void) => React.ReactNode;
   config?: Configuration;
+  current: QuickSizingResponse;
   blocked: boolean;
   pending: boolean;
   dirty: boolean;
@@ -57,7 +60,7 @@ export function KitDetails({ kit }: { kit: SolarKit }) {
           {formatKwpBR(s.kwp)} kWp
         </span>
         <span>
-          {num(s.kw, 2)} kW CA · {s.tensao} V
+          {num(s.kw, 2)} kW CA{s.tensao ? ` · ${s.tensao} V` : ""}
         </span>
         {s.bateria && (
           <span className="rounded-md bg-[var(--success-bg)] px-2 py-1 text-[var(--success-text)]">
@@ -105,6 +108,8 @@ export function KitCatalog({
   close?: () => void;
 }) {
   const router = useRouter();
+  const { user } = useAuth();
+  const canEdit = user?.role === "owner" || user?.role === "admin";
   const [kits, setKits] = useState<SolarKit[]>();
   const [projects, setProjects] = useState<Choices>([]);
   const [search, setSearch] = useState("");
@@ -207,7 +212,7 @@ export function KitCatalog({
             <X />
           </Button>
         )}
-        {!action && !draft && (
+        {canEdit && !action && !draft && (
           <Button
             size="sm"
             className="order-last h-9 w-full sm:order-none sm:w-auto"
@@ -293,12 +298,20 @@ export function KitCatalog({
                         );
                         return "";
                       }
-                      const result = await kitApi.simulate(
-                        kit,
-                        project_id,
-                        data.get("precos") === "catalogo" ? "catalogo" : "kit",
+                      const result = await catalogRequest<QuickSizingResponse>(
+                        `kits/${kit.id}/simular`, "POST", {
+                          project_id, versao: kit.versao, precos: data.get("precos"),
+                          local: draft.dirty ? draft.config : undefined,
+                        },
                       );
                       if (!result.bom) throw new Error("Prévia indisponível.");
+                      const previous = draft.current;
+                      if ((draft.dirty || previous.selected_module_doc_id !== result.selected_module_doc_id ||
+                           previous.selected_inverter_doc_id !== result.selected_inverter_doc_id ||
+                           previous.inverter_model !== result.inverter_model || previous.module_count !== result.module_count) &&
+                          !window.confirm(
+                            `Substituir a seleção na prévia?\nAtual · ${previous.module_count} × ${previous.module_model} e ${previous.inverter_model}\nKit · ${result.module_count} × ${result.module_model} e ${result.inverter_model}\nO projeto só muda ao aplicar.`,
+                          )) return "";
                       draft.load(result, kit.nome);
                       close?.();
                       return "";
@@ -347,7 +360,9 @@ export function KitCatalog({
                   <>
                     <label className="block space-y-1 font-semibold">
                       <span>Preços para a prévia</span>
-                      <Select name="precos">
+                      {kit?.precos_divergentes && <span className="block text-[var(--warning-text)]">Preços diferentes do catálogo atual.</span>}
+                      <Select name="precos" required defaultValue="">
+                        <option value="" disabled>Escolha a fonte de preços</option>
                         <option value="kit">Manter os preços do kit</option>
                         <option value="catalogo">
                           Usar a tabela atual da empresa
@@ -478,11 +493,11 @@ export function KitCatalog({
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="max-w-sm text-xs text-[var(--ink-muted)]">
-                    O kit guarda modelos, quantidades, estrutura e preços.
+                    O kit guarda modelos, quantidades e preços. As condições são as da obra atual.
                   </p>
                   <Button
                     size="sm"
-                    disabled={busy || draft.blocked}
+                    disabled={!canEdit || busy || draft.blocked}
                     onClick={() => select({ mode: "create" })}
                   >
                     <Plus />
@@ -502,12 +517,12 @@ export function KitCatalog({
                   onSelect={(kit) => select({ mode: "use", kit })}
                 />
                 <Link
-                  href="/biblioteca?tab=kits"
+                  href="/catalogo"
                   target="_blank"
                   rel="noopener"
                   className="inline-block text-xs font-semibold text-[var(--ink)] underline underline-offset-4"
                 >
-                  Gerenciar kits na Biblioteca{" "}
+                  Gerenciar no Catálogo da Empresa{" "}
                   <ExternalLink aria-hidden className="ml-1 inline size-3.5" />
                 </Link>
               </>
@@ -583,7 +598,7 @@ export function KitCatalog({
                             className="shrink-0"
                             aria-label={`Favorito · ${item.nome}`}
                             aria-pressed={item.favorito}
-                            disabled={busy}
+                            disabled={!canEdit || busy}
                             onClick={() =>
                               void run(async () => {
                                 await kitApi.edit(item, {
@@ -613,7 +628,7 @@ export function KitCatalog({
                           <Button
                             variant="ghost"
                             size="icon"
-                            disabled={busy}
+                            disabled={!canEdit || busy}
                             onClick={() => select({ mode: "edit", kit: item })}
                             aria-label={`Editar · ${item.nome}`}
                             title="Editar kit"
@@ -623,7 +638,7 @@ export function KitCatalog({
                           <Button
                             variant="ghost"
                             size="icon"
-                            disabled={busy}
+                            disabled={!canEdit || busy}
                             onClick={() =>
                               select({ mode: "delete", kit: item })
                             }
@@ -681,7 +696,7 @@ export function SavedConfigurations(props: Draft) {
         onClick={() => setOpen(true)}
       >
         <Boxes />
-        Configurações salvas
+        Kits e configurações salvas
       </Button>
       {open && (
         <dialog

@@ -32,6 +32,7 @@ from app.schemas.homologation import (
 )
 from app.services.quota_service import metered_operation
 from app.services.audit_service import record_audit_log
+from app.services.company_catalog import audit, require_manager, require_unlinked
 from app.services.equipment_catalog import MAJOR_BRAZILIAN_SUPPLIERS
 from app.services.equipment_library import (
     build_datasheets_and_inmetro_bundle_pdf,
@@ -214,6 +215,7 @@ async def create_equipment_document(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> EquipmentDocumentResponse:
     """Cadastra equipamento customizado exclusivo do integrador autenticado com upload privado."""
+    require_manager(ctx)
     ds_name, ds_url = await save_equipment_pdf(
         datasheet_file,
         db=db,
@@ -265,19 +267,10 @@ async def create_equipment_document(
         datasheet_source_type="custom_upload" if ds_url else "reference",
     )
     db.add(doc)
+    db.flush()
+    audit(db, ctx, "CREATE_CUSTOM_EQUIPMENT", doc)
     db.commit()
     db.refresh(doc)
-
-    record_audit_log(
-        db,
-        integrador_id=ctx.integrador_id,
-        usuario_id=ctx.usuario_id,
-        acao="CREATE_CUSTOM_EQUIPMENT",
-        entidade="equipamento_customizado",
-        entidade_id=doc.id,
-        ip=ctx.client_ip,
-        detalhes={"model_name": doc.model_name, "category": doc.category},
-    )
     return EquipmentDocumentResponse.model_validate(doc)
 
 
@@ -287,23 +280,18 @@ def delete_equipment_document(
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> None:
-    doc = db.execute(select(EquipmentDocument).where(EquipmentDocument.id == doc_id)).scalar_one_or_none()
+    require_manager(ctx)
+    doc = db.scalar(select(EquipmentDocument).filter_by(id=doc_id, integrador_id=ctx.integrador_id)
+                    .with_for_update())
     if doc is None:
-        raise HTTPException(status_code=404, detail="Registro de equipamento não encontrado.")
-    if doc.integrador_id is None:
-        raise HTTPException(
-            status_code=403,
-            detail="Não é permitido excluir equipamentos do catálogo global de referência.",
-        )
-    if doc.integrador_id != ctx.integrador_id:
-        raise HTTPException(
-            status_code=403,
-            detail="Acesso negado: este equipamento pertence a outro integrador.",
-        )
-    delete_private_file(doc.datasheet_url)
-    delete_private_file(doc.inmetro_url)
+        raise HTTPException(403, "Equipamento indisponível para exclusão.")
+    require_unlinked(db, ctx.integrador_id, doc)
+    files = (doc.datasheet_url, doc.inmetro_url)
+    audit(db, ctx, "DELETE_CUSTOM_EQUIPMENT", doc)
     db.delete(doc)
     db.commit()
+    for url in files:
+        delete_private_file(url)
 
 
 # ==================== HOMOLOGAÇÃO & DOSSIÊ DO PROJETO ====================

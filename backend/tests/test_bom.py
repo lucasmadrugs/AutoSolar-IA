@@ -428,7 +428,7 @@ def test_kit_lifecycle_and_tenants(users):
     assert response.status_code == 200, response.text
     bom = response.json()["bom"]
     assert bom["values"]["location"] != "Local privado" and not bom["values"]["confirmed"]
-    assert not bom["values"]["spda"] and bom["values"]["roof"] == "Carport"
+    assert not bom["values"]["spda"] and bom["values"]["roof"] != "Carport"
     assert bom["config"]["module_doc_id"] and bom["config"]["inverter_doc_id"]
     assert a.get(url).json() == original
     applied = a.patch(url, json={"bom": bom["config"]})
@@ -436,7 +436,7 @@ def test_kit_lifecycle_and_tenants(users):
     snapshot = a.get(url).json()
     config["values"]["roof"] = "Solo · tracker"
     replaced = a.patch(path, json={"versao": 2, "origem": {"project_id": pid, "config": config}}).json()
-    assert replaced["resumo"]["estrutura"] == "Solo · tracker"
+    assert replaced["resumo"]["estrutura"] == "Definir no projeto"
     assert a.delete(path + "?versao=3").status_code == 204
     assert a.get(url).json() == snapshot
     assert not a.get(KITS).json()
@@ -456,7 +456,8 @@ def test_kit_price_policy(users):
         k: cable[k] for k in ("categoria", "subcategoria", "modelo", "unidade", "chave", "especificacoes_json")
     }
     assert a.put("/api/v1/bom/catalogo", json=[dict(line, preco_unitario=5)]).status_code == 200
-    for policy, total in [("kit", 240), ("catalogo", 300), ("kit", 240)]:
+    # A metragem é a do destino (24 m por string), não os 30 m da origem.
+    for policy, total in [("kit", 192), ("catalogo", 240), ("kit", 192)]:
         response = a.post(
             KITS + "/" + kit["id"] + "/simular", json={"project_id": dst, "versao": 1, "precos": policy}
         )
@@ -469,7 +470,7 @@ def test_kit_price_policy(users):
         "kit": {"id": kit["id"], "versao": 1, "precos": "catalogo"},
     }
     review = a.post(KITS + "/prever", json=site).json()
-    assert review["bom"]["totals"]["cost"] == 300
+    assert review["bom"]["totals"]["cost"] == 240
     assert a.put("/api/v1/bom/catalogo", json=[dict(line, preco_unitario=6)]).status_code == 200
     site["kit"]["revisao"] = review["revisao"]
     changed = a.post(
@@ -507,7 +508,7 @@ def test_kit_new_project_preview_and_real_usage(users):
     assert sizing["average_consumption_kwh"] == 710
     assert sizing["bom"]["config"]["kit_id"] == kit["id"]
     assert not sizing["bom"]["values"]["confirmed"]
-    assert sizing["bom"]["values"]["roof"] == "Carport"
+    assert sizing["bom"]["values"]["roof"] != "Carport"
     info = a.get(KITS, params={"alvo_kwp": 6, "ligacao": "Bifásico"}).json()[0]
     assert info["distancia_kwp"] == 0.45 and info["projetos"] == 0
     assert info["resumo"]["fase"] == sizing["inverter_phase"]
@@ -668,3 +669,342 @@ def test_legacy_quantities_and_power_match(users):
     assert updated["estimated_monthly_savings_brl"] > original["estimated_monthly_savings_brl"]
     assert original["module_count"] == updated["module_count"] == 16
     assert original["sizing_details"]["inverter_quantity"] == updated["sizing_details"]["inverter_quantity"] == 2
+
+
+CAT = "/api/v1/bom/catalogo"
+
+
+def create_item(client, **fields):
+    payload = dict(categoria="Estrutura", subcategoria="extra", modelo="Perfil teste", unidade="un")
+    result = client.post(CAT + "/itens", json={**payload, **fields})
+    assert result.status_code == 201, result.text
+    return result.json()
+
+
+def test_catalog_crud_prices_and_isolation(users):
+    a, b, _, _ = users
+    for route in (CAT, KITS, "/api/v1/bom"):
+        assert a.get(route).headers["Cache-Control"] == "private, no-store"
+    item = create_item(a, preco_unitario="1.3456")
+    path = CAT + "/itens/" + item["id"]
+    data = a.get(path).json()
+    assert data["preco_unitario"] == 1.3456
+    payload = dict(categoria="Estrutura", subcategoria="extra", modelo="Perfil editado",
+                   unidade="un", observacao="Interna", favorito=True)
+    assert a.put(path, json=payload).status_code == 200
+    assert a.get(path).json()["observacao"] == "Interna"
+    assert b.get(path).status_code == b.put(path, json=payload).status_code == 404
+    assert b.patch(path, json={"ativo": False}).status_code == b.delete(path).status_code == 404
+    price = {"id": item["id"], "preco_unitario": 0}
+    assert b.put(CAT + "/precos", json=[price]).status_code == 404
+    other = create_item(a, preco_unitario=3)
+    prices = [price, {"id": other["id"], "preco_unitario": None}]
+    for invalid in (-1, 0.00001):
+        assert a.put(CAT + "/precos", json=[dict(price, preco_unitario=invalid)]).status_code == 422
+    assert a.put(CAT + "/precos", json=prices).json() == {"updated": 2}
+    assert a.get(path).json()["preco_unitario"] == 0
+    assert a.get(CAT + "/itens/" + other["id"]).json()["preco_unitario"] is None
+    assert a.delete(path).status_code == 204
+    assert a.get(path).status_code == 404
+
+
+def test_catalog_members_read_only(users):
+    from app.models.integrador import Usuario
+
+    a, _, _, _ = users
+    with next(app.dependency_overrides[database.get_db]()) as db:
+        user = db.query(Usuario).filter_by(integrador_id=a.get("/api/v1/auth/me").json()["user"]["integrador_id"]).one()
+        user.role = "member"
+        db.commit()
+        try:
+            assert a.get(CAT).json()["can_edit"] is False
+            assert a.post(KITS, json={"nome": "Teste", "project_id": "x"}).status_code == 403
+            assert a.put(CAT + "/precos", json=[{"id": "x", "preco_unitario": 1}]).status_code == 403
+            assert a.put(CAT, json=[dict(chave="x", categoria="Estrutura", subcategoria="extra",
+                                        modelo="Teste", unidade="un")]).status_code == 403
+        finally:
+            user.role = "admin"
+            db.commit()
+
+
+def test_direct_kit_snapshot_and_tenants(users):
+    from app.models.bom import BomKit, CatalogItem
+
+    a, b, _, create = users
+    inventory = a.get(CAT).json()["items"]
+    components = []
+    for name, qty, price in [("555W TOPCon", 10, 100), ("MIN 5000TL-X", 1, 1000)]:
+        item = next(i for i in inventory if name in i["modelo"])
+        assert not item["proprio"] and item["preco_unitario"] is None
+        result = a.post(CAT + "/vinculos", json={"chave": item["chave"]})
+        assert result.status_code == 201, result.text
+        components.append(dict(id=result.json()["id"], quantidade=qty, preco_unitario=price))
+    module = components[0]["id"]
+    frame = create_item(a, subcategoria="frame", unidade="kit")
+    cable = create_item(a, categoria="Cabos & Infra", subcategoria="cable_dc", unidade="m")
+    components.extend([dict(id=frame["id"], quantidade=1, preco_unitario=None),
+                       dict(id=cable["id"], quantidade=60, preco_unitario="1.1111")])
+    prices = [{"id": x["id"], "preco_unitario": x["preco_unitario"]} for x in components]
+    assert a.put(CAT + "/precos", json=prices).is_success
+    data = {"nome": "Kit direto", "composicao": components}
+    assert b.post(KITS, json=data).status_code == 404
+    assert a.post(KITS, json=dict(data, latitude=1)).status_code == 422
+    result = a.post(KITS, json=data)
+    assert result.status_code == 201, result.text
+    kit = result.json()
+    path = KITS + "/" + kit["id"]
+    assert kit["resumo"]["sem_preco"] == 1 and kit["resumo"]["custo"] == 2066.67
+    assert b.get(path).status_code == 404
+    copy = {"id": kit["id"], "versao": 1, "nome": "Cópia"}
+    assert b.post(KITS, json=copy).status_code == 404
+    assert a.post(KITS, json=copy).json()["resumo"] == kit["resumo"]
+    other = dict(data, nome="Sobredimensionado", composicao=[dict(components[0], quantidade=50), components[1]])
+    assert any("150%" in x for x in a.post(KITS, json=other).json()["resumo"]["alertas"])
+    with next(app.dependency_overrides[database.get_db]()) as db:
+        config = db.get(BomKit, kit["id"]).config
+        assert config["values"] == {"modules": 10, "units": 1, "pricing": "Kit"}
+        assert set(config) == {"values", "lines", "extras", "module_doc_id", "inverter_doc_id", "inverters"}
+        row = db.get(CatalogItem, module)
+        assert not row.especificacoes_json and not row.datasheet_url
+        doc = db.get(EquipmentDocument, config["module_doc_id"])
+        doc.brand = "Marca atualizada"
+        db.commit()
+    fresh = a.get(CAT + "/itens/" + module).json()
+    assert fresh["fabricante"] == "Marca atualizada" and fresh["preco_unitario"] == 100
+    assert next(i for i in b.get(CAT).json()["items"] if i["chave"] == fresh["chave"])["preco_unitario"] is None
+    assert a.put(CAT + "/precos", json=[dict(id=module, preco_unitario=120)]).is_success
+    assert next(k for k in a.get(KITS).json() if k["id"] == kit["id"])["precos_divergentes"]
+    frame_url = CAT + "/itens/" + frame["id"]
+    assert a.delete(frame_url).status_code == 409
+    assert a.patch(frame_url, json={"ativo": False}).is_success
+    assert a.post(KITS, json=dict(data, nome="Novo")).status_code == 409
+    pid = create()
+    url = "/api/v1/projects/" + pid
+    original = preview(a, pid)["config"]
+    original["values"].update(roof="Carport", dc_distance=26)
+    assert a.patch(url, json={"bom": original}).is_success
+    for policy, expected in [("kit", 2066.67), ("catalogo", 2266.67)]:
+        before = a.get(url).json()
+        result = a.post(path + "/simular", json=dict(versao=1, project_id=pid, precos=policy))
+        assert result.status_code == 200, result.text
+        assert a.get(url).json() == before
+        bom = result.json()["bom"]
+        assert bom["values"]["roof"] == "Carport" and bom["values"]["dc_distance"] == 26
+        assert bom["totals"]["cost"] == expected
+        assert sum(i["subcategoria"] == "cable_dc" for i in bom["items"]) == 1
+        assert bom["items"][0]["fabricante"] == "Marca atualizada"
+        result = a.patch(url, json={"bom": bom["config"]})
+        assert result.is_success, result.text
+        after = a.get(url).json()
+        assert all(before.get(k) == after.get(k) for k in ("client_name", "uc_number", "installation_address"))
+        assert after["project_price_brl"] == expected
+    assert a.put(CAT + "/precos", json=[dict(id=module, preco_unitario=200)]).is_success
+    assert a.get(url).json() == after
+    assert a.post(url + "/proposal/preview", json={}).json()["final_price_brl"] == expected
+    assert a.delete(frame_url).status_code == 409
+
+
+def test_custom_document_pending(users):
+    a, b, _, create = users
+    item = create_item(a, categoria="Geração", subcategoria="module", modelo="Painel comercial",
+                       especificacoes_json=dict(power_wp=555, width=1134, length=2278, voc=50, vmpp=42,
+                                                isc=14, imp=13, beta_voc=-0.25))
+    assert b.post(CAT + "/vinculos", json={"chave": item["chave"]}).status_code == 404
+    assert a.delete("/api/v1/equipment-library/" + item["chave"].split(":")[1]).status_code == 409
+    pid = create()
+    url = "/api/v1/projects/" + pid
+    config = preview(a, pid)["config"]
+    config.update(module_doc_id=item["chave"].split(":")[1], values={"modules": 10, "units": 1})
+    result = a.patch(url, json={"bom": config})
+    assert result.is_success, result.text
+    assert any(i["code"] == "documento_module" for i in result.json()["sizing_details"]["bom"]["alerts"])
+    dossier = a.get(url + "/homologation").json()
+    assert not dossier["apto_para_protocolo"]
+    assert any(c["code"] == "INMETRO_DOCS" and c["status"] == "warning" for c in dossier["checklist"])
+    assert any(c["code"] == "BOM_documento_module" for c in dossier["checklist"])
+
+
+def test_catalog_audit_and_batch_rollback(users):
+    from app.models.audit_log import AuditLog
+
+    a, b, _, _ = users
+    own = create_item(a, preco_unitario=12)
+    foreign = create_item(b)
+    rows = [dict(id=item["id"], preco_unitario=91) for item in (own, foreign)]
+    assert a.put(CAT + "/precos", json=rows).status_code == 404
+    assert a.get(CAT + "/itens/" + own["id"]).json()["preco_unitario"] == 12
+    assert a.patch(CAT + "/itens/" + own["id"], json={"ativo": False}).is_success
+    user = a.get("/api/v1/auth/me").json()["user"]
+    with next(app.dependency_overrides[database.get_db]()) as db:
+        events = db.query(AuditLog).filter_by(entidade_id=own["id"]).all()
+        assert {e.acao for e in events} == {"CATALOGO_CRIAR", "CATALOGO_PRECO", "CATALOGO_ARQUIVAR"}
+        assert all(not e.detalhes and e.integrador_id == user["integrador_id"]
+                   and e.usuario_id == user["usuario_id"] for e in events)
+
+
+def test_shared_writes_require_manager_and_audit_without_values(users):
+    from app.models.audit_log import AuditLog
+    from app.models.integrador import Usuario
+
+    a, b, _, _ = users
+    library = "/api/v1/equipment-library"
+    payload = dict(category="module", brand="Teste", model_name="Ficha privada", inmetro_registry="teste")
+    preset = dict(nome="Compartilhado", config={"lines": {"item": {"preco_unitario": 75}}})
+    path = "/api/v1/bom/presets"
+    me = a.get("/api/v1/auth/me").json()["user"]
+    result = a.post(library, data=payload)
+    assert result.status_code == 201
+    doc_id = result.json()["id"]
+    url = f"{library}/{doc_id}"
+    assert b.delete(url).status_code in (403, 404)
+    assert a.put(path, json=preset).is_success
+    with next(app.dependency_overrides[database.get_db]()) as db:
+        user = db.get(Usuario, me["usuario_id"])
+        user.role = "member"
+        db.commit()
+        try:
+            assert a.put(path, json={**preset, "config": {}}).status_code == 403
+            for field in ("inmetro_file", "datasheet_file"):
+                assert a.post(library, data=payload, files={field: ("teste.pdf", b"invalid")}).status_code == 403
+            assert a.post(library, data=payload).status_code == 403
+            assert a.delete(url).status_code == 403
+            shared = next(p for p in a.get("/api/v1/bom").json()["presets"] if p["nome"] == preset["nome"])
+            assert shared["config"]["lines"]["item"]["preco_unitario"] == 75
+        finally:
+            user.role = "admin"
+            db.commit()
+        assert a.delete(url).status_code == 204
+        events = db.query(AuditLog).filter_by(usuario_id=me["usuario_id"]).filter(
+            (AuditLog.entidade_id == doc_id) | (AuditLog.acao == "BOM_PRESET_SALVAR")
+        ).all()
+        assert {e.acao for e in events} == {"CREATE_CUSTOM_EQUIPMENT", "DELETE_CUSTOM_EQUIPMENT", "BOM_PRESET_SALVAR"}
+        assert all(e.entidade_id and not e.detalhes and e.integrador_id == me["integrador_id"] for e in events)
+
+
+def test_legacy_import_validates_role_specs_certificate_and_real_bom(users):
+    a, _, _, create = users
+    row = dict(chave="legacy-valid", categoria="Cabos & Infra", subcategoria="cable_dc",
+               unidade="m", modelo="Cabo teste", especificacoes_json={"dc_section": 6})
+    for change in (dict(subcategoria="inexistente"), dict(unidade="un"), dict(categoria="Estrutura"),
+                   dict(especificacoes_json={"ac_section": 6}), dict(especificacoes_json={"dc_section": 5}),
+                   dict(especificacoes_json={"inmetro_status": "ativo"}), dict(certificacao_ref="inventada")):
+        bad = dict(row, **change, chave="legacy-invalid")
+        assert a.put(CAT, json=[row, bad]).status_code == 422
+    assert not any(r["chave"].startswith("legacy-") for r in a.get(CAT).json()["items"])
+    assert a.put(CAT, json=[row]).is_success
+    bom = preview(a, create())
+    fields = ("chave", "categoria", "subcategoria", "modelo", "unidade", "fabricante")
+    rows = [dict({k: item[k] for k in fields}, especificacoes_json={} if item["section"] <= 2
+                 else item["especificacoes_json"]) for item in bom["items"]]
+    result = a.put(CAT, json=rows)
+    assert result.is_success, result.text
+    panel = next(r for r in rows if r["subcategoria"] == "module")
+    assert a.put(CAT, json=[dict(panel, subcategoria="inverter")]).status_code == 422
+
+
+def test_certified_and_in_use_documents_reject_replacement(users):
+    from pypdf import PdfWriter
+
+    a, _, _, create = users
+    pdf = io.BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    writer.write(pdf)
+    file = ("teste.pdf", pdf.getvalue(), "application/pdf")
+    doc = a.post("/api/v1/equipment-library", data=dict(category="module", brand="Teste",
+                 model_name="Certificado", inmetro_registry="teste"),
+                 files={"inmetro_file": file, "datasheet_file": file}).json()
+    key = "module:" + doc["id"]
+    linked = a.post(CAT + "/vinculos", json={"chave": key}).json()
+    assert a.post(f"{CAT}/{key}/pdf", files={"file": file}).status_code == 409
+    assert a.get(CAT + "/itens/" + linked["id"]).json()["datasheet_url"] == doc["datasheet_url"]
+    fields = dict(categoria="Geração", subcategoria="module", modelo="Painel protegido", unidade="un",
+                  especificacoes_json=dict(power_wp=555, width=1134, length=2278, voc=50, vmpp=42,
+                                           isc=14, imp=13, beta_voc=-0.25))
+    item = create_item(a, **fields)
+    pid = create()
+    config = preview(a, pid)["config"]
+    config.update(module_doc_id=item["chave"].split(":")[1], values={"modules": 10, "units": 1})
+    assert a.patch("/api/v1/projects/" + pid, json={"bom": config}).is_success
+    url = CAT + "/itens/" + item["id"]
+    assert a.put(url, json=dict(fields, modelo="Outro modelo")).status_code == 409
+    assert a.post(CAT + "/" + item["chave"] + "/pdf", files={"file": file}).status_code == 409
+    assert a.put(CAT + "/precos", json=[dict(id=item["id"], preco_unitario=0)]).is_success
+    assert a.get(url).json()["modelo"] == fields["modelo"]
+
+
+def test_direct_kit_maps_storage_services_and_guards_duplicates(users):
+    from app.models.bom import BomKit
+
+    a, _, _, create = users
+    parts = []
+    inventory = a.get(CAT).json()["items"]
+    for name, qty in [("555W TOPCon", 10), ("MIN 5000TL-X", 1)]:
+        row = next(i for i in inventory if name in i["modelo"])
+        item_id = row["id"] or a.post(CAT + "/vinculos", json={"chave": row["chave"]}).json()["id"]
+        parts.append(dict(id=item_id, quantidade=qty, preco_unitario=0))
+
+    def component(category, role, unit, qty=1, **params):
+        item = create_item(a, categoria=category, subcategoria=role, unidade=unit,
+                           modelo=role, especificacoes_json=params)
+        return dict(id=item["id"], quantidade=qty, preco_unitario=10)
+
+    storage = "Armazenamento/Padrão"
+    services = "Logística & Serviços"
+    battery = component(storage, "battery", "un", 2, kwh=5, chemistry="Íon-lítio", battery_v="HV")
+    parts.extend([battery, component(services, "freight", "vb"), component(services, "labor", "vb")])
+    data = dict(nome="Com armazenamento", composicao=parts)
+    result = a.post(KITS, json=data)
+    assert result.status_code == 201, result.text
+    kit = result.json()
+    with next(app.dependency_overrides[database.get_db]()) as db:
+        config = db.get(BomKit, kit["id"]).config
+        assert config["values"]["battery"] == "Sim" and config["values"]["freight"] is True
+    simulation = a.post(f"{KITS}/{kit['id']}/simular", json=dict(project_id=create(), versao=1, precos="kit"))
+    assert simulation.is_success, simulation.text
+    bom = simulation.json()["bom"]
+    assert bom["values"]["energy"] == 10 and bom["values"]["chemistry"] == "Íon-lítio"
+    assert bom["values"]["battery_v"] == "HV" and bom["values"]["labor"] == "Fechada"
+    assert bom["totals"]["cost"] == 40
+    assert any(alert["code"] == "battery" for alert in bom["alerts"])
+    for role in ("battery", "freight", "labor"):
+        assert sum(i["subcategoria"] == role for i in bom["items"]) == 1
+    # O kit já referencia a bateria, mesmo sem nenhum projeto aplicado.
+    url = CAT + "/itens/" + battery["id"]
+    row = a.get(url).json()
+    edit = {k: row[k] for k in ("chave", "categoria", "subcategoria", "modelo", "unidade")}
+    edit["especificacoes_json"] = {"kwh": 99}
+    assert a.put(url, json=edit).status_code == 409
+    assert a.put(CAT, json=[edit]).status_code == 409
+    for role in ("spd_dc", "spd_ac", "gpv"):
+        protections = [component("Proteção CC/CA", role, "un") for _ in range(2)]
+        response = a.post(KITS, json=dict(nome="Duplicado " + role, composicao=parts + protections))
+        assert response.status_code == 422 and "duplicad" in response.text
+    entrance = component(storage, "entrance", "vb")
+    blocked = a.post(KITS, json=dict(nome="Entrada", composicao=parts + [entrance]))
+    assert blocked.status_code == 422 and "entrada" in blocked.text
+
+
+def test_captured_kit_excludes_origin_entrance_and_preserves_destination(users):
+    from app.models.bom import BomKit
+
+    a, _, _, create = users
+    source, destination = create(), create()
+    config = preview(a, source)["config"]
+    config["values"].update(entrance="Transformador elevador", kva=25, ratio="220/380")
+    row = next(i for i in preview(a, source, config)["items"] if i["subcategoria"] == "entrance")
+    config["lines"] = {row["chave"]: {"preco_unitario": 999}}
+    response = a.post(KITS, json=dict(nome="Sem padrão", project_id=source, config=config))
+    assert response.status_code == 201, response.text
+    kit = response.json()
+    assert kit["resumo"]["custo"] == 0
+    with next(app.dependency_overrides[database.get_db]()) as db:
+        stored = db.get(BomKit, kit["id"]).config
+        assert not {"entrance", "kva", "ratio"} & stored["values"].keys()
+        assert row["chave"] not in stored["lines"]
+    target = preview(a, destination)["config"]
+    target["values"].update(entrance="Transformador isolador", kva=15, ratio="destino")
+    assert a.patch("/api/v1/projects/" + destination, json={"bom": target}).is_success
+    result = a.post(f"{KITS}/{kit['id']}/simular", json=dict(versao=1, project_id=destination, precos="kit"))
+    values = result.json()["bom"]["values"]
+    assert (values["entrance"], values["kva"], values["ratio"]) == ("Transformador isolador", 15, "destino")

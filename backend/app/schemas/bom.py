@@ -1,8 +1,9 @@
 """Metadados comuns ao formulário, à validação da API e à memória de cálculo."""
 
+from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator
 
 CATEGORIES = [
     "Geração",
@@ -312,7 +313,10 @@ class Strict(BaseModel):
 
 
 Key = Annotated[str, Field(max_length=180, pattern=r"^[a-zA-Z0-9_.:-]+$")]
-Price = Annotated[float, Field(ge=0, le=1e9, multiple_of=0.0001)]
+Price = Annotated[
+    Decimal, Field(ge=0, le=10**9, decimal_places=4, allow_inf_nan=False),
+    PlainSerializer(float, return_type=float, when_used="unless-none"),
+]
 
 
 class LineEdit(Strict):
@@ -371,12 +375,12 @@ class Configuration(Strict):
 class CatalogInput(Strict):
     chave: Key
     categoria: str = Field(max_length=80)
-    subcategoria: str = Field(max_length=100)
+    subcategoria: str = Field(min_length=1, max_length=100)
     fabricante: str = Field("", max_length=120)
     modelo: str = Field(min_length=1, max_length=260)
     codigo_sku: str | None = Field(None, max_length=120)
     unidade: Literal["un", "m", "kit", "vb", "kg", "h", "Wp", "kWp"]
-    especificacoes_json: dict[str, str | int | float | bool | None] = Field(default_factory=dict, max_length=80)
+    especificacoes_json: dict[Key, Annotated[str, Field(max_length=260)] | int | float | bool | None] = Field(default_factory=dict, max_length=80)
     preco_unitario: Price | None = None
     certificacao_ref: str | None = Field(None, max_length=180)
 
