@@ -22,14 +22,22 @@ from app.schemas.provenance import (
 )
 from app.services.audit_service import record_audit_log
 from app.services.invoice_extractor import extract_saved_invoice
+from app.services.draft_promotion import (
+    clear_project_draft_promotion,
+    release_reservation_in_project,
+    reserve_project_draft_promotion,
+)
 from app.services.invoice_merge import (
     apply_invoice_merge,
     build_extraction_provenance,
     compute_invoice_merge_preview,
+    validate_invoice_merge_preconditions,
 )
 from app.services.storage_service import (
+    build_tenant_storage_key,
     extract_storage_key_from_ref,
     promote_draft_storage_key,
+    revert_promoted_storage_key,
     save_uploaded_file,
 )
 
@@ -102,27 +110,57 @@ def apply_invoice_merge_endpoint(
     db: Session = Depends(get_db),
 ) -> InvoiceMergeApplyResponse:
     """Aplica decisões explícitas de merge protegendo campos confirmados e isolando tenant."""
-    if payload.attachment and payload.attachment.storage_key:
-        from app.services.quota_service import lock_budget
-        lock_budget(db, ctx.integrador_id, "storage")
-    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
-    result = apply_invoice_merge(project, payload, user_id=ctx.usuario_id)
+    from app.services.engineering_engine import sync_project_engineering_result
 
-    if payload.attachment and payload.attachment.storage_key:
-        att = payload.attachment
-        existing_keys = {a.storage_key for a in project.attachments}
+    att = payload.attachment if (payload.attachment and payload.attachment.storage_key) else None
+    promo_id: str | None = None
+    raw_key = ""
+    final_key = ""
+
+    if att is not None:
         raw_key = att.storage_key or extract_storage_key_from_ref(att.file_url) or ""
-        if raw_key and raw_key not in existing_keys:
-            final_key = promote_draft_storage_key(
-                db=db,
-                current_key=raw_key,
-                integrador_id=ctx.integrador_id,
-                projeto_id=project.id,
-                tipo_documento="invoice",
-                stored_filename=att.stored_filename,
-                content_type=att.content_type,
-            )
-            if final_key not in existing_keys:
+        target_key = build_tenant_storage_key(
+            integrador_id=ctx.integrador_id,
+            projeto_id=project_id,
+            tipo_documento="invoice",
+            stored_filename=att.stored_filename,
+        )
+        # Fase 1: validações e reserva sob lock curto (sem lock_budget e sem I/O remoto).
+        promo_id = reserve_project_draft_promotion(
+            db,
+            project_id=project_id,
+            ctx=ctx,
+            draft_key=raw_key,
+            target_key=target_key,
+            precheck_fn=lambda p: validate_invoice_merge_preconditions(p, payload),
+        )
+        final_key = target_key if raw_key else ""
+        # Fase 2: promoção física fora de qualquer transação/lock de banco.
+        if promo_id:
+            try:
+                final_key = promote_draft_storage_key(
+                    db=None,
+                    current_key=raw_key,
+                    integrador_id=ctx.integrador_id,
+                    projeto_id=project_id,
+                    tipo_documento="invoice",
+                    stored_filename=att.stored_filename,
+                    content_type=att.content_type,
+                )
+            except Exception:
+                clear_project_draft_promotion(db, project_id=project_id, ctx=ctx, promo_id=promo_id)
+                raise
+
+    # Fase 3: reconferência e commit sob lock curto.
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    try:
+        if promo_id:
+            release_reservation_in_project(project, promo_id)
+        result = apply_invoice_merge(project, payload, user_id=ctx.usuario_id)
+
+        if att is not None and final_key:
+            existing_keys = {a.storage_key for a in project.attachments}
+            if final_key not in existing_keys and raw_key not in existing_keys:
                 project.attachments.append(
                     ProjectAttachment(
                         integrador_id=ctx.integrador_id,
@@ -137,23 +175,33 @@ def apply_invoice_merge_endpoint(
                     )
                 )
 
-    from app.services.engineering_engine import sync_project_engineering_result
-    sync_project_engineering_result(project, db=db)
-    db.commit()
-    record_audit_log(
-        db,
-        integrador_id=ctx.integrador_id,
-        usuario_id=ctx.usuario_id,
-        acao="INVOICE_MERGE_APPLIED",
-        entidade="projeto",
-        entidade_id=project.id,
-        ip=ctx.client_ip,
-        detalhes={
-            "updated_count": len(result.updated_fields),
-            "kept_count": len(result.kept_fields),
-            "wrong_bill_alert_count": len(result.wrong_bill_alerts),
-        },
-    )
+        sync_project_engineering_result(project, db=db)
+        record_audit_log(
+            db,
+            integrador_id=ctx.integrador_id,
+            usuario_id=ctx.usuario_id,
+            acao="INVOICE_MERGE_APPLIED",
+            entidade="projeto",
+            entidade_id=project.id,
+            ip=ctx.client_ip,
+            detalhes={
+                "updated_count": len(result.updated_fields),
+                "kept_count": len(result.kept_fields),
+                "wrong_bill_alert_count": len(result.wrong_bill_alerts),
+            },
+            commit=False,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        if promo_id:
+            revert_promoted_storage_key(
+                promoted_key=final_key,
+                draft_key=raw_key,
+                integrador_id=ctx.integrador_id,
+            )
+            clear_project_draft_promotion(db, project_id=project_id, ctx=ctx, promo_id=promo_id)
+        raise
     return result
 
 
