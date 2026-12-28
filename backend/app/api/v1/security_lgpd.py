@@ -419,7 +419,7 @@ def list_audit_logs(
     """Retorna os logs de auditoria LGPD exclusivos do integrador autenticado."""
     stmt = (
         select(AuditLog)
-        .where(AuditLog.integrador_id == ctx.integrador_id)
+        .where(AuditLog.integrador_id == ctx.integrador_id, AuditLog.entidade != "crm_card")
         .order_by(desc(AuditLog.timestamp))
         .limit(limit)
     )
