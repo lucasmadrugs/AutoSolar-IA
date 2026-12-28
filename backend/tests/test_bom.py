@@ -668,3 +668,56 @@ def test_legacy_quantities_and_power_match(users):
     assert updated["estimated_monthly_savings_brl"] > original["estimated_monthly_savings_brl"]
     assert original["module_count"] == updated["module_count"] == 16
     assert original["sizing_details"]["inverter_quantity"] == updated["sizing_details"]["inverter_quantity"] == 2
+
+
+CAT = "/api/v1/bom/catalogo"
+
+
+def create_item(client, **fields):
+    payload = dict(categoria="Estrutura", subcategoria="extra", modelo="Perfil teste", unidade="un")
+    result = client.post(CAT + "/itens", json={**payload, **fields})
+    assert result.status_code == 201, result.text
+    return result.json()
+
+
+def test_catalog_crud_prices_and_isolation(users):
+    a, b, _, _ = users
+    item = create_item(a, preco_unitario="1.3456")
+    path = CAT + "/itens/" + item["id"]
+    data = a.get(path).json()
+    assert data["preco_unitario"] == 1.3456
+    payload = dict(categoria="Estrutura", subcategoria="extra", modelo="Perfil editado",
+                   unidade="un", observacao="Interna", favorito=True)
+    assert a.put(path, json=payload).status_code == 200
+    assert a.get(path).json()["observacao"] == "Interna"
+    assert b.get(path).status_code == b.put(path, json=payload).status_code == 404
+    assert b.patch(path, json={"ativo": False}).status_code == b.delete(path).status_code == 404
+    price = {"id": item["id"], "preco_unitario": 0}
+    assert b.put(CAT + "/precos", json=[price]).status_code == 404
+    other = create_item(a, preco_unitario=3)
+    prices = [price, {"id": other["id"], "preco_unitario": None}]
+    for invalid in (-1, 0.00001):
+        assert a.put(CAT + "/precos", json=[dict(price, preco_unitario=invalid)]).status_code == 422
+    assert a.put(CAT + "/precos", json=prices).json() == {"updated": 2}
+    assert a.get(path).json()["preco_unitario"] == 0
+    assert a.get(CAT + "/itens/" + other["id"]).json()["preco_unitario"] is None
+    assert a.delete(path).status_code == 204
+    assert a.get(path).status_code == 404
+
+
+def test_catalog_members_read_only(users):
+    from app.models.integrador import Usuario
+
+    a, _, _, _ = users
+    with next(app.dependency_overrides[database.get_db]()) as db:
+        user = db.query(Usuario).filter_by(integrador_id=a.get("/api/v1/auth/me").json()["user"]["integrador_id"]).one()
+        user.role = "member"
+        db.commit()
+        try:
+            assert a.get(CAT).json()["can_edit"] is False
+            assert a.put(CAT + "/precos", json=[{"id": "x", "preco_unitario": 1}]).status_code == 403
+            assert a.put(CAT, json=[dict(chave="x", categoria="Estrutura", subcategoria="extra",
+                                        modelo="Teste", unidade="un")]).status_code == 403
+        finally:
+            user.role = "admin"
+            db.commit()

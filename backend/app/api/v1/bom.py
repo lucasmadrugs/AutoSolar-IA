@@ -4,6 +4,9 @@ from fastapi import APIRouter, Body, Depends, HTTPException, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.v1 import catalog
+from app.models.equipment_document import EquipmentDocument
+from app.services.company_catalog import audit, commit_items, reference, require_manager, store_item
 from app.core.auth import (
     CurrentIntegradorContext,
     get_current_integrador,
@@ -17,6 +20,7 @@ from app.services.equipment_library import save_equipment_pdf
 from app.services.kit_service import preset_preferences
 
 router = APIRouter(prefix="/bom", tags=["Equipamentos e materiais"])
+router.include_router(catalog.router)
 DB = Annotated[Session, Depends(get_db)]
 Tenant = Annotated[CurrentIntegradorContext, Depends(get_current_integrador)]
 
@@ -33,7 +37,7 @@ def library(db: DB, ctx: Tenant):
                 **CatalogInput.model_validate(row, from_attributes=True).model_dump(),
                 "datasheet_url": row.datasheet_url,
             }
-            for row in rows
+            for row in rows if row.ativo
         ],
         "presets": [
             {"nome": p.nome, "config": p.config, "preferencias": preset_preferences(p.config)} for p in presets
@@ -43,6 +47,7 @@ def library(db: DB, ctx: Tenant):
 
 @router.put("/catalogo")
 def import_catalog(rows: Annotated[list[CatalogInput], Body(min_length=1, max_length=1000)], db: DB, ctx: Tenant):
+    require_manager(ctx)
     if len({r.chave for r in rows}) != len(rows):
         raise HTTPException(422, "Chave repetida.")
     owned = {
@@ -56,23 +61,28 @@ def import_catalog(rows: Annotated[list[CatalogInput], Body(min_length=1, max_le
     for data in rows:
         if data.categoria not in CATEGORIES:
             raise HTTPException(422, "Categoria inválida.")
-        item = owned.get(data.chave)
-        if item is None:
-            item = CatalogItem(tenant_id=ctx.integrador_id)
-            db.add(item)
-        for key, value in data.model_dump().items():
-            setattr(item, key, value)
-    db.commit()
+        source = reference(db, ctx.integrador_id, data.chave)
+        store_item(db, ctx, data.chave, data=data, source=source, item=owned.get(data.chave))
+    commit_items(db)
     return {"updated": len(rows)}
 
 
 @router.post("/catalogo/{key}/pdf")
 async def attach_pdf(key: str, file: UploadFile, db: DB, ctx: Tenant):
+    require_manager(ctx)
     row = db.scalar(select(CatalogItem).filter_by(tenant_id=ctx.integrador_id, chave=key))
     if not row:
         raise HTTPException(404, "Item indisponível.")
-    _, url = await save_equipment_pdf(file, "datasheet", db=db, integrador_id=ctx.integrador_id)
-    row.datasheet_url = url
+    source = reference(db, ctx.integrador_id, key)
+    if source and (not isinstance(source, EquipmentDocument) or source.integrador_id is None):
+        raise HTTPException(403, "Ficha global protegida.")
+    filename, url = await save_equipment_pdf(file, "datasheet", db=db, integrador_id=ctx.integrador_id)
+    if source:
+        source.datasheet_filename, source.datasheet_url = filename, url
+        source.datasheet_source_type = "custom_upload"
+    else:
+        row.datasheet_url = url
+    audit(db, ctx, "CATALOGO_PDF", row)
     db.commit()
     return {"datasheet_url": url}
 

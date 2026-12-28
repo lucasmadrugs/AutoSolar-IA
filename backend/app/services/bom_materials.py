@@ -28,6 +28,8 @@ def materialize(s, v, config, catalog, docs, plan, error, warn):
         key = key or (f"{role}:{doc.id}" if doc else f"{role}:{sha256(identity).hexdigest()[:16]}")
         edit = config.lines.get(key, LineEdit())
         selected = catalog.get(edit.catalogo or key)
+        if selected and not selected.ativo and not edit.catalogo and key not in config.extras:
+            selected = None
         if edit.catalogo and not selected:
             raise HTTPException(422, "Item de catálogo indisponível para esta empresa.")
         if selected and (
@@ -72,16 +74,16 @@ def materialize(s, v, config, catalog, docs, plan, error, warn):
                 "modelo": doc.model_name if doc else selected.modelo if selected else model,
                 "fabricante": doc.brand if doc else selected.fabricante if selected else "",
                 "codigo_sku": selected.codigo_sku if selected else None,
-                "especificacoes_json": {**(selected.especificacoes_json if selected else {}), **params},
+                "especificacoes_json": {**(selected.especificacoes_json if selected and not doc else {}), **params},
                 "modo_selecao": "manual"
                 if edit.model_fields_set or config.values.keys() & params.keys()
                 else "auto",
                 "preco_unitario": float(price) if price is not None else None,
                 "origem_preco": origin if price is not None else "nao_precificado",
                 "incluir_na_proposta": edit.incluir_na_proposta,
-                "datasheet_url": (selected.datasheet_url if selected else None)
+                "datasheet_url": (selected.datasheet_url if selected and not doc else None)
                 or (doc.datasheet_url if doc else None),
-                "certificacao_ref": (selected.certificacao_ref if selected else None)
+                "certificacao_ref": (selected.certificacao_ref if selected and not doc else None)
                 or cert
                 or (doc.inmetro_registry if doc and doc.integrador_id else None),
                 "subtotal": float(total) if total is not None else None,
