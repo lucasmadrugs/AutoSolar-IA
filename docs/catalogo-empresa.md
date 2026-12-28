@@ -18,3 +18,11 @@ O contexto autenticado já separa empresas, assim como as consultas e políticas
 4. Verificar funcionalidade, segurança, integridade de dados, usabilidade e manutenção com pytest, node --test, lint, tipo, build e revisão do diff contra o PR #54. Publicar somente draft.
 
 Antes de integrar, atualizar após #54 e também após 232–236 se entrarem antes. Repetir testes e CI. Lucas deve validar logado no preview com um kit realista. Backup manual antes de migrar. Merge e deploy manuais sob ordem explícita do Lucas.
+
+## Revisão em cinco eixos
+
+- Funcionalidade. Criar e editar composição direta, duplicar, escolher preços e conferir o valor aplicado. Kits de projeto anteriores preservam a edição de metadados e a substituição pela Biblioteca.
+- Segurança. Conferir IDs diretos com duas empresas, gravação por papel da empresa, cabeçalhos privados e auditoria sem valores. Uma referência em uso também impede exclusão pela biblioteca técnica.
+- Integridade. Comparar nulo com zero, arredondar cada linha em BRL e validar reversão e políticas no PostgreSQL. A migração 009 deve ser aplicada após a base do BOM e antes de iniciar esta versão.
+- Usabilidade. Validar em larguras de 390 e 1280 px. Conferir o aviso de preços parciais e a decisão de substituir a seleção antes de aplicar.
+- Manutenção. Conservar as chaves documentais, a configuração de BOM, o cálculo de MPPT e o controle de versão. A busca e a paginação são locais. Para catálogos maiores, medir o carregamento antes de introduzir paginação na API.

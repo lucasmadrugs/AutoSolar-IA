@@ -224,6 +224,7 @@ def verify_postgres_runtime(connection) -> None:
     connection.exec_driver_sql("SELECT id FROM user_sessions LIMIT 0")
     connection.exec_driver_sql("SELECT bucket FROM auth_rate_limits LIMIT 0")
     connection.exec_driver_sql("SET LOCAL ROLE autosolar_tenant")
+    connection.exec_driver_sql("SELECT ativo, favorito, observacao, fornecedor FROM bom_catalogo_itens LIMIT 0")
     connection.exec_driver_sql("SELECT id FROM tenant_usage_events LIMIT 0")
     connection.exec_driver_sql("SELECT lock_key FROM operation_locks LIMIT 0")
     connection.exec_driver_sql(

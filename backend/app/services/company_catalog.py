@@ -91,6 +91,10 @@ def store_item(db, ctx, key, *, source=None, data: CatalogInput | None = None, i
         db.add(item)
         audit(db, ctx, "CATALOGO_CRIAR", item)
     else:
+        if data and not source and (item.categoria, item.subcategoria, item.unidade) != (
+            data.categoria, data.subcategoria, data.unidade
+        ):
+            raise HTTPException(422, "Preserve a categoria, a função e a unidade deste item.")
         audit(db, ctx, "CATALOGO_EDITAR", item)
     if source:
         # Campos de identificação obrigatórios do esquema legado. A leitura resolve a ficha viva.
@@ -126,10 +130,14 @@ def used(db, tenant, key):
     for table in (BomKit, BomPreset):
         if any(references(c) for c in db.scalars(select(table.config).filter_by(tenant_id=tenant))):
             return True
-    for sizing in db.scalars(select(Project.sizing_details).filter_by(integrador_id=tenant)).yield_per(100):
+    projects = select(Project.sizing_details, Project.homologation_config).filter_by(integrador_id=tenant)
+    for sizing, hom in db.execute(projects).yield_per(100):
+        if any(key == f"{role}:{(hom or {}).get(role + '_doc_id')}" for role in ("module", "inverter")):
+            return True
         if not sizing:
             continue
-        if references(sizing.get("bom", {}).get("config", {})) or any(
+        bom = sizing.get("bom") or {}
+        if references(bom.get("config", {})) or any(
             key == f"{role}:{sizing.get('selected_' + role + '_doc_id')}" for role in ("module", "inverter")
         ):
             return True

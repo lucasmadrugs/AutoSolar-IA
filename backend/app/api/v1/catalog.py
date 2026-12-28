@@ -2,7 +2,7 @@
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from pydantic import Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -41,6 +41,20 @@ class Link(Strict):
     chave: Key
 
 
+# Função, rótulo e unidade das linhas geradas pelo motor. A opção extra é livre.
+FUNCTIONS = {
+    CATEGORIES[0]: {"module": ("Módulo", "un"), "inverter": ("Inversor", "un")},
+    CATEGORIES[1]: {"frame": ("Kit de estrutura", "kit"), "rails": ("Trilho", "un"),
+                    "supports": ("Suporte", "un")},
+    CATEGORIES[2]: {"breaker": ("Disjuntor CA", "un"), "spd_dc": ("DPS CC", "un"),
+                    "spd_ac": ("DPS CA", "un"), "gpv": ("Fusível gPV", "un")},
+    CATEGORIES[3]: {"cable_dc": ("Cabo CC", "m"), "cable_ac": ("Cabo CA", "m"),
+                    "conduit": ("Eletroduto", "m")},
+    CATEGORIES[4]: {"earth": ("Condutor de aterramento", "m"), "rod": ("Haste", "un"), "bep": ("BEP", "kit")},
+    CATEGORIES[5]: {"battery": ("Bateria", "un"), "entrance": ("Padrão de entrada", "vb")},
+    CATEGORIES[6]: {"freight": ("Frete", "vb"), "labor": ("Mão de obra", "vb"), "design": ("Projeto elétrico", "vb")},
+}
+
 # Parâmetros lidos pelo BOM para cada função. Sem campo de atestado ou certificado.
 PARAMETERS = {
     "module": "power_wp technology width length weight voc isc vmpp imp beta_voc max_fuse",
@@ -75,10 +89,15 @@ def specs(data):
         if not valid:
             raise HTTPException(422, field["label"])
     try:
-        Configuration(values=values)
+        normalized = Configuration(values=values).values
     except ValidationError as exc:
         raise HTTPException(422, "Verifique as especificações informadas.") from exc
     technical = {("voltage_v" if k == "voltage" else k): v for k, v in data.especificacoes_json.items()}
+    for name, value in normalized.items():
+        if name != "voltage":
+            technical[name] = value
+    if "power_wp" in technical:
+        technical["power_wp"] = int(technical["power_wp"])
     if "phase" in technical and "voltage_v" in technical:
         technical["phase"] += f" {technical['voltage_v']}V"
     return technical
@@ -86,7 +105,7 @@ def specs(data):
 
 @router.get("")
 def list_items(db: DB, ctx: Tenant):
-    return {"items": inventory(db, ctx.integrador_id), "categories": CATEGORIES,
+    return {"functions": FUNCTIONS, "items": inventory(db, ctx.integrador_id), "categories": CATEGORIES,
             "fields": {**FIELDS, **EXTRA_FIELDS}, "parameters": PARAMETERS,
             "can_edit": ctx.role in ("admin", "owner")}
 
@@ -120,6 +139,10 @@ def write_item(data: ItemInput, db: DB, ctx: Tenant, item_id: str | None = None)
         raise HTTPException(422, "Preserve categoria, função e unidade nas referências existentes.")
     if data.categoria not in CATEGORIES:
         raise HTTPException(422, "Categoria inválida.")
+    if not row and data.subcategoria != "extra":
+        function = FUNCTIONS[data.categoria].get(data.subcategoria)
+        if not function or function[1] != data.unidade:
+            raise HTTPException(422, "Função ou unidade incompatível com a categoria.")
     if not source or isinstance(source, EquipmentDocument) and source.integrador_id == tenant:
         technical = specs(data)
         if data.subcategoria in ("module", "inverter"):
@@ -132,7 +155,9 @@ def write_item(data: ItemInput, db: DB, ctx: Tenant, item_id: str | None = None)
             if source.inmetro_url:
                 raise HTTPException(409, "Preserve a ficha com certificado. Altere o preço na tabela.")
             source.brand, source.model_name = data.fabricante, data.modelo
-            source.specs_json = technical
+            source.specs_json = {k: v for k, v in (source.specs_json or {}).items()
+                                 if k not in PARAMETERS[data.subcategoria].split() and k != "voltage_v"}
+            source.specs_json = {**source.specs_json, **technical}
             unit = "Wp" if source.category == "module" else "kW"
             power = technical.get("power_" + unit.lower())
             source.power_label = f"{power} {unit}" if power else ""
@@ -175,3 +200,18 @@ def remove(item_id: str, db: DB, ctx: Tenant):
     audit(db, ctx, "CATALOGO_EXCLUIR", item)
     db.delete(item)
     commit_items(db)
+
+
+def protect_equipment_link(request: Request, db: DB, ctx: Tenant):
+    """Proteger a referência antes de a biblioteca remover o PDF e o documento."""
+    if request.method != "DELETE" or "doc_id" not in request.path_params:
+        return
+    doc_id = request.path_params["doc_id"]
+    doc = db.scalar(select(EquipmentDocument).filter_by(id=doc_id, integrador_id=ctx.integrador_id)
+                    .with_for_update())
+    if doc:
+        key = f"{doc.category}:{doc.id}"
+        if db.scalar(select(CatalogItem.id).filter_by(tenant_id=ctx.integrador_id, chave=key)) or used(
+            db, ctx.integrador_id, key
+        ):
+            raise HTTPException(409, "Equipamento em uso. Arquive o item no Catálogo da Empresa.")

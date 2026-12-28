@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, undefer
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.core.auth import (
@@ -23,7 +23,7 @@ from app.schemas.project import KitPreview
 from app.schemas.sizing import ConnectionType
 from app.services.bom_service import legacy_configuration, simulate
 from app.services.company_catalog import require_manager, audit
-from app.services.kit_composition import Composition, compose
+from app.services.kit_composition import Component, Composition, compose
 from app.services.kit_service import (
     WORK_FIELDS,
     STALE,
@@ -178,19 +178,21 @@ def list_kits(
         ).all()
     )
     rows = db.scalars(
-        select(BomKit)
+        select(BomKit).options(undefer(BomKit.config))
         .filter_by(tenant_id=ctx.integrador_id)
         .order_by(BomKit.favorito.desc(), BomKit.atualizado_em.desc(), BomKit.nome)
     )
-    prices = dict(db.execute(select(CatalogItem.id, CatalogItem.preco_unitario)
-                             .filter_by(tenant_id=ctx.integrador_id)).all())
+    prices = {
+        row.chave: float(row.preco_unitario) if row.preco_unitario is not None else None
+        for row in db.execute(select(CatalogItem.chave, CatalogItem.preco_unitario)
+                              .filter_by(tenant_id=ctx.integrador_id))
+    }
     results = []
     for kit in rows:
         info = describe(kit)
         info["precos_divergentes"] = any(
-            part["id"] not in prices or part["preco_unitario"] != (
-                float(prices[part["id"]]) if prices[part["id"]] is not None else None
-            ) for part in kit.resumo.get("composicao", [])
+            line.get("preco_unitario") != prices.get(line.get("catalogo") or key)
+            for key, line in kit.config.get("lines", {}).items()
         )
         info["projetos"] = counts.get(kit.id, 0)
         if alvo_kwp is not None and kit.resumo.get("kwp") is not None:
@@ -233,11 +235,14 @@ def create_kit(data: Create | Direct | CopyKit, db: DB, ctx: Tenant):
     )
     if isinstance(data, CopyKit):
         original = get_owned_kit(db, ctx.integrador_id, data.id, data.versao)
-        config = Configuration.model_validate(original.config).model_dump(exclude_unset=True)
-        for key in WORK_FIELDS:
-            config.get("values", {}).pop(key, None)
-        kit.config = config
-        kit.resumo = {**original.resumo, "estrutura": "Definir no projeto"}
+        if parts := original.resumo.get("composicao"):
+            compose(db, kit, [Component.model_validate(part) for part in parts])
+        else:
+            config = Configuration.model_validate(original.config).model_dump(exclude_unset=True)
+            for key in WORK_FIELDS:
+                config.get("values", {}).pop(key, None)
+            kit.config = config
+            kit.resumo = {**original.resumo, "estrutura": "Definir no projeto"}
     elif isinstance(data, Direct):
         compose(db, kit, data.composicao)
     else:

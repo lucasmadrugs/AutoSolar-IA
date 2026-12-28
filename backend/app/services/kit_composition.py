@@ -1,5 +1,6 @@
 """Composição comercial sem projeto, rede presumida, distância ou temperatura de obra."""
 from decimal import Decimal
+from math import isfinite
 from typing import Annotated
 
 from fastapi import HTTPException
@@ -30,8 +31,18 @@ def check_specs(module, inverters, kwp, kw):
     elif kwp < kw * .75 or kwp > kw * 1.3:
         issues.append("Relação CC/CA fora da referência de 75 a 130%. Confira a ficha.")
     m = module.specs_json
+    if (m.get("voc") and m.get("vmpp") and m["vmpp"] >= m["voc"]) or (
+        m.get("imp") and m.get("isc") and m["imp"] > m["isc"]
+    ):
+        issues.append("Confira Vmp < Voc e Imp ≤ Isc na ficha do módulo.")
+    first = inverters[0][0].specs_json
     for doc, units, modules in inverters:
         spec = doc.specs_json
+        if spec.get("voltage_v") and first.get("voltage_v") and spec["voltage_v"] != first["voltage_v"]:
+            issues.append("As tensões de saída dos inversores são diferentes.")
+        if ((spec.get("mppt_min_v") or 0) > (spec.get("mppt_max_v") or float("inf"))
+                or (spec.get("mppt_max_v") or 0) > (spec.get("max_dc_voltage_v") or float("inf"))):
+            issues.append(f"{doc.model_name} · Faixa MPPT incompatível com o limite CC.")
         if spec.get("max_dc_kwp") and modules * m["power_wp"] > units * spec["max_dc_kwp"] * 1000:
             issues.append(f"{doc.model_name} · Potência acima do limite CC da ficha.")
         if not (all(m.get(k) for k in ("voc", "vmpp", "imp", "isc")) and all(spec.get(k) for k in (
@@ -48,8 +59,27 @@ def check_specs(module, inverters, kwp, kw):
 
         # Apenas STC. A correção pela temperatura local é feita no destino.
         arch = "Microinversor" if spec.get("inverter_type") == "micro" else "String"
-        layout(modules, dict(spec, architecture=arch), units, m, m["voc"], 0, report, report)
+        layout(modules, dict(spec, architecture=arch, parallel=None), units, m, m["voc"], 0, report, report)
     return list(dict.fromkeys(issues))
+
+
+def validate_document(doc):
+    # A biblioteca antiga também aceita fichas livres. Não repassar valores
+    # inválidos para a divisão de strings nem assumir uma potência de referência.
+    specs = doc.specs_json
+    power = "power_wp" if doc.category == "module" else "power_kw"
+    if not specs.get(power):
+        raise HTTPException(422, "Informe a potência na ficha do equipamento.")
+    for key in (power, "voc", "vmpp", "isc", "imp", "max_dc_kwp", "mppt_count", "mppt_min_v", "mppt_max_v",
+                "max_input_current_a", "max_isc", "max_dc_voltage_v", "strings_per_mppt", "voltage_v"):
+        value = specs.get(key)
+        if value is None:
+            continue
+        if (type(value) not in (float, int) or not 0 < value <= 10**8 or not isfinite(value)
+                or key in ("mppt_count", "strings_per_mppt", "power_wp") and type(value) is not int):
+            raise HTTPException(422, f"Confira a ficha de {doc.model_name} antes de montar o kit.")
+    if (power == "power_wp" and not 330 <= specs[power] <= 750) or (power == "power_kw" and specs[power] < 0.5):
+        raise HTTPException(422, "Potência fora do intervalo do dimensionamento.")
 
 
 def compose(db, kit, parts):
@@ -77,8 +107,9 @@ def compose(db, kit, parts):
         saved.append({**part.model_dump(), **lines[row.chave], "quantidade": float(qty)})
         if row.subcategoria in ("module", "inverter"):
             doc = reference(db, kit.tenant_id, row.chave)
-            if not doc or not doc.specs_json.get("power_wp" if row.subcategoria == "module" else "power_kw"):
-                raise HTTPException(422, "Informe a potência na ficha do equipamento.")
+            if not doc or not hasattr(doc, "specs_json"):
+                raise HTTPException(422, "Vincule o documento técnico do equipamento.")
+            validate_document(doc)
             if row.subcategoria == "module":
                 modules.append((doc, int(qty)))
             else:

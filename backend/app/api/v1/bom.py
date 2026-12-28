@@ -17,7 +17,7 @@ from app.models.bom import BomPreset, CatalogItem
 from app.schemas.bom import CATEGORIES, FIELDS, CatalogInput, Configuration, Preset
 from app.services.bom_service import catalog_for, legacy_configuration, simulate
 from app.services.equipment_library import save_equipment_pdf
-from app.services.kit_service import preset_preferences
+from app.services.kit_service import get_owned_kit, preset_preferences
 
 router = APIRouter(prefix="/bom", tags=["Equipamentos e materiais"])
 router.include_router(catalog.router)
@@ -103,6 +103,9 @@ def save_preset(payload: Preset, db: DB, ctx: Tenant):
 @router.post("/{project_id}/preview")
 def preview(project_id: str, db: DB, ctx: Tenant, config: Configuration | None = None):
     project = get_owned_project_or_403(db, project_id, ctx)
-    if config is None and (project.sizing_details or {}).get("bom"):
+    previous = (project.sizing_details or {}).get("bom") or {}
+    if config and config.kit_id and config.kit_id != previous.get("config", {}).get("kit_id"):
+        get_owned_kit(db, ctx.integrador_id, config.kit_id)
+    if config is None and previous:
         return project.sizing_details
     return simulate(db, project, config or legacy_configuration(project), legacy=config is None)

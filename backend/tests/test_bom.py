@@ -810,6 +810,7 @@ def test_custom_document_pending(users):
                        especificacoes_json=dict(power_wp=555, width=1134, length=2278, voc=50, vmpp=42,
                                                 isc=14, imp=13, beta_voc=-0.25))
     assert b.post(CAT + "/vinculos", json={"chave": item["chave"]}).status_code == 404
+    assert a.delete("/api/v1/equipment-library/" + item["chave"].split(":")[1]).status_code == 409
     pid = create()
     url = "/api/v1/projects/" + pid
     config = preview(a, pid)["config"]
@@ -821,3 +822,21 @@ def test_custom_document_pending(users):
     assert not dossier["apto_para_protocolo"]
     assert any(c["code"] == "INMETRO_DOCS" and c["status"] == "warning" for c in dossier["checklist"])
     assert any(c["code"] == "BOM_documento_module" for c in dossier["checklist"])
+
+
+def test_catalog_audit_and_batch_rollback(users):
+    from app.models.audit_log import AuditLog
+
+    a, b, _, _ = users
+    own = create_item(a, preco_unitario=12)
+    foreign = create_item(b)
+    rows = [dict(id=item["id"], preco_unitario=91) for item in (own, foreign)]
+    assert a.put(CAT + "/precos", json=rows).status_code == 404
+    assert a.get(CAT + "/itens/" + own["id"]).json()["preco_unitario"] == 12
+    assert a.patch(CAT + "/itens/" + own["id"], json={"ativo": False}).is_success
+    user = a.get("/api/v1/auth/me").json()["user"]
+    with next(app.dependency_overrides[database.get_db]()) as db:
+        events = db.query(AuditLog).filter_by(entidade_id=own["id"]).all()
+        assert {e.acao for e in events} == {"CATALOGO_CRIAR", "CATALOGO_PRECO", "CATALOGO_ARQUIVAR"}
+        assert all(not e.detalhes and e.integrador_id == user["integrador_id"]
+                   and e.usuario_id == user["usuario_id"] for e in events)

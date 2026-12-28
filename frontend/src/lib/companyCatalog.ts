@@ -12,6 +12,7 @@ export type Item = Material & {
 export type Catalog = {
   items: Item[];
   fields: Record<string, Field>;
+  functions: Record<string, Record<string, [string, string]>>;
   parameters: Record<string, string>;
   categories: string[];
   can_edit: boolean;
@@ -59,16 +60,6 @@ export async function catalogRequest<T = unknown>(
   }
   return result.status === 204 ? (undefined as T) : result.json();
 }
-
-export const functionsByCategory: Record<string, Record<string, string>> = {
-  Geração: { module: "Módulo", inverter: "Inversor" },
-  Estrutura: { frame: "Kit de estrutura", rails: "Trilho", supports: "Suporte" },
-  "Proteção CC/CA": { breaker: "Disjuntor CA", spd_dc: "DPS CC", spd_ac: "DPS CA", gpv: "Fusível gPV" },
-  "Cabos & Infra": { cable_dc: "Cabo CC", cable_ac: "Cabo CA", conduit: "Eletroduto" },
-  "Aterramento/Segurança": { earth: "Condutor de aterramento", rod: "Haste", bep: "BEP" },
-  "Armazenamento/Padrão": { battery: "Bateria", entrance: "Padrão de entrada" },
-  "Logística & Serviços": { freight: "Frete", labor: "Mão de obra", design: "Projeto elétrico" },
-};
 
 export function filterItems(rows: Item[], search: string, category: string, order: string) {
   const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();

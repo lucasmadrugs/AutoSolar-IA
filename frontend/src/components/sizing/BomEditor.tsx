@@ -718,7 +718,7 @@ function Materials({
                     Datasheet PDF
                   </a>
                 )}
-                {l.subcategoria === "extra" ? (
+                {l.subcategoria === "extra" || config.extras?.includes(l.chave) ? (
                   <button
                     className="ml-2 text-[var(--danger-text)]"
                     aria-label="Remover material"

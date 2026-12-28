@@ -3,28 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import {
-  catalogRequest,
-  functionsByCategory,
-  priceValue,
-  type Actions,
-  type Item,
-} from "@/lib/companyCatalog";
-
-const units: Record<string, string> = {
-  module: "un",
-  inverter: "un",
-  frame: "kit",
-  cable_dc: "m",
-  cable_ac: "m",
-  conduit: "m",
-  earth: "m",
-  freight: "vb",
-  design: "vb",
-  labor: "vb",
-  entrance: "vb",
-  bep: "kit",
-};
+import { catalogRequest, priceValue, type Actions, type Item } from "@/lib/companyCatalog";
 
 export function ItemForm({
   item,
@@ -39,7 +18,11 @@ export function ItemForm({
   const own = !item || item.proprio;
   const generation = ["module", "inverter"].includes(role);
   const params = own ? (data.parameters[role]?.split(" ") ?? []) : [];
-  const options: Record<string, string> = { ...functionsByCategory[category], extra: "Complemento" };
+  const options: Record<string, [string, string]> = {
+    ...data.functions[category],
+    extra: ["Complemento", "un"],
+  };
+  const unit = item?.unidade ?? data.functions[category]?.[role]?.[1] ?? "un";
   const [created, setCreated] = useState<{ id: string; chave: string }>();
   return (
     <Dialog
@@ -78,7 +61,7 @@ export function ItemForm({
                 subcategoria: role,
                 modelo: read("modelo"),
                 fabricante: read("fabricante"),
-                unidade: item?.unidade || read("unidade") || units[role] || "un",
+                unidade: item?.unidade || read("unidade") || unit,
                 codigo_sku: read("sku") || null,
                 especificacoes_json: specifics,
                 preco_unitario: priceValue(read("preco")),
@@ -123,7 +106,7 @@ export function ItemForm({
             Função
             <Select disabled={!!item || !!created} value={role} onChange={(e) => setRole(e.target.value)}>
               {!options[role] && <option value={role}>{role}</option>}
-              {Object.entries(options).map(([k, label]) => (
+              {Object.entries(options).map(([k, [label]]) => (
                 <option key={k} value={k}>
                   {label}
                 </option>
@@ -155,12 +138,7 @@ export function ItemForm({
           </label>
           <label>
             Unidade
-            <Select
-              key={role}
-              name="unidade"
-              disabled={!!item || role !== "extra"}
-              defaultValue={item?.unidade || units[role] || "un"}
-            >
+            <Select key={role} name="unidade" disabled={!!item || role !== "extra"} defaultValue={unit}>
               {["un", "m", "kit", "vb", "kg", "h", "Wp", "kWp"].map((u) => (
                 <option key={u}>{u}</option>
               ))}

@@ -61,10 +61,10 @@ test("estado vazio e lista de preços distinguem item próprio e referência sem
 });
 
 test("busca, categoria, preço ausente, zero e arredondamento comercial", () => {
-  const module = { ...item, modelo: "Módulo 555", categoria: "Geração", preco_unitario: 0 };
-  assert.deepEqual(filterItems([item, module], "modulo", "Geração", "nome"), [module]);
-  assert.deepEqual(filterItems([module, item], "", "Cabos & Infra", "nome"), [item]);
-  assert.deepEqual(filterItems([module, item], "", "", "faltam"), [item, module]);
+  const panel = { ...item, modelo: "Módulo 555", categoria: "Geração", preco_unitario: 0 };
+  assert.deepEqual(filterItems([item, panel], "modulo", "Geração", "nome"), [panel]);
+  assert.deepEqual(filterItems([panel, item], "", "Cabos & Infra", "nome"), [item]);
+  assert.deepEqual(filterItems([panel, item], "", "", "faltam"), [item, panel]);
   assert.equal(priceValue(""), null);
   assert.equal(priceValue("0"), "0");
   assert.equal(priceValue("1,005"), "1.005");

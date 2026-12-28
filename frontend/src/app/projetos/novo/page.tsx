@@ -60,6 +60,7 @@ import {
   fetchSampleInvoiceFile,
   getDashboardSummary,
   listEquipmentLibrary,
+  bomLibrary,
   syncEquipmentSuppliers,
   uploadComplementaryAttachment,
 } from "@/lib/api";
@@ -194,9 +195,9 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
 
   useEffect(() => {
     let active = true;
-    listEquipmentLibrary()
-      .then((docs) => {
-        if (active) setLibrary(docs);
+    Promise.all([listEquipmentLibrary(), bomLibrary()])
+      .then(([docs, bom]) => {
+        if (active) setLibrary(docs.filter(d => !bom.archived?.includes(`${d.category}:${d.id}`)));
       })
       .catch(() => {
         // fallback silencioso
@@ -453,8 +454,8 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
     setSyncNotice(null);
     try {
       const res = await syncEquipmentSuppliers();
-      const updated = await listEquipmentLibrary();
-      setLibrary(updated);
+      const [updated, bom] = await Promise.all([listEquipmentLibrary(), bomLibrary()]);
+      setLibrary(updated.filter(d => !bom.archived?.includes(`${d.category}:${d.id}`)));
       setSyncNotice(
         `${res.total_synced} equipamentos atualizados com ${res.official_datasheets_count} datasheets oficiais de ${res.suppliers_count} distribuidores BR.`,
       );

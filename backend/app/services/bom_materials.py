@@ -42,7 +42,7 @@ def materialize(s, v, config, catalog, docs, plan, error, warn):
         key = key or (f"{role}:{doc.id}" if doc else f"{role}:{sha256(identity).hexdigest()[:16]}")
         edit = config.lines.get(key, LineEdit())
         selected = catalog.get(edit.catalogo or key)
-        if selected and not selected.ativo and not edit.catalogo and key not in config.extras:
+        if selected and not selected.ativo and not (config.kit_id or edit.catalogo or key in config.extras):
             selected = None
         if edit.catalogo and not selected:
             raise HTTPException(422, "Item de catálogo indisponível para esta empresa.")
