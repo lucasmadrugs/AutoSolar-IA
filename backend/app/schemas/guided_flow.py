@@ -179,6 +179,8 @@ class GuidedFlowResponse(BaseModel):
     coordenadas_sirgas: CoordenadasSirgasPayload
     applicant_is_holder: bool = True
     credit_change_requested: bool = False
+    neo_review: dict | None = None
+    neo_portal: dict[str, Any] | None = None
     module_fields: dict[str, Any] = Field(default_factory=dict)
     uploads: dict[str, UploadStatusItem] = Field(default_factory=dict)
     invalidation: InvalidationStatus
@@ -186,6 +188,7 @@ class GuidedFlowResponse(BaseModel):
     revisao_final: RevisaoFinalPayload
     estado_fluxo: EstadoFluxo = "estudo_com_pendencias"
     rotulo_estado_fluxo: str = "Estudo com pendências"
+    honest_status: dict[str, str] = Field(default_factory=dict)
     proxima_acao: ProximaAcaoPayload | None = None
     consequencia_estado: str = ""
     pendencias_por_etapa: dict[str, list[PendenciaItem]] = Field(default_factory=dict)
@@ -198,6 +201,7 @@ class GuidedFlowStateUpdate(BaseModel):
     marcar_revisao_concluida: bool | None = None
     applicant_is_holder: bool | None = None
     credit_change_requested: bool | None = None
+    neo_confirm_hash: str | None = Field(None, pattern="^[a-f0-9]{64}$")
     module_fields: dict[str, Any] | None = None
     latitude: str | None = None
     longitude: str | None = None

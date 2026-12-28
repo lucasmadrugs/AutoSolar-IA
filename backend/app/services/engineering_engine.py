@@ -250,6 +250,14 @@ def build_frozen_inputs(
             "datasheet_url", "updated_at", "datasheet_filename", "inmetro_filename",
         )}
 
+    from app.schemas.homologation import ENERGISA_ONLY_CONFIG_KEYS
+
+    is_energisa = "energisa" in (snap.utility_company or "").lower()
+    hashed_cfg = {
+        k: v
+        for k, v in cfg_dict.items()
+        if k != "guided_flow" and v is not None and (is_energisa or k not in ENERGISA_ONLY_CONFIG_KEYS)
+    }
     raw_t_min = cfg_dict.get("min_ambient_temp_c")
     if raw_t_min is None:
         raw_t_min = sizing.get("min_ambient_temp_c")
@@ -263,7 +271,7 @@ def build_frozen_inputs(
         "grid_voltage": snap.grid_voltage,
         "uc_hash": digest(snap.uc_number),
         "sizing_hash": digest(sizing),
-        "config_hash": digest({k: v for k, v in cfg_dict.items() if k != "guided_flow" and v is not None}),
+        "config_hash": digest(hashed_cfg),
         "documents_hash": digest([document(mod_doc), document(inv_doc)]),
         "grounding_hash": digest(snap.grounding.model_dump()),
         "commercial_hash": digest([_resolve_contract_value(project, sizing, sizing.get("bom")),
@@ -286,7 +294,7 @@ def build_frozen_inputs(
         "dc_cable_distance_m": float(cfg_dict.get("dc_cable_distance_m") or sizing.get("dc_cable_distance_m") or 12.0),
         "min_ambient_temp_c": float(raw_t_min),
         "entrance_breaker_a": cfg_dict.get("entrance_breaker_a"),
-        "entrance_environment": cfg_dict.get("entrance_environment"),
+        "entrance_environment": cfg_dict.get("entrance_environment") if is_energisa else None,
         "module_doc_id": cfg_dict.get("module_doc_id") or sizing.get("selected_module_doc_id"),
         "inverter_doc_id": cfg_dict.get("inverter_doc_id") or sizing.get("selected_inverter_doc_id"),
         "tariff_brl_kwh": float(getattr(project, "tariff_brl_kwh", 0.0) or 0.0),

@@ -61,7 +61,7 @@ NORMA_STATUS_LABELS: dict[str, str] = {
 class RegrasProjetoSchema(BaseModel):
     formatos_aceitos: list[str] = Field(default_factory=lambda: ["PDF"])
     assinatura_aceita: str = Field(
-        default="Assinatura digital gov.br / ICP-Brasil ou manuscrita com documento oficial"
+        default="Confirmar no Portal GD da distribuidora a exigência de assinatura digital (gov.br / ICP-Brasil) ou manuscrita."
     )
     exige_modelo_memorial_proprio: bool = False
     exige_modelo_procuracao_proprio: bool = False
@@ -104,6 +104,10 @@ class NormaDocumentoResponse(BaseModel):
     notas_praticas: str = ""
     status_verificacao: NormaStatusVerificacao
     status_label: str
+    nivel_tensao: Literal["BT", "MT", "BT/MT", "todos"] = "todos"
+    potencia_max_kw: float | None = None
+    aplicabilidade: str = ""
+    versao_hash: str | None = None
     ultima_verificacao_em: datetime | None = None
     observacao_verificacao: str = ""
     pode_editar: bool = False

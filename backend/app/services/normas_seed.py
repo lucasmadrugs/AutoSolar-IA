@@ -5,6 +5,7 @@ from app.services.utility_modules import energisa
 import re
 import uuid
 from datetime import datetime, timezone
+from functools import lru_cache as _lru_cache
 from typing import Any
 
 from sqlalchemy import select
@@ -54,6 +55,10 @@ def _doc(
     status_verificacao: str = "pendente_upload_manual",
     observacao_verificacao: str = "",
     key_suffix: str = "main",
+    nivel_tensao: str = "todos",
+    potencia_max_kw: float | None = None,
+    aplicabilidade: str = "",
+    versao_hash: str | None = None,
 ) -> dict[str, Any]:
     return {
         "categoria": categoria,
@@ -67,6 +72,10 @@ def _doc(
         "status_verificacao": status_verificacao,
         "observacao_verificacao": observacao_verificacao,
         "key_suffix": key_suffix,
+        "nivel_tensao": nivel_tensao,
+        "potencia_max_kw": potencia_max_kw,
+        "aplicabilidade": aplicabilidade,
+        "versao_hash": versao_hash,
     }
 
 
@@ -87,6 +96,8 @@ NATIONAL_REGULATORY_DOCS: list[dict[str, Any]] = [
         status_verificacao="oficial_verificado",
         observacao_verificacao="Texto integral também disponível em https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2022/lei/l14300.htm.",
         key_suffix="lei_14300",
+        nivel_tensao="BT/MT",
+        aplicabilidade="Micro e minigeração (BT e MT)",
     ),
     _doc(
         "norma_mmgd",
@@ -100,6 +111,8 @@ NATIONAL_REGULATORY_DOCS: list[dict[str, Any]] = [
         status_verificacao="oficial_verificado",
         observacao_verificacao="Página oficial ANEEL: https://www.gov.br/aneel/pt-br/assuntos/campanhas/resolucao-1000-da-aneel-seus-direitos-sobre-energia-eletrica-agora-num-so-lugar-2022.",
         key_suffix="ren_1000",
+        nivel_tensao="BT/MT",
+        aplicabilidade="Conexão e SCEE (BT e MT)",
     ),
     _doc(
         "norma_mmgd",
@@ -113,6 +126,8 @@ NATIONAL_REGULATORY_DOCS: list[dict[str, Any]] = [
         status_verificacao="link_portal_sem_pdf",
         observacao_verificacao="Consultar revisão vigente do Módulo 3 do PRODIST no portal oficial da ANEEL e anexar PDF consolidado caso queira consulta offline.",
         key_suffix="prodist_mod3",
+        nivel_tensao="BT/MT",
+        aplicabilidade="Acesso ao sistema de distribuição (BT e MT)",
     ),
     _doc(
         "cad_unifilar",
@@ -126,6 +141,8 @@ NATIONAL_REGULATORY_DOCS: list[dict[str, Any]] = [
         status_verificacao="pendente_upload_manual",
         observacao_verificacao="Norma protegida por direitos autorais da ABNT (aquisição no Catálogo ABNT). Anexe aqui a cópia licenciada do escritório integrador.",
         key_suffix="abnt_nbr_16690",
+        nivel_tensao="BT/MT",
+        aplicabilidade="Arranjos fotovoltaicos (BT e MT)",
     ),
     _doc(
         "padrao_entrada",
@@ -139,6 +156,8 @@ NATIONAL_REGULATORY_DOCS: list[dict[str, Any]] = [
         status_verificacao="pendente_upload_manual",
         observacao_verificacao="Norma protegida por direitos autorais da ABNT. Anexe a cópia licenciada do escritório para consulta interna na plataforma.",
         key_suffix="abnt_nbr_5410",
+        nivel_tensao="BT",
+        aplicabilidade="Instalações elétricas de baixa tensão (BT)",
     ),
     _doc(
         "termos_vistoria",
@@ -152,6 +171,8 @@ NATIONAL_REGULATORY_DOCS: list[dict[str, Any]] = [
         status_verificacao="link_portal_sem_pdf",
         observacao_verificacao="Íntegra oficial disponível em http://www.inmetro.gov.br/legislacao/detalhe.asp?seq_classe=1&seq_ato=2957. Baixar PDF do DOU caso deseje cópia local.",
         key_suffix="inmetro_140",
+        nivel_tensao="BT/MT",
+        aplicabilidade="Equipamentos fotovoltaicos (BT e MT)",
     ),
 ]
 
@@ -697,100 +718,311 @@ def _build_equatorial_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
     }
 
 
-def _build_neoenergia_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
-    portal_map = {
-        "Neoenergia Coelba": "https://www.neoenergia.com/web/bahia",
-        "Neoenergia Celpe": "https://www.neoenergia.com/web/pernambuco",
-        "Neoenergia Cosern": "https://www.neoenergia.com/web/rn",
-        "Neoenergia Elektro": "https://www.neoenergia.com/web/sp/normas-tecnicas",
-        "Neoenergia Brasília": "https://www.neoenergia.com/web/brasilia/sua-casa/normas-tecnicas",
-    }
-    normas_url = portal_map.get(rule.utility_key, "https://www.neoenergia.com/geracao-distribuida")
+def _build_elektro_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
+    from app.services.utility_modules.neo_gd.profiles import ELEKTRO, PROFILES, SOURCES
 
+    portal_gd = PROFILES[ELEKTRO].portal
+    normas_url = "https://www.neoenergia.com/web/sp/normas-tecnicas"
     docs = [
         _doc(
             "norma_mmgd",
-            f"Norma Oficial DIS-NOR-031 (Mai/2025) — Conexão de Microgeradores BT ({rule.short_name})",
+            "Norma Oficial DIS-NOR-031 Rev. 02 (Mai/2025) — Conexão de Microgeradores BT (Elektro)",
             codigo_norma="DIS-NOR-031",
-            revisao="Mai/2025",
+            revisao="Revisão 02 (Mai/2025)",
             data_publicacao="2025-05-27",
             formato="PDF",
-            url_oficial="https://www.neoenergia.com/documents/d/sp/dis-nor-031-pdf?download=true",
-            resumo_exigencias="Norma unificada do Grupo Neoenergia para microgeração BT (≤ 75 kW), incluindo Item 7.12.8 (Diagramas Unifilares Orientativos) e requisitos de SCRPI.",
+            url_oficial=SOURCES["031"]["url"],
+            resumo_exigencias="Norma BT aplicável a microgeração distribuída até 75 kW (incluindo §7.6 desequilíbrio ≤ 63 A, §7.7.1 proibição mono em 3F, §7.8 proteções e §7.12.8 diagramas).",
             status_verificacao="oficial_verificado",
-            observacao_verificacao="Para Minigeração MT consultar DIS-NOR-033 (Mai/2025): https://www.neoenergia.com/documents/d/rn/dis-nor-033-1-pdf?download=true.",
+            observacao_verificacao=f"SHA-256 {SOURCES['031']['sha256']}. Para MT/minigeração (>75 kW), consultar norma específica no portal.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
+            versao_hash=SOURCES["031"]["sha256"],
         ),
         _doc(
             "padrao_entrada",
-            "Norma Oficial DIS-NOR-030 (Rev. 07) — Fornecimento em Tensão Secundária (BT)",
+            "Norma Oficial DIS-NOR-030 (Rev. 07) — Padrão de Entrada BT (Tabela 3 Elektro)",
             codigo_norma="DIS-NOR-030",
             revisao="Revisão 07",
             data_publicacao="2023-05-15",
             formato="PDF",
-            url_oficial="https://www.neoenergia.com/documents/d/sp/dis-nor-030-rev07?download=true",
-            resumo_exigencias="Define padrão de entrada BT unificado Neoenergia (categorias B1/B2/B3 ajustadas para ramais 16 mm² e disjuntor 63 A), medição e aterramento.",
+            url_oficial=SOURCES["030"]["url"],
+            resumo_exigencias="Padrão de entrada em tensão secundária BT. Elektro Tabela 3: bifásicas B0 (50 A) e B1 (63 A); verificar categoria exata e exceção local 220/380 V.",
             status_verificacao="oficial_verificado",
-            observacao_verificacao="Verificado em neoenergia.com.",
+            observacao_verificacao=f"SHA-256 {SOURCES['030']['sha256']}. Confirmar ordem medidor × disjuntor por escrito (§6.12.1.1 vs DIS-NOR-031 §7.8.3).",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
+            versao_hash=SOURCES["030"]["sha256"],
         ),
         _doc(
             "memorial",
-            "Projeto Modelo Oficial MMGD (.XLSM) — FSA + Memorial Descritivo + Unifilar",
-            codigo_norma="DIS-NOR-031 · Projeto Modelo",
-            revisao="2025",
-            data_publicacao="2025",
-            formato="XLSM",
-            url_oficial="https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true",
-            resumo_exigencias="Planilha oficial macro-habilitada Neoenergia reunindo Formulário de Solicitação de Acesso, Memorial Descritivo padronizado e orientações de Diagrama Unifilar.",
-            status_verificacao="oficial_verificado",
-            observacao_verificacao="Modelo publicado pela Neoenergia Brasília; conferir versão estadual no Portal do Integrador da distribuidora local.",
+            "Modelos oficiais (Formulário, Memorial, Unifilar Simplificado) — Portal GD Elektro",
+            codigo_norma="Portal GD Elektro · Modelos",
+            revisao="Vigente no portal",
+            data_publicacao="2026",
+            formato="PORTAL",
+            url_oficial=portal_gd,
+            resumo_exigencias="Os modelos oficiais da Elektro nascem dentro do Portal GD autenticado (não usar planilha .xlsm de Brasília). Baixar, conferir, assinar e reanexar sem alterar os nomes.",
+            status_verificacao="link_portal_sem_pdf",
+            observacao_verificacao="Acesso autenticado exigido no Portal GD Elektro.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
         ),
         _doc(
             "formularios",
-            "Cartilha Interativa Oficial MMGD — Fluxo de Formulários, Documentação e Rateio",
-            codigo_norma="Cartilha MMGD Neoenergia",
+            "Cartilha Interativa Oficial MMGD — Neoenergia Elektro",
+            codigo_norma="Cartilha MMGD Elektro",
             revisao="2025",
             data_publicacao="2025",
             formato="PDF",
-            url_oficial="https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf",
-            resumo_exigencias="Guia visual oficial dos formulários exigidos no portal Neoenergia, envio do Memorial Descritivo padrão e cadastro de percentuais/ordem de prioridade de rateio.",
+            url_oficial=SOURCES["cartilha"]["url"],
+            resumo_exigencias="Guia visual oficial de envio no Portal GD Elektro, documentação necessária e orientações de rateio de créditos.",
             status_verificacao="oficial_verificado",
-            observacao_verificacao="Verificado em neoenergia.com.",
+            observacao_verificacao=f"SHA-256 {SOURCES['cartilha']['sha256']}.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
+            versao_hash=SOURCES["cartilha"]["sha256"],
         ),
         _doc(
             "procuracao",
-            "Requisitos de Procuração Pública ou Particular (Portal Neoenergia)",
+            "Procuração e representação do titular (Portal GD Elektro)",
+            codigo_norma="Portal GD Elektro · Procuração",
+            revisao="Vigente",
+            data_publicacao="2026",
+            formato="PORTAL",
+            url_oficial=portal_gd,
+            resumo_exigencias="Quando solicitante ≠ titular, anexar procuração assinada pelo titular (e contrato/estatuto social para PJ).",
+            status_verificacao="link_portal_sem_pdf",
+            observacao_verificacao="Confirmar exigência de firma ou assinatura digital (gov.br / ICP-Brasil) diretamente no Portal GD Elektro.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW (solicitante ≠ titular)",
+        ),
+        _doc(
+            "cad_unifilar",
+            "DIS-NOR-031 §7.12.8 — Diagramas Unifilares Orientativos BT",
+            codigo_norma="DIS-NOR-031 · §7.12.8",
+            revisao="Revisão 02 (Mai/2025)",
+            data_publicacao="2025-05-27",
+            formato="PDF",
+            url_oficial=SOURCES["031"]["url"],
+            resumo_exigencias="Orientações de diagrama unifilar para microgeração BT (≤ 75 kW). O simplificado do portal não substitui o diagrama completo do projetista.",
+            status_verificacao="oficial_verificado",
+            observacao_verificacao=f"SHA-256 {SOURCES['031']['sha256']}.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
+            versao_hash=SOURCES["031"]["sha256"],
+        ),
+        _doc(
+            "termos_vistoria",
+            "Principais Motivos de Reprovação de Projetos MMGD — Neoenergia Elektro",
+            codigo_norma="Motivos de Reprovação Elektro",
+            revisao="2025",
+            data_publicacao="2025",
+            formato="PDF",
+            url_oficial=SOURCES["motivos"]["url"],
+            resumo_exigencias="Lista oficial dos erros mais comuns de reprovação em projetos fotovoltaicos na área de concessão da Elektro.",
+            status_verificacao="oficial_verificado",
+            observacao_verificacao=f"SHA-256 {SOURCES['motivos']['sha256']}.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
+            versao_hash=SOURCES["motivos"]["sha256"],
+        ),
+        _doc(
+            "portal_canal",
+            "Portal GD Neoenergia Elektro & Central de Normas SP",
+            codigo_norma="Portal GD Elektro",
+            revisao="2026",
+            data_publicacao="2026",
+            formato="PORTAL",
+            url_oficial=portal_gd,
+            resumo_exigencias="Canal direto para solicitação de acesso, consulta de modelos e acompanhamento de protocolos da Elektro.",
+            status_verificacao="link_portal_sem_pdf",
+            observacao_verificacao="Acesso direto ao Portal GD Elektro (SP/MS).",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
+        ),
+    ]
+    regras = {
+        "formatos_aceitos": ["PDF"],
+        "assinatura_aceita": "Confirmar no Portal GD Elektro a exigência de assinatura digital (gov.br / ICP-Brasil) ou procuração aplicável.",
+        "exige_modelo_memorial_proprio": True,
+        "exige_modelo_procuracao_proprio": False,
+        "exige_reconhecimento_firma": None,
+        "exige_dwg_dxf": False,
+        "exige_dsv_ca": False,
+        "atencao_inversao_fluxo": True,
+        "regras_inversao_fluxo": "Aplicável conforme DIS-NOR-031 Rev. 02 (BT ≤ 75 kW) e análise da distribuidora.",
+        "obs_padrao_entrada": "Seguir DIS-NOR-030 Rev. 07 Tabela 3 Elektro (bifásicas B0 50 A / B1 63 A). Confirmar por escrito a ordem medidor → disjuntor geral.",
+        "pegadinhas_reprovacao": [
+            "Usar planilha .xlsm de Brasília em vez dos modelos oficiais gerados no Portal GD Elektro.",
+            "Rateio remoto com soma diferente de 100% nas beneficiárias ou titularidade (CPF/CNPJ) divergente.",
+            "Inversor monofásico em ligação trifásica (vedado pela DIS-NOR-031 §7.7.1).",
+        ],
+        "notas_personalizadas": "",
+    }
+    return {
+        "url_portal_gd": portal_gd,
+        "url_pagina_normas": normas_url,
+        "canal_tecnico": "Portal GD Neoenergia Elektro (gdneoenergiaelektro.neoenergia.com)",
+        "documentos": docs,
+        "regras": regras,
+    }
+
+
+def _build_neoenergia_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
+    from app.services.utility_modules.neo_gd.profiles import PROFILES, SOURCES
+
+    if rule.utility_key == "Neoenergia Elektro":
+        return _build_elektro_profile(rule)
+
+    code_map = {
+        "Neoenergia Coelba": "NEO-COELBA",
+        "Neoenergia Celpe": "NEO-CELPE",
+        "Neoenergia Cosern": "NEO-COSERN",
+        "Neoenergia Brasília": "NEO-BSB",
+    }
+    normas_map = {
+        "Neoenergia Coelba": "https://www.neoenergia.com/web/bahia",
+        "Neoenergia Celpe": "https://www.neoenergia.com/web/pernambuco",
+        "Neoenergia Cosern": "https://www.neoenergia.com/web/rn",
+        "Neoenergia Brasília": "https://www.neoenergia.com/web/brasilia/sua-casa/normas-tecnicas",
+    }
+    profile_code = code_map.get(rule.utility_key)
+    portal_gd = PROFILES[profile_code].portal if profile_code in PROFILES else "https://www.neoenergia.com/geracao-distribuida"
+    normas_url = normas_map.get(rule.utility_key, "https://www.neoenergia.com/geracao-distribuida")
+    is_bsb = rule.utility_key == "Neoenergia Brasília"
+
+    docs = [
+        _doc(
+            "norma_mmgd",
+            f"Norma Oficial DIS-NOR-031 Rev. 02 (Mai/2025) — Conexão de Microgeradores BT ({rule.short_name})",
+            codigo_norma="DIS-NOR-031",
+            revisao="Revisão 02 (Mai/2025)",
+            data_publicacao="2025-05-27",
+            formato="PDF",
+            url_oficial=SOURCES["031"]["url"],
+            resumo_exigencias="Norma unificada BT do Grupo Neoenergia para microgeração (≤ 75 kW). Módulo desta distribuidora está em estudo.",
+            status_verificacao="oficial_verificado",
+            observacao_verificacao=f"SHA-256 {SOURCES['031']['sha256']}.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
+            versao_hash=SOURCES["031"]["sha256"],
+        ),
+        _doc(
+            "padrao_entrada",
+            f"Norma Oficial DIS-NOR-030 (Rev. 07) — Fornecimento BT ({rule.short_name})",
+            codigo_norma="DIS-NOR-030",
+            revisao="Revisão 07",
+            data_publicacao="2023-05-15",
+            formato="PDF",
+            url_oficial=SOURCES["030"]["url"],
+            resumo_exigencias="Padrão de entrada em tensão secundária BT. Conferir tabela regional específica da distribuidora antes de protocolar.",
+            status_verificacao="oficial_verificado",
+            observacao_verificacao=f"SHA-256 {SOURCES['030']['sha256']}.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
+            versao_hash=SOURCES["030"]["sha256"],
+        ),
+        _doc(
+            "memorial",
+            (
+                "Planilha Histórica Brasília (.XLSM) — Confirmar versão vigente no portal"
+                if is_bsb
+                else f"Modelos oficiais no Portal GD ({rule.short_name})"
+            ),
+            codigo_norma="DIS-NOR-031 · Projeto Modelo" if is_bsb else f"Portal GD {rule.short_name}",
+            revisao="Conferir no portal",
+            data_publicacao="2025",
+            formato="XLSM" if is_bsb else "PORTAL",
+            url_oficial=(
+                "https://www.neoenergia.com/documents/d/brasilia/projeto-mmgd-neoenergia-distribuicao-brasilia-xlsm?download=true"
+                if is_bsb
+                else portal_gd
+            ),
+            resumo_exigencias=(
+                "Planilha publicada por Neoenergia Brasília (somente referência histórica; confirmar edição vigente no Portal GD DF)."
+                if is_bsb
+                else "Confirmar modelos oficiais vigentes diretamente no Portal GD desta distribuidora (não reutilizar planilha de Brasília)."
+            ),
+            status_verificacao="link_portal_sem_pdf",
+            observacao_verificacao="Confirmação local obrigatória no portal da distribuidora.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT (em estudo — confirmar no portal local)",
+        ),
+        _doc(
+            "formularios",
+            f"Cartilha / Formulários ({rule.short_name}) — Portal GD",
+            codigo_norma="Portal GD · Formulários",
+            revisao="Vigente no portal",
+            data_publicacao="2025",
+            formato="PDF" if is_bsb else "PORTAL",
+            url_oficial=(
+                "https://www.neoenergia.com/documents/d/brasilia/cartilha_mmgd_interativa_bsb_a4-pdf"
+                if is_bsb
+                else portal_gd
+            ),
+            resumo_exigencias="Guia visual e formulários de solicitação de acesso específicos da distribuidora.",
+            status_verificacao="link_portal_sem_pdf",
+            observacao_verificacao="Confirmar edição vigente no portal da distribuidora.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT (confirmar no portal local)",
+        ),
+        _doc(
+            "procuracao",
+            f"Requisitos de Procuração ({rule.short_name})",
             codigo_norma="Diretrizes Neoenergia",
             revisao="Vigente",
             data_publicacao="2025",
             formato="PORTAL",
-            url_oficial="https://www.neoenergia.com/geracao-distribuida",
-            resumo_exigencias="Exige procuração outorgada pelo titular PF ou representante legal PJ (acompanhada de Contrato/Estatuto Social e ata quando aplicável).",
+            url_oficial=portal_gd,
+            resumo_exigencias="Procuração outorgada pelo titular PF ou representante legal PJ (com contrato/estatuto social).",
             status_verificacao="link_portal_sem_pdf",
-            observacao_verificacao="Anexar modelo próprio de procuração do escritório para protocolo no Portal do Integrador Neoenergia.",
+            observacao_verificacao="Confirmar exigência de firma ou assinatura digital (gov.br / ICP-Brasil) diretamente no Portal GD.",
+            nivel_tensao="todos",
+            aplicabilidade="Representação por terceiros (confirmar no portal local)",
         ),
         _doc(
             "cad_unifilar",
-            "Item 7.12.8 da DIS-NOR-031 (BT) e Figuras 1–5 da DIS-NOR-033 (MT)",
-            codigo_norma="DIS-NOR-031 · Item 7.12.8",
-            revisao="Mai/2025",
+            "DIS-NOR-031 §7.12.8 — Diagramas Unifilares Orientativos BT",
+            codigo_norma="DIS-NOR-031 · §7.12.8",
+            revisao="Revisão 02 (Mai/2025)",
             data_publicacao="2025-05-27",
             formato="PDF",
-            url_oficial="https://www.neoenergia.com/documents/d/sp/dis-nor-031-pdf?download=true",
-            resumo_exigencias="Diagramas Unifilares Orientativos de microgeração BT com inversor e esquemas com Sistema de Controle de Redução de Potência Injetável (SCRPI).",
+            url_oficial=SOURCES["031"]["url"],
+            resumo_exigencias="Diagramas unifilares orientativos de microgeração BT (≤ 75 kW). Minigeração MT requer norma separada no portal.",
             status_verificacao="oficial_verificado",
-            observacao_verificacao="Pranchas vetoriais (.DXF e SVG) no padrão DIS-NOR-031 prontas na aba Modelos de Diagramas.",
+            observacao_verificacao=f"SHA-256 {SOURCES['031']['sha256']}.",
+            nivel_tensao="BT",
+            potencia_max_kw=75.0,
+            aplicabilidade="Microgeração BT até 75 kW",
+            versao_hash=SOURCES["031"]["sha256"],
         ),
         _doc(
             "termos_vistoria",
-            "Norma Oficial DIS-NOR-082 (Rev. 00 Out/2026) — SCRPI e Inversão de Fluxo",
+            "Norma Oficial DIS-NOR-082 (Rev. 00 Out/2026) — SCRPI / MT e Inversão de Fluxo",
             codigo_norma="DIS-NOR-082",
             revisao="Revisão 00 (Out/2026)",
             data_publicacao="2026-10-30",
             formato="PDF",
             url_oficial="https://www.neoenergia.com/documents/d/sp/dis-nor-082-rev00-pdf?download=true",
-            resumo_exigencias="Norma dedicada aos requisitos técnicos de Controle de Redução da Potência Injetável (SCRPI / zero-export) para mitigação de inversão de fluxo na rede Neoenergia.",
-            status_verificacao="oficial_verificado",
-            observacao_verificacao="Verificado em neoenergia.com (30/10/2026).",
+            resumo_exigencias="Requisitos técnicos de controle de redução da potência injetável (SCRPI) quando aplicável.",
+            status_verificacao="link_portal_sem_pdf",
+            observacao_verificacao="Confirmar aplicabilidade e hash da revisão vigente no portal local.",
+            nivel_tensao="MT",
+            potencia_max_kw=None,
+            aplicabilidade="MT / SCRPI (fora do caminho BT)",
         ),
         _doc(
             "portal_canal",
@@ -799,35 +1031,37 @@ def _build_neoenergia_profile(rule: ConcessionariaCadRule) -> dict[str, Any]:
             revisao="2026",
             data_publicacao="2026",
             formato="PORTAL",
-            url_oficial=normas_url,
-            resumo_exigencias="Central oficial de normas DIS-NOR, portal do integrador e atendimento (0800 012 2200 conforme portal GD Neoenergia).",
+            url_oficial=portal_gd,
+            resumo_exigencias="Central oficial de normas DIS-NOR e protocolo digital da distribuidora.",
             status_verificacao="link_portal_sem_pdf",
-            observacao_verificacao="Protocolo digital realizado via Portal de Geração Distribuída da Neoenergia.",
+            observacao_verificacao="Módulo desta distribuidora permanece em estudo.",
+            nivel_tensao="todos",
+            aplicabilidade="Geral / confirmar no portal local",
         ),
     ]
 
     regras = {
-        "formatos_aceitos": ["PDF", "XLSM"],
-        "assinatura_aceita": "Assinatura digital gov.br / ICP-Brasil ou procuração pública/particular com documentos societários (PJ)",
+        "formatos_aceitos": ["PDF", "XLSM"] if is_bsb else ["PDF"],
+        "assinatura_aceita": "Confirmar no Portal GD da distribuidora a exigência de assinatura digital (gov.br / ICP-Brasil) ou procuração aplicável.",
         "exige_modelo_memorial_proprio": True,
         "exige_modelo_procuracao_proprio": False,
         "exige_reconhecimento_firma": None,
         "exige_dwg_dxf": False,
         "exige_dsv_ca": False,
         "atencao_inversao_fluxo": True,
-        "regras_inversao_fluxo": "Regras rigorosas de controle de exportação via SCRPI padronizadas nas normas DIS-NOR-031 (7.12.2), DIS-NOR-033 (6.24.2) e DIS-NOR-082 Rev. 00 (Out/2026).",
-        "obs_padrao_entrada": "Seguir DIS-NOR-030 Rev. 07 (categorias B1/B2/B3 atualizadas com ramal 16 mm² e disjuntor 63 A em entradas bifásicas).",
+        "regras_inversao_fluxo": "Aplicação das regras de inversão de fluxo conforme DIS-NOR-031 Rev. 02 (BT) e confirmação local.",
+        "obs_padrao_entrada": "Seguir tabela regional específica da distribuidora na DIS-NOR-030 Rev. 07 (confirmar enquadramento local).",
         "pegadinhas_reprovacao": [
-            "Usar referências obsoletas (antigas ND.65 / NOR.DISTRIBU) em vez da norma unificada vigente DIS-NOR-031 (Mai/2025).",
-            "Não preencher o Projeto Modelo oficial disponibilizado no portal ou deixar lacunas nos esquemas de controle SCRPI quando houver inversão de fluxo.",
-            "Lista de rateio sem indicação clara de percentuais ou ordem de prioridade.",
+            "Usar referências obsoletas em vez da DIS-NOR-031 Rev. 02 (Mai/2025).",
+            "Reaproveitar planilha de outra distribuidora sem conferir os modelos locais.",
+            "Lista de rateio sem soma exata de 100% nas beneficiárias ou titularidade divergente.",
         ],
         "notas_personalizadas": "",
     }
     return {
-        "url_portal_gd": "https://www.neoenergia.com/geracao-distribuida",
+        "url_portal_gd": portal_gd,
         "url_pagina_normas": normas_url,
-        "canal_tecnico": f"Portal GD Neoenergia ({rule.short_name}) · Central 0800 012 2200",
+        "canal_tecnico": f"Portal GD Neoenergia ({rule.short_name})",
         "documentos": docs,
         "regras": regras,
     }
@@ -2974,7 +3208,17 @@ def ensure_normas_concessionarias_seeded(db: Session) -> dict[str, int]:
                     )
                 )
                 added_docs += 1
-            elif not existing.storage_key:
+            elif (
+                not existing.storage_key
+                or existing.url_oficial != item["url_oficial"]
+                or existing.status_verificacao != item["status_verificacao"]
+                or existing.codigo_norma != item["codigo_norma"]
+            ):
+                if existing.storage_key and existing.url_oficial != item["url_oficial"]:
+                    existing.storage_key = None
+                    existing.original_filename = None
+                    existing.content_type = None
+                    existing.file_size = 0
                 existing.titulo = item["titulo"]
                 existing.codigo_norma = item["codigo_norma"]
                 existing.revisao = item["revisao"]
@@ -2986,9 +3230,63 @@ def ensure_normas_concessionarias_seeded(db: Session) -> dict[str, int]:
                 existing.ultima_verificacao_em = VERIFIED_AT
                 existing.observacao_verificacao = item["observacao_verificacao"]
 
+    # Remove eventuais registros seeded antigos divergentes na Elektro (ex.: DIS-NOR-033/036/082 MT ou .xlsm Brasília)
+    for doc_id, doc_row in list(existing_global_docs.items()):
+        if doc_row.concessionaria_id == "neoenergia-elektro":
+            url_l = (doc_row.url_oficial or "").lower()
+            cod_l = (doc_row.codigo_norma or "").lower()
+            if (
+                "brasilia" in url_l
+                or any(tok in cod_l or tok in url_l for tok in ("dis-nor-033", "dis-nor-036", "dis-nor-082"))
+            ):
+                db.delete(doc_row)
+
     db.commit()
     return {
         "concessionarias_added": added_concs,
         "documentos_added": added_docs,
         "regras_added": added_rules,
     }
+
+
+def get_seeded_doc_metadata() -> dict[str, dict[str, Any]]:
+    """Mapa determinístico de aplicabilidade e hash verificado por ID seeded (sem heurística de texto nem migração SQL)."""
+    return _build_seeded_doc_metadata_cached()
+
+
+@_lru_cache(maxsize=1)
+def _build_seeded_doc_metadata_cached() -> dict[str, dict[str, Any]]:
+    meta: dict[str, dict[str, Any]] = {}
+    for item in NATIONAL_REGULATORY_DOCS:
+        doc_id = _seed_doc_id(None, item["categoria"], item["key_suffix"])
+        meta[doc_id] = {
+            "concessionaria_id": None,
+            "url_oficial": item.get("url_oficial"),
+            "revisao": item.get("revisao") or "",
+            "nivel_tensao": item.get("nivel_tensao") or "BT/MT",
+            "potencia_max_kw": item.get("potencia_max_kw"),
+            "aplicabilidade": item.get("aplicabilidade") or "",
+            "versao_hash": item.get("versao_hash"),
+        }
+    for rule in CONCESSIONARIAS_CAD_RULES.values():
+        conc_id = utility_key_to_slug(rule.utility_key)
+        profile = _build_profile_for_rule(rule)
+        default_nivel = "todos" if conc_id.startswith("neoenergia-") else "BT/MT"
+        for item in profile["documentos"]:
+            doc_id = _seed_doc_id(conc_id, item["categoria"], item["key_suffix"])
+            raw_nivel = item.get("nivel_tensao") or "todos"
+            resolved_nivel = (
+                default_nivel
+                if (raw_nivel == "todos" and not conc_id.startswith("neoenergia-"))
+                else raw_nivel
+            )
+            meta[doc_id] = {
+                "concessionaria_id": conc_id,
+                "url_oficial": item.get("url_oficial"),
+                "revisao": item.get("revisao") or "",
+                "nivel_tensao": resolved_nivel,
+                "potencia_max_kw": item.get("potencia_max_kw"),
+                "aplicabilidade": item.get("aplicabilidade") or "",
+                "versao_hash": item.get("versao_hash"),
+            }
+    return meta

@@ -34,7 +34,7 @@ export function GuidedFlowStatusBar({ flow, activeEtapa, onJumpTo }: GuidedFlowS
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={flow.revisao_final.total_erros_graves > 0 ? "destructive" : cfg.variant}>
             <Icon className="h-3.5 w-3.5" aria-hidden />
-            {flow.rotulo_estado_fluxo ?? "Estudo com pendências"}
+            {flow.honest_status?.rotulo ?? flow.rotulo_estado_fluxo ?? "Estudo exportável — não pronto para protocolo"}
           </Badge>
           {flow.revisao_final.total_erros_graves > 0 && (
             <Badge variant="destructive" className="font-mono">

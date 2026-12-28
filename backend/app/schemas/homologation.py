@@ -3,9 +3,23 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_serializer
 from app.services.utility_modules.energisa_anexos.inputs import OfficialForms
 from app.services.utility_modules.energisa_anexos.survey import Survey
+
+ENERGISA_ONLY_ENTRY_FIELDS = (
+    "ac_spd_side",
+    "mono_fv_single_pole",
+    "entrance_environment",
+    "generation_installed",
+)
+ENERGISA_ONLY_CONFIG_KEYS = (
+    "official_forms",
+    "official_forms_draft",
+    "site_survey",
+    "include_trifilar",
+    *ENERGISA_ONLY_ENTRY_FIELDS,
+)
 
 
 class CreditAllocationItem(BaseModel):
@@ -101,8 +115,13 @@ class ComplianceCheckItem(BaseModel):
     code: str
     title: str
     status: Literal["ok", "warning", "error"]
+    bucket: Literal["bloqueia_exportacao", "bloqueia_protocolo", "confirmacao_rt", "informacao"]
     detail: str
     recommendation: str | None = None
+    action_label: str | None = None
+    target_etapa: str | None = None
+    target_subetapa: str | None = None
+    target_field: str | None = None
 
 
 class EngineeringCalculationSummary(BaseModel):
@@ -181,6 +200,8 @@ class HomologationDossierResponse(EntryData):
     official_forms_draft: OfficialForms | None = None
     form_options: dict | None = None
     revisao_distribuidora_pendente: bool = False
+    neo_pending: list[str] = Field(default_factory=list)
+    neo_review: dict | None = None
     apto_para_protocolo: bool = False
     status_desenho: str
     status_assinatura: str | None = None
@@ -219,3 +240,21 @@ class HomologationDossierResponse(EntryData):
     has_blocking_errors: bool
     package_files: list[DossierPackageFileItem]
     applicable_norms: list[str]
+    entry_summary: dict = Field(default_factory=dict)
+    available_modalities: list[dict] = Field(default_factory=list)
+    honest_status: dict = Field(default_factory=dict)
+    portal_gd_url: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _serialize_module_fields(self, handler):
+        data = handler(self)
+        if not isinstance(data, dict):
+            return data
+        is_energisa = (
+            str(self.modulo_normativo or "").lower().startswith("energisa")
+            or "energisa" in str(self.utility_company or "").lower()
+        )
+        if not is_energisa:
+            for field in ENERGISA_ONLY_ENTRY_FIELDS:
+                data.pop(field, None)
+        return data

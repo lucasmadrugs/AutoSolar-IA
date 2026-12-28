@@ -52,6 +52,9 @@ def get_normas_documentos(
     status: str | None = Query(default=None),
     busca: str | None = Query(default=None),
     incluir_nacionais: bool = Query(default=True),
+    nivel_tensao: str | None = Query(default=None),
+    potencia_kw: float | None = Query(default=None, ge=0),
+    aplicabilidade: str | None = Query(default=None),
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> NormasDocumentosListResponse:
@@ -65,6 +68,9 @@ def get_normas_documentos(
         status_filter=status,
         busca=busca,
         incluir_nacionais=incluir_nacionais,
+        nivel_tensao=nivel_tensao,
+        potencia_kw=potencia_kw,
+        aplicabilidade=aplicabilidade,
     )
 
 
@@ -78,6 +84,9 @@ def get_normas_concessionarias(
     busca: str | None = Query(default=None),
     apenas_pendencias: bool = Query(default=False),
     apenas_no_cofre: bool = Query(default=False),
+    nivel_tensao: str | None = Query(default=None),
+    potencia_kw: float | None = Query(default=None, ge=0),
+    aplicabilidade: str | None = Query(default=None),
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> NormasConcessionariasListResponse:
@@ -92,6 +101,9 @@ def get_normas_concessionarias(
         busca=busca,
         apenas_pendencias=apenas_pendencias,
         apenas_no_cofre=apenas_no_cofre,
+        nivel_tensao=nivel_tensao,
+        potencia_kw=potencia_kw,
+        aplicabilidade=aplicabilidade,
     )
 
 

@@ -45,6 +45,7 @@ async def extract_invoice_endpoint(
         integrador_id=ctx.integrador_id,
         projeto_id="rascunho",
     )
+    db.commit()
     extracted, status, method, confidence, warnings, preview = await extract_saved_invoice(db, ctx, saved)
 
     sizing = quick_site_preview(

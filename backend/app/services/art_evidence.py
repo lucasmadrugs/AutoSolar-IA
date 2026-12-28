@@ -181,12 +181,30 @@ def reuse_verified_pdf():
         _cache.reset(token)
 
 
-def verified_bytes(project):
-    meta = attachment(project)
+def has_verified_metadata(project, meta=None):
+    """Confirma integridade estrutural de metadados/hash sem ler os bytes do arquivo."""
+    meta = attachment(project) if meta is None else meta
+    if not isinstance(meta, dict):
+        return False
     key = meta.get("storage_key", "")
     prefix = f"tenants/{project.integrador_id}/projetos/{project.id}/{KIND}/"
-    if not meta.get("sha256") or not re.fullmatch(re.escape(prefix) + r"[a-f0-9]{32}\.pdf", key):
+    digest = meta.get("sha256")
+    size = meta.get("file_size")
+    return bool(
+        isinstance(key, str)
+        and re.fullmatch(re.escape(prefix) + r"[a-f0-9]{32}\.pdf", key)
+        and isinstance(digest, str)
+        and re.fullmatch(r"[a-f0-9]{64}", digest)
+        and isinstance(size, int)
+        and size > 0
+    )
+
+
+def verified_bytes(project):
+    meta = attachment(project)
+    if not has_verified_metadata(project, meta):
         return None
+    key = meta.get("storage_key", "")
     cache = _cache.get()
     pair = key, meta["sha256"]
     if cache is not None and pair in cache:
@@ -285,7 +303,7 @@ def review_attachment(project, draft, eng, *, check_file):
             if required
             else "Sem exigência de anexo no checklist atual.",
         )
-    elif not digest or (check_file and verified_bytes(project) is None):
+    elif not digest or not has_verified_metadata(project, meta) or (check_file and verified_bytes(project) is None):
         state, message = "indisponivel", "Arquivo antigo, ausente ou alterado. Anexe novamente o PDF emitido."
     elif any(r["state"] == "divergente" for r in rows):
         state, message = (
@@ -305,7 +323,6 @@ def review_attachment(project, draft, eng, *, check_file):
         and check.get("user_id")
         and check.get("at")
         and set(attestations).issubset(check.get("attested_items", []))
-        and check_file
     ):
         state, message = (
             "conferido",
@@ -330,7 +347,7 @@ def review_attachment(project, draft, eng, *, check_file):
         "project_fingerprint": project_fp,
         "blocked": state != "conferido" and (required or bool(meta)),
         "can_confirm": bool(
-            check_file
+            (check_file or has_verified_metadata(project, meta))
             and state in ("manual", "revisar")
             and not missing
             and (draft.protocol_number or draft.validation_code)

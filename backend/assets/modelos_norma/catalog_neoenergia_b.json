@@ -3,15 +3,13 @@
     "filename": "modelo_diagrama_norma_neoenergia_elektro.pdf",
     "pages": 36,
     "sources": [
-      "DIS-NOR-033",
       "DIS-NOR-031",
       "DIS-NOR-030",
       "DIS-NOR-082",
-      "DIS-NOR-067",
-      "Manual técnico MT"
+      "DIS-NOR-067"
     ],
     "table": 3,
-    "description": "Recortes da Neoenergia com a tabela regional 3 da DIS-NOR-030. A posição da proteção geral em BT ainda requer confirmação."
+    "description": "Recortes BT da Neoenergia Elektro com a tabela regional 3 da DIS-NOR-030 (B0 50 A / B1 63 A). A posição da proteção geral em BT ainda requer confirmação escrita."
   },
   "Neoenergia Cosern": {
     "filename": "modelo_diagrama_norma_neoenergia_cosern.pdf",

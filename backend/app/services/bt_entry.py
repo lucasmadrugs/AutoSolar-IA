@@ -92,11 +92,14 @@ def review_entry(project, slug: str, config: dict) -> EntryReview:
         if slug.startswith("edp-") and not project.installation_address:
             warnings.append("Informar rua e número nas placas de advertência da EDP.")
     if slug.startswith("neoenergia-"):
+        if config.get("grid_voltage") and config["grid_voltage"] not in module.available_grids(code):
+            errors.append("Tensão fora da tabela da distribuidora Neoenergia selecionada.")
         warnings.append(ORDER_REVIEW)
         if slug == "neoenergia-elektro":
-            if config.get("grid_voltage") and grid != "127/220 V":
+            from .utility_modules.neo_gd.validation import exceptional_grid
+            if config.get("grid_voltage") and grid != "127/220 V" and not exceptional_grid(project, config["grid_voltage"]):
                 errors.append("Fora do estudo Elektro em 220/127 V. Conferir a nota 18 e a tabela 4.")
-            warnings.append("Conferir carga e demanda. Não aplicar a categorias rurais nem à exceção de tensão.")
+            warnings.append("Conferir carga, demanda e categoria da Tabela 3. Documentar a rede de exceção.")
         if slug in NEO_TABELA_2 and poles == 1:
             warnings.append("Confirmar cabo concêntrico e caixa polifásica (DIS-NOR-030, pp. 33 e 60).")
         if slug == "neoenergia-brasilia":
