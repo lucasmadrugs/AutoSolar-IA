@@ -115,4 +115,7 @@ def review_entry(project, slug: str, config: dict) -> EntryReview:
         if not confirmed:
             warnings.append("Definir os polos do disjuntor FV com o RT.")
         spec = spec.replace("Monopolar/Bipolar (1P/2P)", "Unipolar (1P)" if confirmed else "polos pendentes do RT")
+    elif slug.startswith(("cpfl-", "rge-")) and poles == 1:
+        # GED 13 §6.12.1: atendimento monofásico F+N utiliza disjuntor geral unipolar (1P); FV segue 1P (F+N).
+        spec = spec.replace("Monopolar/Bipolar (1P/2P)", "Unipolar (1P)")
     return EntryReview(phases, grid, general, comparison, spec, tuple(warnings), tuple(errors), spd, installed)

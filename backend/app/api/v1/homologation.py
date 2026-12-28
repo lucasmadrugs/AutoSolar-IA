@@ -668,7 +668,7 @@ async def upload_homologation_photo(
 @router.post("/projects/{project_id}/homologation/document/{doc_key}")
 def download_individual_homologation_pdf(
     project_id: str,
-    doc_key: Literal["memorial", "access_form", "procuracao", "plaque", "datasheets", "official_sheet", "official_print", "official_compensation", "cad_pdf", "cad_dxf", "site_pdf", "site_dxf", "tri_pdf", "tri_dxf"],
+    doc_key: Literal["memorial", "access_form", "procuracao", "plaque", "datasheets", "official_sheet", "official_print", "official_compensation", "cpfl_anexo_e", "cpfl_anexo_f", "cpfl_anexo_g1", "cpfl_anexo_g2", "cpfl_portal_mirror", "cad_pdf", "cad_dxf", "site_pdf", "site_dxf", "tri_pdf", "tri_dxf"],
     payload: HomologationConfigInput | None = None,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
@@ -701,7 +701,33 @@ def download_individual_homologation_pdf(
             safe_code = project.code.replace("/", "-")
 
             media_type = "application/pdf"
-            if doc_key in ("site_pdf", "site_dxf"):
+            if doc_key.startswith("cpfl_"):
+                from app.services.engineering_engine import compute_engineering_result
+                from app.services.utility_modules.coordinates import format_sirgas_bundle
+                from app.services.utility_modules.cpfl_gd import forms as cpfl_forms
+
+                mod_doc, inv_doc = match_project_equipment_docs(
+                    db,
+                    project,
+                    module_doc_id=(payload.module_doc_id if payload else None) or (project.homologation_config or {}).get("module_doc_id"),
+                    inverter_doc_id=(payload.inverter_doc_id if payload else None) or (project.homologation_config or {}).get("inverter_doc_id"),
+                )
+                eng_cpfl = compute_engineering_result(
+                    project, db=db, mod_doc=mod_doc, inv_doc=inv_doc,
+                    config_override=payload.model_dump(exclude_unset=True) if payload else None,
+                )
+                coords_cpfl = format_sirgas_bundle(
+                    dossier.latitude, dossier.longitude, confirmada=bool(dossier.latitude and dossier.longitude)
+                )
+                filename, pdf_bytes = cpfl_forms.generate_package_files(
+                    project, _merge_config(project, payload), profile, dossier.sigla_distribuidora,
+                    dossier, eng_cpfl, coords_cpfl, mod_doc=mod_doc, inv_doc=inv_doc, key=doc_key,
+                )
+                if filename.lower().endswith(".docx"):
+                    media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                elif filename.lower().endswith(".xlsx"):
+                    media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            elif doc_key in ("site_pdf", "site_dxf"):
                 from app.services.utility_modules.energisa_anexos import board
                 if not dossier.modulo_normativo or not dossier.site_survey:
                     raise HTTPException(422, "Informe o levantamento da entrada para gerar a prancha 03B.")

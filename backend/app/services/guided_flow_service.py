@@ -41,6 +41,7 @@ from app.services.homologation_service import evaluate_homologation_dossier
 from app.services.location import Confirmation, SiteUpdate, confirmed, read_site, save_site
 from app.services.normas_seed import utility_key_to_slug
 from app.services.utility_modules import BY_SLUG, manifest_for, module_for
+from app.services.utility_modules.cpfl_gd import CPFL_UPLOADS
 from app.services.utility_modules.neo_gd import evidence as neo
 from app.services.utility_modules.coordinates import format_sirgas_bundle
 from app.services.utility_modules.manifest import (
@@ -65,6 +66,7 @@ STEP_TITLE_BY_ID: dict[str, str] = {sid: title for sid, _, title, _ in STEP_ORDE
 
 UPLOAD_LABELS: dict[str, str] = {
     **neo.UPLOADS,
+    **CPFL_UPLOADS,
     "procuracao_assinada": "Procuração assinada pelo titular",
     "art_assinada": "PDF da ART/TRT emitida (CREA/CFT)",
     "identificacao_titular": "Documento de identificação do titular (RG/CNH ou Contrato Social PJ)",
@@ -243,6 +245,7 @@ def handle_utility_switch(project: Project, old_utility: str, new_utility: str, 
             if isinstance(entry, dict) and entry.get("storage_key") and entry["storage_key"] not in live_photo_keys:
                 neo_previous.append({"doc_kind": kind, **entry})
     ess_previous = [v for k, v in files.items() if k in ess_review.EVIDENCE.values()]
+    cpfl_previous = [v for k, v in files.items() if k in CPFL_UPLOADS]
     if neo_previous:
         from .utility_modules.neo_gd.retention import archive
         state["uploads"] = {k: v for k, v in files.items() if k not in neo.UPLOADS}
@@ -256,6 +259,16 @@ def handle_utility_switch(project: Project, old_utility: str, new_utility: str, 
             history_key="attachment_history",
             audit_action="ATTACHMENT_HISTORY_PURGED",
             allowed_kinds=frozenset(ess_review.EVIDENCE.values()),
+        )
+        files = dict(state.get("uploads") or {})
+    if cpfl_previous:
+        from app.services.attachment_retention import archive_replaced_version
+        state["uploads"] = {k: v for k, v in files.items() if k not in CPFL_UPLOADS}
+        archive_replaced_version(
+            db, ctx, project, state, cpfl_previous,
+            history_key="attachment_history",
+            audit_action="ATTACHMENT_HISTORY_PURGED",
+            allowed_kinds=frozenset(CPFL_UPLOADS.keys()),
         )
 
     archived = list(state.get("archived_module_deltas") or [])
@@ -521,6 +534,8 @@ def build_guided_flow_response(
         if doc_kind in ess_review.EVIDENCE.values():
             continue  # A revisão ESS exibe somente os itens aplicáveis e o hash conferido.
         if doc_kind in neo.UPLOADS and manifest.identidade.id != neo.GROUP:
+            continue
+        if doc_kind in CPFL_UPLOADS and not manifest.identidade.id.startswith("cpfl/"):
             continue
         info = raw_uploads.get(doc_kind) or {}
         uploads_map[doc_kind] = UploadStatusItem(
@@ -1051,6 +1066,15 @@ def build_guided_flow_response(
             project, profile, dossier, compute_engineering_result(project, db=db), coords_bundle
         )
 
+    cpfl_portal = None
+    if dossier.sigla_distribuidora in ("CPFL-P", "CPFL-PIR", "CPFL-SC"):
+        from app.services.engineering_engine import compute_engineering_result
+        from app.services.utility_modules.cpfl_gd.portal import build_cpfl_portal_sheet
+
+        cpfl_portal = build_cpfl_portal_sheet(
+            project, profile, dossier, compute_engineering_result(project, db=db), coords_bundle, extra_fields
+        )
+
     from app.services.homologation_service import compute_honest_status
 
     unified_honest = dict(dossier.honest_status or compute_honest_status(
@@ -1083,6 +1107,7 @@ def build_guided_flow_response(
         credit_change_requested=app_ctx["credit_change_requested"],
         neo_review=dossier.neo_review,
         neo_portal=neo_portal,
+        cpfl_portal=cpfl_portal,
         module_fields=extra_fields,
         uploads=uploads_map,
         invalidation=InvalidationStatus(
