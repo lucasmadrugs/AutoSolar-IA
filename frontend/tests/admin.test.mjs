@@ -79,6 +79,7 @@ test("AdminShell expõe navegação lateral, atalhos globais reais e selo soment
 
   for (const href of [
     "/admin",
+    "/admin/crm",
     "/admin/empresas",
     "/admin/usuarios",
     "/admin/projetos",
