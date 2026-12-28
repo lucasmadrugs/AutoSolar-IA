@@ -145,7 +145,7 @@ function NormaFormModalInner({
     if (ext === "DWG" || ext === "DXF") setFormato("DWG/DXF");
     else if (ext) setFormato(ext);
     if (statusVerificacao === "pendente_upload_manual" || statusVerificacao === "link_portal_sem_pdf") {
-      setStatusVerificacao(escopo === "global" ? "oficial_verificado" : "arquivo_proprio");
+      setStatusVerificacao("arquivo_proprio");
     }
   };
 
@@ -420,6 +420,9 @@ function NormaFormModalInner({
                   </option>
                 ))}
               </Select>
+              <p className="text-[11px] text-[var(--ink-muted)]">
+                Status &ldquo;Oficial verificado&rdquo; exige URL https://, revisão, data de verificação e hash SHA-256 (64 hex) nas observações.
+              </p>
             </div>
           </div>
 

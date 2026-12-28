@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import html
 import json
+from uuid import uuid4
 from datetime import datetime, timezone
 from typing import Any
 
@@ -32,6 +33,7 @@ from app.schemas.guided_flow import (
     SubetapaAvaliada,
     UploadStatusItem,
 )
+from app.schemas.homologation import ENERGISA_ONLY_CONFIG_KEYS
 from app.services.art_service import build_art_draft
 from app.services.bt_entry import review_entry
 from app.services.concessionarias_rules import get_concessionaria_rule, requires_utility_review
@@ -39,6 +41,7 @@ from app.services.homologation_service import evaluate_homologation_dossier
 from app.services.location import Confirmation, SiteUpdate, confirmed, read_site, save_site
 from app.services.normas_seed import utility_key_to_slug
 from app.services.utility_modules import BY_SLUG, manifest_for, module_for
+from app.services.utility_modules.neo_gd import evidence as neo
 from app.services.utility_modules.coordinates import format_sirgas_bundle
 from app.services.utility_modules.manifest import (
     ManifestoModulo,
@@ -61,10 +64,11 @@ STEP_ID_BY_NUMBER: dict[int, str] = {num: sid for sid, num, _, _ in STEP_ORDER}
 STEP_TITLE_BY_ID: dict[str, str] = {sid: title for sid, _, title, _ in STEP_ORDER}
 
 UPLOAD_LABELS: dict[str, str] = {
+    **neo.UPLOADS,
     "procuracao_assinada": "Procuração assinada pelo titular",
     "art_assinada": "PDF da ART/TRT emitida (CREA/CFT)",
     "identificacao_titular": "Documento de identificação do titular (RG/CNH ou Contrato Social PJ)",
-    "vista_frontal_padrao": "Vista frontal / levantamento real do padrão (013.13)",
+    "vista_frontal_padrao": "Vista frontal / levantamento real do padrão",
     "planta_situacao": "Planta de situação georreferenciada (UTM)",
     "ess_ensaio": "Relatório de ensaio",
     "ess_certificado": "Certificado do inversor",
@@ -85,7 +89,7 @@ def _guided_state_raw(project: Project) -> dict[str, Any]:
 
 def _set_guided_state_raw(project: Project, state: dict[str, Any]) -> None:
     hom_cfg = dict(project.homologation_config or {})
-    hom_cfg["guided_flow"] = state
+    hom_cfg["guided_flow"] = dict(state)
     project.homologation_config = hom_cfg
 
 
@@ -108,8 +112,14 @@ def compute_base_fingerprint(project: Project, profile: TechnicalProfile | None)
         "entrance_breaker_a": hom_cfg.get("entrance_breaker_a"),
         "grid_voltage": getattr(project, "grid_voltage", None) or hom_cfg.get("grid_voltage"),
         "inverter_phases": hom_cfg.get("inverter_phases"),
-        "entrance_environment": hom_cfg.get("entrance_environment"),
-        "generation_installed": hom_cfg.get("generation_installed"),
+        **(
+            {
+                "entrance_environment": hom_cfg.get("entrance_environment"),
+                "generation_installed": hom_cfg.get("generation_installed"),
+            }
+            if "energisa" in (project.utility_company or "").lower()
+            else {}
+        ),
         "remote_self_consumption": bool(hom_cfg.get("remote_self_consumption", False)),
         "credit_allocations": hom_cfg.get("credit_allocations") or [],
         "module_doc_id": hom_cfg.get("module_doc_id"),
@@ -149,6 +159,9 @@ def compute_base_fingerprint(project: Project, profile: TechnicalProfile | None)
         payload["ess_profile"] = ess_review.profile_digest(profile)
         payload["ess_evidence"] = {k: ((state.get("uploads") or {}).get(k) or {}).get("sha256")
                                    for k in ess_review.EVIDENCE.values()}
+    if project.utility_company == "Neoenergia Elektro":
+        payload["module_fields"] = neo.technical_fields(neo.fields(project))
+        payload["anexos"] = state.get("uploads") or {}
     raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
@@ -176,7 +189,7 @@ def record_artifact_generation(
     return fp
 
 
-def handle_utility_switch(project: Project, old_utility: str, new_utility: str) -> dict[str, Any] | None:
+def handle_utility_switch(project: Project, old_utility: str, new_utility: str, *, db=None, ctx=None) -> dict[str, Any] | None:
     """
     Ao trocar a concessionária do projeto:
     - preserva integralmente todos os dados canônicos (cliente, UC, equipamentos, RT, coordenadas);
@@ -190,40 +203,87 @@ def handle_utility_switch(project: Project, old_utility: str, new_utility: str) 
     old_group = old_mod.ID if old_mod else f"generico/{old_utility}"
     new_group = new_mod.ID if new_mod else f"generico/{new_utility}"
 
-    state = _guided_state_raw(project)
+    from app.services.storage_service import extract_storage_key_from_ref
+
+    hom_cfg = dict(project.homologation_config or {})
+    live_photo_keys = {
+        extract_storage_key_from_ref(str(hom_cfg.get(f)))
+        for f in ("entrance_photo_url", "breaker_photo_url")
+        if hom_cfg.get(f)
+    }
+    prior_neo_photos = hom_cfg.pop("neo_photos", None)
+    for foreign_key in ENERGISA_ONLY_CONFIG_KEYS:
+        hom_cfg.pop(foreign_key, None)
+    if hom_cfg.get("credit_allocations"):
+        hom_cfg["credit_allocations"] = [
+            {k: v for k, v in row.items() if k != "document"}
+            for row in hom_cfg["credit_allocations"]
+            if isinstance(row, dict)
+        ]
+    project.homologation_config = hom_cfg
+
+    state = dict(hom_cfg.get("guided_flow") or {})
     state.pop("ess_confirmations", None)
     state.pop("ess_revision", None)
+    state.pop("neo_review", None)
+    state.pop("neo_events", None)
+    state.pop("credit_change_requested", None)
     all_fields = dict(state.get("module_fields") or {})
     discarded_fields: list[str] = []
 
-    if old_group != new_group:
-        old_delta = all_fields.pop(old_group, None)
-        # Compatibilidade se salvo de forma plana anteriormente
-        if not old_delta and all_fields:
-            flat_keys = [k for k, v in all_fields.items() if not isinstance(v, dict)]
-            if flat_keys:
-                old_delta = {k: all_fields.pop(k) for k in flat_keys}
-        if isinstance(old_delta, dict) and old_delta:
-            discarded_fields = sorted(str(k) for k, v in old_delta.items() if v not in (None, "", []))
-            archived = list(state.get("archived_module_deltas") or [])
+    if old_group == neo.GROUP:
+        old_group = manifest_for(old_utility).identidade.id
+    if new_group == neo.GROUP:
+        new_group = manifest_for(new_utility).identidade.id
+
+    files = dict(state.get("uploads") or {})
+    neo_previous = [v for k, v in files.items() if k in neo.UPLOADS]
+    if isinstance(prior_neo_photos, dict):
+        for kind, entry in prior_neo_photos.items():
+            if isinstance(entry, dict) and entry.get("storage_key") and entry["storage_key"] not in live_photo_keys:
+                neo_previous.append({"doc_kind": kind, **entry})
+    ess_previous = [v for k, v in files.items() if k in ess_review.EVIDENCE.values()]
+    if neo_previous:
+        from .utility_modules.neo_gd.retention import archive
+        state["uploads"] = {k: v for k, v in files.items() if k not in neo.UPLOADS}
+        archive(db, ctx, project, state, neo_previous)
+        files = dict(state.get("uploads") or {})
+    if ess_previous:
+        from app.services.attachment_retention import archive_replaced_version
+        state["uploads"] = {k: v for k, v in files.items() if k not in ess_review.EVIDENCE.values()}
+        archive_replaced_version(
+            db, ctx, project, state, ess_previous,
+            history_key="attachment_history",
+            audit_action="ATTACHMENT_HISTORY_PURGED",
+            allowed_kinds=frozenset(ess_review.EVIDENCE.values()),
+        )
+
+    archived = list(state.get("archived_module_deltas") or [])
+    for group_key, group_val in list(all_fields.items()):
+        if isinstance(group_val, dict) and group_val:
+            discarded_fields.extend(sorted(str(k) for k, v in group_val.items() if v not in (None, "", [])))
             archived.append({
                 "utility": old_utility,
-                "module_id": old_group,
+                "module_id": str(group_key),
                 "archived_at": _utcnow_iso(),
-                "fields": old_delta,
+                "fields": group_val,
             })
-            state["archived_module_deltas"] = archived[-10:]
-        state["module_fields"] = all_fields
+        elif group_val not in (None, "", []):
+            discarded_fields.append(str(group_key))
+    if archived:
+        state["archived_module_deltas"] = archived[-10:]
+    # Nunca ressuscitar rascunho de outra distribuidora ao alternar.
+    state["module_fields"] = {}
 
     notice = {
         "anterior": old_utility,
         "atual": new_utility,
-        "campos_descartados": discarded_fields,
+        "campos_descartados": sorted(set(discarded_fields)),
         "mensagem": (
             f"Concessionária alterada de {old_utility} para {new_utility}. "
             "Dados canônicos (cliente, UC, equipamentos, RT e coordenadas) foram preservados. "
             + (
-                f"Campos específicos do módulo anterior arquivados: {', '.join(discarded_fields)}."
+                f"Campos específicos do módulo anterior arquivados: {', '.join(sorted(set(discarded_fields)))}."
                 if discarded_fields
                 else "Nenhum campo específico do módulo anterior precisou ser descartado."
             )
@@ -278,6 +338,8 @@ def _module_extras(fields: dict[str, Any], manifest: ManifestoModulo, *, writing
                     raise HTTPException(422, f"Escolha uma opção válida para {field.rotulo}.")
                 # Opção legada removida do manifesto volta a ficar pendente.
                 extras.pop(field.id)
+    if writing and manifest.identidade.id.startswith(neo.GROUP):
+        neo.validate_inputs(extras, manifest)
     return extras
 
 
@@ -458,6 +520,8 @@ def build_guided_flow_response(
     for doc_kind, label in UPLOAD_LABELS.items():
         if doc_kind in ess_review.EVIDENCE.values():
             continue  # A revisão ESS exibe somente os itens aplicáveis e o hash conferido.
+        if doc_kind in neo.UPLOADS and manifest.identidade.id != neo.GROUP:
+            continue
         info = raw_uploads.get(doc_kind) or {}
         uploads_map[doc_kind] = UploadStatusItem(
             doc_kind=doc_kind,
@@ -648,7 +712,10 @@ def build_guided_flow_response(
     for chk in dossier.checklist:
         if chk.code in ("PROTOCOL", "SITE_PHOTOS") or chk.status == "ok":
             continue
-        etapa_dest, campo_dest = check_dest_map.get(chk.code, ("equipamentos", None))
+        fallback_etapa, fallback_campo = check_dest_map.get(chk.code, ("equipamentos", None))
+        etapa_dest = chk.target_etapa or fallback_etapa
+        subetapa_dest = chk.target_subetapa
+        campo_dest = chk.target_field or fallback_campo
         add_pendencia(
             codigo=f"CHK_{chk.code}",
             titulo=chk.title,
@@ -659,6 +726,7 @@ def build_guided_flow_response(
             else f"{rule.norm_code} · ABNT NBR 16690 / NBR 5410",
             severidade="erro_grave" if chk.status == "error" else "pendencia",
             etapa_destino=etapa_dest,
+            subetapa_destino=subetapa_dest,
             campo_destino=campo_dest,
         )
 
@@ -698,6 +766,12 @@ def build_guided_flow_response(
             campo_destino="procuracao_assinada",
         )
 
+    for idx, reason in enumerate(dossier.neo_pending):
+        add_pendencia(
+            codigo=f"NEO_REVISAO_{idx}", titulo=reason, o_que_falta=reason,
+            por_que_exigido="Conferência documental e técnica do projeto.",
+            norma_ref=rule.norm_code, severidade="pendencia", etapa_destino="documentos_concessionaria",
+        )
     readiness = []
     report = None
     # 6. Validações estruturadas específicas do módulo registrado
@@ -716,7 +790,7 @@ def build_guided_flow_response(
             if code == "ESS" and item["codigo"] == "ENERGISA_ANEXO_III_CONTINUACAO":
                 continue
             add_pendencia(**item)
-        if getattr(module, "STRICT_STUDY_BLOCKING", False):
+        if getattr(module, "STRICT_STUDY_BLOCKING", False) or code == neo.ELEKTRO:
             from app.services.engineering_engine import compute_engineering_result
 
             eng_findings = compute_engineering_result(project, db=db)
@@ -772,7 +846,7 @@ def build_guided_flow_response(
                 "(ex.: B1, B2, B3, B4 ou Grupo A)."
             ),
             por_que_exigido="A classe sem subgrupo na fatura não pode ser convertida automaticamente em B1–B4.",
-            norma_ref="REN ANEEL 1.000/2021 · NDU 013 v9.0",
+            norma_ref="REN ANEEL 1.000/2021",
             severidade="pendencia",
             etapa_destino="cliente_uc",
             campo_destino="subgroup",
@@ -968,6 +1042,30 @@ def build_guided_flow_response(
             etapa_destino="cliente_uc",
         )
 
+    neo_portal = None
+    if dossier.sigla_distribuidora == neo.ELEKTRO:
+        from app.services.engineering_engine import compute_engineering_result
+        from app.services.utility_modules.neo_gd.portal import build_elektro_portal_sheet
+
+        neo_portal = build_elektro_portal_sheet(
+            project, profile, dossier, compute_engineering_result(project, db=db), coords_bundle
+        )
+
+    from app.services.homologation_service import compute_honest_status
+
+    unified_honest = dict(dossier.honest_status or compute_honest_status(
+        bloqueios_exportacao=dossier.bloqueios_exportacao,
+        apto_para_protocolo=apto_final,
+        art_blocked=bool(dossier.art_review.get("blocked", True)),
+    ))
+    rotulo_estado_fluxo = unified_honest["rotulo"]
+    if not bloqueado_estudo and not apto_final and total_erros_graves == 0 and not fora_do_escopo:
+        rotulo_prontidao = unified_honest["rotulo"]
+    elif bloqueado_estudo or total_erros_graves > 0:
+        rotulo_prontidao = unified_honest["rotulo"]
+    elif apto_final and not pendencias:
+        rotulo_prontidao = unified_honest["rotulo"]
+
     return GuidedFlowResponse(
         project_id=project.id,
         project_code=project.code,
@@ -983,6 +1081,8 @@ def build_guided_flow_response(
         coordenadas_sirgas=coords_payload,
         applicant_is_holder=app_ctx["applicant_is_holder"],
         credit_change_requested=app_ctx["credit_change_requested"],
+        neo_review=dossier.neo_review,
+        neo_portal=neo_portal,
         module_fields=extra_fields,
         uploads=uploads_map,
         invalidation=InvalidationStatus(
@@ -1008,6 +1108,7 @@ def build_guided_flow_response(
         ),
         estado_fluxo=estado_fluxo,
         rotulo_estado_fluxo=rotulo_estado_fluxo,
+        honest_status=unified_honest,
         proxima_acao=proxima_acao,
         consequencia_estado=consequencia_estado,
         pendencias_por_etapa=pendencias_por_etapa,
@@ -1019,6 +1120,7 @@ def update_guided_flow_state(
     project: Project,
     profile: TechnicalProfile | None,
     payload: GuidedFlowStateUpdate,
+    *, actor: str | None = None, actor_name: str | None = None,
 ) -> GuidedFlowResponse:
     """Atualiza etapa/subetapa respeitando o desbloqueio sequencial, campos extras do manifesto e pino SIRGAS2000."""
     state = _guided_state_raw(project)
@@ -1075,6 +1177,7 @@ def update_guided_flow_state(
     if payload.dispensar_aviso_troca:
         state.pop("utility_switch_notice", None)
 
+    previous = neo.fields(project)
     if payload.module_fields is not None:
         all_fields = dict(state.get("module_fields") or {})
         group_id = manifest.identidade.id
@@ -1143,6 +1246,21 @@ def update_guided_flow_state(
     state["maior_etapa_desbloqueada"] = maior
     state["visitadas"] = sorted(visitadas)
     _set_guided_state_raw(project, state)
+    if payload.neo_confirm_hash:
+        current = evaluate_homologation_dossier(db, project, profile).neo_review
+        if not actor or not current or payload.neo_confirm_hash != current["digest"]:
+            raise HTTPException(409, "A versão mudou. Salve e confira os dados atuais.")
+        state["neo_review"] = {"digest": payload.neo_confirm_hash, "at": _utcnow_iso(), "actor": actor, "name": actor_name}
+        _set_guided_state_raw(project, dict(state))
+    if manifest.identidade.id == neo.GROUP:
+        event = neo.new_event(previous, neo.fields(project))
+        if event:
+            if event["neo_etapa"] == "Pronto para portal":
+                result = build_guided_flow_response(db, project, profile)
+                if result.revisao_final.bloqueado_exportacao_pronto:
+                    raise HTTPException(422, "Resolva as pendências antes de marcar como pronto.")
+            state["neo_events"] = [*state.get("neo_events", []), dict(event, id=uuid4().hex, at=_utcnow_iso(), actor=actor)]
+            _set_guided_state_raw(project, dict(state))
     db.add(project)
     db.commit()
     db.refresh(project)
@@ -1180,6 +1298,24 @@ def generate_module_conference_pdf(
                 f"<td style='font-family:monospace'>{html.escape(str(val_display))}</td></tr>"
             )
 
+    if flow.neo_review:
+        from app.services.canonical_source import read_canonical_source
+        source = read_canonical_source(project)
+        saved = project.homologation_config or {}
+        mb = flow.neo_review.get("meter_breaker_evidence") or {}
+        summary = {
+            "Classe e subgrupo": f"{source.consumer_class} · {source.subgroup}",
+            "E-mail e telefone": f"{source.contacts.email} · {source.contacts.phone or source.contacts.mobile}",
+            "Potência instalada (kW)": f"{flow.neo_review['installed_kw']} · {flow.neo_review['band']}",
+            "Categoria de entrada": flow.module_fields.get("neo_categoria"),
+            "Área estimada (m²)": (project.sizing_details or {}).get("estimated_roof_area_m2"),
+            "UCs incluindo a geradora": 1 + len(saved.get("credit_allocations") or []),
+            "Ordem medidor × disjuntor": (
+                f"Confirmada ({mb.get('canal')}, {mb.get('data')})" if mb.get("confirmed") else "Pendente de confirmação escrita"
+            ),
+        }
+        rows_html += "".join(f"<tr><td>{label}</td><td>{html.escape(str(value or 'Pendente'))}</td></tr>"
+                             for label, value in summary.items())
     coords = flow.coordenadas_sirgas
     gms_text = f"{coords.gms['latitude']} / {coords.gms['longitude']}" if coords.gms else "Não confirmada"
     utm_text = (

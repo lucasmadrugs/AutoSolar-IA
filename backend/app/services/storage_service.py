@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
+import logging
 import mimetypes
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -28,6 +30,7 @@ from app.core.file_security import (
 )
 from app.core.security_crypto import get_fernet
 
+logger = logging.getLogger("autosolar.storage")
 FILE_PREFIX = b"autosolar:fernet:v1:"
 
 
@@ -54,6 +57,16 @@ ALLOWED_EXTENSIONS_BY_CATEGORY: dict[str, set[str]] = {
     "ess_certificado": {".pdf"},
     "ess_prancha": {".pdf"},
     "ess_assinatura": {".pdf"},
+    "neo_formulario": {".pdf"},
+    "neo_memorial": {".pdf"},
+    "neo_simplificado": {".pdf"},
+    "neo_lista": {".pdf"},
+    "neo_contrato": {".pdf"},
+    "neo_ficha_modulo": {".pdf"},
+    "neo_ficha_inversor": {".pdf"},
+    "neo_registro_modulo": {".pdf"},
+    "neo_registro_inversor": {".pdf"},
+
     "identificacao_titular": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
     "vista_frontal_padrao": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
     "planta_situacao": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
@@ -435,7 +448,14 @@ def delete_private_file(storage_key_or_ref: str | None, *, missing_ok: bool = Fa
                 f"{settings.supabase_storage_bucket}/{_supabase_encoded_key(key)}"
             )
             resp = _supabase_request("DELETE", url, timeout=20.0)
-            return resp.status_code in (200, 204)
+            if resp.status_code in (200, 204):
+                return True
+            if missing_ok and (
+                resp.status_code == 404
+                or (resp.status_code == 400 and "not found" in (resp.text or "").lower())
+            ):
+                return True
+            return False
 
         if backend in ("s3", "supabase"):
             return False  # Sem configuração remota, não confirme uma exclusão local.
@@ -462,7 +482,7 @@ def delete_private_file(storage_key_or_ref: str | None, *, missing_ok: bool = Fa
 
 def promote_draft_storage_key(
     *,
-    db: Session,
+    db: Session | None = None,
     current_key: str,
     integrador_id: str,
     projeto_id: str,
@@ -473,7 +493,9 @@ def promote_draft_storage_key(
     """
     Promove um anexo enviado no Wizard (tenants/{tid}/projetos/rascunho/...) para o caminho
     definitivo tenants/{tid}/projetos/{projeto_id}/{tipo_documento}/{arquivo}.
+    Nunca segura lock de banco nem lock de cota durante o I/O de storage.
     """
+    del db  # Mantido apenas por compatibilidade de assinatura; promoções não seguram lock de DB.
     target_key = build_tenant_storage_key(
         integrador_id=integrador_id,
         projeto_id=projeto_id,
@@ -486,29 +508,87 @@ def promote_draft_storage_key(
     # Garante estritamente que o rascunho pertence ao mesmo integrador (sem `..` nem prefixo alheio)
     safe_current = validate_tenant_storage_key(current_key, integrador_id)
 
-    # Uma promoção não cria um segundo arquivo faturável. Serialize com uploads.
-    from app.services.quota_service import lock_budget
-    lock_budget(db, integrador_id, "storage")
     if settings.storage_backend == "local_private":
         source = _resolve_local_private_path(safe_current)
+        target = _resolve_local_private_path(target_key)
         if source.is_file():
-            target = _resolve_local_private_path(target_key)
             target.parent.mkdir(exist_ok=True, parents=True)
             source.replace(target)
+        elif target.is_file():
+            return target_key
     elif settings.storage_backend == "supabase":
-        result = _supabase_request("POST", f"{settings.supabase_base_url}/storage/v1/object/move",
-                                   json={"bucketId": settings.supabase_storage_bucket,
-                                         "sourceKey": safe_current, "destinationKey": target_key})
+        result = _supabase_request(
+            "POST",
+            f"{settings.supabase_base_url}/storage/v1/object/move",
+            json={
+                "bucketId": settings.supabase_storage_bucket,
+                "sourceKey": safe_current,
+                "destinationKey": target_key,
+            },
+        )
         if not result.is_success:
             raise HTTPException(502, "Não foi possível promover o rascunho.")
     else:
         bucket = settings.s3_bucket_name
-        _get_s3_client().copy_object(Bucket=bucket, CopySource={"Bucket": bucket, "Key": safe_current},
-                                     Key=target_key)
+        try:
+            _get_s3_client().copy_object(
+                Bucket=bucket,
+                CopySource={"Bucket": bucket, "Key": safe_current},
+                Key=target_key,
+            )
+        except Exception as exc:
+            raise HTTPException(502, "Não foi possível promover o rascunho.") from exc
         if not delete_private_file(safe_current):
-            delete_private_file(target_key)
+            delete_private_file(target_key, missing_ok=True)
             raise HTTPException(502, "Falha ao mover o rascunho.")
     return target_key
+
+
+def revert_promoted_storage_key(
+    *,
+    promoted_key: str,
+    draft_key: str,
+    integrador_id: str,
+) -> bool:
+    """Reverte em melhor esforço um arquivo já promovido de volta à chave de rascunho após falha no commit."""
+    if not promoted_key or not draft_key or promoted_key == draft_key:
+        return True
+    try:
+        safe_promoted = validate_tenant_storage_key(promoted_key, integrador_id)
+        safe_draft = validate_tenant_storage_key(draft_key, integrador_id)
+        if settings.storage_backend == "local_private":
+            source = _resolve_local_private_path(safe_promoted)
+            if source.is_file():
+                target = _resolve_local_private_path(safe_draft)
+                target.parent.mkdir(exist_ok=True, parents=True)
+                source.replace(target)
+            return True
+        if settings.storage_backend == "supabase":
+            result = _supabase_request(
+                "POST",
+                f"{settings.supabase_base_url}/storage/v1/object/move",
+                json={
+                    "bucketId": settings.supabase_storage_bucket,
+                    "sourceKey": safe_promoted,
+                    "destinationKey": safe_draft,
+                },
+            )
+            return bool(result.is_success)
+        bucket = settings.s3_bucket_name
+        _get_s3_client().copy_object(
+            Bucket=bucket,
+            CopySource={"Bucket": bucket, "Key": safe_promoted},
+            Key=safe_draft,
+        )
+        return bool(delete_private_file(safe_promoted, missing_ok=True))
+    except Exception:
+        logger.warning(
+            "Falha ao reverter promoção de rascunho %s -> %s (integrador=%s).",
+            promoted_key,
+            draft_key,
+            integrador_id,
+        )
+        return False
 
 
 def generate_signed_download_url(
@@ -881,6 +961,7 @@ async def save_norma_uploaded_file(
         "formato": formato_label,
         "content_type": resolved_mime,
         "file_size": len(raw_bytes),
+        "sha256": hashlib.sha256(raw_bytes).hexdigest(),
         "storage_provider": provider,
         "storage_key": storage_key,
     }

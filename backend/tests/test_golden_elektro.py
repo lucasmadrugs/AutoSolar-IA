@@ -30,6 +30,7 @@ def client(tmp_path: Path):
             yield db
 
     with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(settings, "storage_backend", "local_private")
         patch.setattr(settings, "private_storage_dir", str(tmp_path / "private"))
         patch.setattr(settings, "upload_dir", str(tmp_path / "uploads"))
         patch.setitem(app.dependency_overrides, database.get_db, get_session)
@@ -99,37 +100,38 @@ def test_golden_elektro_portal_gd_step1_single_source_gms_and_dj_conflict(client
             "entrance_breaker_a": 63,
         },
     )
-    client.put(
+    res_state = client.put(
         f"/api/v1/projects/{pid}/guided-flow/state",
         json={
             "latitude": "-22.5647",
             "longitude": "-47.4017",
             "coordenada_confirmada": True,
             "module_fields": {
-                "neo_cnae": "0000",
-                "neo_carga_instalada_kw": 12.5,
-                "neo_fator_potencia": "0,92",
-                "neo_tipo_ramal": "aereo",
-                "neo_corrente_interrupcao_ka": "6 kA",
-                "neo_tecnologia_conexao": "fv_inversor_ongrid",
-                "neo_declaracoes_portal_gd": True,
                 "neo_protecoes_78_conferidas": True,
             },
         },
     )
+    assert res_state.status_code == 200, res_state.text
 
     flow = client.get(f"/api/v1/projects/{pid}/guided-flow").json()
     manifesto = flow["manifesto"]
     assert manifesto["identidade"]["id"] == "neoenergia/dis-nor-031-rev02"
+    assert [s["id"] for s in flow["subetapas_avaliadas"]] == [
+        "neo_portal_gd",
+        "neo_conferencia_docs",
+        "neo_pendencias",
+    ]
     doc_p1 = next(d for d in manifesto["documentos"] if d["id"] == "neoenergia_passo1_transcricao")
     assert doc_p1["status_template"] == "portal_externo"
+    assert flow["neo_portal"] is not None
+    assert flow["neo_portal"]["portal_url"] == "https://gdneoenergiaelektro.neoenergia.com/"
 
     # Coordenada GMS SIRGAS 2000 é propagada automaticamente da fonte única
-    sub_p1 = next(s for s in flow["subetapas_avaliadas"] if s["id"] == "neoenergia_portal_gd_passo1")
-    gms_field = next(c for c in sub_p1["campos"] if c["id"] == "coordenadas_gms_sirgas")
-    assert gms_field["preenchido"] is True
+    coords_sec = next(s for s in flow["neo_portal"]["sections"] if s["id"] == "coordenadas")
+    gms_field = next(c for c in coords_sec["campos"] if c["id"] == "gms")
     assert "22°" in str(gms_field["valor"])
     assert "47°" in str(gms_field["valor"])
+    assert flow["coordenadas_sirgas"]["confirmada"] is True
 
     # Conflito não resolvido DJ geral × medidor SEMPRE declarado explicitamente na Revisão final
     pendencias = flow["revisao_final"]["pendencias"]
@@ -137,14 +139,14 @@ def test_golden_elektro_portal_gd_step1_single_source_gms_and_dj_conflict(client
     assert any(p["codigo"] == "NEO_PORTAL_GD_EXTERNO" for p in pendencias)
     assert flow["revisao_final"]["apto_para_protocolo"] is False
 
-    # Gera folha de conferência/transcrição rotulada do Passo 1
+    # Gera folha de conferência/transcrição rotulada do Bloco 1
     conf = client.post(f"/api/v1/projects/{pid}/guided-flow/module-summary/neoenergia_passo1_transcricao")
     assert conf.status_code == 200
     assert conf.content.startswith(b"%PDF-")
     reader = PdfReader(io.BytesIO(conf.content))
     text = " ".join(" ".join((p.extract_text() or "").split()) for p in reader.pages)
     assert "Portal GD" in text
-    assert "0000" in text or "CNAE" in text
+    assert "Medidor" in text or "medidor" in text
 
 
 def test_golden_elektro_blocks_mono_in_trifasico_unbalance_63a_and_wrong_grid(client: TestClient):
@@ -254,4 +256,6 @@ def test_golden_utility_switch_energisa_to_cpfl_to_elektro_preserves_canonical_d
     flow_n = client.get(f"/api/v1/projects/{pid}/guided-flow").json()
     assert flow_n["manifesto"]["identidade"]["id"] == "neoenergia/dis-nor-031-rev02"
     assert flow_n["coordenadas_sirgas"]["confirmada"] is True
-    assert "neoenergia_portal_gd_passo1" in [s["id"] for s in flow_n["subetapas_avaliadas"]]
+    neo_ids = [s["id"] for s in flow_n["subetapas_avaliadas"]]
+    assert neo_ids == ["neo_portal_gd", "neo_conferencia_docs", "neo_pendencias"]
+    assert "neoenergia_portal_gd_passo1" not in neo_ids

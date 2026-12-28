@@ -159,7 +159,7 @@ export function FinalReviewStep({
                 </span>
               </div>
               <h2 className="font-sans text-lg font-bold tracking-[-0.02em] text-[var(--ink)]">
-                {rev.rotulo_prontidao}
+                {flow.honest_status?.rotulo ?? rev.rotulo_prontidao}
               </h2>
               <p className="text-xs leading-relaxed text-[var(--ink)]/85">{style.description}</p>
             </div>
@@ -245,7 +245,11 @@ export function FinalReviewStep({
               description="Confirme a revisão técnica abaixo para seguir ao Dossiê."
             />
           ) : Object.keys(grouped).length === 0 ? (
-            <p>Conclua as conferências da ESS acima.</p>
+            <p className="text-xs text-[var(--ink-muted)]">
+              {flow.ess_review
+                ? "Conclua as conferências da ESS acima."
+                : "Revise os itens pendentes indicados acima antes de seguir ao Dossiê."}
+            </p>
           ) : (
             Object.entries(grouped).map(([groupTitle, items]) => (
               <div key={groupTitle} className="space-y-2.5">

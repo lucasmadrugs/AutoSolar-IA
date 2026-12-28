@@ -193,8 +193,12 @@ export function DossierExportStep({
               </CardDescription>
             </div>
             <Stamp
-              status={rev.apto_para_protocolo ? "pronto" : "em_revisao"}
-              label={rev.apto_para_protocolo ? "Apto para protocolo" : "Pacote de estudo / conferência"}
+              status={rev.apto_para_protocolo ? "pronto" : (rev.bloqueado_exportacao_estudo ? "bloqueado" : "em_revisao")}
+              label={
+                flow.honest_status?.rotulo ??
+                dossier?.honest_status?.rotulo ??
+                (rev.apto_para_protocolo ? "Pronto para conferência final e protocolo" : "Estudo exportável — não pronto para protocolo")
+              }
             />
           </div>
         </CardHeader>

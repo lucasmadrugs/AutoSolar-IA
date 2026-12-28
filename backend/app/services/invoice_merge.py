@@ -576,16 +576,11 @@ def _apply_field_value(project: Any, field: str, value: Any) -> None:
             apply_canonical_update(project, {key: value})
 
 
-def apply_invoice_merge(
+def validate_invoice_merge_preconditions(
     project: Any,
     req: InvoiceMergeApplyRequest,
-    *,
-    user_id: str,
-) -> InvoiceMergeApplyResponse:
-    """Aplica merge respeitando proveniência, proteção a dados confirmados e bloqueio de fatura errada."""
-    if not req.attachment and req.extracted.manual_reading_required:
-        # Fallback sem arquivo: nenhuma decisão pode gravar dados.
-        return InvoiceMergeApplyResponse(project_id=project.id, kept_fields=list(req.field_provenance))
+) -> tuple[str, dict[str, FieldProvenance], InvoiceMergePreviewResponse, set[str], set[str]]:
+    """Valida assinatura, alertas de fatura divergente e par classe/subgrupo sem mutar o projeto."""
     method = verify_preview(
         project.integrador_id, project.id, req.attachment, req.field_provenance, req.extracted
     )
@@ -627,6 +622,24 @@ def apply_invoice_merge(
             current[key] and not incoming[key].valor for key in pair
         ):
             raise HTTPException(422, "Confira classe e subgrupo juntos antes de aplicar.")
+    return method, incoming, preview, pair, chosen
+
+
+def apply_invoice_merge(
+    project: Any,
+    req: InvoiceMergeApplyRequest,
+    *,
+    user_id: str,
+) -> InvoiceMergeApplyResponse:
+    """Aplica merge respeitando proveniência, proteção a dados confirmados e bloqueio de fatura errada."""
+    if not req.attachment and req.extracted.manual_reading_required:
+        # Fallback sem arquivo: nenhuma decisão pode gravar dados.
+        return InvoiceMergeApplyResponse(project_id=project.id, kept_fields=list(req.field_provenance))
+    _method, incoming, preview, pair, chosen = validate_invoice_merge_preconditions(project, req)
+    decisions_map = {d.campo: d.escolha for d in req.decisions}
+    if chosen:
+        current = _read_current_values(project)
+        values = {key: incoming[key].valor if key in chosen else current[key] for key in pair}
         from app.services.canonical_source import apply_canonical_update
 
         apply_canonical_update(project, values, allow_legacy_class=False)

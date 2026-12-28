@@ -93,3 +93,38 @@ export function buildDefault12Months(defaultKwh = 520): Array<{ month: string; k
   }
   return result;
 }
+
+export function validateCpfCnpjInline(raw: string): string | null {
+  const digits = raw.replace(/\D/g, "");
+  if (!digits) return null; // Falta não gera warning inline; só erro de formato
+  if (digits.length !== 11 && digits.length !== 14) {
+    return "CPF deve ter 11 dígitos ou CNPJ deve ter 14 dígitos.";
+  }
+  if (/^(\d)\1+$/.test(digits)) {
+    return "CPF/CNPJ com todos os dígitos repetidos é inválido.";
+  }
+  if (digits.length === 11) {
+    let sum = 0;
+    for (let i = 0; i < 9; i++) sum += Number(digits[i]) * (10 - i);
+    let d1 = (sum * 10) % 11;
+    if (d1 === 10) d1 = 0;
+    if (d1 !== Number(digits[9])) return "Dígito verificador de CPF inválido.";
+    sum = 0;
+    for (let i = 0; i < 10; i++) sum += Number(digits[i]) * (11 - i);
+    let d2 = (sum * 10) % 11;
+    if (d2 === 10) d2 = 0;
+    if (d2 !== Number(digits[10])) return "Dígito verificador de CPF inválido.";
+  } else {
+    const w1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const w2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    let sum = 0;
+    for (let i = 0; i < 12; i++) sum += Number(digits[i]) * w1[i];
+    const d1 = sum % 11 < 2 ? 0 : 11 - (sum % 11);
+    if (d1 !== Number(digits[12])) return "Dígito verificador de CNPJ inválido.";
+    sum = 0;
+    for (let i = 0; i < 13; i++) sum += Number(digits[i]) * w2[i];
+    const d2 = sum % 11 < 2 ? 0 : 11 - (sum % 11);
+    if (d2 !== Number(digits[13])) return "Dígito verificador de CNPJ inválido.";
+  }
+  return null;
+}

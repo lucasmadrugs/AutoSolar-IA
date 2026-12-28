@@ -17,6 +17,8 @@ import {
   Upload,
 } from "lucide-react";
 
+import { maskCpfOrCnpj, validateCpfCnpjInline } from "@/lib/formatters";
+import { hasUnsavedDocumentChanges, neoReviewReason, validateNeoRateio } from "@/lib/neoReview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,6 +27,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { EnergisaGuidedFormsPanel } from "./EnergisaGuidedFormsPanel";
+import { NeoElektroBlocks } from "./NeoElektroBlocks";
 import {
   downloadHomologationDocument,
   downloadModuleConferencePdf,
@@ -70,7 +73,7 @@ const ORIGIN_LABELS: Record<string, string> = {
 const MODULE_STATUS_BADGE: Record<string, { label: string; variant: "navy" | "amber" | "outline" | "emerald" }> = {
   referencia: { label: "Módulo de referência", variant: "navy" },
   ativo_sp: { label: "Módulo declarativo SP", variant: "emerald" },
-  estacionado: { label: "Módulo estacionado", variant: "amber" },
+  estacionado: { label: "Módulo em estudo", variant: "amber" },
   generico: { label: "Modo genérico ABNT", variant: "outline" },
 };
 
@@ -108,6 +111,18 @@ function validateExtraFieldInline(campo: CampoResolvido, rawValue: unknown): str
     if (digits.length < 4 || digits.length > 7) {
       return "Formato de CNAE inválido (ex.: 4711-3/02 ou 4 dígitos).";
     }
+  } else if (campo.id === "neo_ordem_data") {
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(strVal);
+    if (!m) {
+      return "Informe a data no formato DD/MM/AAAA.";
+    }
+    const day = Number(m[1]);
+    const month = Number(m[2]);
+    const year = Number(m[3]);
+    const dt = new Date(year, month - 1, day);
+    if (dt.getFullYear() !== year || dt.getMonth() !== month - 1 || dt.getDate() !== day) {
+      return "Informe uma data de calendário válida (DD/MM/AAAA).";
+    }
   }
   return null;
 }
@@ -121,6 +136,8 @@ export function UtilityDocumentsStep({
   onFlowUpdated,
   onProjectUpdated,
 }: UtilityDocumentsStepProps) {
+  const isNeoUtility = (flow.manifesto?.identidade?.id ?? "").startsWith("neoenergia");
+  const isElektro = Boolean(flow.neo_review && flow.neo_portal);
   const applicableSubsteps = flow.subetapas_avaliadas.filter((s) => s.aplicavel);
   const nonApplicableSubsteps = flow.subetapas_avaliadas.filter((s) => !s.aplicavel);
 
@@ -168,6 +185,8 @@ export function UtilityDocumentsStep({
       setSiteSurvey(d.site_survey ?? null);
       setAcSpdSide(d.ac_spd_side ?? null);
       setIncludeTrifilar(Boolean(d.include_trifilar));
+    }).catch(() => {
+      if (mounted) setFeedback({ type: "error", text: "Falha ao carregar os dados do projeto. Recarregue a página." });
     });
     return () => {
       mounted = false;
@@ -186,19 +205,24 @@ export function UtilityDocumentsStep({
     return () => clearTimeout(timer);
   }, [focusField, activeSub?.id]);
 
-  // Validação inline do rateio (erro de inconsistência imediato quando % fora de 0..100 ou soma > 100%)
+  // Validação inline do rateio (paridade total para todo o Grupo Neoenergia — sem resíduo na geradora)
   const allocationSum = creditAllocations.reduce(
     (acc, item) => acc + (Number.isFinite(item.percentage) ? item.percentage : 0),
     0,
   );
+  const neoRateioValidation = isNeoUtility && remoteSelfConsumption
+    ? validateNeoRateio(creditAllocations, project.client_document, dossier?.uc_number)
+    : null;
   const hasInvalidRowPct = creditAllocations.some(
     (item) => !Number.isFinite(item.percentage) || item.percentage < 0 || item.percentage > 100,
   );
-  const allocationInlineError = hasInvalidRowPct
-    ? "Cada UC beneficiária deve ter percentual entre 0% e 100%."
-    : allocationSum > 100.01
-      ? `A soma das beneficiárias (${allocationSum.toFixed(1)}%) ultrapassa 100%. Ajuste os percentuais.`
-      : null;
+  const allocationInlineError = neoRateioValidation
+    ? (neoRateioValidation.errors[0] ?? null)
+    : hasInvalidRowPct
+      ? "Cada UC beneficiária deve ter percentual entre 0% e 100%."
+      : allocationSum > 100.01
+        ? `A soma das beneficiárias (${allocationSum.toFixed(1)}%) ultrapassa 100%. Ajuste os percentuais.`
+        : null;
 
   // Validação inline dos campos extras preenchidos na subetapa ativa
   const fieldErrors: Record<string, string> = {};
@@ -210,35 +234,57 @@ export function UtilityDocumentsStep({
       }
     }
   }
-  const hasAnyInlineError = Boolean(allocationInlineError) || Object.keys(fieldErrors).length > 0;
+  const documentErrors = isNeoUtility && remoteSelfConsumption
+    ? creditAllocations.map(row => row.document ? validateCpfCnpjInline(row.document) : "Informe o CPF ou CNPJ.")
+    : [];
+  const hasAnyInlineError = Boolean(allocationInlineError) || documentErrors.some(Boolean) || Object.keys(fieldErrors).length > 0;
+  const unsavedChanges = isElektro
+    ? hasUnsavedDocumentChanges({
+        flow, dossier, moduleFields, applicantIsHolder, creditChangeRequested, remoteSelfConsumption, creditAllocations,
+      })
+    : false;
+  const reviewReason = isElektro ? neoReviewReason({
+    flow, dossier, moduleFields, applicantIsHolder, creditChangeRequested, remoteSelfConsumption,
+    creditAllocations, saving, uploadingKind, hasAnyInlineError,
+  }) : null;
 
   async function persistAll(advance: boolean, nextSubId?: string) {
+    if (isElektro && (!dossier || uploadingKind || saving)) {
+      setFeedback({ type: "error", text: reviewReason ?? "Aguarde o carregamento dos dados do projeto." });
+      return;
+    }
     if (hasAnyInlineError) {
       setFeedback({
         type: "error",
-        text: "Corrija o erro de formato ou soma acima de 100% antes de salvar.",
+        text: neoRateioValidation && !neoRateioValidation.valid
+          ? neoRateioValidation.errors[0]
+          : "Corrija o erro de formato ou soma acima de 100% antes de salvar.",
       });
       return;
     }
     setSaving(true);
     setFeedback(null);
     try {
+      let savedDossier = null;
       if (dossier) {
-        const savedDossier = await saveProjectHomologationConfig(project.id, {
+        const isEnergisa = Boolean(dossier.form_options);
+        savedDossier = await saveProjectHomologationConfig(project.id, {
           remote_self_consumption: remoteSelfConsumption,
           credit_allocations: remoteSelfConsumption ? creditAllocations : [],
           entrance_photo_url: dossier.entrance_photo_url,
           breaker_photo_url: dossier.breaker_photo_url,
           module_doc_id: dossier.linked_module_doc?.id ?? null,
           inverter_doc_id: dossier.linked_inverter_doc?.id ?? null,
-          official_forms: official ? officialForms : null,
-          official_forms_draft: official ? null : officialForms,
-          site_survey: siteSurvey,
-          ac_spd_side: acSpdSide,
-          include_trifilar: includeTrifilar,
+          ...(isEnergisa
+            ? {
+                official_forms: official ? officialForms : null,
+                official_forms_draft: official ? null : officialForms,
+                site_survey: siteSurvey,
+                ac_spd_side: acSpdSide,
+                include_trifilar: includeTrifilar,
+              }
+            : {}),
         });
-        setDossier(savedDossier);
-        onProjectUpdated?.();
       }
 
       const updatedFlow = await updateProjectGuidedFlow(project.id, {
@@ -246,18 +292,38 @@ export function UtilityDocumentsStep({
         subetapa_atual: nextSubId ?? activeSubId,
         avancar: advance,
         applicant_is_holder: applicantIsHolder,
-        credit_change_requested: creditChangeRequested,
+        ...(isNeoUtility ? {} : { credit_change_requested: creditChangeRequested }),
         module_fields: moduleFields,
       });
+      if (savedDossier) {
+        setDossier(savedDossier);
+        onProjectUpdated?.();
+      }
       onFlowUpdated(updatedFlow);
       if (!advance) {
-        setFeedback({ type: "success", text: "Dados da subetapa salvos." });
+        setFeedback({ type: "success", text: "Alterações salvas." });
       }
     } catch (err) {
       setFeedback({
         type: "error",
-        text: err instanceof Error ? err.message : "Erro ao salvar subetapa de documentos.",
+        text: err instanceof Error ? err.message : "Erro ao salvar documentos.",
       });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function confirmNeoReview() {
+    if (!isElektro || !flow.neo_review || reviewReason) return;
+    setSaving(true);
+    try {
+      const updated = await updateProjectGuidedFlow(project.id, {
+        neo_confirm_hash: flow.neo_review.digest,
+      });
+      onFlowUpdated(updated);
+      setFeedback({ type: "success", text: "Conferência da versão salva registrada. Consulte as pendências na revisão final." });
+    } catch (err) {
+      setFeedback({ type: "error", text: err instanceof Error ? err.message : "Revise os dados salvos." });
     } finally {
       setSaving(false);
     }
@@ -268,7 +334,9 @@ export function UtilityDocumentsStep({
     setUploadingKind(kind);
     setFeedback(null);
     try {
-      const res = await uploadGuidedFlowDocument(project.id, kind as GuidedUploadKind, file);
+      const previous = Object.entries(flow.neo_review?.documents ?? {})
+        .find(([path]) => path.startsWith(`Anexos/${kind}/`))?.[1];
+      const res = await uploadGuidedFlowDocument(project.id, kind as GuidedUploadKind, file, previous);
       const refreshed = await updateProjectGuidedFlow(project.id, {
         etapa_atual: "documentos_concessionaria",
         subetapa_atual: activeSubId,
@@ -313,6 +381,222 @@ export function UtilityDocumentsStep({
   const modStatus =
     MODULE_STATUS_BADGE[flow.manifesto.identidade.status_modulo] || MODULE_STATUS_BADGE.generico;
 
+  const representationAndRateioNode = (
+    <div className="space-y-4">
+      <div className={cn("grid grid-cols-1 gap-3", isNeoUtility ? "md:grid-cols-2" : "md:grid-cols-3")}>
+        <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
+          <input
+            id="field-applicant_is_holder"
+            type="checkbox"
+            checked={!applicantIsHolder}
+            onChange={(e) => setApplicantIsHolder(!e.target.checked)}
+            className="h-4 w-4 accent-[var(--navy-950)]"
+          />
+          <span>Solicitante diferente do titular (exige procuração)</span>
+        </label>
+
+        <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
+          <input
+            id="field-remote_self_consumption"
+            type="checkbox"
+            checked={remoteSelfConsumption}
+            onChange={(e) => setRemoteSelfConsumption(e.target.checked)}
+            className="h-4 w-4 accent-[var(--navy-950)]"
+          />
+          <span>Possui UCs beneficiárias / rateio de créditos</span>
+        </label>
+
+        {!isNeoUtility && (
+          <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
+            <input
+              id="field-credit_change_requested"
+              type="checkbox"
+              checked={creditChangeRequested}
+              onChange={(e) => setCreditChangeRequested(e.target.checked)}
+              className="h-4 w-4 accent-[var(--navy-950)]"
+            />
+            <span>Alteração / descadastramento de compensação</span>
+          </label>
+        )}
+      </div>
+
+      {remoteSelfConsumption && (
+        <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold text-[var(--ink)]">
+                Unidades Consumidoras Beneficiárias (Rateio de Créditos)
+              </p>
+              {isNeoUtility ? (
+                <p className="text-[11px] text-[var(--ink-muted)]">
+                  Portal GD · {1 + creditAllocations.length} UC(s) incluindo a geradora. Informe somente as beneficiárias abaixo: todas devem ter o <strong>mesmo CPF/CNPJ</strong> do titular, nome, endereço e somar <strong>exatamente 100%</strong> (não há resíduo na geradora). Soma atual:{" "}
+                  <strong className="font-mono text-[var(--ink)]">
+                    {allocationSum.toFixed(1)}%
+                  </strong>
+                </p>
+              ) : (
+                <p className="text-[11px] text-[var(--ink-muted)]">
+                  Soma atual:{" "}
+                  <strong className="font-mono text-[var(--ink)]">
+                    {allocationSum.toFixed(1)}%
+                  </strong>{" "}
+                  · Resíduo na geradora:{" "}
+                  <strong className="font-mono text-[var(--success-text)]">
+                    {Math.max(0, 100 - allocationSum).toFixed(1)}%
+                  </strong>
+                </p>
+              )}
+            </div>
+            <Button
+              id="btn-add-beneficiary"
+              type="button"
+              size="sm"
+              variant="outline"
+              className="min-h-10 text-xs"
+              onClick={() =>
+                setCreditAllocations((prev) => {
+                  const currentSum = prev.reduce(
+                    (acc, row) => acc + (Number.isFinite(row.percentage) ? row.percentage : 0),
+                    0,
+                  );
+                  const remaining = Math.round((100 - currentSum) * 100) / 100;
+                  return [
+                    ...prev,
+                    {
+                      uc_number: "",
+                      holder_name: isNeoUtility ? project.client_name : "",
+                      address: "",
+                      ...(isNeoUtility && project.client_document
+                        ? { document: maskCpfOrCnpj(project.client_document) }
+                        : {}),
+                      percentage: isNeoUtility ? Math.max(1, remaining) : Math.max(0, remaining),
+                    },
+                  ];
+                })
+              }
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Adicionar beneficiária
+            </Button>
+          </div>
+
+          {allocationInlineError && (
+            <p role="alert" className="text-xs font-semibold text-[var(--danger-text)]">
+              {allocationInlineError}
+            </p>
+          )}
+
+          {creditAllocations.length > 0 && (
+            <div className="space-y-2">
+              {creditAllocations.map((row, idx) => (
+                <div
+                  key={idx}
+                  className="grid grid-cols-1 gap-2 sm:grid-cols-12 items-center rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5"
+                >
+                  {isNeoUtility && (
+                    <div className="sm:col-span-12">
+                      <Input
+                        inputMode="numeric"
+                        aria-invalid={Boolean(documentErrors[idx])}
+                        aria-describedby={documentErrors[idx] ? `beneficiary-error-${idx}` : undefined}
+                        aria-label={`CPF ou CNPJ da beneficiária ${idx + 1}`}
+                        placeholder="CPF ou CNPJ da beneficiária"
+                        value={maskCpfOrCnpj(row.document ?? "")}
+                        onChange={(e) => {
+                          const next = [...creditAllocations];
+                          next[idx] = { ...next[idx], document: maskCpfOrCnpj(e.target.value) };
+                          setCreditAllocations(next);
+                        }}
+                        className="min-h-10 text-xs bg-[var(--surface)] aria-invalid:border-red-600"
+                      />
+                      {documentErrors[idx] && (
+                        <p id={`beneficiary-error-${idx}`} className="mt-1 text-xs text-red-700" role="alert">
+                          {documentErrors[idx]}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <Input
+                    placeholder="Nº UC beneficiária"
+                    value={row.uc_number}
+                    onChange={(e) => {
+                      const next = [...creditAllocations];
+                      next[idx] = { ...next[idx], uc_number: e.target.value };
+                      setCreditAllocations(next);
+                    }}
+                    className="sm:col-span-3 min-h-10 font-mono text-xs bg-[var(--surface)]"
+                  />
+                  <Input
+                    placeholder="Titular"
+                    value={row.holder_name}
+                    onChange={(e) => {
+                      const next = [...creditAllocations];
+                      next[idx] = { ...next[idx], holder_name: e.target.value };
+                      setCreditAllocations(next);
+                    }}
+                    className="sm:col-span-3 min-h-10 text-xs bg-[var(--surface)]"
+                  />
+                  <Input
+                    placeholder="Endereço"
+                    value={row.address}
+                    onChange={(e) => {
+                      const next = [...creditAllocations];
+                      next[idx] = { ...next[idx], address: e.target.value };
+                      setCreditAllocations(next);
+                    }}
+                    className="sm:col-span-3 min-h-10 text-xs bg-[var(--surface)]"
+                  />
+                  <Input
+                    id={idx === 0 ? "field-credit_allocations" : undefined}
+                    type="number"
+                    step="0.1"
+                    min={0}
+                    max={100}
+                    placeholder="%"
+                    value={row.percentage}
+                    onChange={(e) => {
+                      const next = [...creditAllocations];
+                      next[idx] = { ...next[idx], percentage: Number(e.target.value) };
+                      setCreditAllocations(next);
+                    }}
+                    className="sm:col-span-2 min-h-10 font-mono text-xs bg-[var(--surface)]"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Remover beneficiária ${idx + 1}`}
+                    onClick={() =>
+                      setCreditAllocations((prev) => prev.filter((_, i) => i !== idx))
+                    }
+                    className="sm:col-span-1 min-h-10 px-2 text-[var(--danger)] hover:text-[var(--danger-text)]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {!isElektro && (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={saving || Boolean(allocationInlineError) || documentErrors.some(Boolean)}
+                onClick={() => persistAll(false)}
+                className="min-h-10 text-xs"
+              >
+                Aplicar condições e atualizar subetapas
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="space-y-5">
       {feedback && (
@@ -349,8 +633,9 @@ export function UtilityDocumentsStep({
             </div>
             <div className="text-right text-[11px] text-[var(--ink-muted)]">
               <p className="font-semibold text-[var(--ink)]">
-                Escopo: {flow.manifesto.escopo.ligacoes_suportadas.join(", ")} · até{" "}
-                {flow.manifesto.escopo.potencia_max_kw} kW
+                {flow.manifesto.escopo.ligacoes_suportadas.length > 0
+                  ? `Escopo: ${flow.manifesto.escopo.ligacoes_suportadas.join(", ")} · até ${flow.manifesto.escopo.potencia_max_kw} kW`
+                  : "Escopo: somente estudo (validação local pendente)"}
               </p>
               <p>{flow.manifesto.protocolo.canal_portal}</p>
             </div>
@@ -363,170 +648,9 @@ export function UtilityDocumentsStep({
             <span>{flow.manifesto.identidade.promessa_honesta}</span>
           </div>
 
-          {/* Condições de aplicabilidade das subetapas */}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
-              <input
-                id="field-applicant_is_holder"
-                type="checkbox"
-                checked={!applicantIsHolder}
-                onChange={(e) => setApplicantIsHolder(!e.target.checked)}
-                className="h-4 w-4 accent-[var(--navy-950)]"
-              />
-              <span>Solicitante diferente do titular (exige procuração)</span>
-            </label>
+          {!isElektro && representationAndRateioNode}
 
-            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
-              <input
-                id="field-remote_self_consumption"
-                type="checkbox"
-                checked={remoteSelfConsumption}
-                onChange={(e) => setRemoteSelfConsumption(e.target.checked)}
-                className="h-4 w-4 accent-[var(--navy-950)]"
-              />
-              <span>Possui UCs beneficiárias / rateio de créditos</span>
-            </label>
-
-            <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer">
-              <input
-                id="field-credit_change_requested"
-                type="checkbox"
-                checked={creditChangeRequested}
-                onChange={(e) => setCreditChangeRequested(e.target.checked)}
-                className="h-4 w-4 accent-[var(--navy-950)]"
-              />
-              <span>Alteração / descadastramento de compensação</span>
-            </label>
-          </div>
-
-          {/* Tabela de Beneficiárias (quando aplicável) com validação inline de % */}
-          {remoteSelfConsumption && (
-            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-bold text-[var(--ink)]">
-                    Unidades Consumidoras Beneficiárias (Rateio de Créditos)
-                  </p>
-                  <p className="text-[11px] text-[var(--ink-muted)]">
-                    Soma atual:{" "}
-                    <strong className="font-mono text-[var(--ink)]">
-                      {allocationSum.toFixed(1)}%
-                    </strong>{" "}
-                    · Resíduo na geradora:{" "}
-                    <strong className="font-mono text-[var(--success-text)]">
-                      {Math.max(0, 100 - allocationSum).toFixed(1)}%
-                    </strong>
-                  </p>
-                </div>
-                <Button
-                  id="btn-add-beneficiary"
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="min-h-10 text-xs"
-                  onClick={() =>
-                    setCreditAllocations((prev) => [
-                      ...prev,
-                      { uc_number: "", holder_name: "", address: "", percentage: 0 },
-                    ])
-                  }
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Adicionar beneficiária
-                </Button>
-              </div>
-
-              {allocationInlineError && (
-                <p role="alert" className="text-xs font-semibold text-[var(--danger-text)]">
-                  {allocationInlineError}
-                </p>
-              )}
-
-              {creditAllocations.length > 0 && (
-                <div className="space-y-2">
-                  {creditAllocations.map((row, idx) => (
-                    <div
-                      key={idx}
-                      className="grid grid-cols-1 gap-2 sm:grid-cols-12 items-center rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5"
-                    >
-                      <Input
-                        placeholder="Nº UC beneficiária"
-                        value={row.uc_number}
-                        onChange={(e) => {
-                          const next = [...creditAllocations];
-                          next[idx] = { ...next[idx], uc_number: e.target.value };
-                          setCreditAllocations(next);
-                        }}
-                        className="sm:col-span-3 min-h-10 font-mono text-xs bg-[var(--surface)]"
-                      />
-                      <Input
-                        placeholder="Titular"
-                        value={row.holder_name}
-                        onChange={(e) => {
-                          const next = [...creditAllocations];
-                          next[idx] = { ...next[idx], holder_name: e.target.value };
-                          setCreditAllocations(next);
-                        }}
-                        className="sm:col-span-3 min-h-10 text-xs bg-[var(--surface)]"
-                      />
-                      <Input
-                        placeholder="Endereço"
-                        value={row.address}
-                        onChange={(e) => {
-                          const next = [...creditAllocations];
-                          next[idx] = { ...next[idx], address: e.target.value };
-                          setCreditAllocations(next);
-                        }}
-                        className="sm:col-span-3 min-h-10 text-xs bg-[var(--surface)]"
-                      />
-                      <Input
-                        id={idx === 0 ? "field-credit_allocations" : undefined}
-                        type="number"
-                        step="0.1"
-                        min={0}
-                        max={100}
-                        placeholder="%"
-                        value={row.percentage}
-                        onChange={(e) => {
-                          const next = [...creditAllocations];
-                          next[idx] = { ...next[idx], percentage: Number(e.target.value) };
-                          setCreditAllocations(next);
-                        }}
-                        className="sm:col-span-2 min-h-10 font-mono text-xs bg-[var(--surface)]"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        aria-label={`Remover beneficiária ${idx + 1}`}
-                        onClick={() =>
-                          setCreditAllocations((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        className="sm:col-span-1 min-h-10 px-2 text-[var(--danger)] hover:text-[var(--danger-text)]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex justify-end">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={saving || Boolean(allocationInlineError)}
-                  onClick={() => persistAll(false)}
-                  className="min-h-10 text-xs"
-                >
-                  Aplicar condições e atualizar subetapas
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {dossier?.form_options && (
+          {!isElektro && dossier?.form_options && (
             <EnergisaGuidedFormsPanel
               projectId={project.id}
               dossier={dossier}
@@ -547,52 +671,74 @@ export function UtilityDocumentsStep({
             />
           )}
 
-          {/* Seletor de Subetapas aplicáveis vindas do Manifesto */}
-          <div className="flex flex-wrap gap-2 pt-1" role="tablist" aria-label="Subetapas de documentos">
-            {applicableSubsteps.map((sub) => {
-              const selected = activeSub?.id === sub.id;
-              return (
-                <button
-                  key={sub.id}
-                  id={`substep-tab-${sub.id}`}
-                  role="tab"
-                  type="button"
-                  aria-selected={selected}
-                  onClick={() => setActiveSubId(sub.id)}
-                  className={cn(
-                    "min-h-11 rounded-lg border px-3.5 py-2 text-left text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-500)]",
-                    selected
-                      ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
-                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--amber-600)]",
-                  )}
-                >
-                  <span className="font-mono text-[10px] opacity-80 mr-1.5">{sub.codigo}</span>
-                  {sub.titulo}
-                </button>
-              );
-            })}
-          </div>
+          {!isElektro && (
+            <>
+              <div className="flex flex-wrap gap-2 pt-1" role="tablist" aria-label="Subetapas de documentos">
+                {applicableSubsteps.map((sub) => {
+                  const selected = activeSub?.id === sub.id;
+                  return (
+                    <button
+                      key={sub.id}
+                      id={`substep-tab-${sub.id}`}
+                      role="tab"
+                      type="button"
+                      aria-selected={selected}
+                      onClick={() => setActiveSubId(sub.id)}
+                      className={cn(
+                        "min-h-11 rounded-lg border px-3.5 py-2 text-left text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-500)]",
+                        selected
+                          ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
+                          : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--amber-600)]",
+                      )}
+                    >
+                      <span className="font-mono text-[10px] opacity-80 mr-1.5">{sub.codigo}</span>
+                      {sub.titulo}
+                    </button>
+                  );
+                })}
+              </div>
 
-          {nonApplicableSubsteps.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--ink-muted)]">
-              <span className="font-semibold">Não aplicáveis neste projeto:</span>
-              {nonApplicableSubsteps.map((sub) => (
-                <span
-                  key={sub.id}
-                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-0.5"
-                >
-                  <span className="font-mono">{sub.codigo}</span> {sub.titulo}
-                  {sub.motivo_nao_aplicavel ? ` (${sub.motivo_nao_aplicavel})` : ""}
-                </span>
-              ))}
-            </div>
+              {nonApplicableSubsteps.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--ink-muted)]">
+                  <span className="font-semibold">Não aplicáveis neste projeto:</span>
+                  {nonApplicableSubsteps.map((sub) => (
+                    <span
+                      key={sub.id}
+                      className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-0.5"
+                    >
+                      <span className="font-mono">{sub.codigo}</span> {sub.titulo}
+                      {sub.motivo_nao_aplicavel ? ` (${sub.motivo_nao_aplicavel})` : ""}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </CardContent>
       </Card>
 
-      {/* Conteúdo da Subetapa Ativa */}
-      {activeSub && (
+      {/* ELEKTRO: 3 BLOCOS ÚNICOS E CLAROS */}
+      {isElektro && (
+        <NeoElektroBlocks
+          flow={flow}
+          moduleFields={moduleFields}
+          fieldErrors={fieldErrors}
+          hasUnsavedChanges={unsavedChanges}
+          saving={saving}
+          uploadingKind={uploadingKind}
+          reviewReason={reviewReason}
+          representationAndRateioSlot={representationAndRateioNode}
+          onFieldChange={(id, value) => setModuleFields((prev) => ({ ...prev, [id]: value }))}
+          onSave={() => void persistAll(false)}
+          onUpload={(kind, file) => void handleUpload(kind, file)}
+          onConfirmReview={() => void confirmNeoReview()}
+          onNavigateEtapa={onNavigateEtapa}
+        />
+      )}
+
+      {/* DEMAIS CONCESSIONÁRIAS (Energisa, CPFL, Neo estudo): subetapa ativa do manifesto */}
+      {!isElektro && activeSub && (
         <Card className="border-[var(--border)] shadow-xs">
           <CardHeader className="border-b border-[var(--border)] pb-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -610,7 +756,6 @@ export function UtilityDocumentsStep({
           </CardHeader>
 
           <CardContent className="p-5 space-y-5">
-            {/* Campos da subetapa (pré-preenchidos + extras do manifesto) */}
             {activeSub.campos.length > 0 && (
               <div className="space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
@@ -738,7 +883,6 @@ export function UtilityDocumentsStep({
               </div>
             )}
 
-            {/* Documentos desta subetapa + declaração honesta de template oficial/ausência */}
             {activeSub.documentos.length > 0 && (
               <div className="space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
@@ -829,7 +973,6 @@ export function UtilityDocumentsStep({
               </div>
             )}
 
-            {/* Uploads exigidos na subetapa */}
             {activeSub.uploads.length > 0 && (
               <div className="space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
@@ -879,7 +1022,6 @@ export function UtilityDocumentsStep({
               </div>
             )}
 
-            {/* Notas técnicas da norma */}
             {activeSub.observacoes_norma.length > 0 && (
               <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 space-y-1">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
@@ -929,7 +1071,7 @@ export function UtilityDocumentsStep({
             className="min-h-11"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            Salvar rascunho
+            Salvar alterações
           </Button>
           <Button
             id="btn-step4-continue"

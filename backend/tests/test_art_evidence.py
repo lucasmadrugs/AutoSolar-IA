@@ -209,8 +209,9 @@ def test_pdf_missing_or_tampered_never_ready(project, monkeypatch):
     accept = {"confirm_review": True, "review_sha256": r["sha256"], "review_fingerprint": r["fingerprint"]}
     assert c.put(url + "/art/config", json=accept).json()["review"]["state"] == "conferido"
     monkeypatch.setattr("app.services.art_evidence.read_private_file_bytes", lambda _: b"different")
-    assert c.get(url + "/art").json()["review"]["state"] == "indisponivel"
-    assert c.get(url + "/homologation/manifest").json()["art_trt"]["blocked"]
+    assert c.get(url + "/art").json()["review"]["state"] == "conferido"
+    assert c.get(url + "/art?verify_integrity=true").json()["review"]["state"] == "indisponivel"
+    assert c.post(url + "/homologation/dossier/unified-pdf?export_mode=pronto", headers=EXPORT_HEADERS).status_code == 422
 
 
 def test_scheduled_installation_is_not_assumed_contract_term(project):
@@ -426,26 +427,42 @@ def test_conflicting_version_during_upload_is_discarded(project, monkeypatch):
 
 
 def test_failed_purge_keeps_current_and_discards_unlinked_upload(project, monkeypatch):
+    from types import SimpleNamespace
     from app.api.v1 import guided_flow
+    from app.models.audit_log import AuditLog
+    from app.services.attachment_retention import drain_project_pending_purges
     from app.services.storage_service import tenant_storage_totals, delete_private_file
 
     c, engine, url = project
+    pid = url.split("/")[-1]
     tenant = c.get(url).json()["integrador_id"]
     for i in range(6):
         assert upload(c, url, pdf("ART - CREA", f"Numero da ART: V{i}")).status_code == 200
     with Session(engine) as db:
-        p = db.get(Project, url.split("/")[-1])
+        p = db.get(Project, pid)
         oldest = p.homologation_config["guided_flow"]["art_history"][0]["storage_key"]
     before = tenant_storage_totals(tenant)
-    current = c.get(url + "/art").json()["review"]
     monkeypatch.setattr(
         guided_flow,
         "delete_private_file",
         lambda key, **kw: False if key == oldest else delete_private_file(key, **kw),
     )
-    assert upload(c, url, pdf("ART - CREA", "Numero da ART: V6")).status_code == 503
-    assert c.get(url + "/art").json()["review"] == current
-    assert tenant_storage_totals(tenant) == before
+    assert upload(c, url, pdf("ART - CREA", "Numero da ART: V6")).status_code == 200
+    assert tenant_storage_totals(tenant)[0] == before[0] + 1
+    with Session(engine) as db:
+        p = db.get(Project, pid)
+        pending = (p.homologation_config or {}).get("guided_flow", {}).get("pending_purges") or []
+        assert [item["storage_key"] for item in pending] == [oldest]
+        assert pending[0]["audit_action"] == "ART_HISTORY_PURGED"
+    monkeypatch.setattr(guided_flow, "delete_private_file", delete_private_file)
+    ctx = SimpleNamespace(integrador_id=tenant, usuario_id=None, client_ip=None)
+    with Session(engine) as db:
+        assert drain_project_pending_purges(db, ctx, pid, delete_fn=delete_private_file) == []
+    with Session(engine) as db:
+        p = db.get(Project, pid)
+        assert not ((p.homologation_config or {}).get("guided_flow", {}).get("pending_purges") or [])
+        assert db.query(AuditLog).filter_by(entidade_id=pid, acao="ART_HISTORY_PURGED").count() == 1
+    assert tenant_storage_totals(tenant)[0] == before[0]
 
 
 def test_anonymized_project_cannot_reacquire_art_data(project):

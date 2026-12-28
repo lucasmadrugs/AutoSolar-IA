@@ -174,14 +174,26 @@ def download_diagram_library_template_dxf(
 
 @router.get("/concessionarias/{utility_key}/manifesto")
 def module_manifest(utility_key: str):
-    module = module_for(get_concessionaria_rule(utility_key, preserve_legacy_key=False).utility_key)
+    from app.services.utility_modules import manifest_for
+    name = get_concessionaria_rule(utility_key, preserve_legacy_key=False).utility_key
+    module = module_for(name)
     if not module:
         raise HTTPException(404, "Módulo normativo indisponível.")
+    manifest = manifest_for(name)
+    if hasattr(module, "manifest_for_code"):
+        code = module.CODES[name]
+        return {
+            "id": manifest.identidade.id, "siglas": manifest.identidade.distribuidoras,
+            "normas": [n.codigo + " " + n.revisao for n in manifest.identidade.normas],
+            "fontes": manifest.identidade.fontes,
+            "entregaveis": module.DELIVERABLES if manifest.documentos else {"estudo": manifest.identidade.promessa_honesta},
+            "tabelas": {code: module.TABLES[code]}, "manifesto": manifest.model_dump(),
+        }
     return {
         **getattr(module, "MANIFEST", {}),
         "entregaveis": getattr(module, "DELIVERABLES", ()),
         "tabelas": getattr(module, "TABLES", ()),
-        "manifesto": module.get_manifest().model_dump(),
+        "manifesto": manifest.model_dump(),
     }
 
 

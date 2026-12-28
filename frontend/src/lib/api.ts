@@ -993,6 +993,9 @@ export async function listNormasConcessionarias(params?: {
   busca?: string;
   apenas_pendencias?: boolean;
   apenas_no_cofre?: boolean;
+  nivel_tensao?: string;
+  potencia_kw?: number;
+  aplicabilidade?: string;
 }): Promise<NormasConcessionariasListResponse> {
   const query = new URLSearchParams();
   if (params?.concessionaria_id) query.set("concessionaria_id", params.concessionaria_id);
@@ -1003,6 +1006,9 @@ export async function listNormasConcessionarias(params?: {
   if (params?.busca?.trim()) query.set("busca", params.busca.trim());
   if (params?.apenas_pendencias) query.set("apenas_pendencias", "true");
   if (params?.apenas_no_cofre) query.set("apenas_no_cofre", "true");
+  if (params?.nivel_tensao) query.set("nivel_tensao", params.nivel_tensao);
+  if (params?.potencia_kw !== undefined) query.set("potencia_kw", String(params.potencia_kw));
+  if (params?.aplicabilidade?.trim()) query.set("aplicabilidade", params.aplicabilidade.trim());
   const qs = query.toString();
   const res = await apiFetch(`/api/biblioteca/normas/concessionarias${qs ? `?${qs}` : ""}`, {
     cache: "no-store",
@@ -1018,6 +1024,9 @@ export async function listNormasDocumentos(params?: {
   status?: string;
   busca?: string;
   incluir_nacionais?: boolean;
+  nivel_tensao?: string;
+  potencia_kw?: number;
+  aplicabilidade?: string;
 }): Promise<NormasDocumentosListResponse> {
   const query = new URLSearchParams();
   if (params?.concessionaria_id) query.set("concessionaria_id", params.concessionaria_id);
@@ -1029,6 +1038,9 @@ export async function listNormasDocumentos(params?: {
   if (params?.incluir_nacionais !== undefined) {
     query.set("incluir_nacionais", String(params.incluir_nacionais));
   }
+  if (params?.nivel_tensao) query.set("nivel_tensao", params.nivel_tensao);
+  if (params?.potencia_kw !== undefined) query.set("potencia_kw", String(params.potencia_kw));
+  if (params?.aplicabilidade?.trim()) query.set("aplicabilidade", params.aplicabilidade.trim());
   const qs = query.toString();
   const res = await apiFetch(`/api/biblioteca/normas${qs ? `?${qs}` : ""}`, {
     cache: "no-store",
