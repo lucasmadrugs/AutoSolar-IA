@@ -95,6 +95,68 @@ def generated_sheet_cells(files):
     return None
 
 
+def generated_cpfl_fields(files: dict[str, bytes]) -> dict[str, Any] | None:
+    """Lê apenas XML/xlsx gerados localmente para CPFL (E, F e G.1), sem executar macros."""
+    from io import BytesIO
+    from zipfile import BadZipFile, ZipFile
+    from xml.etree import ElementTree
+    import openpyxl
+
+    anexo_e_name = "Formul_rio__Anexo_E_-_GED_15303.docx"
+    anexo_f_name = "Formul_rio_Anexo_F_-_GED_15303.xlsx"
+    anexo_g1_name = "Anexo_G.1_-_Formulário_de_Cadastro_de_Beneficiárias_participantes_do_SCEE.xlsx"
+    anexo_g2_name = "GED15303_Anexo_G.2.docx"
+    if not any(n in files for n in (anexo_e_name, anexo_f_name, anexo_g1_name, anexo_g2_name)):
+        return None
+    out: dict[str, Any] = {}
+    if anexo_e_name in files:
+        try:
+            with ZipFile(BytesIO(files[anexo_e_name])) as z:
+                root = ElementTree.fromstring(z.read("word/document.xml"))
+            blob = "".join(root.itertext())
+            out["anexo_e_text"] = blob
+        except (BadZipFile, KeyError, ElementTree.ParseError):
+            out["anexo_e_error"] = True
+    if anexo_f_name in files:
+        try:
+            wb = openpyxl.load_workbook(BytesIO(files[anexo_f_name]), data_only=False)
+            ws = wb["Anexo F - GED 15303"]
+            out["anexo_f"] = {
+                "uc": str(ws["B6"].value or "").strip(),
+                "breaker_a": ws["B27"].value,
+                "kwp": ws["D67"].value,
+                "inv_kw": ws["D68"].value,
+                "inv_model": str(ws["D66"].value or "").strip(),
+            }
+        except Exception:
+            out["anexo_f_error"] = True
+    if anexo_g1_name in files:
+        try:
+            wb = openpyxl.load_workbook(BytesIO(files[anexo_g1_name]), data_only=False)
+            ws = wb.active
+            vals = []
+            for r in range(7, 51):
+                for col in ("B", "D"):
+                    v = ws[f"{col}{r}"].value
+                    if isinstance(v, (int, float)):
+                        vals.append(float(v))
+            out["anexo_g1"] = {
+                "uc": str(ws["B3"].value or "").strip(),
+                "sum_pct": round(sum(vals), 2) if vals else 0.0,
+                "formula": ws["D51"].value,
+            }
+        except Exception:
+            out["anexo_g1_error"] = True
+    if anexo_g2_name in files:
+        try:
+            with ZipFile(BytesIO(files[anexo_g2_name])) as z:
+                root = ElementTree.fromstring(z.read("word/document.xml"))
+            out["anexo_g2_text"] = "".join(root.itertext())
+        except (BadZipFile, KeyError, ElementTree.ParseError):
+            out["anexo_g2_error"] = True
+    return out
+
+
 def run_dossier_crosscheck(
     project: Any,
     dossier: Any,
@@ -116,6 +178,9 @@ def run_dossier_crosscheck(
     if generated_files is not None:
         if (total := generated_allocations_total(generated_files)) is not None:
             anexo_ov["allocations_sum_pct"] = total
+    cpfl_data = generated_cpfl_fields(generated_files) if generated_files is not None else None
+    if cpfl_data and cpfl_data.get("anexo_g1"):
+        anexo_ov["allocations_sum_pct"] = cpfl_data["anexo_g1"]["sum_pct"]
     md_ov = ov.get("md_solar") or {}
 
     checked: list[str] = []
@@ -276,8 +341,13 @@ def run_dossier_crosscheck(
     if "allocations_sum_pct" in anexo_ov:
         anexo_sum = round(float(anexo_ov["allocations_sum_pct"]), 2)
         if abs(dos_sum - anexo_sum) > 0.01:
-            is_neo = str(getattr(dossier, "sigla_distribuidora", "") or "").startswith("NEO-")
-            list_label = "Lista de compensação" if is_neo else "Anexo III"
+            sigla = str(getattr(dossier, "sigla_distribuidora", "") or "")
+            if sigla.startswith(("CPFL-", "RGE")):
+                list_label = "Anexo G.1 CPFL"
+            elif sigla.startswith("NEO-"):
+                list_label = "Lista de compensação"
+            else:
+                list_label = "Anexo III"
             add_div(
                 "beneficiaries",
                 "Dossiê/Rateio Canônico",
@@ -318,7 +388,12 @@ def run_dossier_crosscheck(
     compared = {
         "client_name": canon_name and art_name,
         "client_document": canon_doc and art_doc,
-        "uc_number": uc_dossier and (dxf_uc or m or sheet.get("C7")),
+        "uc_number": uc_dossier and (
+            dxf_uc
+            or m
+            or sheet.get("C7")
+            or (cpfl_data and (cpfl_data.get("anexo_f") or cpfl_data.get("anexo_e_text") is not None))
+        ),
         "installation_address": addr_proj and addr_art,
         "utility_company": util_proj and util_art,
         "grid_voltage": sheet.get("J15") and getattr(dossier, "grid_voltage", None),
@@ -330,7 +405,7 @@ def run_dossier_crosscheck(
         "strings": total_mod_eng and sum_strings,
         "art_rt": rt_name and art_ov.get("engineer_name"),
         "coordinates": canon_coord and md_coord,
-        "beneficiaries": "allocations_sum_pct" in anexo_ov,
+        "beneficiaries": "allocations_sum_pct" in anexo_ov or bool(cpfl_data and cpfl_data.get("anexo_g2_text") is not None),
         "contract_value_brl": (art_val is not None and prop_val is not None) or (
             art_val is None and prop_val is None and eng_val is not None and art_c and float(art_c) > 0),
     }
@@ -341,6 +416,49 @@ def run_dossier_crosscheck(
         required.add("beneficiaries")
     if xlsm_cells is not None:
         required.update(("uc_number", "grid_voltage"))
+    if cpfl_data is not None:
+        if cpfl_data.get("anexo_e_error"):
+            add_div("anexo_e", "Anexo E (.docx)", "ilegível", "Dossiê/Projeto", "válido", "Arquivo Anexo E (.docx) corrompido ou ilegível.")
+        if cpfl_data.get("anexo_f_error"):
+            add_div("anexo_f", "Anexo F (.xlsx)", "ilegível", "Dossiê/Projeto", "válido", "Arquivo Anexo F (.xlsx) corrompido ou ilegível.")
+        if cpfl_data.get("anexo_g1_error"):
+            add_div("beneficiaries", "Anexo G.1 (.xlsx)", "ilegível", "Rateio Canônico", f"{dos_sum:.2f}%", "Arquivo Anexo G.1 (.xlsx) corrompido ou ilegível.")
+        if cpfl_data.get("anexo_g2_error"):
+            add_div("beneficiaries", "Anexo G.2 (.docx)", "ilegível", "Rateio Canônico", f"{dos_sum:.2f}%", "Arquivo Anexo G.2 (.docx) corrompido ou ilegível.")
+        if cpfl_data.get("anexo_f"):
+            af = cpfl_data["anexo_f"]
+            if uc_dossier and af["uc"] and _digits(af["uc"]) != _digits(uc_dossier):
+                add_div("uc_number", "Dossiê/Projeto", uc_dossier, "Anexo F!B6", af["uc"], "UC no Anexo F diverge da UC canônica.")
+            if af["kwp"] is not None and abs(float(af["kwp"]) - kwp_eng) > 0.01:
+                add_div("system_power_kwp", "EngineeringResult", f"{kwp_eng:.2f} kWp", "Anexo F!D67", f"{float(af['kwp']):.2f} kWp", "Potência CC no Anexo F diverge do cálculo.")
+            if af["inv_kw"] is not None and abs(float(af["inv_kw"]) - kw_eng) > 0.01:
+                add_div("inverter_power_kw", "EngineeringResult", f"{kw_eng:.2f} kW", "Anexo F!D68", f"{float(af['inv_kw']):.2f} kW", "Potência CA no Anexo F diverge do cálculo.")
+        if cpfl_data.get("anexo_e_text") is not None:
+            e_txt = cpfl_data["anexo_e_text"]
+            if uc_dossier and _digits(uc_dossier) and _digits(uc_dossier) not in re.sub(r"\D", "", e_txt):
+                add_div("uc_number", "Dossiê/Projeto", uc_dossier, "Anexo E (.docx)", "ausente/divergente", "UC não localizada no Anexo E preenchido.")
+            p_inst_cpfl = min(kwp_eng, kw_eng) if (kwp_eng > 0 and kw_eng > 0) else max(kwp_eng, kw_eng)
+            expected_e_kw = f"{p_inst_cpfl:.2f}".replace(".", ",") + " kW"
+            if p_inst_cpfl > 0 and expected_e_kw not in e_txt:
+                add_div("inverter_power_kw", "EngineeringResult", expected_e_kw, "Anexo E (.docx)", "divergente", "Potência instalada (menor entre módulos e inversor) no Anexo E diverge do cálculo.")
+        if cpfl_data.get("anexo_g1"):
+            ag = cpfl_data["anexo_g1"]
+            if uc_dossier and ag["uc"] and _digits(ag["uc"]) != _digits(uc_dossier):
+                add_div("uc_number", "Dossiê/Projeto", uc_dossier, "Anexo G.1!B3", ag["uc"], "UC geradora no Anexo G.1 diverge da UC canônica.")
+            if ag["formula"] != "=SUM(B7:B50,D7:D50)":
+                add_div("beneficiaries", "Template G.1", "=SUM(B7:B50,D7:D50)", "Anexo G.1!D51", str(ag["formula"]), "Fórmula oficial de somatória do Anexo G.1 foi alterada.")
+        if cpfl_data.get("anexo_g2_text") is not None:
+            g2_txt = cpfl_data["anexo_g2_text"]
+            if uc_dossier and _digits(uc_dossier) and _digits(uc_dossier) not in re.sub(r"\D", "", g2_txt):
+                add_div("uc_number", "Dossiê/Projeto", uc_dossier, "Anexo G.2 (.docx)", "ausente/divergente", "UC geradora não localizada no Anexo G.2 preenchido.")
+        if dxf_bytes and str(getattr(dossier, "sigla_distribuidora", "") or "").startswith(("CPFL-", "RGE")):
+            dxf_blob = _extract_dxf_text_blob(dxf_bytes)
+            if dxf_blob:
+                p_inst_cpfl = min(kwp_eng, kw_eng) if (kwp_eng > 0 and kw_eng > 0) else max(kwp_eng, kw_eng)
+                expected_dxf = f"{p_inst_cpfl:.2f}".replace(".", ",")
+                if p_inst_cpfl > 0 and expected_dxf not in dxf_blob:
+                    add_div("inverter_power_kw", "EngineeringResult", f"{expected_dxf} kW", "DXF Unifilar CPFL", "divergente", "Potência instalada exibida no DXF CPFL diverge do cálculo.")
+
     return CrossCheckReport(
         unverified_fields=unverified,
         passed=not divergences and required.issubset(checked) and (xlsm_cells is None or bool(sheet.get("C7"))),

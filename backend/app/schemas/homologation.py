@@ -188,7 +188,7 @@ class EngineeringCalculationSummary(BaseModel):
 class DossierPackageFileItem(BaseModel):
     filename: str
     title: str
-    file_type: Literal["PDF", "DXF", "XLSX", "XLSM"]
+    file_type: Literal["PDF", "DXF", "XLSX", "XLSM", "DOCX"]
     status: Literal["ready", "warning"]
     note: str
 

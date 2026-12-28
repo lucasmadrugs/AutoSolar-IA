@@ -52,6 +52,13 @@ def readiness_reasons(project, profile, dossier, eng, crosscheck, stale=None, *,
     reasons.extend(getattr(dossier, "bloqueios_exportacao", []) or [])
     if not getattr(dossier, "apto_para_protocolo", False):
         reasons.append("DOSSIE_NAO_APTO · Dossiê pendente de conferência")
+    sigla = str(getattr(dossier, "sigla_distribuidora", "") or "")
+    if sigla in ("CPFL-P", "CPFL-PIR", "CPFL-SC"):
+        from app.services.utility_modules.cpfl_gd.validation import CPFL_STUDY_PENDING_REASON
+        reasons.append(CPFL_STUDY_PENDING_REASON)
+    elif sigla == "RGE":
+        from app.services.utility_modules.cpfl_gd.validation import RGE_STUDY_PENDING_REASON
+        reasons.append(RGE_STUDY_PENDING_REASON)
     if not crosscheck.passed or not crosscheck.checked_fields_count or crosscheck.divergences:
         reasons.append("CROSSCHECK · Conferência cruzada incompleta ou divergente")
         reasons.extend(f"{d.field} · {d.value_a} × {d.value_b}" for d in crosscheck.divergences)

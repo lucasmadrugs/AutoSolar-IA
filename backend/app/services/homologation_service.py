@@ -968,6 +968,10 @@ def evaluate_homologation_dossier(
             # Anexos oficiais da Energisa substituem os genéricos sem perder
             # trifilar, planta/vista e demais artefatos acrescentados abaixo.
             package_files = module.forms.package(package_files, cfg) if hasattr(module, "forms") else package_files
+        elif module.ID == "cpfl/ged-15303-v13" and slug != "rge-sul":
+            from app.services.utility_modules.cpfl_gd import forms as cpfl_forms
+            cpfl_state = (project.homologation_config or {}).get("guided_flow") or {}
+            package_files = cpfl_forms.package_items(package_files, cfg, cpfl_state, code_for(module, slug), project=project)
         else:
             if getattr(module, "INCLUDES_EXCEL_MEMORIAL", False):
                 package_files.append(
@@ -1954,10 +1958,36 @@ def _build_all_dossier_artifacts(
             inverter_doc_id=(config_override.inverter_doc_id if config_override else None) or (project.homologation_config or {}).get("inverter_doc_id"),
         )
 
+        from app.services.utility_modules.cpfl_gd import forms as cpfl_forms
+
+        is_cpfl_sp = cpfl_forms.uses_official_bt_templates(
+            project, _merge_config(project, config_override), dossier.sigla_distribuidora
+        )
+        cpfl_official_files: dict[str, bytes] = {}
         if dossier.official_forms:
             stage = "Anexos oficiais"
             module = module_for(project.utility_company)
             official_files = module.forms.generate(project, _merge_config(project, config_override), dossier.sigla_distribuidora)
+        elif is_cpfl_sp:
+            stage = "Anexos oficiais CPFL (GED 15303 v13.0)"
+            from app.services.utility_modules.coordinates import format_sirgas_bundle
+            eng_cpfl = compute_engineering_result(project, db=db, mod_doc=mod_doc, inv_doc=inv_doc,
+                config_override=config_override.model_dump(exclude_unset=True) if config_override else None)
+            coords_cpfl = format_sirgas_bundle(dossier.latitude, dossier.longitude, confirmada=bool(dossier.latitude and dossier.longitude))
+            cpfl_official_files = cpfl_forms.generate_package_files(
+                project,
+                _merge_config(project, config_override),
+                profile,
+                dossier.sigla_distribuidora,
+                dossier,
+                eng_cpfl,
+                coords_cpfl,
+                mod_doc=mod_doc,
+                inv_doc=inv_doc,
+                font_config=fc,
+            )
+            form_pdf = b""
+            memorial_pdf = b""
         else:
             stage = "01 · Formulário de Solicitação de Acesso"
             form_pdf = generate_access_form_pdf(project, profile, dossier, font_config=fc)
@@ -2011,7 +2041,7 @@ def _build_all_dossier_artifacts(
         raise RuntimeError(f"Falha na etapa '{stage}': {exc}") from exc
 
     files = {
-        **(official_files if dossier.official_forms else {"01_Formulario_Solicitacao_Acesso.pdf": form_pdf}),
+        **(official_files if dossier.official_forms else (cpfl_official_files if is_cpfl_sp else {"01_Formulario_Solicitacao_Acesso.pdf": form_pdf})),
         "03_Diagrama_Unifilar.pdf": unifilar_pdf,
         **({documents.ART: art_pdf} if art_pdf else {}),
         "05_Datasheets_e_Inmetro.pdf": datasheets_pdf,
@@ -2034,6 +2064,20 @@ def _build_all_dossier_artifacts(
                 "Arquivos para revisão e assinatura pelo responsável técnico", *official_files,
                 dossier.status_desenho, dossier.status_assinatura, *dossier.alertas_normativos,
                 *(f"{key} · {value}" for key, value in dossier.entregaveis.items()),
+            ]).encode()
+        return dossier, files
+    if is_cpfl_sp:
+        if include_dxf:
+            has_benef = bool(dossier.credit_allocations)
+            g_note = "Anexo G.1/G.2 incluído conforme aplicabilidade." if has_benef else "Anexo G.1: não aplicável — autoconsumo local sem UCs beneficiárias."
+            files["00_Pendencias.txt"] = "\n".join([
+                "Pacote CPFL de estudo/revisão no escopo BT (apto_para_protocolo = False até prova externa).",
+                "Modelos oficiais incluídos: " + ", ".join(cpfl_official_files.keys()),
+                "Anexo F substitui o memorial descritivo genérico (não anexar duplicado).",
+                g_note,
+                dossier.status_desenho,
+                dossier.status_assinatura,
+                *dossier.alertas_normativos,
             ]).encode()
         return dossier, files
     memorial = ("02_Memorial_Descritivo_Tecnico.pdf", memorial_pdf)
@@ -2187,6 +2231,8 @@ def generate_unified_dossier_pdf(
         ("07", "Placa de advertência", "07_Placa_Advertencia_Padrao.pdf"),
     ]
 
+    from app.services.utility_modules.cpfl_gd import PORTAL_MIRROR_PDF
+
     if forces_icp:
         if dossier.official_forms:
             ordered_specs = module_for(project.utility_company).forms.ordered(ordered_specs, dossier)
@@ -2203,6 +2249,9 @@ def generate_unified_dossier_pdf(
         if dossier.site_survey:
             index = next(i for i, row in enumerate(ordered_specs) if row[0] == "03")
             ordered_specs.insert(index + 1, ("03B", board.TITLE, board.STEM + ".pdf"))
+    elif PORTAL_MIRROR_PDF in files:
+        ordered_specs = [row for row in ordered_specs if row[0] not in ("01", "02")]
+        ordered_specs.insert(0, ("08", "Espelho Assistido · Serviço 60 CPFL (editáveis E/F/G no ZIP)", PORTAL_MIRROR_PDF))
     elif neo_docs.LIST in files:
         ordered_specs.append(("08", "Lista de compensação", neo_docs.LIST))
         if neo_docs.REPORT in files:

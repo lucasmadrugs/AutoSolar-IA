@@ -1,0 +1,110 @@
+{
+  "versao_manifesto": "1.0",
+  "grupo": "Grupo CPFL Energia",
+  "norma_base": "ENER-15303-2025-RE-NOR v13.0 (22/12/2025)",
+  "norma_padrao_entrada": "DIST-13-2026-RE-NOR v46.0 (19/03/2026) — tabelas A1-C11 idênticas aos recortes locais da v44.0 (04/08/2025)",
+  "data_coleta": "2026-12-28",
+  "arquivos": [
+    {
+      "arquivo": "Formul_rio__Anexo_E_-_GED_15303.docx",
+      "papel": "anexo_e",
+      "sha256": "0d1f814c18c5cbb15d695d14b8d9b0b2679b46470e4115bb1b42285ba397a9f5",
+      "tamanho_bytes": 91148,
+      "origem": "Fornecido pelo Lucas em 28/12/2026 e conferido contra o índice oficial CPFL (https://www.cpfl.com.br/mini-e-microgeracao)",
+      "url_oficial_referencia": "https://www.cpfl.com.br/mini-e-microgeracao",
+      "metadado_modificacao": "2024-10-31",
+      "vigencia_nota": "Formulário único unificado para Micro e Minigeração Distribuída (Resolução Homologatória ANEEL nº 3.354, de 23/07/2024; 25 controles SDT — 23 checkboxes w14:checkbox e 2 campos de data w:date). Substitui a separação legada E.1/E.2/E.3 no módulo."
+    },
+    {
+      "arquivo": "Formul_rio_Anexo_F_-_GED_15303.xlsx",
+      "papel": "anexo_f",
+      "sha256": "87a64e7fd3bf00c23eee86f6bf89ae37f8554eb06d025efcdb0d87d0bf83fb32",
+      "tamanho_bytes": 28326,
+      "origem": "Fornecido pelo Lucas em 28/12/2026 e conferido contra o índice oficial CPFL (https://www.cpfl.com.br/mini-e-microgeracao)",
+      "url_oficial_referencia": "https://www.cpfl.com.br/sites/cpfl/files/2025-01/Formul%C3%A1rio%20Anexo%20F%20-%20GED%2015303.xlsx",
+      "metadado_modificacao": "2025-01-07T16:28:16Z",
+      "vigencia_nota": "Aba visível 'Anexo F - GED 15303' (160 mesclagens) + aba oculta 'Suspensa', sem macros nem fórmulas. Substitui o memorial descritivo genérico (nunca anexar ambos duplicados). Conforme GED 15303 v13.0 §6.8.3 (pp. 10–11), no Serviço 60 BT o preenchimento estruturado na guia 'Dados complementares de geração' dispensa o upload do arquivo."
+    },
+    {
+      "arquivo": "Anexo_G.1_-_Formulário_de_Cadastro_de_Beneficiárias_participantes_do_SCEE.xlsx",
+      "papel": "anexo_g1",
+      "sha256": "4e32a575a57cab60327560f8b84d65cd8943dfc61d65bd74c6aa87d6b43a5377",
+      "tamanho_bytes": 16346,
+      "origem": "Fornecido pelo Lucas em 28/12/2026 e conferido contra o índice oficial CPFL (https://www.cpfl.com.br/mini-e-microgeracao)",
+      "url_oficial_referencia": "https://www.cpfl.com.br/mini-e-microgeracao",
+      "metadado_modificacao": "2023-03-22T16:27:16Z",
+      "vigencia_nota": "Exclusivo para cadastro inicial de beneficiárias (ou aumento de geração). Aba 'Planilha1', sem macros, até 88 beneficiárias (A7:B50 e C7:D50), fórmula preservada D51='=SUM(B7:B50,D7:D50)', máx. 2 casas decimais, soma 100%, mesma área de concessão."
+    },
+    {
+      "arquivo": "GED15303_Anexo_G.2.docx",
+      "papel": "anexo_g2",
+      "sha256": "eb00515c7703c01d0786b3eea20cd77412982f5fe8fe5512ee23d6f5d7648767",
+      "tamanho_bytes": 68286,
+      "origem": "Fornecido pelo Lucas em 28/12/2026 e conferido contra o índice oficial CPFL (https://www.cpfl.com.br/mini-e-microgeracao)",
+      "url_oficial_referencia": "https://www.cpfl.com.br/sites/cpfl/files/2023-07/GED15303_Anexo_G.2.docx",
+      "metadado_modificacao": "2023-07-17T13:21:00Z",
+      "vigencia_nota": "ALERTA DE VIGÊNCIA: rodapé indica N.Documento 15303 | Versão 1.9 | Data Publicação 30/06/2023 (anterior à GED 15303 v13.0 de 22/12/2025). Embora ainda corresponda à última URL indexada em cpfl.com.br (2023-07/GED15303_Anexo_G.2.docx), confirmar no portal antes de protocolar alteração posterior de beneficiárias. Uso exclusivo para alteração posterior via e-mail da distribuidora; máx. 4 casas decimais."
+    },
+    {
+      "arquivo": "GED-15303.pdf",
+      "papel": "norma_ged_15303",
+      "sha256": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+      "tamanho_bytes": 1465633,
+      "origem": "Baixado da fonte oficial CPFL em 28/12/2026",
+      "url_oficial_referencia": "https://sites.cpfl.com.br/documentos-tecnicos/GED-15303.pdf",
+      "metadado_modificacao": "2025-12-22",
+      "vigencia_nota": "ENER-15303-2025-RE-NOR v13.0, 65 páginas, publicada em 22/12/2025. Anexo H nas páginas 56-57."
+    },
+    {
+      "arquivo": "GED-13.pdf",
+      "papel": "norma_ged_13",
+      "sha256": "f3eff77eb0ee7cf948e56fd0b188dcc7b9347b0634f8bbba7bb1b27984f6fe68",
+      "tamanho_bytes": 3289524,
+      "origem": "Baixado da fonte oficial CPFL em 28/12/2026",
+      "url_oficial_referencia": "https://sites.cpfl.com.br/documentos-tecnicos/GED-13.pdf",
+      "metadado_modificacao": "2026-03-19",
+      "vigencia_nota": "DIST-13-2026-RE-NOR v46.0, 93 páginas, publicada em 19/03/2026. Tabelas de categorias A1-C11."
+    }
+  ],
+  "recortes_norma_referencia": [
+    {
+      "arquivo": "backend/assets/modelos_norma/modelo_diagrama_norma_cpfl_paulista.pdf",
+      "sha256_ged_15303_v13": "f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f",
+      "paginas_ged_15303": [
+        2,
+        10,
+        11,
+        30,
+        33,
+        34,
+        47,
+        48,
+        49,
+        50,
+        56,
+        57
+      ],
+      "sha256_ged_13_v44": "f3f9516efa2a48a9081878dc351e9fab6bb84512c91c87d2101ff0033e98d17a",
+      "paginas_ged_13": [
+        12,
+        13,
+        31,
+        32,
+        33,
+        70,
+        83,
+        84
+      ]
+    }
+  ],
+  "ausencias_declaradas": [
+    {
+      "documento": "Declaração Zero Grid/SCRPI, Declaração LPI e Termo de Aceite Art. 73-A avulso",
+      "motivo": "Fora do escopo automático BT padrão (ou já contemplados no item 6 do Anexo E único para autoconsumo local ≤ 7,5 kW). Download direto bloqueado por Cloudflare WAF (HTTP 403)."
+    },
+    {
+      "documento": "Prints autenticados do Portal Projetos Particulares (Serviço 60)",
+      "motivo": "Não anexados neste despacho; o espelho assistido limita-se aos campos comprovados pela GED 15303 v13.0, Anexos E/F/G.1 e guia público 'Site PP Modernizado - Serviço 60'."
+    }
+  ]
+}

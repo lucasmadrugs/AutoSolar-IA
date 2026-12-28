@@ -30,7 +30,7 @@
   "tipo_evidencia": "conforme_texto_norma",
   "revisao_visual_humana": false,
   "vigencia_externa_confirmada": false,
-  "referencia_prancha": "ENER-15303-2025-RE-NOR v13.0   /   GED 13 v44.0",
+  "referencia_prancha": "ENER-15303-2025-RE-NOR v13.0   /   GED 13 v46.0 (tab. conf. v44.0)",
   "padrao_entrada": {
     "norma": "DIST-13-2025-RE-NOR",
     "revisao": "44.0",
@@ -120,7 +120,7 @@
         "ELÉTRICO",
         "GERAÇÃO PRÓPRIA"
       ],
-      "instalacao": "Mínimo de duas placas com gravação indelével. Rebitar na tampa do medidor e instalar outra no ponto de entrega. Ver §6.14 e Anexo C."
+      "instalacao": "Mínimo de duas placas com gravação indelével (aço inox, alumínio anodizado ou material não metálico resistente a UV). Fixar na tampa do medidor e no ponto de entrega (§6.14 p. 30 e Anexo C)."
     }
   },
   "quadros": {

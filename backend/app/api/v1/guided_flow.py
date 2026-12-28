@@ -63,7 +63,9 @@ GuidedUploadKind = Literal[
     "neo_ficha_inversor",
     "neo_registro_modulo",
     "neo_registro_inversor",
-
+    "cpfl_certidao_rt",
+    "cpfl_certificado_inversor",
+    "cpfl_contrato_social_pj",
 ]
 
 

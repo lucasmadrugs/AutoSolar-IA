@@ -1,5 +1,17 @@
-"""Módulo declarativo Grupo CPFL Energia — ENER-15303-2025-RE-NOR v13.0 / GED 13 v44.0 / GED 15578."""
+"""Módulo declarativo Grupo CPFL Energia — ENER-15303-2025-RE-NOR v13.0 / DIST-13-2026-RE-NOR v46.0 (tab. conf. v44.0)."""
 from __future__ import annotations
+
+from .cpfl_gd import FILES, HASHES, PORTAL_MIRROR_PDF, installed_power_kw
+from .cpfl_gd.categories import CATEGORIES, check_anexo_h, resolve_inverter_connection_kind, total_inverters_nominal_kw
+from .cpfl_gd.profiles import G2_CURRENCY_WARNING, PROFILES, configure_manifest, is_rge_study, is_sp_automatic
+from .cpfl_gd.validation import (
+    CPFL_STUDY_PENDING_REASON,
+    RGE_STUDY_PENDING_REASON,
+    evaluate_findings as _evaluate_findings,
+    out_of_scope_reasons,
+    scope_errors as _scope_errors,
+    severe_errors as _severe_errors,
+)
 
 ID = "cpfl/ged-15303-v13"
 CODES = {
@@ -14,222 +26,154 @@ BY_SLUG = {
     "cpfl-santa-cruz": "CPFL-SC",
     "rge-sul": "RGE",
 }
-ENTRY_REFERENCE = "ENER-15303-2025-RE-NOR v13.0 / DIST-13-2025-RE-NOR (GED 13 v44.0)"
-ICP = "Assinatura digital ICP-Brasil ou gov.br exigida pelo Portal Projetos Particulares CPFL."
-PROXY = (
-    "Procuração exigida quando solicitante ≠ titular (GED 15303 pp. 20–22): "
-    "firma reconhecida em cartório ou assinatura digital ICP-Brasil/gov.br + documento do titular."
+ENTRY_REFERENCE = "ENER-15303-2025-RE-NOR v13.0 / DIST-13-2026-RE-NOR (GED 13 v46.0, tab. conf. v44.0)"
+ICP = (
+    "Assinatura digital com certificado de validade (ICP-Brasil/gov.br) ou física idêntica ao documento pessoal "
+    "(Cartilha GD CPFL Out/2024 pp. 12 e 15)."
 )
-PLATE = "Mínimo de 2 placas 13 × 13 cm em aço inox ou alumínio anodizado (GED 15303 Anexo C)."
+PROXY = (
+    "Procuração Pública ou Particular exigida quando solicitante ≠ titular "
+    "(Cartilha GD CPFL Out/2024 pp. 12 e 15): assinatura igual ao documento pessoal enviado; "
+    "assinatura digital apenas com certificado de validade (proibida assinatura recortada/colada)."
+)
+PLATE = (
+    "Mínimo de 2 placas 13 × 13 cm em aço inox, alumínio anodizado ou material não metálico resistente a UV, "
+    "com gravação indelével (GED 15303 v13.0 §6.14 p. 30 e Anexo C p. 50)."
+)
 NORMS = (
-    "CPFL ENER-15303-2025-RE-NOR v13.0 (GED 15303 — Conexão MMGD)",
-    "CPFL DIST-13-2025-RE-NOR v44.0 (GED 13 — Fornecimento BT)",
-    "CPFL GED 15578 v1.7 (Padrão de Entrada MMGD — limite 120 A medição direta / 38 kW Tab. 1A / 66 kW Tab. 1B)",
-    "Portaria INMETRO nº 515/2023 (Proteção contra arco elétrico AFCI em inversores)",
+    "CPFL ENER-15303-2025-RE-NOR v13.0 (22/12/2025 — Conexão MMGD)",
+    "CPFL DIST-13-2026-RE-NOR v46.0 (19/03/2026 — Fornecimento BT; tabelas A1–C11 conferidas nos recortes v44.0)",
+    "CPFL GED 15578 v1.7 (Padrão de Entrada MMGD — medição direta até C3 38 kVA em 127/220 V e C10 66 kVA em 220/380 V)",
+    "Portarias INMETRO nº 140/2022 e nº 515/2023 (Proteção AFCI em inversores ≤ 75 kW)",
 )
 DELIVERABLES = {
-    "anexo_e": "folha de conferência (template oficial .docx/.pdf ausente no repositório)",
-    "anexo_f": "folha de conferência — substitui memorial genérico (template oficial ausente no repositório)",
-    "anexo_g": "condicional — apenas com rateio/beneficiárias (template oficial ausente no repositório)",
-    "anexo_h": "condicional — apenas inversor monofásico em ligação trifásica (GED 13 / Anexo H)",
-    "prancha_unifilar": "conforme_texto_norma (Anexo B.1 + B.3 + Placa Anexo C · carimbo AutoSolar)",
-    "procuracao": "condicional — solicitante ≠ titular (cartório ou ICP-Brasil/gov.br)",
+    "anexo_e": f"modelo oficial preenchido ({FILES['anexo_e']} — Res. ANEEL 3.354)",
+    "anexo_f": f"modelo oficial preenchido ({FILES['anexo_f']} — substitui memorial genérico; dispensado no Serviço 60 em tela)",
+    "anexo_g1": f"condicional — apenas com beneficiárias ({FILES['anexo_g1']})",
+    "anexo_g2": f"condicional — alteração posterior ({FILES['anexo_g2']} · alerta v1.9)",
+    "espelho_servico_60": f"estudo assistido ({PORTAL_MIRROR_PDF} — sem prints autenticados)",
+    "prancha_unifilar": "conforme_texto_norma (Anexo B.1 + B.3 + Placa Anexo C 13 × 13 cm · carimbo AutoSolar)",
+    "procuracao": "condicional — solicitante ≠ titular (Pública ou Particular · Cartilha Out/2024)",
 }
 TABLES = {
-    "CPFL-P": {"redes": ["127/220", "220/380"], "categorias_ref": ["A1", "A2", "B1", "B2", "C1", "C2", "C3", "C4"]},
-    "CPFL-PIR": {"redes": ["127/220", "220/380"], "categorias_ref": ["A1", "A2", "B1", "B2", "C1", "C2", "C3", "C4"]},
-    "CPFL-SC": {"redes": ["127/220", "220/380"], "categorias_ref": ["A1", "A2", "B1", "B2", "C1", "C2", "C3", "C4"]},
-    "RGE": {"redes": ["220/380", "127/220"], "categorias_ref": ["A1", "B1", "C7", "C8", "C9"]},
+    code: {
+        "redes": list(profile.grids),
+        "categorias_ref": [
+            c.code for c in CATEGORIES.values() if c.grid_voltage in profile.grids
+        ],
+    }
+    for code, profile in PROFILES.items()
 }
 MANIFEST = {
     "id": ID,
     "normas": list(NORMS),
     "siglas": CODES,
     "fontes": [
+        "backend/assets/modelos_oficiais/cpfl/ged15303-v13/manifesto.json",
         "specs/unifilar/cpfl-paulista.json (SHA-256 f73816e2...3c21f)",
         "docs/auditoria_unifilar/padroes/cpfl_ged15303.json",
         "docs/auditoria_unifilar/01_padroes_4_grandes_concessionarias.md",
     ],
 }
 
-# Flags polimórficas (sem quebrar compatibilidade com testes de dossiê CPFL existentes)
+# Flags polimórficas
 STRICT_STUDY_BLOCKING = False
 INCLUDES_EXCEL_MEMORIAL = False
 INCLUDES_SEPARATE_COMPENSATION_PDF = False
 FORCES_ICP_ART = False
 REQUIRES_MANUAL_COORDS_IN_ART = False
 SHOW_STUDY_BANNER = False
-
-# Limite conservador de desequilíbrio para inversor monofásico em UC trifásica (corrente de fase em A)
-MAX_UNBALANCED_CURRENT_A = 66.0
+FORCE_STUDY_ONLY = True  # apto_para_protocolo permanece False até prova externa (Serviço 60 + projeto real)
 
 
 def available_grids(code: str) -> list[str]:
-    return list(TABLES.get(code, {}).get("redes", ["127/220", "220/380"]))
+    profile = PROFILES.get(code)
+    return list(profile.grids) if profile else ["127/220", "220/380"]
 
 
 def entry_voltage(code: str, grid: str | None, poles: int) -> int:
+    profile = PROFILES.get(code)
     if not grid:
-        grid = "220/380" if code == "RGE" else "127/220"
+        grid = profile.default_grid if profile else ("220/380" if code == "RGE" else "127/220")
     ln, ll = map(int, grid.split("/"))
     return ln if poles == 1 else ll
 
 
 def notices(code: str) -> list[str]:
+    profile = PROFILES.get(code)
+    if profile and not profile.automatic:
+        return [
+            profile.study_note,
+            profile.grid_exceptions,
+            "GED 15303 v13.0 Anexo H (pp. 56–57): soma nominal dos inversores limitada por categoria GED 13 e ligação (FN/FF/FFFN).",
+        ]
     items = [
-        "GED 15303 v13.0: Anexo F substitui o Memorial Descritivo genérico — não anexar os dois duplicados no portal.",
-        "GED 15578: DSV CA dispensado em BT com inversor; medição direta limitada a 120 A (38 kW Tab. 1A / 66 kW Tab. 1B).",
-        "GED 15303 Anexo C: mínimo 2 placas 13 × 13 cm em aço inox ou alumínio anodizado (rebites na medição + parafusos/cintas no ponto de entrega).",
-        "Cartilha GD CPFL p. 30: em medição coletiva/agrupada, representar TODOS os medidores existentes no local.",
+        "GED 15303 v13.0 §6.8.3 (pp. 10–11): Anexo F substitui o Memorial Descritivo genérico — nunca anexar os dois duplicados. No Serviço 60 BT é dispensado quando preenchido em tela.",
+        "GED 15303 v13.0 Anexo E: formulário único unificado (Resolução Homologatória ANEEL nº 3.354 de 23/07/2024).",
+        "GED 13 v46.0 (tab. conf. v44.0): medição direta até C3 (38 kVA, 100 A) em 127/220 V e até C10 (66 kVA, 100 A) em 220/380 V; C4–C6 e C11 exigem medição indireta (Caixa Tipo H + 3 TCs).",
+        "GED 15303 v13.0 Anexo H (pp. 56–57): teto da soma nominal dos inversores por categoria e ligação (FN/FF/FFFN).",
+        PLATE,
+        "Portarias INMETRO 140/2022 e 515/2023: inversor ≤ 75 kW com proteção AFCI; acima de 10 kW exigir declarações NBR 16149:2013, 16150:2013 e IEC 62116:2012.",
+        G2_CURRENCY_WARNING,
+        CPFL_STUDY_PENDING_REASON,
     ]
-    if code == "RGE":
-        items.append("GED 13 §6.3 (RGE Sul): confirmar município e rede de exceção 127/220 V quando aplicável.")
+    if profile:
+        items.append(profile.grid_exceptions)
     return items
 
 
+def available_modalities(slug: str) -> list[dict]:
+    """Modalidades de compensação declaradas pelo módulo CPFL (SP automático vs RGE estudo)."""
+    code = BY_SLUG.get(slug)
+    if not is_sp_automatic(code):
+        return []
+    return [
+        {
+            "id": "local",
+            "rotulo": "Autoconsumo local",
+            "aplicavel": True,
+            "nota": "Sem beneficiárias: Anexo G.1 não se aplica e some da jornada. Até 7,5 kW pode solicitar dispensa da análise de inversão de fluxo (Anexo E item 4.5.3 / Termo 6).",
+        },
+        {
+            "id": "remoto",
+            "rotulo": "Autoconsumo remoto (mesmo CPF ou raiz CNPJ)",
+            "aplicavel": True,
+            "nota": "Anexo G.1 oficial: soma exata de 100%, máx. 2 casas decimais, até 88 UCs na mesma área de concessão e mesma titularidade.",
+        },
+        {
+            "id": "compartilhada",
+            "rotulo": "Geração compartilhada / EMUC / múltiplas UCs",
+            "aplicavel": False,
+            "nota": "Fora do fluxo automático BT padrão (exige instrumento jurídico e/ou desenho de todos os medidores do agrupamento).",
+        },
+    ]
+
+
 def review_entry(project, code: str, config: dict, poles: int, warnings: list[str], errors: list[str]) -> tuple[str, str]:
-    """Mantém bt_entry compatível com a contagem exata das provas de entrada (erros específicos vão em severe_errors/evaluate_findings)."""
-    return "", ""
-
-
-def _mono_in_trifasico_unbalance_a(project, cfg: dict) -> float | None:
-    if project.connection_type != "Trifásico":
-        return None
-    inv_phase = str((project.sizing_details or {}).get("inverter_phase") or "").lower()
-    inv_phases_cfg = str(cfg.get("inverter_phases") or "")
-    is_mono_inv = inv_phase.startswith("mono") or inv_phases_cfg in ("L1", "L2", "L3")
-    if not is_mono_inv:
-        return None
-    grid = str(cfg.get("grid_voltage") or "127/220")
-    v_fn = int(grid.split("/")[0]) if "/" in grid else 127
-    return round((float(project.inverter_power_kw or 0.0) * 1000.0) / max(float(v_fn), 1.0), 2)
+    """Retorna DPS de entrada e potência instalada canônica min(módulos, inversores) para bt_entry."""
+    grid = str(config.get("grid_voltage") or (PROFILES[code].default_grid if code in PROFILES else "127/220"))
+    spd = "Tipo II / 275 V (In ≥ 5 kA, Imáx ≥ 12 kA, Up ≤ 1,5 kV)"
+    if grid == "127/220":
+        spd = "Tipo II / 175 V ou 275 V (In ≥ 5 kA, Imáx ≥ 12 kA, Up ≤ 1,5 kV)"
+    p_inst = installed_power_kw(project)
+    installed = f"{p_inst:.2f} kW (menor entre módulos e inversor)".replace(".", ",") if p_inst > 0 else ""
+    return spd, installed
 
 
 def scope_errors(project, code: str, data: dict) -> list[str]:
-    errs: list[str] = []
-    if float(project.inverter_power_kw or 0.0) > 75.0:
-        errs.append("GED 15303 v13.0 · Potência acima de 75 kW (minigeração / Anexo B.2 em MT) fora do escopo BT.")
-    if float(project.inverter_power_kw or 0.0) > 66.0:
-        errs.append("GED 15578 Tab. 1B · Potência acima de 66 kW exige medição indireta com 3 TCs + chave de aferição.")
-    rating = data.get("entrance_breaker_a")
-    if rating and int(rating) > 100:
-        errs.append("GED 13 v44.0 §6.12.3 · Disjuntor geral acima de 100 A exige revisão de seccionamento e medição indireta.")
-    if data.get("zero_grid"):
-        errs.append("GED 15303 Anexo I · Controle de exportação / SCRPI (Zero Grid) fora do escopo automático B.1.")
-    if data.get("bess"):
-        errs.append("GED 15303 · Armazenamento (BESS) fora do escopo automático da prancha B.1.")
-    if data.get("emuc"):
-        errs.append("Cartilha GD CPFL p. 30 · Medição coletiva/agrupada (EMUC) exige desenho de todos os medidores existentes.")
-    return errs
+    return _scope_errors(project, code, data)
 
 
 def severe_errors(project, code: str, cfg: dict, entry, checks) -> list[str]:
-    """Erros graves CPFL que bloqueiam exportação citando norma e item."""
-    errs = list(scope_errors(project, code, cfg))
-    unbalance = _mono_in_trifasico_unbalance_a(project, cfg)
-    if unbalance is not None:
-        rating = cfg.get("entrance_breaker_a")
-        limit_a = min(MAX_UNBALANCED_CURRENT_A, float(rating)) if rating else MAX_UNBALANCED_CURRENT_A
-        if unbalance > limit_a:
-            errs.append(
-                f"GED 15303 Anexo H / GED 13 · Desequilíbrio de {unbalance:.1f} A (inversor monofásico em UC trifásica) "
-                f"excede o limite aplicável de {limit_a:.0f} A."
-            )
-    if entry and entry.errors:
-        errs.extend(f"{ENTRY_REFERENCE} · {item}" for item in entry.errors)
-    severe_codes = {"POWER_LIMIT", "ELECTRICAL_NORMS", "MPPT_CURRENT", "CREDIT_ALLOCATION", "BT_ENTRY"}
-    for item in checks:
-        if item.status == "error" and (item.code in severe_codes or item.code.startswith("BOM_")):
-            errs.append(f"{ENTRY_REFERENCE} · {item.title}. {item.detail}")
-    return errs
+    return _severe_errors(project, code, cfg, entry, checks)
 
 
 def evaluate_findings(project, code: str, cfg: dict, site, extra_fields: dict, entry, checks) -> list[dict]:
-    """Pendências e erros graves estruturados do Grupo CPFL para a Revisão final."""
-    findings: list[dict] = []
-    for err in scope_errors(project, code, cfg):
-        findings.append({
-            "codigo": "CPFL_ESCOPO",
-            "titulo": "Fora do escopo declarado CPFL (GED 15303 / GED 13 / GED 15578)",
-            "o_que_falta": err,
-            "por_que_exigido": "Escopo BT medição direta suportado: até 66 kW (DJ ≤ 100 A), sem SCRPI/BESS/EMUC.",
-            "norma_ref": "GED 15303 v13.0 / GED 13 v44.0 / GED 15578",
-            "severidade": "erro_grave",
-            "etapa_destino": "cliente_uc" if "Disjuntor" in err else "equipamentos",
-            "subetapa_destino": None,
-            "campo_destino": "entrance_breaker_a" if "Disjuntor" in err else None,
-        })
-
-    unbalance = _mono_in_trifasico_unbalance_a(project, cfg)
-    if unbalance is not None:
-        rating = cfg.get("entrance_breaker_a")
-        limit_a = min(MAX_UNBALANCED_CURRENT_A, float(rating)) if rating else MAX_UNBALANCED_CURRENT_A
-        over = unbalance > limit_a
-        findings.append({
-            "codigo": "CPFL_ANEXO_H_DESEQUILIBRIO",
-            "titulo": (
-                "Desequilíbrio acima do limite (inversor monofásico em UC trifásica)"
-                if over
-                else "Anexo H obrigatório: inversor monofásico em ligação trifásica"
-            ),
-            "o_que_falta": (
-                f"Corrente estimada de desequilíbrio por fase: {unbalance:.1f} A (limite verificado: {limit_a:.0f} A). "
-                "Preencha a categoria GED 13 e a fase de conexão na subetapa 4.4 (Anexo H)."
-            ),
-            "por_que_exigido": "A CPFL admite inversor monofásico em ligação trifásica apenas mediante verificação de categoria GED 13 e equilíbrio no Anexo H.",
-            "norma_ref": "GED 15303 v13.0 Anexo H / GED 13 v44.0",
-            "severidade": "erro_grave" if over else "pendencia",
-            "etapa_destino": "documentos_concessionaria",
-            "subetapa_destino": "cpfl_anexo_h",
-            "campo_destino": "cpfl_categoria_ged13",
-        })
-
-    if float(project.inverter_power_kw or 0.0) > 38.0 and str(cfg.get("grid_voltage") or "") == "127/220":
-        findings.append({
-            "codigo": "CPFL_TABELA_1A_38KW",
-            "titulo": "Conferir enquadramento de medição direta acima de 38 kW (GED 15578)",
-            "o_que_falta": "Acima de 38 kW em 127/220 V (Tab. 1A), confirme se o padrão comporta medição direta (até 66 kW Tab. 1B) ou exige 3 TCs + chave de aferição.",
-            "por_que_exigido": "GED 15578 define limites de medição direta em 120 A (Multi 100 / Pedestal 100 / Caixa Tipo E).",
-            "norma_ref": "GED 15578 v1.7 Tab. 1A / 1B",
-            "severidade": "pendencia",
-            "etapa_destino": "cliente_uc",
-            "subetapa_destino": None,
-            "campo_destino": "entrance_breaker_a",
-        })
-
-    if not extra_fields.get("cpfl_afci_verificado"):
-        findings.append({
-            "codigo": "CPFL_AFCI_INMETRO",
-            "titulo": "Conferência de proteção AFCI / Registro INMETRO do inversor",
-            "o_que_falta": "Confirme que o inversor selecionado atende à Portaria INMETRO 140/2022 e requisitos AFCI (Portaria 515/2023) exigidos na análise CPFL.",
-            "por_que_exigido": "Exigência regulatória verificada na análise de equipamentos no Portal Projetos Particulares.",
-            "norma_ref": "Portaria INMETRO 140/2022 e 515/2023 · GED 15303",
-            "severidade": "pendencia",
-            "etapa_destino": "documentos_concessionaria",
-            "subetapa_destino": "cpfl_complementares",
-            "campo_destino": "cpfl_afci_verificado",
-        })
-
-    findings.append({
-        "codigo": "CPFL_TEMPLATES_AUSENTES",
-        "titulo": "Modelos oficiais editáveis CPFL (Anexos E, F, G, H) ausentes no repositório",
-        "o_que_falta": "Use a folha de conferência gerada para preencher os Anexos oficiais E, F (que substitui o memorial genérico), G e H baixados do Portal Projetos Particulares CPFL.",
-        "por_que_exigido": "A plataforma não entrega formulário genérico disfarçado de modelo oficial; a ausência do template oficial é declarada explicitamente.",
-        "norma_ref": "ENER-15303-2025-RE-NOR v13.0",
-        "severidade": "pendencia",
-        "etapa_destino": "documentos_concessionaria",
-        "subetapa_destino": "cpfl_anexo_e",
-        "campo_destino": None,
-    })
-    return findings
+    return _evaluate_findings(project, code, cfg, site, extra_fields, entry, checks)
 
 
-def get_manifest():
-    """Retorna o ManifestoModulo completo do Grupo CPFL Energia."""
+def _base_manifest():
     from .manifest import (
-        CampoManifesto,
-        CampoOpcao,
-        DocumentoManifesto,
         EscopoDeclarado,
         ForaDeEscopoItem,
         IdentidadeManifesto,
@@ -238,7 +182,6 @@ def get_manifest():
         NormaReferencia,
         PlacaAdvertenciaSpec,
         RequisitosDiagrama,
-        SubetapaDocumento,
         ValidacaoManifesto,
     )
 
@@ -252,17 +195,18 @@ def get_manifest():
                     codigo="ENER-15303-2025-RE-NOR (GED 15303)",
                     titulo="Conexão de Micro e Minigeração Distribuída sob Sistema de Compensação",
                     revisao="v13.0",
-                    vigencia="22/12/2025 (vigência externa pendente de revalidação web)",
+                    vigencia="22/12/2025 (PDF integral pendente de upload manual — WAF Cloudflare)",
                     vigencia_confirmada=False,
                     evidencia="specs/unifilar/cpfl-paulista.json · SHA-256 f73816e2...3c21f",
                 ),
                 NormaReferencia(
-                    codigo="DIST-13-2025-RE-NOR (GED 13)",
+                    codigo="DIST-13-2026-RE-NOR (GED 13)",
                     titulo="Fornecimento em Tensão Secundária de Distribuição",
-                    revisao="v44.0",
-                    vigencia="2025 (vigência externa pendente)",
+                    revisao="v46.0",
+                    vigencia="19/03/2026 (tabelas A1–C11 conferidas nos recortes locais v44.0 de 04/08/2025)",
                     vigencia_confirmada=False,
                     evidencia="specs/unifilar/cpfl-paulista.json · SHA-256 f3f9516e...8d17a",
+                    divergencia="Recortes locais em disco pertencem à v44.0; fontes públicas de 2026 confirmam v46.0 com mesmas faixas A1–C11.",
                 ),
                 NormaReferencia(
                     codigo="GED 15578",
@@ -276,397 +220,64 @@ def get_manifest():
             fontes=list(MANIFEST["fontes"]),
             status_modulo="ativo_sp",
             promessa_honesta=(
-                "Módulo declarativo CPFL (GED 15303 v13.0 / GED 13 v44.0 / GED 15578) com prancha A3 funcional "
-                "(Monofásico, Bifásico e Trifásico) e placa Anexo C 13 × 13 cm. Os arquivos editáveis oficiais "
-                "dos Anexos E, F, G e H não estão no repositório: o AutoSolar gera folha de conferência rotulada "
-                "e alerta que o Anexo F substitui o memorial genérico."
+                "Módulo CPFL SP (Paulista, Piratininga e Santa Cruz) com modelos oficiais versionados "
+                "(Anexo E único Res. 3.354, Anexo F substituindo memorial genérico, Anexo G.1 condicional e G.2 v1.9 com alerta), "
+                "tabela completa GED 13 (A1–C11), matriz Anexo H (18×3) e prancha unifilar BT (mono/bi/tri) com placa 13 × 13 cm. "
+                "Pacote de estudo/revisão completo: apto_para_protocolo permanece falso até validação externa (prints Serviço 60 + projeto real aprovado)."
             ),
         ),
         escopo=EscopoDeclarado(
-            resumo_suportado="Microgeração BT medição direta até 66 kW (DJ geral ≤ 100 A), 1 inversor string, Monofásico/Bifásico/Trifásico.",
+            resumo_suportado="Microgeração BT existente medição direta até 75 kW (C3 38 kVA em 127/220 V; C10 66 kVA em 220/380 V; DJ ≤ 100 A), 1 inversor string.",
             ligacoes_suportadas=["Monofásico", "Bifásico", "Trifásico"],
             tensoes_suportadas={code: available_grids(code) for code in CODES.values()},
             potencia_min_kw=0.0,
-            potencia_max_kw=66.0,
+            potencia_max_kw=75.0,
             topologias_suportadas=["inversor_string_unico_bt_medicao_direta"],
             fora_de_escopo=[
-                ForaDeEscopoItem(
-                    codigo="dj_gt_100a",
-                    descricao="Disjuntor geral > 100 A (exige revisão de seccionamento e medição indireta).",
-                    acao_bloqueio="bloquear_exportacao",
-                    norma_ref="GED 13 v44.0 §6.12.3",
-                ),
-                ForaDeEscopoItem(
-                    codigo="potencia_gt_66kw",
-                    descricao="Potência > 66 kW (medição indireta obrigatória com 3 TCs + chave de aferição).",
-                    acao_bloqueio="bloquear_exportacao",
-                    norma_ref="GED 15578 v1.7 Tab. 1B",
-                ),
-                ForaDeEscopoItem(
-                    codigo="minigeracao_mt",
-                    descricao="Minigeração > 75 kW / Média Tensão (Anexo B.2).",
-                    acao_bloqueio="bloquear_exportacao",
-                    norma_ref="GED 15303 v13.0 Anexo B.2",
-                ),
-                ForaDeEscopoItem(
-                    codigo="scrpi_zero_grid",
-                    descricao="Zero Grid / SCRPI (Anexo I).",
-                    acao_bloqueio="bloquear_exportacao",
-                    norma_ref="GED 15303 Anexo I",
-                ),
-                ForaDeEscopoItem(
-                    codigo="medicao_coletiva_emuc",
-                    descricao="Medição coletiva/agrupada (exige representação de todos os medidores no unifilar).",
-                    acao_bloqueio="bloquear_exportacao",
-                    norma_ref="Cartilha GD CPFL Out/2024 p. 30",
-                ),
+                ForaDeEscopoItem(codigo="mt_minigeracao", descricao="MT / minigeração (> 75 kW ou Grupo A).", acao_bloqueio="bloquear_exportacao", norma_ref="GED 15303 v13.0 §6.16 / Anexo B.2"),
+                ForaDeEscopoItem(codigo="zero_grid_scrpi", descricao="Zero Grid / SCRPI.", acao_bloqueio="bloquear_exportacao", norma_ref="GED 15303 v13.0 Anexo I"),
+                ForaDeEscopoItem(codigo="lpi", descricao="Limitação de Potência Injetável (LPI).", acao_bloqueio="marcar_fora_do_escopo", norma_ref="GED 15303 v13.0"),
+                ForaDeEscopoItem(codigo="emuc", descricao="Medição coletiva / agrupada (EMUC).", acao_bloqueio="bloquear_exportacao", norma_ref="GED 119 / Cartilha GD CPFL p. 30"),
+                ForaDeEscopoItem(codigo="expansao_aumento", descricao="Expansão / aumento de potência em geração existente.", acao_bloqueio="marcar_fora_do_escopo", norma_ref="GED 15303 v13.0 §6.8"),
+                ForaDeEscopoItem(codigo="medicao_indireta", descricao="Medição indireta (> 38 kVA em 127/220 V, > 66 kVA em 220/380 V, DJ > 100 A ou C4–C6/C11).", acao_bloqueio="bloquear_exportacao", norma_ref="GED 13 v46.0 Tab. 1C / item 6.8 / §6.12.3"),
+                ForaDeEscopoItem(codigo="ligacao_nova_reforma", descricao="Ligação nova ou reforma de padrão de entrada.", acao_bloqueio="marcar_fora_do_escopo", norma_ref="GED 13 v46.0 §6.2 q / §6.5.1"),
+                ForaDeEscopoItem(codigo="multiplos_inversores", descricao="Múltiplos inversores.", acao_bloqueio="marcar_fora_do_escopo", norma_ref="Escopo BT automático (1 inversor string)"),
+                ForaDeEscopoItem(codigo="microinversor", descricao="Microinversores.", acao_bloqueio="marcar_fora_do_escopo", norma_ref="Escopo BT automático (1 inversor string)"),
+                ForaDeEscopoItem(codigo="bess", descricao="Armazenamento de energia (SAE / baterias).", acao_bloqueio="bloquear_exportacao", norma_ref="GED 15303 v13.0 §6.15.3 / Norma CPFL 19397"),
             ],
         ),
-        subetapas=[
-            SubetapaDocumento(
-                id="cpfl_anexo_e",
-                ordem=1,
-                codigo="4.1",
-                titulo="Anexo E — Formulário de Solicitação de Acesso",
-                descricao=(
-                    "Formulário oficial por faixa de potência (E.1 ≤ 10 kW, E.2 entre 10 e 75 kW, E.3 > 75 kW). "
-                    "O arquivo editável oficial não está no repositório; use a folha de conferência gerada."
-                ),
-                quando_se_aplica="Sempre aplicável em projetos CPFL / RGE.",
-                aplicabilidade="sempre",
-                campos_ids=["uc_number", "consumer_class", "cpfl_faixa_anexo_e"],
-                documentos_ids=["cpfl_anexo_e_doc"],
-                observacoes_norma=[
-                    "GED 15303 v13.0: selecione o formulário E.1 (≤ 10 kW) ou E.2 (> 10 kW até 75 kW) no Portal Projetos Particulares.",
-                ],
-            ),
-            SubetapaDocumento(
-                id="cpfl_anexo_f",
-                ordem=2,
-                codigo="4.2",
-                titulo="Anexo F — Memorial / Dados Técnicos (substitui o memorial genérico)",
-                descricao=(
-                    "Reúne dados técnicos de módulos, inversores, proteções, padrão de entrada e DPS. "
-                    "Na CPFL, o Anexo F oficial substitui o memorial descritivo genérico — não envie os dois duplicados."
-                ),
-                quando_se_aplica="Sempre aplicável (substitui o memorial descritivo genérico na CPFL).",
-                aplicabilidade="sempre",
-                campos_ids=["cpfl_categoria_ged13", "cpfl_tipo_padrao_entrada", "cpfl_medicao_agrupada"],
-                documentos_ids=["cpfl_anexo_f_doc"],
-                observacoes_norma=[
-                    "GED 15303: o Anexo F substitui o memorial descritivo genérico.",
-                    "GED 13 §6.12.2: DPS de entrada Tipo II / 275 V (In ≥ 5 kA, Imáx ≥ 12 kA, Up ≤ 1,5 kV) no compartimento do DJ.",
-                ],
-            ),
-            SubetapaDocumento(
-                id="cpfl_anexo_g",
-                ordem=3,
-                codigo="4.3",
-                titulo="Anexo G — Lista de Rateio de Créditos (Beneficiárias)",
-                descricao="Distribuição percentual dos créditos entre UCs beneficiárias (soma exata de 100%).",
-                quando_se_aplica="Somente quando houver UCs beneficiárias / autoconsumo remoto.",
-                aplicabilidade="tem_beneficiarias_ou_rateio",
-                campos_ids=["credit_allocations"],
-                documentos_ids=["cpfl_anexo_g_doc"],
-                observacoes_norma=[
-                    "Sem beneficiárias, esta subetapa não se aplica e o dossiê registra o Anexo G como não aplicável.",
-                ],
-            ),
-            SubetapaDocumento(
-                id="cpfl_anexo_h",
-                ordem=4,
-                codigo="4.4",
-                titulo="Anexo H — Inversor Monofásico em Ligação Trifásica",
-                descricao=(
-                    "Declaração de fase de conexão, categoria GED 13 e verificação de desequilíbrio de corrente "
-                    "quando inversor monofásico é conectado em UC trifásica."
-                ),
-                quando_se_aplica="Somente quando inversor monofásico for instalado em ligação trifásica.",
-                aplicabilidade="inversor_mono_em_trifasico",
-                campos_ids=["cpfl_categoria_ged13", "cpfl_fase_conexao_anexo_h", "cpfl_justificativa_equilibrio"],
-                documentos_ids=["cpfl_anexo_h_doc"],
-                observacoes_norma=[
-                    "GED 15303 Anexo H / GED 13: inversor monofásico em ligação trifásica só é admitido respeitando tabela de categorias e limite de desequilíbrio.",
-                ],
-            ),
-            SubetapaDocumento(
-                id="cpfl_complementares",
-                ordem=5,
-                codigo="4.5",
-                titulo="ART/TRT · Procuração (Cartório / ICP) · INMETRO / AFCI",
-                descricao="Conferência da ART/TRT, procuração registrada/digital quando terceiro, registro INMETRO e proteção AFCI.",
-                quando_se_aplica="ART/TRT e INMETRO sempre; procuração somente quando solicitante ≠ titular.",
-                aplicabilidade="sempre",
-                campos_ids=["applicant_is_holder", "cpfl_afci_verificado"],
-                documentos_ids=["cpfl_prancha_b1", "cpfl_procuracao_doc"],
-                uploads_ids=["procuracao_assinada", "art_assinada", "identificacao_titular"],
-                observacoes_norma=[PROXY, "Portaria INMETRO 515/2023: conferir conformidade AFCI no certificado do inversor."],
-            ),
-        ],
-        campos=[
-            CampoManifesto(
-                id="uc_number",
-                canonico=True,
-                rotulo="Número da Instalação / UC",
-                tipo="text",
-                origem="fatura",
-                editavel=False,
-                obrigatorio_quando="sempre",
-                norma_ref="GED 15303 Anexo E",
-                etapa_origem="cliente_uc",
-            ),
-            CampoManifesto(
-                id="consumer_class",
-                canonico=True,
-                rotulo="Classe de consumo",
-                tipo="select",
-                origem="fatura",
-                editavel=False,
-                obrigatorio_quando="sempre",
-                norma_ref="GED 15303 Anexo E",
-                etapa_origem="cliente_uc",
-            ),
-            CampoManifesto(
-                id="cpfl_faixa_anexo_e",
-                canonico=False,
-                rotulo="Faixa do Anexo E (E.1 ≤ 10 kW / E.2 10–75 kW)",
-                tipo="select",
-                origem="manual",
-                opcoes=[
-                    CampoOpcao(valor="E.1", rotulo="Anexo E.1 — Microgeração ≤ 10 kW"),
-                    CampoOpcao(valor="E.2", rotulo="Anexo E.2 — Microgeração > 10 kW até 75 kW"),
-                ],
-                obrigatorio_quando="sempre",
-                norma_ref="GED 15303 v13.0 Anexo E",
-                etapa_origem="documentos_concessionaria",
-            ),
-            CampoManifesto(
-                id="cpfl_categoria_ged13",
-                canonico=False,
-                rotulo="Categoria de atendimento (GED 13)",
-                tipo="select",
-                origem="manual",
-                opcoes=[
-                    CampoOpcao(valor="A1", rotulo="A1 — Monofásico"),
-                    CampoOpcao(valor="A2", rotulo="A2 — Monofásico"),
-                    CampoOpcao(valor="B1", rotulo="B1 — Bifásico"),
-                    CampoOpcao(valor="B2", rotulo="B2 — Bifásico"),
-                    CampoOpcao(valor="C1", rotulo="C1 — Trifásico"),
-                    CampoOpcao(valor="C2", rotulo="C2 — Trifásico"),
-                    CampoOpcao(valor="C3", rotulo="C3 — Trifásico"),
-                    CampoOpcao(valor="C4", rotulo="C4 — Trifásico"),
-                    CampoOpcao(valor="C7", rotulo="C7 — Trifásico (RGE 220/380 V)"),
-                ],
-                obrigatorio_quando="sempre",
-                norma_ref="GED 13 v44.0 · Anexo H",
-                etapa_origem="documentos_concessionaria",
-                dica="Conforme tabela de categorias da GED 13 e disjuntor geral levantado em campo.",
-            ),
-            CampoManifesto(
-                id="cpfl_tipo_padrao_entrada",
-                canonico=False,
-                rotulo="Tipo de caixa / padrão de entrada (GED 15578)",
-                tipo="select",
-                origem="manual",
-                opcoes=[
-                    CampoOpcao(valor="Multi 100 / Tipo E (direta)", rotulo="Multi 100 / Pedestal 100 / Tipo E (medição direta ≤ 120 A)"),
-                    CampoOpcao(valor="Multi 200 / M4+T (indireta 3 TCs)", rotulo="Multi 200 / Híbrido / M4+T (medição indireta com 3 TCs)"),
-                ],
-                obrigatorio_quando="sempre",
-                norma_ref="GED 15578 v1.7",
-                etapa_origem="documentos_concessionaria",
-            ),
-            CampoManifesto(
-                id="cpfl_medicao_agrupada",
-                canonico=False,
-                rotulo="UC em medição coletiva / agrupada?",
-                tipo="select",
-                origem="manual",
-                opcoes=[
-                    CampoOpcao(valor="individual", rotulo="Entrada individual (medidor único)"),
-                    CampoOpcao(valor="agrupada", rotulo="Medição coletiva / agrupada (exige representar todos os medidores)"),
-                ],
-                obrigatorio_quando="sempre",
-                norma_ref="Cartilha GD CPFL Out/2024 p. 30",
-                etapa_origem="documentos_concessionaria",
-            ),
-            CampoManifesto(
-                id="credit_allocations",
-                canonico=True,
-                rotulo="Lista de UCs beneficiárias (Rateio)",
-                tipo="credit_allocations",
-                origem="manual",
-                editavel=False,
-                obrigatorio_quando="tem_beneficiarias_ou_rateio",
-                norma_ref="GED 15303 Anexo G",
-                etapa_origem="documentos_concessionaria",
-            ),
-            CampoManifesto(
-                id="cpfl_fase_conexao_anexo_h",
-                canonico=False,
-                rotulo="Fase de conexão do inversor monofásico (Anexo H)",
-                tipo="select",
-                origem="manual",
-                opcoes=[
-                    CampoOpcao(valor="L1-N", rotulo="Fase A / L1-N"),
-                    CampoOpcao(valor="L2-N", rotulo="Fase B / L2-N"),
-                    CampoOpcao(valor="L3-N", rotulo="Fase C / L3-N"),
-                ],
-                obrigatorio_quando="inversor_mono_em_trifasico",
-                norma_ref="GED 15303 Anexo H",
-                etapa_origem="documentos_concessionaria",
-            ),
-            CampoManifesto(
-                id="cpfl_justificativa_equilibrio",
-                canonico=False,
-                rotulo="Observação de equilíbrio de carga / Anexo H",
-                tipo="textarea",
-                origem="manual",
-                obrigatorio_quando="inversor_mono_em_trifasico",
-                norma_ref="GED 15303 Anexo H / GED 13",
-                etapa_origem="documentos_concessionaria",
-                dica="Descreva a distribuição de carga entre fases conforme Anexo H.",
-            ),
-            CampoManifesto(
-                id="applicant_is_holder",
-                canonico=True,
-                rotulo="Solicitante é o próprio titular da UC?",
-                tipo="boolean",
-                origem="manual",
-                editavel=False,
-                norma_ref="GED 15303 pp. 20–22",
-                etapa_origem="documentos_concessionaria",
-            ),
-            CampoManifesto(
-                id="cpfl_afci_verificado",
-                canonico=False,
-                rotulo="Proteção AFCI (Portaria INMETRO 515/2023) conferida no inversor",
-                tipo="boolean",
-                origem="manual",
-                obrigatorio_quando="sempre",
-                norma_ref="Portaria INMETRO 515/2023 · GED 15303",
-                etapa_origem="documentos_concessionaria",
-            ),
-        ],
-        documentos=[
-            DocumentoManifesto(
-                id="cpfl_anexo_e_doc",
-                nome_oficial="Anexo E — Formulário de Solicitação de Acesso (CPFL)",
-                anexo_correspondente="Anexo E (E.1 / E.2)",
-                aplicabilidade="sempre",
-                status_template="generico_estudo",
-                declaracao_ausencia=(
-                    "Template oficial editável do Anexo E (GED 15303 v13.0) não está versionado no repositório. "
-                    "Baixe a folha de conferência rotulada e transcreva para o formulário oficial do Portal Projetos Particulares."
-                ),
-                adapter_gerador="module_conference_pdf",
-                nome_arquivo_saida="Conferencia_CPFL_Anexo_E.pdf",
-                assinatura_exigida=ICP,
-                nao_substitui=["Anexo E oficial do Portal Projetos Particulares CPFL"],
-                norma_ref="ENER-15303-2025-RE-NOR v13.0 · Anexo E",
-            ),
-            DocumentoManifesto(
-                id="cpfl_anexo_f_doc",
-                nome_oficial="Anexo F — Memorial / Dados Técnicos (CPFL)",
-                anexo_correspondente="Anexo F",
-                aplicabilidade="sempre",
-                status_template="generico_estudo",
-                declaracao_ausencia=(
-                    "Template oficial editável do Anexo F não está no repositório. "
-                    "Na CPFL, o Anexo F oficial substitui o memorial descritivo genérico — não envie ambos duplicados."
-                ),
-                adapter_gerador="module_conference_pdf",
-                nome_arquivo_saida="Conferencia_CPFL_Anexo_F.pdf",
-                assinatura_exigida=ICP,
-                substitui=["memorial_generico"],
-                nao_substitui=["Anexo F oficial editável da CPFL"],
-                norma_ref="ENER-15303-2025-RE-NOR v13.0 · Anexo F",
-            ),
-            DocumentoManifesto(
-                id="cpfl_anexo_g_doc",
-                nome_oficial="Anexo G — Lista de Rateio de Créditos (CPFL)",
-                anexo_correspondente="Anexo G",
-                aplicabilidade="tem_beneficiarias_ou_rateio",
-                status_template="generico_estudo",
-                declaracao_ausencia=(
-                    "Template oficial editável do Anexo G não está no repositório. "
-                    "Aplicável apenas quando houver UCs beneficiárias."
-                ),
-                adapter_gerador="module_conference_pdf",
-                nome_arquivo_saida="Conferencia_CPFL_Anexo_G.pdf",
-                assinatura_exigida="Titular da UC geradora ou procurador legal.",
-                nao_substitui=["Anexo G oficial editável da CPFL"],
-                norma_ref="ENER-15303-2025-RE-NOR v13.0 · Anexo G",
-            ),
-            DocumentoManifesto(
-                id="cpfl_anexo_h_doc",
-                nome_oficial="Anexo H — Inversor Monofásico em Ligação Trifásica (CPFL)",
-                anexo_correspondente="Anexo H",
-                aplicabilidade="inversor_mono_em_trifasico",
-                status_template="generico_estudo",
-                declaracao_ausencia=(
-                    "Template oficial editável do Anexo H não está no repositório. "
-                    "Use esta folha de conferência com categoria GED 13 e desequilíbrio calculado."
-                ),
-                adapter_gerador="module_conference_pdf",
-                nome_arquivo_saida="Conferencia_CPFL_Anexo_H.pdf",
-                assinatura_exigida=ICP,
-                nao_substitui=["Anexo H oficial editável da CPFL"],
-                norma_ref="ENER-15303-2025-RE-NOR v13.0 · Anexo H",
-            ),
-            DocumentoManifesto(
-                id="cpfl_prancha_b1",
-                nome_oficial="Diagrama Unifilar Funcional BT (Anexo B.1 + Notas B.3)",
-                anexo_correspondente="Anexo B.1 / B.3",
-                aplicabilidade="sempre",
-                status_template="generico_estudo",
-                declaracao_ausencia="Adaptação funcional conforme texto da norma (carimbo AutoSolar); revisão visual final pelo RT.",
-                adapter_gerador="unifilar_cad",
-                nome_arquivo_saida="03_Diagrama_Unifilar.dxf + 03_Diagrama_Unifilar.pdf",
-                assinatura_exigida=ICP,
-                nao_substitui=["Prancha assinada pelo RT"],
-                norma_ref="ENER-15303-2025-RE-NOR v13.0 · Anexo B.1/B.3",
-            ),
-            DocumentoManifesto(
-                id="cpfl_procuracao_doc",
-                nome_oficial="Procuração do Titular (quando solicitante ≠ titular)",
-                anexo_correspondente="Procuração",
-                aplicabilidade="solicitante_diferente_titular",
-                status_template="generico_estudo",
-                declaracao_ausencia="Minuta particular de referência; exige firma reconhecida em cartório ou assinatura digital ICP-Brasil/gov.br.",
-                adapter_gerador="procuracao",
-                nome_arquivo_saida="06_Procuracao_Cliente.pdf",
-                assinatura_exigida="Titular da UC (cartório ou ICP-Brasil/gov.br).",
-                norma_ref="GED 15303 pp. 20–22",
-            ),
-        ],
+        subetapas=[],
+        campos=[],
+        documentos=[],
         validacoes=[
             ValidacaoManifesto(
-                codigo="CPFL_DJ_GT_100A",
-                titulo="Disjuntor geral acima de 100 A",
+                codigo="CPFL_MEDICAO_INDIRETA",
+                titulo="Medição indireta obrigatória (C4–C6, C11, DJ > 100 A ou acima de 38/66 kW)",
                 severidade="erro_grave",
-                norma_ref="GED 13 v44.0 §6.12.3",
+                norma_ref="GED 13 v46.0 Tab. 1C / item 6.8 / §6.12.3",
                 etapa_destino="cliente_uc",
                 campo_destino="entrance_breaker_a",
-                descricao="Acima de 100 A exige revisão de seccionamento e medição indireta.",
+                descricao="Medição direta permitida até 38 kVA (127/220 V) ou 66 kVA (220/380 V); acima exige Caixa Tipo H + 3 TCs.",
             ),
             ValidacaoManifesto(
-                codigo="CPFL_MEDICAO_INDIRETA_66KW",
-                titulo="Potência acima de 66 kW (medição indireta obrigatória)",
+                codigo="CPFL_ANEXO_H_LIMITE",
+                titulo="Teto da soma dos inversores por categoria GED 13 (Anexo H)",
                 severidade="erro_grave",
-                norma_ref="GED 15578 v1.7 Tab. 1B",
-                etapa_destino="equipamentos",
-                descricao="Medição direta limitada a 120 A (38 kW Tab. 1A / 66 kW Tab. 1B); acima disso exige 3 TCs + chave de aferição.",
-            ),
-            ValidacaoManifesto(
-                codigo="CPFL_DESEQUILIBRIO_ANEXO_H",
-                titulo="Inversor monofásico em ligação trifásica (Anexo H)",
-                severidade="erro_grave",
-                norma_ref="GED 15303 v13.0 Anexo H / GED 13",
+                norma_ref="GED 15303 v13.0 Anexo H (pp. 56–57)",
                 etapa_destino="documentos_concessionaria",
-                subetapa_destino="cpfl_anexo_h",
+                subetapa_destino="cpfl_anexo_f",
                 campo_destino="cpfl_categoria_ged13",
-                descricao="Exige Anexo H e bloqueia quando desequilíbrio por fase excede o limite aplicável.",
+                descricao="Valida a matriz exata 18×3 (FN, FF, FFFN) sobre a somatória nominal dos inversores.",
+            ),
+            ValidacaoManifesto(
+                codigo="CPFL_AFCI_INMETRO_NBR",
+                titulo="AFCI, INMETRO do modelo exato e NBRs acima de 10 kW",
+                severidade="pendencia",
+                norma_ref="Portarias INMETRO 140/2022 e 515/2023 · Cartilha GD Out/2024 pp. 27–28",
+                etapa_destino="documentos_concessionaria",
+                subetapa_destino="cpfl_complementares",
+                campo_destino="cpfl_afci_verificado",
+                descricao="Exige AFCI ≤ 75 kW e declarações NBR 16149/16150/62116 acima de 10 kW.",
             ),
         ],
         diagramas=RequisitosDiagrama(
@@ -680,9 +291,9 @@ def get_manifest():
             placa_advertencia=PlacaAdvertenciaSpec(
                 dimensoes_mm="130 × 130 mm (13 × 13 cm)",
                 texto="CUIDADO – RISCO DE CHOQUE ELÉTRICO – GERAÇÃO PRÓPRIA",
-                material="Aço inoxidável ou alumínio anodizado com gravação indelével",
+                material="Aço inoxidável, alumínio anodizado ou material não metálico resistente a UV, com gravação indelével",
                 quantidade_minima=2,
-                fixacao="Mínimo 2 placas: rebitar na tampa do medidor e fixar com parafusos/cintas no ponto de entrega",
+                fixacao="Mínimo 2 placas: tampa da caixa de medição e ponto de entrega (§6.14 p. 30 e Anexo C)",
                 proibicoes=["Adesivo comum sem gravação indelével"],
                 exige_endereco=False,
                 norma_ref="ENER-15303-2025-RE-NOR v13.0 §6.14 e Anexo C",
@@ -690,38 +301,37 @@ def get_manifest():
             ),
             renderer_adapter="engine.unifilar.overrides.cpfl.render",
             regras_graficas=[
-                "Ordem no padrão BT: Medidor bidirecional → Disjuntor geral (GED 13 Desenho 14).",
-                "DPS de entrada Tipo II / 275 V (In ≥ 5 kA, Imáx ≥ 12 kA, Up ≤ 1,5 kV) no compartimento do DJ.",
+                "Ordem no padrão BT: Medidor bidirecional → Disjuntor geral (GED 13 §6.12 e Desenho 14).",
+                "DPS de entrada Tipo II (175 V ou 275 V em 127/220 V; 275 V em 220/380 V), In ≥ 5 kA, Imáx ≥ 12 kA, Up ≤ 1,5 kV.",
+                "Potência instalada exibida = min(Σ módulos, Σ inversores), idêntica ao Anexo E, Anexo F e ART/TRT.",
                 "Em medição coletiva/agrupada, representar todos os medidores existentes no local.",
             ],
         ),
         protocolo=InstrucoesProtocolo(
-            canal_portal="Portal Projetos Particulares CPFL / RGE",
-            portal_url="https://www.cpfl.com.br/mini-e-microgeracao",
-            ordem_upload=[
-                "1. Anexo E oficial preenchido (E.1 ≤ 10 kW ou E.2 10–75 kW)",
-                "2. Anexo F oficial preenchido (substitui o memorial descritivo genérico)",
-                "3. Diagrama Unifilar (.PDF e .DWG/.DXF quando solicitado)",
-                "4. ART/TRT assinada e quitada + Certificados INMETRO (com AFCI)",
-                "5. Anexo G (se houver beneficiárias) e Anexo H (se inversor monofásico em ligação trifásica)",
-                "6. Procuração (cartório ou ICP-Brasil/gov.br) + RG/CNPJ quando solicitante ≠ titular",
-            ],
-            nomes_esperados=[
-                "Anexo_E_CPFL.pdf",
-                "Anexo_F_CPFL.pdf",
-                "03_Diagrama_Unifilar.pdf",
-                "04_ART_TRT_Emitida.pdf",
-                "05_Datasheets_e_Inmetro.pdf",
-            ],
+            canal_portal="Portal Projetos Particulares CPFL (Serviço 60 BT)",
+            portal_url="https://servicosonline.cpfl.com.br/projetosparticulares/",
+            ordem_upload=[],
+            nomes_esperados=[],
             passos_externos_integrador=[
-                "Baixar e preencher os modelos editáveis oficiais (Anexos E, F, G, H) no Portal Projetos Particulares usando a folha de conferência.",
-                "Emitir e assinar a ART/TRT e os formulários com certificado ICP-Brasil/gov.br.",
-                "Protocolar diretamente no Portal Projetos Particulares da CPFL/RGE.",
+                "Acessar o Portal Projetos Particulares com o login do Responsável Técnico cadastrado.",
+                "Preencher os dados estruturados do Serviço 60 usando o espelho assistido (dispensa upload duplicado do Anexo F).",
+                "Anexar unifilar, ART/TRT + Certidão CREA/CFT, INMETRO/AFCI (e NBRs se > 10 kW), identificação/procuração e G.1 se houver beneficiárias.",
             ],
             prazos_criticos=[
-                "Confirmar vigência atual da ENER-15303 e exceções municipais de tensão da GED 13 §6.3 antes do protocolo.",
+                "Checagem documental inicial de até 5 dias úteis no portal (conferir versão vigente da GED 15303 / GED 13 antes do protocolo).",
+                G2_CURRENCY_WARNING,
             ],
             procuracao_regra="Obrigatória somente quando solicitante ≠ titular da UC.",
             procuracao_exige_cartorio_ou_icp=PROXY,
         ),
     )
+
+
+def manifest_for_code(code: str):
+    """Retorna o manifesto especializado para CPFL Paulista/Piratininga/Santa Cruz ou RGE Sul (estudo)."""
+    return configure_manifest(_base_manifest(), code)
+
+
+def get_manifest():
+    """Retorna o manifesto padrão CPFL Paulista (contratos globais de módulo)."""
+    return manifest_for_code("CPFL-P")

@@ -134,7 +134,11 @@ def _build_title_block_data(
         client_name=project.client_name or "Não informado",
         client_document=project.client_document or "Não informado",
         installation_address=project.installation_address or "Endereço não informado",
-        system_power_label=f"{_fmt_num(project.system_power_kwp, 2)} kWp (CC) / {_fmt_num(project.inverter_power_kw, 2)} kW (CA)",
+        system_power_label=(
+            f"Inst. {_fmt_num(min(float(project.system_power_kwp or 0.0), float(project.inverter_power_kw or 0.0)), 2)} kW ({_fmt_num(project.system_power_kwp, 2)} kWp / {_fmt_num(project.inverter_power_kw, 2)} kW)"
+            if rule.utility_key in ("CPFL Paulista", "CPFL Piratininga", "CPFL Santa Cruz", "RGE Sul")
+            else f"{_fmt_num(project.system_power_kwp, 2)} kWp (CC) / {_fmt_num(project.inverter_power_kw, 2)} kW (CA)"
+        ),
         utility_label=f"{rule.utility_key} · {project.connection_type} · {voltage_label}",
         norm_code=rule.norm_code,
         scale_label="S/ ESCALA",

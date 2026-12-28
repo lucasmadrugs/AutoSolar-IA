@@ -489,7 +489,7 @@ $SKPOLY
   9
 $TDCREATE
  40
-2461393.535439815
+2461403.8530092593
   9
 $TDUCREATE
  40
@@ -497,7 +497,7 @@ $TDUCREATE
   9
 $TDUPDATE
  40
-2461393.535439815
+2461403.8530092593
   9
 $TDUUPDATE
  40
@@ -549,7 +549,7 @@ $SPLINESEGS
   9
 $HANDSEED
   5
-16B
+172
   9
 $SURFTAB1
  70
@@ -929,11 +929,11 @@ $PSTYLEMODE
   9
 $FINGERPRINTGUID
   2
-{635ECF83-D185-4341-89B6-8E301B06C6B5}
+{2A30A886-2CC5-448B-A5B5-BAC9ABE64DED}
   9
 $VERSIONGUID
   2
-{74A55729-FB2B-4AF4-9453-9D68B4705667}
+{4B70D4EF-39B5-4F7D-89FA-BF2130642758}
   9
 $EXTNAMES
 290
@@ -1323,9 +1323,9 @@ ISM
   0
 CLASS
   1
-ACDBPLACEHOLDER
+LAYOUT
   2
-AcDbPlaceHolder
+AcDbLayout
   3
 ObjectDBX Classes
  90
@@ -1339,9 +1339,9 @@ ObjectDBX Classes
   0
 CLASS
   1
-LAYOUT
+ACDBPLACEHOLDER
   2
-AcDbLayout
+AcDbPlaceHolder
   3
 ObjectDBX Classes
  90
@@ -3295,7 +3295,7 @@ ACAD
   0
 APPID
   5
-168
+16F
 330
 3
 100
@@ -3309,7 +3309,7 @@ HATCHBACKGROUNDCOLOR
   0
 APPID
   5
-169
+170
 330
 3
 100
@@ -5421,7 +5421,7 @@ ENTITIES
   0
 LWPOLYLINE
   5
-9B
+9F
 330
 17
 100
@@ -5457,7 +5457,7 @@ AcDbPolyline
   0
 LINE
   5
-9C
+A0
 330
 17
 100
@@ -5481,7 +5481,7 @@ AcDbLine
   0
 LINE
   5
-9D
+A1
 330
 17
 100
@@ -5505,7 +5505,7 @@ AcDbLine
   0
 LINE
   5
-9E
+A2
 330
 17
 100
@@ -5529,7 +5529,7 @@ AcDbLine
   0
 LINE
   5
-9F
+A3
 330
 17
 100
@@ -5555,7 +5555,7 @@ AcDbLine
   0
 TEXT
   5
-A0
+A4
 330
 17
 100
@@ -5591,7 +5591,7 @@ AcDbText
   0
 TEXT
   5
-A1
+A5
 330
 17
 100
@@ -5627,7 +5627,7 @@ AcDbText
   0
 TEXT
   5
-A2
+A6
 330
 17
 100
@@ -5647,7 +5647,7 @@ AcDbText
  40
 4.1
   1
-11,70 kWp (CC) / 10,00 kW (CA)
+Inst. 10,00 kW (11,70 kWp / 10,00 kW)
   7
 AUTOSOLAR
  11
@@ -5663,7 +5663,7 @@ AcDbText
   0
 TEXT
   5
-A3
+A7
 330
 17
 100
@@ -5683,7 +5683,7 @@ AcDbText
  40
 2.7
   1
-ENER-15303-2025-RE-NOR v13.0 / GED 13 v44.0
+ENER-15303-2025-RE-NOR v13.0 / GED 13 v46.0 (tab. conf. v44.0)
   7
 AUTOSOLAR
  11
@@ -5699,7 +5699,7 @@ AcDbText
   0
 TEXT
   5
-A4
+A8
 330
 17
 100
@@ -5735,7 +5735,7 @@ AcDbText
   0
 LINE
   5
-A5
+A9
 330
 17
 100
@@ -5761,7 +5761,7 @@ AcDbLine
   0
 TEXT
   5
-A6
+AA
 330
 17
 100
@@ -5797,7 +5797,7 @@ AcDbText
   0
 TEXT
   5
-A7
+AB
 330
 17
 100
@@ -5833,7 +5833,7 @@ AcDbText
   0
 LINE
   5
-A8
+AC
 330
 17
 100
@@ -5859,7 +5859,7 @@ AcDbLine
   0
 TEXT
   5
-A9
+AD
 330
 17
 100
@@ -5895,7 +5895,7 @@ AcDbText
   0
 TEXT
   5
-AA
+AE
 330
 17
 100
@@ -5931,7 +5931,7 @@ AcDbText
   0
 LINE
   5
-AB
+AF
 330
 17
 100
@@ -5957,7 +5957,7 @@ AcDbLine
   0
 TEXT
   5
-AC
+B0
 330
 17
 100
@@ -5993,7 +5993,7 @@ AcDbText
   0
 TEXT
   5
-AD
+B1
 330
 17
 100
@@ -6029,7 +6029,7 @@ AcDbText
   0
 LINE
   5
-AE
+B2
 330
 17
 100
@@ -6055,7 +6055,7 @@ AcDbLine
   0
 TEXT
   5
-AF
+B3
 330
 17
 100
@@ -6091,7 +6091,7 @@ AcDbText
   0
 TEXT
   5
-B0
+B4
 330
 17
 100
@@ -6127,7 +6127,7 @@ AcDbText
   0
 LINE
   5
-B1
+B5
 330
 17
 100
@@ -6153,7 +6153,7 @@ AcDbLine
   0
 TEXT
   5
-B2
+B6
 330
 17
 100
@@ -6189,7 +6189,7 @@ AcDbText
   0
 TEXT
   5
-B3
+B7
 330
 17
 100
@@ -6225,7 +6225,7 @@ AcDbText
   0
 LINE
   5
-B4
+B8
 330
 17
 100
@@ -6251,7 +6251,7 @@ AcDbLine
   0
 TEXT
   5
-B5
+B9
 330
 17
 100
@@ -6287,7 +6287,7 @@ AcDbText
   0
 TEXT
   5
-B6
+BA
 330
 17
 100
@@ -6323,7 +6323,7 @@ AcDbText
   0
 LINE
   5
-B7
+BB
 330
 17
 100
@@ -6349,7 +6349,7 @@ AcDbLine
   0
 TEXT
   5
-B8
+BC
 330
 17
 100
@@ -6385,7 +6385,7 @@ AcDbText
   0
 TEXT
   5
-B9
+BD
 330
 17
 100
@@ -6421,7 +6421,7 @@ AcDbText
   0
 LINE
   5
-BA
+BE
 330
 17
 100
@@ -6447,7 +6447,7 @@ AcDbLine
   0
 TEXT
   5
-BB
+BF
 330
 17
 100
@@ -6483,7 +6483,7 @@ AcDbText
   0
 TEXT
   5
-BC
+C0
 330
 17
 100
@@ -6503,7 +6503,7 @@ AcDbText
  40
 2.45
   1
-CA ΔV = 0.54% / CC ΔV = 0.25%
+CA ΔV = 0.54% / CC ΔV = 0.32%
   7
 AUTOSOLAR
  11
@@ -6519,7 +6519,7 @@ AcDbText
   0
 LINE
   5
-BD
+C1
 330
 17
 100
@@ -6545,7 +6545,7 @@ AcDbLine
   0
 TEXT
   5
-BE
+C2
 330
 17
 100
@@ -6581,7 +6581,7 @@ AcDbText
   0
 TEXT
   5
-BF
+C3
 330
 17
 100
@@ -6617,7 +6617,7 @@ AcDbText
   0
 LINE
   5
-C0
+C4
 330
 17
 100
@@ -6641,7 +6641,7 @@ AcDbLine
   0
 TEXT
   5
-C1
+C5
 330
 17
 100
@@ -6677,7 +6677,7 @@ AcDbText
   0
 TEXT
   5
-C2
+C6
 330
 17
 100
@@ -6713,7 +6713,7 @@ AcDbText
   0
 TEXT
   5
-C3
+C7
 330
 17
 100
@@ -6749,7 +6749,7 @@ AcDbText
   0
 LINE
   5
-C4
+C8
 330
 17
 100
@@ -6773,7 +6773,7 @@ AcDbLine
   0
 TEXT
   5
-C5
+C9
 330
 17
 100
@@ -6809,7 +6809,7 @@ AcDbText
   0
 TEXT
   5
-C6
+CA
 330
 17
 100
@@ -6845,7 +6845,7 @@ AcDbText
   0
 TEXT
   5
-C7
+CB
 330
 17
 100
@@ -6881,7 +6881,7 @@ AcDbText
   0
 TEXT
   5
-C8
+CC
 330
 17
 100
@@ -6917,7 +6917,7 @@ AcDbText
   0
 TEXT
   5
-C9
+CD
 330
 17
 100
@@ -6953,7 +6953,7 @@ AcDbText
   0
 TEXT
   5
-CA
+CE
 330
 17
 100
@@ -6989,7 +6989,7 @@ AcDbText
   0
 TEXT
   5
-CB
+CF
 330
 17
 100
@@ -7025,7 +7025,7 @@ AcDbText
   0
 TEXT
   5
-CC
+D0
 330
 17
 100
@@ -7061,7 +7061,7 @@ AcDbText
   0
 LINE
   5
-CD
+D1
 330
 17
 100
@@ -7087,7 +7087,7 @@ AcDbLine
   0
 TEXT
   5
-CE
+D2
 330
 17
 100
@@ -7123,7 +7123,7 @@ AcDbText
   0
 LINE
   5
-CF
+D3
 330
 17
 100
@@ -7147,7 +7147,7 @@ AcDbLine
   0
 LINE
   5
-D0
+D4
 330
 17
 100
@@ -7171,7 +7171,7 @@ AcDbLine
   0
 TEXT
   5
-D1
+D5
 330
 17
 100
@@ -7207,7 +7207,7 @@ AcDbText
   0
 TEXT
   5
-D2
+D6
 330
 17
 100
@@ -7243,7 +7243,7 @@ AcDbText
   0
 TEXT
   5
-D3
+D7
 330
 17
 100
@@ -7279,7 +7279,7 @@ AcDbText
   0
 TEXT
   5
-D4
+D8
 330
 17
 100
@@ -7299,7 +7299,7 @@ AcDbText
  40
 2.45
   1
-TESTE-TRI
+Conferir cadastro
   7
 AUTOSOLAR
  11
@@ -7315,7 +7315,7 @@ AcDbText
   0
 TEXT
   5
-D5
+D9
 330
 17
 100
@@ -7351,7 +7351,7 @@ AcDbText
   0
 TEXT
   5
-D6
+DA
 330
 17
 100
@@ -7387,7 +7387,7 @@ AcDbText
   0
 TEXT
   5
-D7
+DB
 330
 17
 100
@@ -7423,7 +7423,7 @@ AcDbText
   0
 TEXT
   5
-D8
+DC
 330
 17
 100
@@ -7459,7 +7459,7 @@ AcDbText
   0
 TEXT
   5
-D9
+DD
 330
 17
 100
@@ -7495,7 +7495,7 @@ AcDbText
   0
 TEXT
   5
-DA
+DE
 330
 17
 100
@@ -7531,7 +7531,7 @@ AcDbText
   0
 TEXT
   5
-DB
+DF
 330
 17
 100
@@ -7567,7 +7567,7 @@ AcDbText
   0
 TEXT
   5
-DC
+E0
 330
 17
 100
@@ -7603,7 +7603,7 @@ AcDbText
   0
 TEXT
   5
-DD
+E1
 330
 17
 100
@@ -7639,7 +7639,7 @@ AcDbText
   0
 TEXT
   5
-DE
+E2
 330
 17
 100
@@ -7675,7 +7675,7 @@ AcDbText
   0
 TEXT
   5
-DF
+E3
 330
 17
 100
@@ -7711,7 +7711,7 @@ AcDbText
   0
 TEXT
   5
-E0
+E4
 330
 17
 100
@@ -7747,7 +7747,7 @@ AcDbText
   0
 TEXT
   5
-E1
+E5
 330
 17
 100
@@ -7783,7 +7783,7 @@ AcDbText
   0
 TEXT
   5
-E2
+E6
 330
 17
 100
@@ -7803,7 +7803,7 @@ AcDbText
  40
 2.45
   1
-TESTE-TRI
+MODELO-REF
   7
 AUTOSOLAR
  11
@@ -7819,7 +7819,7 @@ AcDbText
   0
 TEXT
   5
-E3
+E7
 330
 17
 100
@@ -7855,7 +7855,7 @@ AcDbText
   0
 TEXT
   5
-E4
+E8
 330
 17
 100
@@ -7875,7 +7875,7 @@ AcDbText
  40
 2.45
   1
-18/12/2026
+28/12/2026
   7
 AUTOSOLAR
  11
@@ -7891,7 +7891,7 @@ AcDbText
   0
 TEXT
   5
-E5
+E9
 330
 17
 100
@@ -7927,7 +7927,7 @@ AcDbText
   0
 TEXT
   5
-E6
+EA
 330
 17
 100
@@ -7963,7 +7963,7 @@ AcDbText
   0
 TEXT
   5
-E7
+EB
 330
 17
 100
@@ -7999,7 +7999,7 @@ AcDbText
   0
 TEXT
   5
-E8
+EC
 330
 17
 100
@@ -8035,7 +8035,7 @@ AcDbText
   0
 LINE
   5
-E9
+ED
 330
 17
 100
@@ -8059,7 +8059,7 @@ AcDbLine
   0
 CIRCLE
   5
-EA
+EE
 330
 17
 100
@@ -8079,7 +8079,7 @@ AcDbCircle
   0
 TEXT
   5
-EB
+EF
 330
 17
 100
@@ -8115,7 +8115,7 @@ AcDbText
   0
 TEXT
   5
-EC
+F0
 330
 17
 100
@@ -8127,21 +8127,57 @@ AcDbEntity
 100
 AcDbText
  10
-142.0
+118.0
  20
-254.0
+255.0
  30
 0.0
  40
-3.1
+2.65
   1
-BT / ANEXO B.1
+BT / ANEXO B.1 — TRIFÁSICO (4 FIOS: 3F+N+PE)
   7
 AUTOSOLAR
  11
-142.0
+118.0
  21
-254.0
+255.0
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+F1
+330
+17
+100
+AcDbEntity
+  8
+6-TEXTOS
+420
+988970
+100
+AcDbText
+ 10
+118.0
+ 20
+249.5
+ 30
+0.0
+ 40
+2.2
+  1
+Cat. C1 (GED 13) / Pot. Instalada: 10,00 kW
+  7
+AUTOSOLAR
+ 11
+118.0
+ 21
+249.5
  31
 0.0
 100
@@ -8151,7 +8187,7 @@ AcDbText
   0
 LINE
   5
-ED
+F2
 330
 17
 100
@@ -8177,7 +8213,7 @@ AcDbLine
   0
 LWPOLYLINE
   5
-EE
+F3
 330
 17
 100
@@ -8215,7 +8251,7 @@ AcDbPolyline
   0
 TEXT
   5
-EF
+F4
 330
 17
 100
@@ -8251,7 +8287,7 @@ AcDbText
   0
 TEXT
   5
-F0
+F5
 330
 17
 100
@@ -8287,7 +8323,7 @@ AcDbText
   0
 LINE
   5
-F1
+F6
 330
 17
 100
@@ -8309,9 +8345,45 @@ AcDbLine
  31
 0.0
   0
+TEXT
+  5
+F7
+330
+17
+100
+AcDbEntity
+  8
+6-TEXTOS
+420
+988970
+100
+AcDbText
+ 10
+56.0
+ 20
+238.5
+ 30
+0.0
+ 40
+1.85
+  1
+3F + N
+  7
+AUTOSOLAR
+ 11
+56.0
+ 21
+238.5
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
 CIRCLE
   5
-F2
+F8
 330
 17
 100
@@ -8331,7 +8403,7 @@ AcDbCircle
   0
 TEXT
   5
-F3
+F9
 330
 17
 100
@@ -8367,7 +8439,7 @@ AcDbText
   0
 LINE
   5
-F4
+FA
 330
 17
 100
@@ -8391,7 +8463,7 @@ AcDbLine
   0
 LINE
   5
-F5
+FB
 330
 17
 100
@@ -8415,7 +8487,7 @@ AcDbLine
   0
 LINE
   5
-F6
+FC
 330
 17
 100
@@ -8439,7 +8511,7 @@ AcDbLine
   0
 LINE
   5
-F7
+FD
 330
 17
 100
@@ -8463,7 +8535,7 @@ AcDbLine
   0
 LINE
   5
-F8
+FE
 330
 17
 100
@@ -8487,7 +8559,7 @@ AcDbLine
   0
 TEXT
   5
-F9
+FF
 330
 17
 100
@@ -8501,11 +8573,11 @@ AcDbText
  10
 106.0
  20
-230.0
+231.0
  30
 0.0
  40
-3.0
+2.95
   1
 MEDIÇÃO BIDIRECIONAL
   7
@@ -8513,7 +8585,7 @@ AUTOSOLAR
  11
 106.0
  21
-230.0
+231.0
  31
 0.0
 100
@@ -8523,7 +8595,7 @@ AcDbText
   0
 TEXT
   5
-FA
+100
 330
 17
 100
@@ -8537,19 +8609,55 @@ AcDbText
  10
 106.0
  20
-223.0
+224.5
  30
 0.0
  40
-2.6
+2.15
   1
-Medição direta / energia consumida e injetada
+Direta (Caixa Tipo III, Tipo E ou Policarbonato)
   7
 AUTOSOLAR
  11
 106.0
  21
-223.0
+224.5
+ 31
+0.0
+100
+AcDbText
+ 73
+2
+  0
+TEXT
+  5
+101
+330
+17
+100
+AcDbEntity
+  8
+6-TEXTOS
+420
+988970
+100
+AcDbText
+ 10
+106.0
+ 20
+219.5
+ 30
+0.0
+ 40
+1.95
+  1
+Ramal GED 13: Cu 16 / Al 25 mm² · Eletrod. 40 mm
+  7
+AUTOSOLAR
+ 11
+106.0
+ 21
+219.5
  31
 0.0
 100
@@ -8559,7 +8667,7 @@ AcDbText
   0
 LINE
   5
-FB
+102
 330
 17
 100
@@ -8583,7 +8691,7 @@ AcDbLine
   0
 LINE
   5
-FC
+103
 330
 17
 100
@@ -8607,7 +8715,7 @@ AcDbLine
   0
 LINE
   5
-FD
+104
 330
 17
 100
@@ -8631,7 +8739,7 @@ AcDbLine
   0
 LINE
   5
-FE
+105
 330
 17
 100
@@ -8655,7 +8763,7 @@ AcDbLine
   0
 LINE
   5
-FF
+106
 330
 17
 100
@@ -8679,7 +8787,7 @@ AcDbLine
   0
 LINE
   5
-100
+107
 330
 17
 100
@@ -8703,7 +8811,7 @@ AcDbLine
   0
 CIRCLE
   5
-101
+108
 330
 17
 100
@@ -8723,7 +8831,7 @@ AcDbCircle
   0
 TEXT
   5
-102
+109
 330
 17
 100
@@ -8737,19 +8845,19 @@ AcDbText
  10
 106.0
  20
-211.0
+211.5
  30
 0.0
  40
-3.0
+2.85
   1
-DISJUNTOR GERAL
+DISJUNTOR GERAL / 3P
   7
 AUTOSOLAR
  11
 106.0
  21
-211.0
+211.5
  31
 0.0
 100
@@ -8759,7 +8867,7 @@ AcDbText
   0
 TEXT
   5
-103
+10A
 330
 17
 100
@@ -8773,19 +8881,19 @@ AcDbText
  10
 106.0
  20
-204.0
+205.0
  30
 0.0
  40
-2.6
+2.05
   1
-Termomagnético 3P / 63 A
+Termomagnético 3P / 63 A / Icc mín. 10 kA (NBR NM 60898)
   7
 AUTOSOLAR
  11
 106.0
  21
-204.0
+205.0
  31
 0.0
 100
@@ -8795,7 +8903,7 @@ AcDbText
   0
 LINE
   5
-104
+10B
 330
 17
 100
@@ -8821,7 +8929,7 @@ AcDbLine
   0
 LINE
   5
-105
+10C
 330
 17
 100
@@ -8847,7 +8955,7 @@ AcDbLine
   0
 LINE
   5
-106
+10D
 330
 17
 100
@@ -8873,7 +8981,7 @@ AcDbLine
   0
 LINE
   5
-107
+10E
 330
 17
 100
@@ -8899,7 +9007,7 @@ AcDbLine
   0
 LINE
   5
-108
+10F
 330
 17
 100
@@ -8925,7 +9033,7 @@ AcDbLine
   0
 LINE
   5
-109
+110
 330
 17
 100
@@ -8951,7 +9059,7 @@ AcDbLine
   0
 TEXT
   5
-10A
+111
 330
 17
 100
@@ -8969,7 +9077,7 @@ AcDbText
  30
 0.0
  40
-2.4
+2.35
   1
 PROTEÇÃO GERAL
   7
@@ -8987,7 +9095,7 @@ AcDbText
   0
 LINE
   5
-10B
+112
 330
 17
 100
@@ -9011,7 +9119,7 @@ AcDbLine
   0
 LINE
   5
-10C
+113
 330
 17
 100
@@ -9035,7 +9143,7 @@ AcDbLine
   0
 CIRCLE
   5
-10D
+114
 330
 17
 100
@@ -9055,7 +9163,7 @@ AcDbCircle
   0
 LINE
   5
-10E
+115
 330
 17
 100
@@ -9079,7 +9187,7 @@ AcDbLine
   0
 CIRCLE
   5
-10F
+116
 330
 17
 100
@@ -9099,7 +9207,7 @@ AcDbCircle
   0
 LINE
   5
-110
+117
 330
 17
 100
@@ -9123,7 +9231,7 @@ AcDbLine
   0
 LWPOLYLINE
   5
-111
+118
 330
 17
 100
@@ -9159,7 +9267,7 @@ AcDbPolyline
   0
 LINE
   5
-112
+119
 330
 17
 100
@@ -9183,7 +9291,7 @@ AcDbLine
   0
 LINE
   5
-113
+11A
 330
 17
 100
@@ -9207,7 +9315,7 @@ AcDbLine
   0
 LINE
   5
-114
+11B
 330
 17
 100
@@ -9231,7 +9339,7 @@ AcDbLine
   0
 LINE
   5
-115
+11C
 330
 17
 100
@@ -9259,7 +9367,7 @@ AcDbLine
   0
 TEXT
   5
-116
+11D
 330
 17
 100
@@ -9293,7 +9401,7 @@ AcDbText
   0
 LINE
   5
-117
+11E
 330
 17
 100
@@ -9319,7 +9427,7 @@ AcDbLine
   0
 LINE
   5
-118
+11F
 330
 17
 100
@@ -9345,7 +9453,7 @@ AcDbLine
   0
 LINE
   5
-119
+120
 330
 17
 100
@@ -9371,7 +9479,7 @@ AcDbLine
   0
 LINE
   5
-11A
+121
 330
 17
 100
@@ -9397,7 +9505,7 @@ AcDbLine
   0
 TEXT
   5
-11B
+122
 330
 17
 100
@@ -9415,9 +9523,9 @@ AcDbText
  30
 0.0
  40
-2.15
+2.0
   1
-Tipo II / 275 V
+Tipo II / 275 V (ou 175 V)
   7
 AUTOSOLAR
  11
@@ -9433,7 +9541,7 @@ AcDbText
   0
 TEXT
   5
-11C
+123
 330
 17
 100
@@ -9451,9 +9559,9 @@ AcDbText
  30
 0.0
  40
-2.15
+2.05
   1
-BEP / PE
+BEP / PE 10 mm²
   7
 AUTOSOLAR
  11
@@ -9469,7 +9577,7 @@ AcDbText
   0
 CIRCLE
   5
-11D
+124
 330
 17
 100
@@ -9489,7 +9597,7 @@ AcDbCircle
   0
 LINE
   5
-11E
+125
 330
 17
 100
@@ -9513,7 +9621,7 @@ AcDbLine
   0
 LINE
   5
-11F
+126
 330
 17
 100
@@ -9537,7 +9645,7 @@ AcDbLine
   0
 LINE
   5
-120
+127
 330
 17
 100
@@ -9561,7 +9669,7 @@ AcDbLine
   0
 TEXT
   5
-121
+128
 330
 17
 100
@@ -9597,7 +9705,7 @@ AcDbText
   0
 LINE
   5
-122
+129
 330
 17
 100
@@ -9621,7 +9729,7 @@ AcDbLine
   0
 LINE
   5
-123
+12A
 330
 17
 100
@@ -9645,7 +9753,7 @@ AcDbLine
   0
 LINE
   5
-124
+12B
 330
 17
 100
@@ -9669,7 +9777,7 @@ AcDbLine
   0
 LINE
   5
-125
+12C
 330
 17
 100
@@ -9693,7 +9801,7 @@ AcDbLine
   0
 LINE
   5
-126
+12D
 330
 17
 100
@@ -9717,7 +9825,7 @@ AcDbLine
   0
 CIRCLE
   5
-127
+12E
 330
 17
 100
@@ -9737,7 +9845,7 @@ AcDbCircle
   0
 TEXT
   5
-128
+12F
 330
 17
 100
@@ -9755,9 +9863,9 @@ AcDbText
  30
 0.0
  40
-3.0
+2.75
   1
-PROTEÇÃO FV / DJ 40A
+PROTEÇÃO FV / DJ 40A (3P)
   7
 AUTOSOLAR
  11
@@ -9773,7 +9881,7 @@ AcDbText
   0
 LINE
   5
-129
+130
 330
 17
 100
@@ -9797,7 +9905,7 @@ AcDbLine
   0
 LINE
   5
-12A
+131
 330
 17
 100
@@ -9821,7 +9929,7 @@ AcDbLine
   0
 CIRCLE
   5
-12B
+132
 330
 17
 100
@@ -9841,7 +9949,7 @@ AcDbCircle
   0
 CIRCLE
   5
-12C
+133
 330
 17
 100
@@ -9861,7 +9969,7 @@ AcDbCircle
   0
 LINE
   5
-12D
+134
 330
 17
 100
@@ -9885,7 +9993,7 @@ AcDbLine
   0
 LWPOLYLINE
   5
-12E
+135
 330
 17
 100
@@ -9921,7 +10029,7 @@ AcDbPolyline
   0
 LINE
   5
-12F
+136
 330
 17
 100
@@ -9945,7 +10053,7 @@ AcDbLine
   0
 LINE
   5
-130
+137
 330
 17
 100
@@ -9969,7 +10077,7 @@ AcDbLine
   0
 LINE
   5
-131
+138
 330
 17
 100
@@ -9993,7 +10101,7 @@ AcDbLine
   0
 LINE
   5
-132
+139
 330
 17
 100
@@ -10021,7 +10129,7 @@ AcDbLine
   0
 TEXT
   5
-133
+13A
 330
 17
 100
@@ -10055,7 +10163,7 @@ AcDbText
   0
 LINE
   5
-134
+13B
 330
 17
 100
@@ -10081,7 +10189,7 @@ AcDbLine
   0
 LINE
   5
-135
+13C
 330
 17
 100
@@ -10107,7 +10215,7 @@ AcDbLine
   0
 LINE
   5
-136
+13D
 330
 17
 100
@@ -10133,7 +10241,7 @@ AcDbLine
   0
 LINE
   5
-137
+13E
 330
 17
 100
@@ -10159,7 +10267,7 @@ AcDbLine
   0
 TEXT
   5
-138
+13F
 330
 17
 100
@@ -10195,7 +10303,7 @@ AcDbText
   0
 TEXT
   5
-139
+140
 330
 17
 100
@@ -10213,9 +10321,9 @@ AcDbText
  30
 0.0
  40
-2.6
+2.35
   1
-CA 10mm²
+CA 10mm² (3F + N + PE)
   7
 AUTOSOLAR
  11
@@ -10231,7 +10339,7 @@ AcDbText
   0
 LWPOLYLINE
   5
-13A
+141
 330
 17
 100
@@ -10267,7 +10375,7 @@ AcDbPolyline
   0
 LINE
   5
-13B
+142
 330
 17
 100
@@ -10291,7 +10399,7 @@ AcDbLine
   0
 LINE
   5
-13C
+143
 330
 17
 100
@@ -10315,7 +10423,7 @@ AcDbLine
   0
 LINE
   5
-13D
+144
 330
 17
 100
@@ -10341,7 +10449,7 @@ AcDbLine
   0
 TEXT
   5
-13E
+145
 330
 17
 100
@@ -10379,7 +10487,7 @@ AcDbText
   0
 TEXT
   5
-13F
+146
 330
 17
 100
@@ -10393,11 +10501,11 @@ AcDbText
  10
 106.0
  20
-136.0
+137.5
  30
 0.0
  40
-3.0
+2.95
   1
 INVERSOR / CC - CA
   7
@@ -10405,7 +10513,7 @@ AUTOSOLAR
  11
 106.0
  21
-136.0
+137.5
  31
 0.0
 100
@@ -10415,7 +10523,7 @@ AcDbText
   0
 TEXT
   5
-140
+147
 330
 17
 100
@@ -10429,11 +10537,11 @@ AcDbText
  10
 106.0
  20
-129.0
+131.0
  30
 0.0
  40
-2.6
+2.35
   1
 Deye SUN-10K-G04-LV (10,0 kW)
   7
@@ -10441,7 +10549,7 @@ AUTOSOLAR
  11
 106.0
  21
-129.0
+131.0
  31
 0.0
 100
@@ -10451,7 +10559,7 @@ AcDbText
   0
 TEXT
   5
-141
+148
 330
 17
 100
@@ -10465,19 +10573,19 @@ AcDbText
  10
 106.0
  20
-122.0
+124.5
  30
 0.0
  40
-2.6
+2.05
   1
-L1-L2-L3 / Verificar anti-ilhamento
+L1-L2-L3 / Anti-ilhamento + AFCI (Port. 140/515)
   7
 AUTOSOLAR
  11
 106.0
  21
-122.0
+124.5
  31
 0.0
 100
@@ -10487,7 +10595,7 @@ AcDbText
   0
 LINE
   5
-142
+149
 330
 17
 100
@@ -10511,7 +10619,7 @@ AcDbLine
   0
 LWPOLYLINE
   5
-143
+14A
 330
 17
 100
@@ -10549,7 +10657,7 @@ AcDbPolyline
   0
 LINE
   5
-144
+14B
 330
 17
 100
@@ -10573,7 +10681,7 @@ AcDbLine
   0
 CIRCLE
   5
-145
+14C
 330
 17
 100
@@ -10593,7 +10701,7 @@ AcDbCircle
   0
 CIRCLE
   5
-146
+14D
 330
 17
 100
@@ -10613,7 +10721,7 @@ AcDbCircle
   0
 LINE
   5
-147
+14E
 330
 17
 100
@@ -10637,7 +10745,7 @@ AcDbLine
   0
 LWPOLYLINE
   5
-148
+14F
 330
 17
 100
@@ -10673,7 +10781,7 @@ AcDbPolyline
   0
 LINE
   5
-149
+150
 330
 17
 100
@@ -10697,7 +10805,7 @@ AcDbLine
   0
 LINE
   5
-14A
+151
 330
 17
 100
@@ -10721,7 +10829,7 @@ AcDbLine
   0
 LINE
   5
-14B
+152
 330
 17
 100
@@ -10745,7 +10853,7 @@ AcDbLine
   0
 LINE
   5
-14C
+153
 330
 17
 100
@@ -10773,7 +10881,7 @@ AcDbLine
   0
 TEXT
   5
-14D
+154
 330
 17
 100
@@ -10807,7 +10915,7 @@ AcDbText
   0
 LINE
   5
-14E
+155
 330
 17
 100
@@ -10833,7 +10941,7 @@ AcDbLine
   0
 LINE
   5
-14F
+156
 330
 17
 100
@@ -10859,7 +10967,7 @@ AcDbLine
   0
 LINE
   5
-150
+157
 330
 17
 100
@@ -10885,7 +10993,7 @@ AcDbLine
   0
 LINE
   5
-151
+158
 330
 17
 100
@@ -10911,7 +11019,7 @@ AcDbLine
   0
 TEXT
   5
-152
+159
 330
 17
 100
@@ -10947,7 +11055,7 @@ AcDbText
   0
 TEXT
   5
-153
+15A
 330
 17
 100
@@ -10965,7 +11073,7 @@ AcDbText
  30
 0.0
  40
-2.6
+2.55
   1
 STRING BOX CC
   7
@@ -10983,7 +11091,7 @@ AcDbText
   0
 TEXT
   5
-154
+15B
 330
 17
 100
@@ -11001,7 +11109,7 @@ AcDbText
  30
 0.0
  40
-2.6
+2.35
   1
 CC 6mm²
   7
@@ -11019,7 +11127,7 @@ AcDbText
   0
 TEXT
   5
-155
+15C
 330
 17
 100
@@ -11055,7 +11163,7 @@ AcDbText
   0
 LWPOLYLINE
   5
-156
+15D
 330
 17
 100
@@ -11091,7 +11199,7 @@ AcDbPolyline
   0
 LINE
   5
-157
+15E
 330
 17
 100
@@ -11115,7 +11223,7 @@ AcDbLine
   0
 LINE
   5
-158
+15F
 330
 17
 100
@@ -11139,7 +11247,7 @@ AcDbLine
   0
 LINE
   5
-159
+160
 330
 17
 100
@@ -11163,7 +11271,7 @@ AcDbLine
   0
 LINE
   5
-15A
+161
 330
 17
 100
@@ -11187,7 +11295,7 @@ AcDbLine
   0
 LINE
   5
-15B
+162
 330
 17
 100
@@ -11211,7 +11319,7 @@ AcDbLine
   0
 TEXT
   5
-15C
+163
 330
 17
 100
@@ -11249,7 +11357,7 @@ AcDbText
   0
 TEXT
   5
-15D
+164
 330
 17
 100
@@ -11287,7 +11395,7 @@ AcDbText
   0
 TEXT
   5
-15E
+165
 330
 17
 100
@@ -11305,7 +11413,7 @@ AcDbText
  30
 0.0
  40
-3.0
+2.95
   1
 GERADOR FV
   7
@@ -11323,7 +11431,7 @@ AcDbText
   0
 TEXT
   5
-15F
+166
 330
 17
 100
@@ -11341,7 +11449,7 @@ AcDbText
  30
 0.0
  40
-2.6
+2.35
   1
 20 × 585 Wp
   7
@@ -11359,7 +11467,7 @@ AcDbText
   0
 SOLID
   5
-160
+167
 330
 17
 100
@@ -11397,7 +11505,7 @@ AcDbTrace
   0
 SOLID
   5
-161
+168
 330
 17
 100
@@ -11435,7 +11543,7 @@ AcDbTrace
   0
 LWPOLYLINE
   5
-162
+169
 330
 17
 100
@@ -11473,7 +11581,7 @@ AcDbPolyline
   0
 TEXT
   5
-163
+16A
 330
 17
 100
@@ -11511,7 +11619,7 @@ AcDbText
   0
 TEXT
   5
-164
+16B
 330
 17
 100
@@ -11549,7 +11657,7 @@ AcDbText
   0
 TEXT
   5
-165
+16C
 330
 17
 100
@@ -11587,7 +11695,7 @@ AcDbText
   0
 TEXT
   5
-166
+16D
 330
 17
 100
@@ -11625,7 +11733,7 @@ AcDbText
   0
 TEXT
   5
-167
+16E
 330
 17
 100
@@ -12755,37 +12863,53 @@ tipo_evidencia
 350
 93
   3
-validacao_entrada
+formato_prancha
 350
 94
   3
-fases_inversor
+status_desenho
 350
 95
   3
-tensao_rede
+assinatura
 350
 96
   3
-disjuntor_geral
+validacao_entrada
 350
 97
   3
-sha256_fonte
+fases_inversor
 350
 98
   3
-norma_base
+tensao_rede
 350
 99
   3
-revisao
+disjuntor_geral
 350
 9A
   3
+sha256_fonte
+350
+9B
+  3
+norma_base
+350
+9C
+  3
+revisao
+350
+9D
+  3
+lado_dps_ca
+350
+9E
+  3
 WRITTEN_BY_EZDXF
 350
-16A
+171
   0
 DICTIONARYVAR
   5
@@ -12797,7 +12921,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-18T12:51:02.918262+00:00
+1.4.5 @ 2026-12-28T20:28:20.461217+00:00
   0
 VISUALSTYLE
   5
@@ -13533,7 +13657,7 @@ DictionaryVariables
 280
 0
   1
-estudo
+A3
   0
 DICTIONARYVAR
   5
@@ -13545,7 +13669,7 @@ DictionaryVariables
 280
 0
   1
-L1-L2-L3
+estudo conforme norma
   0
 DICTIONARYVAR
   5
@@ -13557,7 +13681,7 @@ DictionaryVariables
 280
 0
   1
-127/220 V
+Assinatura digital com certificado de validade (ICP-Brasil/gov.br) ou física idêntica ao documento pessoal (Cartilha GD CPFL Out/2024 pp. 12 e 15).
   0
 DICTIONARYVAR
   5
@@ -13569,7 +13693,7 @@ DictionaryVariables
 280
 0
   1
-Termomagnético 3P / 63 A
+estudo
   0
 DICTIONARYVAR
   5
@@ -13581,7 +13705,7 @@ DictionaryVariables
 280
 0
   1
-f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f
+L1-L2-L3
   0
 DICTIONARYVAR
   5
@@ -13593,7 +13717,7 @@ DictionaryVariables
 280
 0
   1
-ENER-15303-2025-RE-NOR
+127/220 V
   0
 DICTIONARYVAR
   5
@@ -13605,11 +13729,11 @@ DictionaryVariables
 280
 0
   1
-13.0
+Termomagnético 3P / 63 A
   0
 DICTIONARYVAR
   5
-16A
+9B
 330
 2D
 100
@@ -13617,7 +13741,55 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-18T12:51:02.939280+00:00
+f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f
+  0
+DICTIONARYVAR
+  5
+9C
+330
+2D
+100
+DictionaryVariables
+280
+0
+  1
+ENER-15303-2025-RE-NOR
+  0
+DICTIONARYVAR
+  5
+9D
+330
+2D
+100
+DictionaryVariables
+280
+0
+  1
+13.0
+  0
+DICTIONARYVAR
+  5
+9E
+330
+2D
+100
+DictionaryVariables
+280
+0
+  1
+rede
+  0
+DICTIONARYVAR
+  5
+171
+330
+2D
+100
+DictionaryVariables
+280
+0
+  1
+1.4.5 @ 2026-12-28T20:28:20.509950+00:00
   0
 ENDSEC
   0

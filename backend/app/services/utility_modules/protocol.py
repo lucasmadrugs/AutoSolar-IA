@@ -130,7 +130,8 @@ def protocol_status(project, module, slug, cfg, layout, entry, supported, site, 
 
         status["bloqueios_exportacao"] = _dedupe(errors)
         status["apto_para_protocolo"] = bool(
-            not status["bloqueios_exportacao"]
+            not getattr(module, "FORCE_STUDY_ONLY", False)
+            and not status["bloqueios_exportacao"]
             and confirmed(project)
             and not confirmed(project)["warnings"]
             and entry
