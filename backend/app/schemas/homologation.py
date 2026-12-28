@@ -3,9 +3,23 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_serializer
 from app.services.utility_modules.energisa_anexos.inputs import OfficialForms
 from app.services.utility_modules.energisa_anexos.survey import Survey
+
+ENERGISA_ONLY_ENTRY_FIELDS = (
+    "ac_spd_side",
+    "mono_fv_single_pole",
+    "entrance_environment",
+    "generation_installed",
+)
+ENERGISA_ONLY_CONFIG_KEYS = (
+    "official_forms",
+    "official_forms_draft",
+    "site_survey",
+    "include_trifilar",
+    *ENERGISA_ONLY_ENTRY_FIELDS,
+)
 
 
 class CreditAllocationItem(BaseModel):
@@ -230,3 +244,17 @@ class HomologationDossierResponse(EntryData):
     available_modalities: list[dict] = Field(default_factory=list)
     honest_status: dict = Field(default_factory=dict)
     portal_gd_url: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _serialize_module_fields(self, handler):
+        data = handler(self)
+        if not isinstance(data, dict):
+            return data
+        is_energisa = (
+            str(self.modulo_normativo or "").lower().startswith("energisa")
+            or "energisa" in str(self.utility_company or "").lower()
+        )
+        if not is_energisa:
+            for field in ENERGISA_ONLY_ENTRY_FIELDS:
+                data.pop(field, None)
+        return data

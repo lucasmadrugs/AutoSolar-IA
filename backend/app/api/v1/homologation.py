@@ -370,16 +370,14 @@ def save_project_homologation_config(
         refresh_energy(project)
     active_module = module_for(project.utility_company)
     is_energisa = bool(active_module is not None and active_module.ID.startswith("energisa"))
-    is_neo_mod = bool(active_module is not None and active_module.ID.startswith("neoenergia"))
+    from app.schemas.homologation import ENERGISA_ONLY_CONFIG_KEYS, ENERGISA_ONLY_ENTRY_FIELDS
+
     updates = payload.model_dump(exclude_unset=True, mode="json")
     if "grid_voltage" in updates and updates["grid_voltage"] is None:
         updates["grid_voltage"] = ""
     if not is_energisa:
-        for eng_field in ("official_forms", "official_forms_draft", "site_survey", "ac_spd_side", "include_trifilar", "mono_fv_single_pole"):
+        for eng_field in ENERGISA_ONLY_CONFIG_KEYS:
             updates.pop(eng_field, None)
-    if is_neo_mod:
-        updates.pop("entrance_environment", None)
-        updates.pop("generation_installed", None)
     forms = (updates.get("official_forms") or {}) if is_energisa else {}
     survey = (updates.get("site_survey") or {}) if is_energisa else {}
     canonical_in = {**updates}
@@ -398,16 +396,11 @@ def save_project_homologation_config(
     existing_cfg = dict(previous_cfg)
     allowed_entry_keys = set(EntryData.model_fields)
     if not is_energisa:
-        allowed_entry_keys -= {"site_survey", "ac_spd_side", "include_trifilar", "mono_fv_single_pole"}
-    if is_neo_mod:
-        allowed_entry_keys -= {"entrance_environment", "generation_installed"}
+        allowed_entry_keys -= {"site_survey", "include_trifilar", *ENERGISA_ONLY_ENTRY_FIELDS}
     existing_cfg.update(payload.model_dump(exclude_unset=True, include=allowed_entry_keys))
     if not is_energisa:
-        for eng_key in ("official_forms", "official_forms_draft", "site_survey", "ac_spd_side", "include_trifilar", "mono_fv_single_pole"):
+        for eng_key in ENERGISA_ONLY_CONFIG_KEYS:
             existing_cfg.pop(eng_key, None)
-    if is_neo_mod:
-        existing_cfg.pop("entrance_environment", None)
-        existing_cfg.pop("generation_installed", None)
     existing_cfg.update(
         {
             "uc_number": dossier.uc_number,

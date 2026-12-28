@@ -105,13 +105,8 @@ def extra_scope(project, code, data):
         errors.append("Somente um inversor string no fluxo automático BT.")
     if values.get("neo_escopo") in SPECIAL:
         errors.append(f"{values['neo_escopo']} fora do fluxo automático BT.")
-    if code == ELEKTRO and (
-        values.get("neo_categoria") == "T5"
-        or data.get("entrance_environment") == "rural"
-    ):
-        errors.append("Medição indireta (T5) ou padrão rural exige análise específica.")
-    elif code != ELEKTRO and data.get("entrance_environment") == "rural":
-        errors.append("Padrão rural exige análise específica.")
+    if code == ELEKTRO and values.get("neo_categoria") == "T5":
+        errors.append("Medição indireta (T5) exige análise específica.")
     if str(data.get("subgroup") or "").upper().startswith(("A", "GRUPO A")):
         errors.append("Grupo A fora do escopo BT.")
     for key, label in _MODALITY_LABELS_PT.items():

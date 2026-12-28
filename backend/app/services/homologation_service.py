@@ -29,6 +29,7 @@ from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.cad import UnifilarRequest
 from app.schemas.homologation import (
+    ENERGISA_ONLY_CONFIG_KEYS,
     ComplianceCheckItem,
     DossierPackageFileItem,
     EngineeringCalculationSummary,
@@ -158,17 +159,18 @@ def evaluate_homologation_dossier(
     entrance_voltage_v = int(rule.v_tri if project.connection_type == "Trifásico" else rule.v_mono)
 
     slug = utility_key_to_slug(get_concessionaria_rule(project.utility_company, preserve_legacy_key=False).utility_key)
+    is_energisa = slug.startswith("energisa-")
     layout = select_layout(slug, "complete", rule.default_sheet, project.connection_type)
     module = BY_SLUG.get(slug)
-    if slug.startswith("neoenergia-"):
-        # As planilhas, a planta e o trifilar da Energisa nunca são modelos Neoenergia.
+    if not is_energisa:
+        # Campos exclusivos da Energisa (incluindo legado salvo) nunca vazam para Neoenergia ou outros módulos.
         cfg.official_forms = cfg.official_forms_draft = cfg.site_survey = None
         cfg.include_trifilar = False
-    if not module:
-        cfg.official_forms = None
-        cfg.site_survey = None
-        cfg.include_trifilar = False
         cfg.ac_spd_side = None
+        cfg.mono_fv_single_pole = False
+        cfg.entrance_environment = None
+        cfg.generation_installed = None
+    if not module:
         for alloc in cfg.credit_allocations:
             alloc.document = ""
     entry = None
@@ -192,10 +194,14 @@ def evaluate_homologation_dossier(
         module_doc_id=cfg.module_doc_id,
         inverter_doc_id=cfg.inverter_doc_id,
     )
+    override_dict = config_override.model_dump(exclude_unset=True) if config_override else None
+    if override_dict is not None and not is_energisa:
+        for eng_key in ENERGISA_ONLY_CONFIG_KEYS:
+            override_dict.pop(eng_key, None)
     eng = compute_engineering_result(
         project,
         db=db,
-        config_override=config_override.model_dump(exclude_unset=True) if config_override else None,
+        config_override=override_dict,
         mod_doc=mod_doc,
         inv_doc=inv_doc,
     )
@@ -1031,12 +1037,13 @@ def evaluate_homologation_dossier(
         "inverter_phases": cfg.inverter_phases or "",
         "consumer_class": cfg.consumer_class or "",
         "subgroup": cfg.subgroup or "",
-        "entrance_environment": "" if is_neo_mod else (cfg.entrance_environment or ""),
         "comparison": entry.comparison if entry else "",
-        "entrance_spd": entry.entrance_spd if entry and slug.startswith("energisa-") else "",
         "errors": list(entry.errors) if entry else [],
         "warnings": list(entry.warnings) if entry else [],
     }
+    if is_energisa:
+        entry_summary["entrance_environment"] = cfg.entrance_environment or ""
+        entry_summary["entrance_spd"] = entry.entrance_spd if entry else ""
     if module and hasattr(module, "available_modalities"):
         available_modalities = module.available_modalities(slug)
     else:

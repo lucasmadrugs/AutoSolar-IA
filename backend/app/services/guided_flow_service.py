@@ -33,6 +33,7 @@ from app.schemas.guided_flow import (
     SubetapaAvaliada,
     UploadStatusItem,
 )
+from app.schemas.homologation import ENERGISA_ONLY_CONFIG_KEYS
 from app.services.art_service import build_art_draft
 from app.services.bt_entry import review_entry
 from app.services.concessionarias_rules import get_concessionaria_rule, requires_utility_review
@@ -111,8 +112,14 @@ def compute_base_fingerprint(project: Project, profile: TechnicalProfile | None)
         "entrance_breaker_a": hom_cfg.get("entrance_breaker_a"),
         "grid_voltage": getattr(project, "grid_voltage", None) or hom_cfg.get("grid_voltage"),
         "inverter_phases": hom_cfg.get("inverter_phases"),
-        "entrance_environment": hom_cfg.get("entrance_environment"),
-        "generation_installed": hom_cfg.get("generation_installed"),
+        **(
+            {
+                "entrance_environment": hom_cfg.get("entrance_environment"),
+                "generation_installed": hom_cfg.get("generation_installed"),
+            }
+            if "energisa" in (project.utility_company or "").lower()
+            else {}
+        ),
         "remote_self_consumption": bool(hom_cfg.get("remote_self_consumption", False)),
         "credit_allocations": hom_cfg.get("credit_allocations") or [],
         "module_doc_id": hom_cfg.get("module_doc_id"),
@@ -205,14 +212,7 @@ def handle_utility_switch(project: Project, old_utility: str, new_utility: str, 
         if hom_cfg.get(f)
     }
     prior_neo_photos = hom_cfg.pop("neo_photos", None)
-    for foreign_key in (
-        "official_forms",
-        "official_forms_draft",
-        "site_survey",
-        "ac_spd_side",
-        "include_trifilar",
-        "mono_fv_single_pole",
-    ):
+    for foreign_key in ENERGISA_ONLY_CONFIG_KEYS:
         hom_cfg.pop(foreign_key, None)
     if hom_cfg.get("credit_allocations"):
         hom_cfg["credit_allocations"] = [

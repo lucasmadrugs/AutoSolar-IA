@@ -41,7 +41,6 @@ _DIGEST_CONFIG_KEYS = (
     "grid_voltage",
     "entrance_breaker_a",
     "inverter_phases",
-    "entrance_environment",
     "remote_self_consumption",
     "credit_allocations",
 )
