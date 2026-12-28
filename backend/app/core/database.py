@@ -211,6 +211,7 @@ def init_db() -> None:
             conn.execute(text(policy.read_text(encoding="utf-8")))
             conn.execute(text((policy.parents[1] / "add_projeto_bom_detalhado.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parent / "009_catalogo_empresa.sql").read_text(encoding="utf-8")))
+            conn.execute(text((policy.parent / "011_admin_crm.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parents[1] / "add_projeto_diagrama_overrides.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parent / "008_canonical_energisa_source.sql").read_text(encoding="utf-8")))
 
