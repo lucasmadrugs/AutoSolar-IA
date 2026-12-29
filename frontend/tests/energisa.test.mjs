@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import ts from "typescript";
+import { createJiti } from "jiti";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -101,6 +102,7 @@ function createMountedComponent(name, apiMocks) {
     if (id === "react/jsx-runtime") return require(id);
     if (id === "react") return reactMock;
     if (id === "@/lib/api") return apiMocks;
+    if (id === "@/lib/journey") return createJiti(import.meta.url)("../src/lib/journey.ts");
     if (id === "@/lib/utils") return { cn: (...args) => args.filter(Boolean).join(" ") };
     if (id === "@/hooks/useProjectAutosave") {
       return {

@@ -1,394 +1,238 @@
 "use client";
 
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import {
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Circle,
-  Clock,
-  FileText,
-  LayoutDashboard,
-  Lock,
-  RefreshCw,
-} from "lucide-react";
-
-import type { EstadoEtapa, EtapaFluxoId, EtapaResumo } from "@/lib/types";
+import { type ReactNode, useEffect, useRef } from "react";
+import { ArrowRight, CheckCircle2, FileText, House, LockKeyhole } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { canVisit, completed, journey, normLabel } from "@/lib/journey";
+import type { EtapaFluxoId, GuidedFlowResponse } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-interface GuidedFlowStepperProps {
-  etapas: EtapaResumo[];
-  etapaAtual: EtapaFluxoId;
-  onSelectEtapa: (id: EtapaFluxoId) => void;
-  disabled?: boolean;
-}
-
-const STATUS_META: Record<
-  EstadoEtapa,
-  {
-    label: string;
-    icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
-  }
-> = {
-  concluida: { label: "Concluída", icon: CheckCircle2 },
-  em_andamento: { label: "Em andamento", icon: Clock },
-  incompleta: { label: "Incompleta", icon: Circle },
-  desatualizada: { label: "Desatualizada", icon: RefreshCw },
-  disponivel: { label: "Disponível", icon: Circle },
-  bloqueada: { label: "Bloqueada", icon: Lock },
+type Props = {
+  flow: GuidedFlowResponse;
+  active: EtapaFluxoId;
+  navigate: (id: EtapaFluxoId, sub?: string | null, field?: string | null) => void;
+  disabled: boolean;
+  saveStatus: ReactNode;
 };
 
-export function GuidedFlowStepper({
-  etapas,
-  etapaAtual,
-  onSelectEtapa,
-  disabled = false,
-}: GuidedFlowStepperProps) {
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const pillRef = useRef<HTMLSpanElement | null>(null);
-  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const wasVisibleRef = useRef(false);
-  const lastActiveIdRef = useRef<EtapaFluxoId | null>(null);
-  const [hasOverflow, setHasOverflow] = useState(false);
-  const [navSide, setNavSide] = useState<"right" | "left">("right");
-
-  const orderedAll = useMemo(() => {
-    const hubStep = etapas.find((e) => e.id === "visao_geral");
-    const numberedSteps = etapas.filter((e) => e.numero !== null);
-    const propostaStep = etapas.find((e) => e.id === "proposta");
-    return [
-      ...(hubStep ? [hubStep] : []),
-      ...numberedSteps,
-      ...(propostaStep ? [propostaStep] : []),
-    ];
-  }, [etapas]);
-
-  const movePill = useCallback((targetId: EtapaFluxoId, animate: boolean) => {
-    const listEl = scrollRef.current;
-    const pillEl = pillRef.current;
-    if (!listEl || !pillEl) return;
-
-    const activeBtn =
-      Array.from(listEl.querySelectorAll<HTMLButtonElement>("button[data-step-id]")).find(
-        (el) => el.dataset.stepId === targetId,
-      ) ?? null;
-
-    if (!activeBtn) {
-      pillEl.style.opacity = "0";
-      wasVisibleRef.current = false;
-      lastActiveIdRef.current = null;
-      return;
-    }
-
-    const left = activeBtn.offsetLeft;
-    const top = activeBtn.offsetTop;
-    const width = activeBtn.offsetWidth;
-    const height = activeBtn.offsetHeight;
-
-    if (!animate) {
-      const prevTransition = pillEl.style.transition;
-      pillEl.style.transition = "none";
-      pillEl.style.transform = `translate3d(${left}px, ${top}px, 0)`;
-      pillEl.style.width = `${width}px`;
-      pillEl.style.height = `${height}px`;
-      pillEl.style.opacity = "1";
-      void pillEl.offsetWidth;
-      pillEl.style.transition = prevTransition;
-    } else {
-      pillEl.style.transform = `translate3d(${left}px, ${top}px, 0)`;
-      pillEl.style.width = `${width}px`;
-      pillEl.style.height = `${height}px`;
-      pillEl.style.opacity = "1";
-    }
-
-    listEl.dataset.sliding = "true";
-    wasVisibleRef.current = true;
-    lastActiveIdRef.current = targetId;
-  }, []);
-
-  const syncScrollState = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-    const overflow = maxScroll > 6;
-    const atStart = el.scrollLeft <= 6;
-    const atEnd = el.scrollLeft >= maxScroll - 6;
-
-    setHasOverflow(overflow);
-    if (overflow) {
-      if (atEnd && !atStart) {
-        setNavSide("left");
-      } else if (atStart) {
-        setNavSide("right");
-      }
-    }
-  }, []);
-
-  useLayoutEffect(() => {
-    const shouldAnimate =
-      wasVisibleRef.current &&
-      lastActiveIdRef.current !== null &&
-      lastActiveIdRef.current !== etapaAtual;
-    movePill(etapaAtual, shouldAnimate);
-  }, [etapaAtual, orderedAll, movePill]);
+export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus }: Props) {
+  const { steps, next, jump, done } = journey(flow);
+  const { grupo, normas } = flow.manifesto.identidade;
+  const rail = useRef<HTMLDivElement>(null);
+  const home = active === "visao_geral";
+  const action = jump?.etapa_destino === next?.id ? jump : null;
 
   useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-
-    const handleResize = () => {
-      syncScrollState();
-      movePill(lastActiveIdRef.current ?? etapaAtual, false);
-    };
-
-    const rafId = window.requestAnimationFrame(syncScrollState);
-    el.addEventListener("scroll", syncScrollState, { passive: true });
-    window.addEventListener("resize", handleResize);
-
-    const observer =
-      typeof ResizeObserver !== "undefined" ? new ResizeObserver(handleResize) : null;
-    observer?.observe(el);
-
+    const nav = rail.current!.closest("nav")!;
+    const root = document.documentElement;
+    const previous = root.style.scrollPaddingTop;
+    function reserveSpace() {
+      const top = parseFloat(getComputedStyle(nav).top) || 0;
+      root.style.scrollPaddingTop = `${home ? 84 : top + nav.offsetHeight + 12}px`;
+    }
+    const observer = new ResizeObserver(reserveSpace);
+    observer.observe(nav);
+    reserveSpace();
     return () => {
-      window.cancelAnimationFrame(rafId);
-      el.removeEventListener("scroll", syncScrollState);
-      window.removeEventListener("resize", handleResize);
-      observer?.disconnect();
+      observer.disconnect();
+      root.style.scrollPaddingTop = previous;
     };
-  }, [syncScrollState, movePill, etapaAtual, orderedAll.length]);
+  }, [home]);
 
   useEffect(() => {
-    const activeIndex = orderedAll.findIndex((item) => item.id === etapaAtual);
-    if (activeIndex < 0) return;
-    const activeBtn = buttonRefs.current[activeIndex];
-    if (!activeBtn) return;
-
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    activeBtn.scrollIntoView({
-      behavior: prefersReduced ? "auto" : "smooth",
-      inline: "nearest",
-      block: "nearest",
-    });
-
-    const rafId = window.requestAnimationFrame(syncScrollState);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [etapaAtual, orderedAll, syncScrollState]);
-
-  function handleFloatingScroll() {
-    const el = scrollRef.current;
-    if (!el) return;
-    const stepPx = Math.max(260, Math.round(el.clientWidth * 0.65));
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    el.scrollBy({
-      left: navSide === "right" ? stepPx : -stepPx,
-      behavior: prefersReduced ? "auto" : "smooth",
-    });
-  }
-
-  function handleKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
-    const unlockedIndices = orderedAll
-      .map((item, idx) => (item.desbloqueada ? idx : -1))
-      .filter((idx) => idx >= 0);
-    if (unlockedIndices.length === 0) return;
-
-    const pos = unlockedIndices.indexOf(currentIndex);
-    let targetIndex: number | null = null;
-
-    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-      e.preventDefault();
-      targetIndex = unlockedIndices[(pos + 1) % unlockedIndices.length];
-    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-      e.preventDefault();
-      targetIndex = unlockedIndices[(pos - 1 + unlockedIndices.length) % unlockedIndices.length];
-    } else if (e.key === "Home") {
-      e.preventDefault();
-      targetIndex = unlockedIndices[0];
-    } else if (e.key === "End") {
-      e.preventDefault();
-      targetIndex = unlockedIndices[unlockedIndices.length - 1];
+    const container = rail.current!;
+    function center() {
+      const current = container.querySelector<HTMLElement>('[aria-current="step"]');
+      // Espaço para centralizar inclusive a primeira e a última em telas estreitas.
+      const first = container.firstElementChild as HTMLElement;
+      const last = container.lastElementChild as HTMLElement;
+      const padding = (child: HTMLElement) =>
+        current && container.clientWidth < 640
+          ? Math.max(8, (container.clientWidth - child.offsetWidth) / 2) + "px"
+          : "";
+      container.style.paddingLeft = padding(first);
+      container.style.paddingRight = padding(last);
+      const left = current ? current.offsetLeft + (current.offsetWidth - container.clientWidth) / 2 : 0;
+      container.scrollTo({
+        left,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      });
     }
-
-    if (targetIndex !== null) {
-      buttonRefs.current[targetIndex]?.focus();
-    }
-  }
+    center();
+    const observer = new ResizeObserver(center);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [active]);
 
   return (
     <nav
-      aria-label="Fluxo guiado de homologação"
-      className="surface-sheet relative overflow-hidden p-2"
+      aria-label="Jornada de Homologação"
+      id="project-journey"
+      tabIndex={-1}
+      className={cn(
+        "surface-sheet overflow-hidden bg-[var(--surface)] shadow-sm",
+        !home && "sticky top-14 z-10 lg:top-[76px]",
+      )}
     >
       <div
-        ref={scrollRef}
-        role="tablist"
-        aria-orientation="horizontal"
-        className="t-stepper-list flex snap-x items-stretch gap-1.5 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+        className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 px-3 sm:px-4", home ? "py-3" : "py-1.5")}
       >
-        <span ref={pillRef} className="t-stepper-pill" aria-hidden="true" />
-        {orderedAll.map((etapa, index) => {
-          const isActive = etapaAtual === etapa.id;
-          const isLocked = !etapa.desbloqueada;
-          const meta = STATUS_META[etapa.estado] || STATUS_META.disponivel;
-          const StatusIcon =
-            etapa.id === "visao_geral"
-              ? LayoutDashboard
-              : etapa.id === "proposta"
-                ? FileText
-                : meta.icon;
-
+        <div className="min-w-0 flex-1 basis-48">
+          {home && <h2 className="text-base font-bold text-[var(--ink)]">Jornada de Homologação</h2>}
+          <div className="flex flex-wrap gap-x-2 text-xs text-[var(--ink-muted)]">
+            <strong className="text-[var(--ink)]">{grupo}</strong>
+            <span
+              className={cn("min-w-0", !home && "max-sm:truncate")}
+              title={normas.map(normLabel).join(" · ")}
+            >
+              {normas.slice(0, 2).map(normLabel).join(" · ") || "ABNT"}
+            </span>
+          </div>
+        </div>
+        {saveStatus}
+        <div className="flex max-w-full flex-wrap items-center gap-1">
+          <Button
+            type="button"
+            size="icon"
+            variant={home ? "outline" : "ghost"}
+            title="Visão geral"
+            aria-label="Visão geral"
+            aria-current={home ? "page" : undefined}
+            disabled={disabled}
+            onClick={() => navigate("visao_geral")}
+          >
+            <House />
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            title="Proposta Comercial"
+            aria-label="Proposta Comercial"
+            aria-current={active === "proposta" ? "page" : undefined}
+            className="px-2 text-xs"
+            disabled={disabled}
+            onClick={() => navigate("proposta")}
+          >
+            <FileText />
+            <span className="hidden sm:inline">Proposta Comercial</span>
+          </Button>
+          {next && (
+            <Button
+              id="btn-hub-continue-flow"
+              type="button"
+              size="sm"
+              disabled={disabled}
+              className="h-auto min-h-9 min-w-0 flex-1 whitespace-normal px-2 text-xs sm:flex-none"
+              onClick={() => navigate(next.id, action?.subetapa_destino, action?.campo_destino)}
+            >
+              Continuar: {next.titulo}
+              <ArrowRight />
+            </Button>
+          )}
+        </div>
+      </div>
+      <div
+        ref={rail}
+        className="relative flex gap-1 overflow-x-auto overscroll-x-contain border-t px-2 py-1.5 [scrollbar-width:thin]"
+        onKeyDown={(e) => {
+          if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
+          const buttons = Array.from(
+            e.currentTarget.querySelectorAll("button:enabled"),
+          ) as HTMLButtonElement[];
+          const index = buttons.indexOf(e.target as HTMLButtonElement);
+          if (index < 0) return;
+          e.preventDefault();
+          const step = e.key === "ArrowRight" ? 1 : -1;
+          buttons[
+            e.key === "Home"
+              ? 0
+              : e.key === "End"
+                ? buttons.length - 1
+                : (index + step + buttons.length) % buttons.length
+          ].focus();
+        }}
+      >
+        {steps.map((s) => {
+          const locked = !canVisit(flow, s.id);
+          const current = s.id === active;
+          const complete = completed(s);
+          const state = locked
+            ? "Bloqueada"
+            : current
+              ? "Atual"
+              : complete
+                ? "Concluída"
+                : s.estado === "desatualizada"
+                  ? "Desatualizada"
+                  : "Pendente";
           return (
-            <React.Fragment key={etapa.id}>
-              {etapa.id === "proposta" && (
-                <div
-                  aria-hidden="true"
-                  className="mx-1 my-1.5 hidden w-px shrink-0 bg-[var(--line)] sm:block"
-                />
+            <button
+              type="button"
+              key={s.id}
+              disabled={locked || disabled}
+              onClick={() => navigate(s.id)}
+              aria-current={current ? "step" : undefined}
+              aria-label={`${s.numero}. ${s.titulo} · ${state}`}
+              title={`${s.titulo} · ${state}`}
+              className={cn(
+                "app-focus flex min-h-10 shrink-0 grow items-center justify-center gap-1.5 rounded-md px-2 text-xs font-semibold enabled:cursor-pointer",
+                current
+                  ? "bg-[var(--navy-950)] text-white"
+                  : locked
+                    ? "text-[var(--ink-subtle)]"
+                    : "text-[var(--ink)] hover:bg-[var(--surface-subtle)]",
               )}
-              <button
-                ref={(el) => {
-                  buttonRefs.current[index] = el;
-                }}
-                id={`stepper-step-${etapa.id}`}
-                data-step-id={etapa.id}
-                role="tab"
-                type="button"
-                aria-selected={isActive}
-                aria-disabled={isLocked || disabled}
-                disabled={isLocked || disabled}
-                tabIndex={isActive ? 0 : isLocked ? -1 : 0}
-                onKeyDown={(e) => handleKeyDown(e, index)}
-                onClick={() => {
-                  if (!isLocked && !disabled) {
-                    onSelectEtapa(etapa.id);
-                  }
-                }}
-                title={
-                  isLocked
-                    ? `Bloqueada — conclua a etapa anterior usando Continuar para acessar ${etapa.titulo}`
-                    : `${etapa.titulo} (${meta.label})`
-                }
-                className={cn(
-                  "t-stepper-tab flex min-h-11 shrink-0 snap-start items-center gap-2.5 rounded-[var(--radius-control)] border px-3 py-2 text-left",
-                  isActive ? "app-focus-dark" : "app-focus",
-                  isActive
-                    ? "border-transparent bg-transparent text-[var(--surface)]"
-                    : isLocked
-                      ? "cursor-not-allowed border-[var(--border)] bg-[var(--surface-subtle)]/65 text-[var(--ink-subtle)] opacity-75"
-                      : etapa.opcional
-                        ? "cursor-pointer border-dashed border-[var(--line)] bg-[var(--surface-subtle)]/55 text-[var(--ink-muted)] hover:border-[var(--amber-600)] hover:bg-[var(--amber-bg)] hover:text-[var(--ink)]"
-                        : "cursor-pointer border-[var(--border)] bg-transparent text-[var(--ink)] hover:border-[var(--line)] hover:bg-[var(--surface-subtle)]/80",
-                )}
-              >
+            >
+              {locked ? (
+                <LockKeyhole size={14} />
+              ) : complete ? (
+                <CheckCircle2 size={16} className={current ? "text-white" : "text-[var(--success-text)]"} />
+              ) : (
                 <span
                   className={cn(
-                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-stamp)] font-mono text-[11px] font-bold tabular-nums transition-[color,background-color,border-color] duration-[var(--tabs-dur)] ease-[var(--tabs-ease)]",
-                    isActive
-                      ? "bg-[var(--amber-500)] text-[var(--navy-950)]"
-                      : isLocked
-                        ? "border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-subtle)]"
-                        : etapa.estado === "concluida"
-                          ? "border border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]"
-                          : etapa.estado === "desatualizada"
-                            ? "border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)]"
-                            : etapa.estado === "em_andamento"
-                              ? "border border-[var(--amber-border)] bg-[var(--amber-bg)] text-[var(--amber-700)]"
-                              : "border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-muted)]",
+                    "grid size-5 place-items-center rounded-full border text-[11px]",
+                    current && "border-[var(--amber-400)] text-[var(--amber-400)]",
                   )}
                 >
-                  {etapa.numero !== null ? (
-                    etapa.estado === "concluida" && !isActive ? (
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden={true} />
-                    ) : isLocked ? (
-                      <Lock className="h-3 w-3" aria-hidden={true} />
-                    ) : (
-                      etapa.numero
-                    )
-                  ) : (
-                    <StatusIcon className="h-3.5 w-3.5" aria-hidden={true} />
-                  )}
+                  {s.numero}
                 </span>
-
-                <div className="flex min-w-0 flex-col">
-                  <span className="whitespace-nowrap font-sans text-xs font-semibold leading-tight">
-                    {etapa.titulo}
-                  </span>
-                  <span
-                    className={cn(
-                      "mt-0.5 inline-flex items-center gap-1 whitespace-nowrap text-[10.5px] font-medium leading-none transition-colors duration-[var(--tabs-dur)] ease-[var(--tabs-ease)]",
-                      isActive
-                        ? "text-[var(--amber-border)]"
-                        : isLocked
-                          ? "text-[var(--ink-subtle)]"
-                          : etapa.estado === "concluida"
-                            ? "text-[var(--success-text)]"
-                            : etapa.estado === "desatualizada"
-                              ? "text-[var(--warning-text)]"
-                              : etapa.estado === "em_andamento"
-                                ? "text-[var(--amber-700)]"
-                                : "text-[var(--ink-muted)]",
-                    )}
-                  >
-                    {etapa.opcional ? (
-                      "Opcional"
-                    ) : etapa.id === "visao_geral" ? (
-                      "Hub"
-                    ) : (
-                      <>
-                        <StatusIcon className="h-2.5 w-2.5 shrink-0" aria-hidden={true} />
-                        <span>{meta.label}</span>
-                      </>
-                    )}
-                  </span>
-                </div>
-              </button>
-            </React.Fragment>
+              )}
+              {s.id === "documentos_concessionaria" ? "Documentos" : s.titulo}
+            </button>
           );
         })}
       </div>
-
-      {hasOverflow && (
-        <>
-          <div
-            aria-hidden="true"
-            className={cn(
-              "pointer-events-none absolute inset-y-1 z-10 w-16",
-              navSide === "right"
-                ? "right-1 bg-gradient-to-l from-[var(--surface)] via-[var(--surface)]/92 to-transparent"
-                : "left-1 bg-gradient-to-r from-[var(--surface)] via-[var(--surface)]/92 to-transparent",
-            )}
-          />
-          <button
-            id="btn-stepper-scroll-toggle"
-            type="button"
-            onClick={handleFloatingScroll}
-            aria-label={
-              navSide === "right"
-                ? "Ver próximas etapas do fluxo"
-                : "Voltar às etapas anteriores do fluxo"
-            }
-            title={
-              navSide === "right"
-                ? "Avançar visualização das etapas"
-                : "Voltar visualização das etapas"
-            }
-            className={cn(
-              "surface-liquid-glass app-focus absolute top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] text-[var(--ink)] active:scale-95 motion-reduce:active:scale-100",
-              navSide === "right" ? "right-2.5" : "left-2.5",
-            )}
-          >
-            {navSide === "right" ? (
-              <ChevronRight className="h-4 w-4" aria-hidden={true} />
-            ) : (
-              <ChevronLeft className="h-4 w-4" aria-hidden={true} />
-            )}
-          </button>
-        </>
-      )}
+      <div
+        role="progressbar"
+        aria-label="Etapas concluídas"
+        aria-valuemin={0}
+        aria-valuemax={steps.length}
+        aria-valuenow={done}
+        className="h-1 bg-[var(--surface-subtle)]"
+      >
+        <div
+          className="h-full bg-[var(--amber-500)]"
+          style={{ width: `${(100 * done) / (steps.length || 1)}%` }}
+        />
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 px-4 py-1 text-xs text-[var(--ink-muted)]">
+        <span>
+          {done} de {steps.length} concluídas · {flow.honest_status?.rotulo ?? flow.rotulo_estado_fluxo}
+        </span>
+        {jump &&
+          !action &&
+          (jump.etapa_destino !== active || jump.subetapa_destino || jump.campo_destino) && (
+            <button
+              type="button"
+              disabled={disabled}
+              className="app-focus min-h-7 cursor-pointer text-left font-semibold text-[var(--navy-800)] underline"
+              onClick={() => navigate(jump.etapa_destino, jump.subetapa_destino, jump.campo_destino)}
+            >
+              Ir para: {steps.find((step) => step.id === jump.etapa_destino)?.titulo ?? jump.titulo}
+            </button>
+          )}
+      </div>
     </nav>
   );
 }

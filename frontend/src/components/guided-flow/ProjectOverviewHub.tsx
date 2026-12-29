@@ -6,9 +6,6 @@ import {
   ArrowRight,
   BarChart3,
   Cable,
-  CheckCircle2,
-  Circle,
-  Clock,
   Cpu,
   ExternalLink,
   Eye,
@@ -16,12 +13,9 @@ import {
   Grid2x2,
   Leaf,
   Loader2,
-  Lock,
   Mail,
   Paperclip,
   Phone,
-  PlayCircle,
-  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Sliders,
@@ -39,7 +33,7 @@ import {
   formatFileSize,
   formatNumberBR,
 } from "@/lib/formatters";
-import type { EstadoEtapa, EtapaFluxoId, GuidedFlowResponse, Project } from "@/lib/types";
+import type { EtapaFluxoId, GuidedFlowResponse, Project } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 interface ProjectOverviewHubProps {
@@ -48,7 +42,6 @@ interface ProjectOverviewHubProps {
   openingDocId: string | null;
   confirmAnonymize: boolean;
   anonymizing: boolean;
-  onContinueWhereLeftOff: () => void;
   onSelectEtapa: (etapa: EtapaFluxoId) => void;
   onOpenSignedDocument: (docId: string) => void;
   onSetConfirmAnonymize: (val: boolean) => void;
@@ -56,33 +49,18 @@ interface ProjectOverviewHubProps {
   onPreviewDatasheet: (target: DatasheetPreviewTarget) => void;
 }
 
-const NEUTRAL_STEP_LABELS: Record<EstadoEtapa, string> = {
-  concluida: "Concluída",
-  em_andamento: "Em andamento",
-  incompleta: "Incompleta",
-  desatualizada: "Desatualizada",
-  disponivel: "Disponível",
-  bloqueada: "Bloqueada",
-};
-
 export function ProjectOverviewHub({
   project,
   flow,
   openingDocId,
   confirmAnonymize,
   anonymizing,
-  onContinueWhereLeftOff,
   onSelectEtapa,
   onOpenSignedDocument,
   onSetConfirmAnonymize,
   onAnonymizeClient,
   onPreviewDatasheet,
 }: ProjectOverviewHubProps) {
-  const numberedSteps = flow.etapas.filter((e) => e.numero !== null);
-  const completedCount = numberedSteps.filter((e) => e.estado === "concluida").length;
-  const progressPct = Math.round((completedCount / Math.max(numberedSteps.length, 1)) * 100);
-  const resumeTarget = numberedSteps.find((e) => e.numero === flow.maior_etapa_desbloqueada);
-
   const sizing = project.sizing_details;
   const maxMonthKwh = Math.max(...project.consumption_history.map((m) => m.kwh), 100);
   const annualConsumptionKwh = project.consumption_history.reduce((acc, m) => acc + m.kwh, 0);
@@ -97,120 +75,6 @@ export function ProjectOverviewHub({
 
   return (
     <div className="space-y-5">
-      {/* Hub de Progresso do Fluxo Guiado (ZERO lista de pendências aqui) */}
-      <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--amber-500)] bg-[var(--navy-950)] px-5 py-4 text-[var(--surface)]">
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-[var(--amber-border)]">
-              Visão geral do projeto · {flow.manifesto.identidade.grupo}
-            </p>
-            <h2 className="mt-0.5 font-sans text-lg font-bold tracking-[-0.02em]">
-              Jornada de Homologação ({completedCount} de {numberedSteps.length} etapas concluídas)
-            </h2>
-            <p className="mt-0.5 font-mono text-xs text-[var(--surface)]/75">
-              {flow.manifesto.identidade.normas
-                .slice(0, 2)
-                .map((n) => `${n.codigo} (${n.revisao})`)
-                .join(" · ")}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              id="btn-hub-continue-flow"
-              type="button"
-              onClick={onContinueWhereLeftOff}
-              className="app-focus-dark"
-            >
-              <PlayCircle className="h-4 w-4" aria-hidden="true" />
-              Continuar de onde parei{resumeTarget ? ` (${resumeTarget.titulo})` : ""}
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Button>
-
-            <Button
-              id="btn-hub-open-proposal"
-              type="button"
-              variant="outline"
-              onClick={() => onSelectEtapa("proposta")}
-              className="app-focus-dark border-[var(--surface)]/25 bg-transparent text-[var(--surface)] hover:bg-[var(--navy-800)] hover:text-[var(--surface)]"
-            >
-              <FileText className="h-4 w-4 text-[var(--amber-border)]" aria-hidden="true" />
-              Proposta Comercial (opcional)
-            </Button>
-          </div>
-        </div>
-
-        <CardContent className="space-y-4 p-5">
-          {/* Barra de progresso fina sem gradiente */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-[var(--ink-muted)]">Progresso no fluxo guiado</span>
-              <span className="font-mono font-bold tabular-nums text-[var(--ink)]">
-                {progressPct}%
-              </span>
-            </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--surface-subtle)] border border-[var(--border)]">
-              <div
-                className="h-full bg-[var(--navy-950)] transition-[width] duration-[var(--duration-fast)] ease-[var(--ease-smooth-out)]"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
-          </div>
-
-          {/* Cards neutros das 7 etapas (sem enumerar pendências/faltas) */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
-            {numberedSteps.map((etapa) => {
-              const isLocked = !etapa.desbloqueada;
-              return (
-                <button
-                  key={etapa.id}
-                  type="button"
-                  disabled={isLocked}
-                  onClick={() => {
-                    if (!isLocked) onSelectEtapa(etapa.id);
-                  }}
-                  className={cn(
-                    "app-focus flex min-h-[86px] flex-col justify-between rounded-[var(--radius-control)] border p-3 text-left transition-colors duration-[var(--duration-quick)]",
-                    isLocked
-                      ? "cursor-not-allowed border-[var(--border)] bg-[var(--surface-subtle)] opacity-70"
-                      : etapa.estado === "concluida"
-                        ? "cursor-pointer border-[var(--success-border)] bg-[var(--success-bg)]/45 hover:border-[var(--success)]"
-                        : etapa.estado === "desatualizada"
-                          ? "cursor-pointer border-[var(--warning-border)] bg-[var(--warning-bg)]/55 hover:border-[var(--warning)]"
-                          : "cursor-pointer border-[var(--border)] bg-[var(--surface)] hover:border-[var(--line)] hover:bg-[var(--surface-subtle)]",
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-mono text-[11px] font-bold tabular-nums text-[var(--ink-muted)]">
-                      {etapa.numero}
-                    </span>
-                    {etapa.estado === "concluida" ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)]" aria-hidden="true" />
-                    ) : etapa.estado === "desatualizada" ? (
-                      <RefreshCw className="h-3.5 w-3.5 text-[var(--warning)]" aria-hidden="true" />
-                    ) : etapa.estado === "em_andamento" ? (
-                      <Clock className="h-3.5 w-3.5 text-[var(--amber-700)]" aria-hidden="true" />
-                    ) : isLocked ? (
-                      <Lock className="h-3.5 w-3.5 text-[var(--ink-subtle)]" aria-hidden="true" />
-                    ) : (
-                      <Circle className="h-3.5 w-3.5 text-[var(--line)]" aria-hidden="true" />
-                    )}
-                  </div>
-                  <div className="mt-2">
-                    <p className="text-xs font-semibold leading-tight text-[var(--ink)]">
-                      {etapa.titulo}
-                    </p>
-                    <p className="mt-0.5 text-[10.5px] font-medium text-[var(--ink-muted)]">
-                      {NEUTRAL_STEP_LABELS[etapa.estado]}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
-
       {/* 1. Faixa Executiva de KPIs em régua */}
       <section
         aria-label="Indicadores técnicos e econômicos do projeto"

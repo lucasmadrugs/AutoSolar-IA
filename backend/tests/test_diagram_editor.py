@@ -176,3 +176,48 @@ def test_native_blocks_and_transformer_positions(api, mode):
             preview = client.post(ROOT+"/preview", json=dict(payload, overrides_ativos=edit)).json()
             anchors.append(next(z["bbox"]["x"] for z in preview["zones"] if z["zone_id"] == "trafo"))
         assert len(set(anchors)) > 1
+
+
+@pytest.mark.parametrize("utility,slug,native", [
+    ("Energisa Sul-Sudeste", "energisa-sul-sudeste", "A1"),
+    ("Neoenergia Elektro", "neoenergia-elektro", "A3"),
+    ("CPFL Paulista", "cpfl-paulista", "A3"),
+])
+@pytest.mark.parametrize("sheet", ["A1", "A2", "A3", "A4"])
+@pytest.mark.parametrize("orientation", ["paisagem", "retrato"])
+def test_sheet_zones_match_actual_render(utility, slug, native, sheet, orientation):
+    project = reference_project(utility, "Trifásico", 20, 585, 1300)
+    variants = set()
+    for mode in ("simplified", "complete", "multifilar"):
+        registry = ZoneRegistry()
+        request = UnifilarRequest(mode=mode, sheet_format=sheet, orientacao=orientation)
+        _, preview = generate_unifilar_bundle(project, None, request, editor=registry,
+                                             config_override={"ac_spd_side": "rede"})
+        manifest = registry.result
+        variants.add(manifest.variante)
+        assert manifest.concessionaria_slug == slug
+        assert manifest.modelo_id == preview.diagram_model_id
+        assert manifest.canvas.formato == sheet and manifest.canvas.orientacao == orientation
+        assert manifest.preview.data == preview.svg_preview
+        specific = sheet == native and (mode == "complete" or (mode == "multifilar" and native == "A1"))
+        assert (manifest.origem_layout != "universal_fallback") == specific
+        assert manifest.zones
+        for zone in manifest.zones:
+            box = zone.bbox
+            assert 0 < box.w <= 1 - box.x + 1e-10 and 0 < box.h <= 1 - box.y + 1e-10
+    assert len(variants) == 3
+
+
+def test_preview_includes_only_its_own_geometry(api):
+    client, _, _ = api
+    options = dict(mode="complete", sheet_format="A3", orientacao="retrato")
+    data = client.post(CAD + "/preview", json=options).json()
+    editor = client.get(ROOT, params=options).json()
+    manifest = data["manifest"]
+    assert manifest["mode"] == data["mode"]
+    assert manifest["variante"] == editor["variante"]
+    assert manifest["canvas"] == editor["canvas"]
+    assert manifest["zones"] == [
+        {k: zone[k] for k in ("zone_id", "bbox", "state", "label", "z_index")} for zone in editor["zones"]
+    ]
+    assert "preview" not in manifest and "overrides_ativos" not in manifest
