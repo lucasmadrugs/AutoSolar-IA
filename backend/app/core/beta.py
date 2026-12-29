@@ -9,6 +9,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.core.config import BACKEND_ROOT, settings
 
 
+# Separa a coorte de admissão das contas antigas, inclusive se já rotuladas "beta".
+BETA_QUOTA_KEY = "beta_convite"
+
+
 class BetaSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=BACKEND_ROOT / ".env", extra="ignore")
 

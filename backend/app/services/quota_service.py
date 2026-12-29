@@ -13,7 +13,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select, update, text
 from sqlalchemy.orm import Session
 
-from app.core.beta import beta
+from app.core.beta import BETA_QUOTA_KEY, beta
 from app.core.config import settings
 from app.models.integrador import OperationLock, TenantUsageEvent
 from app.models.project import Project
@@ -38,9 +38,9 @@ def get_plan_quota(plano: str | None) -> PlanQuota:
     """Retorna cotas configuráveis por plano (com suporte a ajustes via Settings)."""
     key = (plano or "free_dev").strip().lower()
     # Marcador técnico de admissão. O cadastro nunca aceita o plano do cliente.
-    if key == "beta":
+    if key == BETA_QUOTA_KEY:
         base = get_plan_quota("free_dev")
-        return PlanQuota("beta", beta.beta_max_projects, base.max_files, base.max_storage_bytes,
+        return PlanQuota(BETA_QUOTA_KEY, beta.beta_max_projects, base.max_files, base.max_storage_bytes,
                          {**base.daily_limits, "pdf": beta.beta_pdf_daily}, base.user_hourly_limit)
     if key == "enterprise":
         return PlanQuota(
@@ -187,7 +187,7 @@ def enforce_project_quota(db: Session, *, integrador_id: str, usuario_id: str, p
         db.scalar(select(func.count(Project.id)).where(Project.integrador_id == integrador_id)) or 0
     )
     if current_projects >= quota.max_projects:
-        if quota.plano == "beta":
+        if quota.plano == BETA_QUOTA_KEY:
             raise HTTPException(429, f"Limite do beta de {quota.max_projects} projetos atingido. "
                                 "Seus projetos continuam disponíveis. Solicite liberação à administração.")
         raise HTTPException(
@@ -266,7 +266,7 @@ def _check_operation_quota(
             or 0
         )
         if used_day >= daily_limit:
-            if quota.plano == "beta" and operation == "pdf":
+            if quota.plano == BETA_QUOTA_KEY and operation == "pdf":
                 raise HTTPException(429, f"Limite do beta de {daily_limit} PDFs em 24 horas atingido. "
                                     "Aguarde a renovação ou solicite liberação à administração.")
             raise HTTPException(

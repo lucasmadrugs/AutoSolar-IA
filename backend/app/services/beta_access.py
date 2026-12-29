@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from sqlalchemy import event, select, update
 from sqlalchemy.orm import Session
 
-from app.core.beta import beta, captcha_required
+from app.core.beta import BETA_QUOTA_KEY, beta, captcha_required
 from app.core.config import settings
 from app.core.password_policy import validate_password_policy
 from app.core.security_crypto import email_lookup, hash_cpf_cnpj
@@ -114,7 +114,7 @@ def guard_registration(db: Session, payload, ip: str) -> None:
     def set_quota(session, flush_context, instances):
         for company in session.new:
             if isinstance(company, Integrador):
-                company.plano = "beta"
+                company.plano = BETA_QUOTA_KEY
 
     def consume(session, flush_context):
         for company in session.new:

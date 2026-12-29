@@ -152,7 +152,7 @@ def _read_failure_state(db: Session, scope: str, now: int) -> tuple[int, int]:
 
 
 def verify_captcha_token(token: str | None, client_ip: str) -> bool:
-    """Valida token anti-bot opcional (Cloudflare Turnstile ou hCaptcha) quando configurado."""
+    """Valida o token com Cloudflare Turnstile ou hCaptcha, sem liberar em caso de falha."""
     provider = settings.auth_captcha_provider
     secret = (settings.auth_captcha_secret or "").strip()
     if provider == "none":

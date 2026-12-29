@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 import os
 from pathlib import Path
+from uuid import uuid4
 
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -11,6 +12,7 @@ import pytest
 from sqlalchemy import event, func, select, text
 from sqlalchemy.orm import Session
 
+from app.core import database
 from app.core.beta import beta
 from app.core.config import settings
 from app.main import app
@@ -91,7 +93,7 @@ def test_single_use_invite_only_hash_and_company_link(admin, env):
         assert 13 < (item.expires_at - item.created_at).total_seconds() / 86400 <= 14.01
     result = register(code, email=EMAIL.upper(), plano="enterprise")
     assert result.status_code == 201, result.text
-    assert result.json()["user"]["plano"] == "beta"
+    assert result.json()["user"]["plano"] == "beta_convite"
     rejected(register(code))
     item = admin.get(ROOT).json()["items"][0]
     assert item["status"] == "usado" and item["used_at"] and item["creator"]
@@ -218,6 +220,20 @@ def test_beta_quota_contained_old_company_intact(admin, env, monkeypatch):
     )
 
 
+def test_legacy_beta_label_does_not_change_limits_or_login(admin, env):
+    old = admin.get(AUTH + "/me").json()["user"]
+    original = admin.get("/api/v1/security/quotas").json()
+    with Session(env) as db:
+        db.get(Integrador, old["integrador_id"]).plano = "beta"
+        db.commit()
+    with TestClient(app) as existing:
+        login = existing.post(
+            AUTH + "/login", json={"email": "admin@example.org", "password": "SolarAdmin2026!"}
+        )
+        assert login.status_code == 200
+        assert existing.get("/api/v1/security/quotas").json() == dict(original, plano="beta")
+
+
 def _register_with_invite(client, code):
     res = client.post(
         AUTH + "/register", headers={"X-Declaracao": "privacidade-v1"}, json=dict(BODY, invite_code=code)
@@ -290,3 +306,36 @@ def test_postgres_013_idempotent_reversible_and_private(engine):
         conn.execute(text(down))
         assert conn.scalar(text("SELECT to_regclass('public.beta_invites')")) is None
         conn.rollback()
+
+
+@pytest.mark.skipif(not os.getenv("AUTOSOLAR_TEST_POSTGRES_URL"), reason="PostgreSQL descartável do CI")
+def test_postgres_invite_survives_tenant_role_switch(engine, monkeypatch):
+    sql = Path(__file__).resolve().parents[1] / "migrations/sql/013_beta_invites.sql"
+    with engine.begin() as conn:
+        conn.execute(text(sql.read_text()))
+
+    def local_db():
+        with Session(engine, autoflush=False) as session:
+            yield session
+
+    monkeypatch.setitem(app.dependency_overrides, database.get_db, local_db)
+    monkeypatch.setattr(beta, "auth_captcha_disabled_local", True)
+    monkeypatch.setattr(beta, "beta_closed", False)
+
+    def browser():
+        return TestClient(app, base_url="https://testserver", client=(f"2001:db8::{uuid4().hex[:4]}", 50000))
+
+    with browser() as staff, browser() as visitor:
+        actor = _register(staff, empresa="Teste PG", email=f"{uuid4().hex}@example.org")["user"]
+        _set_roles(engine, actor["usuario_id"], platform_role="platform_admin")
+        monkeypatch.setattr(beta, "beta_closed", True)
+        email = f"{uuid4().hex}@example.org"
+        code = issue(staff, email=email, cnpj=CNPJ)["code"]
+        body = dict(BODY, email=email, invite_code=code)
+        result = visitor.post(AUTH + "/register", headers={"X-Declaracao": "privacidade-v1"}, json=body)
+        assert result.status_code == 201, result.text
+        assert visitor.get(ROOT).status_code == 403
+        item = staff.get(ROOT).json()["items"][0]
+        assert item["company_id"] == result.json()["user"]["integrador_id"]
+        assert item["status"] == "usado"
+        rejected(visitor.post(AUTH + "/register", headers={"X-Declaracao": "privacidade-v1"}, json=body))
