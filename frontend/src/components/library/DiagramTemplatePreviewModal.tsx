@@ -85,7 +85,7 @@ export function DiagramTemplatePreviewModal({
   }>({ key: "", data: null, error: null });
 
   const [downloading, setDownloading] = useState(false);
-  const [downloadMsg, setDownloadMsg] = useState<string | null>(null);
+  const [downloadMsg, setDownloadMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   useEffect(() => {
     if (!target || !requestKey) return;
@@ -140,9 +140,15 @@ export function DiagramTemplatePreviewModal({
         sheetFormat: activeSheet,
         includeStringBox: true,
       });
-      setDownloadMsg(`Arquivo ${res.filename} baixado com sucesso.`);
+      setDownloadMsg({
+        type: "success",
+        text: `Arquivo ${res.filename} baixado com sucesso.`,
+      });
     } catch (err) {
-      setDownloadMsg(err instanceof Error ? err.message : "Falha ao baixar arquivo .DXF.");
+      setDownloadMsg({
+        type: "error",
+        text: err instanceof Error ? err.message : "Falha ao baixar arquivo .DXF.",
+      });
     } finally {
       setDownloading(false);
     }
@@ -281,6 +287,14 @@ export function DiagramTemplatePreviewModal({
             </div>
           ) : preview ? (
             <div className="space-y-4">
+              {preview.preview_watermark_applied && (
+                <div
+                  role="status"
+                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-stamp)] border border-[var(--amber-500)]/40 bg-[var(--amber-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--amber-700)]"
+                >
+                  Prévia rasterizada com marca d&apos;água — arquivo .DXF editável disponível em projetos pagos ou com concessão DXF.
+                </div>
+              )}
               <div className="overflow-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
                 <div
                   id="library-diagram-svg-canvas"
@@ -289,7 +303,11 @@ export function DiagramTemplatePreviewModal({
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.svg_preview)}`}
+                    src={
+                      preview.svg_preview.startsWith("data:image/")
+                        ? preview.svg_preview
+                        : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.svg_preview)}`
+                    }
                     alt={`Prévia do modelo ${preview.diagram_model_title}`}
                     className="block h-auto w-full select-none"
                     draggable={false}
@@ -380,13 +398,25 @@ export function DiagramTemplatePreviewModal({
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--surface)] px-5 py-3">
           <div className="text-xs text-[var(--ink-muted)]">
             {downloadMsg ? (
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--success-text)]">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {downloadMsg}
+              <span
+                role={downloadMsg.type === "error" ? "alert" : "status"}
+                className={cn(
+                  "inline-flex items-center gap-1.5 font-semibold",
+                  downloadMsg.type === "success"
+                    ? "text-[var(--success-text)]"
+                    : "text-[var(--danger-text)]",
+                )}
+              >
+                {downloadMsg.type === "success" ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                )}
+                {downloadMsg.text}
               </span>
             ) : (
               <span>
-                Prancha de referência (5,85 kWp · 10×585W) já personalizada com seu Perfil Técnico.
+                Prancha de referência (5,85 kWp · 10×585W). Download .DXF editável disponível em projetos pagos ou com concessão DXF.
               </span>
             )}
           </div>

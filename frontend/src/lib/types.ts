@@ -817,6 +817,7 @@ export interface EditorManifest {
   modelo_id: string;
   origem_layout: "modelo_oficial_reproduzido" | "conforme_texto_norma" | "universal_fallback";
   personalizado: boolean;
+  preview_watermark_applied?: boolean;
   canvas: {
     formato: SheetFormat;
     orientacao: "paisagem" | "retrato";
@@ -916,8 +917,50 @@ export interface UnifilarPreview {
   layers: UnifilarLayerInfo[];
   title_block: UnifilarTitleBlockData;
   svg_preview: string;
+  preview_watermark_applied?: boolean;
   dxf_entity_count: number;
   dxf_filename: string;
+}
+
+export interface FreeProjectConfirmationDetail {
+  code: "FREE_PROJECT_CONFIRMATION_REQUIRED";
+  message: string;
+  project_id?: string;
+  designated_project_id?: string | null;
+  is_extra_free_project?: boolean;
+}
+
+export interface ProjectEntitlementStatus {
+  project_id: string;
+  cnpj_status: "verified" | "missing" | "divergent" | "invalid";
+  cnpj_verified: boolean;
+  cnpj_locked?: boolean;
+  base_free_total: number;
+  extra_free_granted: number;
+  free_slots_total: number;
+  free_slots_used: number;
+  free_slots_remaining: number;
+  has_active_access_window: boolean;
+  active_access_window_expires_at: string | null;
+  has_active_dxf_grant?: boolean;
+  active_dxf_grant_expires_at?: string | null;
+  has_paid_project_right?: boolean;
+  can_extract_dxf?: boolean;
+  is_consumed_project: boolean;
+  is_designated_project: boolean;
+  designated_project_id: string | null;
+  can_designate_here: boolean;
+  can_extract_now: boolean;
+  requires_free_confirmation: boolean;
+  preview_watermark_required: boolean;
+  missing_identity_fields?: string[];
+  identity_snapshot_exists: boolean;
+  identity_drift_fields: string[];
+  identity_drift_blocked: boolean;
+  suspension_scope: "login" | "extraction" | null;
+  suspension_reason_public: string | null;
+  blocked_code: string | null;
+  blocked_message: string | null;
 }
 
 export type EquipmentCategory = "module" | "inverter";
@@ -1197,6 +1240,7 @@ export interface DossierPackageFileItem {
 }
 
 export interface HomologationDossier extends EntryData {
+  preview_watermark_applied?: boolean;
   official_forms?: OfficialForms | null;
   official_forms_draft?: OfficialForms | null;
   form_options?: { declarations: Record<string,string>; filenames: Record<string,string> } | null;

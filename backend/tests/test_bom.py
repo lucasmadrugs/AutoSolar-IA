@@ -60,6 +60,12 @@ def users(tmp_path_factory):
         a, b = TestClient(app), TestClient(app)
         register(a)
         register(b)
+        from _entitlement_test_helper import grant_test_access_window
+        from sqlalchemy import select
+        from app.models.integrador import Integrador
+        with Session(engine) as _db:
+            for _tid in _db.scalars(select(Integrador.id)).all():
+                grant_test_access_window(engine, _tid)
 
         def create():
             response = a.post(

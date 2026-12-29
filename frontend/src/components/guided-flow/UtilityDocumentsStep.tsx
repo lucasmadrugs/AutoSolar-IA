@@ -197,12 +197,17 @@ export function UtilityDocumentsStep({
   } | null>(null);
 
   const savedDraft = JSON.stringify(project.homologation_config?.official_forms_draft ?? null);
+  const savedOfficialJson = JSON.stringify(project.homologation_config?.official_forms ?? null);
   useEffect(() => {
     let mounted = true;
     getProjectHomologation(project.id).then((d) => {
       if (!mounted) return;
       const draft = JSON.parse(savedDraft) as OfficialForms | null;
-      const saved = d.official_forms ?? d.official_forms_draft ?? draft ?? {};
+      const projectOfficial = JSON.parse(savedOfficialJson) as OfficialForms | null;
+      const savedOfficial: OfficialForms | null = d.preview_watermark_applied
+        ? projectOfficial
+        : (d.official_forms ?? null);
+      const saved: OfficialForms = savedOfficial ?? d.official_forms_draft ?? draft ?? {};
       const initForms = {
         ...saved,
         mobile: saved.mobile || project.client_phone || "",
@@ -212,7 +217,7 @@ export function UtilityDocumentsStep({
       setDossier(d);
       setRemoteSelfConsumption(d.remote_self_consumption);
       setCreditAllocations(initAllocs);
-      setOfficial(Boolean(d.official_forms));
+      setOfficial(Boolean(savedOfficial));
       setOfficialForms(initForms);
       setSiteSurvey(d.site_survey ?? null);
       setAcSpdSide(d.ac_spd_side ?? null);
@@ -220,7 +225,7 @@ export function UtilityDocumentsStep({
       baselineHomRef.current = {
         remote_self_consumption: d.remote_self_consumption,
         credit_allocations: JSON.stringify(initAllocs),
-        official: Boolean(d.official_forms),
+        official: Boolean(savedOfficial),
         official_forms: JSON.stringify(initForms),
         site_survey: JSON.stringify(d.site_survey ?? null),
         ac_spd_side: d.ac_spd_side ?? null,
@@ -233,7 +238,7 @@ export function UtilityDocumentsStep({
     return () => {
       mounted = false;
     };
-  }, [project.id, project.utility_company, project.client_phone, savedDraft]);
+  }, [project.id, project.utility_company, project.client_phone, savedDraft, savedOfficialJson]);
 
   // Um redirecionamento seleciona a subetapa sem prender a navegação manual nela.
   const [previousFocus, setPreviousFocus] = useState(focusSubetapa);

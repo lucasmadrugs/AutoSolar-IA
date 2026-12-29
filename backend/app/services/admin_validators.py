@@ -23,6 +23,14 @@ from app.services.normas_seed import utility_key_to_slug
 
 GLOBAL_AUDIT_ACTIONS: Final[tuple[str, ...]] = (
     "CRM_CREATE", "CRM_EDIT", "CRM_MOVE", "CRM_NOTE", "CRM_LINK", "CRM_GRANT", "CRM_EXCEPTION", "CRM_ARCHIVE",
+    "ENTITLEMENT_CNPJ_CORRECTED",
+    "ENTITLEMENT_COMPANY_REACTIVATED",
+    "ENTITLEMENT_COMPANY_SUSPENDED",
+    "ENTITLEMENT_GRANTED",
+    "ENTITLEMENT_REVOKED",
+    "ENTITLEMENT_SNAPSHOT_CORRECTED",
+    "ENTITLEMENT_USER_REACTIVATED",
+    "ENTITLEMENT_USER_SUSPENDED",
     "GLOBAL_CATALOG_SYNC",
     "GLOBAL_NORMA_DOCUMENTO_ATUALIZADO",
     "GLOBAL_NORMA_DOCUMENTO_CRIADO",
@@ -38,6 +46,7 @@ ALLOWED_GLOBAL_AUDIT_ENTITIES: Final[frozenset[str]] = frozenset(
         "normas_concessionaria_documentos",
         "normas_concessionaria_regras",
         "crm_card",
+        "entitlement_ledger",
         "equipment_library",
         "usuario",
     }
@@ -220,7 +229,7 @@ def sanitize_audit_entity_id(entidade: str | None, entidade_id: str | None) -> s
     if not cleaned:
         return None
     entity = (entidade or "").strip()
-    if entity in {"normas_concessionaria_documentos", "usuario", "crm_card"}:
+    if entity in {"normas_concessionaria_documentos", "usuario", "crm_card", "entitlement_ledger"}:
         return cleaned.lower() if _UUID_RE.fullmatch(cleaned) else None
     if entity == "normas_concessionaria_regras":
         return cleaned if cleaned in VALID_CONCESSIONARIA_IDS else None
@@ -228,6 +237,25 @@ def sanitize_audit_entity_id(entidade: str | None, entidade_id: str | None) -> s
 
 
 def _sanitize_audit_value(key: str, value: Any) -> tuple[bool, AdminScalar]:
+    if key == "entitlement_event_type":
+        allowed = {
+            "consume_free_project", "designate_free_project",
+            "grant_extra_free_project", "grant_access_window", "grant_dxf_access", "paid_project_right",
+            "revoke_grant",
+            "suspend_company", "reactivate_company", "suspend_user", "reactivate_user",
+            "correct_company_cnpj", "correct_identity_snapshot", "correction_note",
+        }
+        if isinstance(value, str) and value in allowed:
+            return True, value
+        return False, None
+    if key == "entitlement_scope":
+        if isinstance(value, str) and value in {"login", "extraction"}:
+            return True, value
+        return False, None
+    if key == "reference_event_id":
+        if isinstance(value, str) and _UUID_RE.fullmatch(value.strip()):
+            return True, value.strip().lower()
+        return False, None
     if key in {"crm_stage", "crm_previous"}:
         if isinstance(value, str) and value in get_args(Stage):
             return True, value

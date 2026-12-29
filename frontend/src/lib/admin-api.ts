@@ -78,7 +78,9 @@ export async function adminRequest<T>(
       body: write ? JSON.stringify(write.body) : undefined,
       credentials: "include",
       cache: "no-store",
-      headers: write ? { "Content-Type": "application/json", ...extraHeaders } : extraHeaders,
+      headers: write
+        ? { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest", ...extraHeaders }
+        : extraHeaders,
     });
   } catch {
     throw new AdminApiError(0, "Falha de comunicação com o servidor. Tente novamente.");

@@ -8,6 +8,7 @@ from app.api.v1 import (
     bom,
     cad,
     concessionarias,
+    entitlements,
     extraction,
     guided_flow,
     homologation,
@@ -30,6 +31,7 @@ api_router.include_router(profile.router)
 api_router.include_router(extraction.router)
 api_router.include_router(sizing.router)
 api_router.include_router(projects.router)
+api_router.include_router(entitlements.router)
 api_router.include_router(invoice_merge.router)
 api_router.include_router(proposals.router)
 api_router.include_router(art.router)

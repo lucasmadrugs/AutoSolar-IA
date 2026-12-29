@@ -24,6 +24,9 @@ class Integrador(Base):
     cnpj: Mapped[str] = mapped_column(EncryptedText(), nullable=False, default="")
     plano: Mapped[str] = mapped_column(String(32), nullable=False, default="free_dev")
     ativo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    suspension_scope: Mapped[str | None] = mapped_column(String(24), nullable=True, default=None, deferred=True)
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None, deferred=True)
+    suspension_reason_public: Mapped[str | None] = mapped_column(EncryptedText(), nullable=True, default=None, deferred=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
@@ -63,6 +66,9 @@ class Usuario(Base):
     role: Mapped[str] = mapped_column(String(32), nullable=False, default="admin")
     platform_role: Mapped[str | None] = mapped_column(String(32), nullable=True, default=None, index=True)
     ativo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    suspension_scope: Mapped[str | None] = mapped_column(String(24), nullable=True, default=None, deferred=True)
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None, deferred=True)
+    suspension_reason_public: Mapped[str | None] = mapped_column(EncryptedText(), nullable=True, default=None, deferred=True)
     supabase_user_id: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True, index=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)

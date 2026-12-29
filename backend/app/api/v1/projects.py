@@ -1123,6 +1123,8 @@ def duplicate_project(
     """
     Cria uma cópia independente do projeto (versao=1) sem compartilhar chaves de arquivo privado,
     permitindo salvar rascunhos conflitantes sem perder dados de nenhuma versão.
+    O livro de concessões e a foto de identidade são vinculados por project_id; portanto,
+    a cópia nunca herda o direito de extração nem o consumo do projeto original.
     """
     source = get_owned_project_or_403(db, project_id, ctx)
     if source.anonimizado_lgpd:

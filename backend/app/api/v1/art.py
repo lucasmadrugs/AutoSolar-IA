@@ -46,6 +46,16 @@ def _draft(project, db, ctx, override=None, *, check_file: bool = False):
     return draft
 
 
+def _maybe_degrade_art_preview(db: Session, project: Project, ctx: CurrentIntegradorContext, draft: ArtDraftResponse) -> ArtDraftResponse:
+    from app.models.integrador import Integrador
+    from app.services.entitlement_service import degrade_art_draft_for_preview, should_watermark_project_preview
+
+    integrador = db.get(Integrador, ctx.integrador_id)
+    if integrador is None or should_watermark_project_preview(db, project=project, integrador=integrador):
+        degrade_art_draft_for_preview(draft)
+    return draft
+
+
 @router.get("/{project_id}/art", response_model=ArtDraftResponse)
 def get_project_art_draft(
     project_id: str,
@@ -53,7 +63,9 @@ def get_project_art_draft(
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ):
-    return _draft(get_owned_project_or_403(db, project_id, ctx), db, ctx, check_file=verify_integrity)
+    project = get_owned_project_or_403(db, project_id, ctx)
+    draft = _draft(project, db, ctx, check_file=verify_integrity)
+    return _maybe_degrade_art_preview(db, project, ctx, draft)
 
 
 @router.post("/{project_id}/art/preview", response_model=ArtDraftResponse)
@@ -64,7 +76,9 @@ def preview_project_art_draft(
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ):
-    return _draft(get_owned_project_or_403(db, project_id, ctx), db, ctx, payload, check_file=verify_integrity)
+    project = get_owned_project_or_403(db, project_id, ctx)
+    draft = _draft(project, db, ctx, payload, check_file=verify_integrity)
+    return _maybe_degrade_art_preview(db, project, ctx, draft)
 
 
 @router.put("/{project_id}/art/config", response_model=ArtDraftResponse)
@@ -117,7 +131,7 @@ def save_project_art_config(
             draft_replay = _draft(unlocked, db, ctx, check_file=False)
             draft_replay.project_versao = int(unlocked.versao)
             set_version_headers(response, unlocked, replayed=True)
-            return draft_replay
+            return _maybe_degrade_art_preview(db, unlocked, ctx, draft_replay)
         meta_unlocked = attachment(unlocked)
         if not meta_unlocked or payload.review_sha256 != meta_unlocked.get("sha256"):
             raise HTTPException(409, "O projeto ou o PDF mudou. Reabra a conferência.")
@@ -141,7 +155,7 @@ def save_project_art_config(
         draft_replay = _draft(project, db, ctx, check_file=False)
         draft_replay.project_versao = int(project.versao)
         set_version_headers(response, project, replayed=True)
-        return draft_replay
+        return _maybe_degrade_art_preview(db, project, ctx, draft_replay)
 
     if project.anonimizado_lgpd:
         raise HTTPException(422, "Projeto anonimizado.")
@@ -212,4 +226,4 @@ def save_project_art_config(
     db.commit()
     draft.project_versao = int(project.versao)
     set_version_headers(response, project)
-    return draft
+    return _maybe_degrade_art_preview(db, project, ctx, draft)

@@ -38,6 +38,12 @@ test("CRM · ficha em tela estreita, privacidade, vínculo confirmado e aviso an
           b.onLoad({ filter: /.*/, namespace: "session" }, () => ({
             contents: 'export function useAuth(){return {user:{usuario_id:"actor"}}}',
           }));
+          b.onResolve({ filter: /^next\/link$/ }, () => ({ path: "link", namespace: "nextlink" }));
+          b.onLoad({ filter: /.*/, namespace: "nextlink" }, () => ({
+            contents: 'export default function Link({href, children, ...props}){return <a href={href} {...props}>{children}</a>}',
+            loader: "jsx",
+            resolveDir: root,
+          }));
         },
       },
     ],

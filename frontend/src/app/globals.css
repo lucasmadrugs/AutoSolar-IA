@@ -587,3 +587,14 @@ textarea {
 .uc-pin {
   filter: drop-shadow(0 3px 3px #0f172a40);
 }
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(17 24 43 / 0.56);
+  backdrop-filter: blur(4px);
+}

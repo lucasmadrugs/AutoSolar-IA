@@ -50,25 +50,25 @@ def test_cad_unifilar_modes_layers_utilities_and_dxf_validity(tmp_path: Path):
 
     try:
         with TestClient(app) as client:
-            assert (
-                client.post(
+            _reg = client.post(
                     "/api/v1/auth/register",
                     headers={"X-Declaracao": "privacidade-v1"},
                     json={
                         "nome_empresa": "SolBrasil Engenharia Fotovoltaica Ltda",
-                        "cnpj": "41.829.310/0001-52",
+                        "cnpj": "41.829.310/0001-09",
                         "nome_usuario": "Eng. Lucas Madruga",
                         "email": "cad@solbrasil.com.br",
                         "password": "Solar@2026",
                     },
-                ).status_code
-                == 201
             )
+            assert _reg.status_code == 201
+            from _entitlement_test_helper import grant_test_access_window
+            grant_test_access_window(test_engine, _reg.json()["user"]["integrador_id"])
             client.put(
                 "/api/v1/profile",
                 json={
                     "company_name": "SolBrasil Engenharia Fotovoltaica Ltda",
-                    "cnpj": "41.829.310/0001-52",
+                    "cnpj": "41.829.310/0001-09",
                     "phone": "(19) 99812-4400",
                     "address": "Av. Norte-Sul, 1200 - Campinas/SP",
                     "engineer_name": "Eng. Lucas Madruga",

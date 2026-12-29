@@ -45,7 +45,7 @@ def env(tmp_path: Path):
         with Session(engine) as db:
             ensure_default_equipment_library(db)
         c = TestClient(app)
-        assert c.post(
+        _reg = c.post(
             "/api/v1/auth/register",
             headers={"X-Declaracao": "privacidade-v1"},
             json={
@@ -54,12 +54,15 @@ def env(tmp_path: Path):
                 "email": f"canon-{uuid4().hex[:6]}@example.org",
                 "password": "SolarPassword123!",
             },
-        ).status_code == 201
+        )
+        assert _reg.status_code == 201
+        from _entitlement_test_helper import grant_test_access_window
+        grant_test_access_window(engine, _reg.json()["user"]["integrador_id"])
         assert c.put(
             "/api/v1/profile",
             json={
                 "company_name": "Energia Canonica Ltda",
-                "cnpj": "12.345.678/0001-90",
+                "cnpj": "12.345.678/0001-95",
                 "phone": "(18) 99111-2222",
                 "email": "rt@energiacanonica.example.org",
                 "address": "Presidente Prudente - SP",

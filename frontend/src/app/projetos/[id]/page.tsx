@@ -28,6 +28,9 @@ import { ProjectOverviewHub } from "@/components/guided-flow/ProjectOverviewHub"
 import { UtilityDocumentsStep } from "@/components/guided-flow/UtilityDocumentsStep";
 import { UtilityNormasDrawer } from "@/components/library/UtilityNormasDrawer";
 import { usePlatformContext } from "@/components/layout/PlatformContext";
+import { ExtractionEntitlementDialog } from "@/components/project/ExtractionEntitlementDialog";
+import { PreviewWatermarkOverlay } from "@/components/project/PreviewWatermarkOverlay";
+import { ProjectEntitlementBanner } from "@/components/project/ProjectEntitlementBanner";
 import { ProjectAutosaveStatus } from "@/components/project/ProjectAutosaveStatus";
 import { ProjectConflictDialog } from "@/components/project/ProjectConflictDialog";
 import { ProjectCrmCard } from "@/components/project/ProjectCrmCard";
@@ -51,6 +54,7 @@ import {
   duplicateProject,
   getDocumentSignedDownloadUrl,
   getProject,
+  getProjectEntitlement,
   getProjectGuidedFlow,
   resolveAssetUrl,
   updateProject,
@@ -62,6 +66,7 @@ import type {
   EtapaFluxoId,
   GuidedFlowResponse,
   Project,
+  ProjectEntitlementStatus,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -97,6 +102,7 @@ function ProjectDetailContent() {
   const [focusField, setFocusField] = useState<string | null>(null);
   const [siteNotice, setSiteNotice] = useState("");
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [entitlement, setEntitlement] = useState<ProjectEntitlementStatus | null>(null);
 
   const [datasheetPreview, setDatasheetPreview] = useState<DatasheetPreviewTarget | null>(null);
   const [updatingUtility, setUpdatingUtility] = useState<boolean>(false);
@@ -170,6 +176,27 @@ function ProjectDetailContent() {
   useEffect(() => {
     return () => setProjectContext(null);
   }, [setProjectContext]);
+
+  useEffect(() => {
+    const projectId = project?.id;
+    if (!projectId) return;
+    let active = true;
+    const loadEntitlement = () => {
+      getProjectEntitlement(projectId)
+        .then((data) => {
+          if (active) setEntitlement(data);
+        })
+        .catch(() => {
+          // prévia e rascunhos seguem acessíveis mesmo sem status carregado
+        });
+    };
+    loadEntitlement();
+    window.addEventListener("autosolar:entitlement-updated", loadEntitlement);
+    return () => {
+      active = false;
+      window.removeEventListener("autosolar:entitlement-updated", loadEntitlement);
+    };
+  }, [project?.id, reloadNonce]);
 
   useEffect(() => {
     if (!params?.id) return;
@@ -600,6 +627,23 @@ function ProjectDetailContent() {
         />
 
         <div id="journey-content" tabIndex={-1} className="space-y-5 focus:outline-none">
+        <ProjectEntitlementBanner
+          projectId={project.id}
+          activeEtapa={activeEtapa}
+          entitlement={entitlement}
+          onEntitlementUpdated={(next) => {
+            setEntitlement(next);
+            window.dispatchEvent(new CustomEvent("autosolar:entitlement-updated"));
+          }}
+          onGoToClientStep={() => void handleSelectEtapa("cliente_uc")}
+        />
+        {entitlement?.preview_watermark_required &&
+          !entitlement.blocked_code?.startsWith("FREE_QUOTA") &&
+          activeEtapa === "dossie" && (
+            <div>
+              <PreviewWatermarkOverlay />
+            </div>
+          )}
         {/* CRM preservado na Visão geral */}
         <div hidden={activeEtapa !== "visao_geral"}>
           <ProjectCrmCard
@@ -1016,6 +1060,7 @@ function ProjectDetailContent() {
         handler={coordinator.activeConflict}
         onDuplicateProject={handleDuplicateFromConflict}
       />
+      <ExtractionEntitlementDialog projectCode={project.code} />
     </>
   );
 }

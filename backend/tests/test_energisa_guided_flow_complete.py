@@ -34,7 +34,7 @@ def client(tmp_path: Path):
         with Session(engine) as db:
             ensure_default_equipment_library(db)
         c = TestClient(app)
-        assert c.post(
+        reg = c.post(
             "/api/v1/auth/register",
             headers={"X-Declaracao": "privacidade-v1"},
             json={
@@ -43,12 +43,15 @@ def client(tmp_path: Path):
                 "email": f"fluxo-{uuid4().hex[:6]}@example.org",
                 "password": "SolarPassword123!",
             },
-        ).status_code == 201
+        )
+        assert reg.status_code == 201
+        from _entitlement_test_helper import DEFAULT_TEST_CNPJ, grant_test_access_window
+        grant_test_access_window(engine, reg.json()["user"]["integrador_id"])
         assert c.put(
             "/api/v1/profile",
             json={
                 "company_name": "Solar Fluxo Ltda",
-                "cnpj": "12.345.678/0001-90",
+                "cnpj": DEFAULT_TEST_CNPJ,
                 "phone": "(18) 99123-4567",
                 "address": "Presidente Prudente - SP",
                 "engineer_name": "Eng. Fluxo",

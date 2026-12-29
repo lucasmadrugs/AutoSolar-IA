@@ -197,6 +197,27 @@ def register_integrador(
             detail=REGISTER_GENERIC_ERROR,
         )
 
+    from app.core.database import is_entitlements_schema_ready
+    from app.services.entitlement_service import (
+        DEFAULT_PUBLIC_SUSPENSION_LOGIN,
+        candidate_cnpj_hashes,
+        get_cnpj_suspension_state,
+        is_valid_cnpj,
+    )
+
+    if is_entitlements_schema_ready(db) and is_valid_cnpj(payload.cnpj):
+        with Session(db.get_bind(), autoflush=False) as svc:
+            cnpj_scope, _, cnpj_pub = get_cnpj_suspension_state(svc, candidate_cnpj_hashes(payload.cnpj))
+            if cnpj_scope == "login":
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail={
+                        "code": "ACCOUNT_SUSPENDED",
+                        "message": cnpj_pub or DEFAULT_PUBLIC_SUSPENSION_LOGIN,
+                        "suspension_scope": "login",
+                    },
+                )
+
     integrador = Integrador(
         nome_empresa=payload.nome_empresa.strip(),
         cnpj=payload.cnpj.strip(),
@@ -321,6 +342,15 @@ def login_integrador(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="E-mail ou senha inválidos.",
+        )
+
+    from app.services.entitlement_service import get_effective_suspension
+
+    susp_scope, susp_reason = get_effective_suspension(db, integrador, usuario, for_login=True)
+    if susp_scope == "login":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=susp_reason or "Acesso temporariamente suspenso pelo administrador da plataforma.",
         )
 
     from app.services.session_service import create_session_and_issue_cookies

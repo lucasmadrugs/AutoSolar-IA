@@ -97,7 +97,9 @@ def upsert_technical_profile(
     profile = get_or_create_tenant_profile(db, ctx.integrador_id)
 
     from app.core.file_security import validate_tenant_asset_ref
+    from app.services.entitlement_service import ensure_company_cnpj_editable
 
+    ensure_company_cnpj_editable(db, integrador_id=ctx.integrador_id, new_cnpj=payload.cnpj)
     profile.company_name = payload.company_name.strip()
     profile.cnpj = payload.cnpj.strip()
     profile.phone = payload.phone.strip()
