@@ -8,7 +8,7 @@ export type GrantStatus = "active" | "consumed" | "expired" | "revoked";
 export const GRANT_LABELS: Record<GrantEventType, string> = {
   grant_extra_free_project: "Projeto grátis extra",
   grant_access_window: "Período de uso liberado",
-  grant_dxf_access: "Acesso a DXF editável",
+  grant_dxf_access: "Acesso a editáveis (DXF/Excel/Word)",
 };
 
 export const GRANT_STATUS_LABELS: Record<GrantStatus, string> = {

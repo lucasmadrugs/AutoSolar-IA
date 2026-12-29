@@ -811,6 +811,9 @@ def test_ressalva3_all_six_extraction_routes_strict_409_403_and_no_storage_bypas
             ("POST", f"/api/v1/projects/{p['id']}/cad/unifilar/dxf", {"json": {}}),
             ("POST", f"/api/v1/projects/{p['id']}/cad/unifilar/svg", {"json": {}}),
             ("GET", "/api/v1/concessionarias/diagram-library/dxf", {}),
+            ("POST", f"/api/v1/projects/{p['id']}/homologation/document/official_sheet", {"json": {}}),
+            ("POST", f"/api/v1/projects/{p['id']}/homologation/document/cpfl_anexo_e", {"json": {}}),
+            ("POST", f"/api/v1/projects/{p['id']}/homologation/document/cpfl_anexo_f", {"json": {}}),
         )
         for method, path, kwargs in dxf_routes:
             r = c.request(method, path, **kwargs)
@@ -1676,3 +1679,359 @@ def test_minor_editor_replay_preserves_options_and_matches_saved(env):
         assert replayed["overrides_ativos"] == saved["overrides_ativos"]
         assert replayed["overrides_ativos"]["bloco_nota_extra"]["values"]["descricao"] == "Override replay"
         assert replayed["preview_watermark_applied"] == saved["preview_watermark_applied"] is True
+
+
+def test_editables_outside_free_energisa_zip_and_official_sheet(env):
+    """Decisão 29/12: Energisa grátis omite .dxf e Excel do memorial (.xlsx/.xlsm) e recusa official_sheet; com concessão libera e registra."""
+    import io
+    import json
+    import shutil
+    import zipfile
+    from app.models.equipment_document import EquipmentDocument
+    from app.services.utility_modules.energisa_anexos import COMPENSATION, PRINT, SHEET
+    from test_energisa_forms import fixture as energisa_fixture
+
+    editable_exts = (".dxf", ".svg", ".dwg", ".xlsx", ".xlsm", ".xls", ".docx", ".doc", ".csv")
+    cnpj = _make_valid_cnpj(211)
+    cnpj_adm = _make_valid_cnpj(212)
+    with TestClient(app) as admin_c, TestClient(app) as c:
+        adm = _register(admin_c, empresa="Admin Eng Ed", email=f"{uuid4().hex[:8]}@admeng.example", cnpj=cnpj_adm)
+        _set_roles(env, adm["usuario_id"], platform_role="platform_admin")
+        u = _register(c, empresa="Energisa Free", email=f"{uuid4().hex[:8]}@engfree.example", cnpj=cnpj)
+        _set_profile(env, u["integrador_id"], cnpj=cnpj)
+        p = _create_project(
+            c,
+            uc_number="21101",
+            client_document="529.982.247-25",
+            address="Rua dos Testes, 46 - Presidente Prudente/SP",
+            utility_company="Energisa Sul-Sudeste",
+        )
+        p_cfg = c.put(
+            f"/api/v1/projects/{p['id']}/homologation/config",
+            headers={"X-Project-Version": str(p["versao"])},
+            json={
+                "uc_number": "21101",
+                "grid_voltage": "127/220",
+                "inverter_phases": "L1-L2",
+                "entrance_breaker_a": 50,
+                "generation_installed": False,
+                "entrance_environment": "urbano_sem_pda",
+            },
+        )
+        assert p_cfg.status_code == 200, p_cfg.text
+
+        # 1. Tentar baixar official_sheet sem direito retorna 403 sem consumir slot nem gravar snapshot.
+        blk = c.post(
+            f"/api/v1/projects/{p['id']}/homologation/document/official_sheet",
+            headers={"X-Confirm-Free-Project": "1"},
+            json={},
+        )
+        assert blk.status_code == 403, blk.text
+        assert blk.json()["detail"]["code"] == "DXF_REQUIRES_GRANT"
+        with Session(env) as db:
+            assert db.scalars(select(EntitlementLedgerEvent).where(EntitlementLedgerEvent.integrador_id == u["integrador_id"])).all() == []
+            assert db.scalars(select(ProjectIdentitySnapshot).where(ProjectIdentitySnapshot.project_id == p["id"])).all() == []
+
+        # 2. ZIP grátis Energisa (genérico com INCLUDES_EXCEL_MEMORIAL=True) omite .dxf e 02_Memorial_Generico.xlsx, mantendo PDFs.
+        zip_free = c.post(
+            f"/api/v1/projects/{p['id']}/homologation/dossier/zip?export_mode=estudo",
+            headers={"X-Declaracao": "revisao-tecnica-v1", "X-Confirm-Free-Project": "1"},
+            json={},
+        )
+        assert zip_free.status_code == 200, zip_free.text
+        with zipfile.ZipFile(io.BytesIO(zip_free.content)) as zf:
+            names = zf.namelist()
+            for pdf_name in (
+                "01_Formulario_Solicitacao_Acesso.pdf",
+                "02_Memorial_Descritivo_Tecnico.pdf",
+                "03_Diagrama_Unifilar.pdf",
+                "05_Datasheets_e_Inmetro.pdf",
+                "06_Procuracao_Cliente.pdf",
+                "07_Placa_Advertencia_Padrao.pdf",
+                "00_Pendencias.txt",
+                "00_Manifesto_Dossie.json",
+            ):
+                assert pdf_name in names, (pdf_name, names)
+            assert "02_Memorial_Generico.xlsx" not in names, names
+            assert not any(n.lower().endswith(editable_exts) for n in names), names
+            manifest = json.loads(zf.read("00_Manifesto_Dossie.json").decode("utf-8"))
+            assert not any(item["filename"].lower().endswith(editable_exts) for item in manifest["files"])
+            pendencias = zf.read("00_Pendencias.txt").decode("utf-8", errors="ignore").lower()
+            assert "somente em pdf" in pendencias and "excel" in pendencias
+
+        # 3. Preparar projeto Energisa Sul-Sudeste com official_forms válidos para testar official_sheet (.xlsm).
+        ep, ecfg = energisa_fixture()
+        ep_res = c.post(
+            "/api/v1/projects",
+            headers={"X-Declaracao": "dados-cliente-v1"},
+            json={
+                "client_name": ep.client_name,
+                "client_document": ep.client_document,
+                "uc_number": ecfg.uc_number,
+                "installation_address": "Rua dos Testes, 46 - Presidente Prudente/SP",
+                "utility_company": "Energisa Sul-Sudeste",
+                "connection_type": ep.connection_type,
+                "grid_voltage": ecfg.grid_voltage,
+                "consumption_history": [{"month": "JAN/26", "kwh": 500}],
+                "module_count_override": ep.module_count,
+            },
+        )
+        assert ep_res.status_code == 201, ep_res.text
+        epid = ep_res.json()["id"]
+        preview = c.post(f"/api/v1/bom/{epid}/preview")
+        assert preview.status_code == 200, preview.text
+        conf = preview.json()["bom"]["config"]
+        conf["values"].update(
+            dc_breaker=20, polarized=True, dc_in_ka=20, dc_max=40, up=2, topology="String Box CC externa"
+        )
+        with Session(env) as db:
+            proj_obj = db.get(Project, epid)
+            for category, brand, model in (
+                ("module", "Canadian Solar Brasil", "CS6W-555MS"),
+                ("inverter", "Sungrow", ep.inverter_model),
+            ):
+                key = category + "_doc_id"
+                orig = db.get(EquipmentDocument, conf[key])
+                doc = EquipmentDocument(
+                    integrador_id=proj_obj.integrador_id,
+                    category=category,
+                    brand=brand,
+                    model_name=model,
+                    power_label=orig.power_label,
+                    specs_json=orig.specs_json,
+                    inmetro_registry="",
+                )
+                db.add(doc)
+                db.flush()
+                conf[key] = doc.id
+            db.commit()
+        cur_v = c.get(f"/api/v1/projects/{epid}").json()["versao"]
+        assert c.patch(f"/api/v1/projects/{epid}", headers={"X-Project-Version": str(cur_v)}, json={"bom": conf}).status_code == 200
+        cur_v = c.get(f"/api/v1/projects/{epid}").json()["versao"]
+        cfg_payload = {"inverter_phases": "L1-L2", **ecfg.model_dump(mode="json", exclude_unset=True)}
+        cfg_r = c.put(f"/api/v1/projects/{epid}/homologation/config", headers={"X-Project-Version": str(cur_v)}, json=cfg_payload)
+        assert cfg_r.status_code == 200, cfg_r.text
+
+        # Sem grant: official_sheet continua bloqueado mesmo com official_forms válidos.
+        blk_off = c.post(f"/api/v1/projects/{epid}/homologation/document/official_sheet", json={})
+        assert blk_off.status_code == 403 and blk_off.json()["detail"]["code"] == "DXF_REQUIRES_GRANT"
+
+        # 4. Admin concede grant_dxf_access -> libera ZIP com .dxf + 02_Memorial_Generico.xlsx e official_sheet (.xlsm).
+        grant = admin_c.post(
+            f"/api/admin/entitlements/companies/{u['integrador_id']}/grants",
+            headers=_csrf(),
+            json={"event_type": "grant_dxf_access", "reason": "Liberação de editáveis Energisa"},
+        )
+        assert grant.status_code == 200, grant.text
+        grant_id = grant.json()["event_id"]
+
+        zip_paid = c.post(
+            f"/api/v1/projects/{p['id']}/homologation/dossier/zip?export_mode=estudo",
+            headers={"X-Declaracao": "revisao-tecnica-v1"},
+            json={},
+        )
+        assert zip_paid.status_code == 200, zip_paid.text
+        with zipfile.ZipFile(io.BytesIO(zip_paid.content)) as zf:
+            paid_names = zf.namelist()
+            assert "03_Diagrama_Unifilar.dxf" in paid_names, paid_names
+            assert "02_Memorial_Generico.xlsx" in paid_names, paid_names
+
+        # Janela para segundo projeto Energisa oficial apenas para exercitar ZIP/official_sheet (mesmo grant_dxf_access).
+        win = admin_c.post(
+            f"/api/admin/entitlements/companies/{u['integrador_id']}/grants",
+            headers=_csrf(),
+            json={
+                "event_type": "grant_access_window",
+                "reason": "Janela Energisa oficial",
+                "expires_at": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat(),
+            },
+        )
+        assert win.status_code == 200, win.text
+
+        off_ok = c.post(f"/api/v1/projects/{epid}/homologation/document/official_sheet", json={})
+        assert off_ok.status_code == 200 and off_ok.content.startswith(b"PK"), off_ok.text
+        with Session(env) as db:
+            evs = db.scalars(
+                select(ExtractionLedgerEvent).where(
+                    ExtractionLedgerEvent.project_id == epid,
+                    ExtractionLedgerEvent.extraction_type == "homologation_document",
+                    ExtractionLedgerEvent.artifact_key == "official_sheet",
+                )
+            ).all()
+            assert len(evs) == 1
+            assert evs[0].entitlement_source == "dxf_grant"
+
+        # No CI (com libreoffice-calc instalado), validar também ZIP oficial Energisa com e sem grant.
+        if shutil.which("soffice"):
+            zip_off_ok = c.post(
+                f"/api/v1/projects/{epid}/homologation/dossier/zip?export_mode=estudo",
+                headers={"X-Declaracao": "revisao-tecnica-v1"},
+                json={},
+            )
+            assert zip_off_ok.status_code == 200, zip_off_ok.text
+            with zipfile.ZipFile(io.BytesIO(zip_off_ok.content)) as zf:
+                assert {PRINT, COMPENSATION, SHEET, "03_Diagrama_Unifilar.dxf"} <= set(zf.namelist())
+
+        # 5. Revogar grant_dxf_access volta a bloquear official_sheet e omite .xlsm no ZIP oficial (mantendo PRINT e COMPENSATION PDFs).
+        rev = admin_c.post(
+            f"/api/admin/entitlements/grants/{grant_id}/revoke",
+            headers=_csrf(),
+            json={"reason": "Encerrar acesso a editáveis"},
+        )
+        assert rev.status_code == 200, rev.text
+        reblk = c.post(f"/api/v1/projects/{epid}/homologation/document/official_sheet", json={})
+        assert reblk.status_code == 403 and reblk.json()["detail"]["code"] == "DXF_REQUIRES_GRANT"
+
+        if shutil.which("soffice"):
+            zip_off_free = c.post(
+                f"/api/v1/projects/{epid}/homologation/dossier/zip?export_mode=estudo",
+                headers={"X-Declaracao": "revisao-tecnica-v1"},
+                json={},
+            )
+            assert zip_off_free.status_code == 200, zip_off_free.text
+            with zipfile.ZipFile(io.BytesIO(zip_off_free.content)) as zf:
+                off_free_names = zf.namelist()
+                assert {PRINT, COMPENSATION, "03_Diagrama_Unifilar.pdf"} <= set(off_free_names)
+                assert not any(n.lower().endswith(editable_exts) for n in off_free_names), off_free_names
+                assert SHEET not in zf.read("00_Pendencias.txt").decode("utf-8", errors="ignore")
+
+
+def test_editables_outside_free_cpfl_zip_and_anexos(env):
+    """Decisão 29/12: CPFL grátis bloqueia Anexos E/F/G.1/G.2 sem consumir slot; ZIP omite editáveis com aviso honesto; com concessão libera e registra."""
+    import io
+    import json
+    import zipfile
+
+    editable_exts = (".dxf", ".svg", ".dwg", ".xlsx", ".xlsm", ".xls", ".docx", ".doc", ".csv")
+    cnpj = _make_valid_cnpj(221)
+    cnpj_adm = _make_valid_cnpj(222)
+    with TestClient(app) as admin_c, TestClient(app) as c:
+        adm = _register(admin_c, empresa="Admin CPFL Ed", email=f"{uuid4().hex[:8]}@admcpfl.example", cnpj=cnpj_adm)
+        _set_roles(env, adm["usuario_id"], platform_role="platform_admin")
+        u = _register(c, empresa="CPFL Free", email=f"{uuid4().hex[:8]}@cpflfree.example", cnpj=cnpj)
+        _set_profile(env, u["integrador_id"], cnpj=cnpj)
+        p = _create_project(
+            c,
+            client_name="Cliente CPFL Sintetico",
+            client_document="390.533.447-05",
+            uc_number="400555111",
+            address="Rua Campinas, 10 - Campinas - SP",
+            utility_company="CPFL Paulista",
+        )
+        pid = p["id"]
+        cfg_r = c.put(
+            f"/api/v1/projects/{pid}/homologation/config",
+            headers={"X-Project-Version": str(p["versao"])},
+            json={
+                "uc_number": "400555111",
+                "grid_voltage": "127/220",
+                "inverter_phases": "L1-L2",
+                "entrance_breaker_a": 63,
+                "remote_self_consumption": True,
+                "credit_allocations": [
+                    {
+                        "uc_number": "400999222",
+                        "holder_name": "Cliente CPFL Sintetico",
+                        "percentage": 100.0,
+                        "document": "390.533.447-05",
+                    }
+                ],
+            },
+        )
+        assert cfg_r.status_code == 200, cfg_r.text
+
+        # 1. Antes do consumo grátis, todos os anexos editáveis CPFL devolvem 403 DXF_REQUIRES_GRANT sem consumir nem gravar snapshot.
+        for key in ("cpfl_anexo_e", "cpfl_anexo_f", "cpfl_anexo_g1", "cpfl_anexo_g2"):
+            blk = c.post(
+                f"/api/v1/projects/{pid}/homologation/document/{key}",
+                headers={"X-Confirm-Free-Project": "1"},
+                json={},
+            )
+            assert blk.status_code == 403, (key, blk.status_code, blk.text)
+            assert blk.json()["detail"]["code"] == "DXF_REQUIRES_GRANT"
+        with Session(env) as db:
+            assert db.scalars(select(EntitlementLedgerEvent).where(EntitlementLedgerEvent.integrador_id == u["integrador_id"])).all() == []
+            assert db.scalars(select(ProjectIdentitySnapshot).where(ProjectIdentitySnapshot.project_id == pid)).all() == []
+
+        # 2. Espelho Serviço 60 em PDF consome o grátis normalmente.
+        mirror = c.post(
+            f"/api/v1/projects/{pid}/homologation/document/cpfl_portal_mirror",
+            headers={"X-Confirm-Free-Project": "1"},
+            json={},
+        )
+        assert mirror.status_code == 200 and mirror.content.startswith(b"%PDF-"), mirror.text
+
+        # 3. ZIP grátis CPFL não contém nenhum editável, traz PDFs e declara honestamente ausência de E/F/G.
+        zip_free = c.post(
+            f"/api/v1/projects/{pid}/homologation/dossier/zip?export_mode=estudo",
+            headers={"X-Declaracao": "revisao-tecnica-v1"},
+            json={},
+        )
+        assert zip_free.status_code == 200, zip_free.text
+        with zipfile.ZipFile(io.BytesIO(zip_free.content)) as zf:
+            names = zf.namelist()
+            for pdf_name in (
+                "08_Espelho_Portal_Servico60_CPFL.pdf",
+                "03_Diagrama_Unifilar.pdf",
+                "05_Datasheets_e_Inmetro.pdf",
+                "06_Procuracao_Cliente.pdf",
+                "07_Placa_Advertencia_Padrao.pdf",
+                "00_Pendencias.txt",
+                "00_Manifesto_Dossie.json",
+            ):
+                assert pdf_name in names, (pdf_name, names)
+            assert not any(n.lower().endswith(editable_exts) for n in names), names
+            manifest = json.loads(zf.read("00_Manifesto_Dossie.json").decode("utf-8"))
+            assert not any(item["filename"].lower().endswith(editable_exts) for item in manifest["files"])
+            pendencias = zf.read("00_Pendencias.txt").decode("utf-8", errors="ignore")
+            assert "Anexos oficiais E (.docx), F (.xlsx) e G.1/G.2 (.xlsx/.docx)" in pendencias
+            assert "não compõe dossiê completo" in pendencias
+
+        # 4. Admin concede grant_dxf_access -> E/F/G.1 liberados e registrados + ZIP com .dxf/.docx/.xlsx.
+        grant = admin_c.post(
+            f"/api/admin/entitlements/companies/{u['integrador_id']}/grants",
+            headers=_csrf(),
+            json={"event_type": "grant_dxf_access", "reason": "Liberação editáveis CPFL"},
+        )
+        assert grant.status_code == 200, grant.text
+        grant_id = grant.json()["event_id"]
+
+        for key in ("cpfl_anexo_e", "cpfl_anexo_f", "cpfl_anexo_g1"):
+            ok = c.post(f"/api/v1/projects/{pid}/homologation/document/{key}", json={})
+            assert ok.status_code == 200 and ok.content.startswith(b"PK"), (key, ok.status_code, ok.text)
+            with Session(env) as db:
+                evs = db.scalars(
+                    select(ExtractionLedgerEvent).where(
+                        ExtractionLedgerEvent.project_id == pid,
+                        ExtractionLedgerEvent.extraction_type == "homologation_document",
+                        ExtractionLedgerEvent.artifact_key == key,
+                    )
+                ).all()
+                assert len(evs) == 1
+                assert evs[0].entitlement_source == "dxf_grant"
+
+        zip_paid = c.post(
+            f"/api/v1/projects/{pid}/homologation/dossier/zip?export_mode=estudo",
+            headers={"X-Declaracao": "revisao-tecnica-v1"},
+            json={},
+        )
+        assert zip_paid.status_code == 200, zip_paid.text
+        with zipfile.ZipFile(io.BytesIO(zip_paid.content)) as zf:
+            paid_names = set(zf.namelist())
+            assert {
+                "03_Diagrama_Unifilar.dxf",
+                "Formul_rio__Anexo_E_-_GED_15303.docx",
+                "Formul_rio_Anexo_F_-_GED_15303.xlsx",
+                "Anexo_G.1_-_Formulário_de_Cadastro_de_Beneficiárias_participantes_do_SCEE.xlsx",
+            } <= paid_names, paid_names
+
+        # 5. Revogar grant volta a bloquear cpfl_anexo_f.
+        rev = admin_c.post(
+            f"/api/admin/entitlements/grants/{grant_id}/revoke",
+            headers=_csrf(),
+            json={"reason": "Revogar editáveis CPFL"},
+        )
+        assert rev.status_code == 200, rev.text
+        reblk = c.post(f"/api/v1/projects/{pid}/homologation/document/cpfl_anexo_f", json={})
+        assert reblk.status_code == 403 and reblk.json()["detail"]["code"] == "DXF_REQUIRES_GRANT"
+

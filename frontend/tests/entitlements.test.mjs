@@ -97,7 +97,7 @@ test("Concessões · contratos de rótulos e erros sem convite beta nem cobranç
   assert.equal("grant_beta_invite" in ent.GRANT_LABELS, false);
   assert.equal(ent.GRANT_LABELS.grant_extra_free_project, "Projeto grátis extra");
   assert.equal(ent.GRANT_LABELS.grant_access_window, "Período de uso liberado");
-  assert.equal(ent.GRANT_LABELS.grant_dxf_access, "Acesso a DXF editável");
+  assert.equal(ent.GRANT_LABELS.grant_dxf_access, "Acesso a editáveis (DXF/Excel/Word)");
   assert.equal(ent.GRANT_STATUS_LABELS.active, "Ativa");
   assert.equal(ent.GRANT_STATUS_LABELS.consumed, "Consumida");
   assert.equal(ent.GRANT_STATUS_LABELS.expired, "Vencida");
@@ -306,7 +306,7 @@ test("Banner, indicação pré-extração e diálogo 409 de designação no nave
     await page.getByRole("button", { name: "Simular livre" }).click();
     await page.getByRole("button", { name: "Baixar PDF" }).click();
     await page.locator("dialog[open]").waitFor();
-    await page.getByText(/diagramas e documentos saem em PDF/i).waitFor();
+    await page.getByText(/diagramas e documentos saem somente em PDF; DXF, Excel do memorial e modelos editáveis/i).waitFor();
     await page.getByRole("button", { name: "Agora não" }).click();
     await page.waitForFunction(
       () => document.querySelector('[data-testid="outcome"]')?.textContent === "FREE_PROJECT_CONFIRMATION_CANCELLED",
@@ -515,12 +515,12 @@ test("EntitlementsPanel · busca sem PII na URL, status das concessões, motivo 
     // Opção beta invite não existe no select; grant_dxf_access existe; status das concessões aparecem e só ativa exibe Revogar.
     const grantOpts = await page.getByLabel("Tipo de concessão").locator("option").allTextContents();
     assert.ok(!grantOpts.some((t) => /convite beta/i.test(t)));
-    assert.ok(grantOpts.some((t) => /Acesso a DXF editável/i.test(t)));
+    assert.ok(grantOpts.some((t) => /Acesso a editáveis \(DXF\/Excel\/Word/i.test(t)));
     assert.equal(
       await page.getByLabel("Tipo de concessão").locator('option[value="grant_dxf_access"]').count(),
       1,
     );
-    await page.getByText(/DXF liberado/).waitFor();
+    await page.getByText(/Editáveis liberados/).waitFor();
     for (const statusLabel of ["Ativa", "Consumida", "Vencida", "Revogada"]) {
       await page.getByText(statusLabel, { exact: true }).waitFor();
     }

@@ -810,7 +810,19 @@ def download_individual_homologation_pdf(
         and active_module.ID.startswith("energisa")
     )
     op_kind = "cad" if doc_key.startswith(("cad_", "site_", "tri_")) else ("libreoffice" if is_print else "pdf")
-    requires_dxf = doc_key in {"cad_dxf", "site_dxf", "tri_dxf"}
+    _EDITABLE_HOMOLOGATION_DOC_KEYS = frozenset(
+        {
+            "cad_dxf",
+            "site_dxf",
+            "tri_dxf",
+            "official_sheet",
+            "cpfl_anexo_e",
+            "cpfl_anexo_f",
+            "cpfl_anexo_g1",
+            "cpfl_anexo_g2",
+        }
+    )
+    requires_dxf = doc_key in _EDITABLE_HOMOLOGATION_DOC_KEYS
     confirm_free = confirm_header_enabled(x_confirm_free_project)
     integrador = db.get(Integrador, ctx.integrador_id)
     usuario = db.get(Usuario, ctx.usuario_id)

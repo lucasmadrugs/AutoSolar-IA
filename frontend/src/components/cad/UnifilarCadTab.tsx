@@ -296,7 +296,7 @@ export function UnifilarCadTab({
                   </div>
                 )}
                 <p className="text-xs text-[var(--ink-muted)]">
-                  No projeto grátis, diagramas em PDF; <span className="font-mono">.DXF</span> e <span className="font-mono">.SVG</span> editáveis nos projetos pagos ou mediante concessão do suporte.
+                  No projeto grátis, diagramas e documentos saem somente em PDF; <span className="font-mono">.DXF</span>, <span className="font-mono">.SVG</span>, Excel do memorial e modelos editáveis nos projetos pagos ou mediante concessão do suporte.
                 </p>
               </div>
             </div>

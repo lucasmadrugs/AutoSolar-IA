@@ -82,10 +82,11 @@ export function ExtractionEntitlementDialog({ projectCode }: { projectCode: stri
           </p>
 
           <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs leading-relaxed text-[var(--ink-muted)]">
-            No projeto grátis, diagramas e documentos saem em PDF; DXF editável nos projetos pagos
-            ou mediante concessão do suporte. Depois do primeiro arquivo baixado, este projeto fica
-            vinculado ao direito do seu CNPJ: corrigir e baixar novamente em PDF neste mesmo projeto
-            continua livre. Outros projetos permanecem disponíveis como rascunho e prévia com marca
+            No projeto grátis, diagramas e documentos saem somente em PDF; DXF, Excel do memorial e
+            modelos editáveis (.xlsx/.xlsm/.docx) ficam disponíveis nos projetos pagos ou mediante
+            concessão do suporte. Depois do primeiro arquivo baixado, este projeto fica vinculado ao
+            direito do seu CNPJ: corrigir e baixar novamente em PDF neste mesmo projeto continua
+            livre. Outros projetos permanecem disponíveis como rascunho e prévia com marca
             d&apos;água.
           </div>
 

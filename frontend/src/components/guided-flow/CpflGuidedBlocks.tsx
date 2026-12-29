@@ -137,6 +137,13 @@ export function CpflGuidedBlocks({ portal, downloadingDoc, onDownload }: CpflGui
             </div>
           )}
 
+          <div className="flex items-start gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 text-xs text-[var(--ink-secondary)]">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
+            <span>
+              No projeto grátis, as saídas saem somente em PDF (<span className="font-mono">Espelho Serviço 60 (.pdf)</span> e diagramas/documentos em PDF). Os Anexos oficiais E (<span className="font-mono">.docx</span>), F (<span className="font-mono">.xlsx</span>) e G.1/G.2 (<span className="font-mono">.xlsx/.docx</span>) só existem em formato editável nesta versão (sem equivalente PDF oficial) e exigem projeto pago ou concessão do suporte — o pacote grátis CPFL não inclui esses anexos para protocolo completo.
+            </span>
+          </div>
+
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"

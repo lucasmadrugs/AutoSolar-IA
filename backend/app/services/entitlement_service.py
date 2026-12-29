@@ -70,7 +70,7 @@ EVENT_LABELS: Final[dict[str, str]] = {
     "designate_free_project": "Projeto grátis designado (pré-extração)",
     "grant_extra_free_project": "Projeto grátis extra concedido",
     "grant_access_window": "Período de uso liberado",
-    "grant_dxf_access": "Acesso a DXF editável concedido",
+    "grant_dxf_access": "Acesso a editáveis (DXF/Excel/Word) concedido",
     "paid_project_right": "Direito de projeto pago registrado",
     "revoke_grant": "Concessão revogada",
     "suspend_company": "Empresa suspensa",
@@ -100,7 +100,7 @@ DRIFT_FIELD_LABELS: Final[dict[str, str]] = {
     "coords": "coordenadas",
 }
 PREVIEW_WATERMARK_TEXT: Final[str] = "PRÉVIA · AUTOSOLAR IA · SEM EXTRAÇÃO"
-PREVIEW_PDF_ONLY_WATERMARK_TEXT: Final[str] = "PRÉVIA PDF · DXF EDITÁVEL SOB CONCESSÃO"
+PREVIEW_PDF_ONLY_WATERMARK_TEXT: Final[str] = "PRÉVIA PDF · EDITÁVEIS (DXF/EXCEL) SOB CONCESSÃO"
 _MAX_PREVIEW_EDGE_PX: Final[int] = 960
 _BR_UFS: Final[frozenset[str]] = frozenset(
     {
@@ -1161,8 +1161,9 @@ def _raise_dxf_requires_grant() -> None:
         status_code=status.HTTP_403_FORBIDDEN,
         detail=_detail_payload(
             "DXF_REQUIRES_GRANT",
-            "No projeto grátis, os diagramas e documentos saem em PDF. "
-            "O arquivo editável (.DXF / .SVG) exige projeto pago ou concessão de acesso DXF pelo administrador — "
+            "No projeto grátis, os diagramas e documentos saem somente em PDF. "
+            "Arquivos editáveis (.DXF, .SVG, planilhas Excel .XLSX/.XLSM e documentos Word .DOCX) "
+            "exigem projeto pago ou concessão de acesso a editáveis pelo administrador — "
             "solicite liberação ao suporte. Seu direito do projeto grátis não foi consumido.",
         ),
     )
@@ -1171,8 +1172,8 @@ def _raise_dxf_requires_grant() -> None:
 def _raise_confirm_free(project_id: str, designated_project_id: str | None, is_extra: bool) -> None:
     switching = bool(designated_project_id and designated_project_id != project_id)
     pdf_note = (
-        " No projeto grátis, os diagramas e documentos saem em PDF "
-        "(DXF editável fica reservado para projetos pagos ou concessão do administrador)."
+        " No projeto grátis, os diagramas e documentos saem somente em PDF "
+        "(DXF, Excel do memorial e formulários editáveis ficam reservados para projetos pagos ou concessão do administrador)."
     )
     if is_extra:
         msg = (

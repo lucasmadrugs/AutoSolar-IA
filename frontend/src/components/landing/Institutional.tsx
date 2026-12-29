@@ -41,7 +41,7 @@ export function Closing({ hasSession }: { hasSession: boolean }) {
         <p className={s.lead}>
           {hasSession
             ? "Retome o dimensionamento, a proposta e o dossiê da sua equipe."
-            : "Crie a conta e gere o primeiro projeto grátis em PDF (DXF editável nos projetos pagos). Confira cada cálculo antes de assinar."}
+            : "Crie a conta e gere o primeiro projeto grátis em PDF (DXF, Excel do memorial e arquivos editáveis nos projetos pagos). Confira cada cálculo antes de assinar."}
         </p>
         <div className={s.actions}>
           <StartButton hasSession={hasSession} />

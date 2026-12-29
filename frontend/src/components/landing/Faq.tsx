@@ -13,7 +13,7 @@ function buildQuestions(totalConcessionarias: number) {
   ],
   [
     "Os diagramas .DXF abrem no AutoCAD e no LibreCAD?",
-    "Sim. Nos projetos pagos (ou com liberação do suporte), o arquivo .DXF é vetorial e editável nos dois programas, com simbologia, cabos, proteções e carimbo em camadas separadas. No projeto grátis, os diagramas e documentos saem em PDF.",
+    "Sim. Nos projetos pagos (ou com liberação do suporte), o arquivo .DXF é vetorial e editável nos dois programas, com simbologia, cabos, proteções e carimbo em camadas separadas. No projeto grátis, os diagramas e documentos saem somente em PDF (sem .DXF, Excel do memorial ou formulários editáveis).",
   ],
   [
     "O AutoSolar IA já contempla a minha concessionária?",

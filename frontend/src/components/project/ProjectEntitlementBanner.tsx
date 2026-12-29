@@ -123,10 +123,10 @@ export function ProjectEntitlementBanner({
             )}
             <span>
               {entitlement.is_designated_project
-                ? "Este projeto está indicado como seu projeto grátis (diagramas em PDF; DXF editável nos projetos pagos ou concessão do suporte). Você ainda pode trocar antes de baixar o primeiro PDF."
+                ? "Este projeto está indicado como seu projeto grátis (diagramas e documentos em PDF; DXF, Excel do memorial e arquivos editáveis nos projetos pagos ou concessão do suporte). Você ainda pode trocar antes de baixar o primeiro PDF."
                 : entitlement.designated_project_id
-                  ? "Seu CNPJ tem projeto grátis disponível indicado em outro projeto ainda não extraído (diagramas em PDF; DXF editável nos projetos pagos ou concessão do suporte). Você pode trocar para este projeto."
-                  : "Seu CNPJ tem um projeto grátis disponível: diagramas e documentos em PDF; DXF editável nos projetos pagos ou concessão do suporte."}
+                  ? "Seu CNPJ tem projeto grátis disponível indicado em outro projeto ainda não extraído (diagramas e documentos em PDF; DXF, Excel do memorial e arquivos editáveis nos projetos pagos ou concessão do suporte). Você pode trocar para este projeto."
+                  : "Seu CNPJ tem um projeto grátis disponível: diagramas e documentos em PDF; DXF, Excel do memorial e arquivos editáveis nos projetos pagos ou concessão do suporte."}
             </span>
           </div>
           {!entitlement.is_designated_project && (

@@ -1944,6 +1944,23 @@ def generate_unifilar_pdf(
     return dxf_bytes, pdf_bytes
 
 
+EDITABLE_EXPORT_EXTENSIONS: tuple[str, ...] = (
+    ".dxf",
+    ".svg",
+    ".dwg",
+    ".xlsx",
+    ".xlsm",
+    ".xls",
+    ".docx",
+    ".doc",
+    ".csv",
+)
+
+
+def _is_editable_export_file(filename: str) -> bool:
+    return filename.lower().endswith(EDITABLE_EXPORT_EXTENSIONS)
+
+
 @reuse_verified_pdf()
 def _build_all_dossier_artifacts(
     db: Session,
@@ -2071,12 +2088,22 @@ def _build_all_dossier_artifacts(
     if include_dxf:
         files["03_Diagrama_Unifilar.dxf"] = dxf_bytes
     pdf_only_note = (
-        "Diagramas entregues em PDF (arquivo editável .DXF disponível em projetos pagos ou com concessão DXF)."
+        "Pacote grátis somente em PDF: diagramas .DXF, planilhas Excel (.XLSX/.XLSM), "
+        "documentos Word (.DOCX) e CSV editáveis ficam disponíveis em projetos pagos ou com concessão do administrador."
+    )
+    cpfl_free_note = (
+        "Atenção CPFL (pacote grátis): os Anexos oficiais E (.docx), F (.xlsx) e G.1/G.2 (.xlsx/.docx) "
+        "só existem em formato editável (sem equivalente PDF oficial nesta versão) e ficam reservados "
+        "a projetos pagos ou com concessão do administrador. O pacote grátis CPFL entrega o Espelho do Serviço 60 "
+        "e os documentos técnicos em PDF e não compõe dossiê completo para protocolo sem os anexos editáveis."
     )
     if dossier.official_forms:
         if include_zip_extras:
+            listed_official = [
+                k for k in official_files if include_dxf or not _is_editable_export_file(k)
+            ]
             lines = [
-                "Arquivos para revisão e assinatura pelo responsável técnico", *official_files,
+                "Arquivos para revisão e assinatura pelo responsável técnico", *listed_official,
                 dossier.status_desenho, dossier.status_assinatura, *dossier.alertas_normativos,
                 *(f"{key} · {value}" for key, value in dossier.entregaveis.items()),
             ]
@@ -2088,9 +2115,12 @@ def _build_all_dossier_artifacts(
         if include_zip_extras:
             has_benef = bool(dossier.credit_allocations)
             g_note = "Anexo G.1/G.2 incluído conforme aplicabilidade." if has_benef else "Anexo G.1: não aplicável — autoconsumo local sem UCs beneficiárias."
+            listed_cpfl = [
+                k for k in cpfl_official_files if include_dxf or not _is_editable_export_file(k)
+            ]
             lines = [
                 "Pacote CPFL de estudo/revisão no escopo BT (apto_para_protocolo = False até prova externa).",
-                "Modelos oficiais incluídos: " + ", ".join(cpfl_official_files.keys()),
+                "Modelos oficiais incluídos: " + (", ".join(listed_cpfl) if listed_cpfl else "nenhum arquivo oficial PDF nesta configuração."),
                 "Anexo F substitui o memorial descritivo genérico (não anexar duplicado).",
                 g_note,
                 dossier.status_desenho,
@@ -2098,6 +2128,7 @@ def _build_all_dossier_artifacts(
                 *dossier.alertas_normativos,
             ]
             if not include_dxf:
+                lines.append(cpfl_free_note)
                 lines.append(pdf_only_note)
             files["00_Pendencias.txt"] = "\n".join(lines).encode()
         return dossier, files
@@ -2109,7 +2140,10 @@ def _build_all_dossier_artifacts(
     elif includes_comp:
         files[documents.COMPENSATION] = documents.compensation_pdf(project, dossier, fc)
     if includes_excel and include_zip_extras:
-        documents.insert_memorial(files, memorial, (documents.SHEET, documents.memorial_sheet(project, dossier)))
+        if include_dxf:
+            documents.insert_memorial(files, memorial, (documents.SHEET, documents.memorial_sheet(project, dossier)))
+        else:
+            files[memorial[0]] = memorial_pdf
         lines = [
             dossier.status_desenho, dossier.status_assinatura, *dossier.alertas_normativos,
             *(f"{key} · {value}" for key, value in dossier.entregaveis.items()),
@@ -2119,6 +2153,8 @@ def _build_all_dossier_artifacts(
         files["00_Pendencias.txt"] = "\n".join(lines).encode()
     else:
         files[memorial[0]] = memorial_pdf
+        if not include_dxf and include_zip_extras and "00_Pendencias.txt" not in files:
+            files["00_Pendencias.txt"] = pdf_only_note.encode()
     return dossier, files
 
 
@@ -2164,15 +2200,16 @@ def generate_homologation_zip(
             item.filename
             for item in dossier.package_files
             if item.filename != "Localizacao_SIRGAS2000_Estudo.dxf"
-            and (include_dxf or not item.filename.lower().endswith(".dxf"))
+            and (include_dxf or not _is_editable_export_file(item.filename))
         }
         files = {
             fname: content
             for fname, content in files.items()
             if (fname in allowed_pronto or safe_annex_re.fullmatch(fname))
-            and (include_dxf or not fname.lower().endswith(".dxf"))
+            and (include_dxf or not _is_editable_export_file(fname))
         }
 
+    crosscheck_files = dict(files)
     eng = compute_engineering_result(project, db=db, config_override=config_override.model_dump(exclude_unset=True) if config_override else None)
     art_draft = build_art_draft(project, profile, eng=eng)
     proposal = build_commercial_proposal_analysis(project)
@@ -2182,11 +2219,17 @@ def generate_homologation_zip(
         eng,
         art_draft,
         proposal,
-        dxf_bytes=files.get("03_Diagrama_Unifilar.dxf"),
-        generated_files=files,
-        xlsm_cells=generated_sheet_cells(files),
+        dxf_bytes=crosscheck_files.get("03_Diagrama_Unifilar.dxf"),
+        generated_files=crosscheck_files,
+        xlsm_cells=generated_sheet_cells(crosscheck_files),
         overrides=crosscheck_overrides,
     )
+    if not include_dxf:
+        files = {
+            fname: content
+            for fname, content in files.items()
+            if not _is_editable_export_file(fname)
+        }
     manifest = build_dossier_manifest(
         project,
         profile,
@@ -2286,7 +2329,7 @@ def generate_unified_dossier_pdf(
             ordered_specs.insert(index + 1, ("03B", board.TITLE, board.STEM + ".pdf"))
     elif PORTAL_MIRROR_PDF in files:
         ordered_specs = [row for row in ordered_specs if row[0] not in ("01", "02")]
-        ordered_specs.insert(0, ("08", "Espelho Assistido · Serviço 60 CPFL (editáveis E/F/G no ZIP)", PORTAL_MIRROR_PDF))
+        ordered_specs.insert(0, ("08", "Espelho Assistido · Serviço 60 CPFL (anexos oficiais E/F/G em .docx/.xlsx sob projeto pago ou concessão)", PORTAL_MIRROR_PDF))
     elif neo_docs.LIST in files:
         ordered_specs.append(("08", "Lista de compensação", neo_docs.LIST))
         if neo_docs.REPORT in files:
