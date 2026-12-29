@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ProjectAutosaveCoordinator } from "@/hooks/useProjectAutosave";
@@ -22,16 +22,17 @@ export function EssReview({ projectId, report, deadlines, onFlowUpdated, coordin
   const [busy, setBusy] = useState("");
   const [editing, setEditing] = useState("");
   const [error, setError] = useState<{ id: string; reload: boolean; message: string } | null>(null);
+  const [focusTarget, setFocusTarget] = useState<{ id: string; selector?: string } | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const pending = report.items.filter((i) => !i.confirmed).length;
 
-  function focus(id: string, selector = "h3") {
-    requestAnimationFrame(() => {
-      const root = panel.current;
-      const row = root?.querySelector(`[data-ess="${id}"]`);
-      (row?.querySelector<HTMLElement>(selector) ?? root)?.focus();
-    });
-  }
+  // O próximo frame pode anteceder a montagem do botão de recuperação do 409.
+  useLayoutEffect(() => {
+    if (!focusTarget) return;
+    const root = panel.current;
+    const row = root?.querySelector(`[data-ess="${focusTarget.id}"]`);
+    (row?.querySelector<HTMLElement>(focusTarget.selector ?? "h3") ?? root)?.focus();
+  }, [focusTarget]);
 
   function edit(id: string) {
     setEditing(id);
@@ -52,7 +53,7 @@ export function EssReview({ projectId, report, deadlines, onFlowUpdated, coordin
         markSaved: true,
       });
       onFlowUpdated(next);
-      focus(item.id);
+      setFocusTarget({ id: item.id });
     } catch (err) {
       const status = err instanceof ApiResponseError ? err.status : 0;
       const reload = refresh || status === 409 || status === 503;
@@ -66,7 +67,7 @@ export function EssReview({ projectId, report, deadlines, onFlowUpdated, coordin
             ? "Confira o documento, o formato do PDF e os dados deste item."
             : "Não foi possível salvar. Confira a conexão e tente novamente.";
       setError({ id: item.id, reload, message });
-      focus(item.id, reload ? "[data-reload]" : "[role=alert]");
+      setFocusTarget({ id: item.id, selector: reload ? "[data-reload]" : "[role=alert]" });
     } finally {
       setBusy("");
     }
@@ -265,7 +266,7 @@ export function EssReview({ projectId, report, deadlines, onFlowUpdated, coordin
                       className={actionStyle}
                       onClick={() => {
                         edit("");
-                        focus(item.id);
+                        setFocusTarget({ id: item.id });
                       }}
                     >
                       Cancelar
