@@ -97,6 +97,7 @@ class EditorManifest(BaseModel):
     zones: list[Zone]
     insert_slots: list[InsertSlot]
     preview: Image
+    preview_watermark_applied: bool = False
     alertas_normativos: list[str]
     overrides_ativos: dict[str, ZoneEdit]
 

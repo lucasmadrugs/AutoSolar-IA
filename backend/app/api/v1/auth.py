@@ -323,6 +323,16 @@ def login_integrador(
             detail="E-mail ou senha inválidos.",
         )
 
+    from app.services.entitlement_service import get_effective_suspension
+
+    susp_scope, susp_reason = get_effective_suspension(integrador, usuario, for_login=True)
+    if susp_scope == "login":
+        suffix = f" Motivo informado: {susp_reason}" if susp_reason else ""
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Acesso temporariamente suspenso pelo administrador da plataforma.{suffix}",
+        )
+
     from app.services.session_service import create_session_and_issue_cookies
 
     clear_login_failures(db, client_ip=client_ip, normalized_email=normalized_email)

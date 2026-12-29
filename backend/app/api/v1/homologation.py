@@ -772,10 +772,17 @@ def download_individual_homologation_pdf(
     payload: HomologationConfigInput | None = None,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    x_confirm_free_project: str | None = Header(default=None, alias="X-Confirm-Free-Project"),
 ) -> Response:
     """Baixa individualmente qualquer documento PDF do dossiê de homologação."""
     import time
     from app.core.resource_guards import guarded_operation
+    from app.models.integrador import Integrador, Usuario
+    from app.services.entitlement_service import (
+        commit_extraction_and_record,
+        confirm_header_enabled,
+        preflight_extraction_entitlement,
+    )
     from app.services.quota_service import enforce_operation_quota, record_usage_event
 
     project = get_owned_project_or_403(db, project_id, ctx, lock=False)
@@ -789,15 +796,25 @@ def download_individual_homologation_pdf(
         and active_module.ID.startswith("energisa")
     )
     op_kind = "cad" if doc_key.startswith(("cad_", "site_", "tri_")) else ("libreoffice" if is_print else "pdf")
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload, verify_art_bytes=True)
+    require_export(dossier)
+    confirm_free = confirm_header_enabled(x_confirm_free_project)
+    integrador = db.get(Integrador, ctx.integrador_id)
+    usuario = db.get(Usuario, ctx.usuario_id)
+    preflight = preflight_extraction_entitlement(
+        db,
+        project=project,
+        integrador=integrador,
+        usuario=usuario,
+        confirm_free_project=confirm_free,
+    )
     attempt_id = enforce_operation_quota(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation=op_kind
     )
-    profile = _get_tenant_profile(project, db, ctx.integrador_id)
     started = time.monotonic()
     try:
         with guarded_operation(op_kind, tenant=ctx.integrador_id):
-            dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload, verify_art_bytes=True)
-            require_export(dossier)
             safe_code = project.code.replace("/", "-")
 
             media_type = "application/pdf"
@@ -892,6 +909,17 @@ def download_individual_homologation_pdf(
             detail=f"Erro ao gerar documento '{doc_key}'.",
         ) from exc
 
+    commit_extraction_and_record(
+        db,
+        project=project,
+        integrador=integrador,
+        usuario=usuario,
+        preflight=preflight,
+        extraction_type="homologation_document",
+        artifact_key=doc_key,
+        payload_bytes=pdf_bytes,
+        confirm_free_project=confirm_free,
+    )
     record_usage_event(
         db,
         attempt_id=attempt_id,
@@ -984,10 +1012,17 @@ def download_homologation_zip(
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
     x_declaracao: Literal["revisao-tecnica-v1"] = Header(...),
+    x_confirm_free_project: str | None = Header(default=None, alias="X-Confirm-Free-Project"),
 ) -> Response:
     """Gera e devolve o Dossiê Completo (.ZIP) padronizado para upload nos portais das concessionárias."""
     import time
     from app.core.resource_guards import guarded_operation
+    from app.models.integrador import Integrador, Usuario
+    from app.services.entitlement_service import (
+        commit_extraction_and_record,
+        confirm_header_enabled,
+        preflight_extraction_entitlement,
+    )
     from app.services.quota_service import enforce_operation_quota, record_usage_event
 
     project = get_owned_project_or_403(db, project_id, ctx, lock=False)
@@ -995,6 +1030,16 @@ def download_homologation_zip(
     from app.services.guided_flow_service import record_artifact_generation
 
     _check_export(db, project, profile, export_mode, payload)
+    confirm_free = confirm_header_enabled(x_confirm_free_project)
+    integrador = db.get(Integrador, ctx.integrador_id)
+    usuario = db.get(Usuario, ctx.usuario_id)
+    preflight = preflight_extraction_entitlement(
+        db,
+        project=project,
+        integrador=integrador,
+        usuario=usuario,
+        confirm_free_project=confirm_free,
+    )
     attempt_id = enforce_operation_quota(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="zip"
     )
@@ -1019,6 +1064,17 @@ def download_homologation_zip(
             detail="Erro ao empacotar Dossiê .ZIP.",
         ) from exc
 
+    commit_extraction_and_record(
+        db,
+        project=project,
+        integrador=integrador,
+        usuario=usuario,
+        preflight=preflight,
+        extraction_type="dossier_zip",
+        artifact_key=export_mode,
+        payload_bytes=zip_bytes,
+        confirm_free_project=confirm_free,
+    )
     db.expire_all()
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
@@ -1070,13 +1126,31 @@ def download_homologation_unified_pdf(
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
     x_declaracao: Literal["revisao-tecnica-v1"] = Header(...),
+    x_confirm_free_project: str | None = Header(default=None, alias="X-Confirm-Free-Project"),
 ) -> Response:
     """Gera e devolve o Dossiê Unificado em PDF Único com capa e índice paginado."""
+    from app.models.integrador import Integrador, Usuario
+    from app.services.entitlement_service import (
+        commit_extraction_and_record,
+        confirm_header_enabled,
+        preflight_extraction_entitlement,
+    )
+
     project = get_owned_project_or_403(db, project_id, ctx, lock=False)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     from app.services.guided_flow_service import record_artifact_generation
 
     _check_export(db, project, profile, export_mode, payload)
+    confirm_free = confirm_header_enabled(x_confirm_free_project)
+    integrador = db.get(Integrador, ctx.integrador_id)
+    usuario = db.get(Usuario, ctx.usuario_id)
+    preflight = preflight_extraction_entitlement(
+        db,
+        project=project,
+        integrador=integrador,
+        usuario=usuario,
+        confirm_free_project=confirm_free,
+    )
     try:
         with metered_operation(db, ctx, "pdf"):
             pdf_bytes, pdf_name = generate_unified_dossier_pdf(
@@ -1091,6 +1165,19 @@ def download_homologation_unified_pdf(
             detail="Erro ao gerar Dossiê Unificado PDF.",
         ) from exc
 
+    # Libera transação de uso antes de abrir a sessão curta do livro (evita lock duplo no SQLite).
+    db.commit()
+    commit_extraction_and_record(
+        db,
+        project=project,
+        integrador=integrador,
+        usuario=usuario,
+        preflight=preflight,
+        extraction_type="dossier_unified_pdf",
+        artifact_key=export_mode,
+        payload_bytes=pdf_bytes,
+        confirm_free_project=confirm_free,
+    )
     db.expire_all()
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)

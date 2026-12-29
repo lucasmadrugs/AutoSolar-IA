@@ -265,6 +265,19 @@ def rotate_refresh_session(
         db.commit()
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Integrador inativo.")
 
+    from app.services.entitlement_service import get_effective_suspension
+
+    susp_scope, susp_reason = get_effective_suspension(integrador, usuario, for_login=True)
+    if susp_scope == "login":
+        revoke_all_user_sessions(db, usuario_id=usuario.id, reason="account_suspended")
+        clear_auth_cookies(response)
+        db.commit()
+        suffix = f" Motivo informado: {susp_reason}" if susp_reason else ""
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Acesso temporariamente suspenso pelo administrador da plataforma.{suffix}",
+        )
+
     # Consome o refresh token atual e emite novo JTI na mesma família
     refresh_delta = timedelta(days=settings.jwt_refresh_token_days)
     if not same_rotation:

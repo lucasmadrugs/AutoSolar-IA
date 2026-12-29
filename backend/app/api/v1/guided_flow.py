@@ -6,7 +6,7 @@ import re
 from datetime import datetime, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, Response, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -764,15 +764,46 @@ def download_module_conference_pdf(
     doc_id: str,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    x_confirm_free_project: str | None = Header(default=None, alias="X-Confirm-Free-Project"),
 ) -> Response:
     """Baixa PDF de conferência/transcrição para subetapas sem template oficial (bloqueado se houver erro grave)."""
+    from app.models.integrador import Integrador, Usuario
+    from app.services.entitlement_service import (
+        commit_extraction_and_record,
+        confirm_header_enabled,
+        preflight_extraction_entitlement,
+    )
+
     project = get_owned_project_or_403(db, project_id, ctx)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     dossier = evaluate_homologation_dossier(db, project, profile)
     require_export(dossier)
+    confirm_free = confirm_header_enabled(x_confirm_free_project)
+    integrador = db.get(Integrador, ctx.integrador_id)
+    usuario = db.get(Usuario, ctx.usuario_id)
+    preflight = preflight_extraction_entitlement(
+        db,
+        project=project,
+        integrador=integrador,
+        usuario=usuario,
+        confirm_free_project=confirm_free,
+    )
     flow = build_guided_flow_response(db, project, profile)
     with metered_operation(db, ctx, "pdf"):
         pdf_bytes, filename = generate_module_conference_pdf(project, profile, flow, doc_id)
+
+    db.commit()
+    commit_extraction_and_record(
+        db,
+        project=project,
+        integrador=integrador,
+        usuario=usuario,
+        preflight=preflight,
+        extraction_type="module_conference_pdf",
+        artifact_key=doc_id,
+        payload_bytes=pdf_bytes,
+        confirm_free_project=confirm_free,
+    )
 
     record_audit_log(
         db,

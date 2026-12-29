@@ -99,6 +99,17 @@ def _render(projeto_id, options, db, ctx, *, save=False, request: Request | None
             raise HTTPException(409, "Revisão em conflito. Reabra o editor para carregar a versão atual.") from exc
     else:
         db.commit()
+        from app.models.integrador import Integrador
+        from app.services.entitlement_service import (
+            apply_preview_watermark_svg,
+            should_watermark_project_preview,
+        )
+
+        integrador = db.get(Integrador, ctx.integrador_id)
+        if integrador is not None and result.preview and result.preview.data:
+            if should_watermark_project_preview(db, project=project, integrador=integrador):
+                result.preview.data = apply_preview_watermark_svg(result.preview.data)
+                result.preview_watermark_applied = True
     result.project_versao = int(getattr(project, "versao", 1) or 1)
     if response is not None:
         set_version_headers(response, project)
