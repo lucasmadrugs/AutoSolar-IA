@@ -309,7 +309,7 @@ def test_postgres_013_idempotent_reversible_and_private(engine):
 
 
 @pytest.mark.skipif(not os.getenv("AUTOSOLAR_TEST_POSTGRES_URL"), reason="PostgreSQL descartável do CI")
-def test_postgres_invite_survives_tenant_role_switch(engine, monkeypatch):
+def test_postgres_invite_survives_tenant_role_switch(engine, monkeypatch, request):
     sql = Path(__file__).resolve().parents[1] / "migrations/sql/013_beta_invites.sql"
     with engine.begin() as conn:
         conn.execute(text(sql.read_text()))
@@ -327,6 +327,8 @@ def test_postgres_invite_survives_tenant_role_switch(engine, monkeypatch):
 
     with browser() as staff, browser() as visitor:
         actor = _register(staff, empresa="Teste PG", email=f"{uuid4().hex}@example.org")["user"]
+        # A suíte também testa o bootstrap do primeiro admin na mesma instância.
+        request.addfinalizer(lambda: _set_roles(engine, actor["usuario_id"], platform_role=None))
         _set_roles(engine, actor["usuario_id"], platform_role="platform_admin")
         monkeypatch.setattr(beta, "beta_closed", True)
         email = f"{uuid4().hex}@example.org"
