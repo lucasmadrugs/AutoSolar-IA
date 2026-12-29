@@ -1,6 +1,7 @@
 "use client";
 
 import { DiagramViewport } from "./DiagramViewport";
+import { PreviewWatermarkOverlay } from "@/components/project/PreviewWatermarkOverlay";
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle, ArrowLeft, Check, ChevronRight, Eye, EyeOff, Layers, Loader2,
@@ -391,6 +392,7 @@ export function DiagramBoard({
                 className={showSlots ? "bg-[var(--success-bg)] text-[var(--success-text)]" : ""} onClick={() => setShowSlots(!showSlots)}>
                 {showSlots ? <Eye /> : <EyeOff />} <span className="hidden sm:inline">Inserções</span>
               </Button>
+              {model.preview_watermark_applied && <PreviewWatermarkOverlay className="ml-auto" />}
             </div>
             <div className="min-h-0 flex-1">
               <DiagramViewport key={model.variante} svg={model.preview.data} alt="Prévia vetorial do diagrama"

@@ -28,6 +28,8 @@ import { ProjectOverviewHub } from "@/components/guided-flow/ProjectOverviewHub"
 import { UtilityDocumentsStep } from "@/components/guided-flow/UtilityDocumentsStep";
 import { UtilityNormasDrawer } from "@/components/library/UtilityNormasDrawer";
 import { usePlatformContext } from "@/components/layout/PlatformContext";
+import { ExtractionEntitlementDialog } from "@/components/project/ExtractionEntitlementDialog";
+import { PreviewWatermarkOverlay } from "@/components/project/PreviewWatermarkOverlay";
 import { ProjectAutosaveStatus } from "@/components/project/ProjectAutosaveStatus";
 import { ProjectConflictDialog } from "@/components/project/ProjectConflictDialog";
 import { ProjectCrmCard } from "@/components/project/ProjectCrmCard";
@@ -51,6 +53,7 @@ import {
   duplicateProject,
   getDocumentSignedDownloadUrl,
   getProject,
+  getProjectEntitlement,
   getProjectGuidedFlow,
   resolveAssetUrl,
   updateProject,
@@ -62,6 +65,7 @@ import type {
   EtapaFluxoId,
   GuidedFlowResponse,
   Project,
+  ProjectEntitlementStatus,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -97,6 +101,7 @@ function ProjectDetailContent() {
   const [focusField, setFocusField] = useState<string | null>(null);
   const [siteNotice, setSiteNotice] = useState("");
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [entitlement, setEntitlement] = useState<ProjectEntitlementStatus | null>(null);
 
   const [datasheetPreview, setDatasheetPreview] = useState<DatasheetPreviewTarget | null>(null);
   const [updatingUtility, setUpdatingUtility] = useState<boolean>(false);
@@ -170,6 +175,27 @@ function ProjectDetailContent() {
   useEffect(() => {
     return () => setProjectContext(null);
   }, [setProjectContext]);
+
+  useEffect(() => {
+    const projectId = project?.id;
+    if (!projectId) return;
+    let active = true;
+    const loadEntitlement = () => {
+      getProjectEntitlement(projectId)
+        .then((data) => {
+          if (active) setEntitlement(data);
+        })
+        .catch(() => {
+          // prévia e rascunhos seguem acessíveis mesmo sem status carregado
+        });
+    };
+    loadEntitlement();
+    window.addEventListener("autosolar:entitlement-updated", loadEntitlement);
+    return () => {
+      active = false;
+      window.removeEventListener("autosolar:entitlement-updated", loadEntitlement);
+    };
+  }, [project?.id, reloadNonce]);
 
   useEffect(() => {
     if (!params?.id) return;
@@ -600,6 +626,41 @@ function ProjectDetailContent() {
         />
 
         <div id="journey-content" tabIndex={-1} className="space-y-5 focus:outline-none">
+        {entitlement &&
+          (entitlement.blocked_code === "ACCOUNT_SUSPENDED" ||
+            entitlement.blocked_code === "IDENTITY_DRIFT_BLOCKED" ||
+            (entitlement.blocked_code === "FREE_QUOTA_EXHAUSTED" &&
+              (activeEtapa === "diagramas" ||
+                activeEtapa === "dossie" ||
+                activeEtapa === "proposta" ||
+                activeEtapa === "documentos_concessionaria"))) &&
+          entitlement.blocked_message && (
+            <StatusAlert
+              severity={entitlement.blocked_code === "FREE_QUOTA_EXHAUSTED" ? "warning" : "blocking"}
+              severityLabel={
+                entitlement.blocked_code === "ACCOUNT_SUSPENDED"
+                  ? "Suspenso"
+                  : entitlement.blocked_code === "IDENTITY_DRIFT_BLOCKED"
+                    ? "Identidade alterada"
+                    : "Direito utilizado"
+              }
+              title={
+                entitlement.blocked_code === "ACCOUNT_SUSPENDED"
+                  ? "Extração de arquivos suspensa"
+                  : entitlement.blocked_code === "IDENTITY_DRIFT_BLOCKED"
+                    ? "Este projeto já está vinculado a outro cliente"
+                    : "Projeto grátis deste CNPJ já utilizado"
+              }
+              description={entitlement.blocked_message}
+            />
+          )}
+        {entitlement?.preview_watermark_required &&
+          !entitlement.blocked_code?.startsWith("FREE_QUOTA") &&
+          (activeEtapa === "dossie" || activeEtapa === "proposta") && (
+            <div>
+              <PreviewWatermarkOverlay />
+            </div>
+          )}
         {/* CRM preservado na Visão geral */}
         <div hidden={activeEtapa !== "visao_geral"}>
           <ProjectCrmCard
@@ -1016,6 +1077,7 @@ function ProjectDetailContent() {
         handler={coordinator.activeConflict}
         onDuplicateProject={handleDuplicateFromConflict}
       />
+      <ExtractionEntitlementDialog projectCode={project.code} />
     </>
   );
 }

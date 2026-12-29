@@ -20,6 +20,7 @@ import type {
   EquipmentDocument,
   EquipmentLibraryQuery,
   EquipmentSyncResponse,
+  FreeProjectConfirmationDetail,
   GuidedFlowResponse,
   GuidedFlowStateUpdate,
   GuidedUploadKind,
@@ -39,6 +40,7 @@ import type {
   NormaStatusVerificacao,
   Project,
   ProjectCreateInput,
+  ProjectEntitlementStatus,
   KitSite,
   ProjectCrm,
   ProjectDeliveryChecklist,
@@ -133,6 +135,186 @@ export class ApiResponseError extends Error {
       this.conflict = detailObj as unknown as import("./projectAutosave").VersionConflictDetail;
     }
   }
+}
+
+export const ENTITLEMENT_ERROR_CODES = new Set([
+  "FREE_PROJECT_CONFIRMATION_REQUIRED",
+  "FREE_PROJECT_CONFIRMATION_CANCELLED",
+  "FREE_QUOTA_EXHAUSTED",
+  "IDENTITY_DRIFT_BLOCKED",
+  "ACCOUNT_SUSPENDED",
+  "CNPJ_REQUIRED",
+  "CNPJ_DIVERGENT",
+  "CNPJ_INVALID",
+]);
+
+export class ExtractionEntitlementError extends Error {
+  public readonly status: number;
+  public readonly code: string;
+  public readonly detail?: Record<string, unknown>;
+
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    detail?: Record<string, unknown>,
+  ) {
+    super(message);
+    this.name = "ExtractionEntitlementError";
+    this.status = status;
+    this.code = code;
+    this.detail = detail;
+  }
+}
+
+type FreeProjectConfirmer = (detail: FreeProjectConfirmationDetail) => Promise<boolean>;
+let freeProjectConfirmer: FreeProjectConfirmer | null = null;
+
+export function registerFreeProjectConfirmer(cb: FreeProjectConfirmer): () => void {
+  freeProjectConfirmer = cb;
+  return () => {
+    if (freeProjectConfirmer === cb) {
+      freeProjectConfirmer = null;
+    }
+  };
+}
+
+function notifyEntitlementUpdated(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("autosolar:entitlement-updated"));
+  }
+}
+
+export async function parseExtractionErrorResponse(
+  res: Response,
+  fallbackMessage: string,
+): Promise<{ message: string; code?: string; detailObj?: Record<string, unknown> }> {
+  let message = fallbackMessage;
+  let code: string | undefined;
+  let detailObj: Record<string, unknown> | undefined;
+  try {
+    const data = await res.json();
+    const detail = data?.detail;
+    if (typeof detail === "string") {
+      message = detail;
+    } else if (Array.isArray(detail)) {
+      message = detail
+        .map((item) => (typeof item === "string" ? item : JSON.stringify(item)))
+        .join(" · ");
+    } else if (detail && typeof detail === "object") {
+      detailObj = detail as Record<string, unknown>;
+      if (typeof detailObj.message === "string") message = detailObj.message;
+      if (typeof detailObj.code === "string") code = detailObj.code;
+    }
+  } catch {
+    // mantém mensagem fallback
+  }
+  return { message, code, detailObj };
+}
+
+async function fetchExtractionWithEntitlement(
+  path: string,
+  init: RequestInit,
+  fallbackError: string,
+  confirmFreeProject?: boolean,
+): Promise<Response> {
+  const buildHeaders = (confirmed: boolean): Record<string, string> => {
+    const base: Record<string, string> = {};
+    if (init.headers) {
+      if (init.headers instanceof Headers) {
+        init.headers.forEach((value, key) => {
+          base[key] = value;
+        });
+      } else if (Array.isArray(init.headers)) {
+        for (const [key, value] of init.headers) {
+          base[key] = value;
+        }
+      } else {
+        Object.assign(base, init.headers);
+      }
+    }
+    if (confirmed) {
+      base["X-Confirm-Free-Project"] = "1";
+    }
+    return base;
+  };
+
+  let confirmed = Boolean(confirmFreeProject);
+  let res = await apiFetch(path, { ...init, headers: buildHeaders(confirmed) });
+
+  if (!res.ok && res.status === 409 && !confirmed) {
+    const parsed = await parseExtractionErrorResponse(res, fallbackError);
+    if (parsed.code === "FREE_PROJECT_CONFIRMATION_REQUIRED") {
+      if (freeProjectConfirmer) {
+        const accepted = await freeProjectConfirmer({
+          code: "FREE_PROJECT_CONFIRMATION_REQUIRED",
+          message: parsed.message,
+          project_id:
+            typeof parsed.detailObj?.project_id === "string"
+              ? parsed.detailObj.project_id
+              : undefined,
+          designated_project_id:
+            typeof parsed.detailObj?.designated_project_id === "string"
+              ? parsed.detailObj.designated_project_id
+              : null,
+          is_extra_free_project: Boolean(parsed.detailObj?.is_extra_free_project),
+        });
+        if (!accepted) {
+          throw new ExtractionEntitlementError(
+            409,
+            "FREE_PROJECT_CONFIRMATION_CANCELLED",
+            "Download cancelado. O direito do projeto grátis não foi consumido.",
+          );
+        }
+        confirmed = true;
+        res = await apiFetch(path, { ...init, headers: buildHeaders(true) });
+      } else {
+        throw new ExtractionEntitlementError(
+          409,
+          "FREE_PROJECT_CONFIRMATION_REQUIRED",
+          parsed.message,
+          parsed.detailObj,
+        );
+      }
+    } else if (parsed.code && ENTITLEMENT_ERROR_CODES.has(parsed.code)) {
+      throw new ExtractionEntitlementError(res.status, parsed.code, parsed.message, parsed.detailObj);
+    } else {
+      throw new Error(parsed.message);
+    }
+  }
+
+  if (!res.ok) {
+    const parsed = await parseExtractionErrorResponse(res, fallbackError);
+    if (parsed.code && ENTITLEMENT_ERROR_CODES.has(parsed.code)) {
+      throw new ExtractionEntitlementError(res.status, parsed.code, parsed.message, parsed.detailObj);
+    }
+    throw new Error(parsed.message);
+  }
+
+  notifyEntitlementUpdated();
+  return res;
+}
+
+export async function getProjectEntitlement(projectId: string): Promise<ProjectEntitlementStatus> {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/entitlement`, {
+    cache: "no-store",
+  });
+  return handleResponse<ProjectEntitlementStatus>(res);
+}
+
+export async function designateFreeProject(
+  projectId: string,
+): Promise<{ status: string; designated_project_id: string; entitlement: ProjectEntitlementStatus }> {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/entitlement/designate`, {
+    method: "POST",
+  });
+  const data = await handleResponse<{
+    status: string;
+    designated_project_id: string;
+    entitlement: ProjectEntitlementStatus;
+  }>(res);
+  notifyEntitlementUpdated();
+  return data;
 }
 
 function buildProjectWriteHeaders(
@@ -557,22 +739,18 @@ export async function downloadProjectProposalPdf(
   projectId: string,
   projectCode: string,
   payload?: ProposalConfigInput,
+  confirmFreeProject?: boolean,
 ): Promise<{ filename: string; size: number }> {
-  const res = await apiFetch(`/api/v1/projects/${projectId}/proposal/pdf`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: payload ? JSON.stringify(payload) : "{}",
-  });
-  if (!res.ok) {
-    let detail = `Erro ao gerar PDF (HTTP ${res.status})`;
-    try {
-      const data = await res.json();
-      if (typeof data?.detail === "string") detail = data.detail;
-    } catch {
-      // ignora
-    }
-    throw new Error(detail);
-  }
+  const res = await fetchExtractionWithEntitlement(
+    `/api/v1/projects/${projectId}/proposal/pdf`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload ? JSON.stringify(payload) : "{}",
+    },
+    "Erro ao gerar PDF",
+    confirmFreeProject,
+  );
   const blob = await res.blob();
   const filename =
     res.headers.get("X-Proposal-Filename") || `Proposta_Comercial_${projectCode}.pdf`;
@@ -673,22 +851,18 @@ export async function downloadUnifilarDxf(
   projectId: string,
   projectCode: string,
   payload: UnifilarRequest,
+  confirmFreeProject?: boolean,
 ): Promise<{ filename: string; size: number }> {
-  const res = await apiFetch(`/api/v1/projects/${projectId}/cad/unifilar/dxf`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) {
-    let detail = `Erro ao gerar arquivo .DXF (HTTP ${res.status})`;
-    try {
-      const data = await res.json();
-      if (typeof data?.detail === "string") detail = data.detail;
-    } catch {
-      // ignora
-    }
-    throw new Error(detail);
-  }
+  const res = await fetchExtractionWithEntitlement(
+    `/api/v1/projects/${projectId}/cad/unifilar/dxf`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    "Erro ao gerar arquivo .DXF",
+    confirmFreeProject,
+  );
   const blob = await res.blob();
   const filename = res.headers.get("X-Cad-Filename") || `Unifilar_${projectCode}.dxf`;
   return triggerBrowserDownload(blob, filename);
@@ -698,15 +872,18 @@ export async function downloadUnifilarSvg(
   projectId: string,
   projectCode: string,
   payload: UnifilarRequest,
+  confirmFreeProject?: boolean,
 ): Promise<{ filename: string; size: number }> {
-  const res = await apiFetch(`/api/v1/projects/${projectId}/cad/unifilar/svg`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) {
-    throw new Error(`Erro ao gerar prévia SVG (HTTP ${res.status})`);
-  }
+  const res = await fetchExtractionWithEntitlement(
+    `/api/v1/projects/${projectId}/cad/unifilar/svg`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    "Erro ao gerar arquivo SVG",
+    confirmFreeProject,
+  );
   const blob = await res.blob();
   const filename = res.headers.get("X-Cad-Filename") || `Unifilar_${projectCode}.svg`;
   return triggerBrowserDownload(blob, filename);
@@ -844,22 +1021,18 @@ export async function downloadHomologationDocument(
   projectCode: string,
   docKey: HomologationDocumentKey,
   payload?: HomologationConfigInput,
+  confirmFreeProject?: boolean,
 ): Promise<{ filename: string; size: number }> {
-  const res = await apiFetch(`/api/v1/projects/${projectId}/homologation/document/${docKey}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: payload ? JSON.stringify(payload) : "{}",
-  });
-  if (!res.ok) {
-    let detail = `Erro ao gerar documento (HTTP ${res.status})`;
-    try {
-      const data = await res.json();
-      if (typeof data?.detail === "string") detail = data.detail;
-    } catch {
-      // ignora
-    }
-    throw new Error(detail);
-  }
+  const res = await fetchExtractionWithEntitlement(
+    `/api/v1/projects/${projectId}/homologation/document/${docKey}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload ? JSON.stringify(payload) : "{}",
+    },
+    "Erro ao gerar documento",
+    confirmFreeProject,
+  );
   const blob = await res.blob();
   const extension =
     docKey === "official_sheet"
@@ -882,25 +1055,18 @@ export async function downloadHomologationZip(
   projectCode: string,
   payload?: HomologationConfigInput,
   exportMode: "estudo" | "pronto" = "estudo",
+  confirmFreeProject?: boolean,
 ): Promise<{ filename: string; size: number }> {
-  const res = await apiFetch(
+  const res = await fetchExtractionWithEntitlement(
     `/api/v1/projects/${projectId}/homologation/dossier/zip?export_mode=${exportMode}`,
     {
       method: "POST",
       headers: { ...declaration(confirmed, "revisao-tecnica-v1"), "Content-Type": "application/json" },
       body: payload ? JSON.stringify(payload) : "{}",
     },
+    "Erro ao empacotar Dossiê .ZIP",
+    confirmFreeProject,
   );
-  if (!res.ok) {
-    let detail = `Erro ao empacotar Dossiê .ZIP (HTTP ${res.status})`;
-    try {
-      const data = await res.json();
-      if (typeof data?.detail === "string") detail = data.detail;
-    } catch {
-      // ignora
-    }
-    throw new Error(detail);
-  }
   const blob = await res.blob();
   const filename =
     res.headers.get("X-Homologation-Filename") || `Dossie_Homologacao_${projectCode}.zip`;
@@ -913,25 +1079,18 @@ export async function downloadHomologationUnifiedPdf(
   projectCode: string,
   payload?: HomologationConfigInput,
   exportMode: "estudo" | "pronto" = "estudo",
+  confirmFreeProject?: boolean,
 ): Promise<{ filename: string; size: number }> {
-  const res = await apiFetch(
+  const res = await fetchExtractionWithEntitlement(
     `/api/v1/projects/${projectId}/homologation/dossier/unified-pdf?export_mode=${exportMode}`,
     {
       method: "POST",
       headers: { ...declaration(confirmed, "revisao-tecnica-v1"), "Content-Type": "application/json" },
       body: payload ? JSON.stringify(payload) : "{}",
     },
+    "Erro ao gerar Dossiê Unificado PDF",
+    confirmFreeProject,
   );
-  if (!res.ok) {
-    let detail = `Erro ao gerar Dossiê Unificado PDF (HTTP ${res.status})`;
-    try {
-      const data = await res.json();
-      if (typeof data?.detail === "string") detail = data.detail;
-    } catch {
-      // ignora
-    }
-    throw new Error(detail);
-  }
   const blob = await res.blob();
   const filename =
     res.headers.get("X-Homologation-Filename") || `Dossie_Unificado_${projectCode}.pdf`;
@@ -1436,21 +1595,14 @@ export async function downloadModuleConferencePdf(
   projectId: string,
   projectCode: string,
   docId: string,
+  confirmFreeProject?: boolean,
 ): Promise<{ filename: string; size: number }> {
-  const res = await apiFetch(
+  const res = await fetchExtractionWithEntitlement(
     `/api/v1/projects/${projectId}/guided-flow/module-summary/${encodeURIComponent(docId)}`,
     { method: "POST" },
+    "Erro ao gerar folha de conferência",
+    confirmFreeProject,
   );
-  if (!res.ok) {
-    let detail = `Erro ao gerar folha de conferência (HTTP ${res.status})`;
-    try {
-      const data = await res.json();
-      if (typeof data?.detail === "string") detail = data.detail;
-    } catch {
-      // ignora
-    }
-    throw new Error(detail);
-  }
   const blob = await res.blob();
   const filename =
     res.headers.get("X-Homologation-Filename") || `Conferencia_${docId}_${projectCode}.pdf`;

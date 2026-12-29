@@ -19,6 +19,7 @@ import {
 
 import dynamic from "next/dynamic";
 import { DiagramViewport } from "./DiagramViewport";
+import { PreviewWatermarkOverlay } from "@/components/project/PreviewWatermarkOverlay";
 import { previewMap } from "@/lib/diagramView";
 import { UtilitySearchCombobox } from "@/components/utilities/UtilitySearchCombobox";
 
@@ -133,6 +134,12 @@ export function UnifilarCadTab({
       clearTimeout(timer);
     };
   }, [project.id, options, refresh]);
+
+  useEffect(() => {
+    const handleUpdated = () => setRefresh((v) => v + 1);
+    window.addEventListener("autosolar:entitlement-updated", handleUpdated);
+    return () => window.removeEventListener("autosolar:entitlement-updated", handleUpdated);
+  }, []);
 
   // Carrega a Biblioteca de Modelos Unifilares/Multifilares quando o usuário acessa a sub-aba Biblioteca
   useEffect(() => {
@@ -477,6 +484,7 @@ export function UnifilarCadTab({
           </div>
 
           <div className="flex flex-wrap items-center gap-1">
+            {preview?.preview_watermark_applied && <PreviewWatermarkOverlay className="mr-2" />}
             {preview?.personalizado && <span className="mr-2 text-xs text-[var(--success-border)]">Personalizado · R{preview.revisao}</span>}
             <Button type="button" size="sm" id="btn-edit-diagram" className="mr-2"
               disabled={!preview || loading || project.anonimizado_lgpd}
