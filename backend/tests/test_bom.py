@@ -16,6 +16,7 @@ from app.main import app
 from app.models.equipment_document import EquipmentDocument
 from app.models.project import Project
 from app.services.equipment_library import ensure_default_equipment_library
+from _project_version import url_version_headers
 
 
 def register(client):
@@ -149,7 +150,7 @@ def test_alerts(users, values, code, level):
     result = preview(a, pid, config)
     assert any(x["code"] == code and x["level"] == level for x in result["alerts"]), result["alerts"]
     if level == "error":
-        assert a.patch("/api/v1/projects/" + pid, json={"bom": config}).status_code == 422
+        assert a.patch("/api/v1/projects/" + pid, headers=url_version_headers(a, "/api/v1/projects/" + pid), json={"bom": config}).status_code == 422
 
 
 def test_same_mppt_only_and_automatic_fuses(users):
@@ -233,7 +234,7 @@ def test_cross_tenant_catalog_and_preset(users):
         assert data["catalog"][0]["preco_unitario"] == price
         assert data["presets"][0]["config"]["values"]["margin"] == price
     assert b.post(f"/api/v1/bom/{pid}/preview").status_code in (403, 404)
-    assert b.patch("/api/v1/projects/" + pid, json={"bom": {}}).status_code in (403, 404)
+    assert b.patch("/api/v1/projects/" + pid, headers={"X-Project-Version": "1"}, json={"bom": {}}).status_code in (403, 404)
 
 
 def pdf_text(content):
@@ -271,7 +272,7 @@ def test_applied_bom_documents(users):
         }
         for x in initial["items"]
     }
-    result = a.patch(url, json={"bom": config})
+    result = a.patch(url, headers=url_version_headers(a, url), json={"bom": config})
     assert result.status_code == 200, result.text
     assert result.json()["project_price_brl"] == 1000
     assert a.post(url + "/proposal/preview", json={"margin_percent": 100}).json()["final_price_brl"] == 1000
@@ -293,7 +294,7 @@ def test_applied_bom_documents(users):
             assert keyword in dxf
     config["lines"][initial["items"][0]["chave"]]["preco_unitario"] = 112
     assert preview(a, pid, config)["totals"]["delta"] == 120
-    result = a.patch(url, json={"tariff_brl_kwh": 1.1})
+    result = a.patch(url, headers=url_version_headers(a, url), json={"tariff_brl_kwh": 1.1})
     assert result.json()["sizing_details"]["bom"]["totals"]["cost"] == 1000
 
 
@@ -313,7 +314,7 @@ def test_mixed_inverters_and_geometry(users):
     assert sum(x["quantidade"] for x in bom["items"] if x["subcategoria"] == "smart") == 1
     config["values"]["azimuth"] = 180
     assert preview(a, pid, config)["values"]["projection"] < bom["values"]["projection"]
-    result = a.patch("/api/v1/projects/" + pid, json={"bom": config})
+    result = a.patch("/api/v1/projects/" + pid, headers=url_version_headers(a, "/api/v1/projects/" + pid), json={"bom": config})
     assert result.status_code == 200, result.text
     assert result.json()["inverter_power_kw"] == 9
     assert result.json()["sizing_details"]["inverter_quantity"] == 2
@@ -348,7 +349,7 @@ def test_catalog_pdf_and_price_snapshot(users):
     config = preview(a, pid)["config"]
     config.update(extras=["privado"])
     path_project = "/api/v1/projects/" + pid
-    result = a.patch(path_project, json={"bom": config})
+    result = a.patch(path_project, headers=url_version_headers(a, path_project), json={"bom": config})
     assert result.status_code == 200, result.text
     item["preco_unitario"] = 25
     assert a.put(path, json=[item]).status_code == 200
@@ -366,7 +367,7 @@ def test_unpriced_pdf_and_no_fabricated_certificates(users):
     bom = preview(a, pid)
     assert all(not item["certificacao_ref"] for item in bom["items"])
     config = bom["config"]
-    result = a.patch("/api/v1/projects/" + pid, json={"bom": config})
+    result = a.patch("/api/v1/projects/" + pid, headers=url_version_headers(a, "/api/v1/projects/" + pid), json={"bom": config})
     assert result.status_code == 200, result.text
     assert result.json()["project_price_is_estimate"]
     assert result.json()["project_price_brl"] == 0
@@ -431,7 +432,7 @@ def test_kit_lifecycle_and_tenants(users):
     assert not bom["values"]["spda"] and bom["values"]["roof"] != "Carport"
     assert bom["config"]["module_doc_id"] and bom["config"]["inverter_doc_id"]
     assert a.get(url).json() == original
-    applied = a.patch(url, json={"bom": bom["config"]})
+    applied = a.patch(url, headers=url_version_headers(a, url), json={"bom": bom["config"]})
     assert applied.status_code == 200, applied.text
     snapshot = a.get(url).json()
     config["values"]["roof"] = "Solo · tracker"
@@ -450,7 +451,7 @@ def test_kit_price_policy(users):
     cable = next(x for x in preview(a, src, config)["items"] if x["subcategoria"] == "cable_dc")
     key = cable["chave"]
     config["lines"] = {key: {"preco_unitario": 4}}
-    assert a.patch("/api/v1/projects/" + src, json={"bom": config}).status_code == 200
+    assert a.patch("/api/v1/projects/" + src, headers=url_version_headers(a, "/api/v1/projects/" + src), json={"bom": config}).status_code == 200
     kit = a.post(KITS, json={"project_id": src, "nome": "Teste preços"}).json()
     line = {
         k: cable[k] for k in ("categoria", "subcategoria", "modelo", "unidade", "chave", "especificacoes_json")
@@ -530,7 +531,7 @@ def test_kit_new_project_preview_and_real_usage(users):
     assert bom["totals"] == sizing["bom"]["totals"]
     assert created["system_power_kwp"] == sizing["system_power_kwp"]
     assert a.get(KITS).json()[0]["projetos"] == 1
-    assert a.patch("/api/v1/projects/" + created["id"], json={"bom": bom["config"]}).status_code == 200
+    assert a.patch("/api/v1/projects/" + created["id"], headers=url_version_headers(a, "/api/v1/projects/" + created["id"]), json={"bom": bom["config"]}).status_code == 200
     assert a.get(KITS).json()[0]["projetos"] == 1
     assert a.delete(path + "?versao=2").status_code == 204
 
@@ -560,13 +561,13 @@ def test_diagram_preserves_applied_bom(users):
     client, _, _, create = users
     pid = create()
     path = "/api/v1/projects/" + pid
-    saved = client.patch(path, json={"bom": preview(client, pid)["config"]}).json()["sizing_details"]["bom"]
+    saved = client.patch(path, headers=url_version_headers(client, path), json={"bom": preview(client, pid)["config"]}).json()["sizing_details"]["bom"]
     editor = f"/api/projetos/{pid}/diagrama/editor"
     manifest = client.get(editor).json()
     for key in ("string_box_cc", "chave_seccionadora_ca"):
         assert not any(s["zone_type"] == key for s in manifest["insert_slots"])
         assert not any(z["zone_id"] == key and z["removable"] for z in manifest["zones"])
-    response = client.put(editor, json={
+    response = client.put(editor, headers=url_version_headers(client, editor), json={
         "variante": manifest["variante"], "revisao": 0,
         "overrides_ativos": {"carimbo": {"values": {"texto_1": "Revisão de teste"}}},
     })
@@ -581,7 +582,7 @@ def test_safety_limits_and_small_rooftop(users):
     result = preview(a, pid, config)
     assert any(x["code"] == "limit_max_dc_voltage_v" and x["level"] == "error" for x in result["alerts"])
     assert result["values"]["max_dc_voltage_v"] == 550
-    assert a.patch(f"/api/v1/projects/{pid}", json={"bom": config}).status_code == 422
+    assert a.patch(f"/api/v1/projects/{pid}", headers=url_version_headers(a, f"/api/v1/projects/{pid}"), json={"bom": config}).status_code == 422
     config = preview(a, pid)["config"]
     config["values"].update(modules=3)
     small = preview(a, pid, config)
@@ -597,7 +598,7 @@ def test_partial_quote_and_zero_export(users):
     config = bom["config"]
     config["lines"] = {bom["items"][0]["chave"]: {"preco_unitario": 10}}
     config["values"].update(zero=True, simultaneity=30)
-    saved = a.patch(url, json={"bom": config})
+    saved = a.patch(url, headers=url_version_headers(a, url), json={"bom": config})
     assert saved.status_code == 200, saved.text
     analysis = a.get(url + "/proposal").json()
     assert analysis["partial_budget"] and analysis["zero_export"]
@@ -612,7 +613,7 @@ def test_partial_quote_and_zero_export(users):
     rendered = pdf_text(response.content)
     assert "Grid Zero" in rendered and "CRESESB" not in rendered and "Pendente" in rendered
     config["values"]["zero"] = False
-    assert a.patch(url, json={"bom": config}).status_code == 200
+    assert a.patch(url, headers=url_version_headers(a, url), json={"bom": config}).status_code == 200
     assert a.get(url + "/proposal").json()["avg_monthly_savings_brl"] > 400
 
 
@@ -629,11 +630,11 @@ def test_solar_snapshot_tenant_and_address(users, monkeypatch):
     assert a.post(api, json={"cep": "00000000"}).status_code == 404
     config = preview(a, pid)["config"]
     config["values"].update(tilt=20)
-    assert a.patch(url, json={"bom": config}).status_code == 200
+    assert a.patch(url, headers=url_version_headers(a, url), json={"bom": config}).status_code == 200
     data = a.post(api, json={"project_id": pid}).json()
     assert len(data["nasa"]["inclined"]) == 12
     choice = {"irradiation": {"source": "nasa", "revision": data["nasa"]["revision"]}}
-    updated = a.patch(url, json=choice)
+    updated = a.patch(url, headers=url_version_headers(a, url), json=choice)
     assert updated.status_code == 200, updated.text
     original = updated.json()["sizing_details"]
     assert original["hsp_kwh_m2_day"] == 4
@@ -646,14 +647,14 @@ def test_solar_snapshot_tenant_and_address(users, monkeypatch):
     assert analysis["irradiation_source"] == "NASA POWER"
     assert a.get(url + "/homologation").json()["calculations"]["irradiation_source"] == "NASA POWER"
     assert analysis["avg_monthly_generation_kwh"] == original["estimated_monthly_generation_kwh"]
-    moved = a.patch(url, json={"installation_address": "Rua São Paulo, 10 - Belo Horizonte - MG"})
+    moved = a.patch(url, headers=url_version_headers(a, url), json={"installation_address": "Rua São Paulo, 10 - Belo Horizonte - MG"})
     assert moved.status_code == 200
     after = moved.json()["sizing_details"]
     assert after["hsp_kwh_m2_day"] == 5.34
     assert after["irradiation_detail"] == "AutoSolar · estimativa municipal de Belo Horizonte"
     assert after["bom"]["values"]["latitude"] != original["bom"]["values"]["latitude"]
     assert original["bom"]["items"] == after["bom"]["items"]
-    assert a.patch(url, json=choice).status_code == 409
+    assert a.patch(url, headers=url_version_headers(a, url), json=choice).status_code == 409
 
 
 def test_legacy_quantities_and_power_match(users):
@@ -663,8 +664,8 @@ def test_legacy_quantities_and_power_match(users):
     for wp in (515, 575, 580, 605, 700):
         res = a.post("/api/v1/sizing/quick", json={"module_power_wp": wp})
         assert res.json()["module_power_wp"] == wp and res.json()["selected_module_doc_id"]
-    original = a.patch(url, json={"module_count_override": 16, "inverter_quantity": 2}).json()
-    updated = a.patch(url, json={"tariff_brl_kwh": .96}).json()
+    original = a.patch(url, headers=url_version_headers(a, url), json={"module_count_override": 16, "inverter_quantity": 2}).json()
+    updated = a.patch(url, headers=url_version_headers(a, url), json={"tariff_brl_kwh": .96}).json()
     assert updated["sizing_details"]["tariff_brl_kwh"] == .96
     assert updated["estimated_monthly_savings_brl"] > original["estimated_monthly_savings_brl"]
     assert original["module_count"] == updated["module_count"] == 16
@@ -782,7 +783,7 @@ def test_direct_kit_snapshot_and_tenants(users):
     url = "/api/v1/projects/" + pid
     original = preview(a, pid)["config"]
     original["values"].update(roof="Carport", dc_distance=26)
-    assert a.patch(url, json={"bom": original}).is_success
+    assert a.patch(url, headers=url_version_headers(a, url), json={"bom": original}).is_success
     for policy, expected in [("kit", 2066.67), ("catalogo", 2266.67)]:
         before = a.get(url).json()
         result = a.post(path + "/simular", json=dict(versao=1, project_id=pid, precos=policy))
@@ -793,7 +794,7 @@ def test_direct_kit_snapshot_and_tenants(users):
         assert bom["totals"]["cost"] == expected
         assert sum(i["subcategoria"] == "cable_dc" for i in bom["items"]) == 1
         assert bom["items"][0]["fabricante"] == "Marca atualizada"
-        result = a.patch(url, json={"bom": bom["config"]})
+        result = a.patch(url, headers=url_version_headers(a, url), json={"bom": bom["config"]})
         assert result.is_success, result.text
         after = a.get(url).json()
         assert all(before.get(k) == after.get(k) for k in ("client_name", "uc_number", "installation_address"))
@@ -815,7 +816,7 @@ def test_custom_document_pending(users):
     url = "/api/v1/projects/" + pid
     config = preview(a, pid)["config"]
     config.update(module_doc_id=item["chave"].split(":")[1], values={"modules": 10, "units": 1})
-    result = a.patch(url, json={"bom": config})
+    result = a.patch(url, headers=url_version_headers(a, url), json={"bom": config})
     assert result.is_success, result.text
     assert any(i["code"] == "documento_module" for i in result.json()["sizing_details"]["bom"]["alerts"])
     dossier = a.get(url + "/homologation").json()
@@ -925,7 +926,7 @@ def test_certified_and_in_use_documents_reject_replacement(users):
     pid = create()
     config = preview(a, pid)["config"]
     config.update(module_doc_id=item["chave"].split(":")[1], values={"modules": 10, "units": 1})
-    assert a.patch("/api/v1/projects/" + pid, json={"bom": config}).is_success
+    assert a.patch("/api/v1/projects/" + pid, headers=url_version_headers(a, "/api/v1/projects/" + pid), json={"bom": config}).is_success
     url = CAT + "/itens/" + item["id"]
     assert a.put(url, json=dict(fields, modelo="Outro modelo")).status_code == 409
     assert a.post(CAT + "/" + item["chave"] + "/pdf", files={"file": file}).status_code == 409
@@ -1004,7 +1005,7 @@ def test_captured_kit_excludes_origin_entrance_and_preserves_destination(users):
         assert row["chave"] not in stored["lines"]
     target = preview(a, destination)["config"]
     target["values"].update(entrance="Transformador isolador", kva=15, ratio="destino")
-    assert a.patch("/api/v1/projects/" + destination, json={"bom": target}).is_success
+    assert a.patch("/api/v1/projects/" + destination, headers=url_version_headers(a, "/api/v1/projects/" + destination), json={"bom": target}).is_success
     result = a.post(f"{KITS}/{kit['id']}/simular", json=dict(versao=1, project_id=destination, precos="kit"))
     values = result.json()["bom"]["values"]
     assert (values["entrance"], values["kva"], values["ratio"]) == ("Transformador isolador", 15, "destino")

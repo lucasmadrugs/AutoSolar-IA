@@ -66,6 +66,9 @@ function createMountedComponent(name, apiMocks) {
   let stateCursor = 0;
   let effectCursor = 0;
 
+  const refs = [];
+  let refCursor = 0;
+
   const reactMock = {
     useState(initial) {
       const idx = stateCursor++;
@@ -73,6 +76,17 @@ function createMountedComponent(name, apiMocks) {
       return [states[idx], (next) => {
         states[idx] = typeof next === "function" ? next(states[idx]) : next;
       }];
+    },
+    useRef(initial) {
+      const idx = refCursor++;
+      if (!(idx in refs)) refs[idx] = { current: initial };
+      return refs[idx];
+    },
+    useCallback(fn) {
+      return fn;
+    },
+    useMemo(fn) {
+      return fn();
     },
     useEffect(cb, deps) {
       const idx = effectCursor++;
@@ -88,6 +102,18 @@ function createMountedComponent(name, apiMocks) {
     if (id === "react") return reactMock;
     if (id === "@/lib/api") return apiMocks;
     if (id === "@/lib/utils") return { cn: (...args) => args.filter(Boolean).join(" ") };
+    if (id === "@/hooks/useProjectAutosave") {
+      return {
+        useSectionAutosave: () => ({
+          scheduleSave: () => {},
+          flush: async () => true,
+          cancelPending: () => {},
+        }),
+      };
+    }
+    if (id === "@/lib/projectAutosave") {
+      return { isVersionConflictError: () => false };
+    }
     return new Proxy({}, { get: (_, key) => key });
   };
   new Function("require", "exports", outputText)(imports, exports);
@@ -105,6 +131,7 @@ function createMountedComponent(name, apiMocks) {
     render(props) {
       stateCursor = 0;
       effectCursor = 0;
+      refCursor = 0;
       const tree = exports[name](props);
       for (const eff of effects) {
         if (eff?.pending) {

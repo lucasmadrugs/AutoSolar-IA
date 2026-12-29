@@ -15,6 +15,7 @@ from app.core import database
 from app.core.config import settings
 from app.main import app
 from app.services.equipment_library import ensure_default_equipment_library
+from _project_version import url_version_headers
 
 CREATE_HEADERS = {"X-Declaracao": "dados-cliente-v1"}
 EXPORT_HEADERS = {"X-Declaracao": "revisao-tecnica-v1"}
@@ -89,7 +90,7 @@ def test_golden_cemig_estacionado_no_brand_plaque_black_only_and_prohibited_box_
     proj = _create_project(client, "Cemig-D", connection="Bifásico")
     pid = proj["id"]
     client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={"uc_number": "300112233", "grid_voltage": "127/220", "inverter_phases": "L1-L2", "entrance_breaker_a": 63},
     )
     flow = client.get(f"/api/v1/projects/{pid}/guided-flow").json()
@@ -111,7 +112,7 @@ def test_golden_cemig_estacionado_no_brand_plaque_black_only_and_prohibited_box_
 
     # Caixa proibida CM-1 -> erro grave e bloqueio HTTP 422 citando CM-1 / ND-5.30
     client.put(
-        f"/api/v1/projects/{pid}/guided-flow/state",
+        f"/api/v1/projects/{pid}/guided-flow/state", headers=url_version_headers(client, f"/api/v1/projects/{pid}/guided-flow/state"),
         json={"module_fields": {"cemig_tipo_caixa": "CM-1"}},
     )
     flow_bad = client.get(f"/api/v1/projects/{pid}/guided-flow").json()
@@ -127,7 +128,7 @@ def test_golden_equatorial_estacionado_declares_rev07_absence_ac1021_and_blocks_
     proj = _create_project(client, "Equatorial GO", connection="Bifásico")
     pid = proj["id"]
     client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={"uc_number": "6200112233", "grid_voltage": "220/380", "inverter_phases": "L1-L2", "entrance_breaker_a": 63},
     )
     flow = client.get(f"/api/v1/projects/{pid}/guided-flow").json()
@@ -141,7 +142,7 @@ def test_golden_equatorial_estacionado_declares_rev07_absence_ac1021_and_blocks_
 
     # Rede fora da ficha (127/220 em Equatorial GO — Tabela 1 exige 220/380 V) bloqueia exportação
     client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={"uc_number": "6200112233", "grid_voltage": "127/220", "inverter_phases": "L1-L2", "entrance_breaker_a": 63},
     )
     blocked = client.post(f"/api/v1/projects/{pid}/homologation/dossier/zip", headers=EXPORT_HEADERS)

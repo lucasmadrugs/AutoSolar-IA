@@ -11,6 +11,7 @@ from app.services.storage_service import tenant_storage_totals
 from test_art_evidence import pdf
 from test_dossier_crosscheck_manifest import env
 from test_golden_elektro import _create_elektro
+from _project_version import url_version_headers
 
 
 @pytest.fixture
@@ -21,7 +22,7 @@ def project(env):
 
 
 def send(c, url, i, name="Lista.pdf", **data):
-    return c.post(url + "/guided-flow/upload/neo_lista",
+    return c.post(url + "/guided-flow/upload/neo_lista", headers=url_version_headers(c, url + "/guided-flow/upload/neo_lista"),
                   files={"file": (name, pdf(str(i)), "application/pdf")}, data=data)
 
 

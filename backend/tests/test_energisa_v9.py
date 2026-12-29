@@ -29,6 +29,7 @@ from app.services.equipment_library import ensure_default_equipment_library
 from app.services.utility_modules import documents
 from app.services.utility_modules import energisa as e
 from app.services.utility_modules.coordinates import sirgas_utm, validate_utm
+from _project_version import url_version_headers
 
 ESS = "Energisa Sul-Sudeste"
 ROOT = "/api/v1/projects"
@@ -145,8 +146,8 @@ def test_legacy_preserved_and_blocked_until_explicit_selection(account, value):
         blocked = client.post(url + route, headers=EXPORT)
         assert blocked.status_code == 422 and "revisao_distribuidora_pendente" in blocked.text
     assert client.get(url).json()["utility_company"] == value
-    assert client.patch(url, json={"utility_company": "Energisa Borborema"}).status_code == 422
-    updated = client.patch(url, json={"utility_company": "ESS"}).json()
+    assert client.patch(url, headers=url_version_headers(client, url), json={"utility_company": "Energisa Borborema"}).status_code == 422
+    updated = client.patch(url, headers=url_version_headers(client, url), json={"utility_company": "ESS"}).json()
     assert updated["utility_company"] == ESS and not updated["revisao_distribuidora_pendente"]
 
 
@@ -242,7 +243,7 @@ def test_greater_than_10_utm_and_front(account):
 def test_no_export_despite_ack(account):
     client, _ = account
     url = create(account)
-    response = client.put(url + "/homologation/config", json=dict(CONFIG, entrance_breaker_a=10))
+    response = client.put(url + "/homologation/config", headers=url_version_headers(client, url + "/homologation/config"), json=dict(CONFIG, entrance_breaker_a=10))
     assert response.status_code == 200
     for route in [
         "/homologation/dossier/zip",
@@ -283,7 +284,7 @@ def test_study_explicit_dsv_and_audit():
 def test_valid_study_package(account):
     client, _ = account
     url = create(account)
-    client.put(url + "/homologation/config", json=CONFIG)
+    client.put(url + "/homologation/config", headers=url_version_headers(client, url + "/homologation/config"), json=CONFIG)
     current = client.get(url + "/homologation").json()
     assert (
         current["entrance_environment"] == CONFIG["entrance_environment"]
@@ -357,11 +358,11 @@ def test_saving_art_does_not_turn_city_center_into_site_measurement(account):
         p.inverter_power_kw = 11
         p.art_config = {"latitude": "-23.5505", "longitude": "-46.6333"}
         db.commit()
-    saved = client.put(url + "/art/config", json={"signature_mode": "digitalized"}).json()
+    saved = client.put(url + "/art/config", headers=url_version_headers(client, url + "/art/config"), json={"signature_mode": "digitalized"}).json()
     assert "signature_mode" not in saved and client.get(url + "/homologation").json()["status_assinatura"] == e.ICP
     assert saved["client_site"]["latitude"] == ""
     assert client.get(url + "/homologation").json()["utm"] is None
-    client.put(url + "/art/config", json={"latitude": "-22.120010", "longitude": "-51.401200"})
+    client.put(url + "/art/config", headers=url_version_headers(client, url + "/art/config"), json={"latitude": "-22.120010", "longitude": "-51.401200"})
     assert client.get(url + "/homologation").json()["utm"]["fuso"] == 22
 
 

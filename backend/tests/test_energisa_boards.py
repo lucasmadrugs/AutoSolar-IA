@@ -10,6 +10,7 @@ from app.services.utility_modules.energisa_anexos import board
 from pypdf import PdfReader
 from test_energisa_v9 import CONFIG, EXPORT, Project, Session, create
 from test_energisa_v9 import account as account  # noqa: PLC0414
+from _project_version import url_version_headers
 
 SURVEY = {
     "uc": CONFIG["uc_number"],
@@ -45,7 +46,7 @@ def _measure(client, url, survey=SURVEY):
     current = client.get(url).json()["location"]
     pin = dict(lat=float(survey["latitude"]), lon=float(survey["longitude"]), source="ajuste", confirm=True)
     points = {"centroide": pin, "entrada": dict(pin, lat=-22.120108, lon=-51.389942)}
-    r = client.patch(url, json={"location": dict(version=current["version"], uc=survey["uc"], points=points)})
+    r = client.patch(url, headers=url_version_headers(client, url), json={"location": dict(version=current["version"], uc=survey["uc"], points=points)})
     assert r.status_code == 200, r.text[:200]
     assert r.json()["location"]["points"]["centroide"]["lat"] == pin["lat"]
 
@@ -54,7 +55,7 @@ def _study(account):
     client, _ = account
     url = create(account, connection_type="Trifásico", module_count_override=24)
     _measure(client, url)
-    r = client.put(url + "/homologation/config", json=LARGE)
+    r = client.put(url + "/homologation/config", headers=url_version_headers(client, url + "/homologation/config"), json=LARGE)
     assert r.status_code == 200, r.text[:200]
     d = r.json()
     assert d["calculations"]["inverter_power_kw"] > 10
@@ -116,7 +117,7 @@ def test_project_above_10(account):
     pages = PdfReader(io.BytesIO(pdf.content)).pages
     assert "03B" in pages[0].extract_text()
     assert len([p for p in pages if p.mediabox.width > 2300]) == 3
-    r = client.patch(url, json={"installation_address": "Teste novo lugar - SP"})
+    r = client.patch(url, headers=url_version_headers(client, url), json={"installation_address": "Teste novo lugar - SP"})
     assert r.status_code == 200
     changed = client.get(base).json()
     assert changed["site_survey"]["boundaries"] and not changed["site_survey"]["uc"]
@@ -149,10 +150,10 @@ def _mono(account):
         db.add(doc)
         db.commit()
         key = doc.id
-    r = client.patch(url, json={"inverter_doc_id": key})
+    r = client.patch(url, headers=url_version_headers(client, url), json={"inverter_doc_id": key})
     assert r.status_code == 200, r.text[:200]
     cfg = dict(CONFIG, inverter_phases="L1", mono_fv_single_pole=True)
-    d = client.put(url + "/homologation/config", json=cfg).json()
+    d = client.put(url + "/homologation/config", headers=url_version_headers(client, url + "/homologation/config"), json=cfg).json()
     assert not d["bloqueios_exportacao"], d["bloqueios_exportacao"]
     assert d["calculations"]["nominal_voltage_v"] == 127
     assert d["calculations"]["ac_nominal_current_a"] == pytest.approx(4000 / (127 * 0.99), abs=0.1)
@@ -215,7 +216,7 @@ def test_matching_spd_position_in_both_diagrams(account):
     assert preview.status_code == 200
     assert "lado do DPS CA" in str(preview.json()["bloqueios_exportacao"])
     for side in ("rede", "inversor"):
-        saved = client.put(base + "/config", json=dict(LARGE, ac_spd_side=side))
+        saved = client.put(base + "/config", headers=url_version_headers(client, base + "/config"), json=dict(LARGE, ac_spd_side=side))
         assert saved.status_code == 200 and not saved.json()["bloqueios_exportacao"]
         for key in ("cad_dxf", "tri_dxf"):
             rejected = client.post(base + "/document/" + key, json={"ac_spd_side": side}, headers=EXPORT)

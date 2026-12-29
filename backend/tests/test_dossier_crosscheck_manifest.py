@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core import database
 from app.core.config import settings
+from _project_version import url_version_headers, version_headers
 from app.main import app
 from app.models.project import Project
 from app.services.art_service import build_art_draft
@@ -95,6 +96,7 @@ def _create_ess_project(c: TestClient) -> dict:
     pid = proj["id"]
     assert c.put(
         f"/api/v1/projects/{pid}/homologation/config",
+        headers=version_headers(c, pid),
         json={
             "uc_number": "90807060",
             "grid_voltage": "127/220",
@@ -110,6 +112,7 @@ def _create_ess_project(c: TestClient) -> dict:
     ).status_code == 200
     assert c.put(
         f"/api/v1/projects/{pid}/guided-flow/state",
+        headers=version_headers(c, pid),
         json={"latitude": "-22.125600", "longitude": "-51.388900", "coordenada_confirmada": True},
     ).status_code == 200
     return proj
@@ -307,7 +310,7 @@ def test_study_retains_official_draft(env):
     c, _ = env
     url = "/api/v1/projects/" + _create_ess_project(c)["id"]
     draft = {"mobile":"18991234444", "declarations":[12], "loads":[{"name":"Bomba","quantity":1,"watts":123}]}
-    r = c.put(url + "/homologation/config", json={"official_forms":None,"official_forms_draft":draft})
+    r = c.put(url + "/homologation/config", headers=url_version_headers(c, url), json={"official_forms":None,"official_forms_draft":draft})
     assert r.status_code == 200
     saved = c.get(url).json()["homologation_config"]
     assert saved["official_forms_draft"]["loads"][0]["watts"] == 123
@@ -323,5 +326,5 @@ def test_measurements_injected_by_sizing_remain_pending_until_declared(env):
 
     fields = {"min_ambient_temp_c": 0, "dc_cable_distance_m": 19, "ac_cable_distance_m": 21}
     assert fields.keys() <= pending()
-    assert client.put(url + "/config", json=fields).status_code == 200
+    assert client.put(url + "/config", headers=url_version_headers(client, url), json=fields).status_code == 200
     assert fields.keys().isdisjoint(pending())

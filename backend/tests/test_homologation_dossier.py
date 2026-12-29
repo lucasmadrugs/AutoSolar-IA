@@ -17,6 +17,7 @@ from app.main import app
 from app.services.invoice_extractor import generate_sample_invoice_pdf
 
 from app.services.utility_modules.cpfl_gd import FILES as CPFL_FILES, PORTAL_MIRROR_PDF
+from _project_version import url_version_headers
 
 EXPECTED_ZIP_FILES = {
     CPFL_FILES["anexo_e"],
@@ -207,18 +208,18 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
 
             # 6. Salva configuração válida com Autoconsumo Remoto = 100% + Upload das 2 fotos
             photo1 = client.post(
-                f"/api/v1/projects/{pid}/homologation/photo/entrance_photo",
+                f"/api/v1/projects/{pid}/homologation/photo/entrance_photo", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/photo/entrance_photo"),
                 files={"file": ("padrao_entrada.png", _make_png_bytes((245, 158, 11)), "image/png")},
             )
             assert photo1.status_code == 200
             photo2 = client.post(
-                f"/api/v1/projects/{pid}/homologation/photo/breaker_photo",
+                f"/api/v1/projects/{pid}/homologation/photo/breaker_photo", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/photo/breaker_photo"),
                 files={"file": ("disjuntor_geral.png", _make_png_bytes((16, 185, 129)), "image/png")},
             )
             assert photo2.status_code == 200
 
             saved_cfg = client.put(
-                f"/api/v1/projects/{pid}/homologation/config",
+                f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
                 json={
                     "uc_number": "400981234",
                     "consumer_class": "B1 — Residencial",
