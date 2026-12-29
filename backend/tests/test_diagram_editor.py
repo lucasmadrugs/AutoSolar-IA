@@ -29,14 +29,34 @@ def api(tmp_path):
     engine = create_engine(f"sqlite:///{tmp_path}/editor.db", connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
     sessions = sessionmaker(engine)
+    from app.models.integrador import Integrador, Usuario
+    from _entitlement_test_helper import DEFAULT_TEST_CNPJ, grant_test_access_window
+
     with sessions.begin() as db:
+        db.add(Integrador(id="biblioteca-modelo-ref", nome_empresa="Referência", cnpj=DEFAULT_TEST_CNPJ))
+        db.flush()
+        db.add(
+            Usuario(
+                id="usuario-modelo-ref",
+                integrador_id="biblioteca-modelo-ref",
+                nome="Eng. Referência",
+                email="ref-editor@autosolar.test",
+                password_hash="x",
+            )
+        )
         db.add(reference_project("CPFL Paulista", "Trifásico", 20, 585, 1300))
+    grant_test_access_window(engine, "biblioteca-modelo-ref")
 
     def database():
         with sessions() as session:
             yield session
 
-    scope = SimpleNamespace(plano="free_dev", integrador_id="biblioteca-modelo-ref", usuario_id=None, client_ip="test")
+    scope = SimpleNamespace(
+        plano="free_dev",
+        integrador_id="biblioteca-modelo-ref",
+        usuario_id="usuario-modelo-ref",
+        client_ip="test",
+    )
     app.dependency_overrides[get_db] = database
     app.dependency_overrides[get_current_integrador] = lambda: scope
     try:
