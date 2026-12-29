@@ -248,6 +248,7 @@ class HomologationDossierResponse(EntryData):
     available_modalities: list[dict] = Field(default_factory=list)
     honest_status: dict = Field(default_factory=dict)
     portal_gd_url: str | None = None
+    preview_watermark_applied: bool = False
 
     @model_serializer(mode="wrap")
     def _serialize_module_fields(self, handler):

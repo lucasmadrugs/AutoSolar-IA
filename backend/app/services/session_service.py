@@ -267,15 +267,14 @@ def rotate_refresh_session(
 
     from app.services.entitlement_service import get_effective_suspension
 
-    susp_scope, susp_reason = get_effective_suspension(integrador, usuario, for_login=True)
+    susp_scope, susp_reason = get_effective_suspension(db, integrador, usuario, for_login=True)
     if susp_scope == "login":
         revoke_all_user_sessions(db, usuario_id=usuario.id, reason="account_suspended")
         clear_auth_cookies(response)
         db.commit()
-        suffix = f" Motivo informado: {susp_reason}" if susp_reason else ""
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Acesso temporariamente suspenso pelo administrador da plataforma.{suffix}",
+            detail=susp_reason or "Acesso temporariamente suspenso pelo administrador da plataforma.",
         )
 
     # Consome o refresh token atual e emite novo JTI na mesma família

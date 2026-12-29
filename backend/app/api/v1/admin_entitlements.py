@@ -1,4 +1,4 @@
-"""Painel Admin de concessões, suspensões reversíveis e histórico do livro por empresa/CNPJ."""
+"""Painel Admin de concessões, suspensões reversíveis, correções e histórico do livro por empresa/CNPJ."""
 from __future__ import annotations
 
 from uuid import UUID
@@ -13,6 +13,8 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.models.integrador import Usuario
 from app.schemas.entitlement import (
+    AdminCorrectCnpjRequest,
+    AdminCorrectSnapshotRequest,
     AdminCreateGrantRequest,
     AdminEntitlementCompanyDetail,
     AdminEntitlementCompanyListResponse,
@@ -24,14 +26,19 @@ from app.schemas.entitlement import (
 from app.services.admin_service import enforce_admin_rate_limit
 from app.services.admin_validators import decode_admin_search_term, validate_pagination_bounds
 from app.services.entitlement_service import (
+    admin_correct_company_cnpj,
+    admin_correct_identity_snapshot,
     admin_create_grant,
     admin_reactivate_company,
     admin_reactivate_user,
     admin_revoke_grant,
     admin_suspend_company,
     admin_suspend_user,
+    get_admin_entitlement_by_cnpj_hash,
+    get_admin_entitlement_by_raw_cnpj,
     get_admin_entitlement_company_detail,
     list_admin_entitlement_companies,
+    require_entitlements_schema_ready,
 )
 
 
@@ -44,8 +51,8 @@ class PrivateRoute(APIRoute):
                 return await handler(request)
             except RequestValidationError:
                 raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail="Confira os campos informados (tipo, escopo, validade e motivo obrigatório).",
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail="Confira os campos informados (tipo, escopo, validade, CNPJ e motivo obrigatório).",
                 ) from None
 
         return sanitized
@@ -96,6 +103,7 @@ def list_companies(
     ctx: CurrentIntegradorContext = Depends(require_platform_admin),
     db: Session = Depends(get_db),
 ) -> AdminEntitlementCompanyListResponse:
+    require_entitlements_schema_ready(db)
     validate_pagination_bounds(page, page_size)
     term = decode_admin_search_term(header_value=x_admin_search, query_value=search)
     enforce_admin_rate_limit(db, ctx=ctx, is_search=bool(term))
@@ -111,9 +119,37 @@ def get_company_detail(
     ctx: CurrentIntegradorContext = Depends(require_platform_admin),
     db: Session = Depends(get_db),
 ) -> AdminEntitlementCompanyDetail:
+    require_entitlements_schema_ready(db)
     enforce_admin_rate_limit(db, ctx=ctx, is_search=False)
     with _open_service_session(db) as svc:
         return AdminEntitlementCompanyDetail(**get_admin_entitlement_company_detail(svc, str(company_id)))
+
+
+@router.get("/ledger/{cnpj_hash}", response_model=AdminEntitlementCompanyDetail)
+def get_ledger_by_hash(
+    cnpj_hash: str,
+    ctx: CurrentIntegradorContext = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+) -> AdminEntitlementCompanyDetail:
+    require_entitlements_schema_ready(db)
+    enforce_admin_rate_limit(db, ctx=ctx, is_search=False)
+    with _open_service_session(db) as svc:
+        return AdminEntitlementCompanyDetail(**get_admin_entitlement_by_cnpj_hash(svc, cnpj_hash))
+
+
+@router.get("/by-cnpj", response_model=AdminEntitlementCompanyDetail)
+def get_ledger_by_cnpj_header(
+    x_admin_cnpj: str | None = Header(None, alias="X-Admin-Cnpj", max_length=32),
+    ctx: CurrentIntegradorContext = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+) -> AdminEntitlementCompanyDetail:
+    """Consulta histórico por CNPJ via cabeçalho (evita CNPJ em URL/query string/logs)."""
+    require_entitlements_schema_ready(db)
+    enforce_admin_rate_limit(db, ctx=ctx, is_search=True)
+    if not (x_admin_cnpj or "").strip():
+        raise HTTPException(status_code=422, detail="Informe o CNPJ no cabeçalho X-Admin-Cnpj.")
+    with _open_service_session(db) as svc:
+        return AdminEntitlementCompanyDetail(**get_admin_entitlement_by_raw_cnpj(svc, x_admin_cnpj))
 
 
 @router.post(
@@ -128,6 +164,7 @@ def create_grant(
     ctx: CurrentIntegradorContext = Depends(require_platform_admin),
     db: Session = Depends(get_db),
 ) -> AdminEntitlementMutationResponse:
+    require_entitlements_schema_ready(db)
     enforce_admin_rate_limit(db, ctx=ctx, is_search=False)
     with _open_service_session(db) as svc:
         actor = _load_actor(svc, ctx)
@@ -159,6 +196,7 @@ def revoke_grant(
     ctx: CurrentIntegradorContext = Depends(require_platform_admin),
     db: Session = Depends(get_db),
 ) -> AdminEntitlementMutationResponse:
+    require_entitlements_schema_ready(db)
     enforce_admin_rate_limit(db, ctx=ctx, is_search=False)
     with _open_service_session(db) as svc:
         actor = _load_actor(svc, ctx)
@@ -188,6 +226,7 @@ def suspend_company(
     ctx: CurrentIntegradorContext = Depends(require_platform_admin),
     db: Session = Depends(get_db),
 ) -> AdminEntitlementMutationResponse:
+    require_entitlements_schema_ready(db)
     enforce_admin_rate_limit(db, ctx=ctx, is_search=False)
     with _open_service_session(db) as svc:
         actor = _load_actor(svc, ctx)
@@ -197,6 +236,7 @@ def suspend_company(
             company_id=str(company_id),
             scope=payload.scope,
             reason=payload.reason,
+            public_reason=payload.public_reason,
             ip=extract_client_ip(request),
         )
         return AdminEntitlementMutationResponse(
@@ -218,6 +258,7 @@ def reactivate_company(
     ctx: CurrentIntegradorContext = Depends(require_platform_admin),
     db: Session = Depends(get_db),
 ) -> AdminEntitlementMutationResponse:
+    require_entitlements_schema_ready(db)
     enforce_admin_rate_limit(db, ctx=ctx, is_search=False)
     with _open_service_session(db) as svc:
         actor = _load_actor(svc, ctx)
@@ -225,6 +266,67 @@ def reactivate_company(
             svc,
             actor=actor,
             company_id=str(company_id),
+            reason=payload.reason,
+            ip=extract_client_ip(request),
+        )
+        return AdminEntitlementMutationResponse(
+            event_id=ev.id,
+            event_type=ev.event_type,
+            detail=AdminEntitlementCompanyDetail(**detail),
+        )
+
+
+@router.post(
+    "/companies/{company_id}/correct-cnpj",
+    response_model=AdminEntitlementMutationResponse,
+    dependencies=[Depends(require_admin_csrf)],
+)
+def correct_company_cnpj(
+    company_id: UUID,
+    payload: AdminCorrectCnpjRequest,
+    request: Request,
+    ctx: CurrentIntegradorContext = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+) -> AdminEntitlementMutationResponse:
+    require_entitlements_schema_ready(db)
+    enforce_admin_rate_limit(db, ctx=ctx, is_search=False)
+    with _open_service_session(db) as svc:
+        actor = _load_actor(svc, ctx)
+        ev, detail = admin_correct_company_cnpj(
+            svc,
+            actor=actor,
+            company_id=str(company_id),
+            new_cnpj=payload.new_cnpj,
+            reason=payload.reason,
+            ip=extract_client_ip(request),
+        )
+        return AdminEntitlementMutationResponse(
+            event_id=ev.id,
+            event_type=ev.event_type,
+            detail=AdminEntitlementCompanyDetail(**detail),
+        )
+
+
+@router.post(
+    "/projects/{project_id}/correct-snapshot",
+    response_model=AdminEntitlementMutationResponse,
+    dependencies=[Depends(require_admin_csrf)],
+)
+def correct_project_snapshot(
+    project_id: UUID,
+    payload: AdminCorrectSnapshotRequest,
+    request: Request,
+    ctx: CurrentIntegradorContext = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+) -> AdminEntitlementMutationResponse:
+    require_entitlements_schema_ready(db)
+    enforce_admin_rate_limit(db, ctx=ctx, is_search=False)
+    with _open_service_session(db) as svc:
+        actor = _load_actor(svc, ctx)
+        ev, detail = admin_correct_identity_snapshot(
+            svc,
+            actor=actor,
+            project_id=str(project_id),
             reason=payload.reason,
             ip=extract_client_ip(request),
         )
@@ -247,6 +349,7 @@ def suspend_user(
     ctx: CurrentIntegradorContext = Depends(require_platform_admin),
     db: Session = Depends(get_db),
 ) -> AdminEntitlementMutationResponse:
+    require_entitlements_schema_ready(db)
     enforce_admin_rate_limit(db, ctx=ctx, is_search=False)
     with _open_service_session(db) as svc:
         actor = _load_actor(svc, ctx)
@@ -256,6 +359,7 @@ def suspend_user(
             usuario_id=str(user_id),
             scope=payload.scope,
             reason=payload.reason,
+            public_reason=payload.public_reason,
             ip=extract_client_ip(request),
         )
         return AdminEntitlementMutationResponse(
@@ -277,6 +381,7 @@ def reactivate_user(
     ctx: CurrentIntegradorContext = Depends(require_platform_admin),
     db: Session = Depends(get_db),
 ) -> AdminEntitlementMutationResponse:
+    require_entitlements_schema_ready(db)
     enforce_admin_rate_limit(db, ctx=ctx, is_search=False)
     with _open_service_session(db) as svc:
         actor = _load_actor(svc, ctx)

@@ -51,7 +51,10 @@ export function DiagramViewport({ svg, alt, ratio, zones, selected, onSelect, ch
   const automatic = localChoice ?? preferenceValue;
   const active = selected ?? highlight;
   const regions = useMemo(() => validZones(zones), [zones]);
-  const source = useMemo(() => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg), [svg]);
+  const source = useMemo(
+    () => (svg.startsWith("data:image/") ? svg : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg)),
+    [svg],
+  );
   const box = focus && focus === active ? regions.find((z) => z.zone_id === focus)?.bbox : undefined;
   const { style, view } = sheetRect(size.w, size.h, ratio, manual, box);
 

@@ -282,12 +282,11 @@ def get_current_integrador(
 
     from app.services.entitlement_service import get_effective_suspension
 
-    susp_scope, susp_reason = get_effective_suspension(integrador, usuario, for_login=True)
+    susp_scope, susp_reason = get_effective_suspension(db, integrador, usuario, for_login=True)
     if susp_scope == "login":
-        suffix = f" Motivo informado: {susp_reason}" if susp_reason else ""
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Acesso temporariamente suspenso pelo administrador da plataforma.{suffix}",
+            detail=susp_reason or "Acesso temporariamente suspenso pelo administrador da plataforma.",
         )
 
     # Garante isolamento também na camada PostgreSQL RLS

@@ -178,15 +178,33 @@ def usage(db, cid):
             AuditLog.entidade == "dossie",
         )
     )
+    from app.core.database import is_entitlements_schema_ready
     from app.services.entitlement_service import (
+        get_cnpj_suspension_state,
         get_company_entitlement_summary,
         get_fraud_alerts_for_company,
         resolve_company_cnpj,
     )
 
-    resolution = resolve_company_cnpj(db, company)
-    ent_summary = get_company_entitlement_summary(db, resolution.cnpj_hash)
-    fraud_alerts = get_fraud_alerts_for_company(db, cid)
+    ent_payload = None
+    fraud_alerts = []
+    if is_entitlements_schema_ready(db):
+        resolution = resolve_company_cnpj(db, company)
+        ent_summary = get_company_entitlement_summary(
+            db, resolution.candidate_hashes, integrador_id=company.id
+        )
+        fraud_alerts = get_fraud_alerts_for_company(
+            db, cid, cnpj_hashes=list(resolution.candidate_hashes)
+        )
+        cnpj_susp_scope, _, _ = get_cnpj_suspension_state(db, resolution.candidate_hashes)
+        ent_payload = dict(
+            free_slots_total=ent_summary.free_slots_total,
+            free_slots_used=ent_summary.free_slots_used,
+            free_slots_remaining=ent_summary.free_slots_remaining,
+            has_active_access_window=ent_summary.has_active_access_window,
+            active_access_window_expires_at=ent_summary.active_access_window_expires_at,
+            suspension_scope=company.suspension_scope or cnpj_susp_scope,
+        )
     return dict(
         id=cid,
         name=company.nome_empresa,
@@ -198,15 +216,7 @@ def usage(db, cid):
         last_activity_at=_as_utc_datetime(last),
         fraud_alerts=fraud_alerts,
         fraud_alerts_count=len(fraud_alerts),
-        entitlement=dict(
-            free_slots_total=ent_summary.free_slots_total,
-            free_slots_used=ent_summary.free_slots_used,
-            free_slots_remaining=ent_summary.free_slots_remaining,
-            has_active_access_window=ent_summary.has_active_access_window,
-            active_access_window_expires_at=ent_summary.active_access_window_expires_at,
-            has_beta_invite=ent_summary.has_beta_invite,
-            suspension_scope=company.suspension_scope,
-        ),
+        entitlement=ent_payload,
         **_benefit(db, company, cnpj),
     )
 

@@ -62,6 +62,7 @@ app.add_middleware(
         "X-Declaracao",
         "X-Requested-With",
         "X-Admin-Search",
+        "X-Admin-Cnpj",
         "X-Confirm-Free-Project",
         "If-Match",
         "X-Project-Version",

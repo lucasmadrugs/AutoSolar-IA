@@ -1,18 +1,22 @@
 """Livro de concessões por CNPJ, trava de identidade com deriva acumulada, extrações e sinais antifraude."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
+import io
 import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Final
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.database import is_entitlements_schema_ready
 from app.core.security_crypto import _resolve_fernet_key_bytes, normalize_cpf_cnpj
 from app.models.entitlement import (
     EntitlementConsumptionSignal,
@@ -31,7 +35,16 @@ from app.services.session_service import revoke_all_user_sessions
 
 BASE_FREE_PROJECTS_PER_CNPJ: Final[int] = 1
 GRANT_EVENT_TYPES: Final[frozenset[str]] = frozenset(
-    {"grant_beta_invite", "grant_extra_free_project", "grant_access_window"}
+    {"grant_extra_free_project", "grant_access_window"}
+)
+CONSUMPTION_OR_DESIGNATION_TYPES: Final[frozenset[str]] = frozenset(
+    {"designate_free_project", "consume_free_project"}
+)
+DEFAULT_PUBLIC_SUSPENSION_LOGIN: Final[str] = (
+    "Acesso temporariamente suspenso pelo administrador da plataforma. Entre em contato com o suporte."
+)
+DEFAULT_PUBLIC_SUSPENSION_EXTRACTION: Final[str] = (
+    "Extração de arquivos temporariamente suspensa. Seus projetos e rascunhos continuam preservados."
 )
 SIGNAL_LABELS: Final[dict[str, str]] = {
     "rt_registration": "Mesmo registro do RT",
@@ -41,7 +54,6 @@ SIGNAL_LABELS: Final[dict[str, str]] = {
 EVENT_LABELS: Final[dict[str, str]] = {
     "consume_free_project": "Projeto grátis consumido",
     "designate_free_project": "Projeto grátis designado (pré-extração)",
-    "grant_beta_invite": "Convite beta concedido",
     "grant_extra_free_project": "Projeto grátis extra concedido",
     "grant_access_window": "Período de uso liberado",
     "revoke_grant": "Concessão revogada",
@@ -49,6 +61,8 @@ EVENT_LABELS: Final[dict[str, str]] = {
     "reactivate_company": "Empresa reativada",
     "suspend_user": "Usuário suspenso",
     "reactivate_user": "Usuário reativado",
+    "correct_company_cnpj": "CNPJ corrigido pelo administrador",
+    "correct_identity_snapshot": "Foto de identidade corrigida pelo administrador",
     "correction_note": "Nota de correção",
 }
 EXTRACTION_LABELS: Final[dict[str, str]] = {
@@ -58,7 +72,6 @@ EXTRACTION_LABELS: Final[dict[str, str]] = {
     "dossier_zip": "Dossiê ZIP",
     "dossier_unified_pdf": "Dossiê PDF unificado",
     "module_conference_pdf": "Resumo de conferência da concessionária",
-    "proposal_pdf": "Proposta comercial PDF",
 }
 DRIFT_FIELD_LABELS: Final[dict[str, str]] = {
     "uc": "número da UC",
@@ -68,7 +81,15 @@ DRIFT_FIELD_LABELS: Final[dict[str, str]] = {
     "address": "endereço da instalação",
     "coords": "coordenadas",
 }
-PREVIEW_WATERMARK_TEXT: Final[str] = "PRÉVIA · AUTOSOLAR IA"
+PREVIEW_WATERMARK_TEXT: Final[str] = "PRÉVIA · AUTOSOLAR IA · SEM EXTRAÇÃO"
+_MAX_PREVIEW_EDGE_PX: Final[int] = 960
+_BR_UFS: Final[frozenset[str]] = frozenset(
+    {
+        "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS",
+        "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC",
+        "SP", "SE", "TO",
+    }
+)
 
 
 def _utcnow() -> datetime:
@@ -83,33 +104,92 @@ def _as_utc(dt: datetime | None) -> datetime | None:
     return dt.astimezone(timezone.utc)
 
 
-def _hmac_domain(domain: str, value: str) -> str:
-    key = hashlib.sha256(f"{domain}::".encode("utf-8") + _resolve_fernet_key_bytes()).digest()
-    return hmac.new(key, value.encode("utf-8"), hashlib.sha256).hexdigest()
+def _strip_accents(value: str) -> str:
+    return "".join(ch for ch in unicodedata.normalize("NFKD", value) if not unicodedata.combining(ch))
 
 
-def hash_entitlement_cnpj(cnpj: str) -> str:
+# ==================== HASH HMAC VERSIONADO E INDEPENDENTE ====================
+
+
+def _active_hmac_version_and_key() -> tuple[str, bytes]:
+    version = re.sub(r"[^a-zA-Z0-9_-]+", "", (settings.entitlement_hmac_key_version or "v1").strip()) or "v1"
+    raw = (settings.entitlement_hmac_key or "").strip()
+    key_bytes = raw.encode("utf-8") if raw else _resolve_fernet_key_bytes()
+    return version, key_bytes
+
+
+def _hmac_keyring() -> tuple[str, dict[str, bytes]]:
+    active_ver, active_key = _active_hmac_version_and_key()
+    ring: dict[str, bytes] = {active_ver: active_key}
+    raw_legacy = (settings.entitlement_hmac_legacy_keys or "").strip()
+    if raw_legacy:
+        for entry in raw_legacy.split(","):
+            piece = entry.strip()
+            if ":" not in piece:
+                continue
+            ver, secret = piece.split(":", 1)
+            ver_clean = re.sub(r"[^a-zA-Z0-9_-]+", "", ver.strip())
+            secret_clean = secret.strip()
+            if ver_clean and secret_clean and ver_clean not in ring:
+                ring[ver_clean] = secret_clean.encode("utf-8")
+    return active_ver, ring
+
+
+def _compute_versioned_hmac(domain: str, value: str, *, key_version: str | None = None) -> str:
+    if not value:
+        return ""
+    active_ver, ring = _hmac_keyring()
+    chosen_ver = key_version if (key_version and key_version in ring) else active_ver
+    base_key = ring[chosen_ver]
+    derived = hashlib.sha256(f"{domain}::".encode("utf-8") + base_key).digest()
+    digest = hmac.new(derived, value.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{chosen_ver}:{digest}"
+
+
+def _extract_hash_version(stored_hash: str | None) -> str | None:
+    if not stored_hash or ":" not in stored_hash:
+        return None
+    ver, digest = stored_hash.split(":", 1)
+    if ver and len(digest) == 64:
+        return ver
+    return None
+
+
+def hash_entitlement_cnpj(cnpj: str, *, key_version: str | None = None) -> str:
     digits = normalize_cpf_cnpj(cnpj)
     if not digits:
         return ""
-    return _hmac_domain("entitlement-cnpj-v1", digits)
+    return _compute_versioned_hmac("entitlement-cnpj-v1", digits, key_version=key_version)
 
 
-def hash_identity_field(kind: str, value: str) -> str:
+def candidate_cnpj_hashes(cnpj: str) -> list[str]:
+    digits = normalize_cpf_cnpj(cnpj)
+    if not digits:
+        return []
+    active_ver, ring = _hmac_keyring()
+    candidates: list[str] = []
+    ordered_versions = [active_ver, *[v for v in ring if v != active_ver]]
+    for ver in ordered_versions:
+        h = _compute_versioned_hmac("entitlement-cnpj-v1", digits, key_version=ver)
+        if h and h not in candidates:
+            candidates.append(h)
+        # Compatibilidade com hashes antigos sem prefixo de versão gravados com a mesma chave.
+        legacy_raw = h.split(":", 1)[1]
+        if legacy_raw not in candidates:
+            candidates.append(legacy_raw)
+    return candidates
+
+
+def hash_identity_field(kind: str, value: str, *, key_version: str | None = None) -> str:
     if not value:
         return ""
-    return _hmac_domain(f"entitlement-identity-{kind}-v1", value)
+    return _compute_versioned_hmac(f"entitlement-identity-{kind}-v1", value, key_version=key_version)
 
 
-def hash_fraud_signal(signal_type: str, value: str) -> str:
+def hash_fraud_signal(signal_type: str, value: str, *, key_version: str | None = None) -> str:
     if not value:
         return ""
-    return _hmac_domain(f"entitlement-signal-{signal_type}-v1", value)
-
-
-def _unverified_key(integrador_id: str) -> str:
-    # Prefixo impede colisão com digests hexadecimais de 64 caracteres de CNPJs verificados.
-    return f"unverified:{integrador_id}"
+    return _compute_versioned_hmac(f"entitlement-signal-{signal_type}-v1", value, key_version=key_version)
 
 
 def _detail_payload(code: str, message: str, **extra: Any) -> dict[str, Any]:
@@ -118,12 +198,49 @@ def _detail_payload(code: str, message: str, **extra: Any) -> dict[str, Any]:
     return payload
 
 
+def require_entitlements_schema_ready(db: Session) -> None:
+    if not is_entitlements_schema_ready(db):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=_detail_payload(
+                "ENTITLEMENTS_MIGRATION_PENDING",
+                "Módulo de concessões temporariamente indisponível enquanto a migração 012 é concluída.",
+            ),
+        )
+
+
+# ==================== VALIDAÇÃO DE CNPJ (DÍGITO VERIFICADOR) E TRAVA ====================
+
+
+def is_valid_cnpj(value: str | None) -> bool:
+    """Valida CNPJ pelos dois dígitos verificadores oficiais (módulo 11)."""
+    digits_str = normalize_cpf_cnpj(value)
+    if len(digits_str) != 14 or len(set(digits_str)) < 2:
+        return False
+    digits = [int(ch) for ch in digits_str]
+    for pos in (12, 13):
+        weights = [*range(pos - 7, 1, -1), *range(9, 1, -1)]
+        remainder = sum(d * w for d, w in zip(digits, weights)) % 11
+        expected = 0 if remainder < 2 else 11 - remainder
+        if digits[pos] != expected:
+            return False
+    return True
+
+
+def format_cnpj(digits: str) -> str:
+    clean = normalize_cpf_cnpj(digits)
+    if len(clean) != 14:
+        return digits
+    return f"{clean[:2]}.{clean[2:5]}.{clean[5:8]}/{clean[8:12]}-{clean[12:]}"
+
+
 @dataclass(frozen=True)
 class CompanyCnpjResolution:
     status: str  # verified | missing | divergent | invalid
     cnpj: str
     cnpj_hash: str
     cnpj_masked: str | None
+    candidate_hashes: tuple[str, ...] = ()
 
 
 def resolve_company_cnpj(db: Session, integrador: Integrador) -> CompanyCnpjResolution:
@@ -132,19 +249,20 @@ def resolve_company_cnpj(db: Session, integrador: Integrador) -> CompanyCnpjReso
     normalized = {normalize_cpf_cnpj(raw) for raw in raw_values}
     normalized.discard("")
     if not normalized:
-        return CompanyCnpjResolution("missing", "", "", None)
+        return CompanyCnpjResolution("missing", "", "", None, ())
     if len(normalized) > 1:
-        return CompanyCnpjResolution("divergent", "", "", None)
+        return CompanyCnpjResolution("divergent", "", "", None, ())
     cnpj = next(iter(normalized))
-    if len(cnpj) != 14 or len(set(cnpj)) == 1:
-        return CompanyCnpjResolution("invalid", "", "", mask_cnpj_lgpd(cnpj))
-    return CompanyCnpjResolution("verified", cnpj, hash_entitlement_cnpj(cnpj), mask_cnpj_lgpd(cnpj))
+    if not is_valid_cnpj(cnpj):
+        return CompanyCnpjResolution("invalid", "", "", mask_cnpj_lgpd(cnpj), ())
+    hashes = tuple(candidate_cnpj_hashes(cnpj))
+    return CompanyCnpjResolution("verified", cnpj, hashes[0], mask_cnpj_lgpd(cnpj), hashes)
 
 
 def _cnpj_error(resolution: CompanyCnpjResolution) -> HTTPException:
     if resolution.status == "divergent":
         return HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=_detail_payload(
                 "CNPJ_DIVERGENT",
                 "O CNPJ do cadastro da empresa está diferente do CNPJ do perfil técnico. Alinhe os dois para extrair arquivos.",
@@ -152,19 +270,62 @@ def _cnpj_error(resolution: CompanyCnpjResolution) -> HTTPException:
         )
     if resolution.status == "invalid":
         return HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=_detail_payload(
                 "CNPJ_INVALID",
-                "O CNPJ cadastrado para a integradora é inválido. Corrija o CNPJ antes de extrair arquivos.",
+                "O CNPJ cadastrado para a integradora é inválido (dígito verificador incorreto). Corrija antes de continuar.",
             ),
         )
     return HTTPException(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         detail=_detail_payload(
             "CNPJ_REQUIRED",
             "Cadastre o CNPJ válido da integradora no perfil da empresa antes de usar ou extrair arquivos.",
         ),
     )
+
+
+def is_company_cnpj_locked(svc: Session, integrador_id: str) -> bool:
+    if not integrador_id or not is_entitlements_schema_ready(svc):
+        return False
+    found = svc.scalar(
+        select(EntitlementLedgerEvent.id)
+        .where(
+            EntitlementLedgerEvent.integrador_id == integrador_id,
+            EntitlementLedgerEvent.event_type.in_(CONSUMPTION_OR_DESIGNATION_TYPES),
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
+def ensure_company_cnpj_editable(db: Session, *, integrador_id: str, new_cnpj: str) -> None:
+    """Impede troca de CNPJ pelo tenant após designação ou consumo do projeto grátis."""
+    if not is_entitlements_schema_ready(db):
+        return
+    with Session(db.get_bind(), autoflush=False) as svc:
+        if not is_company_cnpj_locked(svc, integrador_id):
+            return
+        company = svc.get(Integrador, integrador_id)
+        if company is None:
+            return
+        current_digits = normalize_cpf_cnpj(company.cnpj)
+        profile = svc.scalar(select(TechnicalProfile).where(TechnicalProfile.integrador_id == integrador_id))
+        if not current_digits and profile is not None:
+            current_digits = normalize_cpf_cnpj(profile.cnpj)
+        new_digits = normalize_cpf_cnpj(new_cnpj)
+        if current_digits and new_digits != current_digits:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=_detail_payload(
+                    "CNPJ_LOCKED",
+                    "O CNPJ desta integradora já foi vinculado a uma designação ou extração e não pode ser alterado pela conta. "
+                    "Se houver erro de digitação, solicite a correção ao administrador da plataforma.",
+                ),
+            )
+
+
+# ==================== IDENTIDADE DO PROJETO E DERIVA EM 5 DIMENSÕES ====================
 
 
 @dataclass(frozen=True)
@@ -215,22 +376,64 @@ def _extract_coords_norm(project: Project) -> str:
     return ""
 
 
-def compute_project_identity(project: Project) -> ProjectIdentityDigest:
+def _read_raw_identity(project: Project) -> dict[str, str]:
     canonical = project.canonical_data if isinstance(project.canonical_data, dict) else {}
-    uc_raw = project.uc_number or str(canonical.get("uc_number") or canonical.get("uc") or "")
-    doc_raw = project.client_document or str(canonical.get("client_document") or canonical.get("titular_documento") or "")
-    name_raw = project.client_name or str(canonical.get("client_name") or canonical.get("titular_nome") or "")
-    addr_raw = project.installation_address or str(canonical.get("installation_address") or canonical.get("endereco") or "")
-    utility_raw = project.utility_company or str(canonical.get("utility_company") or "")
-    utility_norm = (resolve_utility_key(utility_raw) or utility_raw.strip().lower())[:80]
-    coords_norm = _extract_coords_norm(project)
+    return {
+        "uc": _normalize_uc(project.uc_number or str(canonical.get("uc_number") or canonical.get("uc") or "")),
+        "holder_doc": normalize_cpf_cnpj(
+            project.client_document or str(canonical.get("client_document") or canonical.get("titular_documento") or "")
+        ),
+        "holder_name": _normalize_text(
+            project.client_name or str(canonical.get("client_name") or canonical.get("titular_nome") or "")
+        ),
+        "utility_company": (
+            resolve_utility_key(project.utility_company or str(canonical.get("utility_company") or ""))
+            or (project.utility_company or str(canonical.get("utility_company") or "")).strip().lower()
+        )[:80],
+        "address": _normalize_text(
+            project.installation_address or str(canonical.get("installation_address") or canonical.get("endereco") or "")
+        ),
+        "coords": _extract_coords_norm(project),
+    }
+
+
+def missing_identity_fields(project: Project) -> list[str]:
+    """Identidade mínima para gravar a foto e consumir o projeto grátis: UC + titular."""
+    raw = _read_raw_identity(project)
+    missing: list[str] = []
+    if not raw["uc"]:
+        missing.append("uc")
+    if not raw["holder_doc"] and not raw["holder_name"]:
+        missing.append("holder")
+    return missing
+
+
+def _snapshot_key_version(snapshot: ProjectIdentitySnapshot) -> str | None:
+    for val in (snapshot.uc_hash, snapshot.holder_doc_hash, snapshot.holder_name_hash, snapshot.address_hash):
+        ver = _extract_hash_version(val)
+        if ver:
+            return ver
+    return None
+
+
+def compute_project_identity(project: Project, *, key_version: str | None = None) -> ProjectIdentityDigest:
+    raw = _read_raw_identity(project)
     return ProjectIdentityDigest(
-        uc_hash=hash_identity_field("uc", _normalize_uc(uc_raw)),
-        holder_doc_hash=hash_identity_field("holder_doc", normalize_cpf_cnpj(doc_raw)),
-        holder_name_hash=hash_identity_field("holder_name", _normalize_text(name_raw)),
-        utility_company_norm=utility_norm,
-        address_hash=hash_identity_field("address", _normalize_text(addr_raw)),
-        coords_hash=hash_identity_field("coords", coords_norm),
+        uc_hash=hash_identity_field("uc", raw["uc"], key_version=key_version),
+        holder_doc_hash=hash_identity_field("holder_doc", raw["holder_doc"], key_version=key_version),
+        holder_name_hash=hash_identity_field("holder_name", raw["holder_name"], key_version=key_version),
+        utility_company_norm=raw["utility_company"],
+        address_hash=hash_identity_field("address", raw["address"], key_version=key_version),
+        coords_hash=hash_identity_field("coords", raw["coords"], key_version=key_version),
+    )
+
+
+def get_active_identity_snapshot(svc: Session, project_id: str) -> ProjectIdentitySnapshot | None:
+    return svc.scalar(
+        select(ProjectIdentitySnapshot)
+        .where(ProjectIdentitySnapshot.project_id == project_id)
+        .order_by(ProjectIdentitySnapshot.captured_at.desc(), ProjectIdentitySnapshot.id.desc())
+        .limit(1)
     )
 
 
@@ -238,29 +441,47 @@ def evaluate_identity_drift(
     snapshot: ProjectIdentitySnapshot,
     current: ProjectIdentityDigest,
 ) -> tuple[list[str], bool]:
-    """Compara a identidade atual contra a foto imutável original (deriva acumulada)."""
-    drift_fields: list[str] = []
-    if current.uc_hash != snapshot.uc_hash:
-        drift_fields.append("uc")
-    if current.holder_doc_hash != snapshot.holder_doc_hash:
-        drift_fields.append("holder_doc")
-    if current.holder_name_hash != snapshot.holder_name_hash:
-        drift_fields.append("holder_name")
-    if current.utility_company_norm != snapshot.utility_company_norm:
-        drift_fields.append("utility_company")
-    if current.address_hash != snapshot.address_hash:
-        drift_fields.append("address")
-    if current.coords_hash != snapshot.coords_hash:
-        drift_fields.append("coords")
+    """Compara 5 dimensões contra a foto ativa.
 
-    uc_changed = current.uc_hash != snapshot.uc_hash
-    holder_doc_changed = current.holder_doc_hash != snapshot.holder_doc_hash
-    holder_name_changed = current.holder_name_hash != snapshot.holder_name_hash
-    # Se a foto original já tinha documento, ele governa a identidade do titular;
-    # se não tinha documento na foto, a troca de nome conta como troca do titular.
-    holder_changed = holder_doc_changed if snapshot.holder_doc_hash else holder_name_changed
-    blocked = uc_changed and holder_changed
+    - Campo vazio na foto -> preenchido depois: complementação legítima (não conta como deriva).
+    - 1 dimensão alterada: correção permitida e registrada.
+    - 2 ou mais dimensões alteradas (em um passo ou acumuladas): bloqueio.
+    """
+    drift_fields: list[str] = []
+    changed_dimensions: set[str] = set()
+
+    if snapshot.uc_hash and current.uc_hash != snapshot.uc_hash:
+        drift_fields.append("uc")
+        changed_dimensions.add("uc")
+
+    if snapshot.holder_doc_hash:
+        if current.holder_doc_hash != snapshot.holder_doc_hash:
+            drift_fields.append("holder_doc")
+            changed_dimensions.add("holder")
+        elif snapshot.holder_name_hash and current.holder_name_hash != snapshot.holder_name_hash:
+            # Apenas informativo quando o CPF/CNPJ permanece idêntico.
+            drift_fields.append("holder_name")
+    elif snapshot.holder_name_hash and current.holder_name_hash != snapshot.holder_name_hash:
+        drift_fields.append("holder_name")
+        changed_dimensions.add("holder")
+
+    if snapshot.utility_company_norm and current.utility_company_norm != snapshot.utility_company_norm:
+        drift_fields.append("utility_company")
+        changed_dimensions.add("utility_company")
+
+    if snapshot.address_hash and current.address_hash != snapshot.address_hash:
+        drift_fields.append("address")
+        changed_dimensions.add("address")
+
+    if snapshot.coords_hash and current.coords_hash != snapshot.coords_hash:
+        drift_fields.append("coords")
+        changed_dimensions.add("coords")
+
+    blocked = len(changed_dimensions) >= 2
     return drift_fields, blocked
+
+
+# ==================== RESUMO DE DIREITOS, CONCESSÕES E SUSPENSÕES ====================
 
 
 @dataclass(frozen=True)
@@ -275,74 +496,138 @@ class CompanyEntitlementSummary:
     designated_project_id: str | None
     has_active_access_window: bool
     active_access_window_expires_at: datetime | None
-    has_beta_invite: bool
     revoked_event_ids: frozenset[str]
+    next_extra_grant_id: str | None
+    grant_status_by_id: dict[str, str]
+    grant_consumed_project_by_id: dict[str, str]
+
+
+def _empty_summary() -> CompanyEntitlementSummary:
+    return CompanyEntitlementSummary(
+        base_free_total=BASE_FREE_PROJECTS_PER_CNPJ,
+        extra_free_granted=0,
+        free_slots_total=BASE_FREE_PROJECTS_PER_CNPJ,
+        free_slots_used=0,
+        free_slots_remaining=0,
+        consumed_project_ids=[],
+        consumed_sources={},
+        designated_project_id=None,
+        has_active_access_window=False,
+        active_access_window_expires_at=None,
+        revoked_event_ids=frozenset(),
+        next_extra_grant_id=None,
+        grant_status_by_id={},
+        grant_consumed_project_by_id={},
+    )
 
 
 def get_company_entitlement_summary(
     svc: Session,
-    cnpj_hash: str,
+    cnpj_hash_or_hashes: str | list[str] | tuple[str, ...],
     *,
+    integrador_id: str | None = None,
     now: datetime | None = None,
 ) -> CompanyEntitlementSummary:
     ref_now = _as_utc(now) or _utcnow()
-    if not cnpj_hash:
-        return CompanyEntitlementSummary(
-            base_free_total=BASE_FREE_PROJECTS_PER_CNPJ,
-            extra_free_granted=0,
-            free_slots_total=BASE_FREE_PROJECTS_PER_CNPJ,
-            free_slots_used=0,
-            free_slots_remaining=0,
-            consumed_project_ids=[],
-            consumed_sources={},
-            designated_project_id=None,
-            has_active_access_window=False,
-            active_access_window_expires_at=None,
-            has_beta_invite=False,
-            revoked_event_ids=frozenset(),
-        )
+    if isinstance(cnpj_hash_or_hashes, str):
+        hashes = [cnpj_hash_or_hashes] if cnpj_hash_or_hashes else []
+    else:
+        hashes = [h for h in cnpj_hash_or_hashes if h]
+    if not hashes and not integrador_id:
+        return _empty_summary()
+
+    clauses = []
+    if hashes:
+        clauses.append(EntitlementLedgerEvent.cnpj_hash.in_(hashes))
+    if integrador_id:
+        clauses.append(EntitlementLedgerEvent.integrador_id == integrador_id)
     events = svc.scalars(
         select(EntitlementLedgerEvent)
-        .where(EntitlementLedgerEvent.cnpj_hash == cnpj_hash)
+        .where(or_(*clauses))
         .order_by(EntitlementLedgerEvent.created_at.asc(), EntitlementLedgerEvent.id.asc())
     ).all()
+
     revoked_ids = frozenset(
         ev.reference_event_id for ev in events if ev.event_type == "revoke_grant" and ev.reference_event_id
     )
-    extra_free = 0
-    consumed_ids: list[str] = []
+    extra_grants: dict[str, EntitlementLedgerEvent] = {}
+    window_grants: dict[str, EntitlementLedgerEvent] = {}
+    consumed_by_grant: dict[str, str] = {}
+    consumed_events: list[EntitlementLedgerEvent] = []
     consumed_sources: dict[str, str] = {}
+    consumed_ids: list[str] = []
     last_designated: str | None = None
     active_window = False
     max_window_exp: datetime | None = None
-    has_beta = False
+    base_used = False
 
     for ev in events:
-        if ev.event_type == "grant_extra_free_project" and ev.id not in revoked_ids:
-            extra_free += 1
-        elif ev.event_type == "grant_access_window" and ev.id not in revoked_ids:
-            exp = _as_utc(ev.expires_at)
-            if exp is None or exp > ref_now:
-                active_window = True
-                if exp is not None and (max_window_exp is None or exp > max_window_exp):
-                    max_window_exp = exp
-        elif ev.event_type == "grant_beta_invite" and ev.id not in revoked_ids:
-            exp = _as_utc(ev.expires_at)
-            if exp is None or exp > ref_now:
-                has_beta = True
+        if ev.event_type == "grant_extra_free_project":
+            extra_grants[ev.id] = ev
+        elif ev.event_type == "grant_access_window":
+            window_grants[ev.id] = ev
         elif ev.event_type == "designate_free_project" and ev.project_id:
             last_designated = ev.project_id
         elif ev.event_type == "consume_free_project":
-            idx = len(consumed_ids)
-            if ev.project_id and ev.project_id not in consumed_sources:
-                consumed_sources[ev.project_id] = "free_project" if idx == 0 else "extra_free_project"
-                consumed_ids.append(ev.project_id)
-            elif not ev.project_id:
-                consumed_ids.append("")
+            consumed_events.append(ev)
+            if ev.reference_event_id and ev.reference_event_id in extra_grants:
+                consumed_by_grant[ev.reference_event_id] = ev.project_id or ""
+                if ev.project_id and ev.project_id not in consumed_sources:
+                    consumed_sources[ev.project_id] = "extra_free_project"
+                    consumed_ids.append(ev.project_id)
+            else:
+                src = "free_project" if not base_used else "extra_free_project"
+                base_used = True
+                if src == "extra_free_project":
+                    # Compatibilidade com consumos legados sem reference_event_id: vincula ao mais antigo livre.
+                    for gid, gev in extra_grants.items():
+                        if gid not in consumed_by_grant and gid not in revoked_ids:
+                            consumed_by_grant[gid] = ev.project_id or ""
+                            break
+                if ev.project_id and ev.project_id not in consumed_sources:
+                    consumed_sources[ev.project_id] = src
+                    consumed_ids.append(ev.project_id)
+                elif not ev.project_id:
+                    consumed_ids.append("")
 
-    total = BASE_FREE_PROJECTS_PER_CNPJ + extra_free
-    used = len(consumed_ids)
-    remaining = max(0, total - used)
+    grant_status_by_id: dict[str, str] = {}
+    available_extra: list[EntitlementLedgerEvent] = []
+    active_or_consumed_extra = 0
+    for gid, gev in extra_grants.items():
+        exp = _as_utc(gev.expires_at)
+        if gid in consumed_by_grant:
+            grant_status_by_id[gid] = "consumed"
+            active_or_consumed_extra += 1
+        elif gid in revoked_ids:
+            grant_status_by_id[gid] = "revoked"
+        elif exp is not None and exp <= ref_now:
+            grant_status_by_id[gid] = "expired"
+        else:
+            grant_status_by_id[gid] = "active"
+            active_or_consumed_extra += 1
+            available_extra.append(gev)
+
+    available_extra.sort(
+        key=lambda e: (_as_utc(e.expires_at) or datetime(9999, 12, 31, tzinfo=timezone.utc), _as_utc(e.created_at) or ref_now, e.id)
+    )
+    next_extra_grant_id = available_extra[0].id if available_extra else None
+
+    for gid, gev in window_grants.items():
+        exp = _as_utc(gev.expires_at)
+        if gid in revoked_ids:
+            grant_status_by_id[gid] = "revoked"
+        elif exp is not None and exp <= ref_now:
+            grant_status_by_id[gid] = "expired"
+        else:
+            grant_status_by_id[gid] = "active"
+            active_window = True
+            if exp is not None and (max_window_exp is None or exp > max_window_exp):
+                max_window_exp = exp
+
+    base_remaining = 0 if base_used else BASE_FREE_PROJECTS_PER_CNPJ
+    remaining = (base_remaining + len(available_extra)) if hashes else 0
+    total = BASE_FREE_PROJECTS_PER_CNPJ + active_or_consumed_extra
+    used = len(consumed_events)
     pending_designated = (
         last_designated
         if remaining > 0 and last_designated and last_designated not in consumed_sources
@@ -350,7 +635,7 @@ def get_company_entitlement_summary(
     )
     return CompanyEntitlementSummary(
         base_free_total=BASE_FREE_PROJECTS_PER_CNPJ,
-        extra_free_granted=extra_free,
+        extra_free_granted=active_or_consumed_extra,
         free_slots_total=total,
         free_slots_used=used,
         free_slots_remaining=remaining,
@@ -359,39 +644,77 @@ def get_company_entitlement_summary(
         designated_project_id=pending_designated,
         has_active_access_window=active_window,
         active_access_window_expires_at=max_window_exp,
-        has_beta_invite=has_beta,
         revoked_event_ids=revoked_ids,
+        next_extra_grant_id=next_extra_grant_id,
+        grant_status_by_id=grant_status_by_id,
+        grant_consumed_project_by_id=consumed_by_grant,
     )
 
 
+def get_cnpj_suspension_state(
+    svc: Session,
+    cnpj_hashes: list[str] | tuple[str, ...],
+) -> tuple[str | None, datetime | None, str | None]:
+    """Suspensão vinculada ao CNPJ no livro imutável (persiste mesmo se a empresa for recadastrada)."""
+    hashes = [h for h in cnpj_hashes if h]
+    if not hashes:
+        return None, None, None
+    latest = svc.scalar(
+        select(EntitlementLedgerEvent)
+        .where(
+            EntitlementLedgerEvent.cnpj_hash.in_(hashes),
+            EntitlementLedgerEvent.event_type.in_(("suspend_company", "reactivate_company")),
+        )
+        .order_by(EntitlementLedgerEvent.created_at.desc(), EntitlementLedgerEvent.id.desc())
+        .limit(1)
+    )
+    if latest is None or latest.event_type == "reactivate_company":
+        return None, None, None
+    return latest.scope, _as_utc(latest.created_at), latest.public_reason
+
+
+def _default_public_reason(scope: str | None) -> str:
+    return DEFAULT_PUBLIC_SUSPENSION_LOGIN if scope == "login" else DEFAULT_PUBLIC_SUSPENSION_EXTRACTION
+
+
 def get_effective_suspension(
+    db: Session,
     integrador: Integrador | None,
     usuario: Usuario | None,
     *,
     for_login: bool = False,
 ) -> tuple[str | None, str | None]:
-    """Retorna (scope, reason_public) se a empresa ou usuário estiver suspenso para o escopo pedido."""
-    candidates: list[tuple[str | None, str | None, str]] = []
-    if integrador is not None:
-        candidates.append((integrador.suspension_scope, integrador.suspension_reason_public, "empresa"))
-    if usuario is not None:
-        candidates.append((usuario.suspension_scope, usuario.suspension_reason_public, "conta"))
-    for scope, reason, label in candidates:
-        if scope == "login":
-            return scope, reason or f"Esta {label} está suspensa temporariamente."
-        if not for_login and scope == "extraction":
-            return scope, reason or f"A extração de arquivos desta {label} está suspensa temporariamente."
+    """Retorna (scope, public_reason) verificando usuário, empresa e livro por CNPJ.
+
+    Degrada graciosamente quando a migration 012 ainda não foi aplicada.
+    """
+    if not is_entitlements_schema_ready(db):
+        return None, None
+    with Session(db.get_bind(), autoflush=False) as svc:
+        company_row = svc.get(Integrador, integrador.id) if integrador is not None else None
+        user_row = svc.get(Usuario, usuario.id) if usuario is not None else None
+        candidates: list[tuple[str | None, str | None]] = []
+        if company_row is not None:
+            candidates.append((company_row.suspension_scope, company_row.suspension_reason_public))
+            res = resolve_company_cnpj(svc, company_row)
+            if res.status == "verified":
+                cnpj_scope, _, cnpj_pub = get_cnpj_suspension_state(svc, res.candidate_hashes)
+                candidates.append((cnpj_scope, cnpj_pub))
+        if user_row is not None:
+            candidates.append((user_row.suspension_scope, user_row.suspension_reason_public))
+
+        for scope, pub_reason in candidates:
+            if scope == "login":
+                return scope, pub_reason or DEFAULT_PUBLIC_SUSPENSION_LOGIN
+        if not for_login:
+            for scope, pub_reason in candidates:
+                if scope == "extraction":
+                    return scope, pub_reason or DEFAULT_PUBLIC_SUSPENSION_EXTRACTION
     return None, None
 
 
 def _raise_suspended(scope: str, reason_public: str | None) -> None:
-    suffix = f" Motivo informado: {reason_public}" if reason_public else ""
-    if scope == "login":
-        message = f"Acesso temporariamente suspenso pelo administrador da plataforma.{suffix}"
-    else:
-        message = (
-            f"Extração de arquivos temporariamente suspensa. Seus projetos e rascunhos continuam preservados.{suffix}"
-        )
+    message = reason_public or _default_public_reason(scope)
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
         detail=_detail_payload("ACCOUNT_SUSPENDED", message, suspension_scope=scope),
@@ -404,18 +727,20 @@ def should_watermark_project_preview(
     project: Project,
     integrador: Integrador,
 ) -> bool:
-    """Prévia na tela é sempre livre; leva marca d'água até o projeto possuir direito de extração."""
+    """Prévia é livre, mas recebe marca d'água queimada até o projeto possuir direito de extração."""
+    if not is_entitlements_schema_ready(db):
+        return False
     with Session(db.get_bind(), autoflush=False) as svc:
         company = svc.get(Integrador, integrador.id)
         if company is None:
             return True
         resolution = resolve_company_cnpj(svc, company)
-        if resolution.status != "verified":
-            return True
-        summary = get_company_entitlement_summary(svc, resolution.cnpj_hash)
+        summary = get_company_entitlement_summary(
+            svc, resolution.candidate_hashes, integrador_id=company.id
+        )
         if project.id in summary.consumed_sources:
             return False
-        if summary.has_active_access_window:
+        if resolution.status == "verified" and summary.has_active_access_window:
             return False
         return True
 
@@ -429,21 +754,23 @@ def _build_project_status_with_session(
 ) -> dict[str, Any]:
     company = svc.get(Integrador, integrador.id) or integrador
     user_row = svc.get(Usuario, usuario.id) if usuario is not None else None
-    susp_scope, susp_reason = get_effective_suspension(company, user_row, for_login=False)
+    susp_scope, susp_reason = get_effective_suspension(svc, company, user_row, for_login=False)
     resolution = resolve_company_cnpj(svc, company)
-    summary = get_company_entitlement_summary(svc, resolution.cnpj_hash)
-    snapshot = svc.scalar(
-        select(ProjectIdentitySnapshot).where(ProjectIdentitySnapshot.project_id == project.id)
+    cnpj_locked = is_company_cnpj_locked(svc, company.id)
+    summary = get_company_entitlement_summary(
+        svc, resolution.candidate_hashes, integrador_id=company.id
     )
+    snapshot = get_active_identity_snapshot(svc, project.id)
     drift_fields: list[str] = []
     drift_blocked = False
     if snapshot is not None:
-        current = compute_project_identity(project)
+        current = compute_project_identity(project, key_version=_snapshot_key_version(snapshot))
         drift_fields, drift_blocked = evaluate_identity_drift(snapshot, current)
 
+    missing_id = missing_identity_fields(project)
     is_consumed = project.id in summary.consumed_sources
     is_designated = summary.designated_project_id == project.id
-    preview_watermark = not (is_consumed or summary.has_active_access_window)
+    preview_watermark = not (is_consumed or (resolution.status == "verified" and summary.has_active_access_window))
     can_designate = (
         resolution.status == "verified"
         and not is_consumed
@@ -458,11 +785,7 @@ def _build_project_status_with_session(
 
     if susp_scope is not None:
         blocked_code = "ACCOUNT_SUSPENDED"
-        blocked_message = (
-            f"Extração de arquivos temporariamente suspensa. Motivo informado: {susp_reason}"
-            if susp_reason
-            else "Extração de arquivos temporariamente suspensa."
-        )
+        blocked_message = susp_reason or _default_public_reason(susp_scope)
     elif resolution.status != "verified":
         exc = _cnpj_error(resolution)
         blocked_code = exc.detail["code"]
@@ -470,26 +793,35 @@ def _build_project_status_with_session(
     elif drift_blocked:
         blocked_code = "IDENTITY_DRIFT_BLOCKED"
         blocked_message = (
-            "Este projeto já foi extraído para outro titular e outra unidade consumidora. "
-            "Para um novo cliente, crie um novo projeto. Seu rascunho continua editável aqui."
+            "Dois ou mais dados de identidade deste projeto (UC, titular, endereço, coordenadas ou concessionária) "
+            "divergem da foto registrada na primeira extração. Para um novo cliente ou instalação, crie um novo projeto. "
+            "Se for correção legítima, solicite revisão ao suporte."
         )
     elif is_consumed or summary.has_active_access_window:
         can_extract = True
     elif summary.free_slots_remaining > 0:
-        can_extract = True
-        requires_confirm = True
+        if missing_id:
+            blocked_code = "IDENTITY_INCOMPLETE"
+            blocked_message = (
+                "Preencha o número da UC e os dados do titular na etapa Cliente e UC antes de baixar "
+                "o primeiro arquivo técnico e vincular seu projeto grátis."
+            )
+        else:
+            can_extract = True
+            requires_confirm = True
     else:
         blocked_code = "FREE_QUOTA_EXHAUSTED"
         blocked_message = (
             "O projeto grátis deste CNPJ já foi utilizado em outro projeto. "
-            "Rascunhos e prévias com marca d'água continuam livres; para extrair novos arquivos, "
-            "solicite uma concessão ao suporte ou aguarde a modalidade contratada."
+            "Rascunhos, proposta comercial e prévias com marca d'água continuam livres; para extrair novos "
+            "arquivos técnicos, solicite uma concessão ao suporte ou aguarde a modalidade contratada."
         )
 
     return {
         "project_id": project.id,
         "cnpj_status": resolution.status,
         "cnpj_verified": resolution.status == "verified",
+        "cnpj_locked": cnpj_locked,
         "base_free_total": summary.base_free_total,
         "extra_free_granted": summary.extra_free_granted,
         "free_slots_total": summary.free_slots_total,
@@ -497,7 +829,6 @@ def _build_project_status_with_session(
         "free_slots_remaining": summary.free_slots_remaining,
         "has_active_access_window": summary.has_active_access_window,
         "active_access_window_expires_at": summary.active_access_window_expires_at,
-        "has_beta_invite": summary.has_beta_invite,
         "is_consumed_project": is_consumed,
         "is_designated_project": is_designated,
         "designated_project_id": summary.designated_project_id,
@@ -505,6 +836,7 @@ def _build_project_status_with_session(
         "can_extract_now": can_extract,
         "requires_free_confirmation": requires_confirm,
         "preview_watermark_required": preview_watermark,
+        "missing_identity_fields": missing_id,
         "identity_snapshot_exists": snapshot is not None,
         "identity_drift_fields": drift_fields,
         "identity_drift_blocked": drift_blocked,
@@ -539,7 +871,7 @@ def designate_free_project(
         user_row = svc.get(Usuario, usuario.id)
         if company is None or user_row is None:
             raise HTTPException(status_code=404, detail="Empresa ou usuário não encontrado.")
-        susp_scope, susp_reason = get_effective_suspension(company, user_row, for_login=False)
+        susp_scope, susp_reason = get_effective_suspension(svc, company, user_row, for_login=False)
         if susp_scope is not None:
             _raise_suspended(susp_scope, susp_reason)
         resolution = resolve_company_cnpj(svc, company)
@@ -547,7 +879,9 @@ def designate_free_project(
             raise _cnpj_error(resolution)
 
         lock_budget(svc, resolution.cnpj_hash, "entitlement")
-        summary = get_company_entitlement_summary(svc, resolution.cnpj_hash)
+        summary = get_company_entitlement_summary(
+            svc, resolution.candidate_hashes, integrador_id=company.id
+        )
         if project.id in summary.consumed_sources:
             return _build_project_status_with_session(svc, project=project, integrador=company, usuario=user_row)
         if summary.free_slots_remaining <= 0:
@@ -580,19 +914,36 @@ class ExtractionPreflight:
     cnpj_hash: str
     entitlement_source: str
     will_consume: bool
+    consumed_grant_id: str | None
     current_identity: ProjectIdentityDigest
     drift_fields: list[str]
     existing_snapshot_id: str | None
+    identity_complete: bool
 
 
 def _raise_drift_blocked(drift_fields: list[str]) -> None:
+    labels = [DRIFT_FIELD_LABELS.get(f, f) for f in drift_fields]
+    joined = ", ".join(labels)
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
         detail=_detail_payload(
             "IDENTITY_DRIFT_BLOCKED",
-            "O projeto grátis já foi utilizado para outro titular e outra unidade consumidora. "
-            "Para um novo cliente, crie um novo projeto. Seu rascunho continua editável aqui.",
+            f"O projeto grátis já foi vinculado a outra instalação ({joined} diferem da foto original). "
+            "Permite-se corrigir até um campo de identidade; para um novo cliente ou instalação, crie um novo projeto. "
+            "Seu rascunho continua editável aqui.",
             drift_fields=drift_fields,
+        ),
+    )
+
+
+def _raise_identity_incomplete(missing_fields: list[str]) -> None:
+    labels = ["número da UC" if f == "uc" else "nome ou CPF/CNPJ do titular" for f in missing_fields]
+    raise HTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        detail=_detail_payload(
+            "IDENTITY_INCOMPLETE",
+            f"Antes de baixar o primeiro arquivo técnico e vincular o projeto grátis, preencha: {' e '.join(labels)}.",
+            missing_fields=missing_fields,
         ),
     )
 
@@ -612,7 +963,7 @@ def _raise_confirm_free(project_id: str, designated_project_id: str | None, is_e
     else:
         msg = (
             "Deseja usar o primeiro projeto grátis do seu CNPJ neste projeto? "
-            "Após confirmar e baixar o primeiro arquivo, corrigir e baixar novamente neste projeto será livre, "
+            "Após confirmar e baixar o primeiro arquivo técnico, corrigir e baixar novamente neste projeto será livre, "
             "mas o direito não poderá ser transferido para outro projeto."
         )
     raise HTTPException(
@@ -635,60 +986,70 @@ def _evaluate_extraction_gate(
     user_row: Usuario,
     confirm_free_project: bool,
 ) -> ExtractionPreflight:
-    susp_scope, susp_reason = get_effective_suspension(company, user_row, for_login=False)
+    susp_scope, susp_reason = get_effective_suspension(svc, company, user_row, for_login=False)
     if susp_scope is not None:
         _raise_suspended(susp_scope, susp_reason)
     resolution = resolve_company_cnpj(svc, company)
     if resolution.status != "verified":
         raise _cnpj_error(resolution)
 
-    current = compute_project_identity(project)
-    snapshot = svc.scalar(
-        select(ProjectIdentitySnapshot).where(ProjectIdentitySnapshot.project_id == project.id)
-    )
+    snapshot = get_active_identity_snapshot(svc, project.id)
+    snap_ver = _snapshot_key_version(snapshot) if snapshot is not None else None
+    current = compute_project_identity(project, key_version=snap_ver)
+    missing_id = missing_identity_fields(project)
     drift_fields: list[str] = []
     if snapshot is not None:
         drift_fields, blocked = evaluate_identity_drift(snapshot, current)
         if blocked:
             _raise_drift_blocked(drift_fields)
 
-    summary = get_company_entitlement_summary(svc, resolution.cnpj_hash)
+    summary = get_company_entitlement_summary(
+        svc, resolution.candidate_hashes, integrador_id=company.id
+    )
     if project.id in summary.consumed_sources:
         return ExtractionPreflight(
             cnpj_hash=resolution.cnpj_hash,
             entitlement_source=summary.consumed_sources[project.id],
             will_consume=False,
+            consumed_grant_id=None,
             current_identity=current,
             drift_fields=drift_fields,
             existing_snapshot_id=snapshot.id if snapshot else None,
+            identity_complete=not missing_id,
         )
     if summary.has_active_access_window:
         return ExtractionPreflight(
             cnpj_hash=resolution.cnpj_hash,
             entitlement_source="access_window",
             will_consume=False,
+            consumed_grant_id=None,
             current_identity=current,
             drift_fields=drift_fields,
             existing_snapshot_id=snapshot.id if snapshot else None,
+            identity_complete=not missing_id,
         )
     if summary.free_slots_remaining > 0:
-        is_extra = summary.free_slots_used > 0
+        if missing_id:
+            _raise_identity_incomplete(missing_id)
+        is_extra = summary.free_slots_used > 0 and summary.next_extra_grant_id is not None
         if not confirm_free_project:
             _raise_confirm_free(project.id, summary.designated_project_id, is_extra)
         return ExtractionPreflight(
             cnpj_hash=resolution.cnpj_hash,
             entitlement_source="extra_free_project" if is_extra else "free_project",
             will_consume=True,
+            consumed_grant_id=summary.next_extra_grant_id if is_extra else None,
             current_identity=current,
             drift_fields=drift_fields,
             existing_snapshot_id=snapshot.id if snapshot else None,
+            identity_complete=True,
         )
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
         detail=_detail_payload(
             "FREE_QUOTA_EXHAUSTED",
             "O projeto grátis deste CNPJ já foi utilizado em outro projeto. "
-            "Você pode continuar editando rascunhos e visualizando prévias com marca d'água.",
+            "Você pode continuar editando rascunhos, proposta comercial e prévias com marca d'água.",
         ),
     )
 
@@ -701,7 +1062,8 @@ def preflight_extraction_entitlement(
     usuario: Usuario,
     confirm_free_project: bool = False,
 ) -> ExtractionPreflight:
-    """Valida direito/suspensão/deriva ANTES de gerar o arquivo, sem consumir nada."""
+    """Valida direito/suspensão/identidade/deriva ANTES de gerar o arquivo, sem consumir nada."""
+    require_entitlements_schema_ready(db)
     with Session(db.get_bind(), autoflush=False) as svc:
         company = svc.get(Integrador, integrador.id) or integrador
         user_row = svc.get(Usuario, usuario.id) or usuario
@@ -714,6 +1076,63 @@ def preflight_extraction_entitlement(
         )
 
 
+# ==================== SINAIS ANTIFRAUDE NORMALIZADOS ====================
+
+
+def normalize_br_phone(raw: str | None) -> str:
+    """Normaliza telefone BR: remove +55/0 inicial e uniformiza celular com 9 dígitos."""
+    digits = re.sub(r"\D+", "", raw or "").lstrip("0")
+    if not digits:
+        return ""
+    if digits.startswith("55") and len(digits) in (12, 13):
+        digits = digits[2:]
+    if len(digits) == 10 and digits[2] in "6789":
+        digits = f"{digits[:2]}9{digits[2:]}"
+    if len(digits) < 10 or len(digits) > 11:
+        return ""
+    return digits
+
+
+def normalize_rt_registration(raw: str | None) -> str:
+    """Normaliza registro de RT preservando conselho, UF e removendo zeros à esquerda."""
+    text = _strip_accents((raw or "").upper())
+    if not text:
+        return ""
+    council_match = re.search(r"\b(CREA|CRT|CFT|CAU)\b", text)
+    council = council_match.group(1) if council_match else ""
+    uf = ""
+    for candidate in re.findall(r"\b([A-Z]{2})\b", text):
+        if candidate in _BR_UFS:
+            uf = candidate
+            break
+    digits_groups = re.findall(r"\d+", text)
+    num = "".join(digits_groups).lstrip("0")
+    if len(num) < 4:
+        return ""
+    if council or uf:
+        return f"{council or 'REG'}:{uf or 'BR'}:{num}"
+    return f"NUM:{num}"
+
+
+def normalize_signal_email(raw: str | None) -> str:
+    """Normaliza e-mail (minúsculo, remove +tag e pontos no Gmail/Googlemail)."""
+    cleaned = (raw or "").strip().lower()
+    if "@" not in cleaned:
+        return ""
+    local, domain = cleaned.split("@", 1)
+    if not local or not domain or "." not in domain:
+        return ""
+    if domain == "googlemail.com":
+        domain = "gmail.com"
+    if "+" in local:
+        local = local.split("+", 1)[0]
+    if domain == "gmail.com":
+        local = local.replace(".", "")
+    if not local:
+        return ""
+    return f"{local}@{domain}"
+
+
 def _collect_consumption_signals(
     svc: Session,
     *,
@@ -724,21 +1143,32 @@ def _collect_consumption_signals(
     signals: set[tuple[str, str]] = set()
     profile = svc.scalar(select(TechnicalProfile).where(TechnicalProfile.integrador_id == company_id))
     if profile is not None:
-        reg = re.sub(r"[^A-Za-z0-9]+", "", profile.registration_number or "").upper()
-        if len(reg) >= 4:
+        reg = normalize_rt_registration(profile.registration_number)
+        if reg:
             signals.add(("rt_registration", hash_fraud_signal("rt_registration", reg)))
-        phone = re.sub(r"\D+", "", profile.phone or "")
-        if len(phone) >= 8:
+        rnp_digits = re.sub(r"\D+", "", profile.rnp or "").lstrip("0")
+        if len(rnp_digits) >= 6:
+            signals.add(("rt_registration", hash_fraud_signal("rt_registration", f"RNP:{rnp_digits}")))
+        phone = normalize_br_phone(profile.phone)
+        if phone:
             signals.add(("responsible_phone", hash_fraud_signal("responsible_phone", phone)))
+
     art_cfg = project.art_config if isinstance(project.art_config, dict) else {}
     for key in ("rt_registro", "registration_number", "crea", "crt"):
-        raw = str(art_cfg.get(key) or "")
-        reg = re.sub(r"[^A-Za-z0-9]+", "", raw).upper()
-        if len(reg) >= 4:
+        reg = normalize_rt_registration(str(art_cfg.get(key) or ""))
+        if reg:
             signals.add(("rt_registration", hash_fraud_signal("rt_registration", reg)))
-    email = (user_row.email or "").strip().lower()
-    if "@" in email:
-        signals.add(("responsible_email", hash_fraud_signal("responsible_email", email)))
+    if rt_email := normalize_signal_email(str(art_cfg.get("rt_email") or "")):
+        signals.add(("responsible_email", hash_fraud_signal("responsible_email", rt_email)))
+
+    hom_cfg = project.homologation_config if isinstance(project.homologation_config, dict) else {}
+    forms = hom_cfg.get("official_forms") if isinstance(hom_cfg.get("official_forms"), dict) else {}
+    if app_email := normalize_signal_email(str(forms.get("applicant_email") or "")):
+        signals.add(("responsible_email", hash_fraud_signal("responsible_email", app_email)))
+
+    # E-mail do responsável/conta (com remoção de +alias e pontos no Gmail para detectar reuso de caixa postal).
+    if acct_email := normalize_signal_email(user_row.email):
+        signals.add(("responsible_email", hash_fraud_signal("responsible_email", acct_email)))
     return sorted(signals)
 
 
@@ -754,7 +1184,7 @@ def commit_extraction_and_record(
     payload_bytes: bytes,
     confirm_free_project: bool = False,
 ) -> ExtractionLedgerEvent:
-    """Confirma atomicamente (sob lock por CNPJ) consumo, foto imutável, sinais e evento de extração."""
+    """Confirma atomicamente (sob lock por CNPJ) consumo, foto não vazia, sinais e evento de extração."""
     with Session(db.get_bind(), autoflush=False) as svc:
         company = svc.get(Integrador, integrador.id)
         user_row = svc.get(Usuario, usuario.id)
@@ -778,9 +1208,14 @@ def commit_extraction_and_record(
                 integrador_id=company.id,
                 usuario_id=user_row.id,
                 project_id=project.id,
+                reference_event_id=recheck.consumed_grant_id,
                 actor_usuario_id=user_row.id,
                 reason=f"Consumo confirmado na extração ({extraction_type}).",
-                metadata_json={"extraction_type": extraction_type, "entitlement_source": recheck.entitlement_source},
+                metadata_json={
+                    "extraction_type": extraction_type,
+                    "entitlement_source": recheck.entitlement_source,
+                    "grant_event_id": recheck.consumed_grant_id,
+                },
             )
             svc.add(consume_event)
             svc.flush()
@@ -800,7 +1235,7 @@ def commit_extraction_and_record(
                     )
                 )
 
-        if recheck.existing_snapshot_id is None:
+        if recheck.existing_snapshot_id is None and recheck.identity_complete:
             svc.add(
                 ProjectIdentitySnapshot(
                     project_id=project.id,
@@ -845,65 +1280,189 @@ def confirm_header_enabled(value: str | None) -> bool:
     return (value or "").strip().lower() in {"1", "true", "yes", "sim"}
 
 
-def apply_preview_watermark_svg(svg: str) -> str:
-    """Injeta marca d'água diagonal visível no SVG de prévia sem alterar o DXF/PDF de extração."""
-    if not svg or 'data-preview-watermark="true"' in svg:
-        return svg
-    close_idx = svg.rfind("</svg>")
-    if close_idx == -1:
-        return svg
+# ==================== MARCA D'ÁGUA QUEIMADA E DEGRADAÇÃO DE PRÉVIA ====================
 
+
+def _svg_dimensions(svg: str) -> tuple[float, float]:
     vb_match = re.search(
         r'viewBox=["\']\s*([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s*["\']',
         svg,
         re.IGNORECASE,
     )
     if vb_match:
-        vx, vy, vw, vh = (float(vb_match.group(i)) for i in range(1, 5))
-    else:
-        w_match = re.search(r'\bwidth=["\']\s*([\d.]+)', svg, re.IGNORECASE)
-        h_match = re.search(r'\bheight=["\']\s*([\d.]+)', svg, re.IGNORECASE)
-        vx, vy = 0.0, 0.0
-        vw = float(w_match.group(1)) if w_match else 1200.0
-        vh = float(h_match.group(1)) if h_match else 800.0
+        vw, vh = float(vb_match.group(3)), float(vb_match.group(4))
+        if vw > 0 and vh > 0:
+            return vw, vh
+    w_match = re.search(r'\bwidth=["\']\s*([\d.]+)', svg, re.IGNORECASE)
+    h_match = re.search(r'\bheight=["\']\s*([\d.]+)', svg, re.IGNORECASE)
+    vw = float(w_match.group(1)) if w_match else 1200.0
+    vh = float(h_match.group(1)) if h_match else 800.0
     if vw <= 0 or vh <= 0:
-        vx, vy, vw, vh = 0.0, 0.0, 1200.0, 800.0
+        return 1200.0, 800.0
+    return vw, vh
 
-    font_size = max(14.0, min(vw, vh) * 0.062)
-    step_x = vw / 2.2
-    step_y = vh / 2.4
-    labels: list[str] = []
+
+def render_burned_watermark_preview_data_uri(svg: str) -> str:
+    """Rasteriza o SVG em PNG de resolução limitada com marca d'água queimada nos pixels.
+
+    Não devolve vetor limpo nem grupo SVG removível.
+    """
+    import pypdfium2
+    import weasyprint
+    from PIL import Image, ImageDraw, ImageFont
+
+    if not svg:
+        return ""
+    if svg.startswith("data:image/png;base64,"):
+        return svg
+
+    vw, vh = _svg_dimensions(svg)
+    scale_to_fit = _MAX_PREVIEW_EDGE_PX / max(vw, vh)
+    page_w = max(320, int(round(vw * scale_to_fit)))
+    page_h = max(240, int(round(vh * scale_to_fit)))
+
+    # Garante SVG limpo de scripts/referências externas antes de rasterizar.
+    svg_clean = re.sub(r"<script\b[^>]*>.*?</script>", "", svg, flags=re.IGNORECASE | re.DOTALL)
+    html = (
+        f"<!doctype html><html><head><meta charset='utf-8'/>"
+        f"<style>@page{{size:{page_w}px {page_h}px;margin:0;}}"
+        f"html,body{{margin:0;padding:0;width:{page_w}px;height:{page_h}px;overflow:hidden;background:#fff;}}"
+        f"svg{{width:100%;height:100%;display:block;}}</style></head>"
+        f"<body>{svg_clean}</body></html>"
+    )
+    pdf_bytes = weasyprint.HTML(string=html).write_pdf()
+    pdf_doc = pypdfium2.PdfDocument(pdf_bytes)
+    try:
+        img = pdf_doc[0].render(scale=1.0).to_pil().convert("RGBA")
+    finally:
+        pdf_doc.close()
+
+    overlay = Image.new("RGBA", img.size, (255, 255, 255, 0))
+    grid_draw = ImageDraw.Draw(overlay)
+    w, h = img.size
+    step = max(70, min(w, h) // 6)
+    for offset in range(-h, w + h, step):
+        grid_draw.line([(offset, 0), (offset + h, h)], fill=(180, 83, 9, 28), width=1)
+        grid_draw.line([(offset, h), (offset + h, 0)], fill=(15, 23, 42, 18), width=1)
+
+    font_size = max(16, min(w, h) // 18)
+    try:
+        font = ImageFont.load_default(size=font_size)
+    except TypeError:
+        font = ImageFont.load_default()
+
+    tile_w = max(360, font_size * 22)
+    tile_h = max(140, font_size * 6)
+    tile = Image.new("RGBA", (tile_w, tile_h), (0, 0, 0, 0))
+    tdraw = ImageDraw.Draw(tile)
+    tdraw.text((16, tile_h // 2 - font_size // 2), PREVIEW_WATERMARK_TEXT, fill=(180, 83, 9, 108), font=font)
+    rot = tile.rotate(24, expand=True)
+
+    step_y = max(90, rot.height // 2 + 24)
+    step_x = max(180, rot.width // 2 + 40)
     row = 0
-    y = vy + step_y * 0.45
-    while y < vy + vh + step_y * 0.25:
-        x = vx + (step_x * 0.25 if row % 2 else step_x * 0.05)
-        while x < vx + vw + step_x * 0.2:
-            labels.append(
-                f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="middle" '
-                f'transform="rotate(-24 {x:.1f} {y:.1f})" '
-                f'font-family="sans-serif" font-weight="700" font-size="{font_size:.1f}" '
-                f'fill="#b45309" fill-opacity="0.22" stroke="#ffffff" stroke-opacity="0.28" '
-                f'stroke-width="{max(0.4, font_size * 0.025):.2f}">{PREVIEW_WATERMARK_TEXT}</text>'
-            )
-            x += step_x
-        y += step_y
+    for y in range(-rot.height, h + rot.height, step_y):
+        x_start = -rot.width + (step_x // 2 if row % 2 else 0)
+        for x in range(x_start, w + rot.width, step_x):
+            overlay.alpha_composite(rot, (x, y))
         row += 1
 
-    overlay = (
-        '<g data-preview-watermark="true" pointer-events="none" aria-hidden="true">'
-        + "".join(labels)
-        + "</g>"
-    )
-    return svg[:close_idx] + overlay + svg[close_idx:]
+    burned = Image.alpha_composite(img, overlay).convert("RGB")
+    buf = io.BytesIO()
+    burned.save(buf, format="PNG", optimize=True)
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    return f"data:image/png;base64,{b64}"
 
 
-def get_fraud_alerts_for_company(svc: Session, integrador_id: str) -> list[dict[str, Any]]:
-    """Retorna sinais (RT/telefone/e-mail) compartilhados entre CNPJs distintos que consumiram projeto grátis."""
-    own_rows = svc.scalars(
-        select(EntitlementConsumptionSignal).where(
-            EntitlementConsumptionSignal.integrador_id == integrador_id
-        )
-    ).all()
+def degrade_art_draft_for_preview(draft: Any) -> Any:
+    """Degrada JSON estruturado da prévia de ART/TRT enquanto o projeto não tem direito."""
+    draft.preview_watermark_applied = True
+    draft.structured_json = {
+        "preview_only": True,
+        "notice": "PRÉVIA — espelho estruturado completo liberado após vincular o direito deste projeto.",
+    }
+    return draft
+
+
+def degrade_homologation_for_preview(dossier: Any) -> Any:
+    """Degrada memória de cálculo textual e nomes de entregáveis na prévia sem bloquear o formulário."""
+    dossier.preview_watermark_applied = True
+    if getattr(dossier, "calculations", None) is not None:
+        dossier.calculations.dc_formula_text = "PRÉVIA — memória detalhada liberada após vincular o direito do projeto."
+        dossier.calculations.ac_formula_text = "PRÉVIA — memória detalhada liberada após vincular o direito do projeto."
+    if isinstance(getattr(dossier, "entregaveis", None), dict) and dossier.entregaveis:
+        dossier.entregaveis = {k: "preview_only" for k in dossier.entregaveis}
+    return dossier
+
+
+# ==================== ALERTAS ANTIFRAUDE COM IDENTIFICAÇÃO DA OUTRA EMPRESA ====================
+
+
+def _build_company_refs(
+    svc: Session,
+    rows: list[EntitlementConsumptionSignal],
+    *,
+    exclude_company_id: str | None = None,
+    exclude_cnpj_hashes: set[str] | tuple[str, ...] = (),
+) -> list[dict[str, Any]]:
+    excluded_hashes = set(exclude_cnpj_hashes)
+    by_company: dict[str, str] = {}
+    for row in rows:
+        if exclude_company_id and row.integrador_id == exclude_company_id:
+            continue
+        if excluded_hashes and row.cnpj_hash in excluded_hashes:
+            continue
+        by_company.setdefault(row.integrador_id, row.cnpj_hash)
+    if not by_company:
+        return []
+    existing = {
+        c.id: c
+        for c in svc.scalars(select(Integrador).where(Integrador.id.in_(list(by_company.keys())))).all()
+    }
+    refs: list[dict[str, Any]] = []
+    for cid in sorted(by_company.keys()):
+        comp = existing.get(cid)
+        chash = by_company[cid]
+        if comp is not None:
+            refs.append(
+                {
+                    "company_id": comp.id,
+                    "company_name": comp.nome_empresa,
+                    "cnpj_masked": mask_cnpj_lgpd(comp.cnpj),
+                    "cnpj_hash_short": chash[-12:],
+                    "deleted": False,
+                }
+            )
+        else:
+            refs.append(
+                {
+                    "company_id": None,
+                    "company_name": "Empresa removida",
+                    "cnpj_masked": None,
+                    "cnpj_hash_short": chash[-12:],
+                    "deleted": True,
+                }
+            )
+    return refs[:20]
+
+
+def get_fraud_alerts_for_company(
+    svc: Session,
+    integrador_id: str | None,
+    *,
+    cnpj_hashes: list[str] | tuple[str, ...] = (),
+) -> list[dict[str, Any]]:
+    """Retorna sinais compartilhados entre CNPJs distintos, deduplicados por signal_type."""
+    if not is_entitlements_schema_ready(svc):
+        return []
+    clauses = []
+    if integrador_id:
+        clauses.append(EntitlementConsumptionSignal.integrador_id == integrador_id)
+    if cnpj_hashes:
+        clauses.append(EntitlementConsumptionSignal.cnpj_hash.in_(list(cnpj_hashes)))
+    if not clauses:
+        return []
+    own_rows = svc.scalars(select(EntitlementConsumptionSignal).where(or_(*clauses))).all()
     if not own_rows:
         return []
     target_pairs = {(row.signal_type, row.signal_hash) for row in own_rows}
@@ -918,19 +1477,30 @@ def get_fraud_alerts_for_company(svc: Session, integrador_id: str) -> list[dict[
         if key in target_pairs:
             by_pair.setdefault(key, []).append(row)
 
-    alerts: list[dict[str, Any]] = []
-    for (sig_type, _sig_hash), rows in sorted(by_pair.items()):
-        distinct_cnpjs = {r.cnpj_hash for r in rows}
-        if len(distinct_cnpjs) < 2:
+    rows_by_type: dict[str, list[EntitlementConsumptionSignal]] = {}
+    for (sig_type, _sig_hash), rows in by_pair.items():
+        if len({r.cnpj_hash for r in rows}) < 2:
             continue
-        other_companies = sorted({r.integrador_id for r in rows if r.integrador_id != integrador_id})
+        rows_by_type.setdefault(sig_type, []).extend(rows)
+
+    excluded_hashes = set(cnpj_hashes)
+    alerts: list[dict[str, Any]] = []
+    for sig_type, rows in sorted(rows_by_type.items()):
+        distinct_cnpjs = {r.cnpj_hash for r in rows}
+        other_refs = _build_company_refs(
+            svc,
+            rows,
+            exclude_company_id=integrador_id,
+            exclude_cnpj_hashes=excluded_hashes,
+        )
         last_seen = max((_as_utc(r.created_at) for r in rows if r.created_at is not None), default=None)
         alerts.append(
             {
                 "signal_type": sig_type,
                 "signal_label": SIGNAL_LABELS.get(sig_type, sig_type),
                 "distinct_cnpjs_count": len(distinct_cnpjs),
-                "other_company_ids": other_companies[:20],
+                "other_company_ids": [r["company_id"] for r in other_refs if r["company_id"]],
+                "other_companies": other_refs,
                 "last_seen_at": last_seen,
             }
         )
@@ -938,10 +1508,10 @@ def get_fraud_alerts_for_company(svc: Session, integrador_id: str) -> list[dict[
 
 
 def get_fraud_alert_counts_for_companies(svc: Session, integrador_ids: list[str]) -> dict[str, int]:
-    """Calcula em lote a contagem de sinais antifraude para empresas no CRM/Admin sem N+1."""
+    """Calcula em lote a contagem de tipos de sinais antifraude distintos por empresa sem N+1."""
     clean_ids = [cid for cid in integrador_ids if cid]
-    if not clean_ids:
-        return {}
+    if not clean_ids or not is_entitlements_schema_ready(svc):
+        return {cid: 0 for cid in clean_ids}
     own_rows = svc.scalars(
         select(EntitlementConsumptionSignal).where(EntitlementConsumptionSignal.integrador_id.in_(clean_ids))
     ).all()
@@ -954,12 +1524,15 @@ def get_fraud_alert_counts_for_companies(svc: Session, integrador_ids: list[str]
     cnpjs_by_pair: dict[tuple[str, str], set[str]] = {}
     for row in all_rows:
         cnpjs_by_pair.setdefault((row.signal_type, row.signal_hash), set()).add(row.cnpj_hash)
-    alert_pairs_by_company: dict[str, set[tuple[str, str]]] = {cid: set() for cid in clean_ids}
+    alert_types_by_company: dict[str, set[str]] = {cid: set() for cid in clean_ids}
     for row in own_rows:
         pair = (row.signal_type, row.signal_hash)
         if len(cnpjs_by_pair.get(pair, set())) >= 2:
-            alert_pairs_by_company.setdefault(row.integrador_id, set()).add(pair)
-    return {cid: len(alert_pairs_by_company.get(cid, set())) for cid in clean_ids}
+            alert_types_by_company.setdefault(row.integrador_id, set()).add(row.signal_type)
+    return {cid: len(alert_types_by_company.get(cid, set())) for cid in clean_ids}
+
+
+# ==================== CONSULTAS E MUTAÇÕES ADMIN ====================
 
 
 def list_admin_entitlement_companies(
@@ -1026,21 +1599,25 @@ def list_admin_entitlement_companies(
     items: list[dict[str, Any]] = []
     for company in companies:
         resolution = resolve_company_cnpj(svc, company)
-        summary = get_company_entitlement_summary(svc, resolution.cnpj_hash)
+        summary = get_company_entitlement_summary(
+            svc, resolution.candidate_hashes, integrador_id=company.id
+        )
+        cnpj_susp_scope, _, _ = get_cnpj_suspension_state(svc, resolution.candidate_hashes)
         items.append(
             {
                 "company_id": company.id,
                 "company_name": company.nome_empresa,
                 "cnpj_masked": resolution.cnpj_masked,
+                "cnpj_hash": resolution.cnpj_hash or None,
                 "cnpj_status": resolution.status,
                 "cnpj_verified": resolution.status == "verified",
+                "cnpj_locked": is_company_cnpj_locked(svc, company.id),
                 "free_slots_total": summary.free_slots_total,
                 "free_slots_used": summary.free_slots_used,
                 "free_slots_remaining": summary.free_slots_remaining,
                 "has_active_access_window": summary.has_active_access_window,
                 "active_access_window_expires_at": summary.active_access_window_expires_at,
-                "has_beta_invite": summary.has_beta_invite,
-                "suspension_scope": company.suspension_scope,
+                "suspension_scope": company.suspension_scope or cnpj_susp_scope,
                 "fraud_alerts_count": fraud_counts.get(company.id, 0),
                 "extractions_count": int(extraction_counts.get(company.id, 0)),
                 "projects_count": int(project_counts.get(company.id, 0)),
@@ -1055,43 +1632,63 @@ def list_admin_entitlement_companies(
     }
 
 
-def get_admin_entitlement_company_detail(svc: Session, company_id: str) -> dict[str, Any]:
-    company = svc.get(Integrador, company_id)
-    if company is None:
-        raise HTTPException(status_code=404, detail="Empresa não encontrada.")
-    resolution = resolve_company_cnpj(svc, company)
-    summary = get_company_entitlement_summary(svc, resolution.cnpj_hash)
-    ledger_keys = [resolution.cnpj_hash] if resolution.cnpj_hash else []
-    ledger_keys.append(_unverified_key(company.id))
+def _assemble_detail(
+    svc: Session,
+    *,
+    company: Integrador | None,
+    cnpj_hashes: list[str],
+    cnpj_masked: str | None,
+    cnpj_status: str,
+) -> dict[str, Any]:
+    company_id = company.id if company is not None else None
+    summary = get_company_entitlement_summary(svc, cnpj_hashes, integrador_id=company_id)
+    cnpj_susp_scope, cnpj_susp_at, cnpj_susp_pub = get_cnpj_suspension_state(svc, cnpj_hashes)
 
-    ledger_events = svc.scalars(
-        select(EntitlementLedgerEvent)
-        .where(
-            (EntitlementLedgerEvent.cnpj_hash.in_(ledger_keys))
-            | (EntitlementLedgerEvent.integrador_id == company.id)
-        )
-        .order_by(EntitlementLedgerEvent.created_at.asc(), EntitlementLedgerEvent.id.asc())
-    ).all()
-    extraction_filter = (
-        (ExtractionLedgerEvent.integrador_id == company.id)
-        | (ExtractionLedgerEvent.cnpj_hash == resolution.cnpj_hash)
-        if resolution.cnpj_hash
-        else (ExtractionLedgerEvent.integrador_id == company.id)
+    ev_clauses = []
+    if cnpj_hashes:
+        ev_clauses.append(EntitlementLedgerEvent.cnpj_hash.in_(cnpj_hashes))
+    if company_id:
+        ev_clauses.append(EntitlementLedgerEvent.integrador_id == company_id)
+    ledger_events = (
+        svc.scalars(
+            select(EntitlementLedgerEvent)
+            .where(or_(*ev_clauses))
+            .order_by(EntitlementLedgerEvent.created_at.asc(), EntitlementLedgerEvent.id.asc())
+        ).all()
+        if ev_clauses
+        else []
     )
-    extractions = svc.scalars(
-        select(ExtractionLedgerEvent)
-        .where(extraction_filter)
-        .order_by(ExtractionLedgerEvent.created_at.asc(), ExtractionLedgerEvent.id.asc())
-    ).all()
-    users = svc.scalars(
-        select(Usuario)
-        .where(Usuario.integrador_id == company.id)
-        .order_by(Usuario.created_at.asc(), Usuario.id.asc())
-    ).all()
-    projects_count = int(
-        svc.scalar(select(func.count(Project.id)).where(Project.integrador_id == company.id)) or 0
+
+    ext_clauses = []
+    if cnpj_hashes:
+        ext_clauses.append(ExtractionLedgerEvent.cnpj_hash.in_(cnpj_hashes))
+    if company_id:
+        ext_clauses.append(ExtractionLedgerEvent.integrador_id == company_id)
+    extractions = (
+        svc.scalars(
+            select(ExtractionLedgerEvent)
+            .where(or_(*ext_clauses))
+            .order_by(ExtractionLedgerEvent.created_at.asc(), ExtractionLedgerEvent.id.asc())
+        ).all()
+        if ext_clauses
+        else []
     )
-    fraud_alerts = get_fraud_alerts_for_company(svc, company.id)
+
+    users = (
+        svc.scalars(
+            select(Usuario)
+            .where(Usuario.integrador_id == company_id)
+            .order_by(Usuario.created_at.asc(), Usuario.id.asc())
+        ).all()
+        if company_id
+        else []
+    )
+    projects_count = (
+        int(svc.scalar(select(func.count(Project.id)).where(Project.integrador_id == company_id)) or 0)
+        if company_id
+        else 0
+    )
+    fraud_alerts = get_fraud_alerts_for_company(svc, company_id, cnpj_hashes=cnpj_hashes)
 
     actor_ids = {ev.actor_usuario_id for ev in ledger_events if ev.actor_usuario_id}
     actor_ids.update(ex.usuario_id for ex in extractions if ex.usuario_id)
@@ -1117,6 +1714,7 @@ def get_admin_entitlement_company_detail(svc: Session, company_id: str) -> dict[
                 {
                     "id": ev.id,
                     "event_type": ev.event_type,
+                    "status": summary.grant_status_by_id.get(ev.id, "active"),
                     "expires_at": _as_utc(ev.expires_at),
                     "reason": ev.reason,
                     "actor_usuario_id": ev.actor_usuario_id,
@@ -1125,6 +1723,7 @@ def get_admin_entitlement_company_detail(svc: Session, company_id: str) -> dict[
                     "revoked": rev is not None,
                     "revoked_at": _as_utc(rev.created_at) if rev else None,
                     "revoked_by_nome": actor_names.get(rev.actor_usuario_id or "") if rev else None,
+                    "consumed_project_id": summary.grant_consumed_project_by_id.get(ev.id) or None,
                 }
             )
         timeline.append(
@@ -1141,6 +1740,7 @@ def get_admin_entitlement_company_detail(svc: Session, company_id: str) -> dict[
                 "scope": ev.scope,
                 "expires_at": _as_utc(ev.expires_at),
                 "reason": ev.reason,
+                "public_reason": ev.public_reason,
             }
         )
 
@@ -1181,15 +1781,22 @@ def get_admin_entitlement_company_detail(svc: Session, company_id: str) -> dict[
 
     timeline.sort(key=lambda item: (item["occurred_at"], item["id"]))
 
+    susp_scope = (company.suspension_scope if company is not None else None) or cnpj_susp_scope
+    susp_at = (_as_utc(company.suspended_at) if company is not None else None) or cnpj_susp_at
+    susp_pub = (company.suspension_reason_public if company is not None else None) or cnpj_susp_pub
+
     return {
-        "company_id": company.id,
-        "company_name": company.nome_empresa,
-        "cnpj_masked": resolution.cnpj_masked,
-        "cnpj_status": resolution.status,
-        "cnpj_verified": resolution.status == "verified",
-        "suspension_scope": company.suspension_scope,
-        "suspended_at": _as_utc(company.suspended_at),
-        "suspension_reason_public": company.suspension_reason_public,
+        "company_id": company_id,
+        "company_name": company.nome_empresa if company is not None else "Histórico sem empresa cadastrada",
+        "cnpj_masked": cnpj_masked,
+        "cnpj_hash": cnpj_hashes[0] if cnpj_hashes else None,
+        "cnpj_status": cnpj_status,
+        "cnpj_verified": cnpj_status == "verified",
+        "cnpj_locked": is_company_cnpj_locked(svc, company_id) if company_id else bool(summary.consumed_project_ids),
+        "company_deleted": company is None,
+        "suspension_scope": susp_scope,
+        "suspended_at": susp_at,
+        "suspension_reason_public": susp_pub,
         "base_free_total": summary.base_free_total,
         "extra_free_granted": summary.extra_free_granted,
         "free_slots_total": summary.free_slots_total,
@@ -1199,7 +1806,6 @@ def get_admin_entitlement_company_detail(svc: Session, company_id: str) -> dict[
         "designated_project_id": summary.designated_project_id,
         "has_active_access_window": summary.has_active_access_window,
         "active_access_window_expires_at": summary.active_access_window_expires_at,
-        "has_beta_invite": summary.has_beta_invite,
         "projects_count": projects_count,
         "users": [
             {
@@ -1220,6 +1826,82 @@ def get_admin_entitlement_company_detail(svc: Session, company_id: str) -> dict[
         "fraud_alerts": fraud_alerts,
         "timeline": timeline,
     }
+
+
+def get_admin_entitlement_company_detail(svc: Session, company_id: str) -> dict[str, Any]:
+    company = svc.get(Integrador, company_id)
+    if company is None:
+        raise HTTPException(status_code=404, detail="Empresa não encontrada.")
+    resolution = resolve_company_cnpj(svc, company)
+    return _assemble_detail(
+        svc,
+        company=company,
+        cnpj_hashes=list(resolution.candidate_hashes),
+        cnpj_masked=resolution.cnpj_masked,
+        cnpj_status=resolution.status,
+    )
+
+
+def get_admin_entitlement_by_cnpj_hash(svc: Session, cnpj_hash: str) -> dict[str, Any]:
+    clean = (cnpj_hash or "").strip()
+    if not clean:
+        raise HTTPException(status_code=422, detail="Hash de CNPJ inválido.")
+    any_event = svc.scalar(
+        select(EntitlementLedgerEvent.id).where(EntitlementLedgerEvent.cnpj_hash == clean).limit(1)
+    )
+    company: Integrador | None = None
+    last_ev = svc.scalar(
+        select(EntitlementLedgerEvent)
+        .where(EntitlementLedgerEvent.cnpj_hash == clean, EntitlementLedgerEvent.integrador_id.is_not(None))
+        .order_by(EntitlementLedgerEvent.created_at.desc(), EntitlementLedgerEvent.id.desc())
+        .limit(1)
+    )
+    if last_ev is not None and last_ev.integrador_id:
+        company = svc.get(Integrador, last_ev.integrador_id)
+    if company is None and any_event is None:
+        raise HTTPException(status_code=404, detail="Nenhum histórico encontrado para este CNPJ.")
+    if company is not None:
+        resolution = resolve_company_cnpj(svc, company)
+        hashes = list(dict.fromkeys([clean, *resolution.candidate_hashes]))
+        return _assemble_detail(
+            svc,
+            company=company,
+            cnpj_hashes=hashes,
+            cnpj_masked=resolution.cnpj_masked,
+            cnpj_status=resolution.status,
+        )
+    return _assemble_detail(
+        svc,
+        company=None,
+        cnpj_hashes=[clean],
+        cnpj_masked=None,
+        cnpj_status="verified",
+    )
+
+
+def get_admin_entitlement_by_raw_cnpj(svc: Session, raw_cnpj: str) -> dict[str, Any]:
+    if not is_valid_cnpj(raw_cnpj):
+        raise HTTPException(status_code=422, detail="CNPJ inválido (verifique os 14 dígitos e os DVs).")
+    hashes = candidate_cnpj_hashes(raw_cnpj)
+    masked = mask_cnpj_lgpd(raw_cnpj)
+    last_ev = svc.scalar(
+        select(EntitlementLedgerEvent)
+        .where(EntitlementLedgerEvent.cnpj_hash.in_(hashes), EntitlementLedgerEvent.integrador_id.is_not(None))
+        .order_by(EntitlementLedgerEvent.created_at.desc(), EntitlementLedgerEvent.id.desc())
+        .limit(1)
+    )
+    company = svc.get(Integrador, last_ev.integrador_id) if (last_ev and last_ev.integrador_id) else None
+    if company is None and not svc.scalar(
+        select(EntitlementLedgerEvent.id).where(EntitlementLedgerEvent.cnpj_hash.in_(hashes)).limit(1)
+    ):
+        raise HTTPException(status_code=404, detail="Nenhum histórico encontrado para este CNPJ.")
+    return _assemble_detail(
+        svc,
+        company=company,
+        cnpj_hashes=hashes,
+        cnpj_masked=masked,
+        cnpj_status="verified",
+    )
 
 
 def _audit_entitlement(
@@ -1260,7 +1942,8 @@ def admin_create_grant(
     if company is None:
         raise HTTPException(status_code=404, detail="Empresa não encontrada.")
     resolution = resolve_company_cnpj(svc, company)
-    if event_type in {"grant_extra_free_project", "grant_access_window"} and resolution.status != "verified":
+    # Nenhuma concessão pode nascer órfã sem CNPJ verificado.
+    if resolution.status != "verified":
         raise _cnpj_error(resolution)
 
     exp_utc = _as_utc(expires_at)
@@ -1273,10 +1956,9 @@ def admin_create_grant(
     elif exp_utc is not None and exp_utc <= _utcnow():
         raise HTTPException(status_code=422, detail="A data de validade precisa estar no futuro.")
 
-    ledger_key = resolution.cnpj_hash if resolution.status == "verified" else _unverified_key(company.id)
-    lock_budget(svc, ledger_key, "entitlement")
+    lock_budget(svc, resolution.cnpj_hash, "entitlement")
     ev = EntitlementLedgerEvent(
-        cnpj_hash=ledger_key,
+        cnpj_hash=resolution.cnpj_hash,
         event_type=event_type,
         integrador_id=company.id,
         actor_usuario_id=actor.id,
@@ -1322,6 +2004,19 @@ def admin_revoke_grant(
     )
     if already is not None:
         raise HTTPException(status_code=409, detail="Esta concessão já foi revogada anteriormente.")
+    if original.event_type == "grant_extra_free_project":
+        summary = get_company_entitlement_summary(
+            svc, [original.cnpj_hash], integrador_id=original.integrador_id
+        )
+        if summary.grant_status_by_id.get(original.id) == "consumed":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=_detail_payload(
+                    "GRANT_ALREADY_CONSUMED",
+                    "Este projeto grátis extra já foi consumido e não pode ser revogado retroativamente. "
+                    "Se precisar interromper novas extrações, suspenda a empresa ou o usuário com motivo registrado.",
+                ),
+            )
     ev = EntitlementLedgerEvent(
         cnpj_hash=original.cnpj_hash,
         event_type="revoke_grant",
@@ -1347,7 +2042,21 @@ def admin_revoke_grant(
         },
     )
     svc.commit()
+    if svc.get(Integrador, original.integrador_id) is None:
+        return ev, get_admin_entitlement_by_cnpj_hash(svc, original.cnpj_hash)
     return ev, get_admin_entitlement_company_detail(svc, original.integrador_id)
+
+
+def _find_companies_for_cnpj_hashes(svc: Session, cnpj_hashes: list[str]) -> list[Integrador]:
+    if not cnpj_hashes:
+        return []
+    target = set(cnpj_hashes)
+    matches: list[Integrador] = []
+    for comp in svc.scalars(select(Integrador)).all():
+        digits = normalize_cpf_cnpj(comp.cnpj)
+        if digits and any(h in target for h in candidate_cnpj_hashes(digits)):
+            matches.append(comp)
+    return matches
 
 
 def admin_suspend_company(
@@ -1357,6 +2066,7 @@ def admin_suspend_company(
     company_id: str,
     scope: str,
     reason: str,
+    public_reason: str | None,
     ip: str,
 ) -> tuple[EntitlementLedgerEvent, dict[str, Any]]:
     company = svc.get(Integrador, company_id)
@@ -1378,11 +2088,12 @@ def admin_suspend_company(
         )
 
     resolution = resolve_company_cnpj(svc, company)
-    ledger_key = resolution.cnpj_hash if resolution.status == "verified" else _unverified_key(company.id)
+    ledger_key = resolution.cnpj_hash if resolution.status == "verified" else f"unverified:{company.id}"
+    public_msg = (public_reason or "").strip() or _default_public_reason(scope)
     now = _utcnow()
     company.suspension_scope = scope
     company.suspended_at = now
-    company.suspension_reason_public = reason.strip()
+    company.suspension_reason_public = public_msg
 
     if scope == "login":
         user_ids = svc.scalars(select(Usuario.id).where(Usuario.integrador_id == company.id)).all()
@@ -1396,6 +2107,7 @@ def admin_suspend_company(
         actor_usuario_id=actor.id,
         scope=scope,
         reason=reason.strip(),
+        public_reason=public_msg,
         metadata_json={"via": "api"},
     )
     svc.add(ev)
@@ -1429,11 +2141,18 @@ def admin_reactivate_company(
     if company is None:
         raise HTTPException(status_code=404, detail="Empresa não encontrada.")
     resolution = resolve_company_cnpj(svc, company)
-    ledger_key = resolution.cnpj_hash if resolution.status == "verified" else _unverified_key(company.id)
-    prev_scope = company.suspension_scope
+    ledger_key = resolution.cnpj_hash if resolution.status == "verified" else f"unverified:{company.id}"
+    prev_scope = company.suspension_scope or (
+        get_cnpj_suspension_state(svc, resolution.candidate_hashes)[0] if resolution.status == "verified" else None
+    )
     company.suspension_scope = None
     company.suspended_at = None
     company.suspension_reason_public = None
+    if resolution.status == "verified":
+        for peer in _find_companies_for_cnpj_hashes(svc, list(resolution.candidate_hashes)):
+            peer.suspension_scope = None
+            peer.suspended_at = None
+            peer.suspension_reason_public = None
 
     ev = EntitlementLedgerEvent(
         cnpj_hash=ledger_key,
@@ -1469,6 +2188,7 @@ def admin_suspend_user(
     usuario_id: str,
     scope: str,
     reason: str,
+    public_reason: str | None,
     ip: str,
 ) -> tuple[EntitlementLedgerEvent, dict[str, Any]]:
     target = svc.get(Usuario, usuario_id)
@@ -1483,10 +2203,11 @@ def admin_suspend_user(
     if company is None:
         raise HTTPException(status_code=404, detail="Empresa do usuário não encontrada.")
     resolution = resolve_company_cnpj(svc, company)
-    ledger_key = resolution.cnpj_hash if resolution.status == "verified" else _unverified_key(company.id)
+    ledger_key = resolution.cnpj_hash if resolution.status == "verified" else f"unverified:{company.id}"
+    public_msg = (public_reason or "").strip() or _default_public_reason(scope)
     target.suspension_scope = scope
     target.suspended_at = _utcnow()
-    target.suspension_reason_public = reason.strip()
+    target.suspension_reason_public = public_msg
 
     if scope == "login":
         revoke_all_user_sessions(svc, usuario_id=target.id, reason="user_suspended")
@@ -1499,6 +2220,7 @@ def admin_suspend_user(
         actor_usuario_id=actor.id,
         scope=scope,
         reason=reason.strip(),
+        public_reason=public_msg,
         metadata_json={"via": "api"},
     )
     svc.add(ev)
@@ -1536,7 +2258,7 @@ def admin_reactivate_user(
     if company is None:
         raise HTTPException(status_code=404, detail="Empresa do usuário não encontrada.")
     resolution = resolve_company_cnpj(svc, company)
-    ledger_key = resolution.cnpj_hash if resolution.status == "verified" else _unverified_key(company.id)
+    ledger_key = resolution.cnpj_hash if resolution.status == "verified" else f"unverified:{company.id}"
     prev_scope = target.suspension_scope
     target.suspension_scope = None
     target.suspended_at = None
@@ -1564,6 +2286,128 @@ def admin_reactivate_user(
             "entitlement_event_type": "reactivate_user",
             "target_integrador_id": company.id,
             "target_usuario_id": target.id,
+            "via": "api",
+        },
+    )
+    svc.commit()
+    return ev, get_admin_entitlement_company_detail(svc, company.id)
+
+
+def admin_correct_company_cnpj(
+    svc: Session,
+    *,
+    actor: Usuario,
+    company_id: str,
+    new_cnpj: str,
+    reason: str,
+    ip: str,
+) -> tuple[EntitlementLedgerEvent, dict[str, Any]]:
+    if not is_valid_cnpj(new_cnpj):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="CNPJ inválido (verifique os 14 dígitos e os dígitos verificadores).",
+        )
+    company = svc.get(Integrador, company_id)
+    if company is None:
+        raise HTTPException(status_code=404, detail="Empresa não encontrada.")
+    prev_digits = normalize_cpf_cnpj(company.cnpj)
+    new_digits = normalize_cpf_cnpj(new_cnpj)
+    formatted = format_cnpj(new_digits)
+    prev_hash = hash_entitlement_cnpj(prev_digits) if prev_digits else ""
+    new_hash = hash_entitlement_cnpj(new_digits)
+
+    lock_budget(svc, new_hash, "entitlement")
+    company.cnpj = formatted
+    profile = svc.scalar(select(TechnicalProfile).where(TechnicalProfile.integrador_id == company.id))
+    if profile is not None:
+        profile.cnpj = formatted
+
+    ev = EntitlementLedgerEvent(
+        cnpj_hash=new_hash,
+        event_type="correct_company_cnpj",
+        integrador_id=company.id,
+        actor_usuario_id=actor.id,
+        reason=reason.strip(),
+        metadata_json={"previous_cnpj_hash": prev_hash, "new_cnpj_hash": new_hash, "via": "api"},
+    )
+    svc.add(ev)
+    svc.flush()
+    _audit_entitlement(
+        svc,
+        actor=actor,
+        acao="ENTITLEMENT_CNPJ_CORRECTED",
+        entidade_id=ev.id,
+        ip=ip,
+        detalhes={
+            "entitlement_event_type": "correct_company_cnpj",
+            "target_integrador_id": company.id,
+            "via": "api",
+        },
+    )
+    svc.commit()
+    return ev, get_admin_entitlement_company_detail(svc, company.id)
+
+
+def admin_correct_identity_snapshot(
+    svc: Session,
+    *,
+    actor: Usuario,
+    project_id: str,
+    reason: str,
+    ip: str,
+) -> tuple[EntitlementLedgerEvent, dict[str, Any]]:
+    project = svc.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Projeto não encontrado.")
+    company = svc.get(Integrador, project.integrador_id)
+    if company is None:
+        raise HTTPException(status_code=404, detail="Empresa do projeto não encontrada.")
+    missing_id = missing_identity_fields(project)
+    if missing_id:
+        _raise_identity_incomplete(missing_id)
+    resolution = resolve_company_cnpj(svc, company)
+    if resolution.status != "verified":
+        raise _cnpj_error(resolution)
+
+    lock_budget(svc, resolution.cnpj_hash, "entitlement")
+    prev_snapshot = get_active_identity_snapshot(svc, project.id)
+    current = compute_project_identity(project)
+    ev = EntitlementLedgerEvent(
+        cnpj_hash=resolution.cnpj_hash,
+        event_type="correct_identity_snapshot",
+        integrador_id=company.id,
+        project_id=project.id,
+        actor_usuario_id=actor.id,
+        reason=reason.strip(),
+        metadata_json={"supersedes_snapshot_id": prev_snapshot.id if prev_snapshot else None, "via": "api"},
+    )
+    svc.add(ev)
+    svc.flush()
+    svc.add(
+        ProjectIdentitySnapshot(
+            project_id=project.id,
+            integrador_id=company.id,
+            cnpj_hash=resolution.cnpj_hash,
+            uc_hash=current.uc_hash,
+            holder_doc_hash=current.holder_doc_hash,
+            holder_name_hash=current.holder_name_hash,
+            utility_company_norm=current.utility_company_norm,
+            address_hash=current.address_hash,
+            coords_hash=current.coords_hash,
+            entitlement_event_id=ev.id,
+            supersedes_snapshot_id=prev_snapshot.id if prev_snapshot else None,
+            captured_by_usuario_id=actor.id,
+        )
+    )
+    _audit_entitlement(
+        svc,
+        actor=actor,
+        acao="ENTITLEMENT_SNAPSHOT_CORRECTED",
+        entidade_id=ev.id,
+        ip=ip,
+        detalhes={
+            "entitlement_event_type": "correct_identity_snapshot",
+            "target_integrador_id": company.id,
             "via": "api",
         },
     )

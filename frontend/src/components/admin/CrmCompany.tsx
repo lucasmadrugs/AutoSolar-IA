@@ -63,11 +63,32 @@ export function CrmUsage({ company: c, archived, save }: { company: Usage; archi
             Estes sinais não bloqueiam automaticamente: avalie no painel de Concessões antes de
             decidir.
           </p>
-          <ul className="space-y-1 text-xs">
+          <ul className="space-y-2 text-xs">
             {c.fraud_alerts.map((alert) => (
-              <li key={alert.signal_type}>
-                <strong>{alert.signal_label}</strong> — compartilhado entre{" "}
-                <strong>{alert.distinct_cnpjs_count}</strong> CNPJs que consumiram projeto grátis.
+              <li key={alert.signal_type} className="space-y-1">
+                <div>
+                  <strong>{alert.signal_label}</strong> — compartilhado entre{" "}
+                  <strong>{alert.distinct_cnpjs_count}</strong> CNPJs que consumiram projeto grátis.
+                </div>
+                {alert.other_companies && alert.other_companies.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {alert.other_companies.map((other, idx) =>
+                      other.company_id ? (
+                        <Link
+                          key={`${other.company_id}-${idx}`}
+                          href={`/admin/concessoes?company=${encodeURIComponent(other.company_id)}`}
+                          className="underline"
+                        >
+                          {other.company_name} ({other.cnpj_masked || `hash ${other.cnpj_hash_short}`})
+                        </Link>
+                      ) : (
+                        <span key={`del-${other.cnpj_hash_short}-${idx}`}>
+                          {other.company_name} (hash {other.cnpj_hash_short})
+                        </span>
+                      ),
+                    )}
+                  </div>
+                )}
               </li>
             ))}
           </ul>

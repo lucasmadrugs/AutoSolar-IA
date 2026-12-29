@@ -78,7 +78,7 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
                 headers={"X-Declaracao": "privacidade-v1"},
                 json={
                     "nome_empresa": "SolBrasil Engenharia Fotovoltaica Ltda",
-                    "cnpj": "41.829.310/0001-52",
+                    "cnpj": "41.829.310/0001-09",
                     "nome_usuario": "Eng. Lucas Madruga",
                     "email": "homologacao@solbrasil.com.br",
                     "password": "Solar@2026",
@@ -93,7 +93,7 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
                 "/api/v1/profile",
                 json={
                     "company_name": "SolBrasil Engenharia Fotovoltaica Ltda",
-                    "cnpj": "41.829.310/0001-52",
+                    "cnpj": "41.829.310/0001-09",
                     "phone": "(19) 99812-4400",
                     "address": "Av. Norte-Sul, 1200 - Campinas/SP",
                     "engineer_name": "Eng. Lucas Madruga",
@@ -354,7 +354,7 @@ def test_unified_dossier_with_nullable_client_document_and_minimal_profile(tmp_p
                 headers={"X-Declaracao": "privacidade-v1"},
                 json={
                     "nome_empresa": "Solar Minimalista Teste",
-                    "cnpj": "22.333.444/0001-55",
+                    "cnpj": "22.333.444/0001-81",
                     "nome_usuario": "Eng. Teste",
                     "email": "minimalista@autosolar.test",
                     "password": "SenhaSegura!2026",

@@ -11,9 +11,13 @@ from app.core.security_crypto import normalize_cpf_cnpj
 from app.models.entitlement import EntitlementLedgerEvent
 from app.models.integrador import Integrador
 from app.models.technical_profile import TechnicalProfile
-from app.services.entitlement_service import hash_entitlement_cnpj
+from app.services.entitlement_service import (
+    format_cnpj,
+    hash_entitlement_cnpj,
+    is_valid_cnpj,
+)
 
-DEFAULT_TEST_CNPJ = "12.345.678/0001-90"
+DEFAULT_TEST_CNPJ = "12.345.678/0001-95"
 
 
 def _grant_in_session(session: Session, integrador_id: str, cnpj: str) -> str:
@@ -25,10 +29,14 @@ def _grant_in_session(session: Session, integrador_id: str, cnpj: str) -> str:
     )
     company_digits = normalize_cpf_cnpj(company.cnpj)
     profile_digits = normalize_cpf_cnpj(profile.cnpj if profile else "")
-    chosen = company_digits or profile_digits or normalize_cpf_cnpj(cnpj)
-    if len(chosen) != 14 or len(set(chosen)) == 1:
-        chosen = normalize_cpf_cnpj(cnpj)
-    formatted = f"{chosen[:2]}.{chosen[2:5]}.{chosen[5:8]}/{chosen[8:12]}-{chosen[12:]}"
+    chosen = ""
+    for candidate in (company_digits, profile_digits, normalize_cpf_cnpj(cnpj), normalize_cpf_cnpj(DEFAULT_TEST_CNPJ)):
+        if is_valid_cnpj(candidate):
+            chosen = candidate
+            break
+    if not chosen:
+        raise ValueError(f"CNPJ de fixture inválido: {cnpj}")
+    formatted = format_cnpj(chosen)
     if normalize_cpf_cnpj(company.cnpj) != chosen:
         company.cnpj = formatted
     if profile is not None and normalize_cpf_cnpj(profile.cnpj) != chosen:

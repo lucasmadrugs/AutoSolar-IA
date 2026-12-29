@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -13,6 +14,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   UserX,
+  Wrench,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -23,8 +25,13 @@ import { StatusAlert } from "@/components/ui/status-alert";
 import {
   CNPJ_STATUS_LABELS,
   GRANT_LABELS,
+  GRANT_STATUS_LABELS,
   SUSPENSION_LABELS,
+  correctEntitlementCompanyCnpj,
+  correctEntitlementProjectSnapshot,
   createEntitlementGrant,
+  getEntitlementByCnpjHash,
+  getEntitlementByRawCnpj,
   getEntitlementCompanyDetail,
   listEntitlementCompanies,
   reactivateEntitlementCompany,
@@ -61,6 +68,7 @@ type PendingConfirm =
       description: string;
       scope: SuspensionScope;
       reason: string;
+      publicReason: string | null;
     }
   | {
       kind: "reactivate_company";
@@ -75,12 +83,27 @@ type PendingConfirm =
       userId: string;
       scope: SuspensionScope;
       reason: string;
+      publicReason: string | null;
     }
   | {
       kind: "reactivate_user";
       title: string;
       description: string;
       userId: string;
+      reason: string;
+    }
+  | {
+      kind: "correct_cnpj";
+      title: string;
+      description: string;
+      newCnpj: string;
+      reason: string;
+    }
+  | {
+      kind: "correct_snapshot";
+      title: string;
+      description: string;
+      projectId: string;
       reason: string;
     };
 
@@ -137,9 +160,17 @@ function ConfirmActionDialog({
             </div>
           </div>
 
-          <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--ink)]">
-            <span className="font-semibold text-[var(--ink-muted)]">Motivo registrado: </span>
-            {pending.reason}
+          <div className="space-y-1.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--ink)]">
+            <p>
+              <span className="font-semibold text-[var(--ink-muted)]">Motivo interno (Admin): </span>
+              {pending.reason}
+            </p>
+            {(pending.kind === "suspend_company" || pending.kind === "suspend_user") && (
+              <p>
+                <span className="font-semibold text-[var(--ink-muted)]">Exibido ao usuário: </span>
+                {pending.publicReason || "Mensagem padrão genérica (motivo interno permanece restrito)."}
+              </p>
+            )}
           </div>
 
           <p className="text-xs text-[var(--ink-muted)]">
@@ -163,11 +194,20 @@ function ConfirmActionDialog({
 export function EntitlementsPanel() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const selectedId = searchParams.get("company");
+  const selectedCompanyId = searchParams.get("company");
+  const selectedCnpjHash = searchParams.get("cnpj_hash");
+  const detailKey = selectedCompanyId
+    ? `company:${selectedCompanyId}`
+    : selectedCnpjHash
+      ? `hash:${selectedCnpjHash}`
+      : null;
 
   const [term, setTerm] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [cnpjLookup, setCnpjLookup] = useState("");
+  const [cnpjLookupBusy, setCnpjLookupBusy] = useState(false);
+
   const listKey = `${search}::${page}`;
   const [listState, setListState] = useState<{
     key: string;
@@ -176,18 +216,21 @@ export function EntitlementsPanel() {
   } | null>(null);
   const listing = listState?.key === listKey ? listState.data : null;
   const listError = listState?.key === listKey ? listState.error : "";
-  const listLoading = !selectedId && listState?.key !== listKey;
+  const listLoading = !detailKey && listState?.key !== listKey;
 
   const [detailState, setDetailState] = useState<{
-    id: string;
+    key: string;
     data: EntitlementCompanyDetail | null;
     error: string;
   } | null>(null);
-  const detail = selectedId && detailState?.id === selectedId ? detailState.data : null;
-  const detailError = selectedId && detailState?.id === selectedId ? detailState.error : "";
-  const detailLoading = Boolean(selectedId) && detailState?.id !== selectedId;
-  const setDetail = (data: EntitlementCompanyDetail) =>
-    setDetailState({ id: data.company_id, data, error: "" });
+  const detail = detailKey && detailState?.key === detailKey ? detailState.data : null;
+  const detailError = detailKey && detailState?.key === detailKey ? detailState.error : "";
+  const detailLoading = Boolean(detailKey) && detailState?.key !== detailKey;
+
+  const applyDetail = (data: EntitlementCompanyDetail) => {
+    const nextKey = data.company_id ? `company:${data.company_id}` : `hash:${data.cnpj_hash ?? ""}`;
+    setDetailState({ key: detailKey || nextKey, data, error: "" });
+  };
 
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
@@ -198,14 +241,21 @@ export function EntitlementsPanel() {
   const [revokeReasonById, setRevokeReasonById] = useState<Record<string, string>>({});
   const [companyScope, setCompanyScope] = useState<SuspensionScope>("extraction");
   const [companyReason, setCompanyReason] = useState("");
+  const [companyPublicReason, setCompanyPublicReason] = useState("");
   const [userScopeById, setUserScopeById] = useState<Record<string, SuspensionScope>>({});
   const [userReasonById, setUserReasonById] = useState<Record<string, string>>({});
+  const [userPublicReasonById, setUserPublicReasonById] = useState<Record<string, string>>({});
+
+  const [fixCnpjValue, setFixCnpjValue] = useState("");
+  const [fixCnpjReason, setFixCnpjReason] = useState("");
+  const [fixSnapProjectId, setFixSnapProjectId] = useState("");
+  const [fixSnapReason, setFixSnapReason] = useState("");
 
   const [pending, setPending] = useState<PendingConfirm | null>(null);
   const [mutating, setMutating] = useState(false);
 
   useEffect(() => {
-    if (selectedId) return;
+    if (detailKey) return;
     let active = true;
     listEntitlementCompanies({ search, page, pageSize: 20 })
       .then((data) => {
@@ -223,75 +273,125 @@ export function EntitlementsPanel() {
     return () => {
       active = false;
     };
-  }, [selectedId, search, page, listKey]);
+  }, [detailKey, search, page, listKey]);
 
   useEffect(() => {
-    if (!selectedId) return;
+    if (!detailKey) return;
     let active = true;
-    getEntitlementCompanyDetail(selectedId)
+    const req = selectedCompanyId
+      ? getEntitlementCompanyDetail(selectedCompanyId)
+      : getEntitlementByCnpjHash(selectedCnpjHash!);
+    req
       .then((data) => {
-        if (active) setDetailState({ id: selectedId, data, error: "" });
+        if (active) setDetailState({ key: detailKey, data, error: "" });
       })
       .catch((err) => {
         if (active) {
           setDetailState({
-            id: selectedId,
+            key: detailKey,
             data: null,
-            error: err instanceof Error ? err.message : "Erro ao carregar empresa.",
+            error: err instanceof Error ? err.message : "Erro ao carregar histórico.",
           });
         }
       });
     return () => {
       active = false;
     };
-  }, [selectedId]);
+  }, [detailKey, selectedCompanyId, selectedCnpjHash]);
+
+  async function handleLookupByCnpj(e: React.FormEvent) {
+    e.preventDefault();
+    const value = cnpjLookup.trim();
+    if (!value) return;
+    setCnpjLookupBusy(true);
+    setFeedback(null);
+    try {
+      const data = await getEntitlementByRawCnpj(value);
+      setCnpjLookup("");
+      if (data.company_id) {
+        const key = `company:${data.company_id}`;
+        setDetailState({ key, data, error: "" });
+        router.push(`/admin/concessoes?company=${encodeURIComponent(data.company_id)}`);
+      } else if (data.cnpj_hash) {
+        const key = `hash:${data.cnpj_hash}`;
+        setDetailState({ key, data, error: "" });
+        router.push(`/admin/concessoes?cnpj_hash=${encodeURIComponent(data.cnpj_hash)}`);
+      }
+    } catch (err) {
+      setFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Não foi possível consultar o histórico por CNPJ.",
+      });
+    } finally {
+      setCnpjLookupBusy(false);
+    }
+  }
 
   async function executePending() {
     if (!pending || !detail) return;
     setMutating(true);
     setFeedback(null);
     try {
-      if (pending.kind === "grant") {
+      if (pending.kind === "grant" && detail.company_id) {
         const res = await createEntitlementGrant(detail.company_id, {
           event_type: pending.eventType,
           reason: pending.reason,
           expires_at: pending.expiresAtIso,
         });
-        setDetail(res.detail);
+        applyDetail(res.detail);
         setGrantReason("");
         setGrantExpires("");
         setFeedback({ kind: "success", text: `Concessão registrada (${GRANT_LABELS[pending.eventType]}).` });
       } else if (pending.kind === "revoke") {
         const res = await revokeEntitlementGrant(pending.eventId, pending.reason);
-        setDetail(res.detail);
+        applyDetail(res.detail);
         setRevokeReasonById((prev) => ({ ...prev, [pending.eventId]: "" }));
         setFeedback({ kind: "success", text: "Concessão revogada no livro imutável." });
-      } else if (pending.kind === "suspend_company") {
+      } else if (pending.kind === "suspend_company" && detail.company_id) {
         const res = await suspendEntitlementCompany(detail.company_id, {
           scope: pending.scope,
           reason: pending.reason,
+          public_reason: pending.publicReason,
         });
-        setDetail(res.detail);
+        applyDetail(res.detail);
         setCompanyReason("");
-        setFeedback({ kind: "success", text: "Empresa suspensa com motivo registrado." });
-      } else if (pending.kind === "reactivate_company") {
+        setCompanyPublicReason("");
+        setFeedback({ kind: "success", text: "Empresa suspensa com motivo interno separado da mensagem pública." });
+      } else if (pending.kind === "reactivate_company" && detail.company_id) {
         const res = await reactivateEntitlementCompany(detail.company_id, pending.reason);
-        setDetail(res.detail);
+        applyDetail(res.detail);
         setCompanyReason("");
         setFeedback({ kind: "success", text: "Empresa reativada com sucesso." });
       } else if (pending.kind === "suspend_user") {
         const res = await suspendEntitlementUser(pending.userId, {
           scope: pending.scope,
           reason: pending.reason,
+          public_reason: pending.publicReason,
         });
-        setDetail(res.detail);
+        applyDetail(res.detail);
         setUserReasonById((prev) => ({ ...prev, [pending.userId]: "" }));
+        setUserPublicReasonById((prev) => ({ ...prev, [pending.userId]: "" }));
         setFeedback({ kind: "success", text: "Usuário suspenso com motivo registrado." });
       } else if (pending.kind === "reactivate_user") {
         const res = await reactivateEntitlementUser(pending.userId, pending.reason);
-        setDetail(res.detail);
+        applyDetail(res.detail);
         setUserReasonById((prev) => ({ ...prev, [pending.userId]: "" }));
         setFeedback({ kind: "success", text: "Usuário reativado com sucesso." });
+      } else if (pending.kind === "correct_cnpj" && detail.company_id) {
+        const res = await correctEntitlementCompanyCnpj(detail.company_id, {
+          new_cnpj: pending.newCnpj,
+          reason: pending.reason,
+        });
+        applyDetail(res.detail);
+        setFixCnpjValue("");
+        setFixCnpjReason("");
+        setFeedback({ kind: "success", text: "CNPJ corrigido com evento no livro imutável." });
+      } else if (pending.kind === "correct_snapshot") {
+        const res = await correctEntitlementProjectSnapshot(pending.projectId, pending.reason);
+        applyDetail(res.detail);
+        setFixSnapProjectId("");
+        setFixSnapReason("");
+        setFeedback({ kind: "success", text: "Nova foto de identidade registrada no livro (append-only)." });
       }
       setPending(null);
     } catch (err) {
@@ -305,7 +405,7 @@ export function EntitlementsPanel() {
     }
   }
 
-  if (selectedId) {
+  if (detailKey) {
     return (
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-3">
@@ -323,7 +423,7 @@ export function EntitlementsPanel() {
               {detail?.company_name || "Concessões da empresa"}
             </h1>
             <p className="text-xs text-[var(--ink-muted)]">
-              Livro imutável por CNPJ · ações reversíveis · zero cobrança ou exclusão de dados
+              Livro imutável por CNPJ · ações reversíveis · zero exclusão de dados
             </p>
           </div>
         </div>
@@ -355,6 +455,15 @@ export function EntitlementsPanel() {
 
         {detail && !detailLoading && (
           <div className="space-y-5">
+            {detail.company_deleted && (
+              <StatusAlert
+                severity="warning"
+                severityLabel="Histórico"
+                title="Registro mantido após remoção da empresa"
+                description="O cadastro da integradora não existe mais, mas o livro de concessões, suspensões e extrações permanece preservado por CNPJ."
+              />
+            )}
+
             <Card>
               <CardHeader className="pb-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -363,9 +472,7 @@ export function EntitlementsPanel() {
                     <Badge variant={detail.cnpj_verified ? "default" : "outline"}>
                       CNPJ: {CNPJ_STATUS_LABELS[detail.cnpj_status]}
                     </Badge>
-                    {detail.has_beta_invite && (
-                      <Badge variant="outline">Convite beta ativo</Badge>
-                    )}
+                    {detail.cnpj_locked && <Badge variant="outline">CNPJ congelado</Badge>}
                     {detail.has_active_access_window && (
                       <Badge variant="outline">
                         Acesso liberado até{" "}
@@ -375,9 +482,7 @@ export function EntitlementsPanel() {
                       </Badge>
                     )}
                     {detail.suspension_scope && (
-                      <Badge variant="destructive">
-                        Suspensa ({detail.suspension_scope})
-                      </Badge>
+                      <Badge variant="destructive">Suspensa ({detail.suspension_scope})</Badge>
                     )}
                   </div>
                 </div>
@@ -416,18 +521,39 @@ export function EntitlementsPanel() {
                   <p className="text-xs">
                     Sinais nunca bloqueiam automaticamente. Empresas legítimas podem compartilhar o mesmo RT.
                   </p>
-                  <ul className="space-y-1.5">
+                  <ul className="space-y-2">
                     {detail.fraud_alerts.map((alert) => (
                       <li
                         key={alert.signal_type}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-white/70 px-3 py-2 text-xs"
+                        className="space-y-1.5 rounded-lg border border-amber-200 bg-white/70 px-3 py-2 text-xs"
                       >
-                        <span className="font-semibold">{alert.signal_label}</span>
-                        <span>
-                          Compartilhado entre <strong>{alert.distinct_cnpjs_count}</strong> CNPJs que
-                          consumiram projeto grátis
-                          {alert.last_seen_at ? ` · visto em ${formatDateTimeSaoPaulo(alert.last_seen_at)}` : ""}
-                        </span>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-semibold">{alert.signal_label}</span>
+                          <span>
+                            Compartilhado entre <strong>{alert.distinct_cnpjs_count}</strong> CNPJs que consumiram
+                            {alert.last_seen_at ? ` · visto em ${formatDateTimeSaoPaulo(alert.last_seen_at)}` : ""}
+                          </span>
+                        </div>
+                        {alert.other_companies && alert.other_companies.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-amber-900">Outra(s) empresa(s):</span>
+                            {alert.other_companies.map((other, idx) =>
+                              other.company_id ? (
+                                <Link
+                                  key={`${other.company_id}-${idx}`}
+                                  href={`/admin/concessoes?company=${encodeURIComponent(other.company_id)}`}
+                                  className="font-semibold underline"
+                                >
+                                  {other.company_name} ({other.cnpj_masked || `hash ${other.cnpj_hash_short}`})
+                                </Link>
+                              ) : (
+                                <span key={`del-${other.cnpj_hash_short}-${idx}`}>
+                                  {other.company_name} (hash {other.cnpj_hash_short})
+                                </span>
+                              ),
+                            )}
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -435,360 +561,496 @@ export function EntitlementsPanel() {
               </Card>
             )}
 
-            <div className="grid gap-5 lg:grid-cols-2">
-              <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <KeyRound className="h-4 w-4 text-[var(--amber-700)]" aria-hidden="true" />
-                    Ceder direito ou convite
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <form
-                    className="space-y-3"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const reason = grantReason.trim();
-                      if (reason.length < 3) {
-                        setFeedback({ kind: "error", text: "Informe um motivo com pelo menos 3 caracteres." });
-                        return;
-                      }
-                      let expiresAtIso: string | null = null;
-                      if (grantType === "grant_access_window") {
-                        if (!grantExpires) {
-                          setFeedback({
-                            kind: "error",
-                            text: "Informe a data de fim para o período de uso liberado.",
-                          });
-                          return;
-                        }
-                        const parsed = new Date(grantExpires);
-                        if (Number.isNaN(parsed.getTime())) {
-                          setFeedback({ kind: "error", text: "Data de validade inválida." });
-                          return;
-                        }
-                        expiresAtIso = parsed.toISOString();
-                      } else if (grantExpires) {
-                        const parsed = new Date(grantExpires);
-                        if (!Number.isNaN(parsed.getTime())) expiresAtIso = parsed.toISOString();
-                      }
-                      setPending({
-                        kind: "grant",
-                        title: `Confirmar ${GRANT_LABELS[grantType]}`,
-                        description: `Empresa: ${detail.company_name}${expiresAtIso ? ` · válido até ${formatDateTimeSaoPaulo(expiresAtIso)}` : ""}.`,
-                        eventType: grantType,
-                        expiresAtIso,
-                        reason,
-                      });
-                    }}
-                  >
-                    <label className="block space-y-1 text-xs font-semibold text-[var(--ink-muted)]">
-                      <span>Tipo de concessão</span>
-                      <select
-                        className={selectClass}
-                        value={grantType}
-                        onChange={(e) => setGrantType(e.target.value as GrantEventType)}
-                      >
-                        <option value="grant_extra_free_project">Projeto grátis extra</option>
-                        <option value="grant_access_window">Período de uso liberado (com data fim)</option>
-                        <option value="grant_beta_invite">Convite beta</option>
-                      </select>
-                    </label>
-                    <label className="block space-y-1 text-xs font-semibold text-[var(--ink-muted)]">
-                      <span>
-                        Validade {grantType === "grant_access_window" ? "(obrigatória)" : "(opcional)"}
-                      </span>
-                      <Input
-                        type="datetime-local"
-                        value={grantExpires}
-                        required={grantType === "grant_access_window"}
-                        onChange={(e) => setGrantExpires(e.target.value)}
-                      />
-                    </label>
-                    <label className="block space-y-1 text-xs font-semibold text-[var(--ink-muted)]">
-                      <span>Motivo obrigatório</span>
-                      <textarea
-                        rows={2}
-                        minLength={3}
-                        maxLength={500}
-                        required
-                        value={grantReason}
-                        onChange={(e) => setGrantReason(e.target.value)}
-                        placeholder="Ex.: Parceria beta fechada ou correção excepcional"
-                        className="w-full rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-2.5 text-sm font-normal text-[var(--ink)]"
-                      />
-                    </label>
-                    <Button type="submit" variant="navy" disabled={mutating}>
-                      Registrar concessão
-                    </Button>
-                  </form>
-
-                  {detail.grants.length > 0 && (
-                    <div className="space-y-2 border-t border-[var(--border)] pt-3">
-                      <p className="text-xs font-semibold text-[var(--ink-muted)]">Concessões registradas</p>
-                      <ul className="space-y-2">
-                        {detail.grants.map((grant) => (
-                          <li
-                            key={grant.id}
-                            className="space-y-2 rounded-[var(--radius-control)] border border-[var(--border)] p-3 text-xs"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-semibold">{GRANT_LABELS[grant.event_type]}</span>
-                              <Badge variant={grant.revoked ? "outline" : "default"}>
-                                {grant.revoked ? "Revogada" : "Ativa"}
-                              </Badge>
-                            </div>
-                            <p className="text-[var(--ink-muted)]">
-                              Por {grant.actor_nome || "admin"} em {formatDateTimeSaoPaulo(grant.created_at)}
-                              {grant.expires_at ? ` · até ${formatDateTimeSaoPaulo(grant.expires_at)}` : ""}
-                            </p>
-                            <p>{grant.reason}</p>
-                            {!grant.revoked && (
-                              <div className="flex flex-col gap-2 sm:flex-row">
-                                <Input
-                                  aria-label={`Motivo para revogar ${GRANT_LABELS[grant.event_type]}`}
-                                  placeholder="Motivo para revogar…"
-                                  maxLength={500}
-                                  value={revokeReasonById[grant.id] ?? ""}
-                                  onChange={(e) =>
-                                    setRevokeReasonById((prev) => ({
-                                      ...prev,
-                                      [grant.id]: e.target.value,
-                                    }))
-                                  }
-                                />
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => {
-                                    const reason = (revokeReasonById[grant.id] ?? "").trim();
-                                    if (reason.length < 3) {
-                                      setFeedback({
-                                        kind: "error",
-                                        text: "Informe um motivo com pelo menos 3 caracteres para revogar.",
-                                      });
-                                      return;
-                                    }
-                                    setPending({
-                                      kind: "revoke",
-                                      title: "Revogar concessão?",
-                                      description: `Concessão "${GRANT_LABELS[grant.event_type]}" para ${detail.company_name}.`,
-                                      eventId: grant.id,
-                                      reason,
-                                    });
-                                  }}
-                                >
-                                  Revogar
-                                </Button>
-                              </div>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <UserX className="h-4 w-4 text-[var(--danger)]" aria-hidden="true" />
-                    Suspensão reversível da empresa
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <p className="text-xs text-[var(--ink-muted)]">
-                    Suspender bloqueia login ou extração conforme o escopo escolhido. Nenhum dado ou projeto é apagado e tudo pode ser reativado.
-                  </p>
-                  {detail.suspension_scope && (
-                    <div className="rounded-[var(--radius-control)] border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-text)]">
-                      <strong>Suspensão ativa:</strong> {detail.suspension_scope}
-                      {detail.suspended_at ? ` · desde ${formatDateTimeSaoPaulo(detail.suspended_at)}` : ""}
-                      {detail.suspension_reason_public ? ` · ${detail.suspension_reason_public}` : ""}
-                    </div>
-                  )}
-                  <label className="block space-y-1 text-xs font-semibold text-[var(--ink-muted)]">
-                    <span>Escopo da suspensão</span>
-                    <select
-                      className={selectClass}
-                      value={companyScope}
-                      onChange={(e) => setCompanyScope(e.target.value as SuspensionScope)}
-                    >
-                      <option value="extraction">{SUSPENSION_LABELS.extraction}</option>
-                      <option value="login">{SUSPENSION_LABELS.login}</option>
-                    </select>
-                  </label>
-                  <label className="block space-y-1 text-xs font-semibold text-[var(--ink-muted)]">
-                    <span>Motivo (exibido ao usuário suspenso)</span>
-                    <textarea
-                      rows={2}
-                      maxLength={500}
-                      value={companyReason}
-                      onChange={(e) => setCompanyReason(e.target.value)}
-                      placeholder="Explique de forma clara o motivo da suspensão ou reativação"
-                      className="w-full rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-2.5 text-sm font-normal text-[var(--ink)]"
-                    />
-                  </label>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={mutating}
-                      onClick={() => {
-                        const reason = companyReason.trim();
+            {detail.company_id && (
+              <div className="grid gap-5 lg:grid-cols-2">
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <KeyRound className="h-4 w-4 text-[var(--amber-700)]" aria-hidden="true" />
+                      Ceder direito
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {!detail.cnpj_verified && (
+                      <p className="rounded-[var(--radius-control)] border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950">
+                        Para evitar concessões órfãs, cadastre/corrija um CNPJ válido (com dígitos verificadores) antes de conceder.
+                      </p>
+                    )}
+                    <form
+                      className="space-y-3"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const reason = grantReason.trim();
                         if (reason.length < 3) {
                           setFeedback({ kind: "error", text: "Informe um motivo com pelo menos 3 caracteres." });
                           return;
                         }
+                        let expiresAtIso: string | null = null;
+                        if (grantType === "grant_access_window") {
+                          if (!grantExpires) {
+                            setFeedback({
+                              kind: "error",
+                              text: "Informe a data de fim para o período de uso liberado.",
+                            });
+                            return;
+                          }
+                          const parsed = new Date(grantExpires);
+                          if (Number.isNaN(parsed.getTime())) {
+                            setFeedback({ kind: "error", text: "Data de validade inválida." });
+                            return;
+                          }
+                          expiresAtIso = parsed.toISOString();
+                        } else if (grantExpires) {
+                          const parsed = new Date(grantExpires);
+                          if (!Number.isNaN(parsed.getTime())) expiresAtIso = parsed.toISOString();
+                        }
                         setPending({
-                          kind: "suspend_company",
-                          title: "Suspender empresa?",
-                          description: `Empresa: ${detail.company_name} · Escopo: ${SUSPENSION_LABELS[companyScope]}.`,
-                          scope: companyScope,
+                          kind: "grant",
+                          title: `Confirmar ${GRANT_LABELS[grantType]}`,
+                          description: `Empresa: ${detail.company_name}${expiresAtIso ? ` · válido até ${formatDateTimeSaoPaulo(expiresAtIso)}` : ""}.`,
+                          eventType: grantType,
+                          expiresAtIso,
                           reason,
                         });
                       }}
                     >
-                      Suspender empresa
-                    </Button>
+                      <label className="block space-y-1 text-xs font-semibold text-[var(--ink-muted)]">
+                        <span>Tipo de concessão</span>
+                        <select
+                          className={selectClass}
+                          value={grantType}
+                          onChange={(e) => setGrantType(e.target.value as GrantEventType)}
+                        >
+                          <option value="grant_extra_free_project">Projeto grátis extra</option>
+                          <option value="grant_access_window">Período de uso liberado (com data fim)</option>
+                        </select>
+                      </label>
+                      <label className="block space-y-1 text-xs font-semibold text-[var(--ink-muted)]">
+                        <span>
+                          Validade {grantType === "grant_access_window" ? "(obrigatória)" : "(opcional)"}
+                        </span>
+                        <Input
+                          type="datetime-local"
+                          value={grantExpires}
+                          required={grantType === "grant_access_window"}
+                          onChange={(e) => setGrantExpires(e.target.value)}
+                        />
+                      </label>
+                      <label className="block space-y-1 text-xs font-semibold text-[var(--ink-muted)]">
+                        <span>Motivo interno obrigatório</span>
+                        <textarea
+                          rows={2}
+                          minLength={3}
+                          maxLength={500}
+                          required
+                          value={grantReason}
+                          onChange={(e) => setGrantReason(e.target.value)}
+                          placeholder="Ex.: Parceria beta fechada ou correção excepcional"
+                          className="w-full rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-2.5 text-sm font-normal text-[var(--ink)]"
+                        />
+                      </label>
+                      <Button type="submit" variant="navy" disabled={mutating || !detail.cnpj_verified}>
+                        Registrar concessão
+                      </Button>
+                    </form>
+
+                    {detail.grants.length > 0 && (
+                      <div className="space-y-2 border-t border-[var(--border)] pt-3">
+                        <p className="text-xs font-semibold text-[var(--ink-muted)]">Concessões registradas</p>
+                        <ul className="space-y-2">
+                          {detail.grants.map((grant) => (
+                            <li
+                              key={grant.id}
+                              className="space-y-2 rounded-[var(--radius-control)] border border-[var(--border)] p-3 text-xs"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-semibold">{GRANT_LABELS[grant.event_type]}</span>
+                                <Badge variant={grant.status === "active" ? "default" : "outline"}>
+                                  {GRANT_STATUS_LABELS[grant.status]}
+                                </Badge>
+                              </div>
+                              <p className="text-[var(--ink-muted)]">
+                                Por {grant.actor_nome || "admin"} em {formatDateTimeSaoPaulo(grant.created_at)}
+                                {grant.expires_at ? ` · validade ${formatDateTimeSaoPaulo(grant.expires_at)}` : ""}
+                                {grant.consumed_project_id
+                                  ? ` · usado no projeto ${grant.consumed_project_id.slice(0, 8)}`
+                                  : ""}
+                              </p>
+                              <p>{grant.reason}</p>
+                              {grant.status === "active" && (
+                                <div className="flex flex-col gap-2 sm:flex-row">
+                                  <Input
+                                    aria-label={`Motivo para revogar ${GRANT_LABELS[grant.event_type]}`}
+                                    placeholder="Motivo para revogar…"
+                                    maxLength={500}
+                                    value={revokeReasonById[grant.id] ?? ""}
+                                    onChange={(e) =>
+                                      setRevokeReasonById((prev) => ({
+                                        ...prev,
+                                        [grant.id]: e.target.value,
+                                      }))
+                                    }
+                                  />
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                      const reason = (revokeReasonById[grant.id] ?? "").trim();
+                                      if (reason.length < 3) {
+                                        setFeedback({
+                                          kind: "error",
+                                          text: "Informe um motivo com pelo menos 3 caracteres para revogar.",
+                                        });
+                                        return;
+                                      }
+                                      setPending({
+                                        kind: "revoke",
+                                        title: "Revogar concessão?",
+                                        description: `Concessão "${GRANT_LABELS[grant.event_type]}" para ${detail.company_name}.`,
+                                        eventId: grant.id,
+                                        reason,
+                                      });
+                                    }}
+                                  >
+                                    Revogar
+                                  </Button>
+                                </div>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <UserX className="h-4 w-4 text-[var(--danger)]" aria-hidden="true" />
+                      Suspensão reversível da empresa (por CNPJ)
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <p className="text-xs text-[var(--ink-muted)]">
+                      A suspensão fica vinculada ao CNPJ no livro imutável: recadastrar o mesmo CNPJ não contorna o bloqueio.
+                    </p>
                     {detail.suspension_scope && (
+                      <div className="rounded-[var(--radius-control)] border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-text)]">
+                        <strong>Suspensão ativa:</strong> {detail.suspension_scope}
+                        {detail.suspended_at ? ` · desde ${formatDateTimeSaoPaulo(detail.suspended_at)}` : ""}
+                        {detail.suspension_reason_public ? ` · Mensagem pública: ${detail.suspension_reason_public}` : ""}
+                      </div>
+                    )}
+                    <label className="block space-y-1 text-xs font-semibold text-[var(--ink-muted)]">
+                      <span>Escopo da suspensão</span>
+                      <select
+                        className={selectClass}
+                        value={companyScope}
+                        onChange={(e) => setCompanyScope(e.target.value as SuspensionScope)}
+                      >
+                        <option value="extraction">{SUSPENSION_LABELS.extraction}</option>
+                        <option value="login">{SUSPENSION_LABELS.login}</option>
+                      </select>
+                    </label>
+                    <label className="block space-y-1 text-xs font-semibold text-[var(--ink-muted)]">
+                      <span>Motivo interno (restrito ao Admin)</span>
+                      <textarea
+                        rows={2}
+                        maxLength={500}
+                        value={companyReason}
+                        onChange={(e) => setCompanyReason(e.target.value)}
+                        placeholder="Registro interno de auditoria (nunca exibido ao usuário)"
+                        className="w-full rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-2.5 text-sm font-normal text-[var(--ink)]"
+                      />
+                    </label>
+                    <label className="block space-y-1 text-xs font-semibold text-[var(--ink-muted)]">
+                      <span>Mensagem pública ao usuário (opcional)</span>
+                      <Input
+                        maxLength={300}
+                        value={companyPublicReason}
+                        onChange={(e) => setCompanyPublicReason(e.target.value)}
+                        placeholder="Se vazio, exibe mensagem padrão genérica"
+                      />
+                    </label>
+                    <div className="flex flex-wrap gap-2">
                       <Button
                         type="button"
-                        variant="navy"
+                        variant="outline"
                         disabled={mutating}
                         onClick={() => {
                           const reason = companyReason.trim();
                           if (reason.length < 3) {
-                            setFeedback({ kind: "error", text: "Informe um motivo com pelo menos 3 caracteres." });
+                            setFeedback({ kind: "error", text: "Informe o motivo interno (mínimo 3 caracteres)." });
                             return;
                           }
                           setPending({
-                            kind: "reactivate_company",
-                            title: "Reativar empresa?",
-                            description: `Restaurar o acesso normal de ${detail.company_name}.`,
+                            kind: "suspend_company",
+                            title: "Suspender empresa?",
+                            description: `Empresa: ${detail.company_name} · Escopo: ${SUSPENSION_LABELS[companyScope]}.`,
+                            scope: companyScope,
                             reason,
+                            publicReason: companyPublicReason.trim() || null,
                           });
                         }}
                       >
-                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                        Reativar empresa
+                        Suspender empresa
                       </Button>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+                      {detail.suspension_scope && (
+                        <Button
+                          type="button"
+                          variant="navy"
+                          disabled={mutating}
+                          onClick={() => {
+                            const reason = companyReason.trim();
+                            if (reason.length < 3) {
+                              setFeedback({ kind: "error", text: "Informe o motivo interno (mínimo 3 caracteres)." });
+                              return;
+                            }
+                            setPending({
+                              kind: "reactivate_company",
+                              title: "Reativar empresa?",
+                              description: `Restaurar o acesso normal de ${detail.company_name}.`,
+                              reason,
+                            });
+                          }}
+                        >
+                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                          Reativar empresa
+                        </Button>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
 
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">Usuários da empresa ({detail.users.length})</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {detail.users.map((u) => {
-                  const isPlatformAdmin = u.platform_role === "platform_admin";
-                  const uScope = userScopeById[u.id] ?? "extraction";
-                  const uReason = userReasonById[u.id] ?? "";
-                  return (
-                    <div
-                      key={u.id}
-                      className="flex flex-col gap-3 rounded-[var(--radius-control)] border border-[var(--border)] p-3 sm:flex-row sm:items-center sm:justify-between"
+            {detail.company_id && (
+              <div className="grid gap-5 lg:grid-cols-2">
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <Wrench className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden="true" />
+                      Corrigir CNPJ congelado
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3 text-xs">
+                    <p className="text-[var(--ink-muted)]">
+                      Use apenas para corrigir erro de digitação comprovado. O consumo já realizado permanece vinculado à empresa.
+                    </p>
+                    <Input
+                      aria-label="Novo CNPJ válido"
+                      placeholder="00.000.000/0001-00"
+                      value={fixCnpjValue}
+                      onChange={(e) => setFixCnpjValue(e.target.value)}
+                    />
+                    <Input
+                      aria-label="Motivo da correção do CNPJ"
+                      placeholder="Motivo interno obrigatório…"
+                      value={fixCnpjReason}
+                      onChange={(e) => setFixCnpjReason(e.target.value)}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={mutating}
+                      onClick={() => {
+                        if (!fixCnpjValue.trim() || fixCnpjReason.trim().length < 3) {
+                          setFeedback({
+                            kind: "error",
+                            text: "Informe o novo CNPJ válido e o motivo interno (mínimo 3 caracteres).",
+                          });
+                          return;
+                        }
+                        setPending({
+                          kind: "correct_cnpj",
+                          title: "Corrigir CNPJ da integradora?",
+                          description: `Empresa: ${detail.company_name}. Novo CNPJ será gravado com evento no livro.`,
+                          newCnpj: fixCnpjValue.trim(),
+                          reason: fixCnpjReason.trim(),
+                        });
+                      }}
                     >
-                      <div className="min-w-0 space-y-0.5 text-xs">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-[var(--ink)]">{u.nome}</span>
-                          <Badge variant="outline">{u.role}</Badge>
-                          {u.platform_role && <Badge variant="outline">{u.platform_role}</Badge>}
-                          {u.suspension_scope && (
-                            <Badge variant="destructive">Suspenso ({u.suspension_scope})</Badge>
-                          )}
+                      Corrigir CNPJ
+                    </Button>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <Wrench className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden="true" />
+                      Corrigir foto de identidade do projeto
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3 text-xs">
+                    <p className="text-[var(--ink-muted)]">
+                      Cria uma nova revisão append-only da foto a partir dos dados atuais do projeto (exige UC e titular preenchidos).
+                    </p>
+                    <Input
+                      aria-label="ID do projeto para corrigir foto"
+                      placeholder="UUID do projeto"
+                      value={fixSnapProjectId}
+                      onChange={(e) => setFixSnapProjectId(e.target.value)}
+                    />
+                    <Input
+                      aria-label="Motivo da correção da foto"
+                      placeholder="Motivo interno obrigatório…"
+                      value={fixSnapReason}
+                      onChange={(e) => setFixSnapReason(e.target.value)}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={mutating}
+                      onClick={() => {
+                        if (!fixSnapProjectId.trim() || fixSnapReason.trim().length < 3) {
+                          setFeedback({
+                            kind: "error",
+                            text: "Informe o UUID do projeto e o motivo interno (mínimo 3 caracteres).",
+                          });
+                          return;
+                        }
+                        setPending({
+                          kind: "correct_snapshot",
+                          title: "Atualizar foto de identidade?",
+                          description: `Projeto: ${fixSnapProjectId.trim()}. A foto anterior continua preservada no livro.`,
+                          projectId: fixSnapProjectId.trim(),
+                          reason: fixSnapReason.trim(),
+                        });
+                      }}
+                    >
+                      Corrigir foto do projeto
+                    </Button>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
+            {detail.users.length > 0 && (
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base">Usuários da empresa ({detail.users.length})</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {detail.users.map((u) => {
+                    const isPlatformAdmin = u.platform_role === "platform_admin";
+                    const uScope = userScopeById[u.id] ?? "extraction";
+                    const uReason = userReasonById[u.id] ?? "";
+                    const uPub = userPublicReasonById[u.id] ?? "";
+                    return (
+                      <div
+                        key={u.id}
+                        className="flex flex-col gap-3 rounded-[var(--radius-control)] border border-[var(--border)] p-3"
+                      >
+                        <div className="min-w-0 space-y-0.5 text-xs">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-[var(--ink)]">{u.nome}</span>
+                            <Badge variant="outline">{u.role}</Badge>
+                            {u.platform_role && <Badge variant="outline">{u.platform_role}</Badge>}
+                            {u.suspension_scope && (
+                              <Badge variant="destructive">Suspenso ({u.suspension_scope})</Badge>
+                            )}
+                          </div>
+                          <p className="truncate text-[var(--ink-muted)]">{u.email}</p>
                         </div>
-                        <p className="truncate text-[var(--ink-muted)]">{u.email}</p>
-                      </div>
-                      {!isPlatformAdmin && (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <select
-                            aria-label={`Escopo de suspensão para ${u.nome}`}
-                            className="min-h-9 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-2 text-xs"
-                            value={uScope}
-                            onChange={(e) =>
-                              setUserScopeById((prev) => ({
-                                ...prev,
-                                [u.id]: e.target.value as SuspensionScope,
-                              }))
-                            }
-                          >
-                            <option value="extraction">Extração</option>
-                            <option value="login">Login</option>
-                          </select>
-                          <Input
-                            aria-label={`Motivo para ${u.nome}`}
-                            placeholder="Motivo…"
-                            className="h-9 w-44 text-xs"
-                            value={uReason}
-                            onChange={(e) =>
-                              setUserReasonById((prev) => ({ ...prev, [u.id]: e.target.value }))
-                            }
-                          />
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              const reason = uReason.trim();
-                              if (reason.length < 3) {
-                                setFeedback({
-                                  kind: "error",
-                                  text: "Informe um motivo com pelo menos 3 caracteres.",
-                                });
-                                return;
+                        {!isPlatformAdmin && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <select
+                              aria-label={`Escopo de suspensão para ${u.nome}`}
+                              className="min-h-9 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-2 text-xs"
+                              value={uScope}
+                              onChange={(e) =>
+                                setUserScopeById((prev) => ({
+                                  ...prev,
+                                  [u.id]: e.target.value as SuspensionScope,
+                                }))
                               }
-                              setPending({
-                                kind: "suspend_user",
-                                title: `Suspender ${u.nome}?`,
-                                description: `Escopo: ${SUSPENSION_LABELS[uScope]}.`,
-                                userId: u.id,
-                                scope: uScope,
-                                reason,
-                              });
-                            }}
-                          >
-                            Suspender
-                          </Button>
-                          {u.suspension_scope && (
+                            >
+                              <option value="extraction">Extração</option>
+                              <option value="login">Login</option>
+                            </select>
+                            <Input
+                              aria-label={`Motivo interno para ${u.nome}`}
+                              placeholder="Motivo interno…"
+                              className="h-9 w-44 text-xs"
+                              value={uReason}
+                              onChange={(e) =>
+                                setUserReasonById((prev) => ({ ...prev, [u.id]: e.target.value }))
+                              }
+                            />
+                            <Input
+                              aria-label={`Mensagem pública para ${u.nome}`}
+                              placeholder="Mensagem pública (opcional)"
+                              className="h-9 w-48 text-xs"
+                              value={uPub}
+                              onChange={(e) =>
+                                setUserPublicReasonById((prev) => ({ ...prev, [u.id]: e.target.value }))
+                              }
+                            />
                             <Button
                               type="button"
                               size="sm"
-                              variant="navy"
+                              variant="outline"
                               onClick={() => {
                                 const reason = uReason.trim();
                                 if (reason.length < 3) {
                                   setFeedback({
                                     kind: "error",
-                                    text: "Informe um motivo com pelo menos 3 caracteres.",
+                                    text: "Informe um motivo interno com pelo menos 3 caracteres.",
                                   });
                                   return;
                                 }
                                 setPending({
-                                  kind: "reactivate_user",
-                                  title: `Reativar ${u.nome}?`,
-                                  description: "Restaurar o acesso normal deste usuário.",
+                                  kind: "suspend_user",
+                                  title: `Suspender ${u.nome}?`,
+                                  description: `Escopo: ${SUSPENSION_LABELS[uScope]}.`,
                                   userId: u.id,
+                                  scope: uScope,
                                   reason,
+                                  publicReason: uPub.trim() || null,
                                 });
                               }}
                             >
-                              Reativar
+                              Suspender
                             </Button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </CardContent>
-            </Card>
+                            {u.suspension_scope && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="navy"
+                                onClick={() => {
+                                  const reason = uReason.trim();
+                                  if (reason.length < 3) {
+                                    setFeedback({
+                                      kind: "error",
+                                      text: "Informe um motivo interno com pelo menos 3 caracteres.",
+                                    });
+                                    return;
+                                  }
+                                  setPending({
+                                    kind: "reactivate_user",
+                                    title: `Reativar ${u.nome}?`,
+                                    description: "Restaurar o acesso normal deste usuário.",
+                                    userId: u.id,
+                                    reason,
+                                  });
+                                }}
+                              >
+                                Reativar
+                              </Button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </CardContent>
+              </Card>
+            )}
 
             <Card>
               <CardHeader className="pb-3">
@@ -843,7 +1105,10 @@ export function EntitlementsPanel() {
                             <span>CNPJs distintos: {item.distinct_cnpjs_count}</span>
                           )}
                         </div>
-                        {item.reason && <p className="mt-1 text-[var(--ink)]">{item.reason}</p>}
+                        {item.reason && <p className="mt-1 text-[var(--ink)]">Interno: {item.reason}</p>}
+                        {item.public_reason && (
+                          <p className="mt-0.5 text-[var(--ink-muted)]">Público: {item.public_reason}</p>
+                        )}
                       </li>
                     ))}
                   </ol>
@@ -874,42 +1139,66 @@ export function EntitlementsPanel() {
         </p>
       </header>
 
-      <form
-        className="surface-sheet flex flex-wrap items-center gap-3 p-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setPage(1);
-          setSearch(term.trim());
-        }}
-      >
-        <div className="flex min-w-0 flex-1 basis-60 items-center gap-2">
+      {feedback && (
+        <StatusAlert
+          severity={feedback.kind === "success" ? "success" : "blocking"}
+          severityLabel={feedback.kind === "success" ? "Registrado" : "Atenção"}
+          title={feedback.kind === "success" ? "Concluído" : "Consulta não realizada"}
+          description={feedback.text}
+        />
+      )}
+
+      <div className="grid gap-3 md:grid-cols-2">
+        <form
+          className="surface-sheet flex flex-wrap items-center gap-3 p-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setPage(1);
+            setSearch(term.trim());
+          }}
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <Input
+              aria-label="Buscar empresa por nome"
+              type="search"
+              placeholder="Buscar empresa por nome"
+              maxLength={120}
+              value={term}
+              onChange={(e) => setTerm(e.target.value)}
+            />
+            <Button type="submit" size="icon" variant="navy" aria-label="Buscar">
+              <Search className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
+          {search && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setTerm("");
+                setSearch("");
+                setPage(1);
+              }}
+            >
+              Limpar
+            </Button>
+          )}
+        </form>
+
+        <form className="surface-sheet flex items-center gap-2 p-3" onSubmit={(e) => void handleLookupByCnpj(e)}>
           <Input
-            aria-label="Buscar empresa por nome"
-            type="search"
-            placeholder="Buscar empresa por nome"
-            maxLength={120}
-            value={term}
-            onChange={(e) => setTerm(e.target.value)}
+            aria-label="Consultar histórico por CNPJ"
+            placeholder="Consultar histórico por CNPJ (sem URL)"
+            maxLength={24}
+            value={cnpjLookup}
+            onChange={(e) => setCnpjLookup(e.target.value)}
           />
-          <Button type="submit" size="icon" variant="navy" aria-label="Buscar">
-            <Search className="h-4 w-4" aria-hidden="true" />
+          <Button type="submit" size="sm" variant="outline" loading={cnpjLookupBusy}>
+            Abrir CNPJ
           </Button>
-        </div>
-        {search && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setTerm("");
-              setSearch("");
-              setPage(1);
-            }}
-          >
-            Limpar
-          </Button>
-        )}
-      </form>
+        </form>
+      </div>
 
       {listError && (
         <StatusAlert

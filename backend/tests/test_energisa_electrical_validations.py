@@ -464,7 +464,7 @@ def test_api_blocks_hard_violations_and_inactive_inmetro_but_allows_study_with_p
             "/api/v1/profile",
             json={
                 "company_name": "Solar Val7 Ltda",
-                "cnpj": "12.345.678/0001-90",
+                "cnpj": "12.345.678/0001-95",
                 "phone": "(18) 99123-4567",
                 "address": "Presidente Prudente - SP",
                 "engineer_name": "Eng. Val7",

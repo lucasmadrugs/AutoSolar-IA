@@ -69,11 +69,19 @@ export type HistoryItem = {
   due_on?: string;
   fields?: string[];
 };
+export type CrmFraudAlertCompanyRef = {
+  company_id: string | null;
+  company_name: string;
+  cnpj_masked: string | null;
+  cnpj_hash_short: string;
+  deleted: boolean;
+};
 export type CrmFraudAlert = {
   signal_type: "rt_registration" | "responsible_phone" | "responsible_email";
   signal_label: string;
   distinct_cnpjs_count: number;
   other_company_ids: string[];
+  other_companies?: CrmFraudAlertCompanyRef[];
   last_seen_at: string | null;
 };
 export type CrmEntitlementSummary = {
@@ -82,7 +90,6 @@ export type CrmEntitlementSummary = {
   free_slots_remaining: number;
   has_active_access_window: boolean;
   active_access_window_expires_at: string | null;
-  has_beta_invite: boolean;
   suspension_scope: "login" | "extraction" | null;
 };
 export type Usage = {

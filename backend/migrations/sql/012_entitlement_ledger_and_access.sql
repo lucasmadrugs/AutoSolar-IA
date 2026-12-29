@@ -1,4 +1,5 @@
 -- Livro de concessões, foto de identidade, livro de extrações e sinais antifraude.
+-- Aplicação EXCLUSIVAMENTE MANUAL após backup fresco. Nunca aplicado pelo init_db().
 -- Apenas a conexão administrativa da API lê/escreve nestas tabelas. Nunca conceder acesso à role de tenant.
 -- Sem ON DELETE CASCADE/SET NULL para projetos/integradores/usuarios: exclusões nunca apagam o livro.
 
@@ -37,11 +38,10 @@ $susp$;
 
 CREATE TABLE IF NOT EXISTS public.entitlement_ledger_events (
   id varchar(36) PRIMARY KEY,
-  cnpj_hash varchar(64) NOT NULL,
+  cnpj_hash varchar(80) NOT NULL,
   event_type varchar(48) NOT NULL CHECK (event_type IN (
     'consume_free_project',
     'designate_free_project',
-    'grant_beta_invite',
     'grant_extra_free_project',
     'grant_access_window',
     'revoke_grant',
@@ -49,6 +49,8 @@ CREATE TABLE IF NOT EXISTS public.entitlement_ledger_events (
     'reactivate_company',
     'suspend_user',
     'reactivate_user',
+    'correct_company_cnpj',
+    'correct_identity_snapshot',
     'correction_note'
   )),
   integrador_id varchar(36),
@@ -59,6 +61,7 @@ CREATE TABLE IF NOT EXISTS public.entitlement_ledger_events (
   scope varchar(24) CHECK (scope IS NULL OR scope IN ('login', 'extraction')),
   expires_at timestamptz,
   reason text NOT NULL DEFAULT '',
+  public_reason text,
   metadata_json json NOT NULL DEFAULT '{}'::json,
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -80,20 +83,25 @@ CREATE INDEX IF NOT EXISTS ix_entitlement_ledger_event_type
 
 CREATE TABLE IF NOT EXISTS public.project_identity_snapshots (
   id varchar(36) PRIMARY KEY,
-  project_id varchar(36) NOT NULL UNIQUE,
+  project_id varchar(36) NOT NULL,
   integrador_id varchar(36) NOT NULL,
-  cnpj_hash varchar(64) NOT NULL,
-  uc_hash varchar(64) NOT NULL,
-  holder_doc_hash varchar(64) NOT NULL,
-  holder_name_hash varchar(64) NOT NULL,
+  cnpj_hash varchar(80) NOT NULL,
+  uc_hash varchar(80) NOT NULL,
+  holder_doc_hash varchar(80) NOT NULL,
+  holder_name_hash varchar(80) NOT NULL,
   utility_company_norm varchar(80) NOT NULL DEFAULT '',
-  address_hash varchar(64) NOT NULL,
-  coords_hash varchar(64) NOT NULL,
+  address_hash varchar(80) NOT NULL,
+  coords_hash varchar(80) NOT NULL,
   entitlement_event_id varchar(36) REFERENCES public.entitlement_ledger_events(id),
+  supersedes_snapshot_id varchar(36) REFERENCES public.project_identity_snapshots(id),
   captured_by_usuario_id varchar(36),
   captured_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE INDEX IF NOT EXISTS ix_project_identity_snapshots_project_id
+  ON public.project_identity_snapshots(project_id);
+CREATE INDEX IF NOT EXISTS ix_project_identity_snapshots_project_captured
+  ON public.project_identity_snapshots(project_id, captured_at, id);
 CREATE INDEX IF NOT EXISTS ix_project_identity_snapshots_integrador_id
   ON public.project_identity_snapshots(integrador_id);
 CREATE INDEX IF NOT EXISTS ix_project_identity_snapshots_cnpj_hash
@@ -104,15 +112,14 @@ CREATE TABLE IF NOT EXISTS public.extraction_ledger_events (
   project_id varchar(36) NOT NULL,
   integrador_id varchar(36) NOT NULL,
   usuario_id varchar(36),
-  cnpj_hash varchar(64) NOT NULL,
+  cnpj_hash varchar(80) NOT NULL,
   extraction_type varchar(48) NOT NULL CHECK (extraction_type IN (
     'cad_dxf',
     'cad_svg',
     'homologation_document',
     'dossier_zip',
     'dossier_unified_pdf',
-    'module_conference_pdf',
-    'proposal_pdf'
+    'module_conference_pdf'
   )),
   artifact_key varchar(120) NOT NULL DEFAULT '',
   entitlement_source varchar(32) NOT NULL CHECK (entitlement_source IN (
@@ -122,12 +129,12 @@ CREATE TABLE IF NOT EXISTS public.extraction_ledger_events (
   )),
   file_sha256 varchar(64) NOT NULL,
   file_size_bytes integer NOT NULL CHECK (file_size_bytes >= 0),
-  uc_hash varchar(64) NOT NULL,
-  holder_doc_hash varchar(64) NOT NULL,
-  holder_name_hash varchar(64) NOT NULL,
+  uc_hash varchar(80) NOT NULL,
+  holder_doc_hash varchar(80) NOT NULL,
+  holder_name_hash varchar(80) NOT NULL,
   utility_company_norm varchar(80) NOT NULL DEFAULT '',
-  address_hash varchar(64) NOT NULL,
-  coords_hash varchar(64) NOT NULL,
+  address_hash varchar(80) NOT NULL,
+  coords_hash varchar(80) NOT NULL,
   drift_fields json NOT NULL DEFAULT '[]'::json,
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -144,7 +151,7 @@ CREATE INDEX IF NOT EXISTS ix_extraction_ledger_created_at
 CREATE TABLE IF NOT EXISTS public.entitlement_consumption_signals (
   id varchar(36) PRIMARY KEY,
   entitlement_event_id varchar(36) NOT NULL REFERENCES public.entitlement_ledger_events(id),
-  cnpj_hash varchar(64) NOT NULL,
+  cnpj_hash varchar(80) NOT NULL,
   integrador_id varchar(36) NOT NULL,
   project_id varchar(36),
   signal_type varchar(32) NOT NULL CHECK (signal_type IN (
@@ -152,7 +159,7 @@ CREATE TABLE IF NOT EXISTS public.entitlement_consumption_signals (
     'responsible_phone',
     'responsible_email'
   )),
-  signal_hash varchar(64) NOT NULL,
+  signal_hash varchar(80) NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (entitlement_event_id, signal_type, signal_hash)
 );
@@ -169,7 +176,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $fn$
 BEGIN
-  RAISE EXCEPTION 'Tabela append-only: UPDATE e DELETE não são permitidos em %.', TG_TABLE_NAME
+  RAISE EXCEPTION 'Tabela append-only: UPDATE, DELETE e TRUNCATE não são permitidos em %.', TG_TABLE_NAME
     USING ERRCODE = '55000';
 END;
 $fn$;
@@ -189,6 +196,12 @@ BEGIN
     EXECUTE format(
       'CREATE TRIGGER trg_%I_append_only BEFORE UPDATE OR DELETE ON public.%I '
       'FOR EACH ROW EXECUTE FUNCTION public.autosolar_deny_ledger_mutation()',
+      tbl, tbl
+    );
+    EXECUTE format('DROP TRIGGER IF EXISTS trg_%I_no_truncate ON public.%I', tbl, tbl);
+    EXECUTE format(
+      'CREATE TRIGGER trg_%I_no_truncate BEFORE TRUNCATE ON public.%I '
+      'FOR EACH STATEMENT EXECUTE FUNCTION public.autosolar_deny_ledger_mutation()',
       tbl, tbl
     );
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', tbl);

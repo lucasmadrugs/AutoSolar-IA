@@ -2,12 +2,19 @@ import { adminRequest, buildSearchHeaders } from "./admin-api";
 
 export type CnpjStatus = "verified" | "missing" | "divergent" | "invalid";
 export type SuspensionScope = "login" | "extraction";
-export type GrantEventType = "grant_beta_invite" | "grant_extra_free_project" | "grant_access_window";
+export type GrantEventType = "grant_extra_free_project" | "grant_access_window";
+export type GrantStatus = "active" | "consumed" | "expired" | "revoked";
 
 export const GRANT_LABELS: Record<GrantEventType, string> = {
-  grant_beta_invite: "Convite beta",
   grant_extra_free_project: "Projeto grátis extra",
   grant_access_window: "Período de uso liberado",
+};
+
+export const GRANT_STATUS_LABELS: Record<GrantStatus, string> = {
+  active: "Ativa",
+  consumed: "Consumida",
+  expired: "Vencida",
+  revoked: "Revogada",
 };
 
 export const SUSPENSION_LABELS: Record<SuspensionScope, string> = {
@@ -22,11 +29,20 @@ export const CNPJ_STATUS_LABELS: Record<CnpjStatus, string> = {
   invalid: "Inválido",
 };
 
+export interface EntitlementFraudAlertCompanyRef {
+  company_id: string | null;
+  company_name: string;
+  cnpj_masked: string | null;
+  cnpj_hash_short: string;
+  deleted: boolean;
+}
+
 export interface EntitlementFraudAlert {
   signal_type: "rt_registration" | "responsible_phone" | "responsible_email";
   signal_label: string;
   distinct_cnpjs_count: number;
   other_company_ids: string[];
+  other_companies?: EntitlementFraudAlertCompanyRef[];
   last_seen_at: string | null;
 }
 
@@ -34,14 +50,15 @@ export interface EntitlementCompanyItem {
   company_id: string;
   company_name: string;
   cnpj_masked: string | null;
+  cnpj_hash?: string | null;
   cnpj_status: CnpjStatus;
   cnpj_verified: boolean;
+  cnpj_locked?: boolean;
   free_slots_total: number;
   free_slots_used: number;
   free_slots_remaining: number;
   has_active_access_window: boolean;
   active_access_window_expires_at: string | null;
-  has_beta_invite: boolean;
   suspension_scope: SuspensionScope | null;
   fraud_alerts_count: number;
   extractions_count: number;
@@ -71,6 +88,7 @@ export interface EntitlementUserItem {
 export interface EntitlementGrantItem {
   id: string;
   event_type: GrantEventType;
+  status: GrantStatus;
   expires_at: string | null;
   reason: string;
   actor_usuario_id: string | null;
@@ -79,6 +97,7 @@ export interface EntitlementGrantItem {
   revoked: boolean;
   revoked_at: string | null;
   revoked_by_nome: string | null;
+  consumed_project_id: string | null;
 }
 
 export interface EntitlementTimelineItem {
@@ -94,6 +113,7 @@ export interface EntitlementTimelineItem {
   scope: SuspensionScope | null;
   expires_at: string | null;
   reason: string | null;
+  public_reason?: string | null;
   extraction_type: string | null;
   artifact_key: string | null;
   entitlement_source: string | null;
@@ -105,11 +125,14 @@ export interface EntitlementTimelineItem {
 }
 
 export interface EntitlementCompanyDetail {
-  company_id: string;
+  company_id: string | null;
   company_name: string;
   cnpj_masked: string | null;
+  cnpj_hash?: string | null;
   cnpj_status: CnpjStatus;
   cnpj_verified: boolean;
+  cnpj_locked?: boolean;
+  company_deleted?: boolean;
   suspension_scope: SuspensionScope | null;
   suspended_at: string | null;
   suspension_reason_public: string | null;
@@ -122,7 +145,6 @@ export interface EntitlementCompanyDetail {
   designated_project_id: string | null;
   has_active_access_window: boolean;
   active_access_window_expires_at: string | null;
-  has_beta_invite: boolean;
   projects_count: number;
   users: EntitlementUserItem[];
   grants: EntitlementGrantItem[];
@@ -161,6 +183,14 @@ export function getEntitlementCompanyDetail(companyId: string): Promise<Entitlem
   return adminRequest<EntitlementCompanyDetail>(`${root}/companies/${encodeURIComponent(companyId)}`);
 }
 
+export function getEntitlementByCnpjHash(cnpjHash: string): Promise<EntitlementCompanyDetail> {
+  return adminRequest<EntitlementCompanyDetail>(`${root}/ledger/${encodeURIComponent(cnpjHash)}`);
+}
+
+export function getEntitlementByRawCnpj(cnpj: string): Promise<EntitlementCompanyDetail> {
+  return adminRequest<EntitlementCompanyDetail>(`${root}/by-cnpj`, { "X-Admin-Cnpj": cnpj.trim() });
+}
+
 export function createEntitlementGrant(
   companyId: string,
   body: { event_type: GrantEventType; reason: string; expires_at?: string | null },
@@ -185,7 +215,7 @@ export function revokeEntitlementGrant(
 
 export function suspendEntitlementCompany(
   companyId: string,
-  body: { scope: SuspensionScope; reason: string },
+  body: { scope: SuspensionScope; reason: string; public_reason?: string | null },
 ): Promise<EntitlementMutationResponse> {
   return adminRequest<EntitlementMutationResponse>(
     `${root}/companies/${encodeURIComponent(companyId)}/suspend`,
@@ -205,9 +235,31 @@ export function reactivateEntitlementCompany(
   );
 }
 
+export function correctEntitlementCompanyCnpj(
+  companyId: string,
+  body: { new_cnpj: string; reason: string },
+): Promise<EntitlementMutationResponse> {
+  return adminRequest<EntitlementMutationResponse>(
+    `${root}/companies/${encodeURIComponent(companyId)}/correct-cnpj`,
+    undefined,
+    { method: "POST", body },
+  );
+}
+
+export function correctEntitlementProjectSnapshot(
+  projectId: string,
+  reason: string,
+): Promise<EntitlementMutationResponse> {
+  return adminRequest<EntitlementMutationResponse>(
+    `${root}/projects/${encodeURIComponent(projectId)}/correct-snapshot`,
+    undefined,
+    { method: "POST", body: { reason } },
+  );
+}
+
 export function suspendEntitlementUser(
   userId: string,
-  body: { scope: SuspensionScope; reason: string },
+  body: { scope: SuspensionScope; reason: string; public_reason?: string | null },
 ): Promise<EntitlementMutationResponse> {
   return adminRequest<EntitlementMutationResponse>(
     `${root}/users/${encodeURIComponent(userId)}/suspend`,

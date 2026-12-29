@@ -297,6 +297,18 @@ def delete_equipment_document(
 # ==================== HOMOLOGAÇÃO & DOSSIÊ DO PROJETO ====================
 
 
+def _maybe_degrade_homologation_preview(
+    db: Session, project: Project, ctx: CurrentIntegradorContext, dossier: HomologationDossierResponse
+) -> HomologationDossierResponse:
+    from app.models.integrador import Integrador
+    from app.services.entitlement_service import degrade_homologation_for_preview, should_watermark_project_preview
+
+    integrador = db.get(Integrador, ctx.integrador_id)
+    if integrador is not None and should_watermark_project_preview(db, project=project, integrador=integrador):
+        degrade_homologation_for_preview(dossier)
+    return dossier
+
+
 @router.get("/projects/{project_id}/homologation", response_model=HomologationDossierResponse)
 def get_project_homologation(
     project_id: str,
@@ -306,7 +318,8 @@ def get_project_homologation(
     """Retorna memória de cálculo, checklist anti-reprovação e status do dossiê de homologação."""
     project = get_owned_project_or_403(db, project_id, ctx)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    return evaluate_homologation_dossier(db, project, profile)
+    dossier = evaluate_homologation_dossier(db, project, profile)
+    return _maybe_degrade_homologation_preview(db, project, ctx, dossier)
 
 
 def _validate_homologation_photo_refs(payload: HomologationConfigInput, integrador_id: str) -> None:
@@ -329,7 +342,8 @@ def preview_project_homologation(
     project = get_owned_project_or_403(db, project_id, ctx)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     _validate_homologation_photo_refs(payload, ctx.integrador_id)
-    return evaluate_homologation_dossier(db, project, profile, config_override=payload)
+    dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
+    return _maybe_degrade_homologation_preview(db, project, ctx, dossier)
 
 
 @router.put("/projects/{project_id}/homologation/config", response_model=HomologationDossierResponse)

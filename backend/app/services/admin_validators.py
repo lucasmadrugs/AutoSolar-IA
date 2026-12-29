@@ -23,10 +23,12 @@ from app.services.normas_seed import utility_key_to_slug
 
 GLOBAL_AUDIT_ACTIONS: Final[tuple[str, ...]] = (
     "CRM_CREATE", "CRM_EDIT", "CRM_MOVE", "CRM_NOTE", "CRM_LINK", "CRM_GRANT", "CRM_EXCEPTION", "CRM_ARCHIVE",
+    "ENTITLEMENT_CNPJ_CORRECTED",
     "ENTITLEMENT_COMPANY_REACTIVATED",
     "ENTITLEMENT_COMPANY_SUSPENDED",
     "ENTITLEMENT_GRANTED",
     "ENTITLEMENT_REVOKED",
+    "ENTITLEMENT_SNAPSHOT_CORRECTED",
     "ENTITLEMENT_USER_REACTIVATED",
     "ENTITLEMENT_USER_SUSPENDED",
     "GLOBAL_CATALOG_SYNC",
@@ -237,9 +239,10 @@ def sanitize_audit_entity_id(entidade: str | None, entidade_id: str | None) -> s
 def _sanitize_audit_value(key: str, value: Any) -> tuple[bool, AdminScalar]:
     if key == "entitlement_event_type":
         allowed = {
-            "consume_free_project", "designate_free_project", "grant_beta_invite",
+            "consume_free_project", "designate_free_project",
             "grant_extra_free_project", "grant_access_window", "revoke_grant",
-            "suspend_company", "reactivate_company", "suspend_user", "reactivate_user", "correction_note",
+            "suspend_company", "reactivate_company", "suspend_user", "reactivate_user",
+            "correct_company_cnpj", "correct_identity_snapshot", "correction_note",
         }
         if isinstance(value, str) and value in allowed:
             return True, value

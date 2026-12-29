@@ -55,7 +55,7 @@ def test_cad_unifilar_modes_layers_utilities_and_dxf_validity(tmp_path: Path):
                     headers={"X-Declaracao": "privacidade-v1"},
                     json={
                         "nome_empresa": "SolBrasil Engenharia Fotovoltaica Ltda",
-                        "cnpj": "41.829.310/0001-52",
+                        "cnpj": "41.829.310/0001-09",
                         "nome_usuario": "Eng. Lucas Madruga",
                         "email": "cad@solbrasil.com.br",
                         "password": "Solar@2026",
@@ -68,7 +68,7 @@ def test_cad_unifilar_modes_layers_utilities_and_dxf_validity(tmp_path: Path):
                 "/api/v1/profile",
                 json={
                     "company_name": "SolBrasil Engenharia Fotovoltaica Ltda",
-                    "cnpj": "41.829.310/0001-52",
+                    "cnpj": "41.829.310/0001-09",
                     "phone": "(19) 99812-4400",
                     "address": "Av. Norte-Sul, 1200 - Campinas/SP",
                     "engineer_name": "Eng. Lucas Madruga",

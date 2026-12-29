@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     # Criptografia LGPD (Fernet) — em produção informar LGPD_ENCRYPTION_KEY no ambiente
     lgpd_encryption_key: str | None = Field(default=None, repr=False, exclude=True)
 
+    # Chave HMAC independente e versionada para hashes do livro de concessões (rotação sem perder direitos)
+    entitlement_hmac_key: str | None = Field(default=None, repr=False, exclude=True)
+    entitlement_hmac_key_version: str = "v1"
+    entitlement_hmac_legacy_keys: str = Field(default="", repr=False, exclude=True)
+
     # Storage Privado com URLs Assinadas (local_private gratuito | supabase | s3 / Cloudflare R2)
     storage_backend: Literal["local_private", "supabase", "s3"] = "local_private"
     signed_url_ttl_seconds: int = 600  # 10 minutos

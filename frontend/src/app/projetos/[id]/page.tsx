@@ -30,6 +30,7 @@ import { UtilityNormasDrawer } from "@/components/library/UtilityNormasDrawer";
 import { usePlatformContext } from "@/components/layout/PlatformContext";
 import { ExtractionEntitlementDialog } from "@/components/project/ExtractionEntitlementDialog";
 import { PreviewWatermarkOverlay } from "@/components/project/PreviewWatermarkOverlay";
+import { ProjectEntitlementBanner } from "@/components/project/ProjectEntitlementBanner";
 import { ProjectAutosaveStatus } from "@/components/project/ProjectAutosaveStatus";
 import { ProjectConflictDialog } from "@/components/project/ProjectConflictDialog";
 import { ProjectCrmCard } from "@/components/project/ProjectCrmCard";
@@ -626,37 +627,19 @@ function ProjectDetailContent() {
         />
 
         <div id="journey-content" tabIndex={-1} className="space-y-5 focus:outline-none">
-        {entitlement &&
-          (entitlement.blocked_code === "ACCOUNT_SUSPENDED" ||
-            entitlement.blocked_code === "IDENTITY_DRIFT_BLOCKED" ||
-            (entitlement.blocked_code === "FREE_QUOTA_EXHAUSTED" &&
-              (activeEtapa === "diagramas" ||
-                activeEtapa === "dossie" ||
-                activeEtapa === "proposta" ||
-                activeEtapa === "documentos_concessionaria"))) &&
-          entitlement.blocked_message && (
-            <StatusAlert
-              severity={entitlement.blocked_code === "FREE_QUOTA_EXHAUSTED" ? "warning" : "blocking"}
-              severityLabel={
-                entitlement.blocked_code === "ACCOUNT_SUSPENDED"
-                  ? "Suspenso"
-                  : entitlement.blocked_code === "IDENTITY_DRIFT_BLOCKED"
-                    ? "Identidade alterada"
-                    : "Direito utilizado"
-              }
-              title={
-                entitlement.blocked_code === "ACCOUNT_SUSPENDED"
-                  ? "Extração de arquivos suspensa"
-                  : entitlement.blocked_code === "IDENTITY_DRIFT_BLOCKED"
-                    ? "Este projeto já está vinculado a outro cliente"
-                    : "Projeto grátis deste CNPJ já utilizado"
-              }
-              description={entitlement.blocked_message}
-            />
-          )}
+        <ProjectEntitlementBanner
+          projectId={project.id}
+          activeEtapa={activeEtapa}
+          entitlement={entitlement}
+          onEntitlementUpdated={(next) => {
+            setEntitlement(next);
+            window.dispatchEvent(new CustomEvent("autosolar:entitlement-updated"));
+          }}
+          onGoToClientStep={() => void handleSelectEtapa("cliente_uc")}
+        />
         {entitlement?.preview_watermark_required &&
           !entitlement.blocked_code?.startsWith("FREE_QUOTA") &&
-          (activeEtapa === "dossie" || activeEtapa === "proposta") && (
+          activeEtapa === "dossie" && (
             <div>
               <PreviewWatermarkOverlay />
             </div>

@@ -19,10 +19,10 @@ from engine.unifilar.editor_manifest import ZoneRegistry
 from app.services.audit_service import record_audit_log
 from app.services.cad_service import generate_unifilar_bundle
 from app.services.entitlement_service import (
-    apply_preview_watermark_svg,
     commit_extraction_and_record,
     confirm_header_enabled,
     preflight_extraction_entitlement,
+    render_burned_watermark_preview_data_uri,
     should_watermark_project_preview,
 )
 from app.services.utility_modules.protocol import require_export
@@ -86,7 +86,7 @@ def preview_unifilar_cad(
     preview_data = preview.model_dump()
     integrador = db.get(Integrador, ctx.integrador_id)
     if integrador is not None and should_watermark_project_preview(db, project=project, integrador=integrador):
-        preview_data["svg_preview"] = apply_preview_watermark_svg(preview_data["svg_preview"])
+        preview_data["svg_preview"] = render_burned_watermark_preview_data_uri(preview_data["svg_preview"])
         preview_data["preview_watermark_applied"] = True
     return InteractivePreview(**preview_data, manifest=manifest)
 

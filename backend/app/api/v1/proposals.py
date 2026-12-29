@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -217,31 +217,17 @@ def generate_project_proposal_pdf_post(
     payload: ProposalConfigInput | None = None,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
-    x_confirm_free_project: str | None = Header(default=None, alias="X-Confirm-Free-Project"),
 ) -> Response:
-    """Gera e devolve o PDF A4 oficial da Proposta Comercial (Simples ou Detalhada) com a identidade visual escolhida."""
+    """Gera e devolve o PDF A4 oficial da Proposta Comercial (Simples ou Detalhada).
+
+    Pré-venda livre: não consome o primeiro projeto grátis nem captura foto de identidade.
+    """
     import time
     from app.core.resource_guards import guarded_operation
-    from app.models.integrador import Integrador, Usuario
-    from app.services.entitlement_service import (
-        commit_extraction_and_record,
-        confirm_header_enabled,
-        preflight_extraction_entitlement,
-    )
     from app.services.quota_service import enforce_operation_quota, record_usage_event
 
     project = get_owned_project_or_403(db, project_id, ctx)
     require_utility(project)
-    confirm_free = confirm_header_enabled(x_confirm_free_project)
-    integrador = db.get(Integrador, ctx.integrador_id)
-    usuario = db.get(Usuario, ctx.usuario_id)
-    preflight = preflight_extraction_entitlement(
-        db,
-        project=project,
-        integrador=integrador,
-        usuario=usuario,
-        confirm_free_project=confirm_free,
-    )
     attempt_id = enforce_operation_quota(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="pdf"
     )
@@ -260,17 +246,6 @@ def generate_project_proposal_pdf_post(
             detail=f"Erro ao gerar Proposta Comercial PDF: {exc}",
         ) from exc
 
-    commit_extraction_and_record(
-        db,
-        project=project,
-        integrador=integrador,
-        usuario=usuario,
-        preflight=preflight,
-        extraction_type="proposal_pdf",
-        artifact_key=analysis.branding.proposal_type,
-        payload_bytes=pdf_bytes,
-        confirm_free_project=confirm_free,
-    )
     record_usage_event(
         db,
         attempt_id=attempt_id,
@@ -315,9 +290,6 @@ def generate_project_proposal_pdf_get(
     project_id: str,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
-    x_confirm_free_project: str | None = Header(default=None, alias="X-Confirm-Free-Project"),
 ) -> Response:
     """Download direto do PDF da Proposta Comercial usando as condições comerciais e identidade salvas no projeto."""
-    return generate_project_proposal_pdf_post(
-        project_id, payload=None, db=db, ctx=ctx, x_confirm_free_project=x_confirm_free_project
-    )
+    return generate_project_proposal_pdf_post(project_id, payload=None, db=db, ctx=ctx)

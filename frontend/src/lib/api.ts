@@ -142,10 +142,13 @@ export const ENTITLEMENT_ERROR_CODES = new Set([
   "FREE_PROJECT_CONFIRMATION_CANCELLED",
   "FREE_QUOTA_EXHAUSTED",
   "IDENTITY_DRIFT_BLOCKED",
+  "IDENTITY_INCOMPLETE",
   "ACCOUNT_SUSPENDED",
   "CNPJ_REQUIRED",
   "CNPJ_DIVERGENT",
   "CNPJ_INVALID",
+  "CNPJ_LOCKED",
+  "GRANT_ALREADY_CONSUMED",
 ]);
 
 export class ExtractionEntitlementError extends Error {
@@ -739,18 +742,16 @@ export async function downloadProjectProposalPdf(
   projectId: string,
   projectCode: string,
   payload?: ProposalConfigInput,
-  confirmFreeProject?: boolean,
 ): Promise<{ filename: string; size: number }> {
-  const res = await fetchExtractionWithEntitlement(
-    `/api/v1/projects/${projectId}/proposal/pdf`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: payload ? JSON.stringify(payload) : "{}",
-    },
-    "Erro ao gerar PDF",
-    confirmFreeProject,
-  );
+  const res = await apiFetch(`/api/v1/projects/${projectId}/proposal/pdf`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: payload ? JSON.stringify(payload) : "{}",
+  });
+  if (!res.ok) {
+    const parsed = await parseExtractionErrorResponse(res, "Erro ao gerar PDF");
+    throw new ApiResponseError(res.status, parsed.message, parsed.detailObj);
+  }
   const blob = await res.blob();
   const filename =
     res.headers.get("X-Proposal-Filename") || `Proposta_Comercial_${projectCode}.pdf`;

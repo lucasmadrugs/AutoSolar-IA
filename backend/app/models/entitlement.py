@@ -19,12 +19,12 @@ def _deny_ledger_mutation(mapper, connection, target) -> None:
 
 
 class EntitlementLedgerEvent(Base):
-    """Livro append-only de direitos, designações, consumos, concessões e suspensões por CNPJ."""
+    """Livro append-only de direitos, designações, consumos, concessões, correções e suspensões por CNPJ."""
 
     __tablename__ = "entitlement_ledger_events"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    cnpj_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    cnpj_hash: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
     event_type: Mapped[str] = mapped_column(String(48), nullable=False, index=True)
     integrador_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     usuario_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
@@ -36,14 +36,16 @@ class EntitlementLedgerEvent(Base):
     scope: Mapped[str | None] = mapped_column(String(24), nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     reason: Mapped[str] = mapped_column(EncryptedText(), nullable=False, default="")
+    public_reason: Mapped[str | None] = mapped_column(EncryptedText(), nullable=True, default=None)
     metadata_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
     __table_args__ = (
         CheckConstraint(
-            "event_type IN ('consume_free_project','designate_free_project','grant_beta_invite',"
+            "event_type IN ('consume_free_project','designate_free_project',"
             "'grant_extra_free_project','grant_access_window','revoke_grant','suspend_company',"
-            "'reactivate_company','suspend_user','reactivate_user','correction_note')",
+            "'reactivate_company','suspend_user','reactivate_user','correct_company_cnpj',"
+            "'correct_identity_snapshot','correction_note')",
             name="ck_entitlement_ledger_event_type",
         ),
         CheckConstraint(
@@ -55,29 +57,36 @@ class EntitlementLedgerEvent(Base):
 
 
 class ProjectIdentitySnapshot(Base):
-    """Foto imutável da identidade do cliente final capturada na primeira extração do projeto."""
+    """Foto imutável (append-only, versionada por supersedes_snapshot_id) da identidade do cliente final."""
 
     __tablename__ = "project_identity_snapshots"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    project_id: Mapped[str] = mapped_column(String(36), nullable=False, unique=True)
+    project_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     integrador_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
-    cnpj_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
-    uc_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    holder_doc_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    holder_name_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    cnpj_hash: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    uc_hash: Mapped[str] = mapped_column(String(80), nullable=False)
+    holder_doc_hash: Mapped[str] = mapped_column(String(80), nullable=False)
+    holder_name_hash: Mapped[str] = mapped_column(String(80), nullable=False)
     utility_company_norm: Mapped[str] = mapped_column(String(80), nullable=False, default="")
-    address_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    coords_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    address_hash: Mapped[str] = mapped_column(String(80), nullable=False)
+    coords_hash: Mapped[str] = mapped_column(String(80), nullable=False)
     entitlement_event_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("entitlement_ledger_events.id"), nullable=True
+    )
+    supersedes_snapshot_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("project_identity_snapshots.id"), nullable=True
     )
     captured_by_usuario_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
+    __table_args__ = (
+        Index("ix_project_identity_snapshots_project_captured", "project_id", "captured_at", "id"),
+    )
+
 
 class ExtractionLedgerEvent(Base):
-    """Livro append-only de cada extração de arquivo de valor entregue (sem conteúdo nem PII)."""
+    """Livro append-only de cada extração técnica de valor entregue (sem conteúdo nem PII)."""
 
     __tablename__ = "extraction_ledger_events"
 
@@ -85,25 +94,25 @@ class ExtractionLedgerEvent(Base):
     project_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     integrador_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     usuario_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    cnpj_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    cnpj_hash: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
     extraction_type: Mapped[str] = mapped_column(String(48), nullable=False)
     artifact_key: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     entitlement_source: Mapped[str] = mapped_column(String(32), nullable=False)
     file_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     file_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
-    uc_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    holder_doc_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    holder_name_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    uc_hash: Mapped[str] = mapped_column(String(80), nullable=False)
+    holder_doc_hash: Mapped[str] = mapped_column(String(80), nullable=False)
+    holder_name_hash: Mapped[str] = mapped_column(String(80), nullable=False)
     utility_company_norm: Mapped[str] = mapped_column(String(80), nullable=False, default="")
-    address_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    coords_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    address_hash: Mapped[str] = mapped_column(String(80), nullable=False)
+    coords_hash: Mapped[str] = mapped_column(String(80), nullable=False)
     drift_fields: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False, index=True)
 
     __table_args__ = (
         CheckConstraint(
             "extraction_type IN ('cad_dxf','cad_svg','homologation_document','dossier_zip',"
-            "'dossier_unified_pdf','module_conference_pdf','proposal_pdf')",
+            "'dossier_unified_pdf','module_conference_pdf')",
             name="ck_extraction_ledger_type",
         ),
         CheckConstraint(
@@ -123,11 +132,11 @@ class EntitlementConsumptionSignal(Base):
     entitlement_event_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("entitlement_ledger_events.id"), nullable=False
     )
-    cnpj_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    cnpj_hash: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
     integrador_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     project_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     signal_type: Mapped[str] = mapped_column(String(32), nullable=False)
-    signal_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    signal_hash: Mapped[str] = mapped_column(String(80), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
     __table_args__ = (

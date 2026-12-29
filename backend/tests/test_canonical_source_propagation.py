@@ -62,7 +62,7 @@ def env(tmp_path: Path):
             "/api/v1/profile",
             json={
                 "company_name": "Energia Canonica Ltda",
-                "cnpj": "12.345.678/0001-90",
+                "cnpj": "12.345.678/0001-95",
                 "phone": "(18) 99111-2222",
                 "email": "rt@energiacanonica.example.org",
                 "address": "Presidente Prudente - SP",
