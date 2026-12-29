@@ -3,6 +3,12 @@ from app.models.attachment import ProjectAttachment
 from app.models.audit_log import AuditLog
 from app.models.cliente import Cliente
 from app.models.diagram_revision import DiagramRevision
+from app.models.entitlement import (
+    EntitlementConsumptionSignal,
+    EntitlementLedgerEvent,
+    ExtractionLedgerEvent,
+    ProjectIdentitySnapshot,
+)
 from app.models.equipment_document import EquipmentDocument
 from app.models.integrador import Integrador, Usuario
 from app.models.normas import (
@@ -23,12 +29,16 @@ __all__ = [
     "Cliente",
     "Concessionaria",
     "DiagramRevision",
+    "EntitlementConsumptionSignal",
+    "EntitlementLedgerEvent",
     "EquipmentDocument",
+    "ExtractionLedgerEvent",
     "Integrador",
     "NormaConcessionariaDocumento",
     "NormaConcessionariaRegra",
     "Project",
     "ProjectAttachment",
+    "ProjectIdentitySnapshot",
     "ProjectMutationReceipt",
     "ProjetoAcompanhamento",
     "Proposta",

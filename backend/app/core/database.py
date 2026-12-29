@@ -100,6 +100,7 @@ def init_db() -> None:
         audit_log,
         bom,
         cliente,
+        entitlement,
         equipment_document,
         integrador,
         normas,
@@ -125,6 +126,15 @@ def init_db() -> None:
         inspector = inspect(conn)
         tables = set(inspector.get_table_names())
         bool_false = "FALSE" if conn.dialect.name == "postgresql" else "0"
+        if "integradores" in tables:
+            columns = {c["name"] for c in inspector.get_columns("integradores")}
+            for name, definition in (
+                ("suspension_scope", "VARCHAR(24)"),
+                ("suspended_at", "DATETIME"),
+                ("suspension_reason_public", "TEXT"),
+            ):
+                if name not in columns:
+                    conn.execute(text(f"ALTER TABLE integradores ADD COLUMN {name} {definition}"))
         if "usuarios" in tables:
             columns = {c["name"] for c in inspector.get_columns("usuarios")}
             for name, definition in (
@@ -132,6 +142,9 @@ def init_db() -> None:
                 ("reset_expiry", "INTEGER"),
                 ("password_changed_at", "INTEGER NOT NULL DEFAULT 0"),
                 ("platform_role", "VARCHAR(32)"),
+                ("suspension_scope", "VARCHAR(24)"),
+                ("suspended_at", "DATETIME"),
+                ("suspension_reason_public", "TEXT"),
             ):
                 if name not in columns:
                     conn.execute(text(f"ALTER TABLE usuarios ADD COLUMN {name} {definition}"))
@@ -212,6 +225,23 @@ def init_db() -> None:
             ):
                 if name not in cols:
                     conn.exec_driver_sql(f"ALTER TABLE bom_catalogo_itens ADD COLUMN {name} {definition}")
+        if conn.dialect.name == "sqlite":
+            for tbl in (
+                "entitlement_ledger_events",
+                "project_identity_snapshots",
+                "extraction_ledger_events",
+                "entitlement_consumption_signals",
+            ):
+                conn.exec_driver_sql(
+                    f"CREATE TRIGGER IF NOT EXISTS trg_{tbl}_no_update "
+                    f"BEFORE UPDATE ON {tbl} BEGIN "
+                    f"SELECT RAISE(ABORT, 'Tabela append-only: UPDATE proibido em {tbl}'); END"
+                )
+                conn.exec_driver_sql(
+                    f"CREATE TRIGGER IF NOT EXISTS trg_{tbl}_no_delete "
+                    f"BEFORE DELETE ON {tbl} BEGIN "
+                    f"SELECT RAISE(ABORT, 'Tabela append-only: DELETE proibido em {tbl}'); END"
+                )
         migrate_sensitive_data(conn, Base.metadata)
         if conn.dialect.name == "postgresql":
             policy = Path(__file__).resolve().parents[2] / "migrations/sql/rls_autosolar.sql"
@@ -220,6 +250,7 @@ def init_db() -> None:
             conn.execute(text((policy.parent / "009_catalogo_empresa.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parent / "010_project_autosave_concurrency.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parent / "011_admin_crm.sql").read_text(encoding="utf-8")))
+            conn.execute(text((policy.parent / "012_entitlement_ledger_and_access.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parents[1] / "add_projeto_diagrama_overrides.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parent / "008_canonical_energisa_source.sql").read_text(encoding="utf-8")))
 
@@ -229,10 +260,11 @@ def verify_postgres_runtime(connection) -> None:
     from app.core.security_crypto import get_fernet
 
     get_fernet()
-    connection.exec_driver_sql("SELECT platform_role FROM usuarios LIMIT 0")
+    connection.exec_driver_sql("SELECT platform_role, suspension_scope, suspended_at, suspension_reason_public FROM usuarios LIMIT 0")
     connection.exec_driver_sql("SELECT id FROM user_sessions LIMIT 0")
     connection.exec_driver_sql("SELECT bucket FROM auth_rate_limits LIMIT 0")
     connection.exec_driver_sql("SET LOCAL ROLE autosolar_tenant")
+    connection.exec_driver_sql("SELECT suspension_scope, suspended_at, suspension_reason_public FROM integradores LIMIT 0")
     connection.exec_driver_sql("SELECT ativo, favorito, observacao, fornecedor FROM bom_catalogo_itens LIMIT 0")
     connection.exec_driver_sql("SELECT id FROM tenant_usage_events LIMIT 0")
     connection.exec_driver_sql("SELECT lock_key FROM operation_locks LIMIT 0")
@@ -244,14 +276,16 @@ def verify_postgres_runtime(connection) -> None:
         "SELECT id, mutation_id, resulting_version, changed_fields FROM project_mutation_receipts LIMIT 0"
     )
     ready = connection.scalar(text("""
-        SELECT bool_and(relrowsecurity) AND count(*)=9 FROM pg_class
+        SELECT bool_and(relrowsecurity) AND count(*)=13 FROM pg_class
         WHERE relnamespace='public'::regnamespace
           AND relname IN ('user_sessions', 'used_refresh_tokens', 'auth_rate_limits', 'auth_security_events',
                           'operation_locks', 'tenant_usage_events', 'equipment_documents',
-                          'normas_concessionaria_documentos', 'project_mutation_receipts')
+                          'normas_concessionaria_documentos', 'project_mutation_receipts',
+                          'entitlement_ledger_events', 'project_identity_snapshots',
+                          'extraction_ledger_events', 'entitlement_consumption_signals')
     """))
     if not ready:
-        raise RuntimeError("Esquema incompleto ou RLS desativada. Revise as migrações antes do deploy.")
+        raise RuntimeError("Esquema incompleto ou RLS desativada. Revise as migrações (incluindo 012) antes do deploy.")
     ready = connection.scalar(text("""
         SELECT count(*) = 2 FROM pg_policies
         WHERE schemaname = 'public' AND permissive = 'RESTRICTIVE'
@@ -261,4 +295,4 @@ def verify_postgres_runtime(connection) -> None:
                 AND qual LIKE '%platform_admin%' AND qual NOT LIKE '%platform_editor%'))
     """))
     if not ready:
-        raise RuntimeError("Políticas RLS desatualizadas. Aplique 004–010 e rls_autosolar.sql antes do deploy.")
+        raise RuntimeError("Políticas RLS desatualizadas. Aplique 004–012 e rls_autosolar.sql antes do deploy.")
