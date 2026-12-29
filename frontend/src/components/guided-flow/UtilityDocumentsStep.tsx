@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { normLabel } from "@/lib/journey";
 import {
   ArrowLeft,
   ArrowRight,
@@ -60,7 +61,7 @@ import { cn } from "@/lib/utils";
 interface UtilityDocumentsStepProps {
   project: Project;
   flow: GuidedFlowResponse;
-  focusSubetapa?: string | null;
+  focusSubetapa?: { id: string } | null;
   focusField?: string | null;
   onNavigateEtapa: (etapa: EtapaDestinoId, field?: string) => void;
   onFlowUpdated: (nextFlow: GuidedFlowResponse) => void;
@@ -153,7 +154,7 @@ export function UtilityDocumentsStep({
   const nonApplicableSubsteps = flow.subetapas_avaliadas.filter((s) => !s.aplicavel);
 
   const [activeSubId, setActiveSubId] = useState<string>(
-    focusSubetapa || flow.subetapa_atual || applicableSubsteps[0]?.id || "",
+    focusSubetapa?.id || flow.subetapa_atual || applicableSubsteps[0]?.id || "",
   );
   const [moduleFields, setModuleFields] = useState<Record<string, unknown>>({
     ...(flow.module_fields || {}),
@@ -234,8 +235,13 @@ export function UtilityDocumentsStep({
     };
   }, [project.id, project.utility_company, project.client_phone, savedDraft]);
 
+  // Um redirecionamento seleciona a subetapa sem prender a navegação manual nela.
+  const [previousFocus, setPreviousFocus] = useState(focusSubetapa);
+  if (previousFocus !== focusSubetapa) {
+    setPreviousFocus(focusSubetapa);
+    if (focusSubetapa) setActiveSubId(focusSubetapa.id);
+  }
   const activeSub =
-    (focusSubetapa && applicableSubsteps.find((s) => s.id === focusSubetapa)) ||
     applicableSubsteps.find((s) => s.id === activeSubId) ||
     applicableSubsteps[0] ||
     null;
@@ -244,7 +250,7 @@ export function UtilityDocumentsStep({
     if (!focusField) return;
     const timer = setTimeout(() => focusDocumentControl(focusField), 100);
     return () => clearTimeout(timer);
-  }, [focusField, activeSub?.id]);
+  }, [focusField, focusSubetapa, activeSub?.id, dossier]);
 
   // Validação inline do rateio (paridade total para todo o Grupo Neoenergia — sem resíduo na geradora)
   const allocationSum = creditAllocations.reduce(
@@ -896,7 +902,7 @@ export function UtilityDocumentsStep({
               </div>
               <CardDescription className="mt-1 text-xs">
                 {flow.manifesto.identidade.normas
-                  .map((n) => `${n.codigo} (${n.revisao})`)
+                  .map(normLabel)
                   .join(" · ")}
               </CardDescription>
             </div>

@@ -997,6 +997,7 @@ def build_guided_flow_response(
                 estado=estado,  # type: ignore[arg-type]
                 desbloqueada=desbloqueada,
                 visitada=visitada,
+                concluida=desbloqueada and visitada and completa and estado != "desatualizada",
             )
         )
     etapas.append(

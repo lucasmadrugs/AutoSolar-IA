@@ -25,6 +25,7 @@ import type { ArtAttestation, ArtConfigInput, EtapaDestinoId } from "@/lib/types
 
 interface Props {
   projectId: string;
+  focusField?: string | null;
   onDataChanged: () => void;
   onJump: (step: EtapaDestinoId, field: string) => void;
   onProposal: () => void;
@@ -64,6 +65,13 @@ export function ArtMirrorTab(props: Props) {
       active = false;
     };
   }, [props.projectId, attempt]);
+
+  useEffect(() => {
+    if (!loaded || props.focusField !== "art_assinada") return;
+    const section = document.getElementById("field-art_assinada");
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ block: "start" });
+  }, [loaded, props.focusField]);
 
   if (!loaded)
     return (

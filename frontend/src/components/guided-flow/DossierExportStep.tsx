@@ -1,5 +1,7 @@
 "use client";
 
+import { normLabel } from "@/lib/journey";
+
 import React, { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -211,7 +213,7 @@ export function DossierExportStep({
               </p>
               <p className="font-mono font-semibold text-[var(--ink)]">
                 {flow.manifesto.identidade.normas
-                  .map((n) => `${n.codigo} (${n.revisao})`)
+                  .map(normLabel)
                   .join(" · ")}
               </p>
               <p className="text-[var(--ink-muted)]">
