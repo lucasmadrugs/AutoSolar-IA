@@ -767,6 +767,38 @@ def _default_public_reason(scope: str | None) -> str:
     return DEFAULT_PUBLIC_SUSPENSION_LOGIN if scope == "login" else DEFAULT_PUBLIC_SUSPENSION_EXTRACTION
 
 
+def _get_effective_suspension_with_session(
+    svc: Session,
+    integrador: Integrador | None,
+    usuario: Usuario | None,
+    *,
+    for_login: bool = False,
+) -> tuple[str | None, str | None]:
+    """Avalia suspensão usando a sessão já aberta (evita conexões aninhadas no pool)."""
+    if not is_entitlements_schema_ready(svc):
+        return None, None
+    company_row = svc.get(Integrador, integrador.id) if integrador is not None else None
+    user_row = svc.get(Usuario, usuario.id) if usuario is not None else None
+    candidates: list[tuple[str | None, str | None]] = []
+    if company_row is not None:
+        candidates.append((company_row.suspension_scope, company_row.suspension_reason_public))
+        res = resolve_company_cnpj(svc, company_row)
+        if res.status == "verified":
+            cnpj_scope, _, cnpj_pub = get_cnpj_suspension_state(svc, res.candidate_hashes)
+            candidates.append((cnpj_scope, cnpj_pub))
+    if user_row is not None:
+        candidates.append((user_row.suspension_scope, user_row.suspension_reason_public))
+
+    for scope, pub_reason in candidates:
+        if scope == "login":
+            return scope, pub_reason or DEFAULT_PUBLIC_SUSPENSION_LOGIN
+    if not for_login:
+        for scope, pub_reason in candidates:
+            if scope == "extraction":
+                return scope, pub_reason or DEFAULT_PUBLIC_SUSPENSION_EXTRACTION
+    return None, None
+
+
 def get_effective_suspension(
     db: Session,
     integrador: Integrador | None,
@@ -781,26 +813,7 @@ def get_effective_suspension(
     if not is_entitlements_schema_ready(db):
         return None, None
     with Session(db.get_bind(), autoflush=False) as svc:
-        company_row = svc.get(Integrador, integrador.id) if integrador is not None else None
-        user_row = svc.get(Usuario, usuario.id) if usuario is not None else None
-        candidates: list[tuple[str | None, str | None]] = []
-        if company_row is not None:
-            candidates.append((company_row.suspension_scope, company_row.suspension_reason_public))
-            res = resolve_company_cnpj(svc, company_row)
-            if res.status == "verified":
-                cnpj_scope, _, cnpj_pub = get_cnpj_suspension_state(svc, res.candidate_hashes)
-                candidates.append((cnpj_scope, cnpj_pub))
-        if user_row is not None:
-            candidates.append((user_row.suspension_scope, user_row.suspension_reason_public))
-
-        for scope, pub_reason in candidates:
-            if scope == "login":
-                return scope, pub_reason or DEFAULT_PUBLIC_SUSPENSION_LOGIN
-        if not for_login:
-            for scope, pub_reason in candidates:
-                if scope == "extraction":
-                    return scope, pub_reason or DEFAULT_PUBLIC_SUSPENSION_EXTRACTION
-    return None, None
+        return _get_effective_suspension_with_session(svc, integrador, usuario, for_login=for_login)
 
 
 def _raise_suspended(scope: str, reason_public: str | None) -> None:
@@ -827,7 +840,7 @@ def should_watermark_project_preview(
         company = svc.get(Integrador, integrador.id)
         if company is None:
             return True
-        susp_scope, _ = get_effective_suspension(svc, company, None, for_login=False)
+        susp_scope, _ = _get_effective_suspension_with_session(svc, company, None, for_login=False)
         if susp_scope is not None:
             return True
         resolution = resolve_company_cnpj(svc, company)
@@ -868,7 +881,7 @@ def should_watermark_diagram_preview(
         company = svc.get(Integrador, integrador.id)
         if company is None:
             return True, PREVIEW_WATERMARK_TEXT
-        susp_scope, _ = get_effective_suspension(svc, company, None, for_login=False)
+        susp_scope, _ = _get_effective_suspension_with_session(svc, company, None, for_login=False)
         if susp_scope is not None:
             return True, PREVIEW_WATERMARK_TEXT
         resolution = resolve_company_cnpj(svc, company)
@@ -906,7 +919,7 @@ def should_watermark_library_preview(
         company = svc.get(Integrador, integrador.id)
         if company is None:
             return True
-        susp_scope, _ = get_effective_suspension(svc, company, None, for_login=False)
+        susp_scope, _ = _get_effective_suspension_with_session(svc, company, None, for_login=False)
         if susp_scope is not None:
             return True
         resolution = resolve_company_cnpj(svc, company)
@@ -931,7 +944,7 @@ def _build_project_status_with_session(
 ) -> dict[str, Any]:
     company = svc.get(Integrador, integrador.id) or integrador
     user_row = svc.get(Usuario, usuario.id) if usuario is not None else None
-    susp_scope, susp_reason = get_effective_suspension(svc, company, user_row, for_login=False)
+    susp_scope, susp_reason = _get_effective_suspension_with_session(svc, company, user_row, for_login=False)
     resolution = resolve_company_cnpj(svc, company)
     cnpj_locked = is_company_cnpj_locked(svc, company.id)
     summary = get_company_entitlement_summary(
@@ -1060,7 +1073,7 @@ def designate_free_project(
         user_row = svc.get(Usuario, usuario.id)
         if company is None or user_row is None:
             raise HTTPException(status_code=404, detail="Empresa ou usuário não encontrado.")
-        susp_scope, susp_reason = get_effective_suspension(svc, company, user_row, for_login=False)
+        susp_scope, susp_reason = _get_effective_suspension_with_session(svc, company, user_row, for_login=False)
         if susp_scope is not None:
             _raise_suspended(susp_scope, susp_reason)
         resolution = resolve_company_cnpj(svc, company)
@@ -1201,7 +1214,7 @@ def _evaluate_extraction_gate(
     confirm_free_project: bool,
     requires_dxf: bool = False,
 ) -> ExtractionPreflight:
-    susp_scope, susp_reason = get_effective_suspension(svc, company, user_row, for_login=False)
+    susp_scope, susp_reason = _get_effective_suspension_with_session(svc, company, user_row, for_login=False)
     if susp_scope is not None:
         _raise_suspended(susp_scope, susp_reason)
     resolution = resolve_company_cnpj(svc, company)
@@ -1324,6 +1337,8 @@ def preflight_extraction_entitlement(
     requires_dxf: bool = False,
 ) -> ExtractionPreflight:
     """Valida direito/suspensão/identidade/deriva ANTES de gerar o arquivo, sem consumir nada."""
+    if integrador is None or usuario is None:
+        raise HTTPException(status_code=403, detail="Empresa ou usuário inválido.")
     require_entitlements_schema_ready(db)
     with Session(db.get_bind(), autoflush=False) as svc:
         company = svc.get(Integrador, integrador.id) or integrador
@@ -1344,7 +1359,7 @@ def _evaluate_library_dxf_gate(
     company: Integrador,
     user_row: Usuario,
 ) -> tuple[str, str]:
-    susp_scope, susp_reason = get_effective_suspension(svc, company, user_row, for_login=False)
+    susp_scope, susp_reason = _get_effective_suspension_with_session(svc, company, user_row, for_login=False)
     if susp_scope is not None:
         _raise_suspended(susp_scope, susp_reason)
     resolution = resolve_company_cnpj(svc, company)
@@ -1368,6 +1383,8 @@ def preflight_library_dxf_entitlement(
     usuario: Usuario,
 ) -> tuple[str, str]:
     """Valida acesso DXF na Biblioteca sem consumir projeto grátis nem gravar foto."""
+    if integrador is None or usuario is None:
+        raise HTTPException(status_code=403, detail="Empresa ou usuário inválido.")
     require_entitlements_schema_ready(db)
     with Session(db.get_bind(), autoflush=False) as svc:
         company = svc.get(Integrador, integrador.id) or integrador
@@ -1587,6 +1604,8 @@ def record_library_dxf_extraction(
     payload_bytes: bytes,
 ) -> ExtractionLedgerEvent:
     """Registra download de DXF da Biblioteca no livro de extrações com recheck sob lock."""
+    if integrador is None or usuario is None:
+        raise HTTPException(status_code=403, detail="Empresa ou usuário inválido.")
     with Session(db.get_bind(), autoflush=False) as svc:
         company = svc.get(Integrador, integrador.id)
         user_row = svc.get(Usuario, usuario.id)
