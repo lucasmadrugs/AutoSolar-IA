@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import case, select, update
 from sqlalchemy.orm import Session
 
+from app.api.v1.beta import public as beta_router
 from app.core.auth import clear_auth_cookies, extract_client_ip, hash_password
 from app.core.config import settings
 from app.core.database import apply_postgres_rls_context, get_db
@@ -227,3 +228,5 @@ def reset_password(
     )
     clear_auth_cookies(response)
     return {"message": "Senha redefinida. Entre com a nova senha."}
+
+router.include_router(beta_router)

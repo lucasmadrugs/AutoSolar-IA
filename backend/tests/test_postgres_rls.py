@@ -25,7 +25,7 @@ def engine(monkeypatch):
         database.init_db()
         root = Path(__file__).resolve().parents[1] / "migrations/sql"
         with engine.begin() as conn:
-            for number in range(4, 13):
+            for number in range(4, 14):
                 conn.execute(text(next(root.glob(f"{number:03d}_*.sql")).read_text()))
             conn.execute(text((root / "rls_autosolar.sql").read_text()))
         yield engine
@@ -564,6 +564,8 @@ def test_postgres_verify_runtime_degraded_without_011_and_012(engine):
     down_012 = (root / "down" / "012_entitlement_ledger_and_access.sql").read_text(encoding="utf-8")
     with engine.connect() as conn:
         try:
+            # A 013 referencia fichas da 011. Simule a ausência em ordem inversa dentro do rollback.
+            conn.execute(text((root / "down" / "013_beta_invites.sql").read_text(encoding="utf-8")))
             conn.execute(text(down_012))
             conn.execute(text("DROP TABLE IF EXISTS public.admin_crm_events, public.admin_crm_cards"))
             status = database.verify_postgres_runtime(conn)

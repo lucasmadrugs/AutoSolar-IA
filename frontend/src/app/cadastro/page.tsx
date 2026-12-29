@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2, UserPlus } from "lucide-react";
 
+import { useBetaChallenge } from "@/components/auth/BetaChallenge";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
 import { landingConfig } from "@/components/landing/landingConfig";
@@ -19,7 +20,17 @@ import { maskCpfOrCnpj } from "@/lib/formatters";
 
 export default function CadastroIntegradorPage() {
   const router = useRouter();
+  const challenge = useBetaChallenge();
   const { setUser } = useAuth();
+
+  const codeInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const code = new URLSearchParams(location.hash.slice(1)).get("convite");
+    if (code && codeInput.current) {
+      codeInput.current.value = code;
+      history.replaceState(history.state, "", location.pathname + location.search);
+    }
+  }, []);
 
   const [nomeEmpresa, setNomeEmpresa] = useState("");
   const [cnpj, setCnpj] = useState("");
@@ -31,21 +42,30 @@ export default function CadastroIntegradorPage() {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (challenge.token === null || submitting) return;
     const choices = new FormData(e.currentTarget);
     setSubmitting(true);
     setError(null);
     try {
-      const session = await registerIntegrador(choices.has("privacy"), {
+      const registration = {
+        captcha_token: challenge.token,
+        invite_code: String(choices.get("invite") || "").trim(),
         marketing_email: choices.has("marketing"),
         nome_empresa: nomeEmpresa,
         cnpj,
         nome_usuario: nomeUsuario,
         email,
         password,
-      });
+      };
+      const session = await registerIntegrador(choices.has("privacy"), registration);
+      if (!session.user) {
+        router.replace("/login");
+        return;
+      }
       setUser(session.user);
       router.replace("/perfil?onboarding=1");
     } catch (err) {
+      challenge.reset();
       setError(err instanceof Error ? err.message : "Erro ao criar conta da integradora.");
     } finally {
       setSubmitting(false);
@@ -64,7 +84,7 @@ export default function CadastroIntegradorPage() {
             <AutoSolarLogo variant="light" className="h-9 sm:h-10 w-auto" />
           </Link>
           <p className="text-xs sm:text-sm font-medium text-[var(--ink-muted)]">
-            Crie a conta da sua integradora para dimensionar e homologar projetos solares
+            Acesso para integradoras solares
           </p>
         </div>
 
@@ -79,7 +99,8 @@ export default function CadastroIntegradorPage() {
               Cadastro de Integradora
             </h1>
             <CardDescription>
-              Crie a conta da sua empresa para dimensionar sistemas, conferir a ART/TRT emitida no conselho e gerar propostas, unifilares .DXF e dossiês de homologação.
+              {challenge.closed ? "O beta é fechado. Use o código de uso único e o e-mail que recebeu o convite." : "Informe os dados da sua integradora."}
+              {" "}<Link href="/lista-de-espera" className="app-focus font-semibold underline">Solicitar convite</Link>
             </CardDescription>
           </CardHeader>
           <CardContent className="relative z-10">
@@ -94,6 +115,11 @@ export default function CadastroIntegradorPage() {
                 />
               )}
 
+              <div className="space-y-2">
+                <Label htmlFor="reg-invite">Código de convite {challenge.closed ? "*" : "(opcional)"}</Label>
+                <Input ref={codeInput} name="invite" id="reg-invite" autoComplete="off" spellCheck={false}
+                  maxLength={128} required={challenge.closed} placeholder="Cole o código recebido" />
+              </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="reg-empresa">Razão social / Nome da integradora *</Label>
@@ -108,9 +134,10 @@ export default function CadastroIntegradorPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="reg-cnpj">CNPJ (opcional)</Label>
+                  <Label htmlFor="reg-cnpj">CNPJ {challenge.closed ? "*" : "(obrigatório com convite)"}</Label>
                   <Input
                     id="reg-cnpj"
+                    required={challenge.closed}
                     placeholder="00.000.000/0001-00"
                     className="font-mono"
                     value={cnpj}
@@ -195,7 +222,9 @@ export default function CadastroIntegradorPage() {
                 </div>
               </div>
 
+              {challenge.widget}
               <Button
+                disabled={challenge.token === null}
                 id="btn-submit-register"
                 type="submit"
                 className="w-full"

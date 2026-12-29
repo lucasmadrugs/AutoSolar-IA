@@ -44,7 +44,7 @@ interface AuthProviderProps {
 export function AuthProvider({ children, hasCookie }: AuthProviderProps) {
   const pathname = usePathname();
   // A página institucional nunca consulta a API, mesmo com cookies antigos.
-  if (["/", "/termos-de-uso", "/esqueci-minha-senha", "/redefinir-senha"].includes(pathname)) return children;
+  if (["/", "/lista-de-espera", "/termos-de-uso", "/esqueci-minha-senha", "/redefinir-senha"].includes(pathname)) return children;
 
   return (
     <SessionProvider pathname={pathname} hasCookie={hasCookie}>

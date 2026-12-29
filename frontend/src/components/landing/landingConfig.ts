@@ -1,12 +1,12 @@
 // Antes de publicar, preencha apenas dados oficiais. Campos vazios ficam ocultos.
 // Para demonstrações, informe uma URL, WhatsApp (com DDI e DDD, só números)
-// ou e-mail, nessa ordem de preferência. Sem contato, usamos o cadastro real.
+// ou e-mail, nessa ordem de preferência. O acesso ao beta começa pela lista de espera.
 export const landingConfig = {
   login: "/login",
   dashboard: "/dashboard",
   cadastro: "/cadastro",
-  cta: "Criar conta grátis",
-  ofertaInicial: "Seu primeiro projeto é grátis em PDF (DXF, Excel do memorial e arquivos editáveis nos projetos pagos).",
+  cta: "Solicitar convite",
+  ofertaInicial: "Beta fechado por convite. Primeiro projeto grátis somente em PDF com identidade travada. DXF editável nos projetos pagos ou com concessão, assim como o Excel do memorial e os demais arquivos editáveis. O escopo validado varia por concessionária.",
   demonstracao: "",
   whatsapp: "",
   email: "",
@@ -29,8 +29,8 @@ export const contato = config.demonstracao ||
   (config.email && `mailto:${config.email}`);
 
 export const acesso = {
-  href: contato || config.cadastro,
-  label: contato ? "Solicitar demonstração" : config.cta,
+  href: "/lista-de-espera",
+  label: config.cta,
 };
 
 // Rotulo do CTA principal sempre combinando com o destino de `acesso`.

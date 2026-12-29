@@ -7,7 +7,7 @@ import s from "./landing.module.css";
 
 const comparison = [
   ["Redigitar o consumo da fatura em várias planilhas.", "Reaproveitar os dados da fatura em todo o projeto."],
-  ["Desenhar o unifilar do zero ou pagar pelo desenho a cada projeto.", "Revisar os cálculos e o .DXF já com o carimbo da distribuidora."],
+  ["Desenhar o unifilar do zero ou pagar pelo desenho a cada projeto.", "Revisar os cálculos e o unifilar com o carimbo da distribuidora."],
   ["Montar a proposta e calcular o retorno em arquivos separados.", "Gerar um PDF com economia projetada e prazo de retorno."],
   ["Conferir a versão de cada arquivo antes do protocolo.", "Revisar a lista de documentos e exportar o dossiê em .ZIP."],
   ["Buscar em conversas quem já assinou ou pagou.", "Ver o andamento de cada cliente no CRM, do contato à instalação."],
@@ -34,7 +34,7 @@ export function Comparison({ hasSession }: { hasSession: boolean }) {
       </div>
       <div className={s.sectionCta}>
         <StartButton hasSession={hasSession} />
-        <p>Primeiro projeto grátis em PDF (DXF, Excel do memorial e arquivos editáveis nos projetos pagos), com revisão em cada etapa.</p>
+        {!hasSession && <p>Solicite um convite para testar o primeiro projeto grátis somente em PDF com identidade travada.</p>}
       </div>
     </section>
   );
@@ -71,7 +71,7 @@ const products = [
   },
   {
     name: "Diagrama unifilar AutoCAD .DXF",
-    description: "Abra a prancha editável no CAD. As camadas, a simbologia e o carimbo seguem o modelo da concessionária selecionada.",
+    description: "Em projetos pagos ou com concessão, abra o DXF no AutoCAD ou LibreCAD para editar as camadas, a simbologia e o carimbo.",
     visual: <div className={s.blueprint}><Diagram id="unifilar" /></div>,
   },
   {
@@ -91,7 +91,7 @@ export function Deliverables({ hasSession }: { hasSession: boolean }) {
     <section id="entregaveis" className={`${s.subtle} ${s.section}`}>
       <div className={s.container}>
         <h2>O dossiê, folha a folha.</h2>
-        <p className={s.intro}>Fatura lida, cálculo revisado, proposta em PDF, unifilar .DXF, memorial e ART/TRT anexada no mesmo projeto — e o cliente acompanhado no CRM. Projeto ilustrativo.</p>
+        <p className={s.intro}>Este exemplo inclui arquivos editáveis. O que você pode exportar depende do acesso do projeto e do escopo validado para a concessionária.</p>
         <div className={s.products}>
           {products.map(({ name, description, visual }) => (
             <article key={name}>

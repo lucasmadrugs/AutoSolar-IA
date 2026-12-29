@@ -56,7 +56,7 @@ export default async function LandingPage() {
       <Footer hasSession={hasSession} />
       {!hasSession && (
         <div className={s.mobileCta}>
-          <p>Primeiro projeto grátis</p>
+          <p>Beta fechado</p>
           <StartButton hasSession={hasSession} />
         </div>
       )}

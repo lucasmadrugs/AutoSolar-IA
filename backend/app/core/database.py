@@ -12,11 +12,13 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-# Tabelas das migrations 011 e 012: aplicação exclusivamente manual em PostgreSQL após backup fresco.
+# Tabelas das migrations 011 a 013: aplicação exclusivamente manual em PostgreSQL após backup fresco.
 MANUAL_MIGRATION_TABLES: frozenset[str] = frozenset(
     {
         "admin_crm_cards",
         "admin_crm_events",
+        "beta_invites",
+        "beta_interest",
         "entitlement_ledger_events",
         "project_identity_snapshots",
         "extraction_ledger_events",
@@ -272,7 +274,7 @@ def apply_postgres_rls_context(
 def init_db() -> None:
     """Cria tabelas base e aplica migrações leves idempotentes.
 
-    Em PostgreSQL, as migrations 011 (CRM) e 012 (concessões) NÃO são aplicadas aqui:
+    Em PostgreSQL, as migrations 011 (CRM), 012 (concessões) e 013 (beta)
     devem ser aplicadas manualmente após backup fresco.
     """
     from app.models import (  # noqa: F401

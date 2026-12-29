@@ -397,6 +397,11 @@ export function CrmPanel({ id, owners, currentUser, close, saved }: Props) {
           />
         )}
         {card && tab === "Empresa" && <CrmCompany card={card} save={save} />}
+        {card && tab === "Resumo" && !card.archived && !card.linked && (
+          <a href={`/admin/convites?ficha=${card.id}`} className="app-focus mb-3 inline-flex min-h-11 items-center rounded-lg border px-3 font-semibold hover:underline">
+            Gerar convite do beta
+          </a>
+        )}
         {card && tab === "Resumo" && <Overview card={card} owners={owners} save={save} />}
       </fieldset>
     </dialog>
