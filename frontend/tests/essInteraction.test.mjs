@@ -116,9 +116,22 @@ test("ESS em 320 px · teclado, envio, conflito, recarga, foco, cancelamento e t
     await page.keyboard.press("Enter");
     await page.waitForSelector("button:disabled");
     assert.ok(await confirm.isDisabled());
+    // O primeiro quadro com a ação de recuperação já deve permitir Enter.
+    await page.evaluate(() => {
+      const observer = new MutationObserver(() => {
+        const reload = document.querySelector("[data-reload]:enabled");
+        if (!reload) return;
+        window.reloadFocusedOnMount = document.activeElement === reload;
+        observer.disconnect();
+      });
+      observer.observe(document.querySelector('[data-ess="portal"]'), {
+        childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"],
+      });
+    });
     release();
     const reload = button("Recarregar revisão");
     await reload.waitFor();
+    assert.equal(await page.evaluate(() => window.reloadFocusedOnMount), true, "Foco ao exibir a ação do 409");
     await page.waitForSelector("[data-reload]:focus");
     await page.keyboard.press("Enter");
     await page.waitForSelector("button:enabled");

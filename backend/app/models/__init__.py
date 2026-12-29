@@ -1,3 +1,4 @@
+from app.models.admin_crm import CrmCard, CrmEvent
 from app.models.attachment import ProjectAttachment
 from app.models.audit_log import AuditLog
 from app.models.cliente import Cliente
@@ -17,6 +18,8 @@ from app.models.technical_profile import TechnicalProfile
 
 __all__ = [
     "AuditLog",
+    "CrmCard",
+    "CrmEvent",
     "Cliente",
     "Concessionaria",
     "DiagramRevision",

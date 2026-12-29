@@ -8,6 +8,7 @@ import {
   BookOpen,
   Building2,
   ChevronRight,
+  ContactRound,
   Cpu,
   FolderKanban,
   History,
@@ -37,6 +38,12 @@ const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     href: "/admin",
     icon: LayoutDashboard,
     match: (pathname) => pathname === "/admin",
+  },
+  {
+    label: "CRM",
+    href: "/admin/crm",
+    icon: ContactRound,
+    match: (pathname) => pathname === "/admin/crm" || pathname.startsWith("/admin/crm/"),
   },
   {
     label: "Empresas",
@@ -309,7 +316,7 @@ export function AdminShellView({ pathname, user, onLogout, children }: AdminShel
               </span>
             </nav>
             <div className="flex items-center gap-2.5">
-              <Badge variant="outline">Somente leitura</Badge>
+              <Badge variant="outline">{sectionLabel === "CRM" ? "Uso interno" : "Somente leitura"}</Badge>
               <span className="font-mono text-[11px] font-medium text-[var(--ink-muted)]">
                 America/Sao_Paulo
               </span>

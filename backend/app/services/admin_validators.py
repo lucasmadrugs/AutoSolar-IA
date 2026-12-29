@@ -1,8 +1,8 @@
-"""Validadores e sanitizadores puros (sem I/O de banco) para o painel admin somente leitura."""
+"""Validadores e sanitizadores puros (sem I/O de banco) para o painel admin."""
 from __future__ import annotations
 
 import re
-from typing import Any, Final
+from typing import Any, Final, get_args
 from urllib.parse import unquote
 
 from fastapi import HTTPException
@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.core.permissions import VALID_PLATFORM_ROLES
 from app.core.security_crypto import ANONYMIZED_PLACEHOLDER
 from app.schemas.admin import AdminScalar
+from app.schemas.admin_crm import CardFields, Stage
 from app.schemas.normas import NORMA_CATEGORIA_LABELS, NORMA_STATUS_LABELS
 from app.services.concessionarias_rules import (
     BY_CODE,
@@ -21,6 +22,7 @@ from app.services.concessionarias_rules import (
 from app.services.normas_seed import utility_key_to_slug
 
 GLOBAL_AUDIT_ACTIONS: Final[tuple[str, ...]] = (
+    "CRM_CREATE", "CRM_EDIT", "CRM_MOVE", "CRM_NOTE", "CRM_LINK", "CRM_GRANT", "CRM_EXCEPTION", "CRM_ARCHIVE",
     "GLOBAL_CATALOG_SYNC",
     "GLOBAL_NORMA_DOCUMENTO_ATUALIZADO",
     "GLOBAL_NORMA_DOCUMENTO_CRIADO",
@@ -35,6 +37,7 @@ ALLOWED_GLOBAL_AUDIT_ENTITIES: Final[frozenset[str]] = frozenset(
     {
         "normas_concessionaria_documentos",
         "normas_concessionaria_regras",
+        "crm_card",
         "equipment_library",
         "usuario",
     }
@@ -217,7 +220,7 @@ def sanitize_audit_entity_id(entidade: str | None, entidade_id: str | None) -> s
     if not cleaned:
         return None
     entity = (entidade or "").strip()
-    if entity in {"normas_concessionaria_documentos", "usuario"}:
+    if entity in {"normas_concessionaria_documentos", "usuario", "crm_card"}:
         return cleaned.lower() if _UUID_RE.fullmatch(cleaned) else None
     if entity == "normas_concessionaria_regras":
         return cleaned if cleaned in VALID_CONCESSIONARIA_IDS else None
@@ -225,6 +228,16 @@ def sanitize_audit_entity_id(entidade: str | None, entidade_id: str | None) -> s
 
 
 def _sanitize_audit_value(key: str, value: Any) -> tuple[bool, AdminScalar]:
+    if key in {"crm_stage", "crm_previous"}:
+        if isinstance(value, str) and value in get_args(Stage):
+            return True, value
+        return False, None
+    if key == "crm_fields":
+        if isinstance(value, list) and 0 < len(value) <= len(CardFields.model_fields) and all(
+            isinstance(field, str) and field in CardFields.model_fields for field in value
+        ):
+            return True, ", ".join(value)
+        return False, None
     if key == "escopo":
         if isinstance(value, str) and value in _ALLOWED_AUDIT_SCOPES:
             return True, value

@@ -281,7 +281,9 @@ def _company_last_activity_subquery():
     activity_union = union_all(
         select(Project.integrador_id.label("integrador_id"), Project.updated_at.label("ts")),
         select(UserSession.integrador_id.label("integrador_id"), UserSession.last_used_at.label("ts")),
-        select(AuditLog.integrador_id.label("integrador_id"), AuditLog.timestamp.label("ts")),
+        select(AuditLog.integrador_id.label("integrador_id"), AuditLog.timestamp.label("ts")).where(
+            AuditLog.entidade != "crm_card"
+        ),
     ).subquery("admin_company_activity_union")
     return (
         select(

@@ -5,7 +5,7 @@ import { AdminGuard } from "@/components/admin/AdminGuard";
 
 export const metadata: Metadata = {
   title: "Painel Admin — AutoSolar IA",
-  description: "Área administrativa interna somente leitura para acompanhamento do beta fechado.",
+  description: "Área interna de acompanhamento do beta e relacionamento com integradoras.",
   robots: { index: false, follow: false },
 };
 

@@ -59,24 +59,26 @@ function safeErrorMessage(status: number): string {
   return "Não foi possível carregar os dados administrativos.";
 }
 
-function buildSearchHeaders(search?: string): Record<string, string> | undefined {
+export function buildSearchHeaders(search?: string): Record<string, string> | undefined {
   const trimmed = search?.trim();
   if (!trimmed) return undefined;
   return { "X-Admin-Search": encodeURIComponent(trimmed) };
 }
 
-async function adminGet<T>(
+export async function adminRequest<T>(
   path: string,
   extraHeaders?: Record<string, string>,
+  write?: { method: "POST" | "PATCH"; body: unknown },
   allowRetry = true,
 ): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {
-      method: "GET",
+      method: write?.method ?? "GET",
+      body: write ? JSON.stringify(write.body) : undefined,
       credentials: "include",
       cache: "no-store",
-      headers: extraHeaders,
+      headers: write ? { "Content-Type": "application/json", ...extraHeaders } : extraHeaders,
     });
   } catch {
     throw new AdminApiError(0, "Falha de comunicação com o servidor. Tente novamente.");
@@ -84,7 +86,7 @@ async function adminGet<T>(
 
   if (res.status === 401 && allowRetry) {
     const refreshed = await attemptRefresh();
-    if (refreshed) return adminGet<T>(path, extraHeaders, false);
+    if (refreshed) return adminRequest<T>(path, extraHeaders, write, false);
   }
 
   if (!res.ok) {
@@ -104,7 +106,7 @@ async function adminGet<T>(
 }
 
 export function getAdminOverview(): Promise<AdminOverviewResponse> {
-  return adminGet<AdminOverviewResponse>("/api/admin/overview");
+  return adminRequest<AdminOverviewResponse>("/api/admin/overview");
 }
 
 export interface ListCompaniesParams {
@@ -118,7 +120,7 @@ export interface ListCompaniesParams {
 export function listAdminCompanies(
   params: ListCompaniesParams = {},
 ): Promise<AdminCompanyListResponse> {
-  return adminGet<AdminCompanyListResponse>(
+  return adminRequest<AdminCompanyListResponse>(
     `/api/admin/companies${buildQuery({
       page: params.page ?? 1,
       page_size: params.pageSize ?? 20,
@@ -139,7 +141,7 @@ export interface ListUsersParams {
 }
 
 export function listAdminUsers(params: ListUsersParams = {}): Promise<AdminUserListResponse> {
-  return adminGet<AdminUserListResponse>(
+  return adminRequest<AdminUserListResponse>(
     `/api/admin/users${buildQuery({
       platform_role: params.platformRole && params.platformRole !== "all" ? params.platformRole : undefined,
       page: params.page ?? 1,
@@ -166,7 +168,7 @@ export interface ListProjectsParams {
 export function listAdminProjects(
   params: ListProjectsParams = {},
 ): Promise<AdminProjectListResponse> {
-  return adminGet<AdminProjectListResponse>(
+  return adminRequest<AdminProjectListResponse>(
     `/api/admin/projects${buildQuery({
       utility: params.utility && params.utility !== "ALL" ? params.utility : undefined,
       status: params.status && params.status !== "ALL" ? params.status : undefined,
@@ -191,7 +193,7 @@ export interface ListAuditParams {
 }
 
 export function listAdminAudit(params: ListAuditParams = {}): Promise<AdminAuditListResponse> {
-  return adminGet<AdminAuditListResponse>(
+  return adminRequest<AdminAuditListResponse>(
     `/api/admin/audit${buildQuery({
       action: params.action && params.action !== "ALL" ? params.action : undefined,
       page: params.page ?? 1,
