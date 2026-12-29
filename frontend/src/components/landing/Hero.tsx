@@ -20,7 +20,7 @@ export function Hero({ hasSession, totalConcessionarias }: { hasSession: boolean
       <ProjectDemo hasSession={hasSession}>
         <div className={`${s.container} ${s.heroGrid}`}>
           <div>
-            <h1 id="titulo">Da fatura ao dossiê de homologação <span>em minutos<span>.</span></span></h1>
+            <h1 id="titulo">Da fatura ao dossiê de <span>homologação.</span></h1>
             <p className={s.lead}>
               Revise a proposta, o memorial e o unifilar .DXF. Anexe a ART/TRT emitida no conselho e confira os dados antes de protocolar.
             </p>
@@ -31,10 +31,11 @@ export function Hero({ hasSession, totalConcessionarias }: { hasSession: boolean
               </DemoButton>
             </div>
             {!hasSession && landingConfig.ofertaInicial && (
-              <p className={s.offerNote}>{landingConfig.ofertaInicial} Confira cada cálculo antes de assinar.</p>
+              <p className={s.offerNote}>{landingConfig.ofertaInicial}{" "}
+                <a className="font-semibold underline" href={landingConfig.cadastro}>Já tenho convite</a></p>
             )}
             <ul className={s.proof}>
-              <li>Unifilar .DXF editável</li>
+              <li>DXF nos projetos pagos</li>
               <li>Lei 14.300<span> e REN 1.000</span></li>
               <li>{totalConcessionarias} concessionárias mapeadas</li>
             </ul>

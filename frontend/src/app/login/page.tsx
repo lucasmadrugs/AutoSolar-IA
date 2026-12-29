@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { KeyRound, Lock, ShieldCheck } from "lucide-react";
 
+import { useBetaChallenge } from "@/components/auth/BetaChallenge";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import { loginIntegrador } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
+  const challenge = useBetaChallenge();
   const { setUser } = useAuth();
 
   const [email, setEmail] = useState("");
@@ -25,13 +27,16 @@ export default function LoginPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (challenge.token === null || submitting) return;
     setSubmitting(true);
     setError(null);
     try {
-      const session = await loginIntegrador({ email, password });
+      const credentials = { email, password, captcha_token: challenge.token };
+      const session = await loginIntegrador(credentials);
       setUser(session.user);
       router.replace(session.user.profile_complete ? "/dashboard" : "/perfil?onboarding=1");
     } catch (err) {
+      challenge.reset();
       setError(
         err instanceof Error
           ? err.message
@@ -118,7 +123,9 @@ export default function LoginPage() {
                 </div>
               </div>
 
+              {challenge.widget}
               <Button
+                disabled={challenge.token === null}
                 id="btn-submit-login"
                 type="submit"
                 className="w-full"
@@ -130,15 +137,16 @@ export default function LoginPage() {
             </form>
 
             <div className="mt-5 border-t border-[var(--border)] pt-4 text-center text-sm text-[var(--ink-muted)]">
-              Ainda não tem conta de integradora?{" "}
+              Já recebeu um convite?{" "}
               <Link
                 prefetch={false}
                 id="link-go-register"
                 href="/cadastro"
                 className="app-focus inline-flex min-h-11 items-center rounded-[var(--radius-stamp)] px-1 font-semibold text-[var(--ink)] underline decoration-[var(--amber-600)] decoration-2 underline-offset-4 hover:text-[var(--amber-700)]"
               >
-                Criar conta grátis
+                Usar convite
               </Link>
+              <Link href="/lista-de-espera" className="app-focus ml-2 underline">Solicitar convite</Link>
             </div>
           </CardContent>
         </Card>

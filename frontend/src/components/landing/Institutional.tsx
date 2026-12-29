@@ -18,7 +18,7 @@ export function Coverage({ hasSession }: { hasSession: boolean }) {
             <UtilitySearch />
             <div className={s.searchNext}>
               <StartButton hasSession={hasSession} />
-              <p>Achou a sua? Comece o primeiro projeto grátis já com a norma dela.</p>
+              <p>Confira o escopo disponível para sua concessionária.</p>
             </div>
           </div>
           <div className={s.governance}>
@@ -37,11 +37,11 @@ export function Closing({ hasSession }: { hasSession: boolean }) {
   return (
     <section id="acesso" className={s.dark}>
       <div className={`${s.container} ${s.section} ${s.closing}`}>
-        <h2>{hasSession ? "Seus projetos estão no painel." : "Traga uma fatura. Saia com o dossiê para revisar."}</h2>
+        <h2>{hasSession ? "Seus projetos estão no painel." : "Sua integradora no beta fechado."}</h2>
         <p className={s.lead}>
           {hasSession
             ? "Retome o dimensionamento, a proposta e o dossiê da sua equipe."
-            : "Crie a conta e gere o primeiro projeto grátis. Confira cada cálculo antes de assinar."}
+            : landingConfig.ofertaInicial}
         </p>
         <div className={s.actions}>
           <StartButton hasSession={hasSession} />
@@ -81,7 +81,7 @@ export function Footer({ hasSession }: { hasSession: boolean }) {
           ) : (
             <>
               <a href={landingConfig.login}>Entrar</a>
-              <a href="#acesso">{ctaPrincipal}</a>
+              <a href="/lista-de-espera">{ctaPrincipal}</a>
             </>
           )}
           <a href="#como-funciona">Como funciona</a>

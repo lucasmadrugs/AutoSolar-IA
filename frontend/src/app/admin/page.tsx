@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useCallback, useEffect, useState } from "react";
 
 import { AdminOverviewView } from "@/components/admin/AdminOverviewView";
@@ -42,11 +43,16 @@ export default function AdminOverviewPage() {
 
   const loading = result.tick !== reloadTick;
   return (
-    <AdminOverviewView
-      data={result.data}
-      loading={loading}
-      error={loading ? null : result.error}
-      onRetry={handleRetry}
-    />
+    <div className="space-y-4">
+      <Link className="app-focus surface-sheet flex min-h-12 items-center justify-between gap-2 px-4 py-3 font-semibold hover:underline" href="/admin/convites">
+        Convites do beta <span className="text-sm">Gerar ou revogar →</span>
+      </Link>
+      <AdminOverviewView
+        data={result.data}
+        loading={loading}
+        error={loading ? null : result.error}
+        onRetry={handleRetry}
+      />
+    </div>
   );
 }

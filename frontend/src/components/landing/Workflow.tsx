@@ -34,7 +34,7 @@ export function Comparison({ hasSession }: { hasSession: boolean }) {
       </div>
       <div className={s.sectionCta}>
         <StartButton hasSession={hasSession} />
-        <p>Primeiro projeto grátis, com revisão em cada etapa.</p>
+        <p>O acesso ao beta é por convite.</p>
       </div>
     </section>
   );
