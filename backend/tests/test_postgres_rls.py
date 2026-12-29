@@ -25,7 +25,7 @@ def engine(monkeypatch):
         database.init_db()
         root = Path(__file__).resolve().parents[1] / "migrations/sql"
         with engine.begin() as conn:
-            for number in range(4, 9):
+            for number in range(4, 11):
                 conn.execute(text(next(root.glob(f"{number:03d}_*.sql")).read_text()))
             conn.execute(text((root / "rls_autosolar.sql").read_text()))
         yield engine
@@ -80,11 +80,12 @@ def test_rls_postgres(engine, monkeypatch):
         ids.append((tenant, response.json()["id"]))
         editor_path = f"/api/projetos/{ids[-1][1]}/diagrama/editor"
         manifest = client.get(editor_path).json()
-        result = client.put(editor_path, json={
+        result = client.put(editor_path, headers={"X-Project-Version": str(response.json()["versao"])}, json={
             "revisao": 0, "variante": manifest["variante"],
             "overrides_ativos": {"bloco_nota_extra": {"ativo": True, "values": {"descricao": "Estudo"}}},
         })
         assert result.status_code == 200 and result.json()["revisao"] == 1
+        assert result.json()["project_versao"] == 2
         # A agregação de usos consulta o JSON de projetos sob o mesmo contexto RLS.
         kits = client.get("/api/v1/bom/kits", params={"alvo_kwp": 5, "ligacao": "Bifásico"})
         assert kits.status_code == 200 and kits.json() == []
@@ -98,6 +99,7 @@ def test_rls_postgres(engine, monkeypatch):
             assert db.scalars(text("SELECT DISTINCT integrador_id FROM audit_logs")).all() == [a]
             assert db.scalars(text("SELECT id FROM integradores")).all() == [a]
             assert db.execute(text("DELETE FROM projects WHERE id=:id"), {"id": pb}).rowcount == 0
+            assert db.scalars(text("SELECT project_id FROM project_mutation_receipts")).all() == [pa]
             db.commit()
         with pytest.raises(DBAPIError) as error:
             db.execute(text("UPDATE projects SET integrador_id=:b WHERE id=:pa"), {"b": b, "pa": pa})
@@ -110,10 +112,20 @@ def test_rls_postgres(engine, monkeypatch):
     with engine.begin() as conn:
         conn.exec_driver_sql("SET LOCAL ROLE autosolar_tenant")
         assert conn.scalar(text("SELECT count(*) FROM projects")) == 0
+        assert conn.scalar(text("SELECT count(*) FROM project_mutation_receipts")) == 0
     with Session(engine) as db:
         database.apply_postgres_rls_context(db, b, "admin")
         assert db.scalars(text("SELECT id FROM projects")).all() == [pb]
         assert db.scalars(text("SELECT projeto_id FROM projeto_diagrama_overrides")).all() == [pb]
+        assert db.scalars(text("SELECT project_id FROM project_mutation_receipts")).all() == [pb]
+        assert db.execute(text("DELETE FROM project_mutation_receipts WHERE project_id=:pa"), {"pa": pa}).rowcount == 0
+        with pytest.raises(DBAPIError) as error:
+            db.execute(text("""INSERT INTO project_mutation_receipts
+                (id, integrador_id, project_id, mutation_id, section, base_version, resulting_version, payload_sha256, changed_fields, created_at)
+                VALUES (:id, :b, :pa, 'cross-tenant-1', 'cliente_uc', 1, 2, repeat('a', 64), '[]', now())"""),
+                {"id": str(uuid4()), "b": b, "pa": pa})
+        assert error.value.orig.sqlstate == "42501"
+        db.rollback()
         assert db.execute(text("DELETE FROM projeto_diagrama_overrides WHERE projeto_id=:pa"), {"pa": pa}).rowcount == 0
         with pytest.raises(DBAPIError) as error:
             db.execute(text("""INSERT INTO projeto_diagrama_overrides
@@ -331,3 +343,40 @@ def test_catalog_migration_reversible(engine):
         assert conn.scalar(text("SELECT relrowsecurity FROM pg_class WHERE oid='bom_catalogo_itens'::regclass"))
         assert {"bom_read", "bom_write"} <= set(conn.scalars(text(
             "SELECT policyname FROM pg_policies WHERE tablename='bom_catalogo_itens'")))
+
+
+def test_autosave_migration_reversible(engine):
+    root = Path(__file__).resolve().parents[1] / "migrations/sql"
+    name = "010_project_autosave_concurrency.sql"
+    with engine.connect() as conn:
+        conn.execute(text((root / "down" / name).read_text(encoding="utf-8")))
+        projects_cols = text("SELECT column_name FROM information_schema.columns WHERE table_name='projects'")
+        assert "versao" not in conn.scalars(projects_cols).all()
+        assert conn.scalar(text(
+            "SELECT count(*) FROM information_schema.tables "
+            "WHERE table_schema='public' AND table_name='project_mutation_receipts'"
+        )) == 0
+        for _ in range(2):
+            conn.execute(text((root / name).read_text(encoding="utf-8")))
+        assert {
+            "versao",
+            "updated_by",
+            "last_saved_section",
+            "last_saved_fields",
+            "draft_etapa",
+            "draft_subetapa",
+        } <= set(conn.scalars(projects_cols))
+        rls_flags = conn.execute(text(
+            "SELECT relrowsecurity, relforcerowsecurity FROM pg_class "
+            "WHERE oid='public.project_mutation_receipts'::regclass"
+        )).one()
+        assert rls_flags[0] and rls_flags[1]
+        assert {
+            "autosolar_access",
+            "autosolar_scope",
+            "autosolar_update",
+            "autosolar_delete",
+        } <= set(conn.scalars(text(
+            "SELECT policyname FROM pg_policies "
+            "WHERE schemaname='public' AND tablename='project_mutation_receipts'"
+        )))

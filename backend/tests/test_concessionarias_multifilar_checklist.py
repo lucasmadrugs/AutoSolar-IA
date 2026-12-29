@@ -11,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 from app.core.config import settings
 from app.core.database import Base, get_db
 from app.main import app
+from _project_version import url_version_headers
 
 
 def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checklist(tmp_path: Path):
@@ -159,7 +160,7 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
 
             # Marca item manual (protocolo_portal) e salva nº de protocolo
             upd_res = client.put(
-                f"/api/v1/projects/{pid}/delivery-checklist",
+                f"/api/v1/projects/{pid}/delivery-checklist", headers=url_version_headers(client, f"/api/v1/projects/{pid}/delivery-checklist"),
                 json={
                     "toggle_code": "protocolo_portal",
                     "checked": True,
@@ -174,7 +175,7 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
             assert proto_item["completed"] is True
 
             # 6. Troca concessionária do projeto para Enel SP e confirma checklist atualizado (forma 1, com inversor, sem DSV obrigatório)
-            patch_res = client.patch(f"/api/v1/projects/{pid}", json={"utility_company": "Enel SP"})
+            patch_res = client.patch(f"/api/v1/projects/{pid}", headers=url_version_headers(client, f"/api/v1/projects/{pid}"), json={"utility_company": "Enel SP"})
             assert patch_res.status_code == 200
             assert patch_res.json()["utility_company"] == "Enel SP"
 
@@ -185,7 +186,7 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
 
             # 7. Regressão: salvar Homologação NÃO pode apagar marcações manuais nem protocolo do Checklist Lateral
             save_hom = client.put(
-                f"/api/v1/projects/{pid}/homologation/config",
+                f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
                 json={
                     "uc_number": "900123456",
                     "consumer_class": "B3 — Comercial / Serviços",
@@ -262,7 +263,7 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
             dossier = client.get(f"/api/v1/projects/{parallel_id}/homologation").json()
             assert dossier["calculations"]["voc_within_limit"] is True
             assert any(c["code"] == "MPPT_CURRENT" and c["status"] == "warning" for c in dossier["checklist"])
-            updated = client.patch(f"/api/v1/projects/{parallel_id}", json={"module_count_override": 53})
+            updated = client.patch(f"/api/v1/projects/{parallel_id}", headers=url_version_headers(client, f"/api/v1/projects/{parallel_id}"), json={"module_count_override": 53})
             assert updated.status_code == 200
             assert updated.json()["sizing_details"]["min_ambient_temp_c"] == 0
 

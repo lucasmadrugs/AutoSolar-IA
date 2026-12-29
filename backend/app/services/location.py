@@ -38,6 +38,14 @@ class SiteUpdate(BaseModel):
     points: dict[ROLES, Confirmation | None] = Field(default_factory=dict)
 
 
+class DraftSiteUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    version: str = Field(max_length=40)
+    mailing: str | None = Field(default=None, max_length=500)
+    uc: str = Field(default="", max_length=40)
+    points: dict[ROLES, Confirmation | None] = Field(default_factory=dict)
+
+
 class Preview(BaseModel):
     address: str = Field(min_length=1, max_length=500)
     point: Point | None = None

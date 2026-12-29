@@ -13,6 +13,7 @@ from app.core.config import settings
 from app.core.database import Base, get_db
 from app.main import app
 from app.services.invoice_extractor import generate_sample_invoice_pdf
+from _project_version import version_headers
 
 
 def _make_transparent_png() -> bytes:
@@ -118,6 +119,7 @@ def test_art_mirror_uses_profile_and_rejects_legacy_pdf_generation(tmp_path: Pat
 
             client.put(
                 f"/api/v1/projects/{pid}/proposal/config",
+                headers=version_headers(client, pid),
                 json={"final_price_brl": 18500.0},
             )
 
@@ -141,6 +143,7 @@ def test_art_mirror_uses_profile_and_rejects_legacy_pdf_generation(tmp_path: Pat
             # O contrato e a tensão não podem ser sobrescritos pelo cliente do espelho antigo.
             saved_res = client.put(
                 f"/api/v1/projects/{pid}/art/config",
+                headers=version_headers(client, pid),
                 json={
                     "protocol_number": "28027230261234567",
                     "service_preset": "projeto_execucao",

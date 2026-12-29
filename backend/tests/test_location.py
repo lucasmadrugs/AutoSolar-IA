@@ -12,6 +12,7 @@ from app.services.geo_index import search
 from app.services.invoice_extractor import _detect_address, _labeled_addresses
 from app.services.location import Point, coordinates, dms, location_svg
 from app.services.equipment_library import ensure_default_equipment_library
+from _project_version import url_version_headers
 
 BASE = "/api/v1/projects"
 ADDRESS = "Rua Barão de Jaguara, 845 - Campinas - SP, CEP 13015-001"
@@ -105,17 +106,17 @@ def test_isolation_documents_and_invalidation(users):
     assert not client.get(path + "/art").json()["structured_json"]["obra_servico"]["latitude"]
     assert not client.get(path + "/homologation").json()["latitude"]
     assert other.get(path).status_code in (403, 404)
-    assert other.patch(path, json={"location": SITE}).status_code in (403, 404)
-    denied = client.patch(path, json={"location": dict(SITE, points={"entrada": dict(PIN, confirm=False)})})
+    assert other.patch(path, headers={"X-Project-Version": "1"}, json={"location": SITE}).status_code in (403, 404)
+    denied = client.patch(path, headers=url_version_headers(client, path), json={"location": dict(SITE, points={"entrada": dict(PIN, confirm=False)})})
     assert denied.status_code == 422
     site = dict(SITE, mailing="Endereço de correspondência")
-    response = client.patch(path, json={"location": site})
+    response = client.patch(path, headers=url_version_headers(client, path), json={"location": site})
     assert response.status_code == 200, response.text[:150]
     loc = response.json()["location"]
     point = loc["points"]["entrada"]
     assert point["confirmed_at"] and point["confirmed_by"] and point["epsg"] == 4674
     assert "SIRGAS 2000" in location_svg(point)
-    assert client.patch(path, json={"location": site}).status_code == 409
+    assert client.patch(path, headers=url_version_headers(client, path), json={"location": site}).status_code == 409
     with engine.connect() as conn:
         raw = conn.scalar(
             text("SELECT homologation_config FROM projects WHERE id=:id"), {"id": path.split("/")[-1]}
@@ -126,7 +127,7 @@ def test_isolation_documents_and_invalidation(users):
     dossier = client.get(path + "/homologation").json()
     assert float(dossier["latitude"]) == PIN["lat"]
     assert dossier["longitude"] == art["structured_json"]["obra_servico"]["longitude"]
-    assert client.put(path + "/homologation/config", json={"uc_number": "999"}).status_code == 200
+    assert client.put(path + "/homologation/config", headers=url_version_headers(client, path + "/homologation/config"), json={"uc_number": "999"}).status_code == 200
     assert not client.get(path).json()["location"]["points"]
     assert not client.get(path + "/homologation").json()["latitude"]
 
@@ -135,7 +136,7 @@ def test_confirm_on_create_and_edit_address(users):
     client, _, _ = users
     path = create(client, location=SITE)
     assert client.get(path).json()["location"]["points"]["entrada"]
-    res = client.patch(path, json={"installation_address": "São Paulo - SP"})
+    res = client.patch(path, headers=url_version_headers(client, path), json={"installation_address": "São Paulo - SP"})
     assert res.status_code == 200
     assert not res.json()["location"]["points"] and res.json()["location"]["mailing"] is None
     assert not client.get(path + "/homologation").json()["apto_para_protocolo"]
@@ -146,10 +147,10 @@ def test_geographic_warnings(users):
     path = create(client)
     for lat, lon in [(-33.45, -70.65), (-23.56, -46.66)]:
         p = dict(PIN, lat=lat, lon=lon, source="manual")
-        res = client.patch(path, json={"location": dict(SITE, points={"entrada": p})})
+        res = client.patch(path, headers=url_version_headers(client, path), json={"location": dict(SITE, points={"entrada": p})})
         assert res.status_code == 422 and "divergência" in res.json()["detail"]
     res = client.patch(
-        path, json={"location": dict(SITE, points={"entrada": dict(p, justification="Conferência em campo")})}
+        path, headers=url_version_headers(client, path), json={"location": dict(SITE, points={"entrada": dict(p, justification="Conferência em campo")})}
     )
     assert res.status_code == 200 and res.json()["location"]["points"]["entrada"]["warnings"]
     assert not client.get(path + "/homologation").json()["apto_para_protocolo"]
@@ -177,7 +178,7 @@ def test_automatic_city_not_promoted_on_roundtrip(users):
     client, _, _ = users
     path = create(client, installation_address="Campinas - SP")
     draft = client.get(path + "/art").json()["client_site"]
-    client.put(path + "/art/config", json={k: draft[k] for k in ("latitude", "longitude")})
+    client.put(path + "/art/config", headers=url_version_headers(client, path + "/art/config"), json={k: draft[k] for k in ("latitude", "longitude")})
     assert client.get(path + "/art").json()["client_site"]["coordinates_source"] == "estimada_cidade"
     response = client.get(path + "/delivery-checklist").json()
     assert not next(item for item in response["items"] if item["auto_check_source"] == "coords_ready")[
@@ -228,5 +229,5 @@ def test_extraction_always_local(users, monkeypatch, tmp_path):
     assert "13015-001" in invoice["extracted"]["installation_address"]
     assert other.patch(create(other), json={"invoice": invoice["attachment"]}).status_code == 403
     path = create(client)
-    assert client.patch(path, json={"invoice": invoice["attachment"]}).status_code == 200
+    assert client.patch(path, headers=url_version_headers(client, path), json={"invoice": invoice["attachment"]}).status_code == 200
     assert len(client.get(path).json()["attachments"]) == 1

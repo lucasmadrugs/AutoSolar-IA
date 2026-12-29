@@ -211,9 +211,13 @@ function ProfileChart({
 export function SolarHistory({
   project,
   onChange,
+  versaoBase,
+  onVersionUpdated,
 }: {
   project: Project;
   onChange: (p: Project) => void;
+  versaoBase?: number;
+  onVersionUpdated?: (versao?: number | null) => void;
 }) {
   const modal = useRef<HTMLDialogElement>(null);
   const [data, setData] = useState<SolarHistoryData>();
@@ -258,9 +262,12 @@ export function SolarHistory({
     setSaving(true);
     setError("");
     try {
-      const p = await updateProject(project.id, {
-        irradiation: { source, revision: selected.revision },
-      });
+      const p = await updateProject(
+        project.id,
+        { irradiation: { source, revision: selected.revision } },
+        { versaoBase: versaoBase ?? project.versao },
+      );
+      onVersionUpdated?.(p.versao);
       onChange(p);
       modal.current?.close();
     } catch (e) {

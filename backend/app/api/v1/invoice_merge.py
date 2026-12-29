@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Header, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.auth import (
@@ -106,11 +106,39 @@ async def preview_invoice_merge_endpoint(
 def apply_invoice_merge_endpoint(
     project_id: str,
     payload: InvoiceMergeApplyRequest,
+    request: Request,
+    response: Response,
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
     db: Session = Depends(get_db),
 ) -> InvoiceMergeApplyResponse:
     """Aplica decisões explícitas de merge protegendo campos confirmados e isolando tenant."""
     from app.services.engineering_engine import sync_project_engineering_result
+    from app.services.invoice_merge import _read_current_values
+    from app.services.project_concurrency import (
+        check_concurrency_or_replay,
+        compute_payload_sha256,
+        extract_concurrency_context,
+        finalize_project_mutation,
+        precheck_version_only,
+        set_version_headers,
+    )
+
+    cc = extract_concurrency_context(
+        request,
+        body_versao_base=payload.versao_base,
+        body_mutation_id=payload.mutation_id,
+    )
+    requested_fields = sorted(
+        {d.campo for d in payload.decisions if d.escolha != "manter_atual"}
+    ) or ["invoice_merge"]
+    payload_sha = compute_payload_sha256(
+        "cliente_uc",
+        payload.model_dump(exclude={"versao_base", "mutation_id"}, mode="json"),
+    )
+
+    def _read_merge_fields(proj, fields: list[str]) -> dict:
+        vals = _read_current_values(proj)
+        return {f: vals.get(f) for f in fields if f in vals}
 
     att = payload.attachment if (payload.attachment and payload.attachment.storage_key) else None
     promo_id: str | None = None
@@ -125,15 +153,37 @@ def apply_invoice_merge_endpoint(
             tipo_documento="invoice",
             stored_filename=att.stored_filename,
         )
+
+        def _precheck(proj):
+            replay_pre = precheck_version_only(
+                db,
+                proj,
+                ctx,
+                cc=cc,
+                section="cliente_uc",
+                requested_fields=requested_fields,
+                payload_sha256=payload_sha,
+            )
+            if replay_pre is not None:
+                raise HTTPException(status_code=200, detail="REPLAY")
+            validate_invoice_merge_preconditions(proj, payload)
+
         # Fase 1: validações e reserva sob lock curto (sem lock_budget e sem I/O remoto).
-        promo_id = reserve_project_draft_promotion(
-            db,
-            project_id=project_id,
-            ctx=ctx,
-            draft_key=raw_key,
-            target_key=target_key,
-            precheck_fn=lambda p: validate_invoice_merge_preconditions(p, payload),
-        )
+        try:
+            promo_id = reserve_project_draft_promotion(
+                db,
+                project_id=project_id,
+                ctx=ctx,
+                draft_key=raw_key,
+                target_key=target_key,
+                precheck_fn=_precheck,
+            )
+        except HTTPException as exc:
+            if exc.status_code == 200 and exc.detail == "REPLAY":
+                existing = get_owned_project_or_403(db, project_id, ctx)
+                set_version_headers(response, existing, replayed=True)
+                return InvoiceMergeApplyResponse(project_id=existing.id, project_versao=int(existing.versao))
+            raise
         final_key = target_key if raw_key else ""
         # Fase 2: promoção física fora de qualquer transação/lock de banco.
         if promo_id:
@@ -152,8 +202,26 @@ def apply_invoice_merge_endpoint(
                 raise
 
     # Fase 3: reconferência e commit sob lock curto.
-    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     try:
+        db.expire_all()
+        project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+        replay = check_concurrency_or_replay(
+            db,
+            project,
+            ctx,
+            cc=cc,
+            section="cliente_uc",
+            requested_fields=requested_fields,
+            payload_sha256=payload_sha,
+            current_field_reader=_read_merge_fields,
+        )
+        if replay is not None:
+            if promo_id:
+                revert_promoted_storage_key(promoted_key=final_key, draft_key=raw_key, integrador_id=ctx.integrador_id)
+                clear_project_draft_promotion(db, project_id=project_id, ctx=ctx, promo_id=promo_id)
+            set_version_headers(response, project, replayed=True)
+            return InvoiceMergeApplyResponse(project_id=project.id, project_versao=int(project.versao))
+
         if promo_id:
             release_reservation_in_project(project, promo_id)
         result = apply_invoice_merge(project, payload, user_id=ctx.usuario_id)
@@ -176,6 +244,18 @@ def apply_invoice_merge_endpoint(
                 )
 
         sync_project_engineering_result(project, db=db)
+        changed_fields = list(result.updated_fields) or requested_fields
+        finalize_project_mutation(
+            db,
+            project,
+            ctx,
+            cc=cc,
+            section="cliente_uc",
+            changed_fields=changed_fields,
+            payload_sha256=payload_sha,
+            current_field_reader=_read_merge_fields,
+        )
+        result.project_versao = int(project.versao)
         record_audit_log(
             db,
             integrador_id=ctx.integrador_id,
@@ -202,6 +282,7 @@ def apply_invoice_merge_endpoint(
             )
             clear_project_draft_promotion(db, project_id=project_id, ctx=ctx, promo_id=promo_id)
         raise
+    set_version_headers(response, project)
     return result
 
 

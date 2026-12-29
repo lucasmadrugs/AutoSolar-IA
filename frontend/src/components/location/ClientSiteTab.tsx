@@ -1,21 +1,39 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MapPinned, Save, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InvoiceMergeDiffPanel } from "@/components/wizard/InvoiceMergeDiffPanel";
+import {
+  useSectionAutosave,
+  type ProjectAutosaveCoordinator,
+} from "@/hooks/useProjectAutosave";
 import { applyInvoiceMerge, getProject, previewInvoiceMerge, updateProject } from "@/lib/api";
+import { isVersionConflictError } from "@/lib/projectAutosave";
 import type {
   InvoiceMergeDecision,
   InvoiceMergePreviewResponse,
   Project,
+  ProjectUpdateInput,
   PointRole,
   VerifiedPoint,
 } from "@/lib/types";
 import { LocationPicker, MailingAddress } from "./LocationPicker";
 
-export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved: (p: Project) => void }) {
+interface ClientSiteTabProps {
+  project: Project;
+  onSaved: (p: Project, opts?: { fromAutosave?: boolean }) => void;
+  coordinator?: ProjectAutosaveCoordinator | null;
+  onReloadProject?: () => Promise<void>;
+}
+
+export function ClientSiteTab({
+  project,
+  onSaved,
+  coordinator = null,
+  onReloadProject,
+}: ClientSiteTabProps) {
   const site = project.location;
   const [name, setName] = useState(project.client_name);
   const [document, setDocument] = useState(project.client_document);
@@ -30,10 +48,131 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
   const [showUpload, setShowUpload] = useState(false);
+  const latestProjectRef = useRef(project);
+  useEffect(() => {
+    latestProjectRef.current = project;
+  }, [project]);
+  const baselineRef = useRef({
+    name: project.client_name,
+    document: project.client_document,
+    phone: project.client_phone ?? "",
+    email: project.client_email ?? "",
+    address: project.installation_address,
+    mailing: site.mailing,
+    uc: site.uc,
+  });
+
+  function syncBaselineFromProject(p: Project) {
+    latestProjectRef.current = p;
+    baselineRef.current = {
+      name: p.client_name,
+      document: p.client_document,
+      phone: p.client_phone ?? "",
+      email: p.client_email ?? "",
+      address: p.installation_address,
+      mailing: p.location.mailing,
+      uc: p.location.uc,
+    };
+  }
+
   const changed = address.trim() !== project.installation_address || uc.trim() !== site.uc;
   const saved = changed ? null : site.points[role];
   const invoices = project.attachments.filter((a) => a.category === "invoice");
+
+  function buildDraftPayload(
+    overrides?: Partial<{
+      name: string;
+      document: string;
+      phone: string;
+      email: string;
+      address: string;
+      mailing: string | null;
+      uc: string;
+    }>,
+    point?: VerifiedPoint | null,
+  ): Record<string, unknown> {
+    const base = baselineRef.current;
+    const nextName = overrides?.name ?? name;
+    const nextDoc = overrides?.document ?? document;
+    const nextPhone = overrides?.phone ?? phone;
+    const nextEmail = overrides?.email ?? email;
+    const nextAddress = (overrides?.address ?? address).trim();
+    const nextMailing = overrides && "mailing" in overrides ? overrides.mailing ?? null : mailing;
+    const nextUc = (overrides?.uc ?? uc).trim();
+
+    const diff: Record<string, unknown> = {};
+    if (nextName !== base.name) diff.client_name = nextName;
+    if (nextDoc !== base.document) diff.client_document = nextDoc;
+    if (nextPhone !== base.phone) diff.client_phone = nextPhone;
+    if (nextEmail !== base.email) diff.client_email = nextEmail;
+    if (nextAddress !== base.address) diff.installation_address = nextAddress;
+
+    const locDiff: Record<string, unknown> = {};
+    if (nextMailing !== base.mailing) locDiff.mailing = nextMailing;
+    if (nextUc !== base.uc) locDiff.uc = nextUc;
+    if (point !== undefined) locDiff.points = { [role]: point };
+    if (Object.keys(locDiff).length > 0) {
+      diff.location = {
+        version: latestProjectRef.current.location.version,
+        ...locDiff,
+      };
+    }
+    return diff;
+  }
+
+  const autosave = useSectionAutosave<Record<string, unknown>>({
+    coordinator,
+    sectionId: "cliente_uc",
+    draftEtapa: "cliente_uc",
+    saveFn: async (payload, opts) => {
+      const updated = await updateProject(project.id, payload as ProjectUpdateInput, {
+        ...opts,
+        draftMode: true,
+      });
+      syncBaselineFromProject(updated);
+      onSaved(updated, { fromAutosave: true });
+      return updated.versao;
+    },
+    onReloadSection: async () => {
+      if (onReloadProject) await onReloadProject();
+    },
+    onApplyToDuplicate: async (dupId, snapshot) => {
+      await updateProject(dupId, snapshot as ProjectUpdateInput, {
+        versaoBase: 1,
+        draftMode: true,
+        draftEtapa: "cliente_uc",
+      });
+    },
+  });
+
   if (project.anonimizado_lgpd) return <p>Dados removidos por anonimização.</p>;
+
+  function scheduleFieldChange(
+    overrides: Partial<{
+      name: string;
+      document: string;
+      phone: string;
+      email: string;
+      address: string;
+      mailing: string | null;
+      uc: string;
+    }>,
+  ) {
+    if (overrides.name !== undefined) setName(overrides.name);
+    if (overrides.document !== undefined) setDocument(overrides.document);
+    if (overrides.phone !== undefined) setPhone(overrides.phone);
+    if (overrides.email !== undefined) setEmail(overrides.email);
+    if (overrides.address !== undefined) setAddress(overrides.address);
+    if ("mailing" in overrides) setMailing(overrides.mailing ?? null);
+    if (overrides.uc !== undefined) setUc(overrides.uc);
+    setError("");
+    const diff = buildDraftPayload(overrides);
+    if (Object.keys(diff).length > 0) {
+      autosave.scheduleSave(diff);
+    } else {
+      autosave.cancelPending();
+    }
+  }
 
   async function read(file: File) {
     setWorking(true);
@@ -54,14 +193,26 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
     setWorking(true);
     setError("");
     try {
-      await applyInvoiceMerge(project.id, {
-        extracted: mergePreview.extracted,
-        field_provenance: mergePreview.field_provenance,
-        attachment: mergePreview.attachment ?? null,
-        decisions,
-        confirmar_fatura_divergente: confirmWrongBill,
-      });
+      const merged = await applyInvoiceMerge(
+        project.id,
+        {
+          extracted: mergePreview.extracted,
+          field_provenance: mergePreview.field_provenance,
+          attachment: mergePreview.attachment ?? null,
+          decisions,
+          confirmar_fatura_divergente: confirmWrongBill,
+        },
+        { versaoBase: coordinator?.getVersao() },
+      );
+      if (merged.project_versao) {
+        coordinator?.syncServerVersion(merged.project_versao, {
+          section: "cliente_uc",
+          broadcast: true,
+          markSaved: true,
+        });
+      }
       const updated = await getProject(project.id);
+      syncBaselineFromProject(updated);
       setName(updated.client_name);
       setDocument(updated.client_document);
       setPhone(updated.client_phone ?? "");
@@ -71,6 +222,7 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
       setUc(updated.location.uc);
       setMergePreview(null);
       setShowUpload(false);
+      autosave.cancelPending();
       onSaved(updated);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível aplicar as escolhas da fatura.");
@@ -81,27 +233,71 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
 
   async function save(point?: VerifiedPoint | null) {
     setError("");
-    if (address.trim().length < 5 || (mailing !== null && mailing.trim().length < 5)) {
-      setError("Preencha o endereço da instalação e o de correspondência ou vincule os dois.");
+    if (point !== undefined) {
+      if (address.trim().length < 5 || (mailing !== null && mailing.trim().length < 5)) {
+        setError("Preencha o endereço da instalação e o de correspondência ou vincule os dois.");
+        return;
+      }
+    }
+    const payload = buildDraftPayload(undefined, point);
+    if (point === undefined && Object.keys(payload).length === 0) {
       return;
     }
     setWorking(true);
     try {
-      const updated = await updateProject(project.id, {
-        client_name: name,
-        client_document: document,
-        client_phone: phone,
-        client_email: email,
-        installation_address: address.trim(),
-        location: {
-          version: site.version,
-          mailing,
-          uc: uc.trim(),
-          points: point === undefined ? {} : { [role]: point },
-        },
+      if (coordinator && point === undefined) {
+        const ok = await autosave.flush(payload, { draftMode: true });
+        if (!ok && !coordinator.activeConflict) {
+          setError("Não foi possível salvar agora. Verifique sua conexão.");
+        }
+        return;
+      }
+      const updated = await updateProject(project.id, payload as ProjectUpdateInput, {
+        versaoBase: coordinator?.getVersao(),
+        draftMode: point === undefined,
       });
+      syncBaselineFromProject(updated);
+      coordinator?.syncServerVersion(updated.versao, {
+        section: "cliente_uc",
+        broadcast: true,
+        markSaved: true,
+      });
+      autosave.cancelPending();
       onSaved(updated);
     } catch (e) {
+      if (isVersionConflictError(e) && coordinator) {
+        coordinator.reportConflict({
+          sectionId: "cliente_uc",
+          conflict: e.conflict,
+          localSnapshot: payload,
+          onApplyResolved: async (merged, targetVersion) => {
+            const updated = await updateProject(project.id, merged as ProjectUpdateInput, {
+              versaoBase: targetVersion,
+              draftMode: point === undefined,
+            });
+            syncBaselineFromProject(updated);
+            coordinator.clearConflict();
+            coordinator.syncServerVersion(updated.versao, {
+              section: "cliente_uc",
+              broadcast: true,
+              markSaved: true,
+            });
+            onSaved(updated);
+          },
+          onReloadSection: async () => {
+            coordinator.clearConflict();
+            if (onReloadProject) await onReloadProject();
+          },
+          onApplyToDuplicate: async (dupId) => {
+            await updateProject(dupId, payload as ProjectUpdateInput, {
+              versaoBase: 1,
+              draftMode: true,
+            });
+            coordinator.clearConflict();
+          },
+        });
+        return;
+      }
       setError(e instanceof Error ? e.message : "Falha ao salvar. Confira os dados.");
     } finally {
       setWorking(false);
@@ -156,19 +352,35 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label>
               Titular
-              <Input value={name} onChange={(e) => setName(e.target.value)} />
+              <Input
+                value={name}
+                onChange={(e) => scheduleFieldChange({ name: e.target.value })}
+                onBlur={() => void autosave.flush()}
+              />
             </label>
             <label>
               CPF/CNPJ
-              <Input value={document} onChange={(e) => setDocument(e.target.value)} />
+              <Input
+                value={document}
+                onChange={(e) => scheduleFieldChange({ document: e.target.value })}
+                onBlur={() => void autosave.flush()}
+              />
             </label>
             <label>
               Telefone
-              <Input value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <Input
+                value={phone}
+                onChange={(e) => scheduleFieldChange({ phone: e.target.value })}
+                onBlur={() => void autosave.flush()}
+              />
             </label>
             <label>
               E-mail
-              <Input value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Input
+                value={email}
+                onChange={(e) => scheduleFieldChange({ email: e.target.value })}
+                onBlur={() => void autosave.flush()}
+              />
             </label>
           </div>
         </details>
@@ -179,7 +391,8 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
               id="site-address"
               value={address}
               maxLength={500}
-              onChange={(e) => setAddress(e.target.value)}
+              onChange={(e) => scheduleFieldChange({ address: e.target.value })}
+              onBlur={() => void autosave.flush()}
             />
           </label>
           <label className="space-y-1.5 text-xs font-semibold">
@@ -189,12 +402,17 @@ export function ClientSiteTab({ project, onSaved }: { project: Project; onSaved:
               placeholder="Pendente"
               maxLength={40}
               value={uc}
-              onChange={(e) => setUc(e.target.value)}
+              onChange={(e) => scheduleFieldChange({ uc: e.target.value })}
+              onBlur={() => void autosave.flush()}
             />
           </label>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <MailingAddress value={mailing} onChange={setMailing} address={address} />
+          <MailingAddress
+            value={mailing}
+            onChange={(next) => scheduleFieldChange({ mailing: next })}
+            address={address}
+          />
           <Button variant="outline" type="button" disabled={working} onClick={() => save()}>
             <Save />
             Salvar dados

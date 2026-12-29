@@ -11,6 +11,7 @@ from sqlalchemy import text
 from test_energisa_forms import fixture
 from test_energisa_v9 import CONFIG, EXPORT, Project, Session, create
 from test_energisa_v9 import account as account  # noqa: PLC0414 - fixture do mesmo aplicativo isolado
+from _project_version import url_version_headers
 
 
 def _prepared(account, large=False):
@@ -73,10 +74,10 @@ def _prepared(account, large=False):
             db.flush()
             conf[key] = doc.id
         db.commit()
-    resp = client.patch(url, json={"bom": conf})
+    resp = client.patch(url, headers=url_version_headers(client, url), json={"bom": conf})
     assert resp.status_code == 200, resp.text[:150]
     payload = {**CONFIG, **cfg.model_dump(mode="json", exclude_unset=True)}
-    resp = client.put(url + "/homologation/config", json=payload)
+    resp = client.put(url + "/homologation/config", headers=url_version_headers(client, url + "/homologation/config"), json=payload)
     assert resp.status_code == 200, resp.text[:150]
     state = resp.json()
     assert not state["bloqueios_exportacao"], str(state["bloqueios_exportacao"])
@@ -138,7 +139,7 @@ def test_official_zip(account):
 def test_no_leak_other_utility(account):
     client, _ = account
     url = create(account, utility_company="CPFL Paulista")
-    resp = client.put(url + "/homologation/config", json={"official_forms": {"street": "Rua"}})
+    resp = client.put(url + "/homologation/config", headers=url_version_headers(client, url + "/homologation/config"), json={"official_forms": {"street": "Rua"}})
     assert resp.status_code == 200 and not resp.json()["official_forms"] and not resp.json()["form_options"]
     assert client.post(url + "/homologation/document/official_sheet").status_code == 422
 

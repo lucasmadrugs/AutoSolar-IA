@@ -17,6 +17,7 @@ from app.services.engineering_validations import (
     NORMATIVE_SOURCES,
     evaluate_electrical_validations,
 )
+from _project_version import url_version_headers
 
 
 def _base_project(**overrides):
@@ -490,7 +491,7 @@ def test_api_blocks_hard_violations_and_inactive_inmetro_but_allows_study_with_p
         ).json()
         pid = proj["id"]
         assert c.put(
-            f"/api/v1/projects/{pid}/homologation/config",
+            f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(c, f"/api/v1/projects/{pid}/homologation/config"),
             json={
                 "uc_number": "11223344",
                 "grid_voltage": "127/220",
@@ -513,7 +514,7 @@ def test_api_blocks_hard_violations_and_inactive_inmetro_but_allows_study_with_p
 
         # Violação objetiva de queda de tensão CA (> 2,00%) bloqueia ambos (422)
         c.put(
-            f"/api/v1/projects/{pid}/homologation/config",
+            f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(c, f"/api/v1/projects/{pid}/homologation/config"),
             json={
                 "uc_number": "11223344",
                 "grid_voltage": "127/220",
@@ -543,7 +544,7 @@ def test_api_blocks_hard_violations_and_inactive_inmetro_but_allows_study_with_p
         )
         assert bad_mod.status_code == 201
         c.put(
-            f"/api/v1/projects/{pid}/homologation/config",
+            f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(c, f"/api/v1/projects/{pid}/homologation/config"),
             json={
                 "uc_number": "11223344",
                 "grid_voltage": "127/220",

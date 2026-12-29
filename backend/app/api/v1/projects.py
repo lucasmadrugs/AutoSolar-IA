@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import copy
 import uuid
 from datetime import UTC, date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
-from fastapi import Response, APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session, contains_eager, joinedload, selectinload
 
@@ -44,6 +45,15 @@ from app.services.geo_index import context, municipality
 from app.services.location import KEY, Point, Preview, invalidate, preview, read_site, save_site
 from app.services.guided_flow_service import handle_utility_switch
 from app.services.kit_service import get_owned_kit, kit_configuration, preview_revision
+from app.services.project_concurrency import (
+    check_concurrency_or_replay,
+    compute_payload_sha256,
+    extract_concurrency_context,
+    finalize_project_mutation,
+    lookup_updated_by_name,
+    precheck_version_only,
+    set_version_headers,
+)
 from app.services.solar_engine import calculate_quick_sizing
 from app.core.file_security import validate_tenant_storage_key
 from app.schemas.homologation import ENERGISA_ONLY_CONFIG_KEYS
@@ -80,9 +90,12 @@ def _generate_project_code(db: Session) -> str:
         seq += 1
 
 
-def _serialize_project(project: Project) -> ProjectResponse:
+def _serialize_project(project: Project, *, db: Session | None = None) -> ProjectResponse:
     cliente = project.cliente
     crm = project.acompanhamento
+    updated_by_name: str | None = None
+    if db is not None and project.updated_by:
+        updated_by_name = lookup_updated_by_name(db, project.integrador_id, project.updated_by)
     return ProjectResponse(
         id=project.id,
         integrador_id=project.integrador_id,
@@ -90,6 +103,12 @@ def _serialize_project(project: Project) -> ProjectResponse:
         anonimizado_lgpd=project.anonimizado_lgpd,
         code=project.code,
         status=project.status,
+        versao=int(getattr(project, "versao", 1) or 1),
+        updated_by=project.updated_by,
+        updated_by_name=updated_by_name,
+        last_saved_section=project.last_saved_section,
+        draft_etapa=project.draft_etapa,
+        draft_subetapa=project.draft_subetapa,
         crm_etapa=crm.etapa_atual if crm else "Dimensionado",
         data_instalacao=crm.data_instalacao if crm else None,
         technical_profile_id=project.technical_profile_id,
@@ -314,11 +333,13 @@ def _append_attachment(project: Project, ctx: CurrentIntegradorContext, att, fin
 @router.get("/{project_id}", response_model=ProjectResponse)
 def get_project(
     project_id: str,
+    response: Response,
     db: DB,
     ctx: Tenant,
 ) -> ProjectResponse:
     project = get_owned_project_or_403(db, project_id, ctx)
-    response = _serialize_project(project)
+    serialized = _serialize_project(project, db=db)
+    set_version_headers(response, project)
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,
@@ -329,7 +350,7 @@ def get_project(
         ip=ctx.client_ip,
         detalhes={"project_code": project.code},
     )
-    return response
+    return serialized
 
 
 def validated_utility(value: str) -> str:
@@ -342,6 +363,7 @@ def validated_utility(value: str) -> str:
 @router.post("", response_model=ProjectResponse, status_code=status.HTTP_201_CREATED)
 def create_project(
     payload: ProjectCreate,
+    response: Response,
     db: DB,
     ctx: Tenant,
     x_declaracao: Literal["dados-cliente-v1"] = Header(...),
@@ -548,9 +570,11 @@ def create_project(
             _append_attachment(project, ctx, att, final_keys_by_idx.get(idx, target_key))
 
         db.add(project)
+        project.updated_by = ctx.usuario_id
+        project.last_saved_section = "cliente_uc"
         db.flush()
         # O contexto RLS vale até o commit. Leia o projeto e grave a auditoria na mesma transação.
-        response = _serialize_project(project)
+        response_data = _serialize_project(project, db=db)
 
         record_audit_log(
             db,
@@ -570,7 +594,8 @@ def create_project(
             },
         )
         db.commit()
-        return response
+        set_version_headers(response, project)
+        return response_data
     except Exception:
         if not quota_denied_committed and db.in_transaction():
             db.rollback()
@@ -583,13 +608,91 @@ def create_project(
         raise
 
 
+def _read_project_conflict_values(project: Project, fields: list[str]) -> dict[str, Any]:
+    site = read_site(project)
+    cliente = project.cliente
+    hom = project.homologation_config or {}
+    mapping: dict[str, Any] = {
+        "client_name": project.client_name,
+        "client_document": project.client_document,
+        "client_phone": cliente.decrypted_telefone if cliente else "",
+        "client_email": cliente.decrypted_email if cliente else "",
+        "installation_address": project.installation_address,
+        "utility_company": project.utility_company or "",
+        "connection_type": project.connection_type,
+        "tariff_brl_kwh": project.tariff_brl_kwh,
+        "module_power_wp": project.module_power_wp,
+        "module_count_override": project.module_count,
+        "inverter_doc_id": hom.get("inverter_doc_id"),
+        "module_doc_id": hom.get("module_doc_id"),
+        "uc_number": getattr(project, "uc_number", "") or hom.get("uc_number") or "",
+        "consumer_class": getattr(project, "consumer_class", "") or hom.get("consumer_class") or "",
+        "subgroup": getattr(project, "subgroup", "") or hom.get("subgroup") or "",
+        "grid_voltage": getattr(project, "grid_voltage", "") or hom.get("grid_voltage") or "",
+        "status": project.status,
+        "notes": project.notes or "",
+        "location.mailing": site.get("mailing"),
+        "location.uc": site.get("uc") or "",
+        "bom": (project.sizing_details or {}).get("bom", {}).get("config") if (project.sizing_details or {}).get("bom") else None,
+        "irradiation": hom.get(irradiation.KEY),
+    }
+    return {f: mapping[f] for f in fields if f in mapping}
+
+
+def _requested_project_fields(payload: ProjectUpdate) -> list[str]:
+    transport = {"versao_base", "mutation_id", "draft_mode"}
+    fields: list[str] = []
+    for key in payload.model_fields_set:
+        if key in transport:
+            continue
+        if key == "location" and payload.location is not None:
+            if "mailing" in payload.location.model_fields_set:
+                fields.append("location.mailing")
+            if "uc" in payload.location.model_fields_set:
+                fields.append("location.uc")
+            if payload.location.points:
+                fields.append("location.points")
+        else:
+            fields.append(key)
+    return sorted(set(fields))
+
+
 @router.patch("/{project_id}", response_model=ProjectResponse)
 def update_project(
     project_id: str,
     payload: ProjectUpdate,
+    request: Request,
+    response: Response,
     db: DB,
     ctx: Tenant,
 ) -> ProjectResponse:
+    cc = extract_concurrency_context(
+        request,
+        body_versao_base=payload.versao_base,
+        body_mutation_id=payload.mutation_id,
+        body_draft_mode=payload.draft_mode,
+    )
+    sizing_override_fields = {
+        "bom",
+        "module_doc_id",
+        "inverter_doc_id",
+        "module_power_wp",
+        "module_count_override",
+        "inverter_quantity",
+        "performance_ratio",
+        "cable_distance_m",
+        "dc_cable_distance_m",
+        "min_ambient_temp_c",
+        "structure_type",
+        "consumption_history",
+    }
+    requested_fields = _requested_project_fields(payload)
+    section = "equipamentos" if any(f in sizing_override_fields for f in requested_fields) else "cliente_uc"
+    payload_sha = compute_payload_sha256(
+        section,
+        payload.model_dump(exclude_unset=True, exclude={"versao_base", "mutation_id"}, mode="json"),
+    )
+
     promo_id: str | None = None
     draft_key = ""
     final_key = ""
@@ -616,16 +719,34 @@ def update_project(
                 raise HTTPException(403, "Selecione uma fatura enviada por este integrador.")
             if payload.utility_company is not None:
                 validated_utility(payload.utility_company)
+            replay = precheck_version_only(
+                db,
+                proj,
+                ctx,
+                cc=cc,
+                section=section,
+                requested_fields=requested_fields,
+                payload_sha256=payload_sha,
+            )
+            if replay is not None:
+                raise HTTPException(status_code=200, detail="REPLAY")
 
         # Fase 1: validações e reserva sob lock curto (sem lock_budget e sem I/O remoto).
-        promo_id = reserve_project_draft_promotion(
-            db,
-            project_id=project_id,
-            ctx=ctx,
-            draft_key=draft_key,
-            target_key=target_key,
-            precheck_fn=_precheck_invoice,
-        )
+        try:
+            promo_id = reserve_project_draft_promotion(
+                db,
+                project_id=project_id,
+                ctx=ctx,
+                draft_key=draft_key,
+                target_key=target_key,
+                precheck_fn=_precheck_invoice,
+            )
+        except HTTPException as exc:
+            if exc.status_code == 200 and exc.detail == "REPLAY":
+                existing = get_owned_project_or_403(db, project_id, ctx)
+                set_version_headers(response, existing, replayed=True)
+                return _serialize_project(existing, db=db)
+            raise
         final_key = target_key
         # Fase 2: promoção física fora de qualquer transação/lock de banco.
         if promo_id:
@@ -644,9 +765,28 @@ def update_project(
                 raise
 
     # Fase 3: reconferência e commit sob lock curto.
-    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     utility_changed = False
     try:
+        db.expire_all()
+        project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+        replay = check_concurrency_or_replay(
+            db,
+            project,
+            ctx,
+            cc=cc,
+            section=section,
+            requested_fields=requested_fields,
+            payload_sha256=payload_sha,
+            current_field_reader=_read_project_conflict_values,
+        )
+        if replay is not None:
+            if promo_id:
+                revert_promoted_storage_key(promoted_key=final_key, draft_key=draft_key, integrador_id=ctx.integrador_id)
+                clear_project_draft_promotion(db, project_id=project_id, ctx=ctx, promo_id=promo_id)
+            set_version_headers(response, project, replayed=True)
+            return _serialize_project(project, db=db)
+
+        before_conflict_vals = _read_project_conflict_values(project, requested_fields)
         if promo_id:
             release_reservation_in_project(project, promo_id)
         from app.services.invoice_merge import _read_current_values, record_manual_changes
@@ -675,7 +815,20 @@ def update_project(
         if payload.installation_address is not None:
             project.installation_address = payload.installation_address.strip()
         if payload.location:
-            save_site(project, payload.location, ctx.usuario_id, previous_address)
+            if cc.draft_mode and len(project.installation_address.strip()) < 5:
+                invalidate(project)
+                cfg_loc = dict(project.homologation_config or {})
+                site_cur = read_site(project)
+                cfg_loc[KEY] = {
+                    **site_cur,
+                    "address": project.installation_address.strip(),
+                    "mailing": payload.location.mailing,
+                    "uc": payload.location.uc,
+                    "points": {},
+                }
+                project.homologation_config = cfg_loc
+            else:
+                save_site(project, payload.location, ctx.usuario_id, previous_address)
         elif project.installation_address != previous_address:
             invalidate(project)
         if payload.invoice:
@@ -913,8 +1066,23 @@ def update_project(
 
         record_manual_changes(project, before, ctx.usuario_id)
         sync_project_engineering_result(project, db=db)
-        db.flush()
-        response = _serialize_project(project)
+        after_conflict_vals = _read_project_conflict_values(project, requested_fields)
+        changed_fields = [
+            f
+            for f in requested_fields
+            if f not in before_conflict_vals or before_conflict_vals.get(f) != after_conflict_vals.get(f)
+        ] or requested_fields
+        finalize_project_mutation(
+            db,
+            project,
+            ctx,
+            cc=cc,
+            section=section,
+            changed_fields=changed_fields,
+            payload_sha256=payload_sha,
+            current_field_reader=_read_project_conflict_values,
+        )
+        serialized = _serialize_project(project, db=db)
         record_audit_log(
             db,
             integrador_id=ctx.integrador_id,
@@ -941,7 +1109,97 @@ def update_project(
         from app.services.utility_modules.neo_gd import retention
 
         drain_project_pending_purges(db, ctx, project.id, delete_fn=retention.delete_private_file)
-    return response
+    set_version_headers(response, project)
+    return serialized
+
+
+@router.post("/{project_id}/duplicate", response_model=ProjectResponse, status_code=status.HTTP_201_CREATED)
+def duplicate_project(
+    project_id: str,
+    response: Response,
+    db: DB,
+    ctx: Tenant,
+) -> ProjectResponse:
+    """
+    Cria uma cópia independente do projeto (versao=1) sem compartilhar chaves de arquivo privado,
+    permitindo salvar rascunhos conflitantes sem perder dados de nenhuma versão.
+    """
+    source = get_owned_project_or_403(db, project_id, ctx)
+    if source.anonimizado_lgpd:
+        raise HTTPException(status_code=422, detail="Não é possível duplicar um projeto anonimizado.")
+
+    hom_copy = copy.deepcopy(dict(source.homologation_config or {}))
+    for transient_key in ("entrance_photo_url", "breaker_photo_url", "neo_photos", "photo_history", "pending_draft_promotions"):
+        hom_copy.pop(transient_key, None)
+    if isinstance(hom_copy.get("guided_flow"), dict):
+        gf_copy = dict(hom_copy["guided_flow"])
+        for gf_strip in ("generated_fingerprints", "uploads", "art_history", "attachment_history", "pending_purges"):
+            gf_copy.pop(gf_strip, None)
+        hom_copy["guided_flow"] = gf_copy
+
+    art_copy = copy.deepcopy(dict(source.art_config or {}))
+    art_copy.pop("review", None)
+
+    clone = Project(
+        integrador_id=ctx.integrador_id,
+        cliente_id=source.cliente_id,
+        technical_profile_id=source.technical_profile_id,
+        code=_generate_project_code(db),
+        status="rascunho",
+        versao=1,
+        updated_by=ctx.usuario_id,
+        last_saved_section="duplicacao",
+        last_saved_fields=[],
+        draft_etapa=source.draft_etapa,
+        draft_subetapa=source.draft_subetapa,
+        client_name=source.client_name,
+        client_document=source.client_document,
+        installation_address=source.installation_address,
+        utility_company=source.utility_company,
+        connection_type=source.connection_type,
+        uc_number=source.uc_number,
+        consumer_class=source.consumer_class,
+        subgroup=source.subgroup,
+        grid_voltage=source.grid_voltage,
+        tariff_brl_kwh=source.tariff_brl_kwh,
+        consumption_history=copy.deepcopy(source.consumption_history or []),
+        average_consumption_kwh=source.average_consumption_kwh,
+        module_power_wp=source.module_power_wp,
+        system_power_kwp=source.system_power_kwp,
+        module_count=source.module_count,
+        inverter_model=source.inverter_model,
+        inverter_power_kw=source.inverter_power_kw,
+        breaker_rating_a=source.breaker_rating_a,
+        ac_cable_section_mm2=source.ac_cable_section_mm2,
+        dc_cable_section_mm2=source.dc_cable_section_mm2,
+        estimated_monthly_generation_kwh=source.estimated_monthly_generation_kwh,
+        estimated_monthly_savings_brl=source.estimated_monthly_savings_brl,
+        estimated_annual_savings_brl=source.estimated_annual_savings_brl,
+        sizing_details=copy.deepcopy(source.sizing_details or {}),
+        canonical_data=copy.deepcopy(source.canonical_data or {}),
+        engineering_result=copy.deepcopy(source.engineering_result or {}),
+        proposal_config=copy.deepcopy(source.proposal_config or {}),
+        art_config=art_copy,
+        homologation_config=hom_copy,
+        notes=source.notes,
+    )
+    db.add(clone)
+    db.flush()
+    serialized = _serialize_project(clone, db=db)
+    record_audit_log(
+        db,
+        integrador_id=ctx.integrador_id,
+        usuario_id=ctx.usuario_id,
+        acao="DUPLICATE_PROJECT",
+        commit=False,
+        entidade="projeto",
+        entidade_id=clone.id,
+        ip=ctx.client_ip,
+        detalhes={"source_project_id": source.id, "clone_code": clone.code},
+    )
+    db.commit()
+    set_version_headers(response, clone)
+    return serialized
 
 
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)

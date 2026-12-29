@@ -17,7 +17,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusAlert } from "@/components/ui/status-alert";
 import { EssReview } from "./EssReview";
+import {
+  type ProjectAutosaveCoordinator,
+} from "@/hooks/useProjectAutosave";
 import { updateProjectGuidedFlow } from "@/lib/api";
+import { isVersionConflictError } from "@/lib/projectAutosave";
 import type {
   EstadoProntidao,
   EtapaDestinoId,
@@ -33,6 +37,8 @@ interface FinalReviewStepProps {
   onJumpToIssue: (etapa: EtapaDestinoId, subetapa?: string | null, campo?: string | null) => void;
   onNavigateEtapa: (etapa: EtapaFluxoId) => void;
   onFlowUpdated: (nextFlow: GuidedFlowResponse) => void;
+  coordinator?: ProjectAutosaveCoordinator | null;
+  onReloadProject?: () => Promise<void>;
 }
 
 const READINESS_STYLES: Record<
@@ -100,6 +106,8 @@ export function FinalReviewStep({
   onJumpToIssue,
   onNavigateEtapa,
   onFlowUpdated,
+  coordinator = null,
+  onReloadProject,
 }: FinalReviewStepProps) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -122,13 +130,41 @@ export function FinalReviewStep({
     setConfirming(true);
     setError(null);
     try {
-      const updated = await updateProjectGuidedFlow(projectId, {
-        etapa_atual: "revisao_final",
-        marcar_revisao_concluida: true,
-        avancar: true,
+      const updated = await updateProjectGuidedFlow(
+        projectId,
+        {
+          etapa_atual: "revisao_final",
+          marcar_revisao_concluida: true,
+          avancar: true,
+        },
+        { versaoBase: coordinator?.getVersao() },
+      );
+      coordinator?.syncServerVersion(updated.project_versao, {
+        section: "revisao_final",
+        broadcast: true,
+        markSaved: true,
       });
       onFlowUpdated(updated);
     } catch (err) {
+      if (isVersionConflictError(err) && coordinator) {
+        coordinator.reportConflict({
+          sectionId: "revisao_final",
+          conflict: err.conflict,
+          localSnapshot: {},
+          onApplyResolved: async () => {
+            coordinator.clearConflict();
+            if (onReloadProject) await onReloadProject();
+          },
+          onReloadSection: async () => {
+            coordinator.clearConflict();
+            if (onReloadProject) await onReloadProject();
+          },
+          onApplyToDuplicate: async () => {
+            coordinator.clearConflict();
+          },
+        });
+        return;
+      }
       setError(err instanceof Error ? err.message : "Erro ao avançar para o Dossiê.");
     } finally {
       setConfirming(false);
@@ -222,6 +258,7 @@ export function FinalReviewStep({
           projectId={projectId}
           deadlines={flow.manifesto.protocolo.prazos_criticos}
           onFlowUpdated={onFlowUpdated}
+          coordinator={coordinator}
         />
       )}
 

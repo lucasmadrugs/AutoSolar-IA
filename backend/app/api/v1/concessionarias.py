@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -222,10 +222,69 @@ def get_project_delivery_checklist(
 def save_project_delivery_checklist(
     project_id: str,
     payload: ProjectDeliveryChecklistUpdate,
+    request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> ProjectDeliveryChecklistResponse:
     """Marca/desmarca itens manuais e registra protocolo no checklist lateral de entregas da concessionária."""
+    from app.services.project_concurrency import (
+        check_concurrency_or_replay,
+        compute_payload_sha256,
+        extract_concurrency_context,
+        finalize_project_mutation,
+        set_version_headers,
+    )
+
+    cc = extract_concurrency_context(request)
+    requested_fields = sorted(
+        f"delivery_{k}" for k in payload.model_fields_set
+    ) or ["delivery_checklist_manual"]
+    payload_sha = compute_payload_sha256(
+        "documentos_concessionaria",
+        payload.model_dump(exclude_unset=True, mode="json"),
+    )
+
+    def _read_delivery_fields(proj: Project, fields: list[str]) -> dict:
+        cfg = proj.homologation_config or {}
+        mapping = {
+            "delivery_manual_checked_codes": cfg.get("delivery_checklist_manual") or [],
+            "delivery_toggle_code": cfg.get("delivery_checklist_manual") or [],
+            "delivery_checked": cfg.get("delivery_checklist_manual") or [],
+            "delivery_protocol_number": cfg.get("delivery_protocol_number") or "",
+        }
+        return {f: mapping[f] for f in fields if f in mapping}
+
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    return update_project_delivery_checklist(db=db, project=project, profile=profile, payload=payload)
+    replay = check_concurrency_or_replay(
+        db,
+        project,
+        ctx,
+        cc=cc,
+        section="documentos_concessionaria",
+        requested_fields=requested_fields,
+        payload_sha256=payload_sha,
+        current_field_reader=_read_delivery_fields,
+    )
+    if replay is not None:
+        set_version_headers(response, project, replayed=True)
+        return build_project_delivery_checklist(db=db, project=project, profile=profile)
+
+    result = update_project_delivery_checklist(
+        db=db, project=project, profile=profile, payload=payload, commit=False
+    )
+    finalize_project_mutation(
+        db,
+        project,
+        ctx,
+        cc=cc,
+        section="documentos_concessionaria",
+        changed_fields=requested_fields,
+        payload_sha256=payload_sha,
+        current_field_reader=_read_delivery_fields,
+    )
+    db.commit()
+    db.refresh(project)
+    set_version_headers(response, project)
+    return result

@@ -6,7 +6,7 @@ import re
 from datetime import datetime, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -100,14 +100,40 @@ def get_project_guided_flow(
 def confirm_ess_item(
     project_id: str,
     payload: EssConfirmation,
+    request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> GuidedFlowResponse:
     from app.services.ess_review import build_ess_review, confirmation
+    from app.services.project_concurrency import (
+        check_concurrency_or_replay,
+        compute_payload_sha256,
+        extract_concurrency_context,
+        finalize_project_mutation,
+        set_version_headers,
+    )
+
+    cc = extract_concurrency_context(request)
+    requested_fields = [f"ess_confirmations.{payload.item}"]
+    payload_sha = compute_payload_sha256("revisao_final", payload.model_dump(mode="json"))
 
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     ess_review.require_integrator(ctx.role)
+    replay = check_concurrency_or_replay(
+        db,
+        project,
+        ctx,
+        cc=cc,
+        section="revisao_final",
+        requested_fields=requested_fields,
+        payload_sha256=payload_sha,
+    )
+    if replay is not None:
+        set_version_headers(response, project, replayed=True)
+        return build_guided_flow_response(db, project, profile)
+
     if project.anonimizado_lgpd:
         raise HTTPException(422, "Projeto anonimizado.")
     report = build_ess_review(project, profile, compute_engineering_result(project, db=db))
@@ -118,16 +144,27 @@ def confirm_ess_item(
             and all(previous.get(k) == v for k, v in receipt.items() if k != "at")):
         db.rollback()
         fresh_project = get_owned_project_or_403(db, project_id, ctx)
+        set_version_headers(response, fresh_project)
         return build_guided_flow_response(db, fresh_project, _get_tenant_profile(fresh_project, db, ctx.integrador_id))
     state["ess_confirmations"] = {**(state.get("ess_confirmations") or {}), payload.item: receipt}
     state["ess_revision"] = receipt["revision"]
     _set_guided_state_raw(project, state)
+    finalize_project_mutation(
+        db,
+        project,
+        ctx,
+        cc=cc,
+        section="revisao_final",
+        changed_fields=requested_fields,
+        payload_sha256=payload_sha,
+    )
     record_audit_log(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id,
         acao="CONFIRM_ESS_ITEM", entidade="projeto", entidade_id=project.id, ip=ctx.client_ip,
         detalhes={k: v for k, v in receipt.items() if k not in ("reference", "by", "actor_name")}, commit=False,
     )
     db.commit()
+    set_version_headers(response, project)
     return build_guided_flow_response(db, project, profile)
 
 
@@ -135,13 +172,174 @@ def confirm_ess_item(
 def save_project_guided_flow_state(
     project_id: str,
     payload: GuidedFlowStateUpdate,
+    request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> GuidedFlowResponse:
     """Salva rascunho de etapa/subetapa (sem pular etapa não visitada), campos extras do manifesto e pino SIRGAS2000."""
+    from app.services.guided_flow_service import STEP_ID_BY_NUMBER, STEP_NUMBER_BY_ID, STEP_TITLE_BY_ID, _infer_legacy_unlocked_step
+    from app.services.project_concurrency import (
+        check_concurrency_or_replay,
+        compute_payload_sha256,
+        extract_concurrency_context,
+        finalize_project_mutation,
+        persist_draft_navigation_without_bump,
+        set_version_headers,
+    )
+
+    data_fields = (
+        set(payload.model_fields_set)
+        - {"etapa_atual", "subetapa_atual", "avancar", "versao_base", "mutation_id", "draft_mode"}
+    )
+    is_pure_navigation = len(data_fields) == 0
+
+    if is_pure_navigation:
+        project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+        profile = _get_tenant_profile(project, db, ctx.integrador_id)
+        hom_cfg = dict(project.homologation_config or {})
+        state = dict(hom_cfg.get("guided_flow") or {})
+        maior = max(1, min(7, int(state.get("maior_etapa_desbloqueada") or _infer_legacy_unlocked_step(project))))
+        visitadas = set(state.get("visitadas") or [])
+        etapa_dest = str(project.draft_etapa or state.get("etapa_atual") or "visao_geral")
+        if payload.etapa_atual is not None:
+            target = payload.etapa_atual
+            if target in STEP_NUMBER_BY_ID:
+                target_num = STEP_NUMBER_BY_ID[target]
+                if target_num > maior:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"Etapa {target_num} ({STEP_TITLE_BY_ID[target]}) ainda não foi desbloqueada. Avance pela etapa anterior usando Continuar.",
+                    )
+                visitadas.add(target)
+                if payload.avancar:
+                    next_num = min(7, target_num + 1)
+                    maior = max(maior, next_num)
+                    next_id = STEP_ID_BY_NUMBER[next_num]
+                    visitadas.add(next_id)
+                    etapa_dest = next_id
+                else:
+                    etapa_dest = target
+            else:
+                etapa_dest = target
+                visitadas.add(target)
+        elif payload.avancar:
+            current_num = STEP_NUMBER_BY_ID.get(etapa_dest, 1)
+            next_num = min(7, current_num + 1)
+            maior = max(maior, next_num)
+            next_id = STEP_ID_BY_NUMBER[next_num]
+            visitadas.add(etapa_dest)
+            visitadas.add(next_id)
+            etapa_dest = next_id
+
+        state["etapa_atual"] = etapa_dest
+        state["maior_etapa_desbloqueada"] = maior
+        state["visitadas"] = sorted(visitadas)
+        subetapa_dest = payload.subetapa_atual
+        if subetapa_dest is not None:
+            state["subetapa_atual"] = subetapa_dest
+        hom_cfg["guided_flow"] = state
+        persist_draft_navigation_without_bump(
+            db,
+            project,
+            ctx,
+            etapa_atual=etapa_dest,
+            subetapa_atual=subetapa_dest,
+            new_hom_cfg=hom_cfg,
+        )
+        set_version_headers(response, project)
+        return build_guided_flow_response(db, project, profile)
+
+    cc = extract_concurrency_context(
+        request,
+        body_versao_base=payload.versao_base,
+        body_mutation_id=payload.mutation_id,
+        body_draft_mode=payload.draft_mode,
+    )
+    requested_fields: list[str] = []
+    for k in sorted(data_fields):
+        if k == "module_fields" and isinstance(payload.module_fields, dict):
+            requested_fields.extend(f"module_fields.{mk}" for mk in sorted(payload.module_fields.keys()))
+        else:
+            requested_fields.append(k)
+    requested_fields = sorted(set(requested_fields)) or ["guided_flow"]
+    section = "cliente_uc" if set(data_fields).issubset({"latitude", "longitude", "coordenada_confirmada"}) else (
+        "revisao_final" if set(data_fields) == {"marcar_revisao_concluida"} else "documentos_concessionaria"
+    )
+    payload_sha = compute_payload_sha256(
+        section,
+        payload.model_dump(exclude_unset=True, exclude={"versao_base", "mutation_id"}, mode="json"),
+    )
+
+    def _read_gf_fields(proj: Project, fields: list[str]) -> dict:
+        gf = (proj.homologation_config or {}).get("guided_flow") or {}
+        art_c = proj.art_config or {}
+        mf_all = gf.get("module_fields") or {}
+        flat_mf: dict = {}
+        for v in mf_all.values():
+            if isinstance(v, dict):
+                flat_mf.update(v)
+        vals: dict = {}
+        for f in fields:
+            if f.startswith("module_fields."):
+                mk = f.removeprefix("module_fields.")
+                vals[f] = flat_mf.get(mk)
+            elif f in ("latitude", "longitude"):
+                vals[f] = art_c.get(f, "")
+            elif f == "coordenada_confirmada":
+                vals[f] = bool(gf.get("coordenada_confirmada", False))
+            elif f == "applicant_is_holder":
+                vals[f] = bool(gf.get("applicant_is_holder", True))
+            elif f == "credit_change_requested":
+                vals[f] = bool(gf.get("credit_change_requested", False))
+            elif f == "marcar_revisao_concluida":
+                vals[f] = bool(gf.get("revisao_concluida", False))
+        return vals
+
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    response = update_guided_flow_state(db, project, profile, payload, actor=ctx.usuario_id, actor_name=ctx.usuario_nome)
+    replay = check_concurrency_or_replay(
+        db,
+        project,
+        ctx,
+        cc=cc,
+        section=section,
+        requested_fields=requested_fields,
+        payload_sha256=payload_sha,
+        current_field_reader=_read_gf_fields,
+    )
+    if replay is not None:
+        set_version_headers(response, project, replayed=True)
+        return build_guided_flow_response(db, project, profile)
+
+    before_gf_vals = _read_gf_fields(project, requested_fields)
+    update_guided_flow_state(
+        db,
+        project,
+        profile,
+        payload,
+        actor=ctx.usuario_id,
+        actor_name=ctx.usuario_nome,
+        commit=False,
+        draft_mode=cc.draft_mode,
+    )
+    after_gf_vals = _read_gf_fields(project, requested_fields)
+    changed_fields = [
+        f for f in requested_fields if f not in before_gf_vals or before_gf_vals.get(f) != after_gf_vals.get(f)
+    ] or requested_fields
+    finalize_project_mutation(
+        db,
+        project,
+        ctx,
+        cc=cc,
+        section=section,
+        changed_fields=changed_fields,
+        payload_sha256=payload_sha,
+        current_field_reader=_read_gf_fields,
+    )
+    db.commit()
+    db.refresh(project)
+    guided_response = build_guided_flow_response(db, project, profile)
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,
@@ -151,12 +349,13 @@ def save_project_guided_flow_state(
         entidade_id=project.id,
         ip=ctx.client_ip,
         detalhes={
-            "etapa_atual": response.etapa_atual,
-            "maior_etapa_desbloqueada": response.maior_etapa_desbloqueada,
-            "coordenada_confirmada": response.coordenadas_sirgas.confirmada,
+            "etapa_atual": guided_response.etapa_atual,
+            "maior_etapa_desbloqueada": guided_response.maior_etapa_desbloqueada,
+            "coordenada_confirmada": guided_response.coordenadas_sirgas.confirmada,
         },
     )
-    return response
+    set_version_headers(response, project)
+    return guided_response
 
 
 @router.post("/projects/{project_id}/guided-flow/coordinates/convert", response_model=CoordenadasSirgasPayload)
@@ -292,8 +491,11 @@ def _retry_cleanup(db, ctx, project):
     for key in set(keys).intersection(pending):
         _audit_cleanup(db, ctx, current, "ESS_DELETE_DONE", key)
     state["ess_pending_deletes"] = [key for key in pending if key not in keys]
-    _set_guided_state_raw(current, state)
-    db.commit()
+    hom_cfg = dict(current.homologation_config or {})
+    hom_cfg["guided_flow"] = state
+    from app.services.project_concurrency import persist_homologation_bookkeeping_without_bump
+
+    persist_homologation_bookkeeping_without_bump(db, current, hom_cfg)
     db.refresh(project)
 
 
@@ -301,6 +503,8 @@ def _retry_cleanup(db, ctx, project):
 async def upload_guided_flow_document(
     project_id: str,
     doc_kind: GuidedUploadKind,
+    request: Request,
+    response: Response,
     file: UploadFile = File(...),
     replace_sha256: str | None = Form(default=None, max_length=64),
     db: Session = Depends(get_db),
@@ -312,13 +516,41 @@ async def upload_guided_flow_document(
         drain_project_pending_purges,
         enqueue_pending_purges,
     )
+    from app.services.project_concurrency import (
+        check_concurrency_or_replay,
+        compute_payload_sha256,
+        extract_concurrency_context,
+        finalize_project_mutation,
+        precheck_version_only,
+        set_version_headers,
+    )
     from app.services.utility_modules.neo_gd.evidence import safe_name
+
+    cc = extract_concurrency_context(request)
+    requested_fields = [f"uploads.{doc_kind}"]
+    payload_sha = compute_payload_sha256(
+        "documentos_concessionaria",
+        {"doc_kind": doc_kind, "filename": file.filename or "", "replace_sha256": replace_sha256 or ""},
+    )
 
     is_art = doc_kind == KIND
     is_evidence = doc_kind in ess_review.EVIDENCE.values()
     candidate = doc_kind.startswith("neo_") or doc_kind in retention.SHARED
     is_shared = doc_kind in SHARED_DOC_KINDS
     project = get_owned_project_or_403(db, project_id, ctx, lock=False)
+    replay_pre = precheck_version_only(
+        db, project, ctx, cc=cc, section="documentos_concessionaria", requested_fields=requested_fields, payload_sha256=payload_sha
+    )
+    if replay_pre is not None:
+        prev_up = (_guided_state_raw(project).get("uploads") or {}).get(doc_kind) or {}
+        set_version_headers(response, project, replayed=True)
+        return {
+            "doc_kind": doc_kind,
+            "file_url": str(prev_up.get("file_url") or ""),
+            "original_filename": str(prev_up.get("original_filename") or ""),
+            "uploaded_at": str(prev_up.get("uploaded_at") or ""),
+            "project_versao": str(project.versao),
+        }
     is_neo = candidate and project.utility_company == "Neoenergia Elektro"
     if (doc_kind.startswith("neo_") and not is_neo) or (is_neo and not safe_name(file.filename)):
         raise HTTPException(422, "Verifique distribuidora, projeto e nome original do documento.")
@@ -361,6 +593,26 @@ async def upload_guided_flow_document(
         # mantendo sempre a ordem canônica quota:storage -> projects FOR UPDATE.
         db.expire_all()
         project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+        replay = check_concurrency_or_replay(
+            db,
+            project,
+            ctx,
+            cc=cc,
+            section="documentos_concessionaria",
+            requested_fields=requested_fields,
+            payload_sha256=payload_sha,
+        )
+        if replay is not None:
+            delete_private_file(str(saved["storage_key"]), missing_ok=True)
+            prev_up = (_guided_state_raw(project).get("uploads") or {}).get(doc_kind) or {}
+            set_version_headers(response, project, replayed=True)
+            return {
+                "doc_kind": doc_kind,
+                "file_url": str(prev_up.get("file_url") or ""),
+                "original_filename": str(prev_up.get("original_filename") or ""),
+                "uploaded_at": str(prev_up.get("uploaded_at") or ""),
+                "project_versao": str(project.versao),
+            }
         if is_art:
             current = _art_version(project, db, ctx)
         elif is_evidence:
@@ -377,6 +629,15 @@ async def upload_guided_flow_document(
         uploaded_at = _persist_upload(db, ctx, project, doc_kind, saved, version, is_shared=is_shared)
         if old_key:
             _enqueue_cleanup(db, ctx, project, old_key)
+        finalize_project_mutation(
+            db,
+            project,
+            ctx,
+            cc=cc,
+            section="rt_art" if is_art else "documentos_concessionaria",
+            changed_fields=requested_fields,
+            payload_sha256=payload_sha,
+        )
         db.commit()
     except Exception:
         db.rollback()
@@ -386,17 +647,23 @@ async def upload_guided_flow_document(
         except Exception:
             removed = False
         if not removed:
+            current = get_owned_project_or_403(db, project_id, ctx, lock=True)
             if is_evidence:
-                current = get_owned_project_or_403(db, project_id, ctx, lock=True)
-                _enqueue_cleanup(db, ctx, current, key)
-                db.commit()
+                state = _guided_state_raw(current)
+                state["ess_pending_deletes"] = [*state.get("ess_pending_deletes", []), key]
+                ess_review.pending_deletes(current, state)
+                hom_cfg = dict(current.homologation_config or {})
+                hom_cfg["guided_flow"] = state
+                _audit_cleanup(db, ctx, current, "ESS_DELETE_PENDING", key)
+                from app.services.project_concurrency import persist_homologation_bookkeeping_without_bump
+
+                persist_homologation_bookkeeping_without_bump(db, current, hom_cfg)
             else:
-                current = get_owned_project_or_403(db, project_id, ctx, lock=True)
                 enqueue_pending_purges(
                     db, ctx, current,
                     [{"storage_key": key, "doc_kind": doc_kind, "sha256": hashlib.sha256(saved["raw_bytes"]).hexdigest(), "reason": "upload_rollback_failed"}],
+                    persist_without_bump=True,
                 )
-                db.commit()
         raise
     if old_key:
         _retry_cleanup(db, ctx, project)
@@ -406,11 +673,13 @@ async def upload_guided_flow_document(
         project_id,
         delete_fn=retention.delete_private_file if is_neo else delete_private_file,
     )
+    set_version_headers(response, project)
     return {
         "doc_kind": doc_kind,
         "file_url": str(saved["file_url"]),
         "original_filename": str(saved["original_filename"]),
         "uploaded_at": uploaded_at,
+        "project_versao": str(project.versao),
     }
 
 

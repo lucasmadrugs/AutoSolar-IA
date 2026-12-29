@@ -67,6 +67,9 @@ class HomologationConfigInput(EntryData):
     breaker_photo_url: str | None = Field(default=None, max_length=500)
     module_doc_id: str | None = Field(default=None, max_length=36)
     inverter_doc_id: str | None = Field(default=None, max_length=36)
+    versao_base: int | None = Field(default=None, ge=1)
+    mutation_id: str | None = Field(default=None, max_length=128)
+    draft_mode: bool = False
 
 
 class EquipmentDocumentResponse(BaseModel):
@@ -215,6 +218,7 @@ class HomologationDossierResponse(EntryData):
     utm: dict[str, float | str | int] | None = None
     declared_entrance_breaker_a: int | None = None
     project_id: str
+    project_versao: int = 1
     project_code: str
     utility_company: str
     utility_display_name: str

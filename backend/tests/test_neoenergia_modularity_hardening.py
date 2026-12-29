@@ -30,6 +30,7 @@ from app.services.utility_modules.neo_gd import profiles
 from test_art_evidence import pdf, upload as upload_art
 from test_golden_elektro import EXPORT_HEADERS, _create_elektro
 from test_neoenergia_grupo import survey
+from _project_version import url_version_headers
 
 
 @pytest.fixture
@@ -142,7 +143,7 @@ def test_pronto_package_hostile_filename_zero_pii(env):
     uc = "8800112233"
     cpf_digits = "39053344705"
     assert client.put(
-        url + "/homologation/config",
+        url + "/homologation/config", headers=url_version_headers(client, url + "/homologation/config"),
         json={
             "uc_number": uc,
             "grid_voltage": "127/220",
@@ -153,7 +154,7 @@ def test_pronto_package_hostile_filename_zero_pii(env):
     ).status_code == 200
     guided = url + "/guided-flow"
     assert client.put(
-        guided + "/state",
+        guided + "/state", headers=url_version_headers(client, guided + "/state"),
         json={
             "latitude": "-22.5647",
             "longitude": "-47.4017",
@@ -163,7 +164,7 @@ def test_pronto_package_hostile_filename_zero_pii(env):
     ).status_code == 200
     for kind, color in (("entrance_photo", "blue"), ("breaker_photo", "grey")):
         assert client.post(
-            url + "/homologation/photo/" + kind,
+            url + "/homologation/photo/" + kind, headers=url_version_headers(client, url + "/homologation/photo/" + kind),
             files={"file": (f"Foto_{cpf_digits}_{uc}.png", _png_bytes(color), "image/png")},
         ).status_code == 200
     hostile_marker = "Titular_39053344705_UC_8800112233"
@@ -173,20 +174,22 @@ def test_pronto_package_hostile_filename_zero_pii(env):
         raw = pdf("Documento sintetico", kind)
         res = client.post(
             guided + "/upload/" + kind,
+            headers=url_version_headers(client, guided + "/upload/" + kind),
             files={"file": (f"{hostile_marker}_{kind}.pdf", raw, "application/pdf")},
         )
         assert res.status_code == 200, res.text
     raw_id = pdf("Identificacao sintetica")
     assert client.post(
         guided + "/upload/identificacao_titular",
+        headers=url_version_headers(client, guided + "/upload/identificacao_titular"),
         files={"file": (f"{hostile_marker}_id.pdf", raw_id, "application/pdf")},
     ).status_code == 200
 
     art_data = pdf("ART - CREA", "Numero da ART: TESTE-PII", "Titular: Cliente Elektro Dourado")
     assert upload_art(client, url, art_data).status_code == 200
-    review = client.put(url + "/art/config", json={"protocol_number": "TESTE-PII"}).json()["review"]
+    review = client.put(url + "/art/config", headers=url_version_headers(client, url + "/art/config"), json={"protocol_number": "TESTE-PII"}).json()["review"]
     assert client.put(
-        url + "/art/config",
+        url + "/art/config", headers=url_version_headers(client, url + "/art/config"),
         json={
             "protocol_number": "TESTE-PII",
             "review_sha256": hashlib.sha256(art_data).hexdigest(),
@@ -196,7 +199,7 @@ def test_pronto_package_hostile_filename_zero_pii(env):
     ).status_code == 200
 
     flow = client.get(guided).json()
-    assert client.put(guided + "/state", json={"neo_confirm_hash": flow["neo_review"]["digest"]}).status_code == 200
+    assert client.put(guided + "/state", headers=url_version_headers(client, guided + "/state"), json={"neo_confirm_hash": flow["neo_review"]["digest"]}).status_code == 200
 
     res_zip = client.post(url + "/homologation/dossier/zip?export_mode=pronto", headers=EXPORT_HEADERS)
     assert res_zip.status_code == 200, res_zip.text[:400]
@@ -222,7 +225,7 @@ def test_estudo_manifest_sanitized_with_internal_warning_and_no_events(env):
     url = f"/api/v1/projects/{pid}"
     secret_event = "DEVOLUTIVA_INTERNA_SIGILOSA_999"
     assert client.put(
-        url + "/guided-flow/state",
+        url + "/guided-flow/state", headers=url_version_headers(client, url + "/guided-flow/state"),
         json={
             "module_fields": {
                 "neo_etapa": "Devolutiva",
@@ -251,9 +254,9 @@ def test_concurrent_two_tab_upload_and_export_no_deadlock_and_zero_art_reads_on_
     url = f"/api/v1/projects/{pid}"
     art_data = pdf("ART - CREA", "Numero da ART: CONC-1")
     assert upload_art(client, url, art_data).status_code == 200
-    review = client.put(url + "/art/config", json={"protocol_number": "CONC-1"}).json()["review"]
+    review = client.put(url + "/art/config", headers=url_version_headers(client, url + "/art/config"), json={"protocol_number": "CONC-1"}).json()["review"]
     assert client.put(
-        url + "/art/config",
+        url + "/art/config", headers=url_version_headers(client, url + "/art/config"),
         json={
             "protocol_number": "CONC-1",
             "review_sha256": hashlib.sha256(art_data).hexdigest(),
@@ -281,7 +284,7 @@ def test_concurrent_two_tab_upload_and_export_no_deadlock_and_zero_art_reads_on_
 
     def do_upload(idx: int):
         return client.post(
-            url + "/guided-flow/upload/neo_lista",
+            url + "/guided-flow/upload/neo_lista", headers=url_version_headers(client, url + "/guided-flow/upload/neo_lista"),
             files={"file": (f"lista_{idx}.pdf", doc_bytes, "application/pdf")},
         ).status_code
 
@@ -307,12 +310,12 @@ def test_universal_retention_and_partial_purge_retry_queue_across_utilities(env,
     url = f"/api/v1/projects/{pid}"
     for i in range(7):
         res = client.post(
-            url + "/guided-flow/upload/identificacao_titular",
+            url + "/guided-flow/upload/identificacao_titular", headers=url_version_headers(client, url + "/guided-flow/upload/identificacao_titular"),
             files={"file": (f"rg_{i}.pdf", pdf(f"RG versao {i}"), "application/pdf")},
         )
         assert res.status_code == 200, res.text
         res_photo = client.post(
-            url + "/homologation/photo/entrance_photo",
+            url + "/homologation/photo/entrance_photo", headers=url_version_headers(client, url + "/homologation/photo/entrance_photo"),
             files={"file": (f"foto_{i}.png", _png_bytes("blue" if i % 2 == 0 else "green"), "image/png")},
         )
         assert res_photo.status_code == 200, res_photo.text
@@ -356,7 +359,7 @@ def test_universal_retention_and_partial_purge_retry_queue_across_utilities(env,
     orig_gf_del = gf_api.delete_private_file
     monkeypatch.setattr(gf_api, "delete_private_file", lambda *a, **kw: False)
     res8 = client.post(
-        url + "/guided-flow/upload/identificacao_titular",
+        url + "/guided-flow/upload/identificacao_titular", headers=url_version_headers(client, url + "/guided-flow/upload/identificacao_titular"),
         files={"file": ("rg_8.pdf", pdf("RG versao 8"), "application/pdf")},
     )
     assert res8.status_code == 200, res8.text
@@ -393,7 +396,7 @@ def test_no_module_pollution_and_clean_utility_switch(env):
     pid = _create_elektro(client)["id"]
     url = f"/api/v1/projects/{pid}"
     res = client.put(
-        url + "/homologation/config",
+        url + "/homologation/config", headers=url_version_headers(client, url + "/homologation/config"),
         json={
             "uc_number": "8800112233",
             "grid_voltage": "127/220",
@@ -461,7 +464,7 @@ def test_elektro_portal_gd_sheet_isolated_and_no_duplicate_step1_inputs(env):
         "neo_tecnologia_conexao",
         "neo_declaracoes_portal_gd",
     ):
-        assert client.put(url + "/state", json={"module_fields": {removed: "x"}}).status_code == 422
+        assert client.put(url + "/state", headers=url_version_headers(client, url + "/state"), json={"module_fields": {removed: "x"}}).status_code == 422
 
     flow = client.get(url).json()
     sheet = flow["neo_portal"]
@@ -485,7 +488,7 @@ def test_advanced_audit_four_buckets_rt_info_art_states_inmetro_models_and_elekt
     pid = item["id"]
     url = f"/api/v1/projects/{pid}"
     assert client.put(
-        url + "/homologation/config",
+        url + "/homologation/config", headers=url_version_headers(client, url + "/homologation/config"),
         json={"uc_number": "8800112233", "consumer_class": "B1 — Residencial", "subgroup": "B1", "grid_voltage": "127/220", "inverter_phases": "L1-L2", "entrance_breaker_a": 63},
     ).status_code == 200
     dossier = client.get(url + "/homologation").json()
@@ -586,7 +589,7 @@ def _prepare_ready_elektro(client, *, host_prefix: str = "SafeDoc"):
     pid = item["id"]
     url = f"/api/v1/projects/{pid}"
     assert client.put(
-        url + "/homologation/config",
+        url + "/homologation/config", headers=url_version_headers(client, url + "/homologation/config"),
         json={
             "uc_number": "8800112244",
             "grid_voltage": "127/220",
@@ -597,7 +600,7 @@ def _prepare_ready_elektro(client, *, host_prefix: str = "SafeDoc"):
     ).status_code == 200
     guided = url + "/guided-flow"
     assert client.put(
-        guided + "/state",
+        guided + "/state", headers=url_version_headers(client, guided + "/state"),
         json={
             "latitude": "-22.5647",
             "longitude": "-47.4017",
@@ -607,7 +610,7 @@ def _prepare_ready_elektro(client, *, host_prefix: str = "SafeDoc"):
     ).status_code == 200
     for kind, color in (("entrance_photo", "blue"), ("breaker_photo", "grey")):
         assert client.post(
-            url + "/homologation/photo/" + kind,
+            url + "/homologation/photo/" + kind, headers=url_version_headers(client, url + "/homologation/photo/" + kind),
             files={"file": (f"{host_prefix}_{kind}.png", _png_bytes(color), "image/png")},
         ).status_code == 200
     for kind in [*profiles.UPLOADS, "identificacao_titular"]:
@@ -615,13 +618,14 @@ def _prepare_ready_elektro(client, *, host_prefix: str = "SafeDoc"):
             continue
         assert client.post(
             guided + "/upload/" + kind,
+            headers=url_version_headers(client, guided + "/upload/" + kind),
             files={"file": (f"{host_prefix}_{kind}.pdf", pdf("Doc sintetico", kind), "application/pdf")},
         ).status_code == 200
     art_data = pdf("ART - CREA", "Numero da ART: ALLOW-1", "Titular: Cliente Elektro Allowlist")
     assert upload_art(client, url, art_data).status_code == 200
-    review = client.put(url + "/art/config", json={"protocol_number": "ALLOW-1"}).json()["review"]
+    review = client.put(url + "/art/config", headers=url_version_headers(client, url + "/art/config"), json={"protocol_number": "ALLOW-1"}).json()["review"]
     assert client.put(
-        url + "/art/config",
+        url + "/art/config", headers=url_version_headers(client, url + "/art/config"),
         json={
             "protocol_number": "ALLOW-1",
             "review_sha256": hashlib.sha256(art_data).hexdigest(),
@@ -630,7 +634,7 @@ def _prepare_ready_elektro(client, *, host_prefix: str = "SafeDoc"):
         },
     ).status_code == 200
     flow = client.get(guided).json()
-    assert client.put(guided + "/state", json={"neo_confirm_hash": flow["neo_review"]["digest"]}).status_code == 200
+    assert client.put(guided + "/state", headers=url_version_headers(client, guided + "/state"), json={"neo_confirm_hash": flow["neo_review"]["digest"]}).status_code == 200
     return item, url, flow
 
 
@@ -700,9 +704,9 @@ def test_no_remote_io_under_project_lock_on_uploads_and_art_confirm(env, monkeyp
 
     art_data = pdf("ART - CREA", "Numero da ART: LOCK-1")
     assert upload_art(client, url, art_data).status_code == 200
-    review = client.put(url + "/art/config", json={"protocol_number": "LOCK-1"}).json()["review"]
+    review = client.put(url + "/art/config", headers=url_version_headers(client, url + "/art/config"), json={"protocol_number": "LOCK-1"}).json()["review"]
     confirm = client.put(
-        url + "/art/config",
+        url + "/art/config", headers=url_version_headers(client, url + "/art/config"),
         json={
             "protocol_number": "LOCK-1",
             "review_sha256": hashlib.sha256(art_data).hexdigest(),
@@ -714,12 +718,12 @@ def test_no_remote_io_under_project_lock_on_uploads_and_art_confirm(env, monkeyp
 
     for i in range(7):
         res = client.post(
-            url + "/guided-flow/upload/neo_lista",
+            url + "/guided-flow/upload/neo_lista", headers=url_version_headers(client, url + "/guided-flow/upload/neo_lista"),
             files={"file": (f"lista_{i}.pdf", pdf(f"L-{i}"), "application/pdf")},
         )
         assert res.status_code == 200, res.text
         res_ph = client.post(
-            url + "/homologation/photo/entrance_photo",
+            url + "/homologation/photo/entrance_photo", headers=url_version_headers(client, url + "/homologation/photo/entrance_photo"),
             files={"file": (f"ph_{i}.png", _png_bytes("blue" if i % 2 else "green"), "image/png")},
         )
         assert res_ph.status_code == 200, res_ph.text
@@ -730,11 +734,11 @@ def test_utility_switch_clears_neo_photos_without_resurrection_and_neo_save_neve
     pid = _create_elektro(client)["id"]
     url = f"/api/v1/projects/{pid}"
     assert client.post(
-        url + "/homologation/photo/entrance_photo",
+        url + "/homologation/photo/entrance_photo", headers=url_version_headers(client, url + "/homologation/photo/entrance_photo"),
         files={"file": ("padrao.png", _png_bytes("blue"), "image/png")},
     ).status_code == 200
     assert client.put(
-        url + "/homologation/config",
+        url + "/homologation/config", headers=url_version_headers(client, url + "/homologation/config"),
         json={
             "uc_number": "8800112233",
             "grid_voltage": "127/220",
@@ -763,11 +767,11 @@ def test_utility_switch_clears_neo_photos_without_resurrection_and_neo_save_neve
         ):
             assert forbidden not in cfg, forbidden
 
-    assert client.patch(url, json={"utility_company": "Energisa Sul-Sudeste"}).status_code == 200
+    assert client.patch(url, headers=url_version_headers(client, url), json={"utility_company": "Energisa Sul-Sudeste"}).status_code == 200
     with SessionMaker() as db:
         proj = db.get(Project, pid)
         assert "neo_photos" not in (proj.homologation_config or {})
-    assert client.patch(url, json={"utility_company": "Neoenergia Elektro"}).status_code == 200
+    assert client.patch(url, headers=url_version_headers(client, url), json={"utility_company": "Neoenergia Elektro"}).status_code == 200
     with SessionMaker() as db:
         proj = db.get(Project, pid)
         assert not (proj.homologation_config or {}).get("neo_photos")
@@ -782,11 +786,11 @@ def test_production_caller_drains_pending_purges_and_caps_all_histories(env):
     url = f"/api/v1/projects/{pid}"
     for i in range(8):
         assert client.post(
-            url + "/guided-flow/upload/identificacao_titular",
+            url + "/guided-flow/upload/identificacao_titular", headers=url_version_headers(client, url + "/guided-flow/upload/identificacao_titular"),
             files={"file": (f"id_{i}.pdf", pdf(f"ID-{i}"), "application/pdf")},
         ).status_code == 200
         assert client.post(
-            url + "/homologation/photo/breaker_photo",
+            url + "/homologation/photo/breaker_photo", headers=url_version_headers(client, url + "/homologation/photo/breaker_photo"),
             files={"file": (f"br_{i}.png", _png_bytes("grey" if i % 2 else "white"), "image/png")},
         ).status_code == 200
     with SessionMaker() as db:
@@ -860,7 +864,7 @@ def test_portal_sheet_transcribes_beneficiaries_and_diagram_without_portal_only_
     pid = _create_elektro(client)["id"]
     url = f"/api/v1/projects/{pid}"
     assert client.put(
-        url + "/homologation/config",
+        url + "/homologation/config", headers=url_version_headers(client, url + "/homologation/config"),
         json={
             "uc_number": "8800112233",
             "grid_voltage": "127/220",
@@ -873,7 +877,7 @@ def test_portal_sheet_transcribes_beneficiaries_and_diagram_without_portal_only_
         },
     ).status_code == 200
     assert client.put(
-        url + "/guided-flow/state",
+        url + "/guided-flow/state", headers=url_version_headers(client, url + "/guided-flow/state"),
         json={"module_fields": survey()},
     ).status_code == 200
     flow = client.get(url + "/guided-flow").json()
@@ -1145,7 +1149,7 @@ def test_invoice_merge_promotion_runs_outside_db_lock_and_blocks_concurrent_dupl
     with ThreadPoolExecutor(max_workers=2) as pool:
         def run_first():
             with TestClient(app, cookies=cookies) as c1:
-                return c1.post(url + "/invoice/apply-merge", json=apply_payload)
+                return c1.post(url + "/invoice/apply-merge", headers=url_version_headers(c1, url + "/invoice/apply-merge"), json=apply_payload)
 
         fut_first = pool.submit(run_first)
         assert entered.wait(timeout=5.0), "promoção não iniciou"
@@ -1153,20 +1157,42 @@ def test_invoice_merge_promotion_runs_outside_db_lock_and_blocks_concurrent_dupl
         # Enquanto a promoção remota está em andamento:
         # 1) atualização não-conflitante do projeto deve prosseguir sem lock preso
         with TestClient(app, cookies=cookies) as c_note:
-            note_res = c_note.patch(url, json={"notes": "Atualização concorrente sem lock"})
+            note_res = c_note.patch(url, headers=url_version_headers(c_note, url), json={"notes": "Atualização concorrente sem lock"})
             assert note_res.status_code == 200, note_res.text
 
         # 2) segunda tentativa concorrente para o mesmo rascunho deve receber 409 Conflict
         with TestClient(app, cookies=cookies) as c_dup:
-            dup_res = c_dup.post(url + "/invoice/apply-merge", json=apply_payload)
+            dup_res = c_dup.post(url + "/invoice/apply-merge", headers=url_version_headers(c_dup, url + "/invoice/apply-merge"), json=apply_payload)
             assert dup_res.status_code == 409, dup_res.text
 
         release.set()
         res_first = fut_first.result(timeout=5.0)
-        assert res_first.status_code == 200, res_first.text
+        assert res_first.status_code == 409, res_first.text
+        conflict = res_first.json()["detail"]
+        assert conflict["code"] == "VERSION_CONFLICT"
+        assert conflict["versao_base"] == 1
+        assert conflict["versao_atual"] == 2
+        assert conflict["campos_alterados"] == ["notes"]
+        assert conflict["pode_reaplicar_automaticamente"] is True
 
     assert observed["db_arg"] is None
     assert observed["in_transaction"] is False
+    assert storage_service._resolve_local_private_path(draft_ref["storage_key"]).is_file()
+
+    with SessionMaker() as db:
+        proj_db = db.get(Project, pid)
+        assert proj_db.notes == "Atualização concorrente sem lock"
+        gf = (proj_db.homologation_config or {}).get("guided_flow") or {}
+        assert not gf.get("pending_promotions")
+        assert db.query(ProjectAttachment).filter_by(project_id=pid, category="invoice").count() == 0
+
+    monkeypatch.setattr(invoice_merge_api, "promote_draft_storage_key", orig_promote)
+    reapply_res = client.post(
+        url + "/invoice/apply-merge",
+        headers=url_version_headers(client, url + "/invoice/apply-merge"),
+        json=apply_payload,
+    )
+    assert reapply_res.status_code == 200, reapply_res.text
 
     with SessionMaker() as db:
         proj_db = db.get(Project, pid)
@@ -1202,7 +1228,7 @@ def test_invoice_promotion_failure_leaves_zero_broken_refs_and_reverts_on_commit
     # (a) Falha na Fase 2 em PATCH /projects/{id} -> 502, sem referência quebrada e sem reserva presa
     with monkeypatch.context() as mp:
         mp.setattr(projects_api, "promote_draft_storage_key", fail_remote)
-        res = client.patch(url, json={"invoice": draft_patch})
+        res = client.patch(url, headers=url_version_headers(client, url), json={"invoice": draft_patch})
         assert res.status_code == 502
     assert draft_patch_path.is_file()
     with SessionMaker() as db:
@@ -1217,7 +1243,7 @@ def test_invoice_promotion_failure_leaves_zero_broken_refs_and_reverts_on_commit
     with monkeypatch.context() as mp:
         mp.setattr(engineering_engine, "sync_project_engineering_result", boom_sync)
         with pytest.raises(RuntimeError, match="Falha simulada"):
-            client.patch(url, json={"invoice": draft_patch})
+            client.patch(url, headers=url_version_headers(client, url), json={"invoice": draft_patch})
     assert draft_patch_path.is_file()
     with SessionMaker() as db:
         p = db.get(Project, pid)
@@ -1225,7 +1251,7 @@ def test_invoice_promotion_failure_leaves_zero_broken_refs_and_reverts_on_commit
         assert db.query(ProjectAttachment).filter_by(project_id=pid).count() == 0
 
     # Retry após falha deve funcionar perfeitamente
-    retry_res = client.patch(url, json={"invoice": draft_patch})
+    retry_res = client.patch(url, headers=url_version_headers(client, url), json={"invoice": draft_patch})
     assert retry_res.status_code == 200, retry_res.text
     assert not draft_patch_path.exists()
     with SessionMaker() as db:
@@ -1294,7 +1320,7 @@ def test_invoice_promotion_failure_leaves_zero_broken_refs_and_reverts_on_commit
     with monkeypatch.context() as mp:
         mp.setattr(invoice_merge_api, "promote_draft_storage_key", fail_remote)
         res_m = client.post(
-            url + "/invoice/apply-merge",
+            url + "/invoice/apply-merge", headers=url_version_headers(client, url + "/invoice/apply-merge"),
             json={
                 "extracted": preview["extracted"],
                 "field_provenance": preview["field_provenance"],
@@ -1374,7 +1400,7 @@ def test_neoenergia_responses_omit_energisa_fields_even_with_legacy_db_values_wh
             },
         ).json()
         hom_put = client.put(
-            url + "/homologation/config",
+            url + "/homologation/config", headers=url_version_headers(client, url + "/homologation/config"),
             json={
                 "uc_number": "8800112233",
                 "grid_voltage": "127/220" if utility == "Neoenergia Elektro" else "220/380",
@@ -1413,7 +1439,7 @@ def test_neoenergia_responses_omit_energisa_fields_even_with_legacy_db_values_wh
     epid = res_eng.json()["id"]
     eurl = f"/api/v1/projects/{epid}"
     e_put = client.put(
-        eurl + "/homologation/config",
+        eurl + "/homologation/config", headers=url_version_headers(client, eurl + "/homologation/config"),
         json={
             "uc_number": "11223344",
             "grid_voltage": "127/220",
@@ -1440,7 +1466,7 @@ def test_neoenergia_responses_omit_energisa_fields_even_with_legacy_db_values_wh
     assert e_proj_cfg["generation_installed"] is False
 
     # Ao trocar da Energisa para Neoenergia Elektro, todas as chaves exclusivas da Energisa são removidas do banco.
-    sw_res = client.patch(eurl, json={"utility_company": "Neoenergia Elektro"})
+    sw_res = client.patch(eurl, headers=url_version_headers(client, eurl), json={"utility_company": "Neoenergia Elektro"})
     assert sw_res.status_code == 200, sw_res.text
     with SessionMaker() as db:
         switched = db.get(Project, epid)
