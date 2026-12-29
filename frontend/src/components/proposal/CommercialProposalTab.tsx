@@ -34,6 +34,10 @@ import {
   DESIGN_TEMPLATE_LABELS,
 } from "@/components/proposal/ProposalBrandingPanel";
 import {
+  useSectionAutosave,
+  type ProjectAutosaveCoordinator,
+} from "@/hooks/useProjectAutosave";
+import {
   downloadProjectProposalPdf,
   getProjectProposal,
   getTechnicalProfile,
@@ -41,6 +45,7 @@ import {
   saveProjectProposalConfig,
 } from "@/lib/api";
 import { formatCurrencyBRL, formatNumberBR } from "@/lib/formatters";
+import { isVersionConflictError } from "@/lib/projectAutosave";
 import type {
   Project,
   ProposalAnalysis,
@@ -54,12 +59,19 @@ import { cn } from "@/lib/utils";
 interface CommercialProposalTabProps {
   project: Project;
   onSaved?: () => void;
+  coordinator?: ProjectAutosaveCoordinator | null;
+  onReloadProject?: () => Promise<void>;
 }
 
 const MARGIN_PRESETS = [20, 28, 35, 45];
 const MILESTONE_YEARS = new Set([1, 2, 3, 4, 5, 10, 15, 20, 25]);
 
-export function CommercialProposalTab({ project, onSaved }: CommercialProposalTabProps) {
+export function CommercialProposalTab({
+  project,
+  onSaved,
+  coordinator = null,
+  onReloadProject,
+}: CommercialProposalTabProps) {
   const [analysis, setAnalysis] = useState<ProposalAnalysis | null>(null);
   const [profile, setProfile] = useState<TechnicalProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -94,6 +106,26 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
 
   const initializedRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const baselineRef = useRef<Record<string, unknown> | null>(null);
+
+  function snapshotConfigValues(data: ProposalAnalysis): Record<string, unknown> {
+    return {
+      base_cost_brl: data.base_cost_brl,
+      margin_percent: data.margin_percent,
+      final_price_brl: data.final_price_brl,
+      cash_discount_percent: data.cash_discount_percent,
+      validity_days: data.validity_days,
+      cip_monthly_brl: data.cip_monthly_brl,
+      energy_inflation_annual_pct: data.energy_inflation_annual_pct,
+      discount_rate_annual_pct: data.discount_rate_annual_pct,
+      simultaneity_pct: data.simultaneity_pct,
+      system_losses_pct: data.system_losses_pct,
+      financing_monthly_rate_pct: data.financing_options[0]?.monthly_rate_pct ?? 1.49,
+      proposal_title: data.proposal_title,
+      commercial_notes: data.commercial_notes,
+      proposal_type: data.branding?.proposal_type ?? "detailed",
+    };
+  }
 
   // Carga inicial da análise financeira salva no projeto + perfil técnico (identidade visual)
   useEffect(() => {
@@ -121,6 +153,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
         if (data.financing_options[0]) {
           setFinancingRate(String(data.financing_options[0].monthly_rate_pct));
         }
+        baselineRef.current = snapshotConfigValues(data);
         initializedRef.current = true;
       })
       .catch((err) => {
@@ -170,6 +203,56 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
     return payload;
   }
 
+  function buildDiffPayload(overrides?: Partial<ProposalConfigInput>): ProposalConfigInput {
+    const base = baselineRef.current;
+    const current = { ...buildPayload(), ...overrides } as Record<string, unknown>;
+    if (!base) return current as ProposalConfigInput;
+    const diff: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(current)) {
+      if (v === undefined) continue;
+      if (JSON.stringify(v) !== JSON.stringify(base[k])) {
+        diff[k] = v;
+      }
+    }
+    return diff as ProposalConfigInput;
+  }
+
+  const proposalAutosave = useSectionAutosave<Record<string, unknown>>({
+    coordinator,
+    sectionId: "proposta",
+    draftEtapa: "proposta",
+    saveFn: async (diff, opts) => {
+      const saved = await saveProjectProposalConfig(project.id, diff as ProposalConfigInput, {
+        ...opts,
+        draftMode: true,
+      });
+      setAnalysis(saved);
+      baselineRef.current = snapshotConfigValues(saved);
+      onSaved?.();
+      return saved.project_versao;
+    },
+    onReloadSection: async () => {
+      if (onReloadProject) await onReloadProject();
+    },
+    onApplyToDuplicate: async (dupId, snapshot) => {
+      await saveProjectProposalConfig(dupId, snapshot as ProposalConfigInput, {
+        versaoBase: 1,
+        draftMode: true,
+        draftEtapa: "proposta",
+      });
+    },
+  });
+
+  function scheduleProposalDiff(overrides?: Partial<ProposalConfigInput>) {
+    if (!initializedRef.current || !coordinator) return;
+    const diff = buildDiffPayload(overrides);
+    if (Object.keys(diff).length > 0) {
+      proposalAutosave.scheduleSave(diff as Record<string, unknown>);
+    } else {
+      proposalAutosave.cancelPending();
+    }
+  }
+
   // Recalcula preview financeiro ao vivo quando o integrador altera margem, preço ou premissas
   useEffect(() => {
     if (!initializedRef.current) return;
@@ -215,9 +298,20 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
   async function handleSaveConfig() {
     setSaving(true);
     setFeedback(null);
+    const payload = buildPayload();
     try {
-      const saved = await saveProjectProposalConfig(project.id, buildPayload());
+      proposalAutosave.cancelPending();
+      const saved = await saveProjectProposalConfig(project.id, payload, {
+        versaoBase: coordinator?.getVersao(),
+        draftEtapa: "proposta",
+      });
+      coordinator?.syncServerVersion(saved.project_versao, {
+        section: "proposta",
+        broadcast: true,
+        markSaved: true,
+      });
       setAnalysis(saved);
+      baselineRef.current = snapshotConfigValues(saved);
       onSaved?.();
       setBaseCost(String(saved.base_cost_brl));
       setMarginPct(String(saved.margin_percent));
@@ -230,6 +324,42 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
         text: "Condições comerciais e premissas financeiras salvas no projeto!",
       });
     } catch (err) {
+      if (isVersionConflictError(err) && coordinator) {
+        const diff = buildDiffPayload();
+        coordinator.reportConflict({
+          sectionId: "proposta",
+          conflict: err.conflict,
+          localSnapshot: (Object.keys(diff).length > 0 ? diff : payload) as Record<string, unknown>,
+          onApplyResolved: async (merged, targetVersion) => {
+            const saved = await saveProjectProposalConfig(project.id, merged as ProposalConfigInput, {
+              versaoBase: targetVersion,
+              draftEtapa: "proposta",
+            });
+            coordinator.clearConflict();
+            coordinator.syncServerVersion(saved.project_versao, {
+              section: "proposta",
+              broadcast: true,
+              markSaved: true,
+            });
+            setAnalysis(saved);
+            baselineRef.current = snapshotConfigValues(saved);
+            onSaved?.();
+          },
+          onReloadSection: async () => {
+            proposalAutosave.cancelPending();
+            coordinator.clearConflict();
+            if (onReloadProject) await onReloadProject();
+          },
+          onApplyToDuplicate: async (dupId) => {
+            await saveProjectProposalConfig(dupId, payload, {
+              versaoBase: 1,
+              draftMode: true,
+            });
+            coordinator.clearConflict();
+          },
+        });
+        return;
+      }
       setFeedback({
         type: "error",
         text: err instanceof Error ? err.message : "Erro ao salvar condições comerciais.",
@@ -244,8 +374,18 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
     setFeedback(null);
     try {
       const payload = buildPayload();
+      proposalAutosave.cancelPending();
       // Salva automaticamente as condições e personalização atuais antes de baixar o PDF oficial
-      await saveProjectProposalConfig(project.id, payload);
+      const saved = await saveProjectProposalConfig(project.id, payload, {
+        versaoBase: coordinator?.getVersao(),
+        draftEtapa: "proposta",
+      });
+      coordinator?.syncServerVersion(saved.project_versao, {
+        section: "proposta",
+        broadcast: true,
+        markSaved: true,
+      });
+      baselineRef.current = snapshotConfigValues(saved);
       const res = await downloadProjectProposalPdf(project.id, project.code, payload);
       const modeDesc = branding.proposal_type === "simple" ? "Simples (2 págs)" : "Detalhada (5 págs)";
       setFeedback({
@@ -554,7 +694,10 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                     onChange={(e) => {
                       setPricingDriver("margin");
                       setBaseCost(e.target.value);
+                      const v = Number(e.target.value.replace(",", "."));
+                      if (Number.isFinite(v) && v >= 1000) scheduleProposalDiff({ base_cost_brl: v });
                     }}
+                    onBlur={() => void proposalAutosave.flush()}
                   />
                 </div>
 
@@ -571,7 +714,10 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                     onChange={(e) => {
                       setPricingDriver("margin");
                       setMarginPct(e.target.value);
+                      const v = Number(e.target.value.replace(",", "."));
+                      if (Number.isFinite(v) && v >= 0 && v <= 200) scheduleProposalDiff({ margin_percent: v });
                     }}
+                    onBlur={() => void proposalAutosave.flush()}
                   />
                   <div className="flex flex-wrap gap-1">
                     {!bom&&MARGIN_PRESETS.map((preset) => (
@@ -581,6 +727,7 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         onClick={() => {
                           setPricingDriver("margin");
                           setMarginPct(String(preset));
+                          scheduleProposalDiff({ margin_percent: preset });
                         }}
                         className={cn(
                           "rounded px-2 py-0.5 text-[10px] font-mono font-bold transition-colors cursor-pointer",
@@ -607,7 +754,10 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                     onChange={(e) => {
                       setPricingDriver("price");
                       setFinalPrice(e.target.value);
+                      const v = Number(e.target.value.replace(",", "."));
+                      if (Number.isFinite(v) && v >= 1000) scheduleProposalDiff({ final_price_brl: v });
                     }}
+                    onBlur={() => void proposalAutosave.flush()}
                   />
                   <p className="text-[11px] font-sans text-[var(--ink-muted)] tabular-nums">
                     {formatCurrencyBRL(analysis.price_per_wp_brl)}/Wp instalado
@@ -624,7 +774,12 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                     max="30"
                     className="font-mono"
                     value={cashDiscount}
-                    onChange={(e) => setCashDiscount(e.target.value)}
+                    onChange={(e) => {
+                      setCashDiscount(e.target.value);
+                      const v = Number(e.target.value.replace(",", "."));
+                      if (Number.isFinite(v)) scheduleProposalDiff({ cash_discount_percent: Math.min(30, Math.max(0, v)) });
+                    }}
+                    onBlur={() => void proposalAutosave.flush()}
                   />
                   <p className="text-[11px] font-sans text-[var(--success-text)] font-semibold tabular-nums">
                     À vista: {formatCurrencyBRL(analysis.cash_price_brl)}
@@ -640,7 +795,12 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                     max="90"
                     className="font-mono"
                     value={validityDays}
-                    onChange={(e) => setValidityDays(e.target.value)}
+                    onChange={(e) => {
+                      setValidityDays(e.target.value);
+                      const v = Number(e.target.value.replace(",", "."));
+                      if (Number.isFinite(v)) scheduleProposalDiff({ validity_days: Math.min(90, Math.max(1, Math.round(v))) });
+                    }}
+                    onBlur={() => void proposalAutosave.flush()}
                   />
                   <p className="text-[11px] text-[var(--ink-muted)]">Válida até {analysis.valid_until_br}</p>
                 </div>
@@ -655,7 +815,12 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                     max="5"
                     className="font-mono"
                     value={financingRate}
-                    onChange={(e) => setFinancingRate(e.target.value)}
+                    onChange={(e) => {
+                      setFinancingRate(e.target.value);
+                      const v = Number(e.target.value.replace(",", "."));
+                      if (Number.isFinite(v)) scheduleProposalDiff({ financing_monthly_rate_pct: Math.min(5, Math.max(0.2, v)) });
+                    }}
+                    onBlur={() => void proposalAutosave.flush()}
                   />
                   <p className="text-[11px] text-[var(--ink-muted)]">Usada na tabela de parcelas abaixo</p>
                 </div>
@@ -688,7 +853,12 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         min="0"
                         className="font-mono h-9 text-xs bg-[var(--surface)]"
                         value={cipMonthly}
-                        onChange={(e) => setCipMonthly(e.target.value)}
+                        onChange={(e) => {
+                          setCipMonthly(e.target.value);
+                          const v = Number(e.target.value.replace(",", "."));
+                          if (Number.isFinite(v)) scheduleProposalDiff({ cip_monthly_brl: Math.max(0, v) });
+                        }}
+                        onBlur={() => void proposalAutosave.flush()}
                       />
                     </div>
                     <div className="space-y-1">
@@ -701,7 +871,12 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         max="25"
                         className="font-mono h-9 text-xs bg-[var(--surface)]"
                         value={energyInflation}
-                        onChange={(e) => setEnergyInflation(e.target.value)}
+                        onChange={(e) => {
+                          setEnergyInflation(e.target.value);
+                          const v = Number(e.target.value.replace(",", "."));
+                          if (Number.isFinite(v)) scheduleProposalDiff({ energy_inflation_annual_pct: Math.min(25, Math.max(0, v)) });
+                        }}
+                        onBlur={() => void proposalAutosave.flush()}
                       />
                     </div>
                     <div className="space-y-1">
@@ -714,7 +889,12 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         max="30"
                         className="font-mono h-9 text-xs bg-[var(--surface)]"
                         value={discountRate}
-                        onChange={(e) => setDiscountRate(e.target.value)}
+                        onChange={(e) => {
+                          setDiscountRate(e.target.value);
+                          const v = Number(e.target.value.replace(",", "."));
+                          if (Number.isFinite(v)) scheduleProposalDiff({ discount_rate_annual_pct: Math.min(30, Math.max(1, v)) });
+                        }}
+                        onBlur={() => void proposalAutosave.flush()}
                       />
                     </div>
                     <div className="space-y-1">
@@ -727,7 +907,12 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         max="85"
                         className="font-mono h-9 text-xs bg-[var(--surface)]"
                         value={simultaneity}
-                        onChange={(e) => setSimultaneity(e.target.value)}
+                        onChange={(e) => {
+                          setSimultaneity(e.target.value);
+                          const v = Number(e.target.value.replace(",", "."));
+                          if (Number.isFinite(v)) scheduleProposalDiff({ simultaneity_pct: Math.min(85, Math.max(5, v)) });
+                        }}
+                        onBlur={() => void proposalAutosave.flush()}
                       />
                     </div>
                     <div className="space-y-1">
@@ -740,7 +925,12 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         max="30"
                         className="font-mono h-9 text-xs bg-[var(--surface)]"
                         value={systemLosses}
-                        onChange={(e) => setSystemLosses(e.target.value)}
+                        onChange={(e) => {
+                          setSystemLosses(e.target.value);
+                          const v = Number(e.target.value.replace(",", "."));
+                          if (Number.isFinite(v)) scheduleProposalDiff({ system_losses_pct: Math.min(35, Math.max(12, v)) });
+                        }}
+                        onBlur={() => void proposalAutosave.flush()}
                       />
                     </div>
                     <div className="space-y-1">
@@ -753,7 +943,12 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         max="5"
                         className="font-mono h-9 text-xs bg-[var(--surface)]"
                         value={financingRate}
-                        onChange={(e) => setFinancingRate(e.target.value)}
+                        onChange={(e) => {
+                          setFinancingRate(e.target.value);
+                          const v = Number(e.target.value.replace(",", "."));
+                          if (Number.isFinite(v)) scheduleProposalDiff({ financing_monthly_rate_pct: Math.min(5, Math.max(0.2, v)) });
+                        }}
+                        onBlur={() => void proposalAutosave.flush()}
                       />
                     </div>
                   </div>
@@ -765,7 +960,11 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         id="proposal-title-input"
                         className="bg-[var(--surface)]"
                         value={proposalTitle}
-                        onChange={(e) => setProposalTitle(e.target.value)}
+                        onChange={(e) => {
+                          setProposalTitle(e.target.value);
+                          scheduleProposalDiff({ proposal_title: e.target.value });
+                        }}
+                        onBlur={() => void proposalAutosave.flush()}
                       />
                     </div>
                     <div className="space-y-1">
@@ -774,7 +973,11 @@ export function CommercialProposalTab({ project, onSaved }: CommercialProposalTa
                         id="proposal-notes-input"
                         className="min-h-[60px] text-xs bg-[var(--surface)]"
                         value={commercialNotes}
-                        onChange={(e) => setCommercialNotes(e.target.value)}
+                        onChange={(e) => {
+                          setCommercialNotes(e.target.value);
+                          scheduleProposalDiff({ commercial_notes: e.target.value });
+                        }}
+                        onBlur={() => void proposalAutosave.flush()}
                       />
                     </div>
                   </div>

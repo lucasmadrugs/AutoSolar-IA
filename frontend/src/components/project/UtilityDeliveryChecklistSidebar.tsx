@@ -44,6 +44,8 @@ interface UtilityDeliveryChecklistSidebarProps {
   utilityCompany: string;
   /** Chave incremental para forçar reload quando o projeto ou aba homologação/perfil atualizar */
   refreshSignal?: number;
+  versaoBase?: number;
+  onVersionUpdated?: (versao?: number | null) => void;
   isOpen: boolean;
   onToggleOpen: () => void;
   mobileOpen?: boolean;
@@ -83,6 +85,8 @@ export function UtilityDeliveryChecklistSidebar({
   projectId,
   utilityCompany,
   refreshSignal = 0,
+  versaoBase,
+  onVersionUpdated,
   isOpen,
   onToggleOpen,
   mobileOpen = false,
@@ -148,11 +152,16 @@ export function UtilityDeliveryChecklistSidebar({
     setTogglingCode(item.code);
     try {
       const nextChecked = !item.manual_checked;
-      const updated = await updateProjectDeliveryChecklist(projectId, {
-        toggle_code: item.code,
-        checked: nextChecked,
-      });
+      const updated = await updateProjectDeliveryChecklist(
+        projectId,
+        {
+          toggle_code: item.code,
+          checked: nextChecked,
+        },
+        { versaoBase },
+      );
       setChecklist(updated);
+      onVersionUpdated?.((updated as { project_versao?: number }).project_versao);
       emitSummary(updated);
     } finally {
       setTogglingCode(null);
@@ -164,12 +173,17 @@ export function UtilityDeliveryChecklistSidebar({
     setSavingProtocol(true);
     setProtocolSavedMsg(false);
     try {
-      const updated = await updateProjectDeliveryChecklist(projectId, {
-        protocol_number: protocolInput,
-        toggle_code: protocolInput.trim() ? "protocolo_portal" : undefined,
-        checked: protocolInput.trim() ? true : undefined,
-      });
+      const updated = await updateProjectDeliveryChecklist(
+        projectId,
+        {
+          protocol_number: protocolInput,
+          toggle_code: protocolInput.trim() ? "protocolo_portal" : undefined,
+          checked: protocolInput.trim() ? true : undefined,
+        },
+        { versaoBase },
+      );
       setChecklist(updated);
+      onVersionUpdated?.((updated as { project_versao?: number }).project_versao);
       emitSummary(updated);
       setProtocolSavedMsg(true);
       setTimeout(() => setProtocolSavedMsg(false), 2600);

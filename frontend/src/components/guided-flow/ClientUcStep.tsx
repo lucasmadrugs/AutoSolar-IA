@@ -1,7 +1,7 @@
 "use client";
 
 import { consumerClasses, tariffGroups, withSavedValue } from "@/lib/utilityFields";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Camera,
@@ -23,6 +23,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import {
+  useSectionAutosave,
+  type ProjectAutosaveCoordinator,
+} from "@/hooks/useProjectAutosave";
+import {
   getDocumentSignedDownloadUrl,
   getProject,
   getProjectHomologation,
@@ -33,12 +37,14 @@ import {
   uploadHomologationPhoto,
 } from "@/lib/api";
 import { formatFileSize, validateCpfCnpjInline } from "@/lib/formatters";
+import { isVersionConflictError } from "@/lib/projectAutosave";
 import type {
   ConnectionType,
   GuidedFlowResponse,
   HomologationConfigInput,
   HomologationDossier,
   Project,
+  ProjectUpdateInput,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -49,6 +55,29 @@ interface ClientUcStepProps {
   compactEntryOnly?: boolean;
   onUtilityChanged: (nextUtility: string) => Promise<void>;
   onSaved: (updatedProject: Project, updatedFlow: GuidedFlowResponse) => void;
+  onAutosaved?: (updatedProject?: Project, updatedFlow?: GuidedFlowResponse) => void;
+  coordinator?: ProjectAutosaveCoordinator | null;
+  onReloadProject?: () => Promise<void>;
+}
+
+interface EntryDraftValues {
+  clientName: string;
+  clientDocument: string;
+  clientPhone: string;
+  clientEmail: string;
+  installationAddress: string;
+  connectionType: ConnectionType;
+  ucNumber: string;
+  consumerClass: string;
+  subgroup: string;
+  gridVoltage: string;
+  inverterPhases: string;
+  entranceBreakerA: string;
+  entranceEnvironment: string;
+  generationInstalled: string;
+  latitude: string;
+  longitude: string;
+  coordConfirmed: boolean;
 }
 
 export function ClientUcStep({
@@ -58,7 +87,11 @@ export function ClientUcStep({
   compactEntryOnly = false,
   onUtilityChanged,
   onSaved,
+  onAutosaved,
+  coordinator = null,
+  onReloadProject,
 }: ClientUcStepProps) {
+  const isEnergisaStep = flow.manifesto.identidade.id.startsWith("energisa");
   const [dossier, setDossier] = useState<HomologationDossier | null>(null);
   const [loadingDossier, setLoadingDossier] = useState(true);
 
@@ -116,32 +149,71 @@ export function ClientUcStep({
     null,
   );
 
+  const baselineRef = useRef<EntryDraftValues>({
+    clientName: project.client_name,
+    clientDocument: project.client_document || "",
+    clientPhone: project.client_phone || "",
+    clientEmail: project.client_email || "",
+    installationAddress: project.installation_address || "",
+    connectionType: project.connection_type,
+    ucNumber: String(homInit.uc_number || ""),
+    consumerClass: String(homInit.consumer_class || ""),
+    subgroup: String(homInit.subgroup || ""),
+    gridVoltage: String(homInit.grid_voltage || ""),
+    inverterPhases: String(homInit.inverter_phases || ""),
+    entranceBreakerA:
+      homInit.entrance_breaker_a !== null && homInit.entrance_breaker_a !== undefined
+        ? String(homInit.entrance_breaker_a)
+        : "",
+    entranceEnvironment: String(homInit.entrance_environment || ""),
+    generationInstalled:
+      homInit.generation_installed === true
+        ? "sim"
+        : homInit.generation_installed === false
+          ? "nao"
+          : "",
+    latitude: flow.coordenadas_sirgas.latitude_str || "",
+    longitude: flow.coordenadas_sirgas.longitude_str || "",
+    coordConfirmed: flow.coordenadas_sirgas.confirmada,
+  });
+
   useEffect(() => {
     let mounted = true;
     getProjectHomologation(project.id)
       .then((d) => {
         if (!mounted) return;
+        const initBreaker =
+          d.declared_entrance_breaker_a !== null && d.declared_entrance_breaker_a !== undefined
+            ? String(d.declared_entrance_breaker_a)
+            : "";
+        const initGen =
+          d.generation_installed === true
+            ? "sim"
+            : d.generation_installed === false
+              ? "nao"
+              : "";
         setDossier(d);
         setUcNumber(d.uc_number || "");
         setConsumerClass(d.consumer_class || "");
         setSubgroup(d.subgroup || "");
         setGridVoltage(d.grid_voltage || "");
         setInverterPhases(d.inverter_phases || "");
-        setEntranceBreakerA(
-          d.declared_entrance_breaker_a !== null && d.declared_entrance_breaker_a !== undefined
-            ? String(d.declared_entrance_breaker_a)
-            : "",
-        );
+        setEntranceBreakerA(initBreaker);
         setEntranceEnvironment(d.entrance_environment || "");
-        setGenerationInstalled(
-          d.generation_installed === true
-            ? "sim"
-            : d.generation_installed === false
-              ? "nao"
-              : "",
-        );
+        setGenerationInstalled(initGen);
         setEntrancePhotoUrl(d.entrance_photo_url);
         setBreakerPhotoUrl(d.breaker_photo_url);
+        baselineRef.current = {
+          ...baselineRef.current,
+          ucNumber: d.uc_number || "",
+          consumerClass: d.consumer_class || "",
+          subgroup: d.subgroup || "",
+          gridVoltage: d.grid_voltage || "",
+          inverterPhases: d.inverter_phases || "",
+          entranceBreakerA: initBreaker,
+          entranceEnvironment: d.entrance_environment || "",
+          generationInstalled: initGen,
+        };
       })
       .finally(() => {
         if (mounted) setLoadingDossier(false);
@@ -167,16 +239,274 @@ export function ClientUcStep({
       ? "Informe uma corrente nominal válida entre 1 A e 1000 A."
       : null;
 
+  function buildCurrentValues(overrides?: Partial<EntryDraftValues>): EntryDraftValues {
+    return {
+      clientName,
+      clientDocument,
+      clientPhone,
+      clientEmail,
+      installationAddress,
+      connectionType,
+      ucNumber,
+      consumerClass,
+      subgroup,
+      gridVoltage,
+      inverterPhases,
+      entranceBreakerA,
+      entranceEnvironment,
+      generationInstalled,
+      latitude,
+      longitude,
+      coordConfirmed,
+      ...overrides,
+    };
+  }
+
+  function buildDiffFromValues(vals: EntryDraftValues): Record<string, unknown> {
+    const base = baselineRef.current;
+    const diff: Record<string, unknown> = {};
+    if (vals.connectionType !== base.connectionType) diff.connection_type = vals.connectionType;
+    if (vals.consumerClass !== base.consumerClass) diff.consumer_class = vals.consumerClass;
+    if (vals.subgroup !== base.subgroup) diff.subgroup = vals.subgroup;
+    if (vals.gridVoltage !== base.gridVoltage) diff.grid_voltage = vals.gridVoltage || null;
+    if (vals.inverterPhases !== base.inverterPhases) diff.inverter_phases = vals.inverterPhases || null;
+    if (vals.entranceBreakerA !== base.entranceBreakerA) {
+      const parsed = vals.entranceBreakerA.trim() ? Number(vals.entranceBreakerA) : null;
+      if (parsed === null || Number.isFinite(parsed)) {
+        diff.entrance_breaker_a = parsed === null ? null : Math.round(parsed);
+      }
+    }
+    if (isEnergisaStep) {
+      if (vals.entranceEnvironment !== base.entranceEnvironment) {
+        diff.entrance_environment = vals.entranceEnvironment || null;
+      }
+      if (vals.generationInstalled !== base.generationInstalled) {
+        diff.generation_installed =
+          vals.generationInstalled === "sim" ? true : vals.generationInstalled === "nao" ? false : null;
+      }
+    }
+    if (!compactEntryOnly) {
+      if (vals.clientName !== base.clientName) diff.client_name = vals.clientName;
+      if (vals.clientDocument !== base.clientDocument) diff.client_document = vals.clientDocument;
+      if (vals.clientPhone !== base.clientPhone) diff.client_phone = vals.clientPhone;
+      if (vals.clientEmail !== base.clientEmail) diff.client_email = vals.clientEmail;
+      if (vals.installationAddress !== base.installationAddress) {
+        diff.installation_address = vals.installationAddress;
+      }
+      if (vals.ucNumber !== base.ucNumber) diff.uc_number = vals.ucNumber.trim();
+      if (vals.latitude !== base.latitude) diff.latitude = vals.latitude.trim();
+      if (vals.longitude !== base.longitude) diff.longitude = vals.longitude.trim();
+      if (vals.coordConfirmed !== base.coordConfirmed) {
+        diff.coordenada_confirmada = vals.coordConfirmed;
+      }
+    }
+    return diff;
+  }
+
+  async function applyDiffPayload(
+    diff: Record<string, unknown>,
+    startVersao: number,
+    mutationId?: string,
+    draftMode = true,
+  ): Promise<{ version: number; updatedProj?: Project; updatedFlow?: GuidedFlowResponse }> {
+    let currentVersion = startVersao;
+    let updatedProj: Project | undefined;
+    let updatedFlow: GuidedFlowResponse | undefined;
+
+    const projDiff: Record<string, unknown> = {};
+    for (const k of ["connection_type", "client_name", "client_document", "client_phone", "client_email", "installation_address"]) {
+      if (Object.prototype.hasOwnProperty.call(diff, k)) projDiff[k] = diff[k];
+    }
+    if (Object.keys(projDiff).length > 0) {
+      updatedProj = await updateProject(project.id, projDiff as ProjectUpdateInput, {
+        versaoBase: currentVersion,
+        mutationId: mutationId ? `${mutationId}-p` : undefined,
+        draftMode,
+        draftEtapa: "cliente_uc",
+      });
+      currentVersion = updatedProj.versao;
+      coordinator?.syncServerVersion(currentVersion, { section: "cliente_uc", broadcast: true, markSaved: true });
+      if ("connection_type" in projDiff) baselineRef.current.connectionType = String(projDiff.connection_type) as ConnectionType;
+      if ("client_name" in projDiff) baselineRef.current.clientName = String(projDiff.client_name ?? "");
+      if ("client_document" in projDiff) baselineRef.current.clientDocument = String(projDiff.client_document ?? "");
+      if ("client_phone" in projDiff) baselineRef.current.clientPhone = String(projDiff.client_phone ?? "");
+      if ("client_email" in projDiff) baselineRef.current.clientEmail = String(projDiff.client_email ?? "");
+      if ("installation_address" in projDiff) baselineRef.current.installationAddress = String(projDiff.installation_address ?? "");
+    }
+
+    const homDiff: Record<string, unknown> = {};
+    for (const k of ["uc_number", "consumer_class", "subgroup", "grid_voltage", "inverter_phases", "entrance_breaker_a", "entrance_environment", "generation_installed"]) {
+      if (Object.prototype.hasOwnProperty.call(diff, k)) homDiff[k] = diff[k];
+    }
+    if (Object.keys(homDiff).length > 0) {
+      const savedDossier = await saveProjectHomologationConfig(project.id, homDiff as Partial<HomologationConfigInput>, {
+        versaoBase: currentVersion,
+        mutationId: mutationId ? `${mutationId}-h` : undefined,
+        draftMode,
+        draftEtapa: "cliente_uc",
+      });
+      setDossier(savedDossier);
+      if (savedDossier.project_versao) currentVersion = savedDossier.project_versao;
+      coordinator?.syncServerVersion(currentVersion, { section: "cliente_uc", broadcast: true, markSaved: true });
+      if ("uc_number" in homDiff) baselineRef.current.ucNumber = String(homDiff.uc_number ?? "");
+      if ("consumer_class" in homDiff) baselineRef.current.consumerClass = String(homDiff.consumer_class ?? "");
+      if ("subgroup" in homDiff) baselineRef.current.subgroup = String(homDiff.subgroup ?? "");
+      if ("grid_voltage" in homDiff) baselineRef.current.gridVoltage = String(homDiff.grid_voltage ?? "");
+      if ("inverter_phases" in homDiff) baselineRef.current.inverterPhases = String(homDiff.inverter_phases ?? "");
+      if ("entrance_breaker_a" in homDiff) {
+        baselineRef.current.entranceBreakerA =
+          homDiff.entrance_breaker_a !== null && homDiff.entrance_breaker_a !== undefined
+            ? String(homDiff.entrance_breaker_a)
+            : "";
+      }
+      if ("entrance_environment" in homDiff) baselineRef.current.entranceEnvironment = String(homDiff.entrance_environment ?? "");
+      if ("generation_installed" in homDiff) {
+        baselineRef.current.generationInstalled =
+          homDiff.generation_installed === true ? "sim" : homDiff.generation_installed === false ? "nao" : "";
+      }
+    }
+
+    const flowDiff: Record<string, unknown> = {};
+    for (const k of ["latitude", "longitude", "coordenada_confirmada"]) {
+      if (Object.prototype.hasOwnProperty.call(diff, k)) flowDiff[k] = diff[k];
+    }
+    if (Object.keys(flowDiff).length > 0) {
+      updatedFlow = await updateProjectGuidedFlow(
+        project.id,
+        { etapa_atual: "cliente_uc", ...flowDiff },
+        {
+          versaoBase: currentVersion,
+          mutationId: mutationId ? `${mutationId}-f` : undefined,
+          draftMode,
+          draftEtapa: "cliente_uc",
+        },
+      );
+      if (updatedFlow.project_versao) currentVersion = updatedFlow.project_versao;
+      coordinator?.syncServerVersion(currentVersion, { section: "cliente_uc", broadcast: true, markSaved: true });
+      if ("latitude" in flowDiff) baselineRef.current.latitude = String(flowDiff.latitude ?? "");
+      if ("longitude" in flowDiff) baselineRef.current.longitude = String(flowDiff.longitude ?? "");
+      if ("coordenada_confirmada" in flowDiff) baselineRef.current.coordConfirmed = Boolean(flowDiff.coordenada_confirmada);
+    }
+
+    return { version: currentVersion, updatedProj, updatedFlow };
+  }
+
+  const autosave = useSectionAutosave<Record<string, unknown>>({
+    coordinator,
+    sectionId: "cliente_uc_entry",
+    draftEtapa: "cliente_uc",
+    saveFn: async (diff, opts) => {
+      const res = await applyDiffPayload(
+        diff,
+        opts.versaoBase ?? coordinator?.getVersao() ?? project.versao,
+        opts.mutationId,
+        true,
+      );
+      onAutosaved?.(res.updatedProj, res.updatedFlow);
+      return res.version;
+    },
+    onReloadSection: async () => {
+      if (onReloadProject) await onReloadProject();
+    },
+    onApplyToDuplicate: async (dupId, snapshot) => {
+      let dupVer = 1;
+      const projDiff: Record<string, unknown> = {};
+      for (const k of ["connection_type", "client_name", "client_document", "client_phone", "client_email", "installation_address"]) {
+        if (k in snapshot) projDiff[k] = snapshot[k];
+      }
+      if (Object.keys(projDiff).length > 0) {
+        const up = await updateProject(dupId, projDiff as ProjectUpdateInput, { versaoBase: dupVer, draftMode: true });
+        dupVer = up.versao;
+      }
+      const homDiff: Record<string, unknown> = {};
+      for (const k of ["uc_number", "consumer_class", "subgroup", "grid_voltage", "inverter_phases", "entrance_breaker_a", "entrance_environment", "generation_installed"]) {
+        if (k in snapshot) homDiff[k] = snapshot[k];
+      }
+      if (Object.keys(homDiff).length > 0) {
+        const hd = await saveProjectHomologationConfig(dupId, homDiff as Partial<HomologationConfigInput>, {
+          versaoBase: dupVer,
+          draftMode: true,
+        });
+        if (hd.project_versao) dupVer = hd.project_versao;
+      }
+      const flowDiff: Record<string, unknown> = {};
+      for (const k of ["latitude", "longitude", "coordenada_confirmada"]) {
+        if (k in snapshot) flowDiff[k] = snapshot[k];
+      }
+      if (Object.keys(flowDiff).length > 0) {
+        await updateProjectGuidedFlow(dupId, { etapa_atual: "cliente_uc", ...flowDiff }, {
+          versaoBase: dupVer,
+          draftMode: true,
+        });
+      }
+    },
+  });
+
+  function scheduleEntryChange(overrides: Partial<EntryDraftValues>) {
+    if (overrides.clientName !== undefined) setClientName(overrides.clientName);
+    if (overrides.clientDocument !== undefined) setClientDocument(overrides.clientDocument);
+    if (overrides.clientPhone !== undefined) setClientPhone(overrides.clientPhone);
+    if (overrides.clientEmail !== undefined) setClientEmail(overrides.clientEmail);
+    if (overrides.installationAddress !== undefined) setInstallationAddress(overrides.installationAddress);
+    if (overrides.connectionType !== undefined) setConnectionType(overrides.connectionType);
+    if (overrides.ucNumber !== undefined) setUcNumber(overrides.ucNumber);
+    if (overrides.consumerClass !== undefined) setConsumerClass(overrides.consumerClass);
+    if (overrides.subgroup !== undefined) setSubgroup(overrides.subgroup);
+    if (overrides.gridVoltage !== undefined) setGridVoltage(overrides.gridVoltage);
+    if (overrides.inverterPhases !== undefined) setInverterPhases(overrides.inverterPhases);
+    if (overrides.entranceBreakerA !== undefined) setEntranceBreakerA(overrides.entranceBreakerA);
+    if (overrides.entranceEnvironment !== undefined) setEntranceEnvironment(overrides.entranceEnvironment);
+    if (overrides.generationInstalled !== undefined) setGenerationInstalled(overrides.generationInstalled);
+    if (overrides.latitude !== undefined) setLatitude(overrides.latitude);
+    if (overrides.longitude !== undefined) setLongitude(overrides.longitude);
+    if (overrides.coordConfirmed !== undefined) setCoordConfirmed(overrides.coordConfirmed);
+    const diff = buildDiffFromValues(buildCurrentValues(overrides));
+    if (Object.keys(diff).length > 0) {
+      autosave.scheduleSave(diff);
+    } else {
+      autosave.cancelPending();
+    }
+  }
+
   async function handlePhotoUpload(kind: "entrance_photo" | "breaker_photo", file: File | null) {
     if (!file) return;
     setUploadingPhoto(kind);
     setFeedback(null);
     try {
-      const res = await uploadHomologationPhoto(project.id, kind, file);
+      const res = await uploadHomologationPhoto(project.id, kind, file, {
+        versaoBase: coordinator?.getVersao(),
+      });
       if (kind === "entrance_photo") setEntrancePhotoUrl(res.file_url);
       else setBreakerPhotoUrl(res.file_url);
+      const nextVer = res.project_versao ? Number(res.project_versao) : undefined;
+      if (nextVer && Number.isInteger(nextVer)) {
+        coordinator?.syncServerVersion(nextVer, {
+          section: "cliente_uc",
+          broadcast: true,
+          markSaved: true,
+        });
+      }
       setFeedback({ type: "success", text: `Foto enviada: ${res.original_filename}.` });
     } catch (err) {
+      if (isVersionConflictError(err) && coordinator) {
+        coordinator.reportConflict({
+          sectionId: "cliente_uc_entry",
+          conflict: err.conflict,
+          localSnapshot: {},
+          onApplyResolved: async () => {
+            coordinator.clearConflict();
+            if (onReloadProject) await onReloadProject();
+          },
+          onReloadSection: async () => {
+            coordinator.clearConflict();
+            if (onReloadProject) await onReloadProject();
+          },
+          onApplyToDuplicate: async () => {
+            coordinator.clearConflict();
+          },
+        });
+        return;
+      }
       setFeedback({
         type: "error",
         text: err instanceof Error ? err.message : "Erro ao enviar foto.",
@@ -200,65 +530,71 @@ export function ClientUcStep({
   }
 
   async function handleSave(advance: boolean) {
-    if (docFormatError || breakerFormatError) {
+    if (advance && (docFormatError || breakerFormatError)) {
       setFeedback({
         type: "error",
-        text: "Corrija o formato inválido destacado antes de salvar.",
+        text: "Corrija o formato inválido destacado antes de continuar.",
       });
       return;
     }
     setSaving(true);
     setFeedback(null);
     try {
-      await updateProject(project.id, {
-        client_name: clientName.trim() || project.client_name,
-        client_document: clientDocument.trim(),
-        client_phone: clientPhone.trim(),
-        client_email: clientEmail.trim(),
-        installation_address: installationAddress.trim(),
-        connection_type: connectionType,
-      });
+      const diff = buildDiffFromValues(buildCurrentValues());
+      if (Object.keys(diff).length > 0 && coordinator) {
+        const ok = await autosave.flush(diff, { draftMode: !advance });
+        if (!ok) return;
+      } else if (Object.keys(diff).length > 0) {
+        await applyDiffPayload(diff, project.versao, undefined, !advance);
+      }
 
-      const isEnergisaStep = flow.manifesto.identidade.id.startsWith("energisa");
-      const homPayload: HomologationConfigInput = {
-        uc_number: ucNumber.trim(),
-        consumer_class: consumerClass,
-        subgroup,
-        entrance_breaker_a: breakerNum ? Math.round(breakerNum) : null,
-        grid_voltage: (gridVoltage || null) as HomologationConfigInput["grid_voltage"],
-        inverter_phases: (inverterPhases || null) as HomologationConfigInput["inverter_phases"],
-        ...(isEnergisaStep
-          ? {
-              entrance_environment: (entranceEnvironment || null) as HomologationConfigInput["entrance_environment"],
-              generation_installed:
-                generationInstalled === "sim" ? true : generationInstalled === "nao" ? false : null,
-            }
-          : {}),
-        dc_cable_distance_m: dossier?.calculations.dc_cable_distance_m ?? 12,
-        ac_cable_distance_m: dossier?.calculations.ac_cable_distance_m ?? 15,
-        min_ambient_temp_c: dossier?.calculations.min_ambient_temp_c ?? 5,
-        remote_self_consumption: dossier?.remote_self_consumption ?? false,
-        credit_allocations: dossier?.credit_allocations ?? [],
-        entrance_photo_url: entrancePhotoUrl,
-        breaker_photo_url: breakerPhotoUrl,
-        module_doc_id: dossier?.linked_module_doc?.id ?? null,
-        inverter_doc_id: dossier?.linked_inverter_doc?.id ?? null,
-      };
-      await saveProjectHomologationConfig(project.id, homPayload);
-
-      const updatedFlow = await updateProjectGuidedFlow(project.id, {
-        etapa_atual: "cliente_uc",
-        avancar: advance,
-        latitude: latitude.trim(),
-        longitude: longitude.trim(),
-        coordenada_confirmada: coordConfirmed,
-      });
+      const nextVer = coordinator?.getVersao() ?? project.versao;
+      let updatedFlow: GuidedFlowResponse;
+      if (advance) {
+        updatedFlow = await updateProjectGuidedFlow(
+          project.id,
+          {
+            etapa_atual: "cliente_uc",
+            avancar: true,
+          },
+          { versaoBase: nextVer },
+        );
+        coordinator?.syncServerVersion(updatedFlow.project_versao, {
+          section: "cliente_uc",
+          broadcast: true,
+          markSaved: true,
+        });
+      } else {
+        updatedFlow = await updateProjectGuidedFlow(project.id, {
+          etapa_atual: "cliente_uc",
+        });
+      }
 
       onSaved(await getProject(project.id), updatedFlow);
       if (!advance) {
         setFeedback({ type: "success", text: "Rascunho da etapa Cliente e UC salvo." });
       }
     } catch (err) {
+      if (isVersionConflictError(err) && coordinator) {
+        coordinator.reportConflict({
+          sectionId: "cliente_uc_entry",
+          conflict: err.conflict,
+          localSnapshot: buildDiffFromValues(buildCurrentValues()),
+          onApplyResolved: async (merged, targetVersion) => {
+            await applyDiffPayload(merged, targetVersion, undefined, true);
+            coordinator.clearConflict();
+            onSaved(await getProject(project.id), flow);
+          },
+          onReloadSection: async () => {
+            coordinator.clearConflict();
+            if (onReloadProject) await onReloadProject();
+          },
+          onApplyToDuplicate: async () => {
+            coordinator.clearConflict();
+          },
+        });
+        return;
+      }
       setFeedback({
         type: "error",
         text: err instanceof Error ? err.message : "Não foi possível salvar os dados desta etapa.",
@@ -332,7 +668,8 @@ export function ClientUcStep({
               <Input
                 id="field-client_name"
                 value={clientName}
-                onChange={(e) => setClientName(e.target.value)}
+                onChange={(e) => scheduleEntryChange({ clientName: e.target.value })}
+                onBlur={() => void autosave.flush()}
                 className="mt-1 min-h-11"
               />
             </div>
@@ -345,7 +682,8 @@ export function ClientUcStep({
                 id="field-client_document"
                 value={clientDocument}
                 placeholder="000.000.000-00"
-                onChange={(e) => setClientDocument(e.target.value)}
+                onChange={(e) => scheduleEntryChange({ clientDocument: e.target.value })}
+                onBlur={() => void autosave.flush()}
                 aria-invalid={Boolean(docFormatError)}
                 className={cn(
                   "mt-1 min-h-11 font-mono",
@@ -367,7 +705,8 @@ export function ClientUcStep({
                 id="field-uc_number"
                 value={ucNumber}
                 placeholder="Ex.: 1002345678"
-                onChange={(e) => setUcNumber(e.target.value)}
+                onChange={(e) => scheduleEntryChange({ ucNumber: e.target.value })}
+                onBlur={() => void autosave.flush()}
                 className="mt-1 min-h-11 font-mono"
               />
             </div>
@@ -379,7 +718,8 @@ export function ClientUcStep({
               <Input
                 id="field-installation_address"
                 value={installationAddress}
-                onChange={(e) => setInstallationAddress(e.target.value)}
+                onChange={(e) => scheduleEntryChange({ installationAddress: e.target.value })}
+                onBlur={() => void autosave.flush()}
                 className="mt-1 min-h-11"
               />
             </div>
@@ -391,7 +731,8 @@ export function ClientUcStep({
               <Input
                 id="field-client_phone"
                 value={clientPhone}
-                onChange={(e) => setClientPhone(e.target.value)}
+                onChange={(e) => scheduleEntryChange({ clientPhone: e.target.value })}
+                onBlur={() => void autosave.flush()}
                 className="mt-1 min-h-11"
               />
             </div>
@@ -404,7 +745,8 @@ export function ClientUcStep({
                 id="field-client_email"
                 type="email"
                 value={clientEmail}
-                onChange={(e) => setClientEmail(e.target.value)}
+                onChange={(e) => scheduleEntryChange({ clientEmail: e.target.value })}
+                onBlur={() => void autosave.flush()}
                 className="mt-1 min-h-11"
               />
             </div>
@@ -418,9 +760,11 @@ export function ClientUcStep({
             longitude={longitude}
             confirmada={coordConfirmed}
             onChange={(next) => {
-              setLatitude(next.latitude);
-              setLongitude(next.longitude);
-              setCoordConfirmed(next.confirmada);
+              scheduleEntryChange({
+                latitude: next.latitude,
+                longitude: next.longitude,
+                coordConfirmed: next.confirmada,
+              });
             }}
           />
         </CardContent>
@@ -475,7 +819,8 @@ export function ClientUcStep({
                   <Select
                     id="field-connection_type"
                     value={connectionType}
-                    onChange={(e) => setConnectionType(e.target.value as ConnectionType)}
+                    onChange={(e) => scheduleEntryChange({ connectionType: e.target.value as ConnectionType })}
+                    onBlur={() => void autosave.flush()}
                     className="mt-1 min-h-11"
                   >
                     <option value="Monofásico">Monofásico</option>
@@ -491,7 +836,8 @@ export function ClientUcStep({
                   <Select
                     id="field-grid_voltage"
                     value={gridVoltage}
-                    onChange={(e) => setGridVoltage(e.target.value)}
+                    onChange={(e) => scheduleEntryChange({ gridVoltage: e.target.value })}
+                    onBlur={() => void autosave.flush()}
                     className="mt-1 min-h-11"
                   >
                     <option value="">Selecione conforme fatura/padrão</option>
@@ -514,7 +860,8 @@ export function ClientUcStep({
                     max={1000}
                     value={entranceBreakerA}
                     placeholder="Ex.: 50, 63, 70, 100"
-                    onChange={(e) => setEntranceBreakerA(e.target.value)}
+                    onChange={(e) => scheduleEntryChange({ entranceBreakerA: e.target.value })}
+                    onBlur={() => void autosave.flush()}
                     aria-invalid={Boolean(breakerFormatError)}
                     className={cn(
                       "mt-1 min-h-11 font-mono",
@@ -535,7 +882,8 @@ export function ClientUcStep({
                   <Select
                     id="field-inverter_phases"
                     value={inverterPhases}
-                    onChange={(e) => setInverterPhases(e.target.value)}
+                    onChange={(e) => scheduleEntryChange({ inverterPhases: e.target.value })}
+                    onBlur={() => void autosave.flush()}
                     className="mt-1 min-h-11"
                   >
                     <option value="">Selecione as fases de saída</option>
@@ -552,7 +900,8 @@ export function ClientUcStep({
                   <Select
                     id="field-consumer_class"
                     value={consumerClass}
-                    onChange={(e) => setConsumerClass(e.target.value)}
+                    onChange={(e) => scheduleEntryChange({ consumerClass: e.target.value })}
+                    onBlur={() => void autosave.flush()}
                     className="mt-1 min-h-11"
                   >
                     <option value="">Selecione a classe de consumo</option>
@@ -569,7 +918,8 @@ export function ClientUcStep({
                   <Select
                     id="field-subgroup"
                     value={subgroup}
-                    onChange={(e) => setSubgroup(e.target.value)}
+                    onChange={(e) => scheduleEntryChange({ subgroup: e.target.value })}
+                    onBlur={() => void autosave.flush()}
                     className="mt-1 min-h-11"
                   >
                     <option value="">Selecione o grupo / subgrupo</option>
@@ -588,7 +938,8 @@ export function ClientUcStep({
                       <Select
                         id="field-entrance_environment"
                         value={entranceEnvironment}
-                        onChange={(e) => setEntranceEnvironment(e.target.value)}
+                        onChange={(e) => scheduleEntryChange({ entranceEnvironment: e.target.value })}
+                        onBlur={() => void autosave.flush()}
                         className="mt-1 min-h-11"
                       >
                         <option value="">Selecione o ambiente</option>
@@ -605,7 +956,8 @@ export function ClientUcStep({
                       <Select
                         id="field-generation_installed"
                         value={generationInstalled}
-                        onChange={(e) => setGenerationInstalled(e.target.value)}
+                        onChange={(e) => scheduleEntryChange({ generationInstalled: e.target.value })}
+                        onBlur={() => void autosave.flush()}
                         className="mt-1 min-h-11"
                       >
                         <option value="">Selecione</option>

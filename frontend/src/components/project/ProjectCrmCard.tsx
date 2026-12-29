@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StatusAlert } from "@/components/ui/status-alert";
 import { Textarea } from "@/components/ui/textarea";
+import type { ProjectAutosaveCoordinator } from "@/hooks/useProjectAutosave";
 import { getProjectCrm, saveProjectCrm } from "@/lib/api";
 import { formatDateBR } from "@/lib/formatters";
 import type { CrmStage, CrmUpdate, ProjectCrm } from "@/lib/types";
@@ -77,7 +78,13 @@ function currentStage(form: CrmUpdate): CrmStage {
   return stage;
 }
 
-export function ProjectCrmCard({ projectId }: { projectId: string }) {
+export function ProjectCrmCard({
+  projectId,
+  coordinator = null,
+}: {
+  projectId: string;
+  coordinator?: ProjectAutosaveCoordinator | null;
+}) {
   const [form, setForm] = useState<CrmUpdate | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -134,7 +141,15 @@ export function ProjectCrmCard({ projectId }: { projectId: string }) {
     setSaving(true);
     setError("");
     try {
-      setForm(toForm(await saveProjectCrm(projectId, payload)));
+      const updated = await saveProjectCrm(projectId, payload, {
+        versaoBase: coordinator?.getVersao(),
+      });
+      setForm(toForm(updated));
+      coordinator?.syncServerVersion(updated.project_versao, {
+        section: "visao_geral",
+        broadcast: true,
+        markSaved: true,
+      });
       setSaved(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro ao salvar acompanhamento.");

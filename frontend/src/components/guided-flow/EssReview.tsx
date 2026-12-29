@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { ProjectAutosaveCoordinator } from "@/hooks/useProjectAutosave";
 import { ApiResponseError, confirmEssItem, getProjectGuidedFlow, uploadGuidedFlowDocument } from "@/lib/api";
 import type { EssReviewReport, GuidedFlowResponse } from "@/lib/types";
 
@@ -11,11 +12,12 @@ type Props = {
   report: EssReviewReport;
   deadlines: string[];
   onFlowUpdated: (flow: GuidedFlowResponse) => void;
+  coordinator?: ProjectAutosaveCoordinator | null;
 };
 type Item = EssReviewReport["items"][number];
 const actionStyle = "h-auto min-h-11 max-w-full whitespace-normal py-2 [overflow-wrap:anywhere]";
 
-export function EssReview({ projectId, report, deadlines, onFlowUpdated }: Props) {
+export function EssReview({ projectId, report, deadlines, onFlowUpdated, coordinator = null }: Props) {
   const [reference, setReference] = useState("");
   const [busy, setBusy] = useState("");
   const [editing, setEditing] = useState("");
@@ -44,6 +46,11 @@ export function EssReview({ projectId, report, deadlines, onFlowUpdated }: Props
     try {
       const next = await work();
       edit("");
+      coordinator?.syncServerVersion(next.project_versao, {
+        section: "revisao_final",
+        broadcast: true,
+        markSaved: true,
+      });
       onFlowUpdated(next);
       focus(item.id);
     } catch (err) {
@@ -75,12 +82,16 @@ export function EssReview({ projectId, report, deadlines, onFlowUpdated }: Props
     )
       return;
     void submit(item, () =>
-      confirmEssItem(projectId, {
-        fingerprint: report.fingerprint,
-        item: item.id,
-        choice,
-        reference: choice === "gov_br_aceite" ? reference.trim() : undefined,
-      }),
+      confirmEssItem(
+        projectId,
+        {
+          fingerprint: report.fingerprint,
+          item: item.id,
+          choice,
+          reference: choice === "gov_br_aceite" ? reference.trim() : undefined,
+        },
+        { versaoBase: coordinator?.getVersao() },
+      ),
     );
   }
 
@@ -96,7 +107,21 @@ export function EssReview({ projectId, report, deadlines, onFlowUpdated }: Props
     )
       return;
     void submit(item, async () => {
-      await uploadGuidedFlowDocument(projectId, evidence.kind, file, evidence.stored_sha256);
+      const up = await uploadGuidedFlowDocument(
+        projectId,
+        evidence.kind,
+        file,
+        evidence.stored_sha256,
+        { versaoBase: coordinator?.getVersao() },
+      );
+      const nextVer = up.project_versao ? Number(up.project_versao) : undefined;
+      if (nextVer && Number.isInteger(nextVer)) {
+        coordinator?.syncServerVersion(nextVer, {
+          section: "revisao_final",
+          broadcast: true,
+          markSaved: true,
+        });
+      }
       return getProjectGuidedFlow(projectId);
     });
   }

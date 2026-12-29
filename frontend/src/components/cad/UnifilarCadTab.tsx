@@ -50,16 +50,22 @@ import type {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+import type { ProjectAutosaveCoordinator } from "@/hooks/useProjectAutosave";
+
 interface UnifilarCadTabProps {
   project: Project;
   guidedMode?: boolean;
   onArtifactGenerated?: () => void;
+  coordinator?: ProjectAutosaveCoordinator | null;
+  onReloadProject?: () => Promise<void>;
 }
 
 export function UnifilarCadTab({
   project,
   guidedMode = false,
   onArtifactGenerated,
+  coordinator = null,
+  onReloadProject,
 }: UnifilarCadTabProps) {
   const [mode, setMode] = useState<UnifilarMode>("complete");
   const [sheetFormat, setSheetFormat] = useState<SheetFormat>();
@@ -538,6 +544,8 @@ export function UnifilarCadTab({
           projectId={project.id}
           filename={preview.dxf_filename}
           options={options}
+          coordinator={coordinator}
+          onReloadProject={onReloadProject}
           onClose={() => setEditing(false)}
           onSaved={(revision) => {
             setEditing(false);

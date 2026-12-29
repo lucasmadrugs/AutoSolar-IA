@@ -3,7 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { SolarHistory } from "@/components/sizing/SolarHistory";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -28,7 +28,10 @@ import { ProjectOverviewHub } from "@/components/guided-flow/ProjectOverviewHub"
 import { UtilityDocumentsStep } from "@/components/guided-flow/UtilityDocumentsStep";
 import { UtilityNormasDrawer } from "@/components/library/UtilityNormasDrawer";
 import { usePlatformContext } from "@/components/layout/PlatformContext";
+import { ProjectAutosaveStatus } from "@/components/project/ProjectAutosaveStatus";
+import { ProjectConflictDialog } from "@/components/project/ProjectConflictDialog";
 import { ProjectCrmCard } from "@/components/project/ProjectCrmCard";
+import { ProjectOtherTabBanner } from "@/components/project/ProjectOtherTabBanner";
 import { HomologationDossierTab } from "@/components/homologation/HomologationDossierTab";
 import { CommercialProposalTab } from "@/components/proposal/CommercialProposalTab";
 import { CompleteSizingTab } from "@/components/sizing/CompleteSizingTab";
@@ -42,8 +45,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton";
 import { StatusAlert } from "@/components/ui/status-alert";
+import { useProjectAutosaveCoordinator } from "@/hooks/useProjectAutosave";
 import {
   anonymizeClienteLgpd,
+  duplicateProject,
   getDocumentSignedDownloadUrl,
   getProject,
   getProjectGuidedFlow,
@@ -52,6 +57,7 @@ import {
   updateProjectGuidedFlow,
 } from "@/lib/api";
 import { formatDateBR } from "@/lib/formatters";
+import { isVersionConflictError } from "@/lib/projectAutosave";
 import type {
   EtapaDestinoId,
   EtapaFluxoId,
@@ -86,6 +92,7 @@ const STEP_NUM_BY_ID: Partial<Record<EtapaFluxoId, number>> = {
 
 function ProjectDetailContent() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const justCreated = searchParams.get("created") === "1";
   const tabParam = searchParams.get("tab");
@@ -96,6 +103,7 @@ function ProjectDetailContent() {
   const [focusSubetapa, setFocusSubetapa] = useState<string | null>(null);
   const [focusField, setFocusField] = useState<string | null>(null);
   const [siteNotice, setSiteNotice] = useState("");
+  const [reloadNonce, setReloadNonce] = useState(0);
 
   const [datasheetPreview, setDatasheetPreview] = useState<DatasheetPreviewTarget | null>(null);
   const [updatingUtility, setUpdatingUtility] = useState<boolean>(false);
@@ -112,11 +120,42 @@ function ProjectDetailContent() {
 
   const { setProjectContext } = usePlatformContext();
 
+  const coordinator = useProjectAutosaveCoordinator({
+    projectId: project?.id ?? params?.id ?? "",
+    initialVersion: project?.versao ?? 1,
+    initialUpdatedAt: project?.updated_at ?? null,
+  });
+
   const refreshFlow = useCallback(async (projectId: string) => {
     const nextFlow = await getProjectGuidedFlow(projectId);
     setFlow(nextFlow);
+    if (nextFlow.project_versao) {
+      coordinator.syncServerVersion(nextFlow.project_versao);
+    }
     return nextFlow;
-  }, []);
+  }, [coordinator]);
+
+  const reloadProjectAndFlow = useCallback(async () => {
+    const targetId = project?.id ?? params?.id;
+    if (!targetId) return;
+    const [projData, flowData] = await Promise.all([
+      getProject(targetId),
+      getProjectGuidedFlow(targetId),
+    ]);
+    setProject(projData);
+    setFlow(flowData);
+    coordinator.clearOtherTabNotice();
+    coordinator.clearConflict();
+    coordinator.syncServerVersion(projData.versao, { updatedAt: projData.updated_at });
+    setReloadNonce((n) => n + 1);
+  }, [coordinator, params?.id, project?.id]);
+
+  const handleDuplicateFromConflict = useCallback(async () => {
+    if (!project || !coordinator.activeConflict) return;
+    const dup = await duplicateProject(project.id);
+    await coordinator.activeConflict.onApplyToDuplicate(dup.id);
+    router.push(`/projetos/${dup.id}`);
+  }, [coordinator, project, router]);
 
   useEffect(() => {
     if (!project) {
@@ -153,11 +192,14 @@ function ProjectDetailContent() {
           const reqNum = STEP_NUM_BY_ID[requested];
           if (!reqNum || reqNum <= flowData.maior_etapa_desbloqueada) {
             setActiveEtapa(requested);
+            setFocusSubetapa(null);
           } else {
             setActiveEtapa(flowData.etapa_atual);
+            setFocusSubetapa(flowData.subetapa_atual ?? null);
           }
         } else {
           setActiveEtapa(flowData.etapa_atual);
+          setFocusSubetapa(flowData.subetapa_atual ?? null);
         }
       })
       .catch((err) => {
@@ -177,6 +219,8 @@ function ProjectDetailContent() {
     if (reqNum && reqNum > flow.maior_etapa_desbloqueada) {
       return; // Bloqueia pulo para etapa não visitada
     }
+    const ok = await coordinator.flushAll();
+    if (!ok) return;
     setFocusField(null);
     setFocusSubetapa(null);
     setActiveEtapa(next);
@@ -193,9 +237,20 @@ function ProjectDetailContent() {
     setAdvancingStep(true);
     setFeedback(null);
     try {
-      const updated = await updateProjectGuidedFlow(project.id, {
-        etapa_atual: currentStep,
-        avancar: true,
+      const flushed = await coordinator.flushAll();
+      if (!flushed) return;
+      const updated = await updateProjectGuidedFlow(
+        project.id,
+        {
+          etapa_atual: currentStep,
+          avancar: true,
+        },
+        { versaoBase: coordinator.getVersao() },
+      );
+      coordinator.syncServerVersion(updated.project_versao, {
+        section: currentStep,
+        broadcast: true,
+        markSaved: true,
       });
       setFlow(updated);
       setActiveEtapa(updated.etapa_atual);
@@ -203,6 +258,23 @@ function ProjectDetailContent() {
       setFocusSubetapa(null);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
+      if (isVersionConflictError(err)) {
+        coordinator.reportConflict({
+          sectionId: currentStep,
+          conflict: err.conflict,
+          localSnapshot: {},
+          onApplyResolved: async () => {
+            await reloadProjectAndFlow();
+          },
+          onReloadSection: async () => {
+            await reloadProjectAndFlow();
+          },
+          onApplyToDuplicate: async () => {
+            coordinator.clearConflict();
+          },
+        });
+        return;
+      }
       setFeedback({
         type: "error",
         text: err instanceof Error ? err.message : "Não foi possível avançar para a próxima etapa.",
@@ -224,6 +296,8 @@ function ProjectDetailContent() {
     campo?: string | null,
   ) {
     if (!project || !flow) return;
+    const ok = await coordinator.flushAll();
+    if (!ok) return;
     if (etapa === "documentos_concessionaria") {
       setEtapa4View("documentos");
     }
@@ -271,6 +345,8 @@ function ProjectDetailContent() {
       ]);
       setProject(refreshedProj);
       setFlow(refreshedFlow);
+      coordinator.syncServerVersion(refreshedProj.versao, { updatedAt: refreshedProj.updated_at });
+      setReloadNonce((n) => n + 1);
       setConfirmAnonymize(false);
       setFeedback({ type: "success", text: res.mensagem });
     } catch (err) {
@@ -285,14 +361,55 @@ function ProjectDetailContent() {
 
   async function handleChangeUtility(nextUtility: string) {
     if (!project || !nextUtility || nextUtility === project.utility_company) return;
+    const flushed = await coordinator.flushAll();
+    if (!flushed) return;
     setUpdatingUtility(true);
     setFeedback(null);
     try {
-      const updated = await updateProject(project.id, { utility_company: nextUtility });
+      const updated = await updateProject(
+        project.id,
+        { utility_company: nextUtility },
+        { versaoBase: coordinator.getVersao() },
+      );
+      coordinator.syncServerVersion(updated.versao, {
+        section: "cliente_uc",
+        broadcast: true,
+        markSaved: true,
+        updatedAt: updated.updated_at,
+      });
       const nextFlow = await getProjectGuidedFlow(project.id);
       setProject(updated);
       setFlow(nextFlow);
+      setReloadNonce((n) => n + 1);
     } catch (err) {
+      if (isVersionConflictError(err)) {
+        coordinator.reportConflict({
+          sectionId: "cliente_uc",
+          conflict: err.conflict,
+          localSnapshot: { utility_company: nextUtility },
+          onApplyResolved: async (merged, targetVersion) => {
+            const updated = await updateProject(project.id, merged, { versaoBase: targetVersion });
+            coordinator.clearConflict();
+            coordinator.syncServerVersion(updated.versao, {
+              section: "cliente_uc",
+              broadcast: true,
+              markSaved: true,
+              updatedAt: updated.updated_at,
+            });
+            setProject(updated);
+            setFlow(await getProjectGuidedFlow(project.id));
+            setReloadNonce((n) => n + 1);
+          },
+          onReloadSection: async () => {
+            await reloadProjectAndFlow();
+          },
+          onApplyToDuplicate: async (dupId) => {
+            await updateProject(dupId, { utility_company: nextUtility }, { versaoBase: 1, draftMode: true });
+            coordinator.clearConflict();
+          },
+        });
+        return;
+      }
       setFeedback({
         type: "error",
         text: err instanceof Error ? err.message : "Erro ao atualizar concessionária do projeto.",
@@ -305,7 +422,15 @@ function ProjectDetailContent() {
   async function handleDismissUtilitySwitchNotice() {
     if (!project) return;
     try {
-      const updated = await updateProjectGuidedFlow(project.id, { dispensar_aviso_troca: true });
+      const updated = await updateProjectGuidedFlow(
+        project.id,
+        { dispensar_aviso_troca: true },
+        { versaoBase: coordinator.getVersao() },
+      );
+      coordinator.syncServerVersion(updated.project_versao, {
+        section: "cliente_uc",
+        broadcast: true,
+      });
       setFlow(updated);
     } catch {
       // ignora
@@ -355,10 +480,9 @@ function ProjectDetailContent() {
   const refreshSavedProject = () => {
     void Promise.all([getProject(project.id), getProjectGuidedFlow(project.id)])
       .then(([saved, nextFlow]) => {
-        setProject((previous) =>
-          previous?.id === saved.id && previous.updated_at === project.updated_at ? saved : previous,
-        );
+        setProject(saved);
         setFlow(nextFlow);
+        coordinator.syncServerVersion(saved.versao, { updatedAt: saved.updated_at });
       })
       .catch(() =>
         setFeedback({ type: "error", text: "Reabra o projeto para conferir os dados atualizados." }),
@@ -412,6 +536,13 @@ function ProjectDetailContent() {
           />
         )}
 
+        {coordinator.otherTabNotice && (
+          <ProjectOtherTabBanner
+            notice={coordinator.otherTabNotice}
+            onReload={() => void reloadProjectAndFlow()}
+          />
+        )}
+
         {feedback && (
           <StatusAlert
             id="project-feedback-banner"
@@ -443,6 +574,13 @@ function ProjectDetailContent() {
               <span className="text-xs text-[var(--ink-muted)]">
                 Criado em {formatDateBR(project.created_at)}
               </span>
+              <ProjectAutosaveStatus
+                phase={coordinator.phase}
+                lastSavedAt={coordinator.lastSavedAt}
+                errorMessage={coordinator.errorMessage}
+                versao={coordinator.versao}
+                onRetry={coordinator.retryNow}
+              />
             </div>
             <h1 className="font-sans text-2xl font-bold tracking-[-0.025em] text-[var(--ink)] sm:text-[26px]">
               {project.client_name}
@@ -512,7 +650,11 @@ function ProjectDetailContent() {
 
         {/* CRM preservado na Visão geral */}
         <div hidden={activeEtapa !== "visao_geral"}>
-          <ProjectCrmCard key={`${project.id}-${project.anonimizado_lgpd}`} projectId={project.id} />
+          <ProjectCrmCard
+            key={`${project.id}-${project.anonimizado_lgpd}-${reloadNonce}`}
+            projectId={project.id}
+            coordinator={coordinator}
+          />
         </div>
 
         {/* ==================== VISÃO GERAL (HUB) ==================== */}
@@ -533,10 +675,15 @@ function ProjectDetailContent() {
             />
             {!project.anonimizado_lgpd && (
               <SolarHistory
-                key={project.id + project.location.version}
+                key={project.id + project.location.version + reloadNonce}
                 project={project}
+                versaoBase={coordinator.versao}
+                onVersionUpdated={(v) =>
+                  coordinator.syncServerVersion(v, { section: "visao_geral", broadcast: true, markSaved: true })
+                }
                 onChange={(saved) => {
                   setProject(saved);
+                  coordinator.syncServerVersion(saved.versao, { updatedAt: saved.updated_at });
                   void refreshFlow(saved.id);
                 }}
               />
@@ -555,21 +702,32 @@ function ProjectDetailContent() {
               />
             )}
             <ClientSiteTab
-              key={project.updated_at}
+              key={`${project.id}-${reloadNonce}`}
               project={project}
-              onSaved={(saved) => {
+              coordinator={coordinator}
+              onReloadProject={reloadProjectAndFlow}
+              onSaved={(saved, opts) => {
                 setProject(saved);
-                setSiteNotice("Dados da instalação salvos. Espelho e dossiê atualizados.");
+                if (!opts?.fromAutosave) {
+                  setSiteNotice("Dados da instalação salvos. Espelho e dossiê atualizados.");
+                }
                 void refreshFlow(saved.id);
               }}
             />
             <ClientUcStep
-              key={`${project.id}-${project.utility_company}-${project.updated_at}-${flow.coordenadas_sirgas.latitude_str}-${flow.coordenadas_sirgas.longitude_str}`}
+              key={`${project.id}-${project.utility_company}-${reloadNonce}`}
               project={project}
               flow={flow}
               focusField={focusField}
               compactEntryOnly
+              coordinator={coordinator}
+              onReloadProject={reloadProjectAndFlow}
               onUtilityChanged={handleChangeUtility}
+              onAutosaved={(updatedProj, updatedFlow) => {
+                if (updatedProj) setProject(updatedProj);
+                if (updatedFlow) setFlow(updatedFlow);
+                else void refreshFlow(project.id);
+              }}
               onSaved={(updatedProj, updatedFlow) => {
                 setProject(updatedProj);
                 setFlow(updatedFlow);
@@ -585,8 +743,10 @@ function ProjectDetailContent() {
           <div className="space-y-5">
             <CompleteSizingTab
               initialKit={searchParams.get("kit")}
-              key={`${project.id}-${project.utility_company}-${project.connection_type}`}
+              key={`${project.id}-${project.utility_company}-${project.connection_type}-${reloadNonce}`}
               project={project}
+              coordinator={coordinator}
+              onReloadProject={reloadProjectAndFlow}
               onProjectUpdated={async (updated) => {
                 setProject(updated);
                 await refreshFlow(updated.id);
@@ -625,11 +785,14 @@ function ProjectDetailContent() {
           <RtBoundary key={project.id} onBack={() => handleSelectEtapa("equipamentos")}>
             <div className="space-y-5">
               <ArtMirrorTab
+                key={`${project.id}-${reloadNonce}`}
                 projectId={project.id}
+                coordinator={coordinator}
+                onReloadProject={reloadProjectAndFlow}
                 onJump={(step, field) => handleJumpToIssue(step, null, field)}
                 onProposal={() => handleSelectEtapa("proposta")}
                 onDataChanged={() => {
-                  refreshFlow(project.id);
+                  void refreshFlow(project.id);
                   refreshSavedProject();
                 }}
               />
@@ -718,11 +881,13 @@ function ProjectDetailContent() {
 
             {etapa4View === "documentos" ? (
               <UtilityDocumentsStep
-                key={`${project.id}-${flow.manifesto.identidade.id}`}
+                key={`${project.id}-${flow.manifesto.identidade.id}-${reloadNonce}`}
                 project={project}
                 flow={flow}
                 focusSubetapa={focusSubetapa}
                 focusField={focusField}
+                coordinator={coordinator}
+                onReloadProject={reloadProjectAndFlow}
                 onNavigateEtapa={(step, field) => handleJumpToIssue(step, null, field)}
                 onFlowUpdated={(nextFlow) => {
                   setFlow(nextFlow);
@@ -737,7 +902,7 @@ function ProjectDetailContent() {
               />
             ) : (
               <HomologationDossierTab
-                key={`${project.id}-${project.utility_company}-${project.updated_at}`}
+                key={`${project.id}-${project.utility_company}-${reloadNonce}`}
                 project={project}
                 onNavigateEtapa={(step, subetapa, field) =>
                   handleJumpToIssue(step, subetapa ?? null, field ?? null)
@@ -791,11 +956,13 @@ function ProjectDetailContent() {
             </Card>
 
             <UnifilarCadTab
-              key={`${project.id}-${project.utility_company}-${project.updated_at}`}
+              key={`${project.id}-${project.utility_company}-${reloadNonce}`}
               project={project}
               guidedMode
+              coordinator={coordinator}
+              onReloadProject={reloadProjectAndFlow}
               onArtifactGenerated={() => {
-                refreshFlow(project.id);
+                void refreshFlow(project.id);
               }}
             />
 
@@ -827,6 +994,8 @@ function ProjectDetailContent() {
           <FinalReviewStep
             projectId={project.id}
             flow={flow}
+            coordinator={coordinator}
+            onReloadProject={reloadProjectAndFlow}
             onJumpToIssue={handleJumpToIssue}
             onNavigateEtapa={handleSelectEtapa}
             onFlowUpdated={(nextFlow) => {
@@ -872,8 +1041,10 @@ function ProjectDetailContent() {
             />
             <CommercialProposalTab
               onSaved={refreshSavedProject}
-              key={`${project.id}-${project.utility_company}-${project.updated_at}`}
+              key={`${project.id}-${project.utility_company}-${reloadNonce}`}
               project={project}
+              coordinator={coordinator}
+              onReloadProject={reloadProjectAndFlow}
             />
           </div>
         )}
@@ -887,6 +1058,10 @@ function ProjectDetailContent() {
         open={normasDrawerOpen}
         utilityKey={project.utility_company}
         onClose={() => setNormasDrawerOpen(false)}
+      />
+      <ProjectConflictDialog
+        handler={coordinator.activeConflict}
+        onDuplicateProject={handleDuplicateFromConflict}
       />
     </>
   );
