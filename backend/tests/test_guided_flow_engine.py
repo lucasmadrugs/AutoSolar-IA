@@ -16,6 +16,7 @@ from app.core.config import settings
 from app.main import app
 from app.models.project import Project
 from app.services.equipment_library import ensure_default_equipment_library
+from _project_version import url_version_headers
 
 CREATE_HEADERS = {"X-Declaracao": "dados-cliente-v1"}
 EXPORT_HEADERS = {"X-Declaracao": "revisao-tecnica-v1"}
@@ -115,14 +116,14 @@ def test_sequential_navigation_no_skip_and_resume_state(env):
 
     # Não pode pular diretamente para uma etapa nunca visitada (ex.: etapa 4)
     skip = client.put(
-        f"/api/v1/projects/{pid}/guided-flow/state",
+        f"/api/v1/projects/{pid}/guided-flow/state", headers=url_version_headers(client, f"/api/v1/projects/{pid}/guided-flow/state"),
         json={"etapa_atual": "documentos_concessionaria"},
     )
     assert skip.status_code == 422
 
     # Avançar etapa 1 -> desbloqueia etapa 2
     step1 = client.put(
-        f"/api/v1/projects/{pid}/guided-flow/state",
+        f"/api/v1/projects/{pid}/guided-flow/state", headers=url_version_headers(client, f"/api/v1/projects/{pid}/guided-flow/state"),
         json={"etapa_atual": "cliente_uc", "avancar": True},
     )
     assert step1.status_code == 200
@@ -132,7 +133,7 @@ def test_sequential_navigation_no_skip_and_resume_state(env):
 
     # Voltar para etapa 1 é livre e preserva maior_etapa_desbloqueada == 2
     back = client.put(
-        f"/api/v1/projects/{pid}/guided-flow/state",
+        f"/api/v1/projects/{pid}/guided-flow/state", headers=url_version_headers(client, f"/api/v1/projects/{pid}/guided-flow/state"),
         json={"etapa_atual": "cliente_uc"},
     )
     assert back.status_code == 200
@@ -183,7 +184,7 @@ def test_single_source_sirgas_coordinates_decimal_gms_utm(env):
 
     # Salvar coordenada confirmada pelo fluxo guiado (Etapa 1)
     res = client.put(
-        f"/api/v1/projects/{pid}/guided-flow/state",
+        f"/api/v1/projects/{pid}/guided-flow/state", headers=url_version_headers(client, f"/api/v1/projects/{pid}/guided-flow/state"),
         json={
             "latitude": "-22.125600",
             "longitude": "-51.388900",
@@ -214,7 +215,7 @@ def test_stale_invalidation_on_base_data_change_and_utility_switch_preserves_can
 
     # Configura entrada válida da Energisa e gera dossiê de estudo
     cfg_res = client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "99887766",
             "grid_voltage": "127/220",
@@ -228,7 +229,7 @@ def test_stale_invalidation_on_base_data_change_and_utility_switch_preserves_can
 
     # Salva um campo extra específico do módulo Energisa
     client.put(
-        f"/api/v1/projects/{pid}/guided-flow/state",
+        f"/api/v1/projects/{pid}/guided-flow/state", headers=url_version_headers(client, f"/api/v1/projects/{pid}/guided-flow/state"),
         json={"module_fields": {"declaracao_gerador_existente": "Não possui"}},
     )
 
@@ -240,14 +241,14 @@ def test_stale_invalidation_on_base_data_change_and_utility_switch_preserves_can
 
     # Alterar UC invalida o dossiê gerado -> marca como desatualizado (stale)
     client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={"uc_number": "11223344", "grid_voltage": "127/220", "inverter_phases": "L1-L2", "entrance_breaker_a": 50, "generation_installed": False, "entrance_environment": "urbano_sem_pda"},
     )
     flow_stale = client.get(f"/api/v1/projects/{pid}/guided-flow").json()
     assert "dossie" in flow_stale["invalidation"]["desatualizados"]
 
     # Trocar concessionária preserva dados canônicos (UC, cliente, endereço, módulos) e arquiva só o delta anterior
-    patch_res = client.patch(f"/api/v1/projects/{pid}", json={"utility_company": "CPFL Paulista"})
+    patch_res = client.patch(f"/api/v1/projects/{pid}", headers=url_version_headers(client, f"/api/v1/projects/{pid}"), json={"utility_company": "CPFL Paulista"})
     assert patch_res.status_code == 200
     flow_switched = client.get(f"/api/v1/projects/{pid}/guided-flow").json()
     assert flow_switched["aviso_troca_concessionaria"] is not None
@@ -278,7 +279,7 @@ def test_guided_flow_uploads_tenant_isolation_and_lgpd_anonymization(env):
 
     # Upload privado na etapa 4 (ex.: procuração assinada)
     up = c1.post(
-        f"/api/v1/projects/{pid}/guided-flow/upload/procuracao_assinada",
+        f"/api/v1/projects/{pid}/guided-flow/upload/procuracao_assinada", headers=url_version_headers(c1, f"/api/v1/projects/{pid}/guided-flow/upload/procuracao_assinada"),
         files={"file": ("procuracao.pdf", pdf_buf.getvalue(), "application/pdf")},
     )
     assert up.status_code == 200
@@ -286,7 +287,7 @@ def test_guided_flow_uploads_tenant_isolation_and_lgpd_anonymization(env):
 
     # Outro tenant NÃO pode acessar fluxo, upload nem asset (403)
     assert c2.get(f"/api/v1/projects/{pid}/guided-flow").status_code == 403
-    assert c2.put(f"/api/v1/projects/{pid}/guided-flow/state", json={"etapa_atual": "cliente_uc"}).status_code == 403
+    assert c2.put(f"/api/v1/projects/{pid}/guided-flow/state", headers={"X-Project-Version": "1"}, json={"etapa_atual": "cliente_uc"}).status_code == 403
     assert c2.get(file_url).status_code == 403
 
     # Anonimização LGPD remove inclusive o upload do fluxo guiado
@@ -351,16 +352,16 @@ def test_document_fields_follow_client_uc_and_final_review(env, utility):
         ("B1 — Residencial", "B1"),
         ("B2 — Rural", "B2"),
     ]:
-        saved = client.put(base + "/homologation/config", json={"consumer_class": cls, "subgroup": sub})
+        saved = client.put(base + "/homologation/config", headers=url_version_headers(client, base + "/homologation/config"), json={"consumer_class": cls, "subgroup": sub})
         assert saved.status_code == 200, saved.text
         check(cls, sub)
     res = client.put(
-        base + "/guided-flow/state", json={"module_fields": {"consumer_class": "B1", "subgroup": "B1"}}
+        base + "/guided-flow/state", headers=url_version_headers(client, base + "/guided-flow/state"), json={"module_fields": {"consumer_class": "B1", "subgroup": "B1"}}
     )
     assert res.status_code == 200
     assert not {"consumer_class", "subgroup"}.intersection(res.json()["module_fields"])
     assert (
-        client.put(base + "/homologation/config", json={"remote_self_consumption": False}).status_code == 200
+        client.put(base + "/homologation/config", headers=url_version_headers(client, base + "/homologation/config"), json={"remote_self_consumption": False}).status_code == 200
     )
     check("B2 — Rural", "B2")
 
@@ -370,7 +371,7 @@ def test_editable_manifest_select_accepts_only_recognized_options(env):
     base = "/api/v1/projects/" + _create_project(client)["id"] + "/guided-flow"
     field = "declaracao_gerador_existente"
     for value, code in [("Não possui", 200), ("inexistente", 422)]:
-        assert client.put(base + "/state", json={"module_fields": {field: value}}).status_code == code
+        assert client.put(base + "/state", headers=url_version_headers(client, base + "/state"), json={"module_fields": {field: value}}).status_code == code
     assert client.get(base).json()["module_fields"][field] == "Não possui"
 
 
@@ -410,10 +411,10 @@ def test_documents_origin_controls_supply_the_only_values_for_summary(env):
         "remote_self_consumption": True,
         "credit_allocations": [allocation],
     }
-    assert client.put(base + "/homologation/config", json=config).status_code == 200
+    assert client.put(base + "/homologation/config", headers=url_version_headers(client, base + "/homologation/config"), json=config).status_code == 200
     expected = {**config, "applicant_is_holder": False}
     saved = client.put(
-        base + "/guided-flow/state",
+        base + "/guided-flow/state", headers=url_version_headers(client, base + "/guided-flow/state"),
         json={"applicant_is_holder": False, "module_fields": dict.fromkeys(expected, "ignorar")},
     )
     assert saved.status_code == 200

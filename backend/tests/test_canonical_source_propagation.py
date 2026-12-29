@@ -23,6 +23,7 @@ from app.services.canonical_source import (
 )
 from app.services.equipment_library import ensure_default_equipment_library
 from app.services.invoice_extractor import generate_sample_invoice_pdf
+from _project_version import url_version_headers
 
 CREATE_HEADERS = {"X-Declaracao": "dados-cliente-v1"}
 EXTRACT_HEADERS = {"X-Declaracao": "dados-cliente-v1+leitura-automatica-v1"}
@@ -300,13 +301,13 @@ def test_canonical_update_marks_dependent_documents_stale(env):
     gf1 = c.get(f"/api/v1/projects/{pid}/guided-flow").json()
     assert gf1["revisao_final"] is not None
     upd = c.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(c, f"/api/v1/projects/{pid}/homologation/config"),
         json={"uc_number": "102938475", "grid_voltage": "127/220"},
     )
     assert upd.status_code == 200
     # Simula mudança canônica de UC
     upd2 = c.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(c, f"/api/v1/projects/{pid}/homologation/config"),
         json={"uc_number": "999888777", "grid_voltage": "127/220"},
     )
     assert upd2.status_code == 200
@@ -471,7 +472,7 @@ def test_invoice_class_without_subgroup_never_infers_b3_in_storage_or_documents(
     assert prev.status_code == 200, prev.text
     prev_body = prev.json()
     app_res = c.post(
-        f"/api/v1/projects/{mpid}/invoice/apply-merge",
+        f"/api/v1/projects/{mpid}/invoice/apply-merge", headers=url_version_headers(c, f"/api/v1/projects/{mpid}/invoice/apply-merge"),
         json={**prev_body, "decisions": [], "confirmar_fatura_divergente": True},
     )
     assert app_res.status_code == 200, app_res.text
@@ -495,7 +496,7 @@ def test_invoice_class_without_subgroup_never_infers_b3_in_storage_or_documents(
     assert any(p["codigo"] == "SUBGRUPO_NAO_CONFIRMADO" for p in gf["revisao_final"]["pendencias"])
 
     cfg_res = c.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(c, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "102938475",
             "consumer_class": "Comercial",

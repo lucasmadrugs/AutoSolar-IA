@@ -92,32 +92,43 @@ def reserve_project_draft_promotion(
     )
     gf[RESERVATION_KEY] = active
     hom_cfg["guided_flow"] = gf
-    project.homologation_config = hom_cfg
-    db.commit()
+    from app.services.project_concurrency import persist_homologation_bookkeeping_without_bump
+
+    persist_homologation_bookkeeping_without_bump(db, project, hom_cfg, refresh=False)
     return promo_id
 
 
-def release_reservation_in_project(project: Any, promo_id: str | None) -> bool:
-    """Remove a reserva da configuração em memória (marca o JSON como alterado)."""
+def _homologation_without_reservation(
+    hom_cfg_raw: dict[str, Any] | None,
+    promo_id: str | None,
+) -> dict[str, Any] | None:
     if not promo_id:
-        return False
-    hom_cfg = dict(project.homologation_config or {})
+        return None
+    hom_cfg = dict(hom_cfg_raw or {})
     gf = hom_cfg.get("guided_flow")
     if not isinstance(gf, dict):
-        return False
+        return None
     entries = gf.get(RESERVATION_KEY)
     if not isinstance(entries, list):
-        return False
+        return None
     remaining = [dict(item) for item in entries if isinstance(item, dict) and item.get("id") != promo_id]
     if len(remaining) == len(entries):
-        return False
+        return None
     gf_copy = dict(gf)
     if remaining:
         gf_copy[RESERVATION_KEY] = remaining
     else:
         gf_copy.pop(RESERVATION_KEY, None)
     hom_cfg["guided_flow"] = gf_copy
-    project.homologation_config = hom_cfg
+    return hom_cfg
+
+
+def release_reservation_in_project(project: Any, promo_id: str | None) -> bool:
+    """Remove a reserva da configuração em memória (marca o JSON como alterado)."""
+    updated = _homologation_without_reservation(project.homologation_config, promo_id)
+    if updated is None:
+        return False
+    project.homologation_config = updated
     return True
 
 
@@ -128,15 +139,18 @@ def clear_project_draft_promotion(
     ctx: CurrentIntegradorContext,
     promo_id: str | None,
 ) -> None:
-    """Limpa a reserva em transação curta sem mascarar a exceção original."""
+    """Limpa a reserva em transação curta sem incrementar versao e sem mascarar a exceção original."""
     if not promo_id:
         return
     try:
         if db.in_transaction():
             db.rollback()
         project = get_owned_project_or_403(db, project_id, ctx, lock=True)
-        if release_reservation_in_project(project, promo_id):
-            db.commit()
+        updated = _homologation_without_reservation(project.homologation_config, promo_id)
+        if updated is not None:
+            from app.services.project_concurrency import persist_homologation_bookkeeping_without_bump
+
+            persist_homologation_bookkeeping_without_bump(db, project, updated, refresh=False)
         else:
             db.rollback()
     except Exception:

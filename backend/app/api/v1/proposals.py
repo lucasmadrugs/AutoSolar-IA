@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -49,7 +49,9 @@ def get_project_proposal(
     """Retorna a análise financeira completa (Lei 14.300, TIR, VPL, Fluxo 25 anos) e personalização da proposta."""
     project = get_owned_project_or_403(db, project_id, ctx)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    return build_commercial_proposal_analysis(project, profile=profile)
+    analysis = build_commercial_proposal_analysis(project, profile=profile)
+    analysis.project_versao = int(getattr(project, "versao", 1) or 1)
+    return analysis
 
 
 @router.post("/{project_id}/proposal/preview", response_model=ProposalAnalysisResponse)
@@ -62,26 +64,86 @@ def preview_project_proposal(
     """Simula em tempo real alterações de margem, preço final, premissas ou personalização visual sem alterar o banco."""
     project = get_owned_project_or_403(db, project_id, ctx)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    return build_commercial_proposal_analysis(project, config_override=payload, profile=profile)
+    analysis = build_commercial_proposal_analysis(project, config_override=payload, profile=profile)
+    analysis.project_versao = int(getattr(project, "versao", 1) or 1)
+    return analysis
 
 
 @router.put("/{project_id}/proposal/config", response_model=ProposalAnalysisResponse)
 def save_project_proposal_config(
     project_id: str,
     payload: ProposalConfigInput,
+    request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> ProposalAnalysisResponse:
     """Persiste os parâmetros comerciais e a identidade visual da proposta no projeto e na tabela `propostas`."""
-    project = get_owned_project_or_403(db, project_id, ctx)
+    from app.services.project_concurrency import (
+        check_concurrency_or_replay,
+        compute_payload_sha256,
+        extract_concurrency_context,
+        finalize_project_mutation,
+        set_version_headers,
+    )
+
+    cc = extract_concurrency_context(
+        request,
+        body_versao_base=payload.versao_base,
+        body_mutation_id=payload.mutation_id,
+        body_draft_mode=payload.draft_mode,
+    )
+    requested_fields = sorted(
+        k for k in payload.model_fields_set if k not in ("versao_base", "mutation_id", "draft_mode")
+    )
+    payload_sha = compute_payload_sha256(
+        "proposta",
+        payload.model_dump(exclude_unset=True, exclude={"versao_base", "mutation_id"}, mode="json"),
+    )
+
+    def _read_proposal_fields(proj: Project, fields: list[str]) -> dict:
+        c = proj.proposal_config or {}
+        return {f: c.get(f) for f in fields if f in c}
+
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    replay = check_concurrency_or_replay(
+        db,
+        project,
+        ctx,
+        cc=cc,
+        section="proposta",
+        requested_fields=requested_fields,
+        payload_sha256=payload_sha,
+        current_field_reader=_read_proposal_fields,
+    )
+    if replay is not None:
+        replayed = build_commercial_proposal_analysis(project, profile=profile)
+        replayed.project_versao = int(project.versao)
+        set_version_headers(response, project, replayed=True)
+        return replayed
+
+    before_vals = _read_proposal_fields(project, requested_fields)
     analysis = build_commercial_proposal_analysis(project, config_override=payload, profile=profile)
+
+    prev_cfg = project.proposal_config or {}
+    financing_rate = (
+        payload.financing_monthly_rate_pct
+        if "financing_monthly_rate_pct" in payload.model_fields_set
+        else prev_cfg.get("financing_monthly_rate_pct", payload.financing_monthly_rate_pct)
+    )
+    if "final_price_brl" in payload.model_fields_set or "margin_percent" in payload.model_fields_set:
+        price_entered = bool(
+            payload.final_price_brl and payload.final_price_brl == analysis.final_price_brl
+        )
+    else:
+        price_entered = bool(prev_cfg.get("price_entered", False))
 
     cfg = {
         "base_cost_brl": analysis.base_cost_brl,
         "margin_percent": analysis.margin_percent,
         "final_price_brl": analysis.final_price_brl,
-        "price_entered": bool(payload.final_price_brl and payload.final_price_brl == analysis.final_price_brl),
+        "price_entered": price_entered,
         "cash_discount_percent": analysis.cash_discount_percent,
         "validity_days": analysis.validity_days,
         "cip_monthly_brl": analysis.cip_monthly_brl,
@@ -89,7 +151,7 @@ def save_project_proposal_config(
         "discount_rate_annual_pct": analysis.discount_rate_annual_pct,
         "simultaneity_pct": analysis.simultaneity_pct,
         "system_losses_pct": analysis.system_losses_pct,
-        "financing_monthly_rate_pct": payload.financing_monthly_rate_pct,
+        "financing_monthly_rate_pct": financing_rate,
         "proposal_title": analysis.proposal_title,
         "commercial_notes": analysis.commercial_notes,
         "proposal_type": analysis.branding.proposal_type,
@@ -128,8 +190,24 @@ def save_project_proposal_config(
         proposta.payback_simples_anos = analysis.simple_payback_years or 0
         proposta.config_json = cfg
 
+    after_vals = _read_proposal_fields(project, requested_fields)
+    changed_fields = [
+        f for f in requested_fields if f not in before_vals or before_vals.get(f) != after_vals.get(f)
+    ] or requested_fields
+    finalize_project_mutation(
+        db,
+        project,
+        ctx,
+        cc=cc,
+        section="proposta",
+        changed_fields=changed_fields,
+        payload_sha256=payload_sha,
+        current_field_reader=_read_proposal_fields,
+    )
     db.commit()
     db.refresh(project)
+    analysis.project_versao = int(project.versao)
+    set_version_headers(response, project)
     return analysis
 
 

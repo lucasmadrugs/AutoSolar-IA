@@ -15,6 +15,7 @@ from app.core import database
 from app.core.config import settings
 from app.main import app
 from app.services.equipment_library import ensure_default_equipment_library
+from _project_version import url_version_headers
 
 CREATE_HEADERS = {"X-Declaracao": "dados-cliente-v1"}
 EXPORT_HEADERS = {"X-Declaracao": "revisao-tecnica-v1"}
@@ -92,7 +93,7 @@ def test_golden_elektro_portal_gd_step1_single_source_gms_and_dj_conflict(client
 
     # Confirma pino SIRGAS 2000 na fonte única (Etapa 1)
     client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "8800112233",
             "grid_voltage": "127/220",
@@ -101,7 +102,7 @@ def test_golden_elektro_portal_gd_step1_single_source_gms_and_dj_conflict(client
         },
     )
     res_state = client.put(
-        f"/api/v1/projects/{pid}/guided-flow/state",
+        f"/api/v1/projects/{pid}/guided-flow/state", headers=url_version_headers(client, f"/api/v1/projects/{pid}/guided-flow/state"),
         json={
             "latitude": "-22.5647",
             "longitude": "-47.4017",
@@ -155,7 +156,7 @@ def test_golden_elektro_blocks_mono_in_trifasico_unbalance_63a_and_wrong_grid(cl
     proj_3f = _create_elektro(client, connection="Trifásico", modules=10, kwh=600)
     pid_3f = proj_3f["id"]
     client.put(
-        f"/api/v1/projects/{pid_3f}/homologation/config",
+        f"/api/v1/projects/{pid_3f}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid_3f}/homologation/config"),
         json={
             "uc_number": "8800445566",
             "grid_voltage": "127/220",
@@ -174,7 +175,7 @@ def test_golden_elektro_blocks_mono_in_trifasico_unbalance_63a_and_wrong_grid(cl
     proj_unbal = _create_elektro(client, connection="Trifásico", modules=36, kwh=2500)
     pid_unbal = proj_unbal["id"]
     client.put(
-        f"/api/v1/projects/{pid_unbal}/homologation/config",
+        f"/api/v1/projects/{pid_unbal}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid_unbal}/homologation/config"),
         json={
             "uc_number": "8800778899",
             "grid_voltage": "127/220",
@@ -190,7 +191,7 @@ def test_golden_elektro_blocks_mono_in_trifasico_unbalance_63a_and_wrong_grid(cl
     proj_grid = _create_elektro(client, connection="Bifásico", modules=8)
     pid_grid = proj_grid["id"]
     client.put(
-        f"/api/v1/projects/{pid_grid}/homologation/config",
+        f"/api/v1/projects/{pid_grid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid_grid}/homologation/config"),
         json={
             "uc_number": "8800990011",
             "grid_voltage": "220/380",
@@ -223,11 +224,11 @@ def test_golden_utility_switch_energisa_to_cpfl_to_elektro_preserves_canonical_d
     pid = res.json()["id"]
 
     client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={"uc_number": "123450001", "grid_voltage": "127/220", "inverter_phases": "L1-L2", "entrance_breaker_a": 63},
     )
     client.put(
-        f"/api/v1/projects/{pid}/guided-flow/state",
+        f"/api/v1/projects/{pid}/guided-flow/state", headers=url_version_headers(client, f"/api/v1/projects/{pid}/guided-flow/state"),
         json={
             "latitude": "-22.1256",
             "longitude": "-51.3889",
@@ -241,7 +242,7 @@ def test_golden_utility_switch_energisa_to_cpfl_to_elektro_preserves_canonical_d
     assert [s["id"] for s in flow_e["subetapas_avaliadas"]][:3] == ["energisa_anexo_i", "energisa_anexo_ii", "energisa_anexo_iii"]
 
     # Troca para CPFL Paulista
-    sw1 = client.patch(f"/api/v1/projects/{pid}", json={"utility_company": "CPFL Paulista"})
+    sw1 = client.patch(f"/api/v1/projects/{pid}", headers=url_version_headers(client, f"/api/v1/projects/{pid}"), json={"utility_company": "CPFL Paulista"})
     assert sw1.status_code == 200
     flow_c = client.get(f"/api/v1/projects/{pid}/guided-flow").json()
     assert flow_c["manifesto"]["identidade"]["id"] == "cpfl/ged-15303-v13"
@@ -251,7 +252,7 @@ def test_golden_utility_switch_energisa_to_cpfl_to_elektro_preserves_canonical_d
     assert "cpfl_anexo_e" in [s["id"] for s in flow_c["subetapas_avaliadas"]]
 
     # Troca para Neoenergia Elektro
-    sw2 = client.patch(f"/api/v1/projects/{pid}", json={"utility_company": "Neoenergia Elektro"})
+    sw2 = client.patch(f"/api/v1/projects/{pid}", headers=url_version_headers(client, f"/api/v1/projects/{pid}"), json={"utility_company": "Neoenergia Elektro"})
     assert sw2.status_code == 200
     flow_n = client.get(f"/api/v1/projects/{pid}/guided-flow").json()
     assert flow_n["manifesto"]["identidade"]["id"] == "neoenergia/dis-nor-031-rev02"

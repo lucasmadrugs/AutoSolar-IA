@@ -216,6 +216,8 @@ def update_project_delivery_checklist(
     project: Project,
     profile: TechnicalProfile | None,
     payload: ProjectDeliveryChecklistUpdate,
+    *,
+    commit: bool = True,
 ) -> ProjectDeliveryChecklistResponse:
     """Atualiza marcações manuais e nº de protocolo do checklist lateral de entregas."""
     hom_cfg: dict[str, Any] = dict(project.homologation_config or {})
@@ -242,7 +244,8 @@ def update_project_delivery_checklist(
 
     project.homologation_config = hom_cfg
     db.add(project)
-    db.commit()
-    db.refresh(project)
+    if commit:
+        db.commit()
+        db.refresh(project)
 
     return build_project_delivery_checklist(db=db, project=project, profile=profile)

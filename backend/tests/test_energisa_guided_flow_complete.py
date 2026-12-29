@@ -13,6 +13,7 @@ from app.core import database
 from app.core.config import settings
 from app.main import app
 from app.services.equipment_library import ensure_default_equipment_library
+from _project_version import url_version_headers
 
 CREATE_HEADERS = {"X-Declaracao": "dados-cliente-v1"}
 
@@ -112,7 +113,7 @@ def test_separates_generation_installed_from_existing_gd(client: TestClient):
 
     # Sistema FV deste projeto já instalado (Nota IV) != outra GD existente prévia
     res = client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "102938475",
             "grid_voltage": "127/220",
@@ -129,7 +130,7 @@ def test_separates_generation_installed_from_existing_gd(client: TestClient):
 
     # Agora marca outra GD existente prévia -> fora do escopo (expansão)
     res2 = client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "102938475",
             "grid_voltage": "127/220",
@@ -156,7 +157,7 @@ def test_exported_state_after_study_generation_and_no_fabricated_loads(client: T
 
     # Após configurar entrada completa sem erros graves, estado reflete pendência de estudo ou conferência
     client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "102938475",
             "grid_voltage": "127/220",
@@ -186,7 +187,7 @@ def test_estudo_official_forms_draft_persists_in_homologation_response_without_r
     }
 
     put_res = client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "102938475",
             "grid_voltage": "127/220",
@@ -222,7 +223,7 @@ def test_estudo_official_forms_draft_persists_in_homologation_response_without_r
 
     # Promover para modo oficial limpa o rascunho
     put_official = client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "102938475",
             "grid_voltage": "127/220",

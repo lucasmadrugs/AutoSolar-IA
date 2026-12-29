@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -30,6 +30,10 @@ import { CpflGuidedBlocks } from "./CpflGuidedBlocks";
 import { EnergisaGuidedFormsPanel } from "./EnergisaGuidedFormsPanel";
 import { NeoElektroBlocks } from "./NeoElektroBlocks";
 import {
+  useSectionAutosave,
+  type ProjectAutosaveCoordinator,
+} from "@/hooks/useProjectAutosave";
+import {
   downloadHomologationDocument,
   downloadModuleConferencePdf,
   getProjectHomologation,
@@ -37,12 +41,14 @@ import {
   updateProjectGuidedFlow,
   uploadGuidedFlowDocument,
 } from "@/lib/api";
+import { isVersionConflictError } from "@/lib/projectAutosave";
 import type {
   CampoResolvido,
   CreditAllocationItem,
   EtapaDestinoId,
   GuidedFlowResponse,
   GuidedUploadKind,
+  HomologationConfigInput,
   HomologationDossier,
   OfficialForms,
   Project,
@@ -59,6 +65,8 @@ interface UtilityDocumentsStepProps {
   onNavigateEtapa: (etapa: EtapaDestinoId, field?: string) => void;
   onFlowUpdated: (nextFlow: GuidedFlowResponse) => void;
   onProjectUpdated?: () => void;
+  coordinator?: ProjectAutosaveCoordinator | null;
+  onReloadProject?: () => Promise<void>;
 }
 
 const ORIGIN_LABELS: Record<string, string> = {
@@ -136,6 +144,8 @@ export function UtilityDocumentsStep({
   onNavigateEtapa,
   onFlowUpdated,
   onProjectUpdated,
+  coordinator = null,
+  onReloadProject,
 }: UtilityDocumentsStepProps) {
   const isNeoUtility = (flow.manifesto?.identidade?.id ?? "").startsWith("neoenergia");
   const isElektro = Boolean(flow.neo_review && flow.neo_portal);
@@ -169,23 +179,53 @@ export function UtilityDocumentsStep({
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
     null,
   );
+  const docLoadedRef = useRef(false);
+  const baselineFlowRef = useRef({
+    applicant_is_holder: flow.applicant_is_holder,
+    credit_change_requested: flow.credit_change_requested,
+    module_fields: { ...(flow.module_fields || {}) } as Record<string, unknown>,
+  });
+  const baselineHomRef = useRef<{
+    remote_self_consumption: boolean;
+    credit_allocations: string;
+    official: boolean;
+    official_forms: string;
+    site_survey: string;
+    ac_spd_side: "rede" | "inversor" | null;
+    include_trifilar: boolean;
+  } | null>(null);
 
   const savedDraft = JSON.stringify(project.homologation_config?.official_forms_draft ?? null);
   useEffect(() => {
     let mounted = true;
     getProjectHomologation(project.id).then((d) => {
       if (!mounted) return;
-      setDossier(d);
-      setRemoteSelfConsumption(d.remote_self_consumption);
-      setCreditAllocations(d.credit_allocations || []);
-      setOfficial(Boolean(d.official_forms));
       const draft = JSON.parse(savedDraft) as OfficialForms | null;
       const saved = d.official_forms ?? d.official_forms_draft ?? draft ?? {};
-      setOfficialForms({ ...saved, mobile: saved.mobile || project.client_phone || "",
-        signing_city: saved.signing_city || saved.city || "" });
+      const initForms = {
+        ...saved,
+        mobile: saved.mobile || project.client_phone || "",
+        signing_city: saved.signing_city || saved.city || "",
+      };
+      const initAllocs = d.credit_allocations || [];
+      setDossier(d);
+      setRemoteSelfConsumption(d.remote_self_consumption);
+      setCreditAllocations(initAllocs);
+      setOfficial(Boolean(d.official_forms));
+      setOfficialForms(initForms);
       setSiteSurvey(d.site_survey ?? null);
       setAcSpdSide(d.ac_spd_side ?? null);
       setIncludeTrifilar(Boolean(d.include_trifilar));
+      baselineHomRef.current = {
+        remote_self_consumption: d.remote_self_consumption,
+        credit_allocations: JSON.stringify(initAllocs),
+        official: Boolean(d.official_forms),
+        official_forms: JSON.stringify(initForms),
+        site_survey: JSON.stringify(d.site_survey ?? null),
+        ac_spd_side: d.ac_spd_side ?? null,
+        include_trifilar: Boolean(d.include_trifilar),
+      };
+      docLoadedRef.current = true;
     }).catch(() => {
       if (mounted) setFeedback({ type: "error", text: "Falha ao carregar os dados do projeto. Recarregue a página." });
     });
@@ -249,62 +289,269 @@ export function UtilityDocumentsStep({
     creditAllocations, saving, uploadingKind, hasAnyInlineError,
   }) : null;
 
+  function buildDocDiffs() {
+    const homDiff: Partial<HomologationConfigInput> = {};
+    if (dossier && baselineHomRef.current) {
+      const b = baselineHomRef.current;
+      const isEnergisa = Boolean(dossier.form_options);
+      if (remoteSelfConsumption !== b.remote_self_consumption) {
+        homDiff.remote_self_consumption = remoteSelfConsumption;
+      }
+      const nextAllocs = remoteSelfConsumption ? creditAllocations : [];
+      const sanitizedAllocs = nextAllocs.map((a) => ({
+        ...a,
+        percentage: Number.isFinite(a.percentage) ? a.percentage : 0,
+      }));
+      if (JSON.stringify(sanitizedAllocs) !== b.credit_allocations && (remoteSelfConsumption || b.remote_self_consumption)) {
+        homDiff.credit_allocations = sanitizedAllocs;
+      }
+      if (isEnergisa) {
+        const formsStr = JSON.stringify(officialForms);
+        if (official !== b.official || formsStr !== b.official_forms) {
+          if (official) {
+            homDiff.official_forms = officialForms;
+            homDiff.official_forms_draft = null;
+          } else {
+            homDiff.official_forms = null;
+            homDiff.official_forms_draft = officialForms;
+          }
+        }
+        if (JSON.stringify(siteSurvey) !== b.site_survey) homDiff.site_survey = siteSurvey;
+        if (acSpdSide !== b.ac_spd_side) homDiff.ac_spd_side = acSpdSide;
+        if (includeTrifilar !== b.include_trifilar) homDiff.include_trifilar = includeTrifilar;
+      }
+    }
+
+    const bf = baselineFlowRef.current;
+    const flowDiff: Record<string, unknown> = {};
+    if (applicantIsHolder !== bf.applicant_is_holder) {
+      flowDiff.applicant_is_holder = applicantIsHolder;
+    }
+    if (!isNeoUtility && creditChangeRequested !== bf.credit_change_requested) {
+      flowDiff.credit_change_requested = creditChangeRequested;
+    }
+    const modDiff: Record<string, unknown> = {};
+    const keys = new Set([...Object.keys(bf.module_fields), ...Object.keys(moduleFields)]);
+    for (const k of keys) {
+      if (JSON.stringify(moduleFields[k] ?? null) !== JSON.stringify(bf.module_fields[k] ?? null)) {
+        modDiff[k] = moduleFields[k] ?? null;
+      }
+    }
+    if (Object.keys(modDiff).length > 0) {
+      flowDiff.module_fields = modDiff;
+    }
+    return { homDiff, flowDiff };
+  }
+
+  async function applyDocDiffs(
+    homDiff: Partial<HomologationConfigInput>,
+    flowDiff: Record<string, unknown>,
+    startVersion: number,
+    opts?: { mutationId?: string; draftMode?: boolean; advance?: boolean; nextSubId?: string },
+  ) {
+    let curVer = startVersion;
+    let savedDossier: HomologationDossier | null = null;
+    if (Object.keys(homDiff).length > 0) {
+      savedDossier = await saveProjectHomologationConfig(project.id, homDiff, {
+        versaoBase: curVer,
+        mutationId: opts?.mutationId ? `${opts.mutationId}-h` : undefined,
+        draftMode: opts?.draftMode ?? true,
+        draftEtapa: "documentos_concessionaria",
+        draftSubetapa: opts?.nextSubId ?? activeSubId,
+      });
+      if (savedDossier.project_versao) curVer = savedDossier.project_versao;
+      setDossier(savedDossier);
+      coordinator?.syncServerVersion(curVer, {
+        section: "documentos_concessionaria",
+        broadcast: true,
+        markSaved: true,
+      });
+      if (baselineHomRef.current) {
+        if ("remote_self_consumption" in homDiff) {
+          baselineHomRef.current.remote_self_consumption = Boolean(homDiff.remote_self_consumption);
+        }
+        if ("credit_allocations" in homDiff) {
+          baselineHomRef.current.credit_allocations = JSON.stringify(homDiff.credit_allocations ?? []);
+        }
+        if ("official_forms" in homDiff || "official_forms_draft" in homDiff) {
+          baselineHomRef.current.official = official;
+          baselineHomRef.current.official_forms = JSON.stringify(officialForms);
+        }
+        if ("site_survey" in homDiff) baselineHomRef.current.site_survey = JSON.stringify(siteSurvey);
+        if ("ac_spd_side" in homDiff) baselineHomRef.current.ac_spd_side = acSpdSide;
+        if ("include_trifilar" in homDiff) baselineHomRef.current.include_trifilar = includeTrifilar;
+      }
+      onProjectUpdated?.();
+    }
+
+    let updatedFlow: GuidedFlowResponse | null = null;
+    const hasFlowEdit = Object.keys(flowDiff).length > 0 || Boolean(opts?.advance);
+    if (hasFlowEdit) {
+      updatedFlow = await updateProjectGuidedFlow(
+        project.id,
+        {
+          etapa_atual: "documentos_concessionaria",
+          subetapa_atual: opts?.nextSubId ?? activeSubId,
+          ...(opts?.advance ? { avancar: true } : {}),
+          ...flowDiff,
+        },
+        {
+          versaoBase: curVer,
+          mutationId: opts?.mutationId ? `${opts.mutationId}-f` : undefined,
+          draftMode: opts?.draftMode ?? true,
+          draftEtapa: "documentos_concessionaria",
+          draftSubetapa: opts?.nextSubId ?? activeSubId,
+        },
+      );
+      if (updatedFlow.project_versao) curVer = updatedFlow.project_versao;
+      coordinator?.syncServerVersion(curVer, {
+        section: "documentos_concessionaria",
+        broadcast: true,
+        markSaved: true,
+      });
+      if ("applicant_is_holder" in flowDiff) {
+        baselineFlowRef.current.applicant_is_holder = Boolean(flowDiff.applicant_is_holder);
+      }
+      if ("credit_change_requested" in flowDiff) {
+        baselineFlowRef.current.credit_change_requested = Boolean(flowDiff.credit_change_requested);
+      }
+      if ("module_fields" in flowDiff && flowDiff.module_fields && typeof flowDiff.module_fields === "object") {
+        baselineFlowRef.current.module_fields = {
+          ...baselineFlowRef.current.module_fields,
+          ...(flowDiff.module_fields as Record<string, unknown>),
+        };
+      }
+      onFlowUpdated(updatedFlow);
+    }
+    return { curVer, savedDossier, updatedFlow };
+  }
+
+  const docAutosave = useSectionAutosave<Record<string, unknown>>({
+    coordinator,
+    sectionId: "documentos_concessionaria",
+    draftEtapa: "documentos_concessionaria",
+    draftSubetapa: activeSubId || null,
+    saveFn: async (snapshot, opts) => {
+      const homDiff = (snapshot.homDiff as Partial<HomologationConfigInput>) ?? {};
+      const flowDiff = (snapshot.flowDiff as Record<string, unknown>) ?? {};
+      const res = await applyDocDiffs(
+        homDiff,
+        flowDiff,
+        opts.versaoBase ?? coordinator?.getVersao() ?? project.versao,
+        { mutationId: opts.mutationId, draftMode: true },
+      );
+      return res.curVer;
+    },
+    onReloadSection: async () => {
+      if (onReloadProject) await onReloadProject();
+    },
+    onApplyToDuplicate: async (dupId, snapshot) => {
+      let dupVer = 1;
+      const homDiff = (snapshot.homDiff as Partial<HomologationConfigInput>) ?? {};
+      const flowDiff = (snapshot.flowDiff as Record<string, unknown>) ?? {};
+      if (Object.keys(homDiff).length > 0) {
+        const hd = await saveProjectHomologationConfig(dupId, homDiff, { versaoBase: dupVer, draftMode: true });
+        if (hd.project_versao) dupVer = hd.project_versao;
+      }
+      if (Object.keys(flowDiff).length > 0) {
+        await updateProjectGuidedFlow(dupId, { etapa_atual: "documentos_concessionaria", ...flowDiff }, {
+          versaoBase: dupVer,
+          draftMode: true,
+        });
+      }
+    },
+  });
+
+  useEffect(() => {
+    if (!docLoadedRef.current || !coordinator) return;
+    const { homDiff, flowDiff } = buildDocDiffs();
+    if (Object.keys(homDiff).length === 0 && Object.keys(flowDiff).length === 0) {
+      return;
+    }
+    docAutosave.scheduleSave({ homDiff, flowDiff });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    applicantIsHolder,
+    creditChangeRequested,
+    moduleFields,
+    remoteSelfConsumption,
+    creditAllocations,
+    official,
+    officialForms,
+    siteSurvey,
+    acSpdSide,
+    includeTrifilar,
+  ]);
+
+  function handleSelectSubstep(nextSubId: string) {
+    setActiveSubId(nextSubId);
+    void updateProjectGuidedFlow(project.id, {
+      etapa_atual: "documentos_concessionaria",
+      subetapa_atual: nextSubId,
+    }).catch(() => {
+      // navegação pura é best-effort
+    });
+  }
+
   async function persistAll(advance: boolean, nextSubId?: string) {
     if (isElektro && (!dossier || uploadingKind || saving)) {
       setFeedback({ type: "error", text: reviewReason ?? "Aguarde o carregamento dos dados do projeto." });
       return;
     }
-    if (hasAnyInlineError) {
+    if (advance && hasAnyInlineError) {
       setFeedback({
         type: "error",
         text: neoRateioValidation && !neoRateioValidation.valid
           ? neoRateioValidation.errors[0]
-          : "Corrija o erro de formato ou soma acima de 100% antes de salvar.",
+          : "Corrija o erro de formato ou soma acima de 100% antes de continuar.",
       });
       return;
     }
     setSaving(true);
     setFeedback(null);
     try {
-      let savedDossier = null;
-      if (dossier) {
-        const isEnergisa = Boolean(dossier.form_options);
-        savedDossier = await saveProjectHomologationConfig(project.id, {
-          remote_self_consumption: remoteSelfConsumption,
-          credit_allocations: remoteSelfConsumption ? creditAllocations : [],
-          entrance_photo_url: dossier.entrance_photo_url,
-          breaker_photo_url: dossier.breaker_photo_url,
-          module_doc_id: dossier.linked_module_doc?.id ?? null,
-          inverter_doc_id: dossier.linked_inverter_doc?.id ?? null,
-          ...(isEnergisa
-            ? {
-                official_forms: official ? officialForms : null,
-                official_forms_draft: official ? null : officialForms,
-                site_survey: siteSurvey,
-                ac_spd_side: acSpdSide,
-                include_trifilar: includeTrifilar,
-              }
-            : {}),
-        });
+      docAutosave.cancelPending();
+      const { homDiff, flowDiff } = buildDocDiffs();
+      if (dossier && dossier.form_options && !("official_forms" in homDiff) && !("official_forms_draft" in homDiff)) {
+        if (official) {
+          homDiff.official_forms = officialForms;
+          homDiff.official_forms_draft = null;
+        } else {
+          homDiff.official_forms = null;
+          homDiff.official_forms_draft = officialForms;
+        }
       }
-
-      const updatedFlow = await updateProjectGuidedFlow(project.id, {
-        etapa_atual: "documentos_concessionaria",
-        subetapa_atual: nextSubId ?? activeSubId,
-        avancar: advance,
-        applicant_is_holder: applicantIsHolder,
-        ...(isNeoUtility ? {} : { credit_change_requested: creditChangeRequested }),
-        module_fields: moduleFields,
-      });
-      if (savedDossier) {
-        setDossier(savedDossier);
-        onProjectUpdated?.();
-      }
-      onFlowUpdated(updatedFlow);
+      await applyDocDiffs(
+        homDiff,
+        flowDiff,
+        coordinator?.getVersao() ?? project.versao,
+        { draftMode: !advance, advance, nextSubId },
+      );
       if (!advance) {
         setFeedback({ type: "success", text: "Alterações salvas." });
       }
     } catch (err) {
+      if (isVersionConflictError(err) && coordinator) {
+        const { homDiff, flowDiff } = buildDocDiffs();
+        coordinator.reportConflict({
+          sectionId: "documentos_concessionaria",
+          conflict: err.conflict,
+          localSnapshot: { ...homDiff, ...flowDiff },
+          onApplyResolved: async (_merged, targetVersion) => {
+            await applyDocDiffs(homDiff, flowDiff, targetVersion, { draftMode: true });
+            coordinator.clearConflict();
+          },
+          onReloadSection: async () => {
+            docAutosave.cancelPending();
+            coordinator.clearConflict();
+            if (onReloadProject) await onReloadProject();
+          },
+          onApplyToDuplicate: async () => {
+            coordinator.clearConflict();
+          },
+        });
+        return;
+      }
       setFeedback({
         type: "error",
         text: err instanceof Error ? err.message : "Erro ao salvar documentos.",
@@ -318,8 +565,15 @@ export function UtilityDocumentsStep({
     if (!isElektro || !flow.neo_review || reviewReason) return;
     setSaving(true);
     try {
-      const updated = await updateProjectGuidedFlow(project.id, {
-        neo_confirm_hash: flow.neo_review.digest,
+      const updated = await updateProjectGuidedFlow(
+        project.id,
+        { neo_confirm_hash: flow.neo_review.digest },
+        { versaoBase: coordinator?.getVersao() },
+      );
+      coordinator?.syncServerVersion(updated.project_versao, {
+        section: "documentos_concessionaria",
+        broadcast: true,
+        markSaved: true,
       });
       onFlowUpdated(updated);
       setFeedback({ type: "success", text: "Conferência da versão salva registrada. Consulte as pendências na revisão final." });
@@ -337,7 +591,21 @@ export function UtilityDocumentsStep({
     try {
       const previous = Object.entries(flow.neo_review?.documents ?? {})
         .find(([path]) => path.startsWith(`Anexos/${kind}/`))?.[1];
-      const res = await uploadGuidedFlowDocument(project.id, kind as GuidedUploadKind, file, previous);
+      const res = await uploadGuidedFlowDocument(
+        project.id,
+        kind as GuidedUploadKind,
+        file,
+        previous,
+        { versaoBase: coordinator?.getVersao() },
+      );
+      const nextVer = res.project_versao ? Number(res.project_versao) : undefined;
+      if (nextVer && Number.isInteger(nextVer)) {
+        coordinator?.syncServerVersion(nextVer, {
+          section: "documentos_concessionaria",
+          broadcast: true,
+          markSaved: true,
+        });
+      }
       const refreshed = await updateProjectGuidedFlow(project.id, {
         etapa_atual: "documentos_concessionaria",
         subetapa_atual: activeSubId,
@@ -684,7 +952,7 @@ export function UtilityDocumentsStep({
                       role="tab"
                       type="button"
                       aria-selected={selected}
-                      onClick={() => setActiveSubId(sub.id)}
+                      onClick={() => handleSelectSubstep(sub.id)}
                       className={cn(
                         "min-h-11 rounded-lg border px-3.5 py-2 text-left text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-500)]",
@@ -834,6 +1102,7 @@ export function UtilityDocumentsStep({
                             onChange={(e) =>
                               setModuleFields((prev) => ({ ...prev, [campo.id]: e.target.value }))
                             }
+                            onBlur={() => void docAutosave.flush()}
                             className="min-h-11 bg-[var(--surface)] text-xs"
                           >
                             <option value="">Selecione...</option>
@@ -867,6 +1136,7 @@ export function UtilityDocumentsStep({
                             onChange={(e) =>
                               setModuleFields((prev) => ({ ...prev, [campo.id]: e.target.value }))
                             }
+                            onBlur={() => void docAutosave.flush()}
                             className="bg-[var(--surface)] text-xs"
                           />
                         ) : (
@@ -876,6 +1146,7 @@ export function UtilityDocumentsStep({
                             onChange={(e) =>
                               setModuleFields((prev) => ({ ...prev, [campo.id]: e.target.value }))
                             }
+                            onBlur={() => void docAutosave.flush()}
                             aria-invalid={Boolean(err)} aria-describedby={err ? `error-${campo.id}` : undefined}
                             className={cn(
                               "min-h-11 bg-[var(--surface)] text-xs font-mono",

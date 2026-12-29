@@ -21,6 +21,7 @@ from app.services.cad_reference import reference_project
 from app.services.cad_service import generate_unifilar_bundle
 from app.services.concessionarias_rules import CONCESSIONARIAS_CAD_RULES
 from engine.unifilar.editor_manifest import ZoneRegistry
+from _project_version import url_version_headers
 
 
 @pytest.fixture
@@ -65,9 +66,9 @@ def test_preview_save_download_reset_and_isolation(api):
     assert original["medicao"]["bbox"] != updated["medicao"]["bbox"]
     assert updated["trafo"]["removable"]
     assert "trafo" not in [x["zone_type"] for x in draft["insert_slots"]]
-    saved = client.put(ROOT, json=change).json()
+    saved = client.put(ROOT, headers=url_version_headers(client, ROOT), json=change).json()
     assert saved["revisao"] == 1 and saved == client.get(ROOT).json()
-    assert client.put(ROOT, json=change).status_code == 409
+    assert client.put(ROOT, headers=url_version_headers(client, ROOT), json=change).status_code == 409
     assert client.get(ROOT, params={"mode": "simplified"}).json()["revisao"] == 0
     preview = client.post(CAD+"/preview", json={}).json()
     assert preview["svg_preview"] == draft["preview"]["data"]
@@ -85,7 +86,7 @@ def test_preview_save_download_reset_and_isolation(api):
     page = Page(canvas["width_mm"], canvas["height_mm"], Units.mm, margins=Margins.all(2))
     assert backend.get_string(page) == draft["preview"]["data"]
     assert not doc.audit().errors
-    reset = client.put(ROOT, json=dict(change, revisao=1, overrides_ativos={})).json()
+    reset = client.put(ROOT, headers=url_version_headers(client, ROOT), json=dict(change, revisao=1, overrides_ativos={})).json()
     assert reset["revisao"] == 2 and reset["preview"] == before["preview"]
     with sessions() as db:
         assert len(db.scalars(select(DiagramRevision)).all()) == 2
@@ -96,7 +97,7 @@ def test_preview_save_download_reset_and_isolation(api):
     scope.integrador_id = "outra"
     assert client.get(revision, params={"variante": saved["variante"]}).status_code == 403
     assert client.get(ROOT).status_code == 403
-    assert client.put(ROOT, json=change).status_code == 403
+    assert client.put(ROOT, headers={"X-Project-Version": "1"}, json=change).status_code == 403
 
 
 def test_validate_against_selected_model(api):
@@ -113,7 +114,7 @@ def test_validate_against_selected_model(api):
         {"medicao": {"values": {"chave_inexistente": "x"}}},
         {"dr_idr_ddr": {"ativo": True, "values": {"posicao": "fora"}}},
     ]:
-        res = client.put(ROOT, json=dict(payload, overrides_ativos=invalid))
+        res = client.put(ROOT, headers=url_version_headers(client, ROOT), json=dict(payload, overrides_ativos=invalid))
         assert res.status_code == 422, res.text[:300]
     unlocked = {"placa": {"desbloqueado": True, "values": {"texto_1": "PERIGO"}}}
     assert client.post(ROOT+"/preview", json=dict(payload, overrides_ativos=unlocked)).json()["alertas_normativos"]

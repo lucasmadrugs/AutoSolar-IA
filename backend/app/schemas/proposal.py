@@ -72,6 +72,9 @@ class ProposalConfigInput(BaseModel):
     accent_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
     highlight_color: str | None = Field(default=None, pattern=HEX_COLOR_PATTERN)
     show_company_logo: bool | None = Field(default=None)
+    versao_base: int | None = Field(default=None, ge=1)
+    mutation_id: str | None = Field(default=None, max_length=128)
+    draft_mode: bool = False
 
 
 class MonthlyEnergyComparison(BaseModel):
@@ -114,6 +117,7 @@ class EquipmentScopeItem(BaseModel):
 
 class ProposalAnalysisResponse(BaseModel):
     project_id: str
+    project_versao: int = 1
     project_code: str
     proposal_title: str
     generated_at_br: str

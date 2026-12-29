@@ -19,6 +19,7 @@ from app.models.project import Project
 from app.services.ess_review import build_ess_review, effective_pronto
 from app.services.engineering_validations import evaluate_electrical_validations
 from app.services.utility_modules import manifest_for, energisa
+from _project_version import url_version_headers
 
 
 def test_no_unsaved_export(env):
@@ -127,6 +128,7 @@ def test_revision_receipt_and_replay(env, monkeypatch):
     def post(report):
         return c.post(
             url + "/ess-confirmations",
+            headers=url_version_headers(c, url + "/ess-confirmations"),
             json={"choice": "confirmar", "item": "portal", "fingerprint": report["fingerprint"]},
         )
 
@@ -176,6 +178,7 @@ def test_requires_typed_evidence(env):
     def send(item):
         return c.post(
             url + "/ess-confirmations",
+            headers=url_version_headers(c, url + "/ess-confirmations"),
             json={
                 "choice": "inmetro" if item == "certificado" else "confirmar",
                 "item": item,
@@ -186,7 +189,7 @@ def test_requires_typed_evidence(env):
     assert send("ensaio").status_code == 422
     assert send("certificado").status_code == 422
     data = pdf("Ensaio sintetico")
-    result = c.post(url + "/upload/ess_ensaio", files={"file": ("doc.pdf", data, "application/pdf")})
+    result = c.post(url + "/upload/ess_ensaio", headers=url_version_headers(c, url + "/upload/ess_ensaio"), files={"file": ("doc.pdf", data, "application/pdf")})
     assert result.status_code == 200
     assert send("ensaio").status_code == 200 and send("certificado").status_code == 422
     item = next(i for i in report()["items"] if i["id"] == "ensaio")
@@ -217,6 +220,7 @@ def test_signed_pdf_and_replacement(env):
     def sign(ref=None):
         return c.post(
             url + "/ess-confirmations",
+            headers=url_version_headers(c, url + "/ess-confirmations"),
             json={
                 "choice": "gov_br_aceite",
                 "reference": ref,
@@ -228,6 +232,7 @@ def test_signed_pdf_and_replacement(env):
     def upload(kind, data, old=None):
         return c.post(
             url + "/upload/" + kind,
+            headers=url_version_headers(c, url + "/upload/" + kind),
             files={"file": ("doc.pdf", data, "application/pdf")},
             data={"replace_sha256": old} if old else {},
         )

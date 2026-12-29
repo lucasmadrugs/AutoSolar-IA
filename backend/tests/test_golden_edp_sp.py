@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.main import app
 from app.services.concessionarias_rules import requires_utility_review
 from app.services.equipment_library import ensure_default_equipment_library
+from _project_version import url_version_headers
 
 CREATE_HEADERS = {"X-Declaracao": "dados-cliente-v1"}
 EXPORT_HEADERS = {"X-Declaracao": "revisao-tecnica-v1"}
@@ -101,7 +102,7 @@ def test_golden_edp_sp_anexo_c001_blocos_plaques_and_procuracao(client: TestClie
     proj = _create_edp_sp(client, address="Av. São João, 420 - São José dos Campos - SP")
     pid = proj["id"]
     client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "7700112233",
             "grid_voltage": "127/220",
@@ -140,7 +141,7 @@ def test_golden_edp_sp_blocks_delta_120_240_and_breaker_exceeded(client: TestCli
 
     # Delta 120/240 V excluído do padrão BT EDP SP
     client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "7700112233",
             "grid_voltage": "120/240",
@@ -155,7 +156,7 @@ def test_golden_edp_sp_blocks_delta_120_240_and_breaker_exceeded(client: TestCli
 
     # Rede correta 127/220 V, mas DJ geral subdimensionado (10 A < I_fase)
     client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "7700112233",
             "grid_voltage": "127/220",

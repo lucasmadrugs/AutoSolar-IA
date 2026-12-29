@@ -15,6 +15,7 @@ from app.main import app
 from app.services.concessionarias_rules import get_concessionaria_rule, requires_utility_review
 from app.services.equipment_library import ensure_default_equipment_library
 from app.services.normas_seed import _build_enel_profile
+from _project_version import url_version_headers
 
 CREATE_HEADERS = {"X-Declaracao": "dados-cliente-v1"}
 EXPORT_HEADERS = {"X-Declaracao": "revisao-tecnica-v1"}
@@ -98,7 +99,7 @@ def test_golden_enel_sp_anexo_a_blocos_dsv_and_conference_pdf(client: TestClient
     proj = _create_enel_sp(client, connection="Bifásico", modules=8)
     pid = proj["id"]
     client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "1100223344",
             "grid_voltage": "127/220",
@@ -130,7 +131,7 @@ def test_golden_enel_sp_blocks_invalid_grid_and_reticulated_network(client: Test
 
     # Rede incompatível com Enel SP (esperado 127/220 V)
     client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "1100223344",
             "grid_voltage": "220/380",
@@ -144,7 +145,7 @@ def test_golden_enel_sp_blocks_invalid_grid_and_reticulated_network(client: Test
 
     # Rede volta para 127/220 V, mas declara secundário reticulado (subterrâneo)
     client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "1100223344",
             "grid_voltage": "127/220",
@@ -153,7 +154,7 @@ def test_golden_enel_sp_blocks_invalid_grid_and_reticulated_network(client: Test
         },
     )
     client.put(
-        f"/api/v1/projects/{pid}/guided-flow/state",
+        f"/api/v1/projects/{pid}/guided-flow/state", headers=url_version_headers(client, f"/api/v1/projects/{pid}/guided-flow/state"),
         json={"module_fields": {"enel_rede_reticulada": "sim"}},
     )
     flow = client.get(f"/api/v1/projects/{pid}/guided-flow").json()

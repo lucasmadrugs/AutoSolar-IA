@@ -85,6 +85,7 @@ class Image(BaseModel):
 class EditorManifest(BaseModel):
     schema_version: Literal[1] = 1
     projeto_id: str
+    project_versao: int = 1
     concessionaria_slug: str
     modelo_id: str
     variante: str

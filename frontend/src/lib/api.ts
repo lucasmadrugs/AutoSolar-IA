@@ -106,26 +106,78 @@ async function apiFetch(path: string, init: RequestInit = {}, allowRetry = true)
   return res;
 }
 
+export interface ProjectWriteOptions {
+  versaoBase?: number;
+  mutationId?: string;
+  draftMode?: boolean;
+  draftEtapa?: import("./types").EtapaFluxoId;
+  draftSubetapa?: string | null;
+}
+
 export class ApiResponseError extends Error {
-  constructor(public readonly status: number, message: string) {
+  public readonly code?: string;
+  public readonly detailObj?: Record<string, unknown>;
+  public readonly conflict?: import("./projectAutosave").VersionConflictDetail;
+
+  constructor(
+    public readonly status: number,
+    message: string,
+    detailObj?: Record<string, unknown>,
+  ) {
     super(message);
+    this.detailObj = detailObj;
+    if (detailObj && typeof detailObj.code === "string") {
+      this.code = detailObj.code;
+    }
+    if (status === 409 && detailObj?.code === "VERSION_CONFLICT") {
+      this.conflict = detailObj as unknown as import("./projectAutosave").VersionConflictDetail;
+    }
   }
+}
+
+function buildProjectWriteHeaders(
+  opts?: ProjectWriteOptions,
+  extra: Record<string, string> = {},
+): Record<string, string> {
+  const headers: Record<string, string> = { ...extra };
+  if (opts?.versaoBase !== undefined && Number.isInteger(opts.versaoBase) && opts.versaoBase >= 1) {
+    headers["X-Project-Version"] = String(opts.versaoBase);
+  }
+  if (opts?.mutationId) {
+    headers["X-Mutation-Id"] = opts.mutationId;
+  }
+  if (opts?.draftMode) {
+    headers["X-Autosave-Draft"] = "1";
+  }
+  if (opts?.draftEtapa) {
+    headers["X-Draft-Etapa"] = opts.draftEtapa;
+  }
+  if (opts?.draftSubetapa) {
+    headers["X-Draft-Subetapa"] = opts.draftSubetapa;
+  }
+  return headers;
 }
 
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
     let detail = `Erro HTTP ${res.status}`;
+    let detailObj: Record<string, unknown> | undefined;
     try {
       const data = await res.json();
       if (typeof data?.detail === "string") {
         detail = data.detail;
+      } else if (data?.detail && typeof data.detail === "object" && !Array.isArray(data.detail)) {
+        detailObj = data.detail as Record<string, unknown>;
+        if (typeof detailObj.message === "string") {
+          detail = detailObj.message;
+        }
       } else if (Array.isArray(data?.detail) && data.detail[0]?.msg) {
         detail = data.detail[0].msg;
       }
     } catch {
       // ignora erro ao ler JSON
     }
-    throw new ApiResponseError(res.status, detail);
+    throw new ApiResponseError(res.status, detail, detailObj);
   }
   if (res.status === 204) {
     return undefined as T;
@@ -204,6 +256,13 @@ export async function loginIntegrador(payload: LoginInput): Promise<AuthSessionR
 }
 
 export async function logoutIntegrador(): Promise<void> {
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem("autosolar:tab-sync");
+    } catch {
+      // ignora restrições de armazenamento
+    }
+  }
   await apiFetch("/api/v1/auth/logout", { method: "POST" }, false);
 }
 
@@ -343,11 +402,14 @@ export async function previewInvoiceMerge(
 export async function applyInvoiceMerge(
   projectId: string,
   payload: InvoiceMergeApplyRequest,
+  opts?: ProjectWriteOptions,
 ): Promise<InvoiceMergeApplyResponse> {
   const res = await apiFetch(`/api/v1/projects/${projectId}/invoice/apply-merge`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    headers: buildProjectWriteHeaders(opts, { "Content-Type": "application/json" }),
+    body: JSON.stringify(
+      opts?.versaoBase !== undefined ? { ...payload, versao_base: opts.versaoBase } : payload,
+    ),
   });
   return handleResponse<InvoiceMergeApplyResponse>(res);
 }
@@ -415,10 +477,14 @@ export async function getProjectCrm(projectId: string): Promise<ProjectCrm> {
   return handleResponse<ProjectCrm>(res);
 }
 
-export async function saveProjectCrm(projectId: string, payload: CrmUpdate): Promise<ProjectCrm> {
+export async function saveProjectCrm(
+  projectId: string,
+  payload: CrmUpdate,
+  opts?: ProjectWriteOptions,
+): Promise<ProjectCrm> {
   const res = await apiFetch(`/api/projetos/${projectId}/crm`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: buildProjectWriteHeaders(opts, { "Content-Type": "application/json" }),
     body: JSON.stringify(payload),
   });
   return handleResponse<ProjectCrm>(res);
@@ -434,6 +500,13 @@ export async function createProject(confirmed: boolean, payload: ProjectCreateIn
     method: "POST",
     headers: { ...declaration(confirmed, "dados-cliente-v1"), "Content-Type": "application/json" },
     body: JSON.stringify(payload),
+  });
+  return handleResponse<Project>(res);
+}
+
+export async function duplicateProject(projectId: string): Promise<Project> {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/duplicate`, {
+    method: "POST",
   });
   return handleResponse<Project>(res);
 }
@@ -469,11 +542,13 @@ export async function previewProjectProposal(
 export async function saveProjectProposalConfig(
   projectId: string,
   payload: ProposalConfigInput,
+  opts?: ProjectWriteOptions,
 ): Promise<ProposalAnalysis> {
+  const body = opts?.draftMode ? { ...payload, draft_mode: true } : payload;
   const res = await apiFetch(`/api/v1/projects/${projectId}/proposal/config`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    headers: buildProjectWriteHeaders(opts, { "Content-Type": "application/json" }),
+    body: JSON.stringify(body),
   });
   return handleResponse<ProposalAnalysis>(res);
 }
@@ -528,11 +603,13 @@ export async function previewProjectArtDraft(
 export async function saveProjectArtConfig(
   projectId: string,
   payload: ArtConfigInput,
+  opts?: ProjectWriteOptions,
 ): Promise<ArtDraft> {
+  const body = opts?.draftMode ? { ...payload, draft_mode: true } : payload;
   const res = await apiFetch(`/api/v1/projects/${projectId}/art/config`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    headers: buildProjectWriteHeaders(opts, { "Content-Type": "application/json" }),
+    body: JSON.stringify(body),
   });
   return handleResponse<ArtDraft>(res);
 }
@@ -557,12 +634,20 @@ export async function getDiagramRevision(model: EditorManifest, revision: number
 }
 
 export async function renderDiagramEdit(
-  model: EditorManifest, options: UnifilarRequest, edits: DiagramEdits, save: boolean, signal?: AbortSignal,
+  model: EditorManifest,
+  options: UnifilarRequest,
+  edits: DiagramEdits,
+  save: boolean,
+  signal?: AbortSignal,
+  opts?: ProjectWriteOptions,
 ) {
   const path = `/api/projetos/${model.projeto_id}/diagrama/editor`;
+  const effectiveOpts = save ? { ...opts, versaoBase: opts?.versaoBase ?? model.project_versao } : undefined;
   const res = await apiFetch(save ? path : path + "/preview", {
     method: save ? "PUT" : "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: save
+      ? buildProjectWriteHeaders(effectiveOpts, { "Content-Type": "application/json" })
+      : { "Content-Type": "application/json" },
     body: JSON.stringify({
       ...options, schema_version: model.schema_version, revisao: model.revisao,
       variante: model.variante, overrides_ativos: edits,
@@ -727,11 +812,13 @@ export async function previewProjectHomologation(
 export async function saveProjectHomologationConfig(
   projectId: string,
   payload: Partial<HomologationConfigInput>,
+  opts?: ProjectWriteOptions,
 ): Promise<HomologationDossier> {
+  const body = opts?.draftMode ? { ...payload, draft_mode: true } : payload;
   const res = await apiFetch(`/api/v1/projects/${projectId}/homologation/config`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    headers: buildProjectWriteHeaders(opts, { "Content-Type": "application/json" }),
+    body: JSON.stringify(body),
   });
   return handleResponse<HomologationDossier>(res);
 }
@@ -740,14 +827,16 @@ export async function uploadHomologationPhoto(
   projectId: string,
   photoType: "entrance_photo" | "breaker_photo",
   file: File,
-): Promise<{ photo_type: string; file_url: string; original_filename: string }> {
+  opts?: ProjectWriteOptions,
+): Promise<{ photo_type: string; file_url: string; original_filename: string; project_versao?: string }> {
   const form = new FormData();
   form.append("file", file);
   const res = await apiFetch(`/api/v1/projects/${projectId}/homologation/photo/${photoType}`, {
     method: "POST",
+    headers: buildProjectWriteHeaders(opts),
     body: form,
   });
-  return handleResponse<{ photo_type: string; file_url: string; original_filename: string }>(res);
+  return handleResponse<{ photo_type: string; file_url: string; original_filename: string; project_versao?: string }>(res);
 }
 
 export async function downloadHomologationDocument(
@@ -961,11 +1050,13 @@ export async function downloadLibraryDiagramTemplateDxf(params: {
 export async function updateProject(
   projectId: string,
   payload: ProjectUpdateInput,
+  opts?: ProjectWriteOptions,
 ): Promise<Project> {
+  const body = opts?.draftMode ? { ...payload, draft_mode: true } : payload;
   const res = await apiFetch(`/api/v1/projects/${projectId}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    headers: buildProjectWriteHeaders(opts, { "Content-Type": "application/json" }),
+    body: JSON.stringify(body),
   });
   return handleResponse<Project>(res);
 }
@@ -982,10 +1073,11 @@ export async function getProjectDeliveryChecklist(
 export async function updateProjectDeliveryChecklist(
   projectId: string,
   payload: ProjectDeliveryChecklistUpdate,
+  opts?: ProjectWriteOptions,
 ): Promise<ProjectDeliveryChecklist> {
   const res = await apiFetch(`/api/v1/projects/${projectId}/delivery-checklist`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: buildProjectWriteHeaders(opts, { "Content-Type": "application/json" }),
     body: JSON.stringify(payload),
   });
   return handleResponse<ProjectDeliveryChecklist>(res);
@@ -1286,10 +1378,11 @@ export async function getProjectGuidedFlow(projectId: string): Promise<GuidedFlo
 export async function confirmEssItem(
   projectId: string,
   payload: { fingerprint: string; item: string; choice: string; reference?: string },
+  opts?: ProjectWriteOptions,
 ): Promise<GuidedFlowResponse> {
   const res = await apiFetch(`/api/v1/projects/${projectId}/guided-flow/ess-confirmations`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: buildProjectWriteHeaders(opts, { "Content-Type": "application/json" }),
     body: JSON.stringify(payload),
   });
   return handleResponse<GuidedFlowResponse>(res);
@@ -1298,11 +1391,13 @@ export async function confirmEssItem(
 export async function updateProjectGuidedFlow(
   projectId: string,
   payload: GuidedFlowStateUpdate,
+  opts?: ProjectWriteOptions,
 ): Promise<GuidedFlowResponse> {
+  const body = opts?.draftMode ? { ...payload, draft_mode: true } : payload;
   const res = await apiFetch(`/api/v1/projects/${projectId}/guided-flow/state`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    headers: buildProjectWriteHeaders(opts, { "Content-Type": "application/json" }),
+    body: JSON.stringify(body),
   });
   return handleResponse<GuidedFlowResponse>(res);
 }
@@ -1324,15 +1419,17 @@ export async function uploadGuidedFlowDocument(
   docKind: GuidedUploadKind,
   file: File,
   replaceSha256?: string | null,
-): Promise<{ doc_kind: string; file_url: string; original_filename: string; uploaded_at: string }> {
+  opts?: ProjectWriteOptions,
+): Promise<{ doc_kind: string; file_url: string; original_filename: string; uploaded_at: string; project_versao?: string }> {
   const form = new FormData();
   form.append("file", file);
   if (replaceSha256) form.append("replace_sha256", replaceSha256);
   const res = await apiFetch(`/api/v1/projects/${projectId}/guided-flow/upload/${docKind}`, {
     method: "POST",
+    headers: buildProjectWriteHeaders(opts),
     body: form,
   });
-  return handleResponse<{ doc_kind: string; file_url: string; original_filename: string; uploaded_at: string }>(res);
+  return handleResponse<{ doc_kind: string; file_url: string; original_filename: string; uploaded_at: string; project_versao?: string }>(res);
 }
 
 export async function downloadModuleConferencePdf(

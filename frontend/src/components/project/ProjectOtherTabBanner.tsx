@@ -1,0 +1,55 @@
+"use client";
+
+import React from "react";
+import { RefreshCw, Layers } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { OtherTabNotice } from "@/hooks/useProjectAutosave";
+
+interface ProjectOtherTabBannerProps {
+  notice: OtherTabNotice;
+  onReload: () => void;
+}
+
+const SECTION_LABEL: Record<string, string> = {
+  cliente_uc: "Cliente e UC",
+  equipamentos: "Equipamentos",
+  rt_art: "RT e ART/TRT",
+  documentos_concessionaria: "Documentos da concessionária",
+  diagramas: "Diagramas",
+  proposta: "Proposta",
+  revisao_final: "Revisão final",
+  visao_geral: "Visão geral / CRM",
+};
+
+export function ProjectOtherTabBanner({ notice, onReload }: ProjectOtherTabBannerProps) {
+  const sectionLabel = SECTION_LABEL[notice.section] || notice.section;
+  return (
+    <div
+      id="project-other-tab-banner"
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+    >
+      <div className="flex items-start gap-2.5">
+        <Layers className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+        <div>
+          <p className="font-semibold">
+            Este projeto foi alterado em outra aba (versão {notice.versao} · {sectionLabel}).
+          </p>
+          <p className="text-xs text-amber-900">
+            O salvamento automático foi pausado nesta aba para evitar sobrescrever dados mais recentes.
+          </p>
+        </div>
+      </div>
+      <Button
+        id="btn-reload-other-tab"
+        type="button"
+        variant="navy"
+        size="sm"
+        onClick={onReload}
+      >
+        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+        Recarregar versão atual
+      </Button>
+    </div>
+  );
+}
