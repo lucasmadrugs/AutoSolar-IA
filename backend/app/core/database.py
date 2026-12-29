@@ -1,13 +1,191 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Generator
-
+from dataclasses import dataclass
 from pathlib import Path
 
 from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
+
+# Tabelas das migrations 011 a 013: aplicação exclusivamente manual em PostgreSQL após backup fresco.
+MANUAL_MIGRATION_TABLES: frozenset[str] = frozenset(
+    {
+        "admin_crm_cards",
+        "admin_crm_events",
+        "beta_invites",
+        "beta_interest",
+        "entitlement_ledger_events",
+        "project_identity_snapshots",
+        "extraction_ledger_events",
+        "entitlement_consumption_signals",
+    }
+)
+
+ENTITLEMENT_TABLES: tuple[str, ...] = (
+    "entitlement_ledger_events",
+    "project_identity_snapshots",
+    "extraction_ledger_events",
+    "entitlement_consumption_signals",
+)
+CRM_TABLES: tuple[str, ...] = ("admin_crm_cards", "admin_crm_events")
+
+
+@dataclass(frozen=True)
+class RuntimeSchemaStatus:
+    crm_ready: bool = True
+    entitlements_ready: bool = True
+    crm_reason: str | None = None
+    entitlements_reason: str | None = None
+
+
+_runtime_schema_status: RuntimeSchemaStatus | None = None
+
+
+def get_runtime_schema_status() -> RuntimeSchemaStatus:
+    return _runtime_schema_status or RuntimeSchemaStatus()
+
+
+def set_runtime_schema_status(status: RuntimeSchemaStatus | None) -> None:
+    global _runtime_schema_status
+    _runtime_schema_status = status
+
+
+def _probe_crm_postgres(connection) -> tuple[bool, str | None]:
+    tbls = list(CRM_TABLES)
+    rls_ok = connection.scalar(
+        text(
+            "SELECT count(*) = 2 AND COALESCE(bool_and(relrowsecurity), false) FROM pg_class "
+            "WHERE relnamespace = 'public'::regnamespace AND relname = ANY(:tbls)"
+        ),
+        {"tbls": tbls},
+    )
+    if not rls_ok:
+        return False, "Tabelas da migration 011 (CRM) ausentes ou sem RLS."
+    policies_ok = connection.scalar(
+        text(
+            "SELECT count(*) = 3 FROM pg_policies "
+            "WHERE schemaname = 'public' AND permissive = 'RESTRICTIVE' "
+            "AND ((tablename = ANY(:tbls) AND policyname = 'crm_isolation') "
+            "  OR (tablename = 'audit_logs' AND policyname = 'crm_audit_isolation'))"
+        ),
+        {"tbls": tbls},
+    )
+    if not policies_ok:
+        return False, "Políticas restritivas da migration 011 (CRM) ausentes."
+    return True, None
+
+
+def _probe_entitlements_postgres(connection) -> tuple[bool, str | None]:
+    tbls = list(ENTITLEMENT_TABLES)
+    cols_ok = connection.scalar(
+        text(
+            "SELECT count(*) = 6 FROM information_schema.columns "
+            "WHERE table_schema = 'public' "
+            "AND table_name IN ('integradores', 'usuarios') "
+            "AND column_name IN ('suspension_scope', 'suspended_at', 'suspension_reason_public')"
+        )
+    )
+    if not cols_ok:
+        return False, "Colunas de suspensão da migration 012 ausentes em integradores/usuarios."
+    rls_ok = connection.scalar(
+        text(
+            "SELECT count(*) = 4 AND COALESCE(bool_and(relrowsecurity), false) FROM pg_class "
+            "WHERE relnamespace = 'public'::regnamespace AND relname = ANY(:tbls)"
+        ),
+        {"tbls": tbls},
+    )
+    if not rls_ok:
+        return False, "Tabelas da migration 012 (concessões) ausentes ou sem RLS."
+    triggers_ok = connection.scalar(
+        text(
+            "SELECT count(*) = 8 FROM pg_trigger t "
+            "JOIN pg_class c ON c.oid = t.tgrelid "
+            "WHERE c.relnamespace = 'public'::regnamespace "
+            "AND c.relname = ANY(:tbls) "
+            "AND NOT t.tgisinternal "
+            "AND (t.tgname = 'trg_' || c.relname || '_append_only' "
+            "  OR t.tgname = 'trg_' || c.relname || '_no_truncate')"
+        ),
+        {"tbls": tbls},
+    )
+    if not triggers_ok:
+        return False, "Triggers append-only/no-truncate da migration 012 ausentes."
+    policies_ok = connection.scalar(
+        text(
+            "SELECT count(*) = 5 FROM pg_policies "
+            "WHERE schemaname = 'public' AND permissive = 'RESTRICTIVE' "
+            "AND ((tablename = ANY(:tbls) AND policyname = 'entitlement_isolation') "
+            "  OR (tablename = 'audit_logs' AND policyname = 'entitlement_audit_isolation'))"
+        ),
+        {"tbls": tbls},
+    )
+    if not policies_ok:
+        return False, "Políticas restritivas da migration 012 ausentes."
+    privs_leaked = connection.scalar(
+        text(
+            "SELECT EXISTS (SELECT 1 FROM unnest(CAST(:tbls AS text[])) AS tbl "
+            "WHERE has_table_privilege('autosolar_tenant', 'public.' || tbl, "
+            "'SELECT,INSERT,UPDATE,DELETE,TRUNCATE'))"
+        ),
+        {"tbls": tbls},
+    )
+    if privs_leaked:
+        return False, "Role autosolar_tenant possui privilégios indevidos nas tabelas da migration 012."
+    return True, None
+
+
+def refresh_postgres_schema_status(connection) -> RuntimeSchemaStatus:
+    """Inspeciona (somente leitura, sem DDL) o estado das migrations manuais 011 e 012 no PostgreSQL."""
+    crm_ok, crm_reason = _probe_crm_postgres(connection)
+    ent_ok, ent_reason = _probe_entitlements_postgres(connection)
+    if not crm_ok:
+        logger.warning("CRM em modo degradado (migration 011 pendente): %s", crm_reason)
+    if not ent_ok:
+        logger.warning("Concessões em modo degradado (migration 012 pendente): %s", ent_reason)
+    status = RuntimeSchemaStatus(
+        crm_ready=bool(crm_ok),
+        entitlements_ready=bool(ent_ok),
+        crm_reason=crm_reason,
+        entitlements_reason=ent_reason,
+    )
+    set_runtime_schema_status(status)
+    return status
+
+
+def is_crm_schema_ready(db: Session) -> bool:
+    bind = db.get_bind()
+    if bind.dialect.name != "postgresql":
+        tables = set(inspect(db.connection()).get_table_names())
+        return set(CRM_TABLES).issubset(tables)
+    if _runtime_schema_status is not None:
+        return _runtime_schema_status.crm_ready
+    with bind.connect() as conn:
+        return refresh_postgres_schema_status(conn).crm_ready
+
+
+def is_entitlements_schema_ready(db: Session) -> bool:
+    bind = db.get_bind()
+    if bind.dialect.name != "postgresql":
+        insp = inspect(db.connection())
+        tables = set(insp.get_table_names())
+        if not set(ENTITLEMENT_TABLES).issubset(tables):
+            return False
+        for tbl in ("integradores", "usuarios"):
+            if tbl not in tables:
+                return False
+            cols = {c["name"] for c in insp.get_columns(tbl)}
+            if not {"suspension_scope", "suspended_at", "suspension_reason_public"}.issubset(cols):
+                return False
+        return True
+    if _runtime_schema_status is not None:
+        return _runtime_schema_status.entitlements_ready
+    with bind.connect() as conn:
+        return refresh_postgres_schema_status(conn).entitlements_ready
 
 
 def normalize_database_url(url: str) -> str:
@@ -94,12 +272,17 @@ def apply_postgres_rls_context(
 
 
 def init_db() -> None:
-    """Cria todas as tabelas e realiza migrações leves idempotentes em bancos já existentes."""
+    """Cria tabelas base e aplica migrações leves idempotentes.
+
+    Em PostgreSQL, as migrations 011 (CRM), 012 (concessões) e 013 (beta)
+    devem ser aplicadas manualmente após backup fresco.
+    """
     from app.models import (  # noqa: F401
         attachment,
         audit_log,
         bom,
         cliente,
+        entitlement,
         equipment_document,
         integrador,
         normas,
@@ -119,20 +302,40 @@ def init_db() -> None:
         if conn.dialect.name == "sqlite":
             # SQLite não inicia uma transação para DDL por padrão.
             conn.exec_driver_sql("BEGIN IMMEDIATE")
+            Base.metadata.create_all(bind=conn)
         if conn.dialect.name == "postgresql":
             conn.exec_driver_sql("SELECT pg_advisory_xact_lock(70420183)")
-        Base.metadata.create_all(bind=conn)
+            core_tables = [t for t in Base.metadata.sorted_tables if t.name not in MANUAL_MIGRATION_TABLES]
+            Base.metadata.create_all(bind=conn, tables=core_tables)
         inspector = inspect(conn)
         tables = set(inspector.get_table_names())
         bool_false = "FALSE" if conn.dialect.name == "postgresql" else "0"
+        if conn.dialect.name == "sqlite" and "integradores" in tables:
+            columns = {c["name"] for c in inspector.get_columns("integradores")}
+            for name, definition in (
+                ("suspension_scope", "VARCHAR(24)"),
+                ("suspended_at", "DATETIME"),
+                ("suspension_reason_public", "TEXT"),
+            ):
+                if name not in columns:
+                    conn.execute(text(f"ALTER TABLE integradores ADD COLUMN {name} {definition}"))
         if "usuarios" in tables:
             columns = {c["name"] for c in inspector.get_columns("usuarios")}
-            for name, definition in (
+            user_cols = [
                 ("reset_digest", "VARCHAR(64)"),
                 ("reset_expiry", "INTEGER"),
                 ("password_changed_at", "INTEGER NOT NULL DEFAULT 0"),
                 ("platform_role", "VARCHAR(32)"),
-            ):
+            ]
+            if conn.dialect.name == "sqlite":
+                user_cols.extend(
+                    [
+                        ("suspension_scope", "VARCHAR(24)"),
+                        ("suspended_at", "DATETIME"),
+                        ("suspension_reason_public", "TEXT"),
+                    ]
+                )
+            for name, definition in user_cols:
                 if name not in columns:
                     conn.execute(text(f"ALTER TABLE usuarios ADD COLUMN {name} {definition}"))
 
@@ -212,6 +415,18 @@ def init_db() -> None:
             ):
                 if name not in cols:
                     conn.exec_driver_sql(f"ALTER TABLE bom_catalogo_itens ADD COLUMN {name} {definition}")
+        if conn.dialect.name == "sqlite":
+            for tbl in ENTITLEMENT_TABLES:
+                conn.exec_driver_sql(
+                    f"CREATE TRIGGER IF NOT EXISTS trg_{tbl}_no_update "
+                    f"BEFORE UPDATE ON {tbl} BEGIN "
+                    f"SELECT RAISE(ABORT, 'Tabela append-only: UPDATE proibido em {tbl}'); END"
+                )
+                conn.exec_driver_sql(
+                    f"CREATE TRIGGER IF NOT EXISTS trg_{tbl}_no_delete "
+                    f"BEFORE DELETE ON {tbl} BEGIN "
+                    f"SELECT RAISE(ABORT, 'Tabela append-only: DELETE proibido em {tbl}'); END"
+                )
         migrate_sensitive_data(conn, Base.metadata)
         if conn.dialect.name == "postgresql":
             policy = Path(__file__).resolve().parents[2] / "migrations/sql/rls_autosolar.sql"
@@ -219,19 +434,19 @@ def init_db() -> None:
             conn.execute(text((policy.parents[1] / "add_projeto_bom_detalhado.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parent / "009_catalogo_empresa.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parent / "010_project_autosave_concurrency.sql").read_text(encoding="utf-8")))
-            conn.execute(text((policy.parent / "011_admin_crm.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parents[1] / "add_projeto_diagrama_overrides.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parent / "008_canonical_energisa_source.sql").read_text(encoding="utf-8")))
 
 
-def verify_postgres_runtime(connection) -> None:
-    """Pré-voo sem DDL. O papel de serviço precisa poder assumir autosolar_tenant."""
+def verify_postgres_runtime(connection) -> RuntimeSchemaStatus:
+    """Pré-voo sem DDL. Falha apenas em esquema base; 011 (CRM) e 012 (concessões) degradam graciosamente."""
     from app.core.security_crypto import get_fernet
 
     get_fernet()
     connection.exec_driver_sql("SELECT platform_role FROM usuarios LIMIT 0")
     connection.exec_driver_sql("SELECT id FROM user_sessions LIMIT 0")
     connection.exec_driver_sql("SELECT bucket FROM auth_rate_limits LIMIT 0")
+    status = refresh_postgres_schema_status(connection)
     connection.exec_driver_sql("SET LOCAL ROLE autosolar_tenant")
     connection.exec_driver_sql("SELECT ativo, favorito, observacao, fornecedor FROM bom_catalogo_itens LIMIT 0")
     connection.exec_driver_sql("SELECT id FROM tenant_usage_events LIMIT 0")
@@ -262,3 +477,4 @@ def verify_postgres_runtime(connection) -> None:
     """))
     if not ready:
         raise RuntimeError("Políticas RLS desatualizadas. Aplique 004–010 e rls_autosolar.sql antes do deploy.")
+    return status

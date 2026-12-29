@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createJiti } from "jiti";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
@@ -11,6 +11,10 @@ const load = createJiti(import.meta.url);
 test("landing leva à lista e delimita a oferta do beta", () => {
   const { acesso, landingConfig } = load("../src/components/landing/landingConfig.ts");
   assert.deepEqual(acesso, { href: "/lista-de-espera", label: "Solicitar convite" });
+  assert.match(landingConfig.ofertaInicial, /grátis somente em PDF com identidade travada/);
+  assert.match(landingConfig.ofertaInicial, /projetos pagos ou com concessão.*Excel do memorial.*editáveis/);
+  const faq = readFileSync(new URL("../src/components/landing/Faq.tsx", import.meta.url), "utf8");
+  assert.match(faq, /anexos E, F, G\.1 e G\.2 da CPFL ficam fora do pacote grátis/);
   assert.match(
     landingConfig.ofertaInicial,
     /por convite.*PDF com identidade travada.*DXF editável nos projetos pagos.*concessionária/,

@@ -22,7 +22,7 @@ export function Hero({ hasSession, totalConcessionarias }: { hasSession: boolean
           <div>
             <h1 id="titulo">Da fatura ao dossiê de <span>homologação.</span></h1>
             <p className={s.lead}>
-              Revise a proposta, o memorial e o unifilar .DXF. Anexe a ART/TRT emitida no conselho e confira os dados antes de protocolar.
+              Revise a proposta, o memorial e o diagrama unifilar. Anexe a ART/TRT emitida no conselho e confira os dados antes de protocolar.
             </p>
             <div className={s.actions}>
               <StartButton hasSession={hasSession} />
@@ -35,7 +35,7 @@ export function Hero({ hasSession, totalConcessionarias }: { hasSession: boolean
                 <a className="font-semibold underline" href={landingConfig.cadastro}>Já tenho convite</a></p>
             )}
             <ul className={s.proof}>
-              <li>DXF nos projetos pagos</li>
+              <li>Diagramas em PDF</li>
               <li>Lei 14.300<span> e REN 1.000</span></li>
               <li>{totalConcessionarias} concessionárias mapeadas</li>
             </ul>
@@ -70,7 +70,7 @@ const pillars = [
   },
   {
     title: ".DXF",
-    text: "Diagramas editáveis em AutoCAD e LibreCAD",
+    text: "Editável em projeto pago ou com concessão",
     drawing: <>
       <path d="M8 6q0-3 3-3h17l12 12v27q0 3-3 3H11q-3 0-3-3ZM28 3v12h12" />
       <g stroke="var(--amber-600)"><circle cx="24" cy="28" r="6" /><path d="M24 18v20M14 28h20" /></g>

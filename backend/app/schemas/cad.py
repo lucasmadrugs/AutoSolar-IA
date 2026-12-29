@@ -92,5 +92,6 @@ class UnifilarPreviewResponse(BaseModel):
     layers: list[UnifilarLayerInfo]
     title_block: UnifilarTitleBlockData
     svg_preview: str
+    preview_watermark_applied: bool = False
     dxf_entity_count: int
     dxf_filename: str

@@ -77,3 +77,4 @@ class ArtDraftResponse(BaseModel):
     technical_observations: str
     structured_json: dict[str, Any]
     review: dict[str, Any]
+    preview_watermark_applied: bool = False

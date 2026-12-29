@@ -39,6 +39,16 @@ router = APIRouter(
 )
 
 
+def _require_crm_ready(db: Session) -> None:
+    from app.core.database import is_crm_schema_ready
+
+    if not is_crm_schema_ready(db):
+        raise HTTPException(
+            503,
+            "CRM temporariamente indisponível enquanto a migração 011 é concluída.",
+        )
+
+
 @router.get("")
 def list_cards(
     search: str | None = Query(None, include_in_schema=False),
@@ -51,6 +61,7 @@ def list_cards(
     ctx: CurrentIntegradorContext = Depends(require_platform_admin),
     db: Session = Depends(get_db),
 ):
+    _require_crm_ready(db)
     validate_pagination_bounds(page, page_size)
     term = decode_admin_search_term(header_value=x_admin_search, query_value=search)
     enforce_admin_rate_limit(db, ctx=ctx, is_search=bool(term))
@@ -72,12 +83,14 @@ def get_card(
     ctx: CurrentIntegradorContext = Depends(require_platform_admin),
     db: Session = Depends(get_db),
 ):
+    _require_crm_ready(db)
     enforce_admin_rate_limit(db, ctx=ctx, is_search=False)
     with open_admin_read_session(db) as read_db:
         return admin_crm.detail(read_db, admin_crm.load_card(read_db, card_id))
 
 
 def _write(db, ctx, payload, card_id=None):
+    _require_crm_ready(db)
     enforce_admin_rate_limit(db, ctx=ctx, is_search=False)
     # Sessão privilegiada curta, somente após autorização. Não mudar a role da sessão do tenant.
     try:

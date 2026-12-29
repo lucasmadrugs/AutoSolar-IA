@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.types import ASGIApp
 
-from app.api.v1 import admin, admin_crm, crm, diagram_editor, normas_biblioteca, security_lgpd
+from app.api.v1 import admin, admin_crm, admin_entitlements, crm, diagram_editor, normas_biblioteca, security_lgpd
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import SessionLocal, engine, init_db, verify_postgres_runtime
@@ -20,6 +20,10 @@ from app.services.normas_seed import ensure_normas_concessionarias_seeded
 async def lifespan(_: FastAPI):
     settings.private_storage_path.mkdir(parents=True, exist_ok=True)
     settings.equipment_assets_path.mkdir(parents=True, exist_ok=True)
+    if settings.app_env == "production":
+        from app.services.entitlement_service import validate_entitlement_hmac_config
+
+        validate_entitlement_hmac_config()
     if engine.dialect.name == "postgresql":
         with engine.connect() as connection:
             verify_postgres_runtime(connection)
@@ -62,6 +66,8 @@ app.add_middleware(
         "X-Declaracao",
         "X-Requested-With",
         "X-Admin-Search",
+        "X-Admin-Cnpj",
+        "X-Confirm-Free-Project",
         "If-Match",
         "X-Project-Version",
         "X-Mutation-Id",
@@ -92,6 +98,7 @@ app.include_router(security_lgpd.router, prefix="/api")
 app.include_router(normas_biblioteca.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
 app.include_router(admin_crm.router, prefix="/api")
+app.include_router(admin_entitlements.router, prefix="/api")
 
 
 @app.get("/health", tags=["Sistema"])

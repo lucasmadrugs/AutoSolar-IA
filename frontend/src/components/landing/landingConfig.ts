@@ -6,7 +6,7 @@ export const landingConfig = {
   dashboard: "/dashboard",
   cadastro: "/cadastro",
   cta: "Solicitar convite",
-  ofertaInicial: "Beta fechado por convite. Primeiro projeto grátis em PDF com identidade travada. DXF editável nos projetos pagos. O escopo validado varia por concessionária.",
+  ofertaInicial: "Beta fechado por convite. Primeiro projeto grátis somente em PDF com identidade travada. DXF editável nos projetos pagos ou com concessão, assim como o Excel do memorial e os demais arquivos editáveis. O escopo validado varia por concessionária.",
   demonstracao: "",
   whatsapp: "",
   email: "",

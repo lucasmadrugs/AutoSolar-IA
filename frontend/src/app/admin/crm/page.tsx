@@ -58,10 +58,15 @@ export default function CrmPage() {
         }
       >
         <div>
-          <div className="flex items-center gap-2 font-semibold">
+          <div className="flex flex-wrap items-center gap-2 font-semibold">
             {c.name}
             {c.linked && (
               <Link2 className="size-4 shrink-0 text-emerald-700" aria-label="Empresa vinculada" />
+            )}
+            {(c.fraud_alerts_count ?? 0) > 0 && (
+              <span className="inline-flex items-center rounded-[var(--radius-stamp)] border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+                {c.fraud_alerts_count} alerta(s) antifraude
+              </span>
             )}
           </div>
           <span className="text-xs text-[var(--ink-muted)]">

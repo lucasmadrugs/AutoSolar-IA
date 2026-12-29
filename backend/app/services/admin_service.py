@@ -282,7 +282,7 @@ def _company_last_activity_subquery():
         select(Project.integrador_id.label("integrador_id"), Project.updated_at.label("ts")),
         select(UserSession.integrador_id.label("integrador_id"), UserSession.last_used_at.label("ts")),
         select(AuditLog.integrador_id.label("integrador_id"), AuditLog.timestamp.label("ts")).where(
-            AuditLog.entidade != "crm_card"
+            AuditLog.entidade.notin_(("crm_card", "entitlement_ledger"))
         ),
     ).subquery("admin_company_activity_union")
     return (

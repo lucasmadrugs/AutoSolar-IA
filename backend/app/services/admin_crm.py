@@ -79,15 +79,24 @@ def listing(db, *, search, stage, archived, direction, page, page_size):
         db.execute(select(CrmCard.stage, func.count()).where(*filters).group_by(CrmCard.stage)).all()
     )
     order = CrmCard.due_on.desc() if direction == "desc" else CrmCard.due_on.asc()
-    cards = db.scalars(
-        select(CrmCard)
-        .where(*filters)
-        .order_by(order.nulls_last(), CrmCard.updated_at.desc(), CrmCard.id)
-        .offset((page - 1) * page_size)
-        .limit(page_size)
+    card_list = list(
+        db.scalars(
+            select(CrmCard)
+            .where(*filters)
+            .order_by(order.nulls_last(), CrmCard.updated_at.desc(), CrmCard.id)
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
     )
+    from app.services.entitlement_service import get_fraud_alert_counts_for_companies
+
+    company_ids = [c.company_id for c in card_list if c.company_id]
+    alert_counts = get_fraud_alert_counts_for_companies(db, company_ids)
     return dict(
-        items=[summary(c, listing=True) for c in cards],
+        items=[
+            {**summary(c, listing=True), "fraud_alerts_count": alert_counts.get(c.company_id or "", 0)}
+            for c in card_list
+        ],
         total=sum(counts.values()),
         counts=counts,
         owners=owners(db),
@@ -169,6 +178,33 @@ def usage(db, cid):
             AuditLog.entidade == "dossie",
         )
     )
+    from app.core.database import is_entitlements_schema_ready
+    from app.services.entitlement_service import (
+        get_cnpj_suspension_state,
+        get_company_entitlement_summary,
+        get_fraud_alerts_for_company,
+        resolve_company_cnpj,
+    )
+
+    ent_payload = None
+    fraud_alerts = []
+    if is_entitlements_schema_ready(db):
+        resolution = resolve_company_cnpj(db, company)
+        ent_summary = get_company_entitlement_summary(
+            db, resolution.candidate_hashes, integrador_id=company.id
+        )
+        fraud_alerts = get_fraud_alerts_for_company(
+            db, cid, cnpj_hashes=list(resolution.candidate_hashes)
+        )
+        cnpj_susp_scope, _, _ = get_cnpj_suspension_state(db, resolution.candidate_hashes)
+        ent_payload = dict(
+            free_slots_total=ent_summary.free_slots_total,
+            free_slots_used=ent_summary.free_slots_used,
+            free_slots_remaining=ent_summary.free_slots_remaining,
+            has_active_access_window=ent_summary.has_active_access_window,
+            active_access_window_expires_at=ent_summary.active_access_window_expires_at,
+            suspension_scope=company.suspension_scope or cnpj_susp_scope,
+        )
     return dict(
         id=cid,
         name=company.nome_empresa,
@@ -178,6 +214,9 @@ def usage(db, cid):
         projects=projects,
         exports=exports,
         last_activity_at=_as_utc_datetime(last),
+        fraud_alerts=fraud_alerts,
+        fraud_alerts_count=len(fraud_alerts),
+        entitlement=ent_payload,
         **_benefit(db, company, cnpj),
     )
 

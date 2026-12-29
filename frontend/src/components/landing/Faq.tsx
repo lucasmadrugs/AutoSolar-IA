@@ -13,11 +13,11 @@ function buildQuestions(totalConcessionarias: number) {
   ],
   [
     "Os diagramas .DXF abrem no AutoCAD e no LibreCAD?",
-    "Sim. Nos projetos pagos, o arquivo .DXF é vetorial e editável nos dois programas. Você pode revisar a simbologia, os cabos, as proteções e o carimbo em camadas separadas.",
+    "Sim. O DXF vetorial abre nos dois programas, com simbologia, cabos, proteções e carimbo em camadas separadas. O DXF, o Excel do memorial e os demais editáveis exigem projeto pago ou concessão. No primeiro projeto grátis, a exportação é somente em PDF com identidade travada. Os anexos E, F, G.1 e G.2 da CPFL ficam fora do pacote grátis.",
   ],
   [
     "O AutoSolar IA já contempla a minha concessionária?",
-    `A busca por nome ou UF inclui ${totalConcessionarias} concessionárias e permissionárias. Antes de protocolar, confira a versão vigente da norma local. A distribuidora é responsável pela análise e aprovação do projeto.`,
+    `A busca por nome ou UF inclui ${totalConcessionarias} concessionárias e permissionárias. Confira o escopo validado para a sua concessionária e a versão vigente da norma local antes de protocolar. A distribuidora decide sobre a aprovação.`,
   ],
   [
     "A plataforma substitui a assinatura do responsável técnico (CREA/CFT)?",

@@ -46,7 +46,7 @@ def env(tmp_path: Path):
         with Session(engine) as db:
             ensure_default_equipment_library(db)
         c = TestClient(app)
-        assert c.post(
+        _reg = c.post(
             "/api/v1/auth/register",
             headers={"X-Declaracao": "privacidade-v1"},
             json={
@@ -55,7 +55,8 @@ def env(tmp_path: Path):
                 "email": f"man-{uuid4().hex[:6]}@example.org",
                 "password": "SolarPassword123!",
             },
-        ).status_code == 201
+        )
+        assert _reg.status_code == 201
         assert c.put(
             "/api/v1/profile",
             json={
@@ -69,6 +70,8 @@ def env(tmp_path: Path):
                 "rnp": "2614123456",
             },
         ).status_code == 200
+        from _entitlement_test_helper import grant_test_access_window
+        grant_test_access_window(engine, _reg.json()['user']['integrador_id'])
         yield c, engine
         c.close()
     engine.dispose()

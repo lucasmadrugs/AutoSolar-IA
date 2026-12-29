@@ -120,7 +120,13 @@ def preview_diagram_library_template(
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> UnifilarPreviewResponse:
-    """Gera a prévia vetorial SVG (ezdxf) de qualquer modelo da Biblioteca (Universal ABNT ou Concessionária)."""
+    """Gera a prévia da Biblioteca (PNG queimado sem direito pago ou concessão DXF)."""
+    from app.models.integrador import Integrador
+    from app.services.entitlement_service import (
+        render_burned_watermark_preview_data_uri,
+        should_watermark_library_preview,
+    )
+
     if utility != "UNIVERSAL_ABNT" and requires_utility_review(utility):
         raise HTTPException(404, "Distribuidora ausente ou desativada.")
     ref_project = _build_library_reference_project(utility)
@@ -134,6 +140,10 @@ def preview_diagram_library_template(
     with metered_operation(db, ctx, "cad"):
         _, preview = generate_unifilar_bundle(project=ref_project, profile=profile, req=req)
     db.commit()
+    integrador = db.get(Integrador, ctx.integrador_id)
+    if integrador is None or should_watermark_library_preview(db, integrador=integrador):
+        preview.svg_preview = render_burned_watermark_preview_data_uri(preview.svg_preview)
+        preview.preview_watermark_applied = True
     return preview
 
 
@@ -146,9 +156,18 @@ def download_diagram_library_template_dxf(
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> Response:
-    """Baixa o arquivo .DXF nativo (AutoCAD / LibreCAD) de qualquer modelo da Biblioteca (Universal ABNT ou Concessionária)."""
+    """Baixa o arquivo .DXF editável da Biblioteca (exige projeto pago ou concessão DXF)."""
+    from app.models.integrador import Integrador, Usuario
+    from app.services.entitlement_service import (
+        preflight_library_dxf_entitlement,
+        record_library_dxf_extraction,
+    )
+
     if utility != "UNIVERSAL_ABNT" and requires_utility_review(utility):
         raise HTTPException(404, "Distribuidora ausente ou desativada.")
+    integrador = db.get(Integrador, ctx.integrador_id)
+    usuario = db.get(Usuario, ctx.usuario_id)
+    cnpj_hash, _ = preflight_library_dxf_entitlement(db, integrador=integrador, usuario=usuario)
     ref_project = _build_library_reference_project(utility)
     profile = _get_tenant_profile(None, db, ctx.integrador_id)
     req = UnifilarRequest(
@@ -160,11 +179,20 @@ def download_diagram_library_template_dxf(
     with metered_operation(db, ctx, "cad"):
         dxf_bytes, preview = generate_unifilar_bundle(project=ref_project, profile=profile, req=req)
     db.commit()
+    record_library_dxf_extraction(
+        db,
+        integrador=integrador,
+        usuario=usuario,
+        cnpj_hash=cnpj_hash,
+        artifact_key=f"{utility}:{mode}",
+        payload_bytes=dxf_bytes,
+    )
     return Response(
         content=dxf_bytes,
         media_type="application/dxf",
         headers={
             "Content-Disposition": f'attachment; filename="{preview.dxf_filename}"',
+            "Cache-Control": "private, no-store",
             "X-Cad-Filename": preview.dxf_filename,
             "X-Cad-Evidence": preview.tipo_evidencia,
             "X-Cad-Utility-Slug": preview.concessionaria_slug,

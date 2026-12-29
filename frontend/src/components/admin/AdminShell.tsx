@@ -12,6 +12,7 @@ import {
   Cpu,
   FolderKanban,
   History,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -44,6 +45,13 @@ const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     href: "/admin/crm",
     icon: ContactRound,
     match: (pathname) => pathname === "/admin/crm" || pathname.startsWith("/admin/crm/"),
+  },
+  {
+    label: "Concessões",
+    href: "/admin/concessoes",
+    icon: KeyRound,
+    match: (pathname) =>
+      pathname === "/admin/concessoes" || pathname.startsWith("/admin/concessoes/"),
   },
   {
     label: "Empresas",
@@ -316,7 +324,11 @@ export function AdminShellView({ pathname, user, onLogout, children }: AdminShel
               </span>
             </nav>
             <div className="flex items-center gap-2.5">
-              <Badge variant="outline">{sectionLabel === "CRM" ? "Uso interno" : "Somente leitura"}</Badge>
+              <Badge variant="outline">
+                {sectionLabel === "CRM" || sectionLabel === "Concessões"
+                  ? "Uso interno"
+                  : "Somente leitura"}
+              </Badge>
               <span className="font-mono text-[11px] font-medium text-[var(--ink-muted)]">
                 America/Sao_Paulo
               </span>

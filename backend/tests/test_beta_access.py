@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 import os
 from pathlib import Path
+from secrets import token_hex
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -151,6 +152,8 @@ def test_account_failure_rolls_back_invite(admin):
 
 
 def test_production_missing_captcha_denies_registration_and_login(admin, monkeypatch):
+    # Atenda ao pré-requisito do livro de concessões para isolar a falta de captcha.
+    monkeypatch.setattr(settings, "entitlement_hmac_key", token_hex(32))
     monkeypatch.setattr(settings, "app_env", "production")
     monkeypatch.setattr(settings, "auth_captcha_provider", "none")
     assert register().status_code == 503
@@ -289,6 +292,7 @@ def test_registration_and_invitation_email_rate_limit(admin, monkeypatch):
 
 @pytest.mark.skipif(not os.getenv("AUTOSOLAR_TEST_POSTGRES_URL"), reason="PostgreSQL descartável do CI")
 def test_postgres_013_idempotent_reversible_and_private(engine):
+    assert {BetaInvite.__tablename__, BetaInterest.__tablename__} <= database.MANUAL_MIGRATION_TABLES
     root = Path(__file__).resolve().parents[1] / "migrations/sql"
     sql = (root / "013_beta_invites.sql").read_text()
     down = (root / "down/013_beta_invites.sql").read_text()

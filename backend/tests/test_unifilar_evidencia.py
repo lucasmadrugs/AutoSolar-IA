@@ -114,10 +114,30 @@ def library_db(tmp_path):
     from sqlalchemy import create_engine, select
     from sqlalchemy.orm import Session
     from app.core.database import Base
-    from app.models.integrador import TenantUsageEvent
+    from app.models import entitlement as _entitlement_models  # noqa: F401
+    from app.models.integrador import Integrador, TenantUsageEvent, Usuario
+    from app.models.technical_profile import TechnicalProfile
+    from _entitlement_test_helper import DEFAULT_TEST_CNPJ, grant_test_access_window
 
     engine = create_engine(f"sqlite:///{tmp_path}/library.db")
     Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        db.add(Integrador(id="auditoria-local", nome_empresa="Auditoria Local", cnpj=DEFAULT_TEST_CNPJ))
+        db.add(Usuario(
+            id="usuario-auditoria-local",
+            integrador_id="auditoria-local",
+            nome="Auditor Local",
+            email="auditoria@example.org",
+            password_hash="x",
+            role="admin",
+        ))
+        db.add(TechnicalProfile(
+            integrador_id="auditoria-local",
+            company_name="Auditoria Local",
+            cnpj=DEFAULT_TEST_CNPJ,
+        ))
+        db.commit()
+    grant_test_access_window(engine, "auditoria-local", cnpj=DEFAULT_TEST_CNPJ, include_dxf=True)
     with Session(engine) as db:
         yield db
         usage = db.scalars(select(TenantUsageEvent)).one()
@@ -132,7 +152,7 @@ def test_metadados_no_download_da_biblioteca(library_db):
 
     response = download_diagram_library_template_dxf(
         utility="Cemig-D", mode="complete", sheet_format="A2", include_string_box=True,
-        db=library_db, ctx=Mock(integrador_id="auditoria-local", plano="free_dev", usuario_id=None),
+        db=library_db, ctx=Mock(integrador_id="auditoria-local", plano="free_dev", usuario_id="usuario-auditoria-local"),
     )
     assert response.headers["X-Cad-Evidence"] == "pendente_documento"
     assert response.headers["X-Cad-Utility-Slug"] == "cemig-d"
@@ -174,7 +194,7 @@ def test_biblioteca_entrega_prancha_do_lote(key, library_db):
 
     result = download_diagram_library_template_dxf(
         utility=key, mode="complete", sheet_format="A3", include_string_box=True,
-        db=library_db, ctx=Mock(integrador_id="auditoria-local", plano="free_dev", usuario_id=None),
+        db=library_db, ctx=Mock(integrador_id="auditoria-local", plano="free_dev", usuario_id="usuario-auditoria-local"),
     )
     assert result.headers["X-Cad-Evidence"] == "conforme_texto_norma"
     assert result.headers["X-Cad-Utility-Slug"] == key.lower().replace(" ", "-").replace("í", "i")

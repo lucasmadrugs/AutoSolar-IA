@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { listAdminCompanies } from "@/lib/admin-api";
@@ -32,6 +33,67 @@ export function CrmUsage({ company: c, archived, save }: { company: Usage; archi
           Cada download do ZIP ou PDF unificado conta como uma exportação.
         </p>
       </section>
+      {c.entitlement && (
+        <section className="space-y-2 rounded-xl border border-[var(--line)] p-4 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold">Livro de concessões</h3>
+            <Link
+              href={`/admin/concessoes?company=${encodeURIComponent(c.id)}`}
+              className="app-focus rounded text-xs font-semibold text-[var(--amber-700)] underline"
+            >
+              Gerenciar em Concessões
+            </Link>
+          </div>
+          <p className="text-xs text-[var(--ink-muted)]">
+            Projeto grátis: <strong>{c.entitlement.free_slots_used}</strong> /{" "}
+            <strong>{c.entitlement.free_slots_total}</strong> usado(s) (
+            {c.entitlement.free_slots_remaining} disponível(is))
+            {c.entitlement.has_active_access_window && " · período liberado ativo"}
+            {c.entitlement.suspension_scope && ` · suspensa (${c.entitlement.suspension_scope})`}
+          </p>
+        </section>
+      )}
+      {c.fraud_alerts && c.fraud_alerts.length > 0 && (
+        <section
+          role="alert"
+          className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950"
+        >
+          <h3 className="text-sm font-semibold">Sinais antifraude (revisão humana)</h3>
+          <p className="text-xs">
+            Estes sinais não bloqueiam automaticamente: avalie no painel de Concessões antes de
+            decidir.
+          </p>
+          <ul className="space-y-2 text-xs">
+            {c.fraud_alerts.map((alert) => (
+              <li key={alert.signal_type} className="space-y-1">
+                <div>
+                  <strong>{alert.signal_label}</strong> — compartilhado entre{" "}
+                  <strong>{alert.distinct_cnpjs_count}</strong> CNPJs que consumiram projeto grátis.
+                </div>
+                {alert.other_companies && alert.other_companies.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {alert.other_companies.map((other, idx) =>
+                      other.company_id ? (
+                        <Link
+                          key={`${other.company_id}-${idx}`}
+                          href={`/admin/concessoes?company=${encodeURIComponent(other.company_id)}`}
+                          className="underline"
+                        >
+                          {other.company_name} ({other.cnpj_masked || `hash ${other.cnpj_hash_short}`})
+                        </Link>
+                      ) : (
+                        <span key={`del-${other.cnpj_hash_short}-${idx}`}>
+                          {other.company_name} (hash {other.cnpj_hash_short})
+                        </span>
+                      ),
+                    )}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="space-y-2">
         <h3>Primeiro projeto grátis</h3>
         <p>

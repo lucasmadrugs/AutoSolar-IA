@@ -266,6 +266,10 @@ export function DossierExportStep({
               }
             />
 
+            <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
+              No projeto grátis, o dossiê exporta apenas arquivos em PDF (sem <span className="font-mono">.DXF</span>, Excel do memorial ou formulários editáveis <span className="font-mono">.xlsx/.xlsm/.docx</span>). Na CPFL, os Anexos E/F/G oficiais existem apenas em <span className="font-mono">.docx/.xlsx</span> e exigem projeto pago ou concessão.
+            </p>
+
             <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap">
               {!flow.ess_review && !rev.bloqueado_exportacao_pronto && (
                 <>

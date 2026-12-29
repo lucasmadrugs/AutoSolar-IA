@@ -218,7 +218,10 @@ def generate_project_proposal_pdf_post(
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> Response:
-    """Gera e devolve o PDF A4 oficial da Proposta Comercial (Simples ou Detalhada) com a identidade visual escolhida."""
+    """Gera e devolve o PDF A4 oficial da Proposta Comercial (Simples ou Detalhada).
+
+    Pré-venda livre: não consome o primeiro projeto grátis nem captura foto de identidade.
+    """
     import time
     from app.core.resource_guards import guarded_operation
     from app.services.quota_service import enforce_operation_quota, record_usage_event

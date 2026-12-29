@@ -1,7 +1,7 @@
 import { FileCheck2, Layers, LockKeyhole } from "lucide-react";
 
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
-import { contato, ctaPrincipal, landingConfig, navegacao } from "./landingConfig";
+import { acesso, contato, ctaPrincipal, landingConfig, navegacao } from "./landingConfig";
 import { distribuidoras } from "./distribuidoras";
 import { UtilitySearch } from "./UtilitySearch";
 import { StartButton } from "./Hero";
@@ -13,8 +13,8 @@ export function Coverage({ hasSession }: { hasSession: boolean }) {
       <div className={s.container}>
         <div className={s.coverage}>
           <div>
-            <h2><span>{distribuidoras.length}</span> concessionárias, com a norma e a revisão.</h2>
-            <p>Busque a sua por nome ou UF e veja a referência técnica antes de protocolar. O catálogo mapeia as normas; a validação do dossiê avança distribuidora a distribuidora, começando por São Paulo. A análise e a aprovação continuam sendo da distribuidora.</p>
+            <h2><span>{distribuidoras.length}</span> concessionárias mapeadas.</h2>
+            <p>Busque por nome ou UF para consultar a norma e a revisão. O escopo validado do dossiê varia por concessionária. Cabe à distribuidora analisar o projeto e decidir sobre a aprovação.</p>
             <UtilitySearch />
             <div className={s.searchNext}>
               <StartButton hasSession={hasSession} />
@@ -37,7 +37,7 @@ export function Closing({ hasSession }: { hasSession: boolean }) {
   return (
     <section id="acesso" className={s.dark}>
       <div className={`${s.container} ${s.section} ${s.closing}`}>
-        <h2>{hasSession ? "Seus projetos estão no painel." : "Sua integradora no beta fechado."}</h2>
+        <h2>{hasSession ? "Seus projetos estão no painel." : "Solicite acesso para sua integradora."}</h2>
         <p className={s.lead}>
           {hasSession
             ? "Retome o dimensionamento, a proposta e o dossiê da sua equipe."
@@ -81,7 +81,7 @@ export function Footer({ hasSession }: { hasSession: boolean }) {
           ) : (
             <>
               <a href={landingConfig.login}>Entrar</a>
-              <a href="/lista-de-espera">{ctaPrincipal}</a>
+              <a href={acesso.href}>{ctaPrincipal}</a>
             </>
           )}
           <a href="#como-funciona">Como funciona</a>

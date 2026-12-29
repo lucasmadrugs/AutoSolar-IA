@@ -395,10 +395,10 @@ def test_autosave_base_data_invalidates_artifacts_and_duplicate_isolates_storage
         )
         assert setup.status_code == 200 and setup.json()["project_versao"] == 2, setup.text
 
-        # Exporta diagrama SVG (gera fingerprint de diagramas sem incrementar versao!)
-        svg = c.post(f"/api/v1/projects/{pid}/cad/unifilar/svg")
-        assert svg.status_code == 200, svg.text
-        assert svg.headers.get("X-Project-Version") == "2"
+        # Exporta diagrama PDF (gera fingerprint de diagramas sem incrementar versao!)
+        pdf = c.post(f"/api/v1/projects/{pid}/cad/unifilar/pdf", headers={"X-Confirm-Free-Project": "1"})
+        assert pdf.status_code == 200, pdf.text
+        assert pdf.headers.get("X-Project-Version") == "2"
 
         # Gera dossiê estudo (gera fingerprint de dossie sem incrementar versao!)
         z = c.post(f"/api/v1/projects/{pid}/homologation/dossier/zip?export_mode=estudo", headers=EXPORT)

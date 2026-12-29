@@ -55,9 +55,28 @@ def _render(projeto_id, options, db, ctx, *, save=False, request: Request | None
         )
         if replay is not None:
             profile_rep = _get_tenant_profile(project, db, ctx.integrador_id)
-            reg_rep = ZoneRegistry(options if isinstance(options, EditorRequest) else None)
+            reg_rep = ZoneRegistry(options if isinstance(options, EditorRequest) else None, replay=True)
             generate_unifilar_bundle(project, profile_rep, options, editor=reg_rep)
             reg_rep.result.project_versao = int(project.versao)
+            from app.models.integrador import Integrador
+            from app.services.entitlement_service import (
+                PREVIEW_WATERMARK_TEXT,
+                render_burned_watermark_preview_data_uri,
+                should_watermark_diagram_preview,
+            )
+
+            integrador_rep = db.get(Integrador, ctx.integrador_id)
+            if reg_rep.result.preview and reg_rep.result.preview.data:
+                must_wm, wm_text = (
+                    should_watermark_diagram_preview(db, project=project, integrador=integrador_rep)
+                    if integrador_rep is not None
+                    else (True, PREVIEW_WATERMARK_TEXT)
+                )
+                if must_wm:
+                    reg_rep.result.preview.data = render_burned_watermark_preview_data_uri(
+                        reg_rep.result.preview.data, watermark_text=wm_text
+                    )
+                    reg_rep.result.preview_watermark_applied = True
             if response is not None:
                 set_version_headers(response, project, replayed=True)
             return reg_rep.result
@@ -99,6 +118,25 @@ def _render(projeto_id, options, db, ctx, *, save=False, request: Request | None
             raise HTTPException(409, "Revisão em conflito. Reabra o editor para carregar a versão atual.") from exc
     else:
         db.commit()
+    from app.models.integrador import Integrador
+    from app.services.entitlement_service import (
+        PREVIEW_WATERMARK_TEXT,
+        render_burned_watermark_preview_data_uri,
+        should_watermark_diagram_preview,
+    )
+
+    integrador = db.get(Integrador, ctx.integrador_id)
+    if result.preview and result.preview.data:
+        must_wm, wm_text = (
+            should_watermark_diagram_preview(db, project=project, integrador=integrador)
+            if integrador is not None
+            else (True, PREVIEW_WATERMARK_TEXT)
+        )
+        if must_wm:
+            result.preview.data = render_burned_watermark_preview_data_uri(
+                result.preview.data, watermark_text=wm_text
+            )
+            result.preview_watermark_applied = True
     result.project_versao = int(getattr(project, "versao", 1) or 1)
     if response is not None:
         set_version_headers(response, project)
