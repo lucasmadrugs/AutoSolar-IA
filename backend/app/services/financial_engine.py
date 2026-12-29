@@ -311,7 +311,10 @@ def build_commercial_proposal_analysis(
     saved_cfg = project.proposal_config or {}
     merged_dict = {**saved_cfg}
     if config_override is not None:
-        override_data = config_override.model_dump(exclude_unset=True)
+        override_data = config_override.model_dump(
+            exclude_unset=True,
+            exclude={"versao_base", "mutation_id", "draft_mode"},
+        )
         merged_dict.update(override_data)
 
     bom = (project.sizing_details or {}).get("bom")

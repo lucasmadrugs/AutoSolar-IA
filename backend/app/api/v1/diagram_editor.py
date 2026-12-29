@@ -1,7 +1,7 @@
 """Edição transacional do diagrama. Pré-visualizar nunca altera o projeto."""
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -15,6 +15,13 @@ from app.schemas.diagram_editor import EditorManifest, EditorRequest, ZoneEdit
 from app.services.quota_service import metered_operation
 from app.services.audit_service import record_audit_log
 from app.services.cad_service import generate_unifilar_bundle
+from app.services.project_concurrency import (
+    check_concurrency_or_replay,
+    compute_payload_sha256,
+    extract_concurrency_context,
+    finalize_project_mutation,
+    set_version_headers,
+)
 from engine.unifilar.editor_manifest import InvalidEdit, RevisionConflict, ZoneRegistry
 
 router = APIRouter(prefix="/projetos/{projeto_id}/diagrama/editor", tags=["Prancheta CAD"])
@@ -22,10 +29,39 @@ Database = Annotated[Session, Depends(get_db)]
 Tenant = Annotated[CurrentIntegradorContext, Depends(get_current_integrador)]
 
 
-def _render(projeto_id, options, db, ctx, *, save=False) -> EditorManifest:
-    project = get_owned_project_or_403(db, projeto_id, ctx)
+def _render(projeto_id, options, db, ctx, *, save=False, request: Request | None = None, response: Response | None = None) -> EditorManifest:
+    project = get_owned_project_or_403(db, projeto_id, ctx, lock=save)
     if project.anonimizado_lgpd:
         raise HTTPException(403, "O projeto anonimizado não permite edições.")
+    cc = None
+    requested_fields: list[str] = []
+    payload_sha = ""
+    if save and request is not None:
+        cc = extract_concurrency_context(request)
+        overrides_keys = sorted((options.overrides_ativos or {}).keys()) if isinstance(options, EditorRequest) else []
+        requested_fields = [f"diagrama.{k}" for k in overrides_keys] or ["diagrama.overrides_ativos"]
+        payload_sha = compute_payload_sha256(
+            "diagramas",
+            options.model_dump(mode="json") if isinstance(options, EditorRequest) else {},
+        )
+        replay = check_concurrency_or_replay(
+            db,
+            project,
+            ctx,
+            cc=cc,
+            section="diagramas",
+            requested_fields=requested_fields,
+            payload_sha256=payload_sha,
+        )
+        if replay is not None:
+            profile_rep = _get_tenant_profile(project, db, ctx.integrador_id)
+            reg_rep = ZoneRegistry(options if isinstance(options, EditorRequest) else None)
+            generate_unifilar_bundle(project, profile_rep, options, editor=reg_rep)
+            reg_rep.result.project_versao = int(project.versao)
+            if response is not None:
+                set_version_headers(response, project, replayed=True)
+            return reg_rep.result
+
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     registry = ZoneRegistry(options if isinstance(options, EditorRequest) else None)
     try:
@@ -43,6 +79,16 @@ def _render(projeto_id, options, db, ctx, *, save=False) -> EditorManifest:
             revisao=result.revisao, schema_version=result.schema_version,
             overrides={k: v.model_dump(exclude_defaults=True) for k, v in result.overrides_ativos.items()},
         ))
+        if cc is not None:
+            finalize_project_mutation(
+                db,
+                project,
+                ctx,
+                cc=cc,
+                section="diagramas",
+                changed_fields=requested_fields,
+                payload_sha256=payload_sha,
+            )
         record_audit_log(db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, ip=ctx.client_ip,
                          acao="EDITAR_DIAGRAMA", entidade="diagrama_cad", entidade_id=project.id,
                          detalhes={"modelo": result.modelo_id, "revisao": result.revisao}, commit=False)
@@ -53,16 +99,19 @@ def _render(projeto_id, options, db, ctx, *, save=False) -> EditorManifest:
             raise HTTPException(409, "Revisão em conflito. Reabra o editor para carregar a versão atual.") from exc
     else:
         db.commit()
+    result.project_versao = int(getattr(project, "versao", 1) or 1)
+    if response is not None:
+        set_version_headers(response, project)
     return result
 
 
 @router.get("")
-def editor(projeto_id: str, options: Annotated[UnifilarRequest, Query()], request: Request,
+def editor(projeto_id: str, options: Annotated[UnifilarRequest, Query()], request: Request, response: Response,
            db: Database, ctx: Tenant) -> EditorManifest:
     # FastAPI preenche defaults de query. A ausência da folha ativa a escolha do modelo.
     if "sheet_format" not in request.query_params:
         options.model_fields_set.discard("sheet_format")
-    return _render(projeto_id, options, db, ctx)
+    return _render(projeto_id, options, db, ctx, response=response)
 
 
 @router.post("/preview")
@@ -71,8 +120,8 @@ def preview(projeto_id: str, payload: EditorRequest, db: Database, ctx: Tenant) 
 
 
 @router.put("")
-def save(projeto_id: str, payload: EditorRequest, db: Database, ctx: Tenant) -> EditorManifest:
-    return _render(projeto_id, payload, db, ctx, save=True)
+def save(projeto_id: str, payload: EditorRequest, request: Request, response: Response, db: Database, ctx: Tenant) -> EditorManifest:
+    return _render(projeto_id, payload, db, ctx, save=True, request=request, response=response)
 
 
 @router.get("/revisoes/{revisao}")

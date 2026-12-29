@@ -300,6 +300,7 @@ def enqueue_pending_purges(
     items: list[dict[str, Any]],
     *,
     reason: str = "delete_failed",
+    persist_without_bump: bool = False,
 ) -> None:
     """Registra falhas de exclusão física em fila auditável no projeto para retry seguro."""
     if not items:
@@ -340,7 +341,12 @@ def enqueue_pending_purges(
 
     gf["pending_purges"] = queue
     hom_cfg["guided_flow"] = gf
-    project.homologation_config = hom_cfg
+    if persist_without_bump:
+        from app.services.project_concurrency import persist_homologation_bookkeeping_without_bump
+
+        persist_homologation_bookkeeping_without_bump(db, project, hom_cfg)
+    else:
+        project.homologation_config = hom_cfg
 
 
 def _protected_live_keys(project: Any) -> set[str]:
@@ -502,7 +508,8 @@ def drain_project_pending_purges(
             x for x in current_queue if str(x.get("storage_key") or "") not in succeeded
         ]
         hom_cfg["guided_flow"] = gf_upd
-        locked.homologation_config = hom_cfg
         _record_purge_done_audits(db, ctx, locked.id, to_audit)
-        db.commit()
+        from app.services.project_concurrency import persist_homologation_bookkeeping_without_bump
+
+        persist_homologation_bookkeeping_without_bump(db, locked, hom_cfg)
     return failed

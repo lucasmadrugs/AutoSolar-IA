@@ -178,16 +178,28 @@ def record_artifact_generation(
     project: Project,
     profile: TechnicalProfile | None,
     artifact_key: str,
+    *,
+    db: Session | None = None,
 ) -> str:
-    """Registra o snapshot em que um artefato ('dossie', 'diagramas', etc.) foi gerado."""
+    """Registra o snapshot em que um artefato ('dossie', 'diagramas', etc.) foi gerado sem incrementar project.versao."""
     fp = compute_base_fingerprint(project, profile)
-    state = _guided_state_raw(project)
+    hom_cfg = dict(project.homologation_config or {})
+    state = dict(hom_cfg.get("guided_flow") or {})
     generated = dict(state.get("generated_fingerprints") or {})
+    needs_ess = ess_review.is_ess(project.utility_company) and state.get("ess_revision") != ess_review.revision()
+    if generated.get(artifact_key) == fp and not needs_ess:
+        return fp
     generated[artifact_key] = fp
     state["generated_fingerprints"] = generated
     if ess_review.is_ess(project.utility_company):
         state["ess_revision"] = ess_review.revision()
-    _set_guided_state_raw(project, state)
+    hom_cfg["guided_flow"] = state
+    if db is not None:
+        from app.services.project_concurrency import persist_artifact_fingerprint_without_bump
+
+        persist_artifact_fingerprint_without_bump(db, project, hom_cfg)
+    else:
+        project.homologation_config = hom_cfg
     return fp
 
 
@@ -442,8 +454,8 @@ def _step_completion_neutral(
     """Retorna apenas se a etapa está 'completa' (estado neutro, nunca enumerando faltas)."""
     if step_id == "cliente_uc":
         return bool(
-            (project.client_name or "").strip()
-            and (project.installation_address or "").strip()
+            len((project.client_name or "").strip()) >= 2
+            and len((project.installation_address or "").strip()) >= 5
             and not requires_utility_review(project.utility_company)
             and str(hom_cfg.get("uc_number") or "").strip()
             and hom_cfg.get("entrance_breaker_a")
@@ -668,6 +680,28 @@ def build_guided_flow_response(
         )
 
     # 2. Dados canônicos obrigatórios da Etapa 1 (Cliente e UC)
+    if len((project.client_name or "").strip()) < 2:
+        add_pendencia(
+            codigo="TITULAR_AUSENTE",
+            titulo="Nome do titular/cliente não informado ou incompleto",
+            o_que_falta="Informe o nome completo do titular conforme a fatura de energia (mínimo de 2 caracteres).",
+            por_que_exigido="Identificação obrigatória do titular em formulários, procuração, ART/TRT e diagramas.",
+            norma_ref=f"{rule.norm_code} · REN ANEEL 1.000/2021",
+            severidade="pendencia",
+            etapa_destino="cliente_uc",
+            campo_destino="client_name",
+        )
+    if len((project.installation_address or "").strip()) < 5:
+        add_pendencia(
+            codigo="ENDERECO_AUSENTE",
+            titulo="Endereço da instalação não informado ou incompleto",
+            o_que_falta="Informe o endereço completo da unidade consumidora (mínimo de 5 caracteres).",
+            por_que_exigido="Necessário para localização da UC, memorial descritivo, formulários e prancha elétrica.",
+            norma_ref=f"{rule.norm_code} · REN ANEEL 1.000/2021",
+            severidade="pendencia",
+            etapa_destino="cliente_uc",
+            campo_destino="installation_address",
+        )
     if not str(hom_cfg.get("uc_number") or "").strip():
         add_pendencia(
             codigo="UC_AUSENTE",
@@ -909,7 +943,7 @@ def build_guided_flow_response(
     # ===== MONTA ESTADO NEUTRO DAS ETAPAS (1..7 + VISÃO GERAL + PROPOSTA) =====
     maior_desbloqueada = int(state.get("maior_etapa_desbloqueada") or _infer_legacy_unlocked_step(project))
     maior_desbloqueada = max(1, min(7, maior_desbloqueada))
-    etapa_atual = str(state.get("etapa_atual") or "visao_geral")
+    etapa_atual = str(project.draft_etapa or state.get("etapa_atual") or "visao_geral")
     visitadas = set(state.get("visitadas") or [])
     if maior_desbloqueada > 1:
         for num in range(1, maior_desbloqueada + 1):
@@ -1092,12 +1126,13 @@ def build_guided_flow_response(
 
     return GuidedFlowResponse(
         project_id=project.id,
+        project_versao=int(getattr(project, "versao", 1) or 1),
         project_code=project.code,
         utility_company=project.utility_company or "",
         ess_review=report,
         revisao_distribuidora_pendente=pending_utility,
         etapa_atual=etapa_atual,  # type: ignore[arg-type]
-        subetapa_atual=state.get("subetapa_atual"),
+        subetapa_atual=project.draft_subetapa if project.draft_subetapa is not None else state.get("subetapa_atual"),
         maior_etapa_desbloqueada=maior_desbloqueada,
         etapas=etapas,
         manifesto=manifest,
@@ -1145,7 +1180,11 @@ def update_guided_flow_state(
     project: Project,
     profile: TechnicalProfile | None,
     payload: GuidedFlowStateUpdate,
-    *, actor: str | None = None, actor_name: str | None = None,
+    *,
+    actor: str | None = None,
+    actor_name: str | None = None,
+    commit: bool = True,
+    draft_mode: bool = False,
 ) -> GuidedFlowResponse:
     """Atualiza etapa/subetapa respeitando o desbloqueio sequencial, campos extras do manifesto e pino SIRGAS2000."""
     state = _guided_state_raw(project)
@@ -1158,6 +1197,7 @@ def update_guided_flow_state(
     rule = get_concessionaria_rule(project.utility_company, preserve_legacy_key=False)
     manifest = manifest_for(rule.utility_key, fallback_rule=rule)
     assert manifest is not None
+    effective_avancar = False if draft_mode else payload.avancar
 
     if payload.etapa_atual is not None:
         target = payload.etapa_atual
@@ -1169,7 +1209,7 @@ def update_guided_flow_state(
                     detail=f"Etapa {target_num} ({STEP_TITLE_BY_ID[target]}) ainda não foi desbloqueada. Avance pela etapa anterior usando Continuar.",
                 )
             visitadas.add(target)
-            if payload.avancar:
+            if effective_avancar:
                 next_num = min(7, target_num + 1)
                 maior = max(maior, next_num)
                 next_id = STEP_ID_BY_NUMBER[next_num]
@@ -1181,8 +1221,8 @@ def update_guided_flow_state(
             # visao_geral ou proposta são sempre livres
             state["etapa_atual"] = target
             visitadas.add(target)
-    elif payload.avancar:
-        current_id = str(state.get("etapa_atual") or "cliente_uc")
+    elif effective_avancar:
+        current_id = str(project.draft_etapa or state.get("etapa_atual") or "cliente_uc")
         current_num = STEP_NUMBER_BY_ID.get(current_id, 1)
         next_num = min(7, current_num + 1)
         maior = max(maior, next_num)
@@ -1193,7 +1233,7 @@ def update_guided_flow_state(
 
     if payload.subetapa_atual is not None:
         state["subetapa_atual"] = payload.subetapa_atual
-    if payload.marcar_revisao_concluida is not None:
+    if payload.marcar_revisao_concluida is not None and not draft_mode:
         state["revisao_concluida"] = payload.marcar_revisao_concluida
     if payload.applicant_is_holder is not None:
         state["applicant_is_holder"] = payload.applicant_is_holder
@@ -1207,7 +1247,7 @@ def update_guided_flow_state(
         all_fields = dict(state.get("module_fields") or {})
         group_id = manifest.identidade.id
         scoped = _active_module_fields(state, manifest)
-        scoped.update(_module_extras(payload.module_fields, manifest, writing=True))
+        scoped.update(_module_extras(payload.module_fields, manifest, writing=not draft_mode))
         all_fields[group_id] = scoped
         state["module_fields"] = all_fields
 
@@ -1227,49 +1267,57 @@ def update_guided_flow_state(
                 confirmada=payload.coordenada_confirmada,
             )
             if payload.coordenada_confirmada and bundle["erro"]:
-                raise HTTPException(status_code=422, detail=f"Coordenada inválida para confirmação SIRGAS 2000: {bundle['erro']}")
-            state["coordenada_confirmada"] = bool(payload.coordenada_confirmada and bundle["decimal"] is not None)
-            site = read_site(project)
-            existing = confirmed(project)
-            if payload.coordenada_confirmada and bundle["decimal"] is not None:
-                same_point = bool(
-                    existing
-                    and abs(float(existing["lat"]) - bundle["decimal"]["latitude"]) < 1e-6
-                    and abs(float(existing["lon"]) - bundle["decimal"]["longitude"]) < 1e-6
-                )
-                if not same_point:
+                if draft_mode:
+                    state["coordenada_confirmada"] = False
+                else:
+                    raise HTTPException(status_code=422, detail=f"Coordenada inválida para confirmação SIRGAS 2000: {bundle['erro']}")
+            else:
+                state["coordenada_confirmada"] = bool(payload.coordenada_confirmada and bundle["decimal"] is not None)
+                site = read_site(project)
+                existing = confirmed(project)
+                if payload.coordenada_confirmada and bundle["decimal"] is not None:
+                    same_point = bool(
+                        existing
+                        and abs(float(existing["lat"]) - bundle["decimal"]["latitude"]) < 1e-6
+                        and abs(float(existing["lon"]) - bundle["decimal"]["longitude"]) < 1e-6
+                    )
+                    if not same_point:
+                        save_site(
+                            project,
+                            SiteUpdate(
+                                version=site["version"],
+                                mailing=site["mailing"],
+                                uc=site["uc"],
+                                points={
+                                    "entrada": Confirmation(
+                                        lat=bundle["decimal"]["latitude"],
+                                        lon=bundle["decimal"]["longitude"],
+                                        source="manual",
+                                        confirm=True,
+                                        justification="Coordenada manual confirmada na Etapa 1 do fluxo guiado.",
+                                    )
+                                },
+                            ),
+                            user_id="fluxo-guiado",
+                        )
+                elif not payload.coordenada_confirmada and existing:
                     save_site(
                         project,
                         SiteUpdate(
                             version=site["version"],
                             mailing=site["mailing"],
                             uc=site["uc"],
-                            points={
-                                "entrada": Confirmation(
-                                    lat=bundle["decimal"]["latitude"],
-                                    lon=bundle["decimal"]["longitude"],
-                                    source="manual",
-                                    confirm=True,
-                                    justification="Coordenada manual confirmada na Etapa 1 do fluxo guiado.",
-                                )
-                            },
+                            points={"entrada": None},
                         ),
                         user_id="fluxo-guiado",
                     )
-            elif not payload.coordenada_confirmada and existing:
-                save_site(
-                    project,
-                    SiteUpdate(
-                        version=site["version"],
-                        mailing=site["mailing"],
-                        uc=site["uc"],
-                        points={"entrada": None},
-                    ),
-                    user_id="fluxo-guiado",
-                )
 
     state["maior_etapa_desbloqueada"] = maior
     state["visitadas"] = sorted(visitadas)
+    if state.get("etapa_atual"):
+        project.draft_etapa = str(state["etapa_atual"])
+    if payload.subetapa_atual is not None:
+        project.draft_subetapa = payload.subetapa_atual
     _set_guided_state_raw(project, state)
     if payload.neo_confirm_hash:
         current = evaluate_homologation_dossier(db, project, profile).neo_review
@@ -1277,7 +1325,7 @@ def update_guided_flow_state(
             raise HTTPException(409, "A versão mudou. Salve e confira os dados atuais.")
         state["neo_review"] = {"digest": payload.neo_confirm_hash, "at": _utcnow_iso(), "actor": actor, "name": actor_name}
         _set_guided_state_raw(project, dict(state))
-    if manifest.identidade.id == neo.GROUP:
+    if manifest.identidade.id == neo.GROUP and not draft_mode:
         event = neo.new_event(previous, neo.fields(project))
         if event:
             if event["neo_etapa"] == "Pronto para portal":
@@ -1287,8 +1335,9 @@ def update_guided_flow_state(
             state["neo_events"] = [*state.get("neo_events", []), dict(event, id=uuid4().hex, at=_utcnow_iso(), actor=actor)]
             _set_guided_state_raw(project, dict(state))
     db.add(project)
-    db.commit()
-    db.refresh(project)
+    if commit:
+        db.commit()
+        db.refresh(project)
     return build_guided_flow_response(db, project, profile)
 
 

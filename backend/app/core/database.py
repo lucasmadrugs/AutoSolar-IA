@@ -104,6 +104,7 @@ def init_db() -> None:
         integrador,
         normas,
         project,
+        project_mutation,
         projeto_acompanhamento,
         proposta,
         technical_profile,
@@ -156,6 +157,12 @@ def init_db() -> None:
                 ("grid_voltage", "VARCHAR(30) DEFAULT '' NOT NULL"),
                 ("canonical_data", "JSON DEFAULT '{}' NOT NULL"),
                 ("engineering_result", "JSON DEFAULT '{}' NOT NULL"),
+                ("versao", "INTEGER DEFAULT 1 NOT NULL"),
+                ("updated_by", "VARCHAR(36)"),
+                ("last_saved_section", "VARCHAR(48)"),
+                ("last_saved_fields", "JSON DEFAULT '[]' NOT NULL"),
+                ("draft_etapa", "VARCHAR(48)"),
+                ("draft_subetapa", "VARCHAR(80)"),
             ):
                 if col_name not in cols:
                     conn.execute(text(f"ALTER TABLE projects ADD COLUMN {col_name} {col_def}"))
@@ -211,6 +218,7 @@ def init_db() -> None:
             conn.execute(text(policy.read_text(encoding="utf-8")))
             conn.execute(text((policy.parents[1] / "add_projeto_bom_detalhado.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parent / "009_catalogo_empresa.sql").read_text(encoding="utf-8")))
+            conn.execute(text((policy.parent / "010_project_autosave_concurrency.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parents[1] / "add_projeto_diagrama_overrides.sql").read_text(encoding="utf-8")))
             conn.execute(text((policy.parent / "008_canonical_energisa_source.sql").read_text(encoding="utf-8")))
 
@@ -228,14 +236,18 @@ def verify_postgres_runtime(connection) -> None:
     connection.exec_driver_sql("SELECT id FROM tenant_usage_events LIMIT 0")
     connection.exec_driver_sql("SELECT lock_key FROM operation_locks LIMIT 0")
     connection.exec_driver_sql(
-        "SELECT uc_number, consumer_class, subgroup, grid_voltage, canonical_data, engineering_result FROM projects LIMIT 0"
+        "SELECT uc_number, consumer_class, subgroup, grid_voltage, canonical_data, engineering_result, "
+        "versao, updated_by, last_saved_section, last_saved_fields, draft_etapa, draft_subetapa FROM projects LIMIT 0"
+    )
+    connection.exec_driver_sql(
+        "SELECT id, mutation_id, resulting_version, changed_fields FROM project_mutation_receipts LIMIT 0"
     )
     ready = connection.scalar(text("""
-        SELECT bool_and(relrowsecurity) AND count(*)=8 FROM pg_class
+        SELECT bool_and(relrowsecurity) AND count(*)=9 FROM pg_class
         WHERE relnamespace='public'::regnamespace
           AND relname IN ('user_sessions', 'used_refresh_tokens', 'auth_rate_limits', 'auth_security_events',
                           'operation_locks', 'tenant_usage_events', 'equipment_documents',
-                          'normas_concessionaria_documentos')
+                          'normas_concessionaria_documentos', 'project_mutation_receipts')
     """))
     if not ready:
         raise RuntimeError("Esquema incompleto ou RLS desativada. Revise as migrações antes do deploy.")
@@ -248,4 +260,4 @@ def verify_postgres_runtime(connection) -> None:
                 AND qual LIKE '%platform_admin%' AND qual NOT LIKE '%platform_editor%'))
     """))
     if not ready:
-        raise RuntimeError("Políticas RLS desatualizadas. Aplique 004–008 e rls_autosolar.sql antes do deploy.")
+        raise RuntimeError("Políticas RLS desatualizadas. Aplique 004–010 e rls_autosolar.sql antes do deploy.")

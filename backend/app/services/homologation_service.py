@@ -821,6 +821,16 @@ def evaluate_homologation_dossier(
         )
     if subgroup_pending:
         protocol["apto_para_protocolo"] = False
+    if len((project.client_name or "").strip()) < 2:
+        protocol["bloqueios_exportacao"].append(
+            "Nome do titular/cliente ausente ou incompleto (rascunho). Informe ao menos 2 caracteres em Cliente e UC."
+        )
+        protocol["apto_para_protocolo"] = False
+    if len((project.installation_address or "").strip()) < 5:
+        protocol["bloqueios_exportacao"].append(
+            "Endereço da instalação ausente ou incompleto (rascunho). Informe ao menos 5 caracteres em Cliente e UC."
+        )
+        protocol["apto_para_protocolo"] = False
     if module:
         if cfg.include_trifilar and hasattr(module, "trifilar_errors"):
             protocol["bloqueios_exportacao"].extend(module.trifilar_errors(
@@ -1066,6 +1076,7 @@ def evaluate_homologation_dossier(
         **cfg.model_dump(include=set(EntryData.model_fields)),
         declared_entrance_breaker_a=cfg.entrance_breaker_a,
         project_id=project.id,
+        project_versao=int(getattr(project, "versao", 1) or 1),
         project_code=project.code,
         utility_company=project.utility_company or "",
         utility_display_name=rule.display_name,

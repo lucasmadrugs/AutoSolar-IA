@@ -48,6 +48,7 @@ BEGIN
         ('used_refresh_tokens',NULL), ('user_sessions','integrador_id'),
         ('clientes','integrador_id'), ('technical_profiles','integrador_id'),
         ('projects','integrador_id'), ('project_attachments','integrador_id'),
+        ('project_mutation_receipts','integrador_id'),
         ('propostas','integrador_id'), ('projeto_acompanhamento','tenant_id'),
         ('audit_logs','integrador_id'), ('tenant_usage_events','integrador_id'),
         ('equipment_documents','integrador_id'),
@@ -80,6 +81,8 @@ BEGIN
                 ON public.tenant_usage_events TO autosolar_tenant;
         ELSIF tbl = 'audit_logs' THEN
             EXECUTE format('GRANT SELECT, INSERT ON public.%I TO autosolar_tenant', tbl);
+        ELSIF tbl = 'project_mutation_receipts' THEN
+            GRANT SELECT, INSERT, DELETE ON public.project_mutation_receipts TO autosolar_tenant;
         ELSIF tbl = 'operation_locks' THEN
             GRANT SELECT, INSERT, UPDATE, DELETE ON public.operation_locks TO autosolar_tenant;
             readable := 'current_setting(''app.current_platform_role'', true) IN (''platform_admin'', ''platform_editor'')';
@@ -97,14 +100,14 @@ BEGIN
                 END);
             -- O proprietário inicializa os catálogos globais fora das requisições.
             EXECUTE format('ALTER TABLE public.%I NO FORCE ROW LEVEL SECURITY', tbl);
-        ELSIF tbl IN ('project_attachments','propostas','projeto_acompanhamento') THEN
+        ELSIF tbl IN ('project_attachments','project_mutation_receipts','propostas','projeto_acompanhamento') THEN
             readable := format('(%s AND EXISTS (SELECT FROM public.projects p WHERE p.id = %I.%I AND p.integrador_id = %I.%I))',
                 scope, tbl, CASE WHEN tbl = 'projeto_acompanhamento' THEN 'projeto_id' ELSE 'project_id' END, tbl, col);
             writable := readable;
         ELSIF tbl = 'projects' THEN
             writable := scope || ' AND (cliente_id IS NULL OR EXISTS (SELECT FROM public.clientes c WHERE c.id = projects.cliente_id AND c.integrador_id = projects.integrador_id))';
         END IF;
-        IF tbl IN ('projects','clientes','technical_profiles','audit_logs','tenant_usage_events','propostas','project_attachments','projeto_acompanhamento','operation_locks') THEN
+        IF tbl IN ('projects','clientes','technical_profiles','audit_logs','tenant_usage_events','propostas','project_attachments','project_mutation_receipts','projeto_acompanhamento','operation_locks') THEN
             EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', tbl);
         END IF;
         -- As políticas restritivas continuam válidas junto às permissivas das migrations legadas.
