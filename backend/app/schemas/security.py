@@ -1,16 +1,23 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import StrictBool, BaseModel, ConfigDict, Field
+from fastapi import Depends, Request
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from sqlalchemy.orm import Session
+
+from app.core.auth import extract_client_ip
+from app.core.database import get_db
+from app.services.beta_access import guard_registration
 
 
 class MarketingPreference(BaseModel):
     marketing_email: StrictBool
 
 
-class RegisterIntegradorRequest(BaseModel):
+class RegistrationBody(BaseModel):
+    invite_code: str = Field(default="", max_length=128, repr=False)
     marketing_email: StrictBool = False
     nome_empresa: str = Field(..., min_length=2, max_length=200)
     cnpj: str = Field(default="", max_length=24)
@@ -18,6 +25,15 @@ class RegisterIntegradorRequest(BaseModel):
     email: str = Field(..., min_length=5, max_length=200)
     password: str = Field(..., min_length=8, max_length=128)
     captcha_token: str | None = Field(default=None, max_length=4096)
+
+
+def checked_registration(payload: RegistrationBody, request: Request, db: Session = Depends(get_db)) -> RegistrationBody:
+    guard_registration(db, payload, extract_client_ip(request))
+    return payload
+
+
+# A rota original recebe o corpo validado e a mesma sessão (cache de Depends).
+RegisterIntegradorRequest = Annotated[RegistrationBody, Depends(checked_registration)]
 
 
 class LoginRequest(BaseModel):

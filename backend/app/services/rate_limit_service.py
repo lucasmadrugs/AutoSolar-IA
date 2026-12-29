@@ -8,9 +8,11 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
+from fastapi import HTTPException
 from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
+from app.core.beta import captcha_required
 from app.core.config import settings
 from app.models.integrador import AuthRateLimit, AuthSecurityEvent
 
@@ -154,7 +156,7 @@ def verify_captcha_token(token: str | None, client_ip: str) -> bool:
     provider = settings.auth_captcha_provider
     secret = (settings.auth_captcha_secret or "").strip()
     if provider == "none":
-        return not secret
+        return not captcha_required()
     if not secret:
         return False
     if not token or not token.strip():
@@ -173,7 +175,7 @@ def verify_captcha_token(token: str | None, client_ip: str) -> bool:
         )
         res.raise_for_status()
         body = res.json()
-        return bool(body.get("success"))
+        return body.get("success") is True
     except Exception:
         logger.warning("Falha ao validar desafio anti-bot (%s).", provider)
         return False
@@ -218,10 +220,11 @@ def check_login_guard(
             challenge_required=max_hits >= settings.auth_login_challenge_threshold,
         )
 
-    if (max_hits >= settings.auth_login_account_max_failures
-            and settings.auth_captcha_provider != "none"
-            and not verify_captcha_token(captcha_token, client_ip)):
-        return RateLimitDecision(allowed=False, hits=max_hits, retry_after=30, challenge_required=True)
+    if captcha_required() and not verify_captcha_token(captcha_token, client_ip):
+        record_security_event(db, event_type="LOGIN_CHALLENGE_REQUIRED", client_ip=client_ip,
+                              subject=normalized_email, commit=True)
+        raise HTTPException(429, "Conclua a verificação anti-bot para entrar.",
+                            headers={"X-Auth-Challenge-Required": "1"})
 
     return RateLimitDecision(allowed=True, hits=max_hits)
 

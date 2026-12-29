@@ -1,4 +1,4 @@
-"""Rotas GET-only do painel administrativo interno do beta fechado (/api/admin/*)."""
+"""Painel administrativo interno e convites do beta fechado (/api/admin/*)."""
 from __future__ import annotations
 
 from typing import Literal
@@ -6,6 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Header, Query
 from sqlalchemy.orm import Session
 
+from app.api.v1.beta import admin as invites_router
 from app.core.auth import CurrentIntegradorContext, require_platform_admin
 from app.core.database import get_db
 from app.schemas.admin import (
@@ -186,3 +187,5 @@ def get_audit(
             sort_by=sort_by,
             sort_dir=sort_dir,
         )
+
+router.include_router(invites_router)
