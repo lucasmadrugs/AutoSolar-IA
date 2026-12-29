@@ -465,20 +465,20 @@ def test_postgres_012_entitlement_rls_append_only_and_reversible(engine):
             {"id": sig_id, "ev": ev_id, "tid": tenant_id, "pid": proj_id},
         )
 
-        # Trigger append-only bloqueia UPDATE, DELETE e TRUNCATE nas 4 tabelas com SQLSTATE 55000.
+        # Trigger append-only bloqueia UPDATE, DELETE e TRUNCATE ... CASCADE nas 4 tabelas com SQLSTATE 55000.
         mutations = (
             ("entitlement_ledger_events", "UPDATE public.entitlement_ledger_events SET reason='x' WHERE id=:id", ev_id),
             ("entitlement_ledger_events", "DELETE FROM public.entitlement_ledger_events WHERE id=:id", ev_id),
-            ("entitlement_ledger_events", "TRUNCATE TABLE public.entitlement_ledger_events", ev_id),
+            ("entitlement_ledger_events", "TRUNCATE TABLE public.entitlement_ledger_events CASCADE", ev_id),
             ("project_identity_snapshots", "UPDATE public.project_identity_snapshots SET utility_company_norm='x' WHERE id=:id", snap_id),
             ("project_identity_snapshots", "DELETE FROM public.project_identity_snapshots WHERE id=:id", snap_id),
-            ("project_identity_snapshots", "TRUNCATE TABLE public.project_identity_snapshots", snap_id),
+            ("project_identity_snapshots", "TRUNCATE TABLE public.project_identity_snapshots CASCADE", snap_id),
             ("extraction_ledger_events", "UPDATE public.extraction_ledger_events SET artifact_key='x' WHERE id=:id", ext_id),
             ("extraction_ledger_events", "DELETE FROM public.extraction_ledger_events WHERE id=:id", ext_id),
-            ("extraction_ledger_events", "TRUNCATE TABLE public.extraction_ledger_events", ext_id),
+            ("extraction_ledger_events", "TRUNCATE TABLE public.extraction_ledger_events CASCADE", ext_id),
             ("entitlement_consumption_signals", "UPDATE public.entitlement_consumption_signals SET signal_type='responsible_email' WHERE id=:id", sig_id),
             ("entitlement_consumption_signals", "DELETE FROM public.entitlement_consumption_signals WHERE id=:id", sig_id),
-            ("entitlement_consumption_signals", "TRUNCATE TABLE public.entitlement_consumption_signals", sig_id),
+            ("entitlement_consumption_signals", "TRUNCATE TABLE public.entitlement_consumption_signals CASCADE", sig_id),
         )
         for _tbl, stmt, row_id in mutations:
             with pytest.raises(DBAPIError) as err:
