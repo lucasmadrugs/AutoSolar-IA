@@ -194,7 +194,9 @@ def test_crm_order_search_limits_and_rate_limit(admin, monkeypatch):
 
 @pytest.mark.skipif(not os.getenv("AUTOSOLAR_TEST_POSTGRES_URL"), reason="Requer PostgreSQL de teste")
 def test_postgres_011_tenant_denied_even_after_accidental_grant(engine, monkeypatch):
-    sql = (Path(__file__).resolve().parents[1] / "migrations/sql/011_admin_crm.sql").read_text()
+    root = Path(__file__).resolve().parents[1] / "migrations/sql"
+    sql = (root / "011_admin_crm.sql").read_text()
+    down = (root / "down/011_admin_crm.sql").read_text()
     # Prova o DDL da 011 também com as tabelas ausentes. A transação é revertida.
     with engine.connect() as conn:
         conn.exec_driver_sql("CREATE SCHEMA crm_fixture")
@@ -220,6 +222,14 @@ def test_postgres_011_tenant_denied_even_after_accidental_grant(engine, monkeypa
             )
             >= 4
         )
+        for _ in range(2):
+            conn.execute(text(down))
+        for table in ("admin_crm_cards", "admin_crm_events"):
+            assert conn.scalar(text("SELECT to_regclass(:table)"), {"table": "public." + table}) is None
+        assert conn.scalar(text("SELECT relrowsecurity AND relforcerowsecurity FROM pg_class "
+                                "WHERE oid='public.project_mutation_receipts'::regclass"))
+        conn.exec_driver_sql("SELECT versao, updated_by FROM public.projects LIMIT 0")
+        conn.execute(text(sql))
     with engine.begin() as conn:
         for _ in range(2):
             conn.execute(text(sql))
@@ -237,6 +247,9 @@ def test_postgres_011_tenant_denied_even_after_accidental_grant(engine, monkeypa
         card = change(c, card, "link", company_id=u["integrador_id"], confirmed=True)
         assert c.get(ROOT + "/" + card["id"]).json()["company"]["cnpj_verified"]
         assert c.get(ROOT).json()["total"] >= 1
+    with engine.connect() as conn:
+        with pytest.raises(DBAPIError, match="CRM com fichas"):
+            conn.execute(text(down))
     for table in ("admin_crm_cards", "admin_crm_events"):
         with engine.connect() as conn:
             conn.exec_driver_sql("SET LOCAL ROLE autosolar_tenant")
