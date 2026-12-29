@@ -82,9 +82,11 @@ export function ExtractionEntitlementDialog({ projectCode }: { projectCode: stri
           </p>
 
           <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs leading-relaxed text-[var(--ink-muted)]">
-            Depois do primeiro arquivo baixado, este projeto fica vinculado ao direito do seu CNPJ:
-            corrigir e baixar novamente neste mesmo projeto continua livre. Outros projetos permanecem
-            disponíveis como rascunho e prévia com marca d&apos;água.
+            No projeto grátis, diagramas e documentos saem em PDF; DXF editável nos projetos pagos
+            ou mediante concessão do suporte. Depois do primeiro arquivo baixado, este projeto fica
+            vinculado ao direito do seu CNPJ: corrigir e baixar novamente em PDF neste mesmo projeto
+            continua livre. Outros projetos permanecem disponíveis como rascunho e prévia com marca
+            d&apos;água.
           </div>
 
           <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">

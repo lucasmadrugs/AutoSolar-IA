@@ -34,7 +34,7 @@ export function Hero({ hasSession, totalConcessionarias }: { hasSession: boolean
               <p className={s.offerNote}>{landingConfig.ofertaInicial} Confira cada cálculo antes de assinar.</p>
             )}
             <ul className={s.proof}>
-              <li>Unifilar .DXF editável</li>
+              <li>Diagramas em PDF e .DXF editável</li>
               <li>Lei 14.300<span> e REN 1.000</span></li>
               <li>{totalConcessionarias} concessionárias mapeadas</li>
             </ul>

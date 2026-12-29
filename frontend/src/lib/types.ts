@@ -942,6 +942,10 @@ export interface ProjectEntitlementStatus {
   free_slots_remaining: number;
   has_active_access_window: boolean;
   active_access_window_expires_at: string | null;
+  has_active_dxf_grant?: boolean;
+  active_dxf_grant_expires_at?: string | null;
+  has_paid_project_right?: boolean;
+  can_extract_dxf?: boolean;
   is_consumed_project: boolean;
   is_designated_project: boolean;
   designated_project_id: string | null;
@@ -1236,6 +1240,7 @@ export interface DossierPackageFileItem {
 }
 
 export interface HomologationDossier extends EntryData {
+  preview_watermark_applied?: boolean;
   official_forms?: OfficialForms | null;
   official_forms_draft?: OfficialForms | null;
   form_options?: { declarations: Record<string,string>; filenames: Record<string,string> } | null;

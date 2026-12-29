@@ -425,7 +425,9 @@ def test_postgres_012_entitlement_rls_append_only_and_reversible(engine):
             sp.rollback()
             database.set_runtime_schema_status(None)
 
-        ev_id, snap_id, ext_id, sig_id, tenant_id, proj_id = (str(uuid4()) for _ in range(6))
+        ev_id, dxf_ev_id, paid_ev_id, snap_id, ext_id, ext_pdf_id, ext_lib_id, sig_id, tenant_id, proj_id = (
+            str(uuid4()) for _ in range(10)
+        )
         conn.execute(
             text("""
                 INSERT INTO public.entitlement_ledger_events
@@ -433,6 +435,16 @@ def test_postgres_012_entitlement_rls_append_only_and_reversible(engine):
                 VALUES (:id, 'v1:' || repeat('a', 64), 'consume_free_project', :tid, :pid, 'Teste', '{}'::json, now())
             """),
             {"id": ev_id, "tid": tenant_id, "pid": proj_id},
+        )
+        conn.execute(
+            text("""
+                INSERT INTO public.entitlement_ledger_events
+                  (id, cnpj_hash, event_type, integrador_id, project_id, reason, metadata_json, created_at)
+                VALUES
+                  (:dxf_id, 'v1:' || repeat('a', 64), 'grant_dxf_access', :tid, NULL, 'Teste DXF', '{}'::json, now()),
+                  (:paid_id, 'v1:' || repeat('a', 64), 'paid_project_right', :tid, :pid, 'Teste pago', '{}'::json, now())
+            """),
+            {"dxf_id": dxf_ev_id, "paid_id": paid_ev_id, "tid": tenant_id, "pid": proj_id},
         )
         conn.execute(
             text("""
@@ -450,11 +462,17 @@ def test_postgres_012_entitlement_rls_append_only_and_reversible(engine):
                   (id, project_id, integrador_id, cnpj_hash, extraction_type, artifact_key, entitlement_source,
                    file_sha256, file_size_bytes, uc_hash, holder_doc_hash, holder_name_hash,
                    utility_company_norm, address_hash, coords_hash, drift_fields, created_at)
-                VALUES (:id, :pid, :tid, 'v1:' || repeat('a', 64), 'cad_dxf', 'unifilar', 'free_project',
-                        repeat('f', 64), 1024, 'v1:' || repeat('b', 64), 'v1:' || repeat('c', 64), 'v1:' || repeat('d', 64),
-                        'cpfl', 'v1:' || repeat('e', 64), '', '[]'::json, now())
+                VALUES
+                  (:id, :pid, :tid, 'v1:' || repeat('a', 64), 'cad_dxf', 'unifilar', 'dxf_grant',
+                   repeat('f', 64), 1024, 'v1:' || repeat('b', 64), 'v1:' || repeat('c', 64), 'v1:' || repeat('d', 64),
+                   'cpfl', 'v1:' || repeat('e', 64), '', '[]'::json, now()),
+                  (:pdf_id, :pid, :tid, 'v1:' || repeat('a', 64), 'cad_pdf', 'unifilar', 'free_project',
+                   repeat('e', 64), 2048, 'v1:' || repeat('b', 64), 'v1:' || repeat('c', 64), 'v1:' || repeat('d', 64),
+                   'cpfl', 'v1:' || repeat('e', 64), '', '[]'::json, now()),
+                  (:lib_id, NULL, :tid, 'v1:' || repeat('a', 64), 'library_dxf', 'UNIVERSAL_ABNT:complete', 'paid_project',
+                   repeat('d', 64), 512, '', '', '', '', '', '', '[]'::json, now())
             """),
-            {"id": ext_id, "pid": proj_id, "tid": tenant_id},
+            {"id": ext_id, "pdf_id": ext_pdf_id, "lib_id": ext_lib_id, "pid": proj_id, "tid": tenant_id},
         )
         conn.execute(
             text("""

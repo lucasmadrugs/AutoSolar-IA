@@ -51,7 +51,7 @@ def _maybe_degrade_art_preview(db: Session, project: Project, ctx: CurrentIntegr
     from app.services.entitlement_service import degrade_art_draft_for_preview, should_watermark_project_preview
 
     integrador = db.get(Integrador, ctx.integrador_id)
-    if integrador is not None and should_watermark_project_preview(db, project=project, integrador=integrador):
+    if integrador is None or should_watermark_project_preview(db, project=project, integrador=integrador):
         degrade_art_draft_for_preview(draft)
     return draft
 
@@ -131,7 +131,7 @@ def save_project_art_config(
             draft_replay = _draft(unlocked, db, ctx, check_file=False)
             draft_replay.project_versao = int(unlocked.versao)
             set_version_headers(response, unlocked, replayed=True)
-            return draft_replay
+            return _maybe_degrade_art_preview(db, unlocked, ctx, draft_replay)
         meta_unlocked = attachment(unlocked)
         if not meta_unlocked or payload.review_sha256 != meta_unlocked.get("sha256"):
             raise HTTPException(409, "O projeto ou o PDF mudou. Reabra a conferência.")
@@ -155,7 +155,7 @@ def save_project_art_config(
         draft_replay = _draft(project, db, ctx, check_file=False)
         draft_replay.project_versao = int(project.versao)
         set_version_headers(response, project, replayed=True)
-        return draft_replay
+        return _maybe_degrade_art_preview(db, project, ctx, draft_replay)
 
     if project.anonimizado_lgpd:
         raise HTTPException(422, "Projeto anonimizado.")
@@ -226,4 +226,4 @@ def save_project_art_config(
     db.commit()
     draft.project_versao = int(project.versao)
     set_version_headers(response, project)
-    return draft
+    return _maybe_degrade_art_preview(db, project, ctx, draft)

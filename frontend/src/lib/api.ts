@@ -149,6 +149,7 @@ export const ENTITLEMENT_ERROR_CODES = new Set([
   "CNPJ_INVALID",
   "CNPJ_LOCKED",
   "GRANT_ALREADY_CONSUMED",
+  "DXF_REQUIRES_GRANT",
 ]);
 
 export class ExtractionEntitlementError extends Error {
@@ -848,6 +849,27 @@ export async function previewUnifilarCad(
   return handleResponse<UnifilarPreview>(res);
 }
 
+export async function downloadUnifilarPdf(
+  projectId: string,
+  projectCode: string,
+  payload: UnifilarRequest,
+  confirmFreeProject?: boolean,
+): Promise<{ filename: string; size: number }> {
+  const res = await fetchExtractionWithEntitlement(
+    `/api/v1/projects/${projectId}/cad/unifilar/pdf`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    "Erro ao gerar diagrama em PDF",
+    confirmFreeProject,
+  );
+  const blob = await res.blob();
+  const filename = res.headers.get("X-Cad-Filename") || `Unifilar_${projectCode}.pdf`;
+  return triggerBrowserDownload(blob, filename);
+}
+
 export async function downloadUnifilarDxf(
   projectId: string,
   projectCode: string,
@@ -1192,14 +1214,14 @@ export async function downloadLibraryDiagramTemplateDxf(params: {
     cache: "no-store",
   });
   if (!res.ok) {
-    let detail = `Erro ao baixar modelo .DXF (HTTP ${res.status})`;
-    try {
-      const data = await res.json();
-      if (typeof data?.detail === "string") detail = data.detail;
-    } catch {
-      // ignora
+    const parsed = await parseExtractionErrorResponse(
+      res,
+      `Erro ao baixar modelo .DXF (HTTP ${res.status})`,
+    );
+    if (parsed.code && ENTITLEMENT_ERROR_CODES.has(parsed.code)) {
+      throw new ExtractionEntitlementError(res.status, parsed.code, parsed.message, parsed.detailObj);
     }
-    throw new Error(detail);
+    throw new Error(parsed.message);
   }
   const blob = await res.blob();
   const filename =

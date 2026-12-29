@@ -1952,6 +1952,7 @@ def _build_all_dossier_artifacts(
     config_override: HomologationConfigInput | None = None,
     *,
     include_dxf: bool = True,
+    include_zip_extras: bool = True,
     font_config: Any = None,
 ) -> tuple[HomologationDossierResponse, dict[str, bytes]]:
     """Constrói os arquivos padronizados do dossiê de homologação compartilhando FontConfiguration e liberando memória intermediária."""
@@ -2069,19 +2070,25 @@ def _build_all_dossier_artifacts(
             files[board.STEM + ".dxf"] = site_dxf
     if include_dxf:
         files["03_Diagrama_Unifilar.dxf"] = dxf_bytes
+    pdf_only_note = (
+        "Diagramas entregues em PDF (arquivo editável .DXF disponível em projetos pagos ou com concessão DXF)."
+    )
     if dossier.official_forms:
-        if include_dxf:
-            files["00_Pendencias.txt"] = "\n".join([
+        if include_zip_extras:
+            lines = [
                 "Arquivos para revisão e assinatura pelo responsável técnico", *official_files,
                 dossier.status_desenho, dossier.status_assinatura, *dossier.alertas_normativos,
                 *(f"{key} · {value}" for key, value in dossier.entregaveis.items()),
-            ]).encode()
+            ]
+            if not include_dxf:
+                lines.append(pdf_only_note)
+            files["00_Pendencias.txt"] = "\n".join(lines).encode()
         return dossier, files
     if is_cpfl_sp:
-        if include_dxf:
+        if include_zip_extras:
             has_benef = bool(dossier.credit_allocations)
             g_note = "Anexo G.1/G.2 incluído conforme aplicabilidade." if has_benef else "Anexo G.1: não aplicável — autoconsumo local sem UCs beneficiárias."
-            files["00_Pendencias.txt"] = "\n".join([
+            lines = [
                 "Pacote CPFL de estudo/revisão no escopo BT (apto_para_protocolo = False até prova externa).",
                 "Modelos oficiais incluídos: " + ", ".join(cpfl_official_files.keys()),
                 "Anexo F substitui o memorial descritivo genérico (não anexar duplicado).",
@@ -2089,7 +2096,10 @@ def _build_all_dossier_artifacts(
                 dossier.status_desenho,
                 dossier.status_assinatura,
                 *dossier.alertas_normativos,
-            ]).encode()
+            ]
+            if not include_dxf:
+                lines.append(pdf_only_note)
+            files["00_Pendencias.txt"] = "\n".join(lines).encode()
         return dossier, files
     memorial = ("02_Memorial_Descritivo_Tecnico.pdf", memorial_pdf)
     if dossier.sigla_distribuidora in neo_docs.PROFILES:
@@ -2098,12 +2108,15 @@ def _build_all_dossier_artifacts(
         neo_docs.add_documents(project, dossier, eng, files, fc)
     elif includes_comp:
         files[documents.COMPENSATION] = documents.compensation_pdf(project, dossier, fc)
-    if includes_excel and include_dxf:
+    if includes_excel and include_zip_extras:
         documents.insert_memorial(files, memorial, (documents.SHEET, documents.memorial_sheet(project, dossier)))
-        files["00_Pendencias.txt"] = "\n".join([
+        lines = [
             dossier.status_desenho, dossier.status_assinatura, *dossier.alertas_normativos,
             *(f"{key} · {value}" for key, value in dossier.entregaveis.items()),
-        ]).encode()
+        ]
+        if not include_dxf:
+            lines.append(pdf_only_note)
+        files["00_Pendencias.txt"] = "\n".join(lines).encode()
     else:
         files[memorial[0]] = memorial_pdf
     return dossier, files
@@ -2119,6 +2132,7 @@ def generate_homologation_zip(
     approved_by: str | None = None,
     declaration: str | None = None,
     crosscheck_overrides: dict[str, dict[str, Any]] | None = None,
+    include_dxf: bool = True,
 ) -> tuple[bytes, str]:
     """Empacota todo o dossiê de homologação em um arquivo .ZIP padronizado com manifesto verificável."""
     import json
@@ -2130,12 +2144,19 @@ def generate_homologation_zip(
     reject_unsaved_export(export_mode, config_override)
     if export_mode == "pronto" and is_ess(project.utility_company):
         raise HTTPException(422, ["ESS_ESTUDO · " + STUDY_NOTICE])
-    dossier, files = _build_all_dossier_artifacts(db, project, profile, config_override, include_dxf=True)
+    dossier, files = _build_all_dossier_artifacts(
+        db,
+        project,
+        profile,
+        config_override,
+        include_dxf=include_dxf,
+        include_zip_extras=True,
+    )
     if export_mode != "pronto":
         if is_ess(project.utility_company) and "00_Pendencias.txt" in files:
             files["00_Pendencias.txt"] = (STUDY_NOTICE + "\n").encode() + files["00_Pendencias.txt"]
         zip_materials(project, files)
-        if drawing := location_dxf(project):
+        if include_dxf and (drawing := location_dxf(project)):
             files["Localizacao_SIRGAS2000_Estudo.dxf"] = drawing
     else:
         safe_annex_re = _re.compile(r"^Anexos/[a-z0-9_]+/[a-z0-9_]+\.(pdf|jpg|jpeg|png|webp)$")
@@ -2143,11 +2164,13 @@ def generate_homologation_zip(
             item.filename
             for item in dossier.package_files
             if item.filename != "Localizacao_SIRGAS2000_Estudo.dxf"
+            and (include_dxf or not item.filename.lower().endswith(".dxf"))
         }
         files = {
             fname: content
             for fname, content in files.items()
-            if fname in allowed_pronto or safe_annex_re.fullmatch(fname)
+            if (fname in allowed_pronto or safe_annex_re.fullmatch(fname))
+            and (include_dxf or not fname.lower().endswith(".dxf"))
         }
 
     eng = compute_engineering_result(project, db=db, config_override=config_override.model_dump(exclude_unset=True) if config_override else None)
@@ -2213,6 +2236,7 @@ def generate_unified_dossier_pdf(
         profile,
         config_override,
         include_dxf=False,
+        include_zip_extras=False,
         font_config=fc,
     )
     # O fluxo inicial avalia a versão salva. O ZIP também confere o manifesto,

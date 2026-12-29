@@ -34,8 +34,9 @@ class Region:
 class ZoneRegistry:
     result: EditorManifest
 
-    def __init__(self, request: EditorRequest | None = None):
+    def __init__(self, request: EditorRequest | None = None, *, replay: bool = False):
         self.request = request
+        self.replay = replay
         self.variant = ""
         self.revision = 0
         self.edits: dict[str, ZoneEdit] = {}
@@ -53,9 +54,15 @@ class ZoneRegistry:
             self.revision = saved.revisao
             self.edits = {k: ZoneEdit.model_validate(v) for k, v in saved.overrides.items()}
         if self.request:
-            if self.request.variante != variant or self.request.revisao != self.revision:
+            if self.request.variante != variant:
                 raise RevisionConflict("A prancha mudou. Reabra o editor para carregar a revisão atual.")
-            self.edits = self.request.overrides_ativos
+            if self.replay:
+                self.revision = self.request.revisao + 1
+                self.edits = self.request.overrides_ativos
+            else:
+                if self.request.revisao != self.revision:
+                    raise RevisionConflict("A prancha mudou. Reabra o editor para carregar a revisão atual.")
+                self.edits = self.request.overrides_ativos
 
     def mark(self, d, key, label, group, locked, kind):
         end = len(d.msp)

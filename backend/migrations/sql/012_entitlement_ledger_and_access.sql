@@ -51,7 +51,9 @@ CREATE TABLE IF NOT EXISTS public.entitlement_ledger_events (
     'reactivate_user',
     'correct_company_cnpj',
     'correct_identity_snapshot',
-    'correction_note'
+    'correction_note',
+    'grant_dxf_access',
+    'paid_project_right'
   )),
   integrador_id varchar(36),
   usuario_id varchar(36),
@@ -109,13 +111,15 @@ CREATE INDEX IF NOT EXISTS ix_project_identity_snapshots_cnpj_hash
 
 CREATE TABLE IF NOT EXISTS public.extraction_ledger_events (
   id varchar(36) PRIMARY KEY,
-  project_id varchar(36) NOT NULL,
+  project_id varchar(36),
   integrador_id varchar(36) NOT NULL,
   usuario_id varchar(36),
   cnpj_hash varchar(80) NOT NULL,
   extraction_type varchar(48) NOT NULL CHECK (extraction_type IN (
+    'cad_pdf',
     'cad_dxf',
     'cad_svg',
+    'library_dxf',
     'homologation_document',
     'dossier_zip',
     'dossier_unified_pdf',
@@ -125,7 +129,9 @@ CREATE TABLE IF NOT EXISTS public.extraction_ledger_events (
   entitlement_source varchar(32) NOT NULL CHECK (entitlement_source IN (
     'free_project',
     'extra_free_project',
-    'access_window'
+    'access_window',
+    'dxf_grant',
+    'paid_project'
   )),
   file_sha256 varchar(64) NOT NULL,
   file_size_bytes integer NOT NULL CHECK (file_size_bytes >= 0),

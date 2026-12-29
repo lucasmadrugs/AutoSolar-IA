@@ -20,7 +20,7 @@ from app.services.entitlement_service import (
 DEFAULT_TEST_CNPJ = "12.345.678/0001-95"
 
 
-def _grant_in_session(session: Session, integrador_id: str, cnpj: str) -> str:
+def _grant_in_session(session: Session, integrador_id: str, cnpj: str, *, include_dxf: bool = True) -> str:
     company = session.get(Integrador, integrador_id)
     if company is None:
         raise ValueError(f"Integrador não encontrado para fixture de teste: {integrador_id}")
@@ -42,14 +42,14 @@ def _grant_in_session(session: Session, integrador_id: str, cnpj: str) -> str:
     if profile is not None and normalize_cpf_cnpj(profile.cnpj) != chosen:
         profile.cnpj = formatted
     cnpj_hash = hash_entitlement_cnpj(chosen)
-    existing = session.scalar(
+    existing_win = session.scalar(
         select(EntitlementLedgerEvent.id).where(
             EntitlementLedgerEvent.cnpj_hash == cnpj_hash,
             EntitlementLedgerEvent.event_type == "grant_access_window",
             EntitlementLedgerEvent.integrador_id == integrador_id,
         )
     )
-    if existing is None:
+    if existing_win is None:
         session.add(
             EntitlementLedgerEvent(
                 cnpj_hash=cnpj_hash,
@@ -60,6 +60,25 @@ def _grant_in_session(session: Session, integrador_id: str, cnpj: str) -> str:
                 metadata_json={"fixture": True},
             )
         )
+    if include_dxf:
+        existing_dxf = session.scalar(
+            select(EntitlementLedgerEvent.id).where(
+                EntitlementLedgerEvent.cnpj_hash == cnpj_hash,
+                EntitlementLedgerEvent.event_type == "grant_dxf_access",
+                EntitlementLedgerEvent.integrador_id == integrador_id,
+            )
+        )
+        if existing_dxf is None:
+            session.add(
+                EntitlementLedgerEvent(
+                    cnpj_hash=cnpj_hash,
+                    event_type="grant_dxf_access",
+                    integrador_id=integrador_id,
+                    expires_at=datetime(2099, 12, 31, 23, 59, tzinfo=timezone.utc),
+                    reason="Concessão DXF sintética exclusiva de teste automatizado.",
+                    metadata_json={"fixture": True},
+                )
+            )
     session.commit()
     return cnpj_hash
 
@@ -68,9 +87,11 @@ def grant_test_access_window(
     db_or_engine: Session | Engine,
     integrador_id: str,
     cnpj: str = DEFAULT_TEST_CNPJ,
+    *,
+    include_dxf: bool = True,
 ) -> str:
-    """Insere grant_access_window legítimo no livro (sem bypass no código de produção)."""
+    """Insere grant_access_window (e opcionalmente grant_dxf_access) legítimo no livro."""
     if isinstance(db_or_engine, Engine):
         with Session(db_or_engine, autoflush=False) as session:
-            return _grant_in_session(session, integrador_id, cnpj)
-    return _grant_in_session(db_or_engine, integrador_id, cnpj)
+            return _grant_in_session(session, integrador_id, cnpj, include_dxf=include_dxf)
+    return _grant_in_session(db_or_engine, integrador_id, cnpj, include_dxf=include_dxf)

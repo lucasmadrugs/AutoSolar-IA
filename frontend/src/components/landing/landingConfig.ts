@@ -6,7 +6,7 @@ export const landingConfig = {
   dashboard: "/dashboard",
   cadastro: "/cadastro",
   cta: "Criar conta grátis",
-  ofertaInicial: "Seu primeiro projeto é grátis.",
+  ofertaInicial: "Seu primeiro projeto é grátis (diagramas e documentos em PDF; DXF editável nos projetos pagos).",
   demonstracao: "",
   whatsapp: "",
   email: "",

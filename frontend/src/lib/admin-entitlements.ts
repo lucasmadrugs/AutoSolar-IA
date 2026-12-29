@@ -2,12 +2,13 @@ import { adminRequest, buildSearchHeaders } from "./admin-api";
 
 export type CnpjStatus = "verified" | "missing" | "divergent" | "invalid";
 export type SuspensionScope = "login" | "extraction";
-export type GrantEventType = "grant_extra_free_project" | "grant_access_window";
+export type GrantEventType = "grant_extra_free_project" | "grant_access_window" | "grant_dxf_access";
 export type GrantStatus = "active" | "consumed" | "expired" | "revoked";
 
 export const GRANT_LABELS: Record<GrantEventType, string> = {
   grant_extra_free_project: "Projeto grátis extra",
   grant_access_window: "Período de uso liberado",
+  grant_dxf_access: "Acesso a DXF editável",
 };
 
 export const GRANT_STATUS_LABELS: Record<GrantStatus, string> = {
@@ -59,6 +60,8 @@ export interface EntitlementCompanyItem {
   free_slots_remaining: number;
   has_active_access_window: boolean;
   active_access_window_expires_at: string | null;
+  has_active_dxf_grant?: boolean;
+  active_dxf_grant_expires_at?: string | null;
   suspension_scope: SuspensionScope | null;
   fraud_alerts_count: number;
   extractions_count: number;
@@ -145,6 +148,8 @@ export interface EntitlementCompanyDetail {
   designated_project_id: string | null;
   has_active_access_window: boolean;
   active_access_window_expires_at: string | null;
+  has_active_dxf_grant?: boolean;
+  active_dxf_grant_expires_at?: string | null;
   projects_count: number;
   users: EntitlementUserItem[];
   grants: EntitlementGrantItem[];

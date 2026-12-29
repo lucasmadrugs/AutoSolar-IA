@@ -775,9 +775,6 @@ def download_module_conference_pdf(
     )
 
     project = get_owned_project_or_403(db, project_id, ctx)
-    profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    dossier = evaluate_homologation_dossier(db, project, profile)
-    require_export(dossier)
     confirm_free = confirm_header_enabled(x_confirm_free_project)
     integrador = db.get(Integrador, ctx.integrador_id)
     usuario = db.get(Usuario, ctx.usuario_id)
@@ -787,9 +784,13 @@ def download_module_conference_pdf(
         integrador=integrador,
         usuario=usuario,
         confirm_free_project=confirm_free,
+        requires_dxf=False,
     )
-    flow = build_guided_flow_response(db, project, profile)
+    profile = _get_tenant_profile(project, db, ctx.integrador_id)
     with metered_operation(db, ctx, "pdf"):
+        dossier = evaluate_homologation_dossier(db, project, profile)
+        require_export(dossier)
+        flow = build_guided_flow_response(db, project, profile)
         pdf_bytes, filename = generate_module_conference_pdf(project, profile, flow, doc_id)
 
     db.commit()
@@ -803,6 +804,7 @@ def download_module_conference_pdf(
         artifact_key=doc_id,
         payload_bytes=pdf_bytes,
         confirm_free_project=confirm_free,
+        requires_dxf=False,
     )
 
     record_audit_log(

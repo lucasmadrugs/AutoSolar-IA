@@ -20,6 +20,10 @@ from app.services.normas_seed import ensure_normas_concessionarias_seeded
 async def lifespan(_: FastAPI):
     settings.private_storage_path.mkdir(parents=True, exist_ok=True)
     settings.equipment_assets_path.mkdir(parents=True, exist_ok=True)
+    if settings.app_env == "production":
+        from app.services.entitlement_service import validate_entitlement_hmac_config
+
+        validate_entitlement_hmac_config()
     if engine.dialect.name == "postgresql":
         with engine.connect() as connection:
             verify_postgres_runtime(connection)

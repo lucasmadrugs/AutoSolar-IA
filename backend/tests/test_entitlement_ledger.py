@@ -203,7 +203,7 @@ def test_blocker1_cnpj_dv_validation_freeze_integrador_binding_and_admin_correct
         p1 = _create_project(c, uc_number="1001", client_document="111.111.111-01")
         p2 = _create_project(c, uc_number="1002", client_document="222.222.222-02")
 
-        inv = c.post(f"/api/v1/projects/{p1['id']}/cad/unifilar/dxf", json={})
+        inv = c.post(f"/api/v1/projects/{p1['id']}/cad/unifilar/pdf", json={})
         assert inv.status_code == 422, inv.text
         assert inv.json()["detail"]["code"] == "CNPJ_INVALID"
 
@@ -213,13 +213,13 @@ def test_blocker1_cnpj_dv_validation_freeze_integrador_binding_and_admin_correct
             db.scalar(select(TechnicalProfile).where(TechnicalProfile.integrador_id == u["integrador_id"])).cnpj = cnpj_a
             db.commit()
 
-        assert c.post(f"/api/v1/projects/{p1['id']}/cad/unifilar/dxf", json={}).status_code == 409
+        assert c.post(f"/api/v1/projects/{p1['id']}/cad/unifilar/pdf", json={}).status_code == 409
         ok = c.post(
-            f"/api/v1/projects/{p1['id']}/cad/unifilar/dxf",
+            f"/api/v1/projects/{p1['id']}/cad/unifilar/pdf",
             headers={"X-Confirm-Free-Project": "1"},
             json={},
         )
-        assert ok.status_code == 200, ok.text
+        assert ok.status_code == 200 and ok.content.startswith(b"%PDF-"), ok.text
         assert c.get(f"/api/v1/projects/{p1['id']}/entitlement").json()["cnpj_locked"] is True
 
         # Troca de CNPJ no perfil após consumo é bloqueada (403 CNPJ_LOCKED).
@@ -245,7 +245,7 @@ def test_blocker1_cnpj_dv_validation_freeze_integrador_binding_and_admin_correct
             db.scalar(select(TechnicalProfile).where(TechnicalProfile.integrador_id == u["integrador_id"])).cnpj = cnpj_b
             db.commit()
         still_blocked = c.post(
-            f"/api/v1/projects/{p2['id']}/cad/unifilar/dxf",
+            f"/api/v1/projects/{p2['id']}/cad/unifilar/pdf",
             headers={"X-Confirm-Free-Project": "1"},
             json={},
         )
@@ -268,7 +268,10 @@ def test_blocker1_cnpj_dv_validation_freeze_integrador_binding_and_admin_correct
 def test_blocker2_burned_raster_preview_on_cad_and_editor_save_true_and_degraded_json_previews(env):
     """Bloqueio 2: prévia raster queimada (PNG) no CAD e no editor (save=True/replay/False) + JSON degradado em ART/homologação."""
     cnpj = _make_valid_cnpj(21)
-    with TestClient(app) as c:
+    cnpj_adm = _make_valid_cnpj(22)
+    with TestClient(app) as c, TestClient(app) as admin_c:
+        adm = _register(admin_c, empresa="Admin Prev", email=f"{uuid4().hex[:8]}@admprev.example", cnpj=cnpj_adm)
+        _set_roles(env, adm["usuario_id"], platform_role="platform_admin")
         u = _register(c, empresa="Gamma Solar", email=f"{uuid4().hex[:8]}@gamma.example", cnpj=cnpj)
         _set_profile(env, u["integrador_id"], cnpj=cnpj)
         p = _create_project(c, uc_number="3001", client_document="111.222.333-44")
@@ -346,23 +349,34 @@ def test_blocker2_burned_raster_preview_on_cad_and_editor_save_true_and_degraded
         assert hom_get.status_code == 200, hom_get.text
         assert hom_get.json()["preview_watermark_applied"] is True
         assert "PRÉVIA" in hom_get.json()["calculations"]["dc_formula_text"]
-        assert all(v == "preview_only" for v in hom_get.json()["entregaveis"].values())
+        assert hom_get.json()["entregaveis"] == {}
 
         # Nenhuma prévia consumiu o projeto grátis.
         assert c.get(f"/api/v1/projects/{p['id']}/entitlement").json()["free_slots_used"] == 0
 
-        # Após consumir o direito, prévia volta a entregar SVG vetorial e JSON completo.
+        # Após consumir PDF grátis: JSON libera, mas prévia de diagrama continua PNG queimado até concessão DXF.
         assert c.post(
-            f"/api/v1/projects/{p['id']}/cad/unifilar/dxf",
+            f"/api/v1/projects/{p['id']}/cad/unifilar/pdf",
             headers={"X-Confirm-Free-Project": "1"},
             json={},
+        ).status_code == 200
+        prev_pdf_only = c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/preview", json={})
+        assert prev_pdf_only.status_code == 200
+        assert prev_pdf_only.json()["preview_watermark_applied"] is True
+        assert prev_pdf_only.json()["svg_preview"].startswith("data:image/png;base64,")
+        assert c.get(f"/api/v1/projects/{p['id']}/art").json()["preview_watermark_applied"] is False
+        assert c.get(f"/api/v1/projects/{p['id']}/homologation").json()["preview_watermark_applied"] is False
+
+        # Após concessão DXF, prévia de diagrama libera SVG vetorial.
+        assert admin_c.post(
+            f"/api/admin/entitlements/companies/{u['integrador_id']}/grants",
+            headers=_csrf(),
+            json={"event_type": "grant_dxf_access", "reason": "Liberação DXF de teste"},
         ).status_code == 200
         prev_after = c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/preview", json={})
         assert prev_after.status_code == 200
         assert prev_after.json()["preview_watermark_applied"] is False
         assert "<svg" in prev_after.json()["svg_preview"].lower()
-        assert c.get(f"/api/v1/projects/{p['id']}/art").json()["preview_watermark_applied"] is False
-        assert c.get(f"/api/v1/projects/{p['id']}/homologation").json()["preview_watermark_applied"] is False
 
 
 def test_blocker3_commercial_proposal_pdf_free_without_consuming_or_snapshot(env):
@@ -383,7 +397,7 @@ def test_blocker3_commercial_proposal_pdf_free_without_consuming_or_snapshot(env
 
 
 def test_blocker4_empty_identity_blocked_and_admin_snapshot_correction(env):
-    """Bloqueio 4: UC/titular mínimos obrigatórios antes de consumir; janela não grava snapshot vazio; correção append-only."""
+    """Bloqueio 4: UC/titular/(doc ou endereço) mínimos obrigatórios antes de consumir; janela não grava snapshot vazio; correção append-only."""
     cnpj_adm = _make_valid_cnpj(31)
     cnpj = _make_valid_cnpj(32)
     with TestClient(app) as admin_c, TestClient(app) as c:
@@ -394,7 +408,7 @@ def test_blocker4_empty_identity_blocked_and_admin_snapshot_correction(env):
 
         p_empty = _create_project(c, uc_number="", client_name="Titular Sem UC", client_document="111.222.333-44")
         blocked_empty = c.post(
-            f"/api/v1/projects/{p_empty['id']}/cad/unifilar/dxf",
+            f"/api/v1/projects/{p_empty['id']}/cad/unifilar/pdf",
             headers={"X-Confirm-Free-Project": "1"},
             json={},
         )
@@ -407,7 +421,7 @@ def test_blocker4_empty_identity_blocked_and_admin_snapshot_correction(env):
         # Projeto completo consome e cria snapshot inicial.
         p = _create_project(c, uc_number="4001", client_name="Titular Real", client_document="444.555.666-77")
         assert c.post(
-            f"/api/v1/projects/{p['id']}/cad/unifilar/dxf",
+            f"/api/v1/projects/{p['id']}/cad/unifilar/pdf",
             headers={"X-Confirm-Free-Project": "1"},
             json={},
         ).status_code == 200
@@ -422,7 +436,7 @@ def test_blocker4_empty_identity_blocked_and_admin_snapshot_correction(env):
             json={"uc_number": "9999", "client_document": "999.888.777-66"},
         )
         assert upd.status_code == 200
-        assert c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/dxf", json={}).status_code == 403
+        assert c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/pdf", json={}).status_code == 403
 
         # Admin registra nova foto append-only (supersedes_snapshot_id).
         corr = admin_c.post(
@@ -442,11 +456,11 @@ def test_blocker4_empty_identity_blocked_and_admin_snapshot_correction(env):
             assert snaps[1].supersedes_snapshot_id == old_snap_id
 
         # Reextração após correção da foto passa com 200.
-        assert c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/dxf", json={}).status_code == 200
+        assert c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/pdf", json={}).status_code == 200
 
 
 def test_blocker5_cumulative_drift_counts_address_coords_and_utility_at_two_fields(env):
-    """Bloqueio 5: deriva 5D (UC, titular, endereço, coordenada, concessionária); vazio->preenchido não conta."""
+    """Bloqueio 5 + Furo 2: deriva 5D (UC, titular, endereço, coordenada, concessionária); vazio->preenchido também conta."""
     snap = ProjectIdentitySnapshot(
         project_id="p",
         integrador_id="i",
@@ -458,19 +472,19 @@ def test_blocker5_cumulative_drift_counts_address_coords_and_utility_at_two_fiel
         address_hash="a1",
         coords_hash="",
     )
-    # Preenchimento opcional vazio -> preenchido não é deriva.
-    drift_fill, blocked_fill = evaluate_identity_drift(
+    # 1 campo vazio -> preenchido (holder_doc) passa e registra.
+    drift_fill_one, blocked_fill_one = evaluate_identity_drift(
+        snap,
+        ProjectIdentityDigest("u1", "doc_new", "n1", "cpfl", "a1", ""),
+    )
+    assert drift_fill_one == ["holder_doc"] and blocked_fill_one is False
+
+    # 2 campos vazio -> preenchido (holder_doc + coords) bloqueiam (Furo 2).
+    drift_fill_two, blocked_fill_two = evaluate_identity_drift(
         snap,
         ProjectIdentityDigest("u1", "doc_new", "n1", "cpfl", "a1", "coord_new"),
     )
-    assert drift_fill == [] and blocked_fill is False
-
-    # 1 campo (endereço) passa.
-    drift_one, blocked_one = evaluate_identity_drift(
-        snap,
-        ProjectIdentityDigest("u1", "doc_new", "n1", "cpfl", "a2", "coord_new"),
-    )
-    assert drift_one == ["address"] and blocked_one is False
+    assert set(drift_fill_two) == {"holder_doc", "coords"} and blocked_fill_two is True
 
     # 2 campos (UC + coordenada já preenchida) bloqueiam.
     snap_with_coords = ProjectIdentitySnapshot(
@@ -497,7 +511,7 @@ def test_blocker5_cumulative_drift_counts_address_coords_and_utility_at_two_fiel
         _set_profile(env, u["integrador_id"], cnpj=cnpj)
         p = _create_project(c, uc_number="5101", address="Rua Um, 10", utility_company="CPFL")
         assert c.post(
-            f"/api/v1/projects/{p['id']}/cad/unifilar/dxf",
+            f"/api/v1/projects/{p['id']}/cad/unifilar/pdf",
             headers={"X-Confirm-Free-Project": "1"},
             json={},
         ).status_code == 200
@@ -507,14 +521,14 @@ def test_blocker5_cumulative_drift_counts_address_coords_and_utility_at_two_fiel
             json={"installation_address": "Rua Dois, 999"},
         )
         assert upd1.status_code == 200
-        assert c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/dxf", json={}).status_code == 200
+        assert c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/pdf", json={}).status_code == 200
         upd2 = c.patch(
             f"/api/v1/projects/{p['id']}",
             headers={"X-Project-Version": str(upd1.json()["versao"])},
             json={"utility_company": "Enel SP"},
         )
         assert upd2.status_code == 200
-        blocked = c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/dxf", json={})
+        blocked = c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/pdf", json={})
         assert blocked.status_code == 403 and blocked.json()["detail"]["code"] == "IDENTITY_DRIFT_BLOCKED"
         assert set(blocked.json()["detail"]["drift_fields"]) == {"address", "utility_company"}
 
@@ -582,8 +596,8 @@ def test_blocker6_grant_expiration_consumed_revoke_refusal_no_orphan_and_beta_re
 
         p1 = _create_project(c, uc_number="6101", client_document="111.111.111-11")
         p2 = _create_project(c, uc_number="6202", client_document="222.222.222-22")
-        assert c.post(f"/api/v1/projects/{p1['id']}/cad/unifilar/dxf", headers={"X-Confirm-Free-Project": "1"}, json={}).status_code == 200
-        assert c.post(f"/api/v1/projects/{p2['id']}/cad/unifilar/dxf", headers={"X-Confirm-Free-Project": "1"}, json={}).status_code == 200
+        assert c.post(f"/api/v1/projects/{p1['id']}/cad/unifilar/pdf", headers={"X-Confirm-Free-Project": "1"}, json={}).status_code == 200
+        assert c.post(f"/api/v1/projects/{p2['id']}/cad/unifilar/pdf", headers={"X-Confirm-Free-Project": "1"}, json={}).status_code == 200
 
         with Session(env) as db:
             consumes = db.scalars(
@@ -636,6 +650,7 @@ def test_blocker7_degraded_mode_when_011_or_012_tables_missing_without_crashing_
         assert admin_c.get("/api/admin/crm").status_code == 503
         assert admin_c.get("/api/admin/entitlements/companies").status_code == 503
         assert admin_c.get(f"/api/v1/projects/{p['id']}/entitlement").status_code == 503
+        assert admin_c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/pdf", json={}).status_code == 503
         assert admin_c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/dxf", json={}).status_code == 503
 
 
@@ -665,8 +680,8 @@ def test_ressalva1_fraud_signal_normalization_and_other_company_identification(e
             db.get(Project, pb["id"]).art_config = {"rt_email": "rtcompartilhado@gmail.com"}
             db.commit()
 
-        assert c_a.post(f"/api/v1/projects/{pa['id']}/cad/unifilar/dxf", headers={"X-Confirm-Free-Project": "1"}, json={}).status_code == 200
-        assert c_b.post(f"/api/v1/projects/{pb['id']}/cad/unifilar/dxf", headers={"X-Confirm-Free-Project": "1"}, json={}).status_code == 200
+        assert c_a.post(f"/api/v1/projects/{pa['id']}/cad/unifilar/pdf", headers={"X-Confirm-Free-Project": "1"}, json={}).status_code == 200
+        assert c_b.post(f"/api/v1/projects/{pb['id']}/cad/unifilar/pdf", headers={"X-Confirm-Free-Project": "1"}, json={}).status_code == 200
 
         det_a = admin_c.get(f"/api/admin/entitlements/companies/{ua['integrador_id']}").json()
         assert len(det_a["fraud_alerts"]) == 3
@@ -765,16 +780,15 @@ def test_ressalva2_cnpj_bound_suspension_survives_reregister_history_without_com
 
 
 def test_ressalva3_all_six_extraction_routes_strict_409_403_and_no_storage_bypass(env, tmp_path):
-    """Ressalva 3: todas as 6 rotas técnicas devolvem estritamente 409 (sem 422 técnico) e storage não vaza artefato."""
+    """Ressalva 3: rotas PDF devolvem 409 FREE_PROJECT_CONFIRMATION_REQUIRED; DXF/SVG/Biblioteca devolvem 403 DXF_REQUIRES_GRANT; storage sem bypass."""
     cnpj = _make_valid_cnpj(91)
     with TestClient(app) as c:
         u = _register(c, empresa="Epsilon Solar", email=f"{uuid4().hex[:8]}@eps.example", cnpj=cnpj)
         _set_profile(env, u["integrador_id"], cnpj=cnpj)
         p = _create_project(c, uc_number="5001", client_document="555.444.333-22", utility_company="CPFL")
 
-        routes = (
-            ("POST", f"/api/v1/projects/{p['id']}/cad/unifilar/dxf", {"json": {}}),
-            ("POST", f"/api/v1/projects/{p['id']}/cad/unifilar/svg", {"json": {}}),
+        pdf_routes = (
+            ("POST", f"/api/v1/projects/{p['id']}/cad/unifilar/pdf", {"json": {}}),
             ("POST", f"/api/v1/projects/{p['id']}/homologation/document/procuracao", {"json": {}}),
             (
                 "POST",
@@ -788,12 +802,25 @@ def test_ressalva3_all_six_extraction_routes_strict_409_403_and_no_storage_bypas
             ),
             ("POST", f"/api/v1/projects/{p['id']}/guided-flow/module-summary/cpfl_anexo_e", {}),
         )
-        for method, path, kwargs in routes:
+        for method, path, kwargs in pdf_routes:
             r = c.request(method, path, **kwargs)
             assert r.status_code == 409, (path, r.status_code, r.text)
             assert r.json()["detail"]["code"] == "FREE_PROJECT_CONFIRMATION_REQUIRED", path
 
-        # Nenhum artefato gerado gravado no storage privado e rotas de storage não devolvem nada.
+        dxf_routes = (
+            ("POST", f"/api/v1/projects/{p['id']}/cad/unifilar/dxf", {"json": {}}),
+            ("POST", f"/api/v1/projects/{p['id']}/cad/unifilar/svg", {"json": {}}),
+            ("GET", "/api/v1/concessionarias/diagram-library/dxf", {}),
+        )
+        for method, path, kwargs in dxf_routes:
+            r = c.request(method, path, **kwargs)
+            assert r.status_code == 403, (path, r.status_code, r.text)
+            assert r.json()["detail"]["code"] == "DXF_REQUIRES_GRANT", path
+
+        # Nenhum snapshot/consumo nem artefato gravado no storage privado.
+        with Session(env) as db:
+            assert db.scalars(select(EntitlementLedgerEvent).where(EntitlementLedgerEvent.integrador_id == u["integrador_id"])).all() == []
+            assert db.scalars(select(ProjectIdentitySnapshot).where(ProjectIdentitySnapshot.project_id == p["id"])).all() == []
         assert list(Path(tmp_path).rglob("*")) == []
         asset_r = c.get("/api/v1/storage/asset", params={"key": f"tenants/{u['integrador_id']}/projetos/{p['id']}/unifilar.dxf"})
         assert asset_r.status_code in (403, 404)
@@ -812,7 +839,7 @@ def test_ressalva4_versioned_hmac_key_rotation_preserves_rights_and_snapshots(en
         p1 = _create_project(c, uc_number="9101", client_document="111.222.333-44")
         p2 = _create_project(c, uc_number="9202", client_document="222.333.444-55")
 
-        assert c.post(f"/api/v1/projects/{p1['id']}/cad/unifilar/dxf", headers={"X-Confirm-Free-Project": "1"}, json={}).status_code == 200
+        assert c.post(f"/api/v1/projects/{p1['id']}/cad/unifilar/pdf", headers={"X-Confirm-Free-Project": "1"}, json={}).status_code == 200
         with Session(env) as db:
             snap = db.scalars(select(ProjectIdentitySnapshot).where(ProjectIdentitySnapshot.project_id == p1["id"])).one()
             assert snap.cnpj_hash.startswith("v1:") and snap.uc_hash.startswith("v1:")
@@ -823,8 +850,8 @@ def test_ressalva4_versioned_hmac_key_rotation_preserves_rights_and_snapshots(en
         monkeypatch.setattr(settings, "entitlement_hmac_legacy_keys", "v1:unit-test-hmac-secret-v1")
 
         # p2 continua bloqueado, p1 continua livre.
-        assert c.post(f"/api/v1/projects/{p2['id']}/cad/unifilar/dxf", headers={"X-Confirm-Free-Project": "1"}, json={}).status_code == 403
-        assert c.post(f"/api/v1/projects/{p1['id']}/cad/unifilar/dxf", json={}).status_code == 200
+        assert c.post(f"/api/v1/projects/{p2['id']}/cad/unifilar/pdf", headers={"X-Confirm-Free-Project": "1"}, json={}).status_code == 403
+        assert c.post(f"/api/v1/projects/{p1['id']}/cad/unifilar/pdf", json={}).status_code == 200
 
         # Deriva contra snapshot v1 continua funcionando após rotação para v2.
         upd = c.patch(
@@ -833,7 +860,7 @@ def test_ressalva4_versioned_hmac_key_rotation_preserves_rights_and_snapshots(en
             json={"uc_number": "9999", "client_document": "999.888.777-66"},
         )
         assert upd.status_code == 200
-        drift = c.post(f"/api/v1/projects/{p1['id']}/cad/unifilar/dxf", json={})
+        drift = c.post(f"/api/v1/projects/{p1['id']}/cad/unifilar/pdf", json={})
         assert drift.status_code == 403 and drift.json()["detail"]["code"] == "IDENTITY_DRIFT_BLOCKED"
 
 
@@ -884,7 +911,7 @@ def test_core_same_cnpj_second_account_designation_switch_and_delete_duplicate(e
 
         # Consumo no p1 trava neste projeto e bloqueia troca posterior.
         assert c1.post(
-            f"/api/v1/projects/{p1['id']}/cad/unifilar/dxf",
+            f"/api/v1/projects/{p1['id']}/cad/unifilar/pdf",
             headers={"X-Confirm-Free-Project": "1"},
             json={},
         ).status_code == 200
@@ -893,13 +920,13 @@ def test_core_same_cnpj_second_account_designation_switch_and_delete_duplicate(e
 
         # 2º projeto e 2ª conta com mesmo CNPJ -> 403 FREE_QUOTA_EXHAUSTED.
         blk_p2 = c1.post(
-            f"/api/v1/projects/{p2['id']}/cad/unifilar/dxf",
+            f"/api/v1/projects/{p2['id']}/cad/unifilar/pdf",
             headers={"X-Confirm-Free-Project": "1"},
             json={},
         )
         assert blk_p2.status_code == 403 and blk_p2.json()["detail"]["code"] == "FREE_QUOTA_EXHAUSTED"
         blk_c2 = c2.post(
-            f"/api/v1/projects/{p_other['id']}/cad/unifilar/dxf",
+            f"/api/v1/projects/{p_other['id']}/cad/unifilar/pdf",
             headers={"X-Confirm-Free-Project": "1"},
             json={},
         )
@@ -910,7 +937,7 @@ def test_core_same_cnpj_second_account_designation_switch_and_delete_duplicate(e
         assert dup_res.status_code == 201, dup_res.text
         dup = dup_res.json()
         assert c1.post(
-            f"/api/v1/projects/{dup['id']}/cad/unifilar/dxf",
+            f"/api/v1/projects/{dup['id']}/cad/unifilar/pdf",
             headers={"X-Confirm-Free-Project": "1"},
             json={},
         ).status_code == 403
@@ -925,7 +952,7 @@ def test_core_same_cnpj_second_account_designation_switch_and_delete_duplicate(e
         assert del_res.status_code in (200, 204), del_res.text
         p_new = _create_project(c1, uc_number="1099", client_document="987.654.321-09")
         assert c1.post(
-            f"/api/v1/projects/{p_new['id']}/cad/unifilar/dxf",
+            f"/api/v1/projects/{p_new['id']}/cad/unifilar/pdf",
             headers={"X-Confirm-Free-Project": "1"},
             json={},
         ).status_code == 403
@@ -942,14 +969,14 @@ def test_core_same_cnpj_second_account_designation_switch_and_delete_duplicate(e
         with Session(env) as db:
             db.get(Integrador, u2["integrador_id"]).cnpj = other_cnpj
             db.commit()
-        div = c2.post(f"/api/v1/projects/{p_other['id']}/cad/unifilar/dxf", json={})
+        div = c2.post(f"/api/v1/projects/{p_other['id']}/cad/unifilar/pdf", json={})
         assert div.status_code == 422 and div.json()["detail"]["code"] == "CNPJ_DIVERGENT"
 
         with Session(env) as db:
             db.get(Integrador, u2["integrador_id"]).cnpj = ""
             db.scalar(select(TechnicalProfile).where(TechnicalProfile.integrador_id == u2["integrador_id"])).cnpj = ""
             db.commit()
-        miss = c2.post(f"/api/v1/projects/{p_other['id']}/cad/unifilar/dxf", json={})
+        miss = c2.post(f"/api/v1/projects/{p_other['id']}/cad/unifilar/pdf", json={})
         assert miss.status_code == 422 and miss.json()["detail"]["code"] == "CNPJ_REQUIRED"
 
 
@@ -1017,7 +1044,7 @@ def test_core_admin_rbac_csrf_nostore_access_window_user_suspend_and_autosave(en
             json={"scope": "login", "reason": "Auto bloqueio"},
         ).status_code == 422
 
-        # Janela passada -> 422; janela futura libera múltiplos projetos sem consumir slot e sem snapshot vazio.
+        # Janela passada -> 422; janela futura libera múltiplos projetos em PDF sem consumir slot e sem snapshot vazio.
         past = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
         assert admin_c.post(
             f"{base}/companies/{tu['integrador_id']}/grants",
@@ -1035,8 +1062,11 @@ def test_core_admin_rbac_csrf_nostore_access_window_user_suspend_and_autosave(en
 
         p_empty = _create_project(tenant_c, uc_number="", client_document="", client_name="Sem UC Janela")
         p_full = _create_project(tenant_c, uc_number="7101", client_document="777.888.999-00")
-        assert tenant_c.post(f"/api/v1/projects/{p_empty['id']}/cad/unifilar/dxf", json={}).status_code == 200
-        assert tenant_c.post(f"/api/v1/projects/{p_full['id']}/cad/unifilar/dxf", json={}).status_code == 200
+        assert tenant_c.post(f"/api/v1/projects/{p_empty['id']}/cad/unifilar/pdf", json={}).status_code == 200
+        assert tenant_c.post(f"/api/v1/projects/{p_full['id']}/cad/unifilar/pdf", json={}).status_code == 200
+        # Janela de acesso não libera DXF editável sem concessão DXF.
+        dxf_win = tenant_c.post(f"/api/v1/projects/{p_full['id']}/cad/unifilar/dxf", json={})
+        assert dxf_win.status_code == 403 and dxf_win.json()["detail"]["code"] == "DXF_REQUIRES_GRANT"
         with Session(env) as db:
             assert db.scalars(select(ProjectIdentitySnapshot).where(ProjectIdentitySnapshot.project_id == p_empty["id"])).all() == []
             assert tenant_c.get(f"/api/v1/projects/{p_full['id']}/entitlement").json()["free_slots_used"] == 0
@@ -1078,7 +1108,7 @@ def test_core_admin_rbac_csrf_nostore_access_window_user_suspend_and_autosave(en
         assert tenant_c.get(f"/api/v1/projects/{p_full['id']}").status_code == 401
         assert tenant_c.post("/api/v1/auth/login", json={"email": tenant_email, "password": tenant_pwd}).status_code == 200
         assert tenant_c.get(f"/api/v1/projects/{p_full['id']}").status_code == 200
-        assert tenant_c.post(f"/api/v1/projects/{p_full['id']}/cad/unifilar/dxf", json={}).status_code == 403
+        assert tenant_c.post(f"/api/v1/projects/{p_full['id']}/cad/unifilar/pdf", json={}).status_code == 403
 
         react = admin_c.post(
             f"{base}/companies/{tu['integrador_id']}/reactivate",
@@ -1099,3 +1129,550 @@ def test_core_admin_rbac_csrf_nostore_access_window_user_suspend_and_autosave(en
             "reactivate_user",
             "reactivate_company",
         ]
+
+
+def test_dxf_rule_free_project_allows_pdf_blocks_dxf_svg_library_and_omits_dxf_in_zip(env):
+    """Decisão 29/12: projeto grátis libera PDF; DXF/SVG/Biblioteca exigem projeto pago ou grant_dxf_access; ZIP sem .dxf no grátis."""
+    import io
+    import zipfile
+
+    cnpj = _make_valid_cnpj(121)
+    cnpj_adm = _make_valid_cnpj(122)
+    with TestClient(app) as admin_c, TestClient(app) as c:
+        adm = _register(admin_c, empresa="Admin DXF", email=f"{uuid4().hex[:8]}@admdxf.example", cnpj=cnpj_adm)
+        _set_roles(env, adm["usuario_id"], platform_role="platform_admin")
+        u = _register(c, empresa="PDF Only Solar", email=f"{uuid4().hex[:8]}@pdfonly.example", cnpj=cnpj)
+        _set_profile(env, u["integrador_id"], cnpj=cnpj)
+        p = _create_project(c, uc_number="12101", client_document="111.222.333-44", utility_company="CPFL")
+
+        # 1. Prévia da Biblioteca sem direito sai queimada em PNG; download DXF bloqueia sem consumir.
+        lib_prev = c.get("/api/v1/concessionarias/diagram-library/preview")
+        assert lib_prev.status_code == 200, lib_prev.text
+        assert lib_prev.json()["preview_watermark_applied"] is True
+        assert lib_prev.json()["svg_preview"].startswith("data:image/png;base64,")
+        lib_dxf_blk = c.get("/api/v1/concessionarias/diagram-library/dxf")
+        assert lib_dxf_blk.status_code == 403 and lib_dxf_blk.json()["detail"]["code"] == "DXF_REQUIRES_GRANT"
+
+        # 2. Tentativas DXF/SVG no projeto antes do PDF também retornam 403 DXF_REQUIRES_GRANT sem consumir nem gravar foto.
+        for path in (
+            f"/api/v1/projects/{p['id']}/cad/unifilar/dxf",
+            f"/api/v1/projects/{p['id']}/cad/unifilar/svg",
+            f"/api/v1/projects/{p['id']}/homologation/document/cad_dxf",
+        ):
+            blk = c.post(path, headers={"X-Confirm-Free-Project": "1"}, json={})
+            assert blk.status_code == 403, (path, blk.status_code, blk.text)
+            assert blk.json()["detail"]["code"] == "DXF_REQUIRES_GRANT"
+        with Session(env) as db:
+            assert db.scalars(select(EntitlementLedgerEvent).where(EntitlementLedgerEvent.integrador_id == u["integrador_id"])).all() == []
+            assert db.scalars(select(ProjectIdentitySnapshot).where(ProjectIdentitySnapshot.project_id == p["id"])).all() == []
+
+        # 3. Consumo via PDF grátis libera reextração PDF, mantém DXF bloqueado e ZIP omite .dxf.
+        pdf1 = c.post(
+            f"/api/v1/projects/{p['id']}/cad/unifilar/pdf",
+            headers={"X-Confirm-Free-Project": "1"},
+            json={},
+        )
+        assert pdf1.status_code == 200 and pdf1.content.startswith(b"%PDF-"), pdf1.text
+        _assert_no_store(pdf1)
+        pdf2 = c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/pdf", json={})
+        assert pdf2.status_code == 200 and pdf2.content.startswith(b"%PDF-")
+
+        zip_free = c.post(
+            f"/api/v1/projects/{p['id']}/homologation/dossier/zip?export_mode=estudo",
+            headers={"X-Declaracao": "revisao-tecnica-v1"},
+            json={},
+        )
+        assert zip_free.status_code == 200, zip_free.text
+        with zipfile.ZipFile(io.BytesIO(zip_free.content)) as zf:
+            names = zf.namelist()
+            assert "03_Diagrama_Unifilar.pdf" in names
+            assert not any(n.lower().endswith(".dxf") for n in names), names
+            assert "00_Pendencias.txt" in names
+            assert "dxf" in zf.read("00_Pendencias.txt").decode("utf-8", errors="ignore").lower()
+
+        ent_status = c.get(f"/api/v1/projects/{p['id']}/entitlement").json()
+        assert ent_status["can_extract_now"] is True
+        assert ent_status["can_extract_dxf"] is False
+        assert ent_status["has_active_dxf_grant"] is False
+
+        # Prévia no projeto PDF-only continua PNG queimado.
+        cad_prev = c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/preview", json={})
+        assert cad_prev.status_code == 200
+        assert cad_prev.json()["preview_watermark_applied"] is True
+        assert cad_prev.json()["svg_preview"].startswith("data:image/png;base64,")
+
+        # 4. Admin concede grant_dxf_access -> libera DXF/SVG/ZIP .dxf/Biblioteca DXF e registra library_dxf com project_id=None.
+        grant = admin_c.post(
+            f"/api/admin/entitlements/companies/{u['integrador_id']}/grants",
+            headers=_csrf(),
+            json={"event_type": "grant_dxf_access", "reason": "Liberação DXF homologada"},
+        )
+        assert grant.status_code == 200, grant.text
+        _assert_no_store(grant)
+        dxf_grant_id = grant.json()["event_id"]
+        assert grant.json()["detail"]["has_active_dxf_grant"] is True
+
+        dxf_ok = c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/dxf", json={})
+        assert dxf_ok.status_code == 200 and len(dxf_ok.content) > 100, dxf_ok.text
+        _assert_no_store(dxf_ok)
+        svg_ok = c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/svg", json={})
+        assert svg_ok.status_code == 200 and b"<svg" in svg_ok.content.lower()
+        lib_dxf_ok = c.get("/api/v1/concessionarias/diagram-library/dxf")
+        assert lib_dxf_ok.status_code == 200 and len(lib_dxf_ok.content) > 100, lib_dxf_ok.text
+        _assert_no_store(lib_dxf_ok)
+
+        zip_paid = c.post(
+            f"/api/v1/projects/{p['id']}/homologation/dossier/zip?export_mode=estudo",
+            headers={"X-Declaracao": "revisao-tecnica-v1"},
+            json={},
+        )
+        assert zip_paid.status_code == 200, zip_paid.text
+        with zipfile.ZipFile(io.BytesIO(zip_paid.content)) as zf:
+            assert "03_Diagrama_Unifilar.dxf" in zf.namelist()
+
+        with Session(env) as db:
+            lib_events = db.scalars(
+                select(ExtractionLedgerEvent).where(
+                    ExtractionLedgerEvent.integrador_id == u["integrador_id"],
+                    ExtractionLedgerEvent.extraction_type == "library_dxf",
+                )
+            ).all()
+            assert len(lib_events) == 1
+            assert lib_events[0].project_id is None
+            assert lib_events[0].entitlement_source == "dxf_grant"
+
+        # 5. Revogar grant_dxf_access volta a bloquear DXF imediatamente.
+        rev = admin_c.post(
+            f"/api/admin/entitlements/grants/{dxf_grant_id}/revoke",
+            headers=_csrf(),
+            json={"reason": "Encerrar acesso DXF"},
+        )
+        assert rev.status_code == 200, rev.text
+        reblocked = c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/dxf", json={})
+        assert reblocked.status_code == 403 and reblocked.json()["detail"]["code"] == "DXF_REQUIRES_GRANT"
+
+
+def test_hole1_grant_and_window_lock_cnpj_prevent_double_use(env):
+    """Furo 1: concessão (extra/janela/DXF) antes da designação congela CNPJ e impede duplicação ao trocar CNPJ."""
+    cnpj_adm = _make_valid_cnpj(131)
+    cnpj_orig = _make_valid_cnpj(132)
+    cnpj_new = _make_valid_cnpj(133)
+
+    for grant_type in ("grant_extra_free_project", "grant_access_window", "grant_dxf_access"):
+        with TestClient(app) as admin_c, TestClient(app) as c1, TestClient(app) as c2:
+            adm = _register(admin_c, empresa=f"Adm H1 {grant_type}", email=f"{uuid4().hex[:8]}@admh1.example", cnpj=cnpj_adm)
+            _set_roles(env, adm["usuario_id"], platform_role="platform_admin")
+            c_orig = _make_valid_cnpj(134 + hash(grant_type) % 40)
+            c_alt = _make_valid_cnpj(175 + hash(grant_type) % 40)
+            u1 = _register(c1, empresa="H1 Solar", email=f"{uuid4().hex[:8]}@h1a.example", cnpj=c_orig)
+            _set_profile(env, u1["integrador_id"], cnpj=c_orig)
+
+            payload = {"event_type": grant_type, "reason": "Teste furo 1"}
+            if grant_type == "grant_access_window":
+                payload["expires_at"] = (datetime.now(timezone.utc) + timedelta(days=5)).isoformat()
+            g = admin_c.post(
+                f"/api/admin/entitlements/companies/{u1['integrador_id']}/grants",
+                headers=_csrf(),
+                json=payload,
+            )
+            assert g.status_code == 200, g.text
+
+            # CNPJ imediatamente travado pela concessão (403 CNPJ_LOCKED).
+            chg = c1.put(
+                "/api/v1/profile",
+                json={
+                    "company_name": "H1 Solar",
+                    "cnpj": c_alt,
+                    "phone": "11988887777",
+                    "address": "Rua das Flores, 100",
+                    "engineer_name": "Eng. Teste Sintetico",
+                    "professional_title": "Engenheiro Eletricista",
+                    "registration_number": "CREA-SP-100200",
+                    "rnp": "2614987321",
+                },
+            )
+            assert chg.status_code == 403 and chg.json()["detail"]["code"] == "CNPJ_LOCKED"
+
+            # Mesmo alterando direto no banco, o grant permanece amarrado ao CNPJ original (não migra para c_alt).
+            with Session(env) as db:
+                db.get(Integrador, u1["integrador_id"]).cnpj = c_alt
+                db.scalar(select(TechnicalProfile).where(TechnicalProfile.integrador_id == u1["integrador_id"])).cnpj = c_alt
+                db.commit()
+
+            p_alt = _create_project(c1, uc_number="1301", client_document="111.222.333-44")
+            st_alt = c1.get(f"/api/v1/projects/{p_alt['id']}/entitlement").json()
+            if grant_type == "grant_extra_free_project":
+                assert st_alt["extra_free_granted"] == 0 and st_alt["free_slots_total"] == 1
+            elif grant_type == "grant_access_window":
+                assert st_alt["has_active_access_window"] is False
+            else:
+                assert st_alt["has_active_dxf_grant"] is False
+                assert st_alt["can_extract_dxf"] is False
+
+    # Evita variáveis não usadas; garante também que c2 não recebe grant em dobro se CNPJ for consumido antes.
+    with TestClient(app) as admin_c, TestClient(app) as c1, TestClient(app) as c2:
+        adm = _register(admin_c, empresa="Adm H1b", email=f"{uuid4().hex[:8]}@admh1b.example", cnpj=cnpj_adm)
+        _set_roles(env, adm["usuario_id"], platform_role="platform_admin")
+        u1 = _register(c1, empresa="H1b One", email=f"{uuid4().hex[:8]}@h1b1.example", cnpj=cnpj_orig)
+        u2 = _register(c2, empresa="H1b Two", email=f"{uuid4().hex[:8]}@h1b2.example", cnpj=cnpj_orig)
+        _set_profile(env, u1["integrador_id"], cnpj=cnpj_orig)
+        _set_profile(env, u2["integrador_id"], cnpj=cnpj_orig)
+        admin_c.post(
+            f"/api/admin/entitlements/companies/{u1['integrador_id']}/grants",
+            headers=_csrf(),
+            json={"event_type": "grant_extra_free_project", "reason": "1 extra compartilhado no CNPJ"},
+        )
+        p1 = _create_project(c1, uc_number="1311", client_document="111.111.111-11")
+        p2 = _create_project(c1, uc_number="1312", client_document="222.222.222-22")
+        p3 = _create_project(c2, uc_number="1313", client_document="333.333.333-33")
+        assert c1.post(f"/api/v1/projects/{p1['id']}/cad/unifilar/pdf", headers={"X-Confirm-Free-Project": "1"}, json={}).status_code == 200
+        assert c1.post(f"/api/v1/projects/{p2['id']}/cad/unifilar/pdf", headers={"X-Confirm-Free-Project": "1"}, json={}).status_code == 200
+        assert c2.post(f"/api/v1/projects/{p3['id']}/cad/unifilar/pdf", headers={"X-Confirm-Free-Project": "1"}, json={}).status_code == 403
+        assert cnpj_new != cnpj_orig
+
+
+def test_hole2_empty_to_filled_completion_counts_in_drift_and_blocks_swap(env):
+    """Furo 2: exige CPF/CNPJ ou endereço na foto mínima e conta complementação vazio->preenchido na deriva acumulada."""
+    cnpj_adm = _make_valid_cnpj(141)
+    cnpj = _make_valid_cnpj(142)
+    with TestClient(app) as admin_c, TestClient(app) as c:
+        adm = _register(admin_c, empresa="Admin H2", email=f"{uuid4().hex[:8]}@admh2.example", cnpj=cnpj_adm)
+        _set_roles(env, adm["usuario_id"], platform_role="platform_admin")
+        u = _register(c, empresa="H2 Solar", email=f"{uuid4().hex[:8]}@h2.example", cnpj=cnpj)
+        _set_profile(env, u["integrador_id"], cnpj=cnpj)
+
+        # Sem CPF/CNPJ E sem endereço (limpando no banco para contornar min_length=5 do POST) -> 422 IDENTITY_INCOMPLETE.
+        p_incomplete = _create_project(c, uc_number="14001", client_name="Nome Genérico", client_document="", address="Rua Temporaria, 1")
+        with Session(env) as db:
+            db.get(Project, p_incomplete["id"]).installation_address = ""
+            db.commit()
+        inc = c.post(
+            f"/api/v1/projects/{p_incomplete['id']}/cad/unifilar/pdf",
+            headers={"X-Confirm-Free-Project": "1"},
+            json={},
+        )
+        assert inc.status_code == 422, inc.text
+        assert inc.json()["detail"]["code"] == "IDENTITY_INCOMPLETE"
+        assert "holder_doc_or_address" in inc.json()["detail"]["missing_fields"]
+
+        # Com UC + nome + endereço (doc e coordenadas vazios) -> consome.
+        p = _create_project(c, uc_number="14002", client_name="Titular Inicial", client_document="", address="Rua A, 10 - Campinas/SP")
+        ok = c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/pdf", headers={"X-Confirm-Free-Project": "1"}, json={})
+        assert ok.status_code == 200, ok.text
+
+        # Complementar 1 campo (CPF) -> passa com deriva registrada.
+        upd1 = c.patch(
+            f"/api/v1/projects/{p['id']}",
+            headers={"X-Project-Version": str(p["versao"])},
+            json={"client_document": "111.222.333-44"},
+        )
+        assert upd1.status_code == 200
+        assert c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/pdf", json={}).status_code == 200
+        with Session(env) as db:
+            last_ext = db.scalars(
+                select(ExtractionLedgerEvent)
+                .where(ExtractionLedgerEvent.project_id == p["id"])
+                .order_by(ExtractionLedgerEvent.created_at.desc(), ExtractionLedgerEvent.id.desc())
+            ).first()
+            assert "holder_doc" in last_ext.drift_fields
+
+        # Acumular 2º campo (trocar UC) -> bloqueia 403 IDENTITY_DRIFT_BLOCKED.
+        upd2 = c.patch(
+            f"/api/v1/projects/{p['id']}",
+            headers={"X-Project-Version": str(upd1.json()["versao"])},
+            json={"uc_number": "999888"},
+        )
+        assert upd2.status_code == 200
+        blk = c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/pdf", json={})
+        assert blk.status_code == 403 and blk.json()["detail"]["code"] == "IDENTITY_DRIFT_BLOCKED"
+        assert {"holder_doc", "uc"}.issubset(set(blk.json()["detail"]["drift_fields"]))
+
+        # Correção legítima de foto pelo admin libera novamente.
+        corr = admin_c.post(
+            f"/api/admin/entitlements/projects/{p['id']}/correct-snapshot",
+            headers=_csrf(),
+            json={"reason": "Complementação legítima conferida pelo suporte"},
+        )
+        assert corr.status_code == 200
+        assert c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/pdf", json={}).status_code == 200
+
+
+def test_hole3_put_config_and_replays_degrade_deeply_without_document_reconstruction(env):
+    """Furo 3: PUT /art/config e PUT /homologation/config (e replays) degradam profundamente preservando campos editáveis do usuário."""
+    cnpj = _make_valid_cnpj(151)
+    with TestClient(app) as c:
+        u = _register(c, empresa="H3 Solar", email=f"{uuid4().hex[:8]}@h3.example", cnpj=cnpj)
+        _set_profile(env, u["integrador_id"], cnpj=cnpj)
+        p = _create_project(c, uc_number="15001", client_document="111.222.333-44", utility_company="Energisa MS")
+
+        # ART GET, preview, PUT e replay degradam structured_json/technical_observations mas preservam activity_description.
+        user_desc = "Minha descrição de rascunho ART"
+        art_put = c.put(
+            f"/api/v1/projects/{p['id']}/art/config",
+            headers={"X-Project-Version": str(p["versao"]), "X-Mutation-Id": "mut-art-h3-1"},
+            json={"activity_description": user_desc},
+        )
+        assert art_put.status_code == 200, art_put.text
+        art_replay = c.put(
+            f"/api/v1/projects/{p['id']}/art/config",
+            headers={"X-Project-Version": str(p["versao"]), "X-Mutation-Id": "mut-art-h3-1"},
+            json={"activity_description": user_desc},
+        )
+        assert art_replay.status_code == 200, art_replay.text
+        assert art_replay.headers.get("x-idempotent-replay") == "true"
+
+        for resp in (
+            c.get(f"/api/v1/projects/{p['id']}/art"),
+            c.post(f"/api/v1/projects/{p['id']}/art/preview", json={}),
+            art_put,
+            art_replay,
+        ):
+            data = resp.json()
+            assert data["preview_watermark_applied"] is True
+            assert data["structured_json"]["preview_only"] is True
+            assert list(data["structured_json"].keys()) == ["preview_only", "notice"] or set(data["structured_json"].keys()) == {"preview_only", "notice"}
+            assert "PRÉVIA" in data["technical_observations"]
+            assert data["activity_description"] == user_desc
+
+        # Homologation GET, preview, PUT e replay degradam profundamente sem perder declarações estáticas.
+        p_ver = art_put.json()["project_versao"]
+        hom_put = c.put(
+            f"/api/v1/projects/{p['id']}/homologation/config",
+            headers={"X-Project-Version": str(p_ver), "X-Mutation-Id": "mut-hom-h3-1"},
+            json={"entrance_breaker_a": 63},
+        )
+        assert hom_put.status_code == 200, hom_put.text
+        hom_replay = c.put(
+            f"/api/v1/projects/{p['id']}/homologation/config",
+            headers={"X-Project-Version": str(p_ver), "X-Mutation-Id": "mut-hom-h3-1"},
+            json={"entrance_breaker_a": 63},
+        )
+        assert hom_replay.status_code == 200, hom_replay.text
+        assert hom_replay.headers.get("x-idempotent-replay") == "true"
+
+        for resp in (
+            c.get(f"/api/v1/projects/{p['id']}/homologation"),
+            c.post(f"/api/v1/projects/{p['id']}/homologation/preview", json={}),
+            hom_put,
+            hom_replay,
+        ):
+            d = resp.json()
+            assert d["preview_watermark_applied"] is True
+            assert "PRÉVIA" in d["calculations"]["dc_formula_text"]
+            assert "PRÉVIA" in d["calculations"]["ac_formula_text"]
+            assert d["calculations"]["dps_specification"] == "PRÉVIA"
+            assert d["calculations"]["grounding_specification"] == "PRÉVIA"
+            assert d["calculations"]["ac_breaker_specification"] == "PRÉVIA"
+            assert d["calculations"]["irradiation_detail"] is None
+            assert d["entregaveis"] == {}
+            assert d["official_forms"] is None
+            assert d["official_forms_draft"] is None
+            assert d["package_files"] == []
+            assert d["applicable_norms"] == []
+            assert all("PRÉVIA" in item["detail"] and item["recommendation"] is None for item in d["checklist"])
+            if d["form_options"] is not None:
+                assert d["form_options"]["filenames"] == {}
+                assert "declarations" in d["form_options"]
+
+        # Após consumir PDF grátis (projeto CPFL exportável), prévia libera; ao derivar 2+ campos, prévia volta a degradar.
+        p_cpfl = _create_project(c, uc_number="15002", client_document="222.333.444-55", utility_company="CPFL")
+        pdf_ok = c.post(f"/api/v1/projects/{p_cpfl['id']}/cad/unifilar/pdf", headers={"X-Confirm-Free-Project": "1"}, json={})
+        assert pdf_ok.status_code == 200, pdf_ok.text
+        assert c.get(f"/api/v1/projects/{p_cpfl['id']}/art").json()["preview_watermark_applied"] is False
+        upd_drift = c.patch(
+            f"/api/v1/projects/{p_cpfl['id']}",
+            headers={"X-Project-Version": str(p_cpfl["versao"])},
+            json={"uc_number": "99999", "client_document": "999.888.777-66"},
+        )
+        assert upd_drift.status_code == 200
+        assert c.get(f"/api/v1/projects/{p_cpfl['id']}/art").json()["preview_watermark_applied"] is True
+        assert c.get(f"/api/v1/projects/{p_cpfl['id']}/homologation").json()["preview_watermark_applied"] is True
+
+
+def test_hole4_degraded_mode_without_012_fails_closed_on_all_previews(env):
+    """Furo 4: sem tabelas 012, TODAS as prévias falham fechadas (PNG queimado ou JSON degradado) e extrações devolvem 503."""
+    cnpj = _make_valid_cnpj(161)
+    with TestClient(app) as c:
+        u = _register(c, empresa="H4 Solar", email=f"{uuid4().hex[:8]}@h4.example", cnpj=cnpj)
+        _set_profile(env, u["integrador_id"], cnpj=cnpj)
+        p = _create_project(c, uc_number="16001", client_document="111.222.333-44")
+
+        with env.begin() as conn:
+            for tbl in (
+                "entitlement_consumption_signals",
+                "extraction_ledger_events",
+                "project_identity_snapshots",
+                "entitlement_ledger_events",
+            ):
+                conn.execute(text(f"DROP TABLE IF EXISTS {tbl}"))
+
+        cad_p = c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/preview", json={})
+        assert cad_p.status_code == 200 and cad_p.json()["preview_watermark_applied"] is True
+        assert cad_p.json()["svg_preview"].startswith("data:image/png;base64,")
+
+        ed_p = c.get(f"/api/projetos/{p['id']}/diagrama/editor")
+        assert ed_p.status_code == 200 and ed_p.json()["preview_watermark_applied"] is True
+        assert ed_p.json()["preview"]["data"].startswith("data:image/png;base64,")
+
+        lib_p = c.get("/api/v1/concessionarias/diagram-library/preview")
+        assert lib_p.status_code == 200 and lib_p.json()["preview_watermark_applied"] is True
+        assert lib_p.json()["svg_preview"].startswith("data:image/png;base64,")
+
+        art_g = c.get(f"/api/v1/projects/{p['id']}/art")
+        assert art_g.status_code == 200 and art_g.json()["preview_watermark_applied"] is True
+        assert art_g.json()["structured_json"]["preview_only"] is True
+
+        art_put = c.put(
+            f"/api/v1/projects/{p['id']}/art/config",
+            headers={"X-Project-Version": str(p["versao"])},
+            json={"activity_description": "Rascunho sem 012"},
+        )
+        assert art_put.status_code == 200 and art_put.json()["preview_watermark_applied"] is True
+        assert art_put.json()["structured_json"]["preview_only"] is True
+
+        hom_g = c.get(f"/api/v1/projects/{p['id']}/homologation")
+        assert hom_g.status_code == 200 and hom_g.json()["preview_watermark_applied"] is True
+        assert hom_g.json()["package_files"] == []
+
+        hom_put = c.put(
+            f"/api/v1/projects/{p['id']}/homologation/config",
+            headers={"X-Project-Version": str(art_put.json()["project_versao"])},
+            json={"entrance_breaker_a": 63},
+        )
+        assert hom_put.status_code == 200 and hom_put.json()["preview_watermark_applied"] is True
+        assert hom_put.json()["entregaveis"] == {}
+
+        assert c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/pdf", json={}).status_code == 503
+        assert c.post(f"/api/v1/projects/{p['id']}/cad/unifilar/dxf", json={}).status_code == 503
+
+
+def test_minor_hmac_production_fail_fast_and_dev_fallback_label(monkeypatch, caplog):
+    """Menor: em produção ou cookie_secure sem ENTITLEMENT_HMAC_KEY falha rápido; em local/teste usa sufixo -devfallback e loga aviso."""
+    import logging
+    import app.services.entitlement_service as ent_svc
+
+    monkeypatch.setattr(settings, "entitlement_hmac_key", "")
+    monkeypatch.setattr(settings, "entitlement_hmac_key_version", "v1")
+    monkeypatch.setattr(settings, "app_env", "production")
+    monkeypatch.setattr(settings, "cookie_secure", False)
+    with pytest.raises(ValueError, match="ENTITLEMENT_HMAC_KEY"):
+        ent_svc.validate_entitlement_hmac_config()
+
+    monkeypatch.setattr(settings, "app_env", "test")
+    monkeypatch.setattr(settings, "cookie_secure", True)
+    with pytest.raises(ValueError, match="ENTITLEMENT_HMAC_KEY"):
+        ent_svc.validate_entitlement_hmac_config()
+
+    monkeypatch.setattr(settings, "app_env", "test")
+    monkeypatch.setattr(settings, "cookie_secure", False)
+    monkeypatch.setattr(ent_svc, "_HMAC_FALLBACK_WARNED", False)
+    with caplog.at_level(logging.WARNING):
+        digest = hash_entitlement_cnpj(_make_valid_cnpj(171))
+    assert digest.startswith("v1-devfallback:")
+    assert any("ENTITLEMENT_HMAC_KEY ausente" in r.message for r in caplog.records)
+
+
+def test_minor_quota_and_entitlement_reject_before_cpu_generation(env, monkeypatch):
+    """Menor: direito e quota recusam (409/403/429) ANTES de consumir CPU de geração em CAD, homologação, fluxo guiado e Biblioteca."""
+    from fastapi import HTTPException
+    import app.api.v1.cad as cad_api
+    import app.api.v1.concessionarias as conc_api
+    import app.api.v1.guided_flow as gf_api
+    import app.api.v1.homologation as hom_api
+    import app.services.quota_service as quota_svc
+    from contextlib import contextmanager
+
+    cnpj = _make_valid_cnpj(181)
+    with TestClient(app) as c:
+        u = _register(c, empresa="NoCpu Solar", email=f"{uuid4().hex[:8]}@nocpu.example", cnpj=cnpj)
+        _set_profile(env, u["integrador_id"], cnpj=cnpj)
+        p = _create_project(c, uc_number="18001", client_document="111.222.333-44", utility_company="CPFL")
+
+        def _boom(*_args, **_kwargs):
+            raise AssertionError("CPU generation should NOT have run")
+
+        monkeypatch.setattr(cad_api, "generate_unifilar_bundle", _boom)
+        monkeypatch.setattr(conc_api, "generate_unifilar_bundle", _boom)
+        monkeypatch.setattr(hom_api, "evaluate_homologation_dossier", _boom)
+        monkeypatch.setattr(hom_api, "generate_homologation_zip", _boom)
+        monkeypatch.setattr(hom_api, "generate_unified_dossier_pdf", _boom)
+        monkeypatch.setattr(gf_api, "evaluate_homologation_dossier", _boom)
+
+        # Sem confirmação/direito -> 409 ou 403 antes de gerar.
+        for path in (
+            f"/api/v1/projects/{p['id']}/cad/unifilar/pdf",
+            f"/api/v1/projects/{p['id']}/homologation/document/procuracao",
+            f"/api/v1/projects/{p['id']}/homologation/dossier/zip?export_mode=estudo",
+            f"/api/v1/projects/{p['id']}/homologation/dossier/unified-pdf?export_mode=estudo",
+            f"/api/v1/projects/{p['id']}/guided-flow/module-summary/cpfl_anexo_e",
+        ):
+            r = c.post(path, headers={"X-Declaracao": "revisao-tecnica-v1"}, json={})
+            assert r.status_code == 409, (path, r.status_code, r.text)
+
+        for method, path in (
+            ("POST", f"/api/v1/projects/{p['id']}/cad/unifilar/dxf"),
+            ("POST", f"/api/v1/projects/{p['id']}/cad/unifilar/svg"),
+            ("GET", "/api/v1/concessionarias/diagram-library/dxf"),
+        ):
+            r = c.request(method, path)
+            assert r.status_code == 403 and r.json()["detail"]["code"] == "DXF_REQUIRES_GRANT"
+
+        # Quota esgotada (429) também bloqueia antes de gerar CPU (mesmo confirmando projeto grátis).
+        def _quota_429(*_args, **_kwargs):
+            raise HTTPException(status_code=429, detail="Quota esgotada")
+
+        @contextmanager
+        def _metered_429(*_args, **_kwargs):
+            raise HTTPException(status_code=429, detail="Quota esgotada")
+            yield  # pragma: no cover
+
+        monkeypatch.setattr(quota_svc, "enforce_operation_quota", _quota_429)
+        monkeypatch.setattr(hom_api, "metered_operation", _metered_429)
+        monkeypatch.setattr(gf_api, "metered_operation", _metered_429)
+
+        for path in (
+            f"/api/v1/projects/{p['id']}/cad/unifilar/pdf",
+            f"/api/v1/projects/{p['id']}/homologation/document/procuracao",
+            f"/api/v1/projects/{p['id']}/homologation/dossier/zip?export_mode=estudo",
+            f"/api/v1/projects/{p['id']}/homologation/dossier/unified-pdf?export_mode=estudo",
+            f"/api/v1/projects/{p['id']}/guided-flow/module-summary/cpfl_anexo_e",
+        ):
+            r = c.post(
+                path,
+                headers={"X-Confirm-Free-Project": "1", "X-Declaracao": "revisao-tecnica-v1"},
+                json={},
+            )
+            assert r.status_code == 429, (path, r.status_code, r.text)
+
+
+def test_minor_editor_replay_preserves_options_and_matches_saved(env):
+    """Menor: replay idempotente do editor preserva options e overrides_ativos sem divergir para ZoneRegistry() vazio."""
+    cnpj = _make_valid_cnpj(191)
+    with TestClient(app) as c:
+        u = _register(c, empresa="Replay Solar", email=f"{uuid4().hex[:8]}@rep.example", cnpj=cnpj)
+        _set_profile(env, u["integrador_id"], cnpj=cnpj)
+        p = _create_project(c, uc_number="19001", client_document="111.222.333-44")
+
+        editor_path = f"/api/projetos/{p['id']}/diagrama/editor"
+        initial = c.get(editor_path).json()
+        payload = {
+            "revisao": 0,
+            "variante": initial["variante"],
+            "overrides_ativos": {"bloco_nota_extra": {"ativo": True, "values": {"descricao": "Override replay"}}},
+        }
+        headers = {"X-Project-Version": str(p["versao"]), "X-Mutation-Id": "mut-editor-replay-eq-1"}
+
+        saved_r = c.put(editor_path, headers=headers, json=payload)
+        assert saved_r.status_code == 200, saved_r.text
+        saved = saved_r.json()
+
+        replay_r = c.put(editor_path, headers=headers, json=payload)
+        assert replay_r.status_code == 200, replay_r.text
+        assert replay_r.headers.get("x-idempotent-replay") == "true"
+        replayed = replay_r.json()
+
+        assert replayed["revisao"] == saved["revisao"] == 1
+        assert replayed["variante"] == saved["variante"]
+        assert replayed["overrides_ativos"] == saved["overrides_ativos"]
+        assert replayed["overrides_ativos"]["bloco_nota_extra"]["values"]["descricao"] == "Override replay"
+        assert replayed["preview_watermark_applied"] == saved["preview_watermark_applied"] is True

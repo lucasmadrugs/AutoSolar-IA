@@ -97,6 +97,7 @@ test("Concessões · contratos de rótulos e erros sem convite beta nem cobranç
   assert.equal("grant_beta_invite" in ent.GRANT_LABELS, false);
   assert.equal(ent.GRANT_LABELS.grant_extra_free_project, "Projeto grátis extra");
   assert.equal(ent.GRANT_LABELS.grant_access_window, "Período de uso liberado");
+  assert.equal(ent.GRANT_LABELS.grant_dxf_access, "Acesso a DXF editável");
   assert.equal(ent.GRANT_STATUS_LABELS.active, "Ativa");
   assert.equal(ent.GRANT_STATUS_LABELS.consumed, "Consumida");
   assert.equal(ent.GRANT_STATUS_LABELS.expired, "Vencida");
@@ -117,6 +118,7 @@ test("Concessões · contratos de rótulos e erros sem convite beta nem cobranç
     "CNPJ_INVALID",
     "GRANT_ALREADY_CONSUMED",
     "ACCOUNT_SUSPENDED",
+    "DXF_REQUIRES_GRANT",
   ]) {
     assert.ok(api.ENTITLEMENT_ERROR_CODES.has(code), `Falta código ${code}`);
   }
@@ -128,7 +130,7 @@ test("Banner, indicação pré-extração e diálogo 409 de designação no nave
     import { createRoot } from "react-dom/client";
     import { ProjectEntitlementBanner } from "./src/components/project/ProjectEntitlementBanner";
     import { ExtractionEntitlementDialog } from "./src/components/project/ExtractionEntitlementDialog";
-    import { downloadUnifilarDxf } from "./src/lib/api";
+    import { downloadUnifilarDxf, downloadUnifilarPdf } from "./src/lib/api";
 
     const initial = {
       cnpj_status: "verified",
@@ -141,6 +143,8 @@ test("Banner, indicação pré-extração e diálogo 409 de designação no nave
       designated_project_id: null,
       is_designated_project: false,
       has_active_access_window: false,
+      has_active_dxf_grant: false,
+      can_extract_dxf: false,
       can_designate_here: true,
       blocked_code: null,
       blocked_message: null,
@@ -165,8 +169,21 @@ test("Banner, indicação pré-extração e diálogo 409 de designação no nave
             type="button"
             onClick={async () => {
               try {
+                await downloadUnifilarPdf("proj-1", "AS-001", {});
+                setOutcome("downloaded-pdf");
+              } catch (err) {
+                setOutcome(err && err.code ? err.code : String(err));
+              }
+            }}
+          >
+            Baixar PDF
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
                 await downloadUnifilarDxf("proj-1", "AS-001", {});
-                setOutcome("downloaded");
+                setOutcome("downloaded-dxf");
               } catch (err) {
                 setOutcome(err && err.code ? err.code : String(err));
               }
@@ -234,12 +251,12 @@ test("Banner, indicação pré-extração e diálogo 409 de designação no nave
           },
         });
       }
-      if (req.url().endsWith("/cad/unifilar/dxf")) {
+      if (req.url().endsWith("/cad/unifilar/pdf")) {
         if (req.headers()["x-confirm-free-project"] === "1") {
           return route.fulfill({
             status: 200,
-            headers: { "Content-Type": "application/dxf" },
-            body: "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nEOF\n",
+            headers: { "Content-Type": "application/pdf" },
+            body: "%PDF-1.4\n%%EOF\n",
           });
         }
         return route.fulfill({
@@ -247,7 +264,18 @@ test("Banner, indicação pré-extração e diálogo 409 de designação no nave
           json: {
             detail: {
               code: "FREE_PROJECT_CONFIRMATION_REQUIRED",
-              message: "Deseja usar o primeiro projeto grátis neste projeto?",
+              message: "Deseja usar o primeiro projeto grátis neste projeto em PDF?",
+            },
+          },
+        });
+      }
+      if (req.url().endsWith("/cad/unifilar/dxf")) {
+        return route.fulfill({
+          status: 403,
+          json: {
+            detail: {
+              code: "DXF_REQUIRES_GRANT",
+              message: "No projeto grátis os diagramas saem em PDF; DXF editável exige projeto pago ou concessão.",
             },
           },
         });
@@ -259,7 +287,7 @@ test("Banner, indicação pré-extração e diálogo 409 de designação no nave
     await page.addStyleTag({ content: css });
     await page.addScriptTag({ content: bundle });
 
-    // 1. Indicação pré-extração descobrível e funcional.
+    // 1. Indicação pré-extração descobrível e funcional com texto honesto PDF × DXF.
     await page.getByRole("button", { name: "Indicar este projeto como o grátis" }).click();
     await page.getByText(/Este projeto está indicado como seu projeto grátis/).waitFor();
     assert.ok(calls.some((c) => c.method === "POST" && c.url.endsWith("/entitlement/designate")));
@@ -274,23 +302,31 @@ test("Banner, indicação pré-extração e diálogo 409 de designação no nave
     await page.getByRole("button", { name: "Ir para Cliente e UC" }).click();
     assert.equal(await page.getByTestId("client-clicks").textContent(), "1");
 
-    // 4. Fluxo 409: cancelar rejeita sem retry; confirmar reenvia com X-Confirm-Free-Project: 1.
+    // 4. Fluxo 409 PDF: cancelar rejeita sem retry; confirmar reenvia com X-Confirm-Free-Project: 1.
     await page.getByRole("button", { name: "Simular livre" }).click();
-    await page.getByRole("button", { name: "Baixar DXF" }).click();
+    await page.getByRole("button", { name: "Baixar PDF" }).click();
     await page.locator("dialog[open]").waitFor();
+    await page.getByText(/diagramas e documentos saem em PDF/i).waitFor();
     await page.getByRole("button", { name: "Agora não" }).click();
     await page.waitForFunction(
       () => document.querySelector('[data-testid="outcome"]')?.textContent === "FREE_PROJECT_CONFIRMATION_CANCELLED",
     );
     assert.equal(calls.filter((c) => c.confirm === "1").length, 0);
 
-    await page.getByRole("button", { name: "Baixar DXF" }).click();
+    await page.getByRole("button", { name: "Baixar PDF" }).click();
     await page.locator("dialog[open]").waitFor();
     await page.getByRole("button", { name: "Confirmar e baixar" }).click();
     await page.waitForFunction(
-      () => document.querySelector('[data-testid="outcome"]')?.textContent === "downloaded",
+      () => document.querySelector('[data-testid="outcome"]')?.textContent === "downloaded-pdf",
     );
     assert.equal(calls.filter((c) => c.confirm === "1").length, 1);
+
+    // 5. DXF sem direito devolve DXF_REQUIRES_GRANT sem abrir diálogo do projeto grátis.
+    await page.getByRole("button", { name: "Baixar DXF" }).click();
+    await page.waitForFunction(
+      () => document.querySelector('[data-testid="outcome"]')?.textContent === "DXF_REQUIRES_GRANT",
+    );
+    assert.equal(await page.locator("dialog[open]").count(), 0);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
@@ -373,6 +409,8 @@ test("EntitlementsPanel · busca sem PII na URL, status das concessões, motivo 
     designated_project_id: "proj-used-1",
     has_active_access_window: false,
     active_access_window_expires_at: null,
+    has_active_dxf_grant: true,
+    active_dxf_grant_expires_at: null,
     projects_count: 1,
     users: [],
     grants: [
@@ -474,9 +512,15 @@ test("EntitlementsPanel · busca sem PII na URL, status das concessões, motivo 
     assert.equal(byCnpjReq.hdrs["x-admin-cnpj"], "12.345.678/0001-95");
     assert.doesNotMatch(decodeURIComponent(byCnpjReq.url), /12345678|12\.345/);
 
-    // Opção beta invite não existe no select; status das concessões aparecem e só ativa exibe Revogar.
+    // Opção beta invite não existe no select; grant_dxf_access existe; status das concessões aparecem e só ativa exibe Revogar.
     const grantOpts = await page.getByLabel("Tipo de concessão").locator("option").allTextContents();
     assert.ok(!grantOpts.some((t) => /convite beta/i.test(t)));
+    assert.ok(grantOpts.some((t) => /Acesso a DXF editável/i.test(t)));
+    assert.equal(
+      await page.getByLabel("Tipo de concessão").locator('option[value="grant_dxf_access"]').count(),
+      1,
+    );
+    await page.getByText(/DXF liberado/).waitFor();
     for (const statusLabel of ["Ativa", "Consumida", "Vencida", "Revogada"]) {
       await page.getByText(statusLabel, { exact: true }).waitFor();
     }
@@ -581,6 +625,92 @@ test("CrmCompany exibe identificação da outra empresa nos sinais antifraude", 
       "/admin/concessoes?company=co-2",
     );
     assert.equal(await page.getByText(/convite beta/i).count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("DiagramTemplatePreviewModal renderiza PNG queimado diretamente e exibe erro DXF_REQUIRES_GRANT em alert", async () => {
+  const tinyPngDataUri =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  const bundle = await bundleEntry(`
+    import { createRoot } from "react-dom/client";
+    import { DiagramTemplatePreviewModal } from "./src/components/library/DiagramTemplatePreviewModal";
+    createRoot(document.getElementById("root")).render(
+      <DiagramTemplatePreviewModal
+        target={{
+          utilityKey: "UNIVERSAL_ABNT",
+          utilityName: "Universal ABNT",
+          initialMode: "complete",
+          initialSheet: "A3",
+          isUniversal: true,
+        }}
+        onClose={() => {}}
+      />
+    );
+  `);
+  const css = await compileCss([
+    "components/library/DiagramTemplatePreviewModal",
+    "components/ui/button",
+    "components/ui/badge",
+    "components/ui/dialog",
+  ]);
+  const browser = await chromium.launch({ executablePath: CHROME_PATH });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1200, height: 860 } });
+    page.setDefaultTimeout(8000);
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route("**/*", async (route) => {
+      const req = route.request();
+      if (req.resourceType() === "document") {
+        return route.fulfill({ contentType: "text/html", body: '<div id="root"></div>' });
+      }
+      if (req.url().includes("/concessionarias/diagram-library/preview")) {
+        return route.fulfill({
+          json: {
+            diagram_model_title: "Universal ABNT — Unifilar Completo",
+            norm_code: "ABNT NBR 16690",
+            requires_visible_ac_disconnect: false,
+            svg_preview: tinyPngDataUri,
+            preview_watermark_applied: true,
+            dxf_entity_count: 120,
+            layers: [{ name: "UNIFILAR", color_hex: "#0f172a", description: "Camada principal" }],
+            title_block: { stamp_layout: "ABNT" },
+            mandatory_notes: ["Nota técnica de referência"],
+          },
+        });
+      }
+      if (req.url().includes("/concessionarias/diagram-library/dxf")) {
+        return route.fulfill({
+          status: 403,
+          json: {
+            detail: {
+              code: "DXF_REQUIRES_GRANT",
+              message: "Arquivo .DXF editável exige projeto pago ou concessão de acesso DXF.",
+            },
+          },
+        });
+      }
+      return route.fulfill({ status: 404, body: "not found" });
+    });
+
+    await page.goto("https://teste.invalid/biblioteca");
+    await page.addStyleTag({ content: css });
+    await page.addScriptTag({ content: bundle });
+
+    const img = page.getByAltText("Prévia do modelo Universal ABNT — Unifilar Completo");
+    await img.waitFor();
+    const src = await img.getAttribute("src");
+    assert.equal(src, tinyPngDataUri);
+    assert.ok(!src.startsWith("data:image/svg+xml"));
+
+    await page.getByText(/Prévia rasterizada com marca d'água/).waitFor();
+    await page.getByRole("button", { name: "Baixar .DXF (A3)" }).click();
+    const alert = page.getByRole("alert");
+    await alert.waitFor();
+    assert.match(await alert.textContent(), /DXF|concessão/i);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

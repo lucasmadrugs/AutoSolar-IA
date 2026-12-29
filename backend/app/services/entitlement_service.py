@@ -5,6 +5,7 @@ import base64
 import hashlib
 import hmac
 import io
+import logging
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -33,12 +34,25 @@ from app.services.concessionarias_rules import resolve_utility_key
 from app.services.quota_service import lock_budget
 from app.services.session_service import revoke_all_user_sessions
 
+logger = logging.getLogger(__name__)
+_HMAC_FALLBACK_WARNED = False
+
 BASE_FREE_PROJECTS_PER_CNPJ: Final[int] = 1
 GRANT_EVENT_TYPES: Final[frozenset[str]] = frozenset(
-    {"grant_extra_free_project", "grant_access_window"}
+    {"grant_extra_free_project", "grant_access_window", "grant_dxf_access"}
 )
 CONSUMPTION_OR_DESIGNATION_TYPES: Final[frozenset[str]] = frozenset(
     {"designate_free_project", "consume_free_project"}
+)
+CNPJ_LOCKING_EVENT_TYPES: Final[frozenset[str]] = frozenset(
+    {
+        "designate_free_project",
+        "consume_free_project",
+        "grant_extra_free_project",
+        "grant_access_window",
+        "grant_dxf_access",
+        "paid_project_right",
+    }
 )
 DEFAULT_PUBLIC_SUSPENSION_LOGIN: Final[str] = (
     "Acesso temporariamente suspenso pelo administrador da plataforma. Entre em contato com o suporte."
@@ -56,6 +70,8 @@ EVENT_LABELS: Final[dict[str, str]] = {
     "designate_free_project": "Projeto grátis designado (pré-extração)",
     "grant_extra_free_project": "Projeto grátis extra concedido",
     "grant_access_window": "Período de uso liberado",
+    "grant_dxf_access": "Acesso a DXF editável concedido",
+    "paid_project_right": "Direito de projeto pago registrado",
     "revoke_grant": "Concessão revogada",
     "suspend_company": "Empresa suspensa",
     "reactivate_company": "Empresa reativada",
@@ -66,8 +82,10 @@ EVENT_LABELS: Final[dict[str, str]] = {
     "correction_note": "Nota de correção",
 }
 EXTRACTION_LABELS: Final[dict[str, str]] = {
+    "cad_pdf": "Diagrama unifilar PDF",
     "cad_dxf": "Diagrama unifilar DXF",
     "cad_svg": "Diagrama unifilar SVG",
+    "library_dxf": "Modelo DXF da Biblioteca",
     "homologation_document": "Documento de homologação",
     "dossier_zip": "Dossiê ZIP",
     "dossier_unified_pdf": "Dossiê PDF unificado",
@@ -82,6 +100,7 @@ DRIFT_FIELD_LABELS: Final[dict[str, str]] = {
     "coords": "coordenadas",
 }
 PREVIEW_WATERMARK_TEXT: Final[str] = "PRÉVIA · AUTOSOLAR IA · SEM EXTRAÇÃO"
+PREVIEW_PDF_ONLY_WATERMARK_TEXT: Final[str] = "PRÉVIA PDF · DXF EDITÁVEL SOB CONCESSÃO"
 _MAX_PREVIEW_EDGE_PX: Final[int] = 960
 _BR_UFS: Final[frozenset[str]] = frozenset(
     {
@@ -111,11 +130,29 @@ def _strip_accents(value: str) -> str:
 # ==================== HASH HMAC VERSIONADO E INDEPENDENTE ====================
 
 
+def validate_entitlement_hmac_config() -> None:
+    """Exige ENTITLEMENT_HMAC_KEY dedicada em produção (nunca deriva silenciosamente da Fernet)."""
+    raw = (settings.entitlement_hmac_key or "").strip()
+    if not raw and (settings.app_env == "production" or settings.cookie_secure):
+        raise ValueError(
+            "Defina ENTITLEMENT_HMAC_KEY independente da LGPD_ENCRYPTION_KEY em produção antes de usar o livro de concessões."
+        )
+
+
 def _active_hmac_version_and_key() -> tuple[str, bytes]:
+    global _HMAC_FALLBACK_WARNED
     version = re.sub(r"[^a-zA-Z0-9_-]+", "", (settings.entitlement_hmac_key_version or "v1").strip()) or "v1"
     raw = (settings.entitlement_hmac_key or "").strip()
-    key_bytes = raw.encode("utf-8") if raw else _resolve_fernet_key_bytes()
-    return version, key_bytes
+    if raw:
+        return version, raw.encode("utf-8")
+    validate_entitlement_hmac_config()
+    if not _HMAC_FALLBACK_WARNED:
+        logger.warning(
+            "ENTITLEMENT_HMAC_KEY ausente em ambiente local/teste; usando rótulo %s-devfallback derivado da chave local.",
+            version,
+        )
+        _HMAC_FALLBACK_WARNED = True
+    return f"{version}-devfallback", _resolve_fernet_key_bytes()
 
 
 def _hmac_keyring() -> tuple[str, dict[str, bytes]]:
@@ -288,19 +325,26 @@ def _cnpj_error(resolution: CompanyCnpjResolution) -> HTTPException:
 def is_company_cnpj_locked(svc: Session, integrador_id: str) -> bool:
     if not integrador_id or not is_entitlements_schema_ready(svc):
         return False
-    found = svc.scalar(
+    found_event = svc.scalar(
         select(EntitlementLedgerEvent.id)
         .where(
             EntitlementLedgerEvent.integrador_id == integrador_id,
-            EntitlementLedgerEvent.event_type.in_(CONSUMPTION_OR_DESIGNATION_TYPES),
+            EntitlementLedgerEvent.event_type.in_(CNPJ_LOCKING_EVENT_TYPES),
         )
         .limit(1)
     )
-    return found is not None
+    if found_event is not None:
+        return True
+    found_extraction = svc.scalar(
+        select(ExtractionLedgerEvent.id)
+        .where(ExtractionLedgerEvent.integrador_id == integrador_id)
+        .limit(1)
+    )
+    return found_extraction is not None
 
 
 def ensure_company_cnpj_editable(db: Session, *, integrador_id: str, new_cnpj: str) -> None:
-    """Impede troca de CNPJ pelo tenant após designação ou consumo do projeto grátis."""
+    """Impede troca de CNPJ pelo tenant após designação, concessão ou extração."""
     if not is_entitlements_schema_ready(db):
         return
     with Session(db.get_bind(), autoflush=False) as svc:
@@ -319,7 +363,7 @@ def ensure_company_cnpj_editable(db: Session, *, integrador_id: str, new_cnpj: s
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=_detail_payload(
                     "CNPJ_LOCKED",
-                    "O CNPJ desta integradora já foi vinculado a uma designação ou extração e não pode ser alterado pela conta. "
+                    "O CNPJ desta integradora já foi vinculado a uma designação, concessão ou extração e não pode ser alterado pela conta. "
                     "Se houver erro de digitação, solicite a correção ao administrador da plataforma.",
                 ),
             )
@@ -398,13 +442,15 @@ def _read_raw_identity(project: Project) -> dict[str, str]:
 
 
 def missing_identity_fields(project: Project) -> list[str]:
-    """Identidade mínima para gravar a foto e consumir o projeto grátis: UC + titular."""
+    """Identidade mínima para gravar a foto e consumir o projeto grátis: UC + titular + (CPF/CNPJ ou endereço)."""
     raw = _read_raw_identity(project)
     missing: list[str] = []
     if not raw["uc"]:
         missing.append("uc")
     if not raw["holder_doc"] and not raw["holder_name"]:
         missing.append("holder")
+    if not raw["holder_doc"] and not raw["address"]:
+        missing.append("holder_doc_or_address")
     return missing
 
 
@@ -441,16 +487,15 @@ def evaluate_identity_drift(
     snapshot: ProjectIdentitySnapshot,
     current: ProjectIdentityDigest,
 ) -> tuple[list[str], bool]:
-    """Compara 5 dimensões contra a foto ativa.
+    """Compara 5 dimensões contra a foto ativa (incluindo complementação vazio->preenchido).
 
-    - Campo vazio na foto -> preenchido depois: complementação legítima (não conta como deriva).
-    - 1 dimensão alterada: correção permitida e registrada.
-    - 2 ou mais dimensões alteradas (em um passo ou acumuladas): bloqueio.
+    - 1 dimensão alterada ou complementada: permitido e registrado (ex.: incluir coordenadas ou corrigir UC).
+    - 2 ou mais dimensões alteradas/complementadas (em um passo ou acumuladas): bloqueio.
     """
     drift_fields: list[str] = []
     changed_dimensions: set[str] = set()
 
-    if snapshot.uc_hash and current.uc_hash != snapshot.uc_hash:
+    if current.uc_hash != snapshot.uc_hash:
         drift_fields.append("uc")
         changed_dimensions.add("uc")
 
@@ -461,19 +506,23 @@ def evaluate_identity_drift(
         elif snapshot.holder_name_hash and current.holder_name_hash != snapshot.holder_name_hash:
             # Apenas informativo quando o CPF/CNPJ permanece idêntico.
             drift_fields.append("holder_name")
-    elif snapshot.holder_name_hash and current.holder_name_hash != snapshot.holder_name_hash:
-        drift_fields.append("holder_name")
-        changed_dimensions.add("holder")
+    else:
+        if current.holder_doc_hash:
+            drift_fields.append("holder_doc")
+            changed_dimensions.add("holder")
+        elif current.holder_name_hash != snapshot.holder_name_hash:
+            drift_fields.append("holder_name")
+            changed_dimensions.add("holder")
 
-    if snapshot.utility_company_norm and current.utility_company_norm != snapshot.utility_company_norm:
+    if current.utility_company_norm != snapshot.utility_company_norm:
         drift_fields.append("utility_company")
         changed_dimensions.add("utility_company")
 
-    if snapshot.address_hash and current.address_hash != snapshot.address_hash:
+    if current.address_hash != snapshot.address_hash:
         drift_fields.append("address")
         changed_dimensions.add("address")
 
-    if snapshot.coords_hash and current.coords_hash != snapshot.coords_hash:
+    if current.coords_hash != snapshot.coords_hash:
         drift_fields.append("coords")
         changed_dimensions.add("coords")
 
@@ -496,6 +545,10 @@ class CompanyEntitlementSummary:
     designated_project_id: str | None
     has_active_access_window: bool
     active_access_window_expires_at: datetime | None
+    has_active_dxf_grant: bool
+    active_dxf_grant_expires_at: datetime | None
+    paid_project_ids: frozenset[str]
+    has_company_paid_right: bool
     revoked_event_ids: frozenset[str]
     next_extra_grant_id: str | None
     grant_status_by_id: dict[str, str]
@@ -514,6 +567,10 @@ def _empty_summary() -> CompanyEntitlementSummary:
         designated_project_id=None,
         has_active_access_window=False,
         active_access_window_expires_at=None,
+        has_active_dxf_grant=False,
+        active_dxf_grant_expires_at=None,
+        paid_project_ids=frozenset(),
+        has_company_paid_right=False,
         revoked_event_ids=frozenset(),
         next_extra_grant_id=None,
         grant_status_by_id={},
@@ -536,6 +593,7 @@ def get_company_entitlement_summary(
     if not hashes and not integrador_id:
         return _empty_summary()
 
+    hashes_set = set(hashes)
     clauses = []
     if hashes:
         clauses.append(EntitlementLedgerEvent.cnpj_hash.in_(hashes))
@@ -552,6 +610,9 @@ def get_company_entitlement_summary(
     )
     extra_grants: dict[str, EntitlementLedgerEvent] = {}
     window_grants: dict[str, EntitlementLedgerEvent] = {}
+    dxf_grants: dict[str, EntitlementLedgerEvent] = {}
+    paid_project_ids: set[str] = set()
+    has_company_paid_right = False
     consumed_by_grant: dict[str, str] = {}
     consumed_events: list[EntitlementLedgerEvent] = []
     consumed_sources: dict[str, str] = {}
@@ -559,13 +620,26 @@ def get_company_entitlement_summary(
     last_designated: str | None = None
     active_window = False
     max_window_exp: datetime | None = None
+    active_dxf_grant = False
+    max_dxf_exp: datetime | None = None
     base_used = False
 
     for ev in events:
-        if ev.event_type == "grant_extra_free_project":
+        matches_cnpj = bool(hashes_set and ev.cnpj_hash in hashes_set)
+        # Concessões e direitos pagos pertencem estritamente ao CNPJ verificado (nunca migram via integrador_id).
+        if ev.event_type == "grant_extra_free_project" and matches_cnpj:
             extra_grants[ev.id] = ev
-        elif ev.event_type == "grant_access_window":
+        elif ev.event_type == "grant_access_window" and matches_cnpj:
             window_grants[ev.id] = ev
+        elif ev.event_type == "grant_dxf_access" and matches_cnpj:
+            dxf_grants[ev.id] = ev
+        elif ev.event_type == "paid_project_right" and matches_cnpj and ev.id not in revoked_ids:
+            exp = _as_utc(ev.expires_at)
+            if exp is None or exp > ref_now:
+                if ev.project_id:
+                    paid_project_ids.add(ev.project_id)
+                else:
+                    has_company_paid_right = True
         elif ev.event_type == "designate_free_project" and ev.project_id:
             last_designated = ev.project_id
         elif ev.event_type == "consume_free_project":
@@ -624,6 +698,18 @@ def get_company_entitlement_summary(
             if exp is not None and (max_window_exp is None or exp > max_window_exp):
                 max_window_exp = exp
 
+    for gid, gev in dxf_grants.items():
+        exp = _as_utc(gev.expires_at)
+        if gid in revoked_ids:
+            grant_status_by_id[gid] = "revoked"
+        elif exp is not None and exp <= ref_now:
+            grant_status_by_id[gid] = "expired"
+        else:
+            grant_status_by_id[gid] = "active"
+            active_dxf_grant = True
+            if exp is not None and (max_dxf_exp is None or exp > max_dxf_exp):
+                max_dxf_exp = exp
+
     base_remaining = 0 if base_used else BASE_FREE_PROJECTS_PER_CNPJ
     remaining = (base_remaining + len(available_extra)) if hashes else 0
     total = BASE_FREE_PROJECTS_PER_CNPJ + active_or_consumed_extra
@@ -644,6 +730,10 @@ def get_company_entitlement_summary(
         designated_project_id=pending_designated,
         has_active_access_window=active_window,
         active_access_window_expires_at=max_window_exp,
+        has_active_dxf_grant=active_dxf_grant,
+        active_dxf_grant_expires_at=max_dxf_exp,
+        paid_project_ids=frozenset(paid_project_ids),
+        has_company_paid_right=has_company_paid_right,
         revoked_event_ids=revoked_ids,
         next_extra_grant_id=next_extra_grant_id,
         grant_status_by_id=grant_status_by_id,
@@ -727,22 +817,109 @@ def should_watermark_project_preview(
     project: Project,
     integrador: Integrador,
 ) -> bool:
-    """Prévia é livre, mas recebe marca d'água queimada até o projeto possuir direito de extração."""
+    """Prévia JSON é livre, mas recebe marca/degradação até o projeto possuir direito.
+
+    Fail-closed: sem a migração 012 aplicada, nunca entrega prévia limpa.
+    """
     if not is_entitlements_schema_ready(db):
-        return False
+        return True
     with Session(db.get_bind(), autoflush=False) as svc:
         company = svc.get(Integrador, integrador.id)
         if company is None:
+            return True
+        susp_scope, _ = get_effective_suspension(svc, company, None, for_login=False)
+        if susp_scope is not None:
             return True
         resolution = resolve_company_cnpj(svc, company)
         summary = get_company_entitlement_summary(
             svc, resolution.candidate_hashes, integrador_id=company.id
         )
+        snapshot = get_active_identity_snapshot(svc, project.id)
+        if snapshot is not None:
+            current = compute_project_identity(project, key_version=_snapshot_key_version(snapshot))
+            _, drift_blocked = evaluate_identity_drift(snapshot, current)
+            if drift_blocked:
+                return True
         if project.id in summary.consumed_sources:
             return False
-        if resolution.status == "verified" and summary.has_active_access_window:
+        if resolution.status == "verified" and (
+            summary.has_active_access_window
+            or project.id in summary.paid_project_ids
+            or summary.has_company_paid_right
+        ):
             return False
         return True
+
+
+def should_watermark_diagram_preview(
+    db: Session,
+    *,
+    project: Project,
+    integrador: Integrador,
+) -> tuple[bool, str]:
+    """Determina se a prévia do diagrama deve ser rasterizada (PNG) e qual texto queimar.
+
+    Fail-closed: sem 012, retorna (True, PREVIEW_WATERMARK_TEXT).
+    Em projeto PDF-only, mantém rasterizado indicando que DXF editável exige projeto pago ou concessão.
+    """
+    if not is_entitlements_schema_ready(db):
+        return True, PREVIEW_WATERMARK_TEXT
+    with Session(db.get_bind(), autoflush=False) as svc:
+        company = svc.get(Integrador, integrador.id)
+        if company is None:
+            return True, PREVIEW_WATERMARK_TEXT
+        susp_scope, _ = get_effective_suspension(svc, company, None, for_login=False)
+        if susp_scope is not None:
+            return True, PREVIEW_WATERMARK_TEXT
+        resolution = resolve_company_cnpj(svc, company)
+        summary = get_company_entitlement_summary(
+            svc, resolution.candidate_hashes, integrador_id=company.id
+        )
+        snapshot = get_active_identity_snapshot(svc, project.id)
+        if snapshot is not None:
+            current = compute_project_identity(project, key_version=_snapshot_key_version(snapshot))
+            _, drift_blocked = evaluate_identity_drift(snapshot, current)
+            if drift_blocked:
+                return True, PREVIEW_WATERMARK_TEXT
+        if resolution.status == "verified" and (
+            summary.has_active_dxf_grant
+            or project.id in summary.paid_project_ids
+            or summary.has_company_paid_right
+        ):
+            return False, ""
+        if project.id in summary.consumed_sources or (
+            resolution.status == "verified" and summary.has_active_access_window
+        ):
+            return True, PREVIEW_PDF_ONLY_WATERMARK_TEXT
+        return True, PREVIEW_WATERMARK_TEXT
+
+
+def should_watermark_library_preview(
+    db: Session,
+    *,
+    integrador: Integrador,
+) -> bool:
+    """Biblioteca de diagramas: prévia SVG limpa só com direito pago ou concessão DXF."""
+    if not is_entitlements_schema_ready(db):
+        return True
+    with Session(db.get_bind(), autoflush=False) as svc:
+        company = svc.get(Integrador, integrador.id)
+        if company is None:
+            return True
+        susp_scope, _ = get_effective_suspension(svc, company, None, for_login=False)
+        if susp_scope is not None:
+            return True
+        resolution = resolve_company_cnpj(svc, company)
+        if resolution.status != "verified":
+            return True
+        summary = get_company_entitlement_summary(
+            svc, resolution.candidate_hashes, integrador_id=company.id
+        )
+        return not (
+            summary.has_active_dxf_grant
+            or summary.has_company_paid_right
+            or bool(summary.paid_project_ids)
+        )
 
 
 def _build_project_status_with_session(
@@ -770,11 +947,19 @@ def _build_project_status_with_session(
     missing_id = missing_identity_fields(project)
     is_consumed = project.id in summary.consumed_sources
     is_designated = summary.designated_project_id == project.id
-    preview_watermark = not (is_consumed or (resolution.status == "verified" and summary.has_active_access_window))
+    has_paid_right = resolution.status == "verified" and (
+        project.id in summary.paid_project_ids or summary.has_company_paid_right
+    )
+    has_dxf_grant = resolution.status == "verified" and summary.has_active_dxf_grant
+    can_extract_dxf = susp_scope is None and not drift_blocked and (has_paid_right or has_dxf_grant)
+    preview_watermark = not (
+        is_consumed or (resolution.status == "verified" and summary.has_active_access_window) or has_paid_right
+    )
     can_designate = (
         resolution.status == "verified"
         and not is_consumed
         and not summary.has_active_access_window
+        and not has_paid_right
         and summary.free_slots_remaining > 0
     )
 
@@ -797,14 +982,14 @@ def _build_project_status_with_session(
             "divergem da foto registrada na primeira extração. Para um novo cliente ou instalação, crie um novo projeto. "
             "Se for correção legítima, solicite revisão ao suporte."
         )
-    elif is_consumed or summary.has_active_access_window:
+    elif has_paid_right or is_consumed or summary.has_active_access_window:
         can_extract = True
     elif summary.free_slots_remaining > 0:
         if missing_id:
             blocked_code = "IDENTITY_INCOMPLETE"
             blocked_message = (
-                "Preencha o número da UC e os dados do titular na etapa Cliente e UC antes de baixar "
-                "o primeiro arquivo técnico e vincular seu projeto grátis."
+                "Preencha o número da UC, o titular e o CPF/CNPJ ou endereço da instalação na etapa Cliente e UC "
+                "antes de baixar o primeiro arquivo técnico em PDF e vincular seu projeto grátis."
             )
         else:
             can_extract = True
@@ -814,7 +999,7 @@ def _build_project_status_with_session(
         blocked_message = (
             "O projeto grátis deste CNPJ já foi utilizado em outro projeto. "
             "Rascunhos, proposta comercial e prévias com marca d'água continuam livres; para extrair novos "
-            "arquivos técnicos, solicite uma concessão ao suporte ou aguarde a modalidade contratada."
+            "arquivos técnicos, solicite uma concessão ao suporte."
         )
 
     return {
@@ -829,6 +1014,10 @@ def _build_project_status_with_session(
         "free_slots_remaining": summary.free_slots_remaining,
         "has_active_access_window": summary.has_active_access_window,
         "active_access_window_expires_at": summary.active_access_window_expires_at,
+        "has_active_dxf_grant": has_dxf_grant,
+        "active_dxf_grant_expires_at": summary.active_dxf_grant_expires_at if has_dxf_grant else None,
+        "has_paid_project_right": has_paid_right,
+        "can_extract_dxf": can_extract_dxf,
         "is_consumed_project": is_consumed,
         "is_designated_project": is_designated,
         "designated_project_id": summary.designated_project_id,
@@ -919,6 +1108,7 @@ class ExtractionPreflight:
     drift_fields: list[str]
     existing_snapshot_id: str | None
     identity_complete: bool
+    allow_dxf: bool = False
 
 
 def _raise_drift_blocked(drift_fields: list[str]) -> None:
@@ -929,7 +1119,7 @@ def _raise_drift_blocked(drift_fields: list[str]) -> None:
         detail=_detail_payload(
             "IDENTITY_DRIFT_BLOCKED",
             f"O projeto grátis já foi vinculado a outra instalação ({joined} diferem da foto original). "
-            "Permite-se corrigir até um campo de identidade; para um novo cliente ou instalação, crie um novo projeto. "
+            "Permite-se corrigir ou complementar até um campo de identidade; para um novo cliente ou instalação, crie um novo projeto. "
             "Seu rascunho continua editável aqui.",
             drift_fields=drift_fields,
         ),
@@ -937,34 +1127,58 @@ def _raise_drift_blocked(drift_fields: list[str]) -> None:
 
 
 def _raise_identity_incomplete(missing_fields: list[str]) -> None:
-    labels = ["número da UC" if f == "uc" else "nome ou CPF/CNPJ do titular" for f in missing_fields]
+    label_map = {
+        "uc": "número da UC",
+        "holder": "nome ou CPF/CNPJ do titular",
+        "holder_doc_or_address": "CPF/CNPJ do titular ou endereço da instalação",
+    }
+    labels = [label_map.get(f, f) for f in missing_fields]
     raise HTTPException(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         detail=_detail_payload(
             "IDENTITY_INCOMPLETE",
-            f"Antes de baixar o primeiro arquivo técnico e vincular o projeto grátis, preencha: {' e '.join(labels)}.",
+            f"Antes de baixar o primeiro arquivo técnico em PDF e vincular o projeto grátis, preencha: {', '.join(labels)}.",
             missing_fields=missing_fields,
+        ),
+    )
+
+
+def _raise_dxf_requires_grant() -> None:
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail=_detail_payload(
+            "DXF_REQUIRES_GRANT",
+            "No projeto grátis, os diagramas e documentos saem em PDF. "
+            "O arquivo editável (.DXF / .SVG) exige projeto pago ou concessão de acesso DXF pelo administrador — "
+            "solicite liberação ao suporte. Seu direito do projeto grátis não foi consumido.",
         ),
     )
 
 
 def _raise_confirm_free(project_id: str, designated_project_id: str | None, is_extra: bool) -> None:
     switching = bool(designated_project_id and designated_project_id != project_id)
+    pdf_note = (
+        " No projeto grátis, os diagramas e documentos saem em PDF "
+        "(DXF editável fica reservado para projetos pagos ou concessão do administrador)."
+    )
     if is_extra:
         msg = (
             "Você tem um projeto grátis extra disponível para este CNPJ. "
-            "Deseja usá-lo neste projeto? Após o primeiro arquivo baixado, o direito fica vinculado a este projeto."
+            "Deseja usá-lo neste projeto? Após o primeiro arquivo em PDF baixado, o direito fica vinculado a este projeto."
+            + pdf_note
         )
     elif switching:
         msg = (
             "Este CNPJ ainda tem o primeiro projeto grátis disponível (atualmente indicado em outro projeto ainda não extraído). "
             "Deseja trocar e usar seu projeto grátis neste projeto? Após a primeira extração, a escolha não pode mais ser trocada."
+            + pdf_note
         )
     else:
         msg = (
             "Deseja usar o primeiro projeto grátis do seu CNPJ neste projeto? "
-            "Após confirmar e baixar o primeiro arquivo técnico, corrigir e baixar novamente neste projeto será livre, "
+            "Após confirmar e baixar o primeiro arquivo técnico em PDF, corrigir e baixar novamente neste projeto será livre, "
             "mas o direito não poderá ser transferido para outro projeto."
+            + pdf_note
         )
     raise HTTPException(
         status_code=status.HTTP_409_CONFLICT,
@@ -985,6 +1199,7 @@ def _evaluate_extraction_gate(
     company: Integrador,
     user_row: Usuario,
     confirm_free_project: bool,
+    requires_dxf: bool = False,
 ) -> ExtractionPreflight:
     susp_scope, susp_reason = get_effective_suspension(svc, company, user_row, for_login=False)
     if susp_scope is not None:
@@ -1006,6 +1221,48 @@ def _evaluate_extraction_gate(
     summary = get_company_entitlement_summary(
         svc, resolution.candidate_hashes, integrador_id=company.id
     )
+    has_paid = (project.id in summary.paid_project_ids) or summary.has_company_paid_right
+    allow_dxf = has_paid or summary.has_active_dxf_grant
+
+    if requires_dxf:
+        if has_paid:
+            return ExtractionPreflight(
+                cnpj_hash=resolution.cnpj_hash,
+                entitlement_source="paid_project",
+                will_consume=False,
+                consumed_grant_id=None,
+                current_identity=current,
+                drift_fields=drift_fields,
+                existing_snapshot_id=snapshot.id if snapshot else None,
+                identity_complete=not missing_id,
+                allow_dxf=True,
+            )
+        if summary.has_active_dxf_grant:
+            return ExtractionPreflight(
+                cnpj_hash=resolution.cnpj_hash,
+                entitlement_source="dxf_grant",
+                will_consume=False,
+                consumed_grant_id=None,
+                current_identity=current,
+                drift_fields=drift_fields,
+                existing_snapshot_id=snapshot.id if snapshot else None,
+                identity_complete=not missing_id,
+                allow_dxf=True,
+            )
+        _raise_dxf_requires_grant()
+
+    if has_paid:
+        return ExtractionPreflight(
+            cnpj_hash=resolution.cnpj_hash,
+            entitlement_source="paid_project",
+            will_consume=False,
+            consumed_grant_id=None,
+            current_identity=current,
+            drift_fields=drift_fields,
+            existing_snapshot_id=snapshot.id if snapshot else None,
+            identity_complete=not missing_id,
+            allow_dxf=True,
+        )
     if project.id in summary.consumed_sources:
         return ExtractionPreflight(
             cnpj_hash=resolution.cnpj_hash,
@@ -1016,6 +1273,7 @@ def _evaluate_extraction_gate(
             drift_fields=drift_fields,
             existing_snapshot_id=snapshot.id if snapshot else None,
             identity_complete=not missing_id,
+            allow_dxf=allow_dxf,
         )
     if summary.has_active_access_window:
         return ExtractionPreflight(
@@ -1027,6 +1285,7 @@ def _evaluate_extraction_gate(
             drift_fields=drift_fields,
             existing_snapshot_id=snapshot.id if snapshot else None,
             identity_complete=not missing_id,
+            allow_dxf=allow_dxf,
         )
     if summary.free_slots_remaining > 0:
         if missing_id:
@@ -1043,6 +1302,7 @@ def _evaluate_extraction_gate(
             drift_fields=drift_fields,
             existing_snapshot_id=snapshot.id if snapshot else None,
             identity_complete=True,
+            allow_dxf=allow_dxf,
         )
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
@@ -1061,6 +1321,7 @@ def preflight_extraction_entitlement(
     integrador: Integrador,
     usuario: Usuario,
     confirm_free_project: bool = False,
+    requires_dxf: bool = False,
 ) -> ExtractionPreflight:
     """Valida direito/suspensão/identidade/deriva ANTES de gerar o arquivo, sem consumir nada."""
     require_entitlements_schema_ready(db)
@@ -1073,7 +1334,45 @@ def preflight_extraction_entitlement(
             company=company,
             user_row=user_row,
             confirm_free_project=confirm_free_project,
+            requires_dxf=requires_dxf,
         )
+
+
+def _evaluate_library_dxf_gate(
+    svc: Session,
+    *,
+    company: Integrador,
+    user_row: Usuario,
+) -> tuple[str, str]:
+    susp_scope, susp_reason = get_effective_suspension(svc, company, user_row, for_login=False)
+    if susp_scope is not None:
+        _raise_suspended(susp_scope, susp_reason)
+    resolution = resolve_company_cnpj(svc, company)
+    if resolution.status != "verified":
+        raise _cnpj_error(resolution)
+    summary = get_company_entitlement_summary(
+        svc, resolution.candidate_hashes, integrador_id=company.id
+    )
+    if summary.has_company_paid_right or summary.paid_project_ids:
+        return resolution.cnpj_hash, "paid_project"
+    if summary.has_active_dxf_grant:
+        return resolution.cnpj_hash, "dxf_grant"
+    _raise_dxf_requires_grant()
+    raise AssertionError("unreachable")
+
+
+def preflight_library_dxf_entitlement(
+    db: Session,
+    *,
+    integrador: Integrador,
+    usuario: Usuario,
+) -> tuple[str, str]:
+    """Valida acesso DXF na Biblioteca sem consumir projeto grátis nem gravar foto."""
+    require_entitlements_schema_ready(db)
+    with Session(db.get_bind(), autoflush=False) as svc:
+        company = svc.get(Integrador, integrador.id) or integrador
+        user_row = svc.get(Usuario, usuario.id) or usuario
+        return _evaluate_library_dxf_gate(svc, company=company, user_row=user_row)
 
 
 # ==================== SINAIS ANTIFRAUDE NORMALIZADOS ====================
@@ -1183,6 +1482,7 @@ def commit_extraction_and_record(
     artifact_key: str,
     payload_bytes: bytes,
     confirm_free_project: bool = False,
+    requires_dxf: bool = False,
 ) -> ExtractionLedgerEvent:
     """Confirma atomicamente (sob lock por CNPJ) consumo, foto não vazia, sinais e evento de extração."""
     with Session(db.get_bind(), autoflush=False) as svc:
@@ -1198,6 +1498,7 @@ def commit_extraction_and_record(
             company=company,
             user_row=user_row,
             confirm_free_project=confirm_free_project,
+            requires_dxf=requires_dxf,
         )
 
         consume_event_id: str | None = None
@@ -1276,6 +1577,47 @@ def commit_extraction_and_record(
         return extraction_event
 
 
+def record_library_dxf_extraction(
+    db: Session,
+    *,
+    integrador: Integrador,
+    usuario: Usuario,
+    cnpj_hash: str,
+    artifact_key: str,
+    payload_bytes: bytes,
+) -> ExtractionLedgerEvent:
+    """Registra download de DXF da Biblioteca no livro de extrações com recheck sob lock."""
+    with Session(db.get_bind(), autoflush=False) as svc:
+        company = svc.get(Integrador, integrador.id)
+        user_row = svc.get(Usuario, usuario.id)
+        if company is None or user_row is None:
+            raise HTTPException(status_code=403, detail="Empresa ou usuário inválido.")
+        lock_budget(svc, cnpj_hash, "entitlement")
+        checked_hash, source = _evaluate_library_dxf_gate(svc, company=company, user_row=user_row)
+        extraction_event = ExtractionLedgerEvent(
+            project_id=None,
+            integrador_id=company.id,
+            usuario_id=user_row.id,
+            cnpj_hash=checked_hash,
+            extraction_type="library_dxf",
+            artifact_key=(artifact_key or "")[:120],
+            entitlement_source=source,
+            file_sha256=hashlib.sha256(payload_bytes).hexdigest(),
+            file_size_bytes=len(payload_bytes),
+            uc_hash="",
+            holder_doc_hash="",
+            holder_name_hash="",
+            utility_company_norm="",
+            address_hash="",
+            coords_hash="",
+            drift_fields=[],
+        )
+        svc.add(extraction_event)
+        svc.commit()
+        svc.refresh(extraction_event)
+        return extraction_event
+
+
 def confirm_header_enabled(value: str | None) -> bool:
     return (value or "").strip().lower() in {"1", "true", "yes", "sim"}
 
@@ -1302,8 +1644,12 @@ def _svg_dimensions(svg: str) -> tuple[float, float]:
     return vw, vh
 
 
-def render_burned_watermark_preview_data_uri(svg: str) -> str:
-    """Rasteriza o SVG em PNG de resolução limitada com marca d'água queimada nos pixels.
+def render_burned_watermark_preview_data_uri(
+    svg: str,
+    *,
+    watermark_text: str = PREVIEW_WATERMARK_TEXT,
+) -> str:
+    """Rasteriza o SVG em PNG de resolução limitada (~720 px no lado maior) com marca d'água queimada nos pixels.
 
     Não devolve vetor limpo nem grupo SVG removível.
     """
@@ -1351,11 +1697,11 @@ def render_burned_watermark_preview_data_uri(svg: str) -> str:
     except TypeError:
         font = ImageFont.load_default()
 
-    tile_w = max(360, font_size * 22)
+    tile_w = max(360, font_size * max(22, len(watermark_text) // 2 + 6))
     tile_h = max(140, font_size * 6)
     tile = Image.new("RGBA", (tile_w, tile_h), (0, 0, 0, 0))
     tdraw = ImageDraw.Draw(tile)
-    tdraw.text((16, tile_h // 2 - font_size // 2), PREVIEW_WATERMARK_TEXT, fill=(180, 83, 9, 108), font=font)
+    tdraw.text((16, tile_h // 2 - font_size // 2), watermark_text, fill=(180, 83, 9, 108), font=font)
     rot = tile.rotate(24, expand=True)
 
     step_y = max(90, rot.height // 2 + 24)
@@ -1375,23 +1721,48 @@ def render_burned_watermark_preview_data_uri(svg: str) -> str:
 
 
 def degrade_art_draft_for_preview(draft: Any) -> Any:
-    """Degrada JSON estruturado da prévia de ART/TRT enquanto o projeto não tem direito."""
+    """Degrada profundamente a prévia de ART/TRT enquanto o projeto não tem direito.
+
+    Preserva activity_description (texto editável do próprio usuário) para não sobrescrever rascunho no autosave.
+    """
     draft.preview_watermark_applied = True
     draft.structured_json = {
         "preview_only": True,
         "notice": "PRÉVIA — espelho estruturado completo liberado após vincular o direito deste projeto.",
     }
+    draft.technical_observations = "PRÉVIA — observações técnicas completas liberadas após vincular o direito deste projeto."
     return draft
 
 
 def degrade_homologation_for_preview(dossier: Any) -> Any:
-    """Degrada memória de cálculo textual e nomes de entregáveis na prévia sem bloquear o formulário."""
+    """Degrada profundamente a prévia de homologação sem impedir navegação ou salvamento de rascunho."""
+    notice = "PRÉVIA — detalhamento liberado após vincular o direito deste projeto."
     dossier.preview_watermark_applied = True
-    if getattr(dossier, "calculations", None) is not None:
-        dossier.calculations.dc_formula_text = "PRÉVIA — memória detalhada liberada após vincular o direito do projeto."
-        dossier.calculations.ac_formula_text = "PRÉVIA — memória detalhada liberada após vincular o direito do projeto."
-    if isinstance(getattr(dossier, "entregaveis", None), dict) and dossier.entregaveis:
-        dossier.entregaveis = {k: "preview_only" for k in dossier.entregaveis}
+    calc = getattr(dossier, "calculations", None)
+    if calc is not None:
+        calc.dc_formula_text = "PRÉVIA — memória detalhada liberada após vincular o direito do projeto."
+        calc.ac_formula_text = "PRÉVIA — memória detalhada liberada após vincular o direito do projeto."
+        calc.dps_specification = "PRÉVIA"
+        calc.grounding_specification = "PRÉVIA"
+        calc.ac_breaker_specification = "PRÉVIA"
+        calc.irradiation_detail = None
+    dossier.entregaveis = {}
+    dossier.official_forms = None
+    dossier.official_forms_draft = None
+    if isinstance(getattr(dossier, "form_options", None), dict):
+        dossier.form_options = {
+            "declarations": dossier.form_options.get("declarations", {}),
+            "filenames": {},
+        }
+    else:
+        dossier.form_options = None
+    dossier.package_files = []
+    dossier.applicable_norms = []
+    checklist = getattr(dossier, "checklist", None)
+    if isinstance(checklist, list):
+        for item in checklist:
+            item.detail = notice
+            item.recommendation = None
     return dossier
 
 
@@ -1617,6 +1988,8 @@ def list_admin_entitlement_companies(
                 "free_slots_remaining": summary.free_slots_remaining,
                 "has_active_access_window": summary.has_active_access_window,
                 "active_access_window_expires_at": summary.active_access_window_expires_at,
+                "has_active_dxf_grant": summary.has_active_dxf_grant,
+                "active_dxf_grant_expires_at": summary.active_dxf_grant_expires_at,
                 "suspension_scope": company.suspension_scope or cnpj_susp_scope,
                 "fraud_alerts_count": fraud_counts.get(company.id, 0),
                 "extractions_count": int(extraction_counts.get(company.id, 0)),
@@ -1806,6 +2179,8 @@ def _assemble_detail(
         "designated_project_id": summary.designated_project_id,
         "has_active_access_window": summary.has_active_access_window,
         "active_access_window_expires_at": summary.active_access_window_expires_at,
+        "has_active_dxf_grant": summary.has_active_dxf_grant,
+        "active_dxf_grant_expires_at": summary.active_dxf_grant_expires_at,
         "projects_count": projects_count,
         "users": [
             {

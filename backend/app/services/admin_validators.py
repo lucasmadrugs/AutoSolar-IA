@@ -240,7 +240,8 @@ def _sanitize_audit_value(key: str, value: Any) -> tuple[bool, AdminScalar]:
     if key == "entitlement_event_type":
         allowed = {
             "consume_free_project", "designate_free_project",
-            "grant_extra_free_project", "grant_access_window", "revoke_grant",
+            "grant_extra_free_project", "grant_access_window", "grant_dxf_access", "paid_project_right",
+            "revoke_grant",
             "suspend_company", "reactivate_company", "suspend_user", "reactivate_user",
             "correct_company_cnpj", "correct_identity_snapshot", "correction_note",
         }

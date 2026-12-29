@@ -43,7 +43,8 @@ class EntitlementLedgerEvent(Base):
     __table_args__ = (
         CheckConstraint(
             "event_type IN ('consume_free_project','designate_free_project',"
-            "'grant_extra_free_project','grant_access_window','revoke_grant','suspend_company',"
+            "'grant_extra_free_project','grant_access_window','grant_dxf_access','paid_project_right',"
+            "'revoke_grant','suspend_company',"
             "'reactivate_company','suspend_user','reactivate_user','correct_company_cnpj',"
             "'correct_identity_snapshot','correction_note')",
             name="ck_entitlement_ledger_event_type",
@@ -91,7 +92,7 @@ class ExtractionLedgerEvent(Base):
     __tablename__ = "extraction_ledger_events"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    project_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    project_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     integrador_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     usuario_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     cnpj_hash: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
@@ -111,12 +112,12 @@ class ExtractionLedgerEvent(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "extraction_type IN ('cad_dxf','cad_svg','homologation_document','dossier_zip',"
+            "extraction_type IN ('cad_pdf','cad_dxf','cad_svg','library_dxf','homologation_document','dossier_zip',"
             "'dossier_unified_pdf','module_conference_pdf')",
             name="ck_extraction_ledger_type",
         ),
         CheckConstraint(
-            "entitlement_source IN ('free_project','extra_free_project','access_window')",
+            "entitlement_source IN ('free_project','extra_free_project','access_window','dxf_grant','paid_project')",
             name="ck_extraction_ledger_source",
         ),
         CheckConstraint("file_size_bytes >= 0", name="ck_extraction_ledger_size"),

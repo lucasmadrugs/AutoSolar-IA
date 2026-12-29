@@ -35,6 +35,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import {
   downloadUnifilarDxf,
+  downloadUnifilarPdf,
   downloadUnifilarSvg,
   getDiagramModelsLibrary,
   previewUnifilarCad,
@@ -90,6 +91,7 @@ export function UnifilarCadTab({
   const [fetching, setLoading] = useState<boolean>(true);
   const loading = fetching || options !== displayedOptions;
   const map = preview && !loading ? previewMap(preview, options, project.id) : null;
+  const [downloadingPdf, setDownloadingPdf] = useState<boolean>(false);
   const [downloadingDxf, setDownloadingDxf] = useState<boolean>(false);
   const [downloadingSvg, setDownloadingSvg] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
@@ -179,6 +181,26 @@ export function UnifilarCadTab({
     });
   }
 
+  async function handleDownloadPdf() {
+    setDownloadingPdf(true);
+    setFeedback(null);
+    try {
+      const res = await downloadUnifilarPdf(project.id, project.code, options);
+      onArtifactGenerated?.();
+      setFeedback({
+        type: "success",
+        text: `Diagrama em PDF gerado e baixado (${res.filename} · ${(res.size / 1024).toFixed(1)} KB).`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao baixar diagrama em PDF.",
+      });
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }
+
   async function handleDownloadDxf() {
     setDownloadingDxf(true);
     setFeedback(null);
@@ -224,6 +246,7 @@ export function UnifilarCadTab({
       {feedback && (
         <div
           id="cad-feedback-banner"
+          role={feedback.type === "error" ? "alert" : "status"}
           className={cn(
             "flex items-center gap-2.5 rounded-xl border px-4 py-3 text-xs sm:text-sm font-medium",
             feedback.type === "success"
@@ -273,17 +296,38 @@ export function UnifilarCadTab({
                   </div>
                 )}
                 <p className="text-xs text-[var(--ink-muted)]">
-                  Vetorial nativo <span className="font-mono">.DXF</span> (AutoCAD / ZWCAD / LibreCAD) conforme ABNT NBR 16690, NBR 5410 e concessionárias.
+                  No projeto grátis, diagramas em PDF; <span className="font-mono">.DXF</span> e <span className="font-mono">.SVG</span> editáveis nos projetos pagos ou mediante concessão do suporte.
                 </p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Button
+                id="btn-download-cad-pdf"
+                type="button"
+                size="sm"
+                disabled={downloadingPdf || loading || !preview || !!preview.bloqueios_exportacao.length}
+                onClick={handleDownloadPdf}
+                className="font-bold"
+              >
+                {downloadingPdf ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Gerando PDF...
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-3.5 w-3.5" />
+                    Baixar PDF
+                  </>
+                )}
+              </Button>
+              <Button
                 id="btn-download-cad-svg"
                 type="button"
                 variant="outline"
                 size="sm"
+                title="Disponível em projetos pagos ou com concessão DXF"
                 disabled={downloadingSvg || loading || !preview || !!preview.bloqueios_exportacao.length}
                 onClick={handleDownloadSvg}
               >
@@ -297,10 +341,11 @@ export function UnifilarCadTab({
               <Button
                 id="btn-download-cad-dxf"
                 type="button"
+                variant="outline"
                 size="sm"
+                title="Disponível em projetos pagos ou com concessão DXF"
                 disabled={downloadingDxf || loading || !preview || !!preview.bloqueios_exportacao.length}
                 onClick={handleDownloadDxf}
-                className="font-bold"
               >
                 {downloadingDxf ? (
                   <>

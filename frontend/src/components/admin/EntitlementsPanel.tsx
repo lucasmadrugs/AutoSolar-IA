@@ -481,6 +481,14 @@ export function EntitlementsPanel() {
                           : "sem data"}
                       </Badge>
                     )}
+                    {detail.has_active_dxf_grant && (
+                      <Badge variant="outline">
+                        DXF liberado{" "}
+                        {detail.active_dxf_grant_expires_at
+                          ? `até ${formatDateTimeSaoPaulo(detail.active_dxf_grant_expires_at)}`
+                          : "(sem validade)"}
+                      </Badge>
+                    )}
                     {detail.suspension_scope && (
                       <Badge variant="destructive">Suspensa ({detail.suspension_scope})</Badge>
                     )}
@@ -623,6 +631,7 @@ export function EntitlementsPanel() {
                         >
                           <option value="grant_extra_free_project">Projeto grátis extra</option>
                           <option value="grant_access_window">Período de uso liberado (com data fim)</option>
+                          <option value="grant_dxf_access">Acesso a DXF editável (opcional com data fim)</option>
                         </select>
                       </label>
                       <label className="block space-y-1 text-xs font-semibold text-[var(--ink-muted)]">

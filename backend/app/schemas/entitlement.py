@@ -7,12 +7,14 @@ from pydantic import BaseModel, Field, field_validator
 
 CnpjStatus = Literal["verified", "missing", "divergent", "invalid"]
 SuspensionScope = Literal["login", "extraction"]
-EntitlementSource = Literal["free_project", "extra_free_project", "access_window"]
-GrantEventType = Literal["grant_extra_free_project", "grant_access_window"]
+EntitlementSource = Literal["free_project", "extra_free_project", "access_window", "dxf_grant", "paid_project"]
+GrantEventType = Literal["grant_extra_free_project", "grant_access_window", "grant_dxf_access"]
 GrantStatus = Literal["active", "consumed", "expired", "revoked"]
 ExtractionType = Literal[
+    "cad_pdf",
     "cad_dxf",
     "cad_svg",
+    "library_dxf",
     "homologation_document",
     "dossier_zip",
     "dossier_unified_pdf",
@@ -33,6 +35,10 @@ class ProjectEntitlementStatusResponse(BaseModel):
     free_slots_remaining: int = 0
     has_active_access_window: bool = False
     active_access_window_expires_at: datetime | None = None
+    has_active_dxf_grant: bool = False
+    active_dxf_grant_expires_at: datetime | None = None
+    has_paid_project_right: bool = False
+    can_extract_dxf: bool = False
     is_consumed_project: bool = False
     is_designated_project: bool = False
     designated_project_id: str | None = None
@@ -86,6 +92,8 @@ class AdminEntitlementCompanyItem(BaseModel):
     free_slots_remaining: int
     has_active_access_window: bool
     active_access_window_expires_at: datetime | None = None
+    has_active_dxf_grant: bool = False
+    active_dxf_grant_expires_at: datetime | None = None
     suspension_scope: SuspensionScope | None = None
     fraud_alerts_count: int = 0
     extractions_count: int = 0
@@ -177,6 +185,8 @@ class AdminEntitlementCompanyDetail(BaseModel):
     designated_project_id: str | None = None
     has_active_access_window: bool = False
     active_access_window_expires_at: datetime | None = None
+    has_active_dxf_grant: bool = False
+    active_dxf_grant_expires_at: datetime | None = None
     projects_count: int = 0
     users: list[AdminEntitlementUserItem] = Field(default_factory=list)
     grants: list[AdminEntitlementGrantItem] = Field(default_factory=list)

@@ -1645,6 +1645,7 @@ export default function BibliotecaPage() {
                                 variant="outline"
                                 size="sm"
                                 className="h-8 text-xs"
+                                title="Download .DXF editável disponível em projetos pagos ou com concessão DXF"
                                 disabled={downloadingDxfKey === dlKey}
                                 onClick={() =>
                                   handleDownloadDxfQuick(
