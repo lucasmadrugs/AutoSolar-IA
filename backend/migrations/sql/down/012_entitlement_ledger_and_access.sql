@@ -16,34 +16,42 @@ BEGIN
         LOCK TABLE public.entitlement_consumption_signals IN ACCESS EXCLUSIVE MODE;
     END IF;
 
-    IF to_regclass('public.entitlement_ledger_events') IS NOT NULL
-       AND EXISTS (SELECT 1 FROM public.entitlement_ledger_events) THEN
-        RAISE EXCEPTION 'Livro de concessões com eventos. Preserve os dados e reverta apenas a aplicação.';
+    IF to_regclass('public.entitlement_ledger_events') IS NOT NULL THEN
+        IF EXISTS (SELECT 1 FROM public.entitlement_ledger_events) THEN
+            RAISE EXCEPTION 'Livro de concessões com eventos. Preserve os dados e reverta apenas a aplicação.';
+        END IF;
     END IF;
-    IF to_regclass('public.project_identity_snapshots') IS NOT NULL
-       AND EXISTS (SELECT 1 FROM public.project_identity_snapshots) THEN
-        RAISE EXCEPTION 'Fotos de identidade existentes. Preserve os dados e reverta apenas a aplicação.';
+    IF to_regclass('public.project_identity_snapshots') IS NOT NULL THEN
+        IF EXISTS (SELECT 1 FROM public.project_identity_snapshots) THEN
+            RAISE EXCEPTION 'Fotos de identidade existentes. Preserve os dados e reverta apenas a aplicação.';
+        END IF;
     END IF;
-    IF to_regclass('public.extraction_ledger_events') IS NOT NULL
-       AND EXISTS (SELECT 1 FROM public.extraction_ledger_events) THEN
-        RAISE EXCEPTION 'Livro de extrações com eventos. Preserve os dados e reverta apenas a aplicação.';
+    IF to_regclass('public.extraction_ledger_events') IS NOT NULL THEN
+        IF EXISTS (SELECT 1 FROM public.extraction_ledger_events) THEN
+            RAISE EXCEPTION 'Livro de extrações com eventos. Preserve os dados e reverta apenas a aplicação.';
+        END IF;
     END IF;
-    IF to_regclass('public.entitlement_consumption_signals') IS NOT NULL
-       AND EXISTS (SELECT 1 FROM public.entitlement_consumption_signals) THEN
-        RAISE EXCEPTION 'Sinais de consumo existentes. Preserve os dados e reverta apenas a aplicação.';
+    IF to_regclass('public.entitlement_consumption_signals') IS NOT NULL THEN
+        IF EXISTS (SELECT 1 FROM public.entitlement_consumption_signals) THEN
+            RAISE EXCEPTION 'Sinais de consumo existentes. Preserve os dados e reverta apenas a aplicação.';
+        END IF;
     END IF;
 
     IF EXISTS (
         SELECT 1 FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'integradores' AND column_name = 'suspension_scope'
-    ) AND EXISTS (SELECT 1 FROM public.integradores WHERE suspension_scope IS NOT NULL OR suspended_at IS NOT NULL) THEN
-        RAISE EXCEPTION 'Empresas com suspensão registrada. Preserve os dados e reverta apenas a aplicação.';
+    ) THEN
+        IF EXISTS (SELECT 1 FROM public.integradores WHERE suspension_scope IS NOT NULL OR suspended_at IS NOT NULL) THEN
+            RAISE EXCEPTION 'Empresas com suspensão registrada. Preserve os dados e reverta apenas a aplicação.';
+        END IF;
     END IF;
     IF EXISTS (
         SELECT 1 FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'usuarios' AND column_name = 'suspension_scope'
-    ) AND EXISTS (SELECT 1 FROM public.usuarios WHERE suspension_scope IS NOT NULL OR suspended_at IS NOT NULL) THEN
-        RAISE EXCEPTION 'Usuários com suspensão registrada. Preserve os dados e reverta apenas a aplicação.';
+    ) THEN
+        IF EXISTS (SELECT 1 FROM public.usuarios WHERE suspension_scope IS NOT NULL OR suspended_at IS NOT NULL) THEN
+            RAISE EXCEPTION 'Usuários com suspensão registrada. Preserve os dados e reverta apenas a aplicação.';
+        END IF;
     END IF;
 
     IF to_regclass('public.entitlement_consumption_signals') IS NOT NULL THEN
@@ -86,9 +94,10 @@ BEGIN
           DROP COLUMN IF EXISTS suspension_scope;
     END IF;
 
-    IF to_regclass('public.audit_logs') IS NOT NULL
-       AND NOT EXISTS (SELECT 1 FROM public.audit_logs WHERE entidade = 'entitlement_ledger') THEN
-        DROP POLICY IF EXISTS entitlement_audit_isolation ON public.audit_logs;
+    IF to_regclass('public.audit_logs') IS NOT NULL THEN
+        IF NOT EXISTS (SELECT 1 FROM public.audit_logs WHERE entidade = 'entitlement_ledger') THEN
+            DROP POLICY IF EXISTS entitlement_audit_isolation ON public.audit_logs;
+        END IF;
     END IF;
 END
 $rollback_entitlement$;

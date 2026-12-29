@@ -544,14 +544,13 @@ def test_postgres_012_entitlement_rls_append_only_and_reversible(engine):
 def test_postgres_verify_runtime_degraded_without_011_and_012(engine):
     root = Path(__file__).resolve().parents[1] / "migrations/sql"
     down_012 = (root / "down" / "012_entitlement_ledger_and_access.sql").read_text(encoding="utf-8")
-    down_011 = (root / "down" / "011_admin_crm.sql").read_text(encoding="utf-8")
     with engine.connect() as conn:
         try:
             conn.execute(text(down_012))
-            conn.execute(text(down_011))
+            conn.execute(text("DROP TABLE IF EXISTS public.admin_crm_events, public.admin_crm_cards"))
             status = database.verify_postgres_runtime(conn)
             assert status.crm_ready is False
             assert status.entitlements_ready is False
         finally:
             database.set_runtime_schema_status(None)
-        # Rollback automático ao sair mantém tabelas restauradas.
+        # Rollback automático ao sair mantém tabelas e dados dos outros testes intactos.
