@@ -7,7 +7,7 @@ import logging
 from typing import Literal
 
 from fastapi import Header
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile, status
 from sqlalchemy import asc, desc, or_, select
 from sqlalchemy.orm import Session
 
@@ -336,12 +336,64 @@ def preview_project_homologation(
 def save_project_homologation_config(
     project_id: str,
     payload: HomologationConfigInput,
+    request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> HomologationDossierResponse:
     """Persiste a configuração de homologação (UC, padrão de entrada, rateio, fotos e vínculos INMETRO)."""
+    from app.services.project_concurrency import (
+        check_concurrency_or_replay,
+        compute_payload_sha256,
+        extract_concurrency_context,
+        finalize_project_mutation,
+        set_version_headers,
+    )
+
+    cc = extract_concurrency_context(
+        request,
+        body_versao_base=payload.versao_base,
+        body_mutation_id=payload.mutation_id,
+        body_draft_mode=payload.draft_mode,
+    )
+    requested_fields = sorted(
+        k for k in payload.model_fields_set if k not in ("versao_base", "mutation_id", "draft_mode")
+    )
+    section = "cliente_uc" if requested_fields and set(requested_fields).issubset(
+        {"uc_number", "consumer_class", "subgroup", "grid_voltage", "entrance_breaker_a", "inverter_phases", "entrance_environment", "generation_installed", "entrance_photo_url", "breaker_photo_url"}
+    ) else "documentos_concessionaria"
+    payload_sha = compute_payload_sha256(
+        section,
+        payload.model_dump(exclude_unset=True, exclude={"versao_base", "mutation_id"}, mode="json"),
+    )
+
+    def _read_hom_fields(proj: Project, fields: list[str]) -> dict:
+        c = proj.homologation_config or {}
+        vals = {}
+        for f in fields:
+            if f in ("uc_number", "consumer_class", "subgroup", "grid_voltage"):
+                vals[f] = getattr(proj, f, None) or c.get(f, "")
+            else:
+                vals[f] = c.get(f)
+        return vals
+
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    replay = check_concurrency_or_replay(
+        db,
+        project,
+        ctx,
+        cc=cc,
+        section=section,
+        requested_fields=requested_fields,
+        payload_sha256=payload_sha,
+        current_field_reader=_read_hom_fields,
+    )
+    if replay is not None:
+        set_version_headers(response, project, replayed=True)
+        return evaluate_homologation_dossier(db, project, profile)
+
+    before_hom_vals = _read_hom_fields(project, requested_fields)
     _validate_homologation_photo_refs(payload, ctx.integrador_id)
     from app.services.invoice_merge import _read_current_values, record_manual_changes
     from app.services.canonical_source import apply_canonical_update
@@ -496,6 +548,20 @@ def save_project_homologation_config(
     from app.services.engineering_engine import sync_project_engineering_result
 
     sync_project_engineering_result(project, db=db)
+    after_hom_vals = _read_hom_fields(project, requested_fields)
+    changed_fields = [
+        f for f in requested_fields if f not in before_hom_vals or before_hom_vals.get(f) != after_hom_vals.get(f)
+    ] or requested_fields
+    finalize_project_mutation(
+        db,
+        project,
+        ctx,
+        cc=cc,
+        section=section,
+        changed_fields=changed_fields,
+        payload_sha256=payload_sha,
+        current_field_reader=_read_hom_fields,
+    )
     db.commit()
     if needs_purge:
         drain_project_pending_purges(
@@ -505,6 +571,8 @@ def save_project_homologation_config(
             delete_fn=retention.delete_private_file if is_elektro_now else delete_private_file,
         )
     db.refresh(project)
+    dossier.project_versao = int(project.versao)
+    set_version_headers(response, project)
     return dossier
 
 
@@ -512,6 +580,8 @@ def save_project_homologation_config(
 async def upload_homologation_photo(
     project_id: str,
     photo_type: Literal["entrance_photo", "breaker_photo"],
+    request: Request,
+    response: Response,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
@@ -526,15 +596,39 @@ async def upload_homologation_photo(
         enqueue_pending_purges,
         owns_project_key,
     )
+    from app.services.project_concurrency import (
+        check_concurrency_or_replay,
+        compute_payload_sha256,
+        extract_concurrency_context,
+        finalize_project_mutation,
+        precheck_version_only,
+        set_version_headers,
+    )
     from app.services.quota_service import record_usage_event
     from app.services.storage_service import extract_storage_key_from_ref
     from app.services.utility_modules.neo_gd import retention
 
+    cc = extract_concurrency_context(request)
+    photo_field = "entrance_photo_url" if photo_type == "entrance_photo" else "breaker_photo_url"
+    requested_fields = [photo_field]
+    payload_sha = compute_payload_sha256("cliente_uc", {"photo_type": photo_type, "filename": file.filename or ""})
+
     project = get_owned_project_or_403(db, project_id, ctx, lock=False)
     if project.anonimizado_lgpd:
         raise HTTPException(409, "Projeto anonimizado.")
+    replay_pre = precheck_version_only(
+        db, project, ctx, cc=cc, section="cliente_uc", requested_fields=requested_fields, payload_sha256=payload_sha
+    )
+    if replay_pre is not None:
+        cfg_rep = project.homologation_config or {}
+        set_version_headers(response, project, replayed=True)
+        return {
+            "photo_type": photo_type,
+            "file_url": str(cfg_rep.get(photo_field) or ""),
+            "original_filename": file.filename or "",
+            "project_versao": str(project.versao),
+        }
     is_elektro = project.utility_company == "Neoenergia Elektro"
-    photo_field = "entrance_photo_url" if photo_type == "entrance_photo" else "breaker_photo_url"
     if is_elektro:
         version = retention.upload_version(project, photo_type)
     else:
@@ -558,6 +652,19 @@ async def upload_homologation_photo(
         project = get_owned_project_or_403(db, project_id, ctx, lock=True)
         if project.anonimizado_lgpd:
             raise HTTPException(409, "Projeto anonimizado.")
+        replay = check_concurrency_or_replay(
+            db, project, ctx, cc=cc, section="cliente_uc", requested_fields=requested_fields, payload_sha256=payload_sha
+        )
+        if replay is not None:
+            delete_private_file(new_key, missing_ok=True)
+            cfg_rep = project.homologation_config or {}
+            set_version_headers(response, project, replayed=True)
+            return {
+                "photo_type": photo_type,
+                "file_url": str(cfg_rep.get(photo_field) or ""),
+                "original_filename": str(saved["original_filename"]),
+                "project_versao": str(project.versao),
+            }
         is_elektro_now = project.utility_company == "Neoenergia Elektro"
         if is_elektro != is_elektro_now:
             raise HTTPException(409, "A distribuidora mudou durante o envio. Reabra a etapa.")
@@ -605,6 +712,9 @@ async def upload_homologation_photo(
                     enqueue_evicted_photo_purges(db, ctx, project, cfg, evicted_hist)
         cfg[photo_field] = file_url
         project.homologation_config = cfg
+        finalize_project_mutation(
+            db, project, ctx, cc=cc, section="cliente_uc", changed_fields=requested_fields, payload_sha256=payload_sha
+        )
         record_usage_event(
             db,
             integrador_id=ctx.integrador_id,
@@ -646,10 +756,12 @@ async def upload_homologation_photo(
         detalhes={"photo_type": photo_type, "storage_key": new_key},
     )
 
+    set_version_headers(response, project)
     return {
         "photo_type": photo_type,
         "file_url": file_url,
         "original_filename": str(saved["original_filename"]),
+        "project_versao": str(project.versao),
     }
 
 
@@ -910,7 +1022,7 @@ def download_homologation_zip(
     db.expire_all()
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    record_artifact_generation(project, profile, "dossie")
+    record_artifact_generation(project, profile, "dossie", db=db)
     record_usage_event(
         db,
         attempt_id=attempt_id,
@@ -945,6 +1057,7 @@ def download_homologation_zip(
         headers={
             "Content-Disposition": f'attachment; filename="{zip_name}"',
             "X-Homologation-Filename": zip_name,
+            "X-Project-Version": str(project.versao),
         },
     )
 
@@ -981,7 +1094,7 @@ def download_homologation_unified_pdf(
     db.expire_all()
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    record_artifact_generation(project, profile, "dossie")
+    record_artifact_generation(project, profile, "dossie", db=db)
     db.commit()
 
     record_audit_log(
@@ -1006,5 +1119,6 @@ def download_homologation_unified_pdf(
         headers={
             "Content-Disposition": f'attachment; filename="{pdf_name}"',
             "X-Homologation-Filename": pdf_name,
+            "X-Project-Version": str(project.versao),
         },
     )

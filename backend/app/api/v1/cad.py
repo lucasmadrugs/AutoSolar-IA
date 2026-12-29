@@ -102,7 +102,7 @@ def download_unifilar_dxf(
     require_export(preview)
     from app.services.guided_flow_service import record_artifact_generation
 
-    record_artifact_generation(project, profile, "diagramas")
+    record_artifact_generation(project, profile, "diagramas", db=db)
     record_usage_event(
         db,
         attempt_id=attempt_id,
@@ -133,6 +133,7 @@ def download_unifilar_dxf(
             "X-Cad-Filename": preview.dxf_filename,
             "X-Cad-Evidence": preview.tipo_evidencia,
             "X-Cad-Utility-Slug": preview.concessionaria_slug,
+            "X-Project-Version": str(project.versao),
         },
     )
 
@@ -160,7 +161,7 @@ def download_unifilar_svg(
     require_export(preview)
     from app.services.guided_flow_service import record_artifact_generation
 
-    record_artifact_generation(project, profile, "diagramas")
+    record_artifact_generation(project, profile, "diagramas", db=db)
     svg_bytes = preview.svg_preview.encode("utf-8")
     record_usage_event(
         db,
@@ -185,5 +186,6 @@ def download_unifilar_svg(
             "X-Cad-Filename": svg_filename,
             "X-Cad-Evidence": preview.tipo_evidencia,
             "X-Cad-Utility-Slug": preview.concessionaria_slug,
+            "X-Project-Version": str(project.versao),
         },
     )

@@ -23,6 +23,7 @@ from app.services.engineering_engine import (
 from app.services.equipment_library import ensure_default_equipment_library
 from app.services.homologation_service import evaluate_homologation_dossier
 from app.services.solar_engine import MODULE_CATALOG
+from _project_version import url_version_headers
 
 CREATE_HEADERS = {"X-Declaracao": "dados-cliente-v1"}
 
@@ -109,7 +110,7 @@ def test_single_engineering_result_consistency_across_consumers(env):
 
     # Agora informa disjuntor real e avalia consistência em todos os consumidores
     assert c.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(c, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "102938475",
             "grid_voltage": "127/220",

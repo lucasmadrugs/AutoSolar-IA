@@ -85,3 +85,21 @@ test("alvo disponível mantém subetapa e campo, inclusive de uma etapa já visi
     field = "uc";
   assert.deepEqual(destination(data, id, sub, field), { id, sub, field });
 });
+
+test("cabeçalho da jornada mantém um único indicador de versão e a ação de nova tentativa", () => {
+  const { ProjectAutosaveStatus } = load("../src/components/project/ProjectAutosaveStatus.tsx");
+  for (const active of ["visao_geral", "documentos_concessionaria", "diagramas"]) {
+    for (const phase of ["saving", "offline_retrying", "conflict"]) {
+      const saveStatus = createElement(ProjectAutosaveStatus, {
+        phase, versao: 12, lastSavedAt: null, onRetry: () => {},
+      });
+      const html = renderToStaticMarkup(createElement(GuidedFlowStepper, {
+        flow: flow(7, ["rt_art"]), active, saveStatus,
+      }));
+      assert.equal(html.match(/id="project-autosave-status"/g)?.length, 1);
+      assert.match(html, /<nav [^>]+id="project-journey"[\s\S]*id="project-autosave-status"[\s\S]*v12[\s\S]*<\/nav>/);
+      assert.equal(html.includes("Tentar agora"), phase === "offline_retrying");
+      assert.match(html, phase === "saving" ? /Salvando/ : /role="alert"/);
+    }
+  }
+});

@@ -17,6 +17,7 @@ from app.schemas.sizing import MonthlyConsumptionItem
 from app.services.equipment_library import ensure_default_equipment_library
 from app.services.invoice_extractor import generate_sample_invoice_pdf
 from app.services.invoice_merge import build_extraction_provenance
+from _project_version import url_version_headers
 
 CREATE_HEADERS = {"X-Declaracao": "dados-cliente-v1"}
 EXTRACT_HEADERS = {"X-Declaracao": "dados-cliente-v1+leitura-automatica-v1"}
@@ -161,7 +162,7 @@ def test_preview_and_apply_merge_protects_manual_confirmed_and_fills_empty(env):
 
     # Aplica sem escolher sobrescrever nome/endereço -> mantém nome/endereço e preenche UC/classe/tensão/tarifa/histórico
     apply_res = c1.post(
-        f"/api/v1/projects/{pid}/invoice/apply-merge",
+        f"/api/v1/projects/{pid}/invoice/apply-merge", headers=url_version_headers(c1, f"/api/v1/projects/{pid}/invoice/apply-merge"),
         json={
             "extracted": preview["extracted"],
             "field_provenance": preview["field_provenance"],
@@ -193,7 +194,7 @@ def test_wrong_bill_alerts_for_uc_document_and_utility_mismatch(env):
     )
     pid = proj["id"]
     assert c1.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(c1, f"/api/v1/projects/{pid}/homologation/config"),
         json={"uc_number": "999888777"},
     ).status_code == 200
 
@@ -212,7 +213,7 @@ def test_wrong_bill_alerts_for_uc_document_and_utility_mismatch(env):
     # Sem confirmar fatura divergente, apply-merge recusa com 422
     preview = prev_res.json()
     blocked = c1.post(
-        f"/api/v1/projects/{pid}/invoice/apply-merge",
+        f"/api/v1/projects/{pid}/invoice/apply-merge", headers=url_version_headers(c1, f"/api/v1/projects/{pid}/invoice/apply-merge"),
         json={
             "extracted": preview["extracted"],
             "field_provenance": preview["field_provenance"],
@@ -240,7 +241,7 @@ def test_estimate_never_replaces_existing_real_data(env):
     )
     prov = build_extraction_provenance(extracted, method="manual_fallback")
     res = c1.post(
-        f"/api/v1/projects/{pid}/invoice/apply-merge",
+        f"/api/v1/projects/{pid}/invoice/apply-merge", headers=url_version_headers(c1, f"/api/v1/projects/{pid}/invoice/apply-merge"),
         json={
             "extracted": extracted.model_dump(),
             "field_provenance": {k: v.model_dump() for k, v in prov.items()},
@@ -268,7 +269,7 @@ def test_invoice_merge_enforces_tenant_isolation(env):
     )
     assert prev.status_code == 403
     app_res = c2.post(
-        f"/api/v1/projects/{pid}/invoice/apply-merge",
+        f"/api/v1/projects/{pid}/invoice/apply-merge", headers={"X-Project-Version": "1"},
         json={"extracted": {}, "decisions": []},
     )
     assert app_res.status_code == 403
@@ -278,7 +279,7 @@ def test_preview_tampering_and_manual_patch(env):
     c, _ = env
     p = _create_project(c, uc_number="111222333")
     url = "/api/v1/projects/" + p["id"]
-    result = c.patch(url, json={"uc_number": "102938475", "client_name": "Novo Titular"})
+    result = c.patch(url, headers=url_version_headers(c, url), json={"uc_number": "102938475", "client_name": "Novo Titular"})
     assert result.status_code == 200, result.text
     meta = result.json()["homologation_config"]["provenance_v1"]["uc_number"]
     assert (meta["valor_anterior"], meta["valor"], meta["origem"], meta["estado"]) == (
@@ -290,7 +291,7 @@ def test_preview_tampering_and_manual_patch(env):
     assert preview["field_provenance"]["uc_number"]["valor"] == "102938475"
     preview["field_provenance"]["client_name"].update(estado="confirmado", confianca=1, origem="manual")
     preview["decisions"] = [{"campo":"client_name","escolha":"usar_lido"}]
-    assert c.post(url+"/invoice/apply-merge", json=preview).status_code == 422
+    assert c.post(url+"/invoice/apply-merge", headers=url_version_headers(c, url+"/invoice/apply-merge"), json=preview).status_code == 422
     assert c.get(url).json()["client_name"] == "Novo Titular"
 
 
@@ -447,6 +448,7 @@ def test_merge_rejects_split_pair_and_keeps_estimated_months(env):
     def apply(**choices):
         return client.post(
             url + "apply-merge",
+            headers=url_version_headers(client, url + "apply-merge"),
             json={
                 **payload,
                 "confirmar_fatura_divergente": True,

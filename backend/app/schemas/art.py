@@ -18,6 +18,9 @@ class ArtConfigInput(BaseModel):
     # Compatibilidade com a edição de coordenadas em projetos antigos.
     latitude: str | None = Field(default=None, max_length=32)
     longitude: str | None = Field(default=None, max_length=32)
+    versao_base: int | None = Field(default=None, ge=1)
+    mutation_id: str | None = Field(default=None, max_length=128)
+    draft_mode: bool = False
 
 
 class ArtResponsibleParty(BaseModel):
@@ -58,6 +61,7 @@ class ArtTechnicalQuantification(BaseModel):
 
 class ArtDraftResponse(BaseModel):
     project_id: str
+    project_versao: int = 1
     document_type: Literal["ART", "TRT", ""]
     council_name: str
     protocol_number: str

@@ -16,6 +16,7 @@ from app.api.v1 import guided_flow
 from app.models.audit_log import AuditLog
 from app.models.project import Project
 from app.services import homologation_service as hom, storage_service
+from _project_version import url_version_headers
 
 
 def test_ess_individual_uses_only_saved_data(account):
@@ -71,7 +72,7 @@ def test_zip_manifest_discards_sensitive_divergences(env):
 
 def send(c, root, data, old=None):
     return c.post(
-        root + "/guided-flow/upload/ess_ensaio",
+        root + "/guided-flow/upload/ess_ensaio", headers=url_version_headers(c, root + "/guided-flow/upload/ess_ensaio"),
         files={"file": ("doc.pdf", data, "application/pdf")},
         data={"replace_sha256": old} if old else {},
     )
@@ -92,7 +93,7 @@ def test_metadata_only_until_export(env, monkeypatch):
     result = c.get(root + "/guided-flow").json()["ess_review"]
     assert not reads
     response = c.post(
-        root + "/guided-flow/ess-confirmations",
+        root + "/guided-flow/ess-confirmations", headers=url_version_headers(c, root + "/guided-flow/ess-confirmations"),
         json={"item": "ensaio", "choice": "confirmar", "fingerprint": result["fingerprint"]},
     )
     assert response.status_code == 200

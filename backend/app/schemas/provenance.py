@@ -71,10 +71,13 @@ class InvoiceMergeApplyRequest(BaseModel):
     attachment: UploadedFileRef | None = None
     decisions: list[InvoiceMergeDecision] = Field(default_factory=list)
     confirmar_fatura_divergente: bool = False
+    versao_base: int | None = Field(default=None, ge=1)
+    mutation_id: str | None = Field(default=None, max_length=128)
 
 
 class InvoiceMergeApplyResponse(BaseModel):
     project_id: str
+    project_versao: int = 1
     updated_fields: list[str] = Field(default_factory=list)
     kept_fields: list[str] = Field(default_factory=list)
     pending_divergences: list[str] = Field(default_factory=list)

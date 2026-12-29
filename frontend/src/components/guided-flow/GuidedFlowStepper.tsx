@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { ArrowRight, CheckCircle2, FileText, House, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { canVisit, completed, journey, normLabel } from "@/lib/journey";
@@ -12,9 +12,10 @@ type Props = {
   active: EtapaFluxoId;
   navigate: (id: EtapaFluxoId, sub?: string | null, field?: string | null) => void;
   disabled: boolean;
+  saveStatus: ReactNode;
 };
 
-export function GuidedFlowStepper({ flow, active, navigate, disabled }: Props) {
+export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus }: Props) {
   const { steps, next, jump, done } = journey(flow);
   const { grupo, normas } = flow.manifesto.identidade;
   const rail = useRef<HTMLDivElement>(null);
@@ -88,6 +89,7 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled }: Props) {
             </span>
           </div>
         </div>
+        {saveStatus}
         <div className="flex max-w-full flex-wrap items-center gap-1">
           <Button
             type="button"

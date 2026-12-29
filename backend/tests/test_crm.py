@@ -9,6 +9,7 @@ from app.core import database
 from app.main import app
 from app.models.projeto_acompanhamento import ProjetoAcompanhamento
 from app.services.financial_engine import monthly_financials
+from _project_version import url_version_headers, version_headers
 
 
 @pytest.fixture
@@ -74,28 +75,28 @@ def test_dashboard_paid_projects_by_payment_date(client):
     first = create_project(client)
     second = create_project(client)
     for project, price, cost in [(first, 15000.11, 11000.07), (second, 9000.09, 9500.21)]:
-        res = client.put(f"/api/v1/projects/{project['id']}/proposal/config", json={
+        res = client.put(f"/api/v1/projects/{project['id']}/proposal/config", headers=version_headers(client, project["id"]), json={
             "final_price_brl": price, "base_cost_brl": cost, "cash_discount_percent": 8,
         })
         assert res.status_code == 200, res.text
 
     url = f"/api/projetos/{first['id']}/crm"
-    client.put(url, json={"contrato": True, "concluido": True})
+    client.put(url, headers=url_version_headers(client, url), json={"contrato": True, "concluido": True})
     assert dashboard_months(client)[-1]["revenue_brl"] == 0
     for _ in range(2):
-        assert client.put(url, json={"pagamento": True}).status_code == 200
-    client.put(f"/api/projetos/{second['id']}/crm", json={"pagamento": True, "instalado": True})
+        assert client.put(url, headers=url_version_headers(client, url), json={"pagamento": True}).status_code == 200
+    client.put(f"/api/projetos/{second['id']}/crm", headers=version_headers(client, second["id"]), json={"pagamento": True, "instalado": True})
     current = dashboard_months(client)[-1]
     assert current["paid_projects"] == 2 and current["estimated_projects"] == 0
     assert current["revenue_brl"] == 24000.20
     assert current["gross_profit_brl"] == 3499.92
 
-    client.put(url, json={"data_pagamento": previous.isoformat()})
+    client.put(url, headers=url_version_headers(client, url), json={"data_pagamento": previous.isoformat()})
     months = dashboard_months(client)
     assert months[-2]["revenue_brl"] == 15000.11
     assert months[-2]["gross_profit_brl"] == 4000.04
     assert months[-1]["gross_profit_brl"] == -500.12
-    client.put(url, json={"pagamento": False})
+    client.put(url, headers=url_version_headers(client, url), json={"pagamento": False})
     assert dashboard_months(client)[-2]["paid_projects"] == 0
 
     client.cookies.clear()
@@ -108,12 +109,12 @@ def test_dashboard_estimates_and_date_range(client):
     project = create_project(client)
     url = f"/api/projetos/{project['id']}/crm"
     proposal = client.get(f"/api/v1/projects/{project['id']}/proposal").json()
-    client.put(url, json={"pagamento": True})
+    client.put(url, headers=url_version_headers(client, url), json={"pagamento": True})
     month = dashboard_months(client)[-1]
     assert month["estimated_projects"] == month["paid_projects"] == 1
     assert month["revenue_brl"] == proposal["final_price_brl"]
     assert month["gross_profit_brl"] == round(proposal["final_price_brl"] - proposal["base_cost_brl"], 2)
-    client.put(url, json={"data_pagamento": (date.today() + timedelta(days=1)).isoformat()})
+    client.put(url, headers=url_version_headers(client, url), json={"data_pagamento": (date.today() + timedelta(days=1)).isoformat()})
     assert all(m["paid_projects"] == 0 for m in dashboard_months(client))
 
     months = monthly_financials([], today=date(2027, 1, 1))
@@ -133,7 +134,7 @@ def test_new_project_has_no_crm_row(client):
     assert client.get("/api/projetos/crm").json()[0]["data_aceite"] is None
     assert count_rows() == 0
     assert client.get("/api/projetos/inexistente/crm").status_code == 404
-    assert client.put("/api/projetos/inexistente/crm", json={}).status_code == 404
+    assert client.put("/api/projetos/inexistente/crm", headers={"X-Project-Version": "1"}, json={}).status_code == 404
 
 
 def test_milestones_priority_schedule_and_upsert(client):
@@ -152,7 +153,7 @@ def test_milestones_priority_schedule_and_upsert(client):
         ({"concluido": True, "observacoes": "Entregue"}, "Concluído"),
     ]
     for payload, stage in steps:
-        res = client.put(url, json=payload)
+        res = client.put(url, headers=url_version_headers(client, url), json=payload)
         assert res.status_code == 200, res.text
         crm = res.json()
         assert crm["etapa_atual"] == stage
@@ -167,15 +168,15 @@ def test_milestones_priority_schedule_and_upsert(client):
     assert crm["contrato"] and crm["data_contrato"] == "2026-01-04"
     assert crm["data_pagamento"] == crm["data_concluido"] == today
     assert crm["data_instalacao"] == "2030-01-05"
-    assert client.put(url, json=steps[-1][0]).json()["id"] == crm["id"]
+    assert client.put(url, headers=url_version_headers(client, url), json=steps[-1][0]).json()["id"] == crm["id"]
     assert count_rows() == 1
     row = client.get("/api/projetos/crm").json()[0]
     assert row["instalado"] and row["data_instalacao"] == crm["data_instalacao"]
     assert "observacoes" not in row
-    assert client.put(url, json={"concluido": False}).json()["etapa_atual"] == "Instalado"
-    assert client.put(url, json={"instalado": False}).json()["etapa_atual"] == "Instalação Agendada"
-    assert client.put(url, json={"data_instalacao": None}).json()["etapa_atual"] == "Pagamento"
-    assert client.put(url, json={"instalado": True}).json()["data_instalacao"] == today
+    assert client.put(url, headers=url_version_headers(client, url), json={"concluido": False}).json()["etapa_atual"] == "Instalado"
+    assert client.put(url, headers=url_version_headers(client, url), json={"instalado": False}).json()["etapa_atual"] == "Instalação Agendada"
+    assert client.put(url, headers=url_version_headers(client, url), json={"data_instalacao": None}).json()["etapa_atual"] == "Pagamento"
+    assert client.put(url, headers=url_version_headers(client, url), json={"instalado": True}).json()["data_instalacao"] == today
     assert client.post(f"/api/clientes/{project['cliente_id']}/anonimizar").status_code == 200
     assert client.get(url).json()["observacoes"] is None
     assert client.delete(f"/api/v1/projects/{project['id']}").status_code == 204
@@ -187,30 +188,30 @@ def test_milestone_date_and_checkbox_sync(client, flag):
     register(client, "A")
     url = f"/api/projetos/{create_project(client)['id']}/crm"
     field = f"data_{flag}"
-    assert client.put(url, json={flag: True}).json()[field] == date.today().isoformat()
-    assert client.put(url, json={flag: False}).json()[field] is None
-    assert client.put(url, json={field: "2026-01-02", flag: False}).json()[flag] is True
-    assert client.put(url, json={flag: True}).json()[field] == "2026-01-02"
-    assert client.put(url, json={field: None}).json()[flag] is False
+    assert client.put(url, headers=url_version_headers(client, url), json={flag: True}).json()[field] == date.today().isoformat()
+    assert client.put(url, headers=url_version_headers(client, url), json={flag: False}).json()[field] is None
+    assert client.put(url, headers=url_version_headers(client, url), json={field: "2026-01-02", flag: False}).json()[flag] is True
+    assert client.put(url, headers=url_version_headers(client, url), json={flag: True}).json()[field] == "2026-01-02"
+    assert client.put(url, headers=url_version_headers(client, url), json={field: None}).json()[flag] is False
 
 
 def test_tenant_isolation_and_validation(client):
     tenant_b = register(client, "B")
     project_b = create_project(client)
     url = f"/api/projetos/{project_b['id']}/crm"
-    assert client.put(url, json={"observacoes": "Privado"}).status_code == 200
+    assert client.put(url, headers=url_version_headers(client, url), json={"observacoes": "Privado"}).status_code == 200
     cookies_b = dict(client.cookies)
     client.cookies.clear()
     assert client.get(url).status_code == 401
-    assert client.put(url, json={}).status_code == 401
+    assert client.put(url, headers={"X-Project-Version": "1"}, json={}).status_code == 401
     register(client, "A")
     assert client.get(url).status_code == 403
-    assert client.put(url, json={"aceite": True}).status_code == 403
+    assert client.put(url, headers={"X-Project-Version": "1"}, json={"aceite": True}).status_code == 403
     assert client.get("/api/projetos").json() == client.get("/api/projetos/crm").json() == []
     own_url = f"/api/projetos/{create_project(client)['id']}/crm"
     for invalid in ({"tenant_id": tenant_b}, {"projeto_id": project_b["id"]},
                     {"data_contato": "2026-02-30"}, {"observacoes": "x" * 501}):
-        assert client.put(own_url, json=invalid).status_code == 422
+        assert client.put(own_url, headers=url_version_headers(client, own_url), json=invalid).status_code == 422
     client.cookies.clear()
     client.cookies.update(cookies_b)
     unchanged = client.get(url).json()
@@ -233,7 +234,7 @@ def test_inconsistent_tenant_link_is_never_read_or_overwritten(client):
     assert client.get(url).json()["observacoes"] is None
     assert client.get("/api/projetos").json()[0]["crm_etapa"] == "Dimensionado"
     assert client.get("/api/projetos/crm").json()[0]["data_contato"] is None
-    assert client.put(url, json={"observacoes": "Alterado"}).status_code == 409
+    assert client.put(url, headers=url_version_headers(client, url), json={"observacoes": "Alterado"}).status_code == 409
     with Session(database.engine) as db:
         assert db.scalar(select(ProjetoAcompanhamento.observacoes)) == "Privado"
 
@@ -243,7 +244,7 @@ def test_project_lists_filter_by_stage_with_existing_filters(client):
     fresh = create_project(client, "Indústria")
     scheduled = create_project(client, "Padaria")
     url = f"/api/projetos/{scheduled['id']}/crm"
-    client.put(url, json={"data_instalacao": "2027-01-03", "pagamento": True})
+    client.put(url, headers=url_version_headers(client, url), json={"data_instalacao": "2027-01-03", "pagamento": True})
     for path in ("/api/projetos", "/api/v1/projects"):
         assert len(client.get(path).json()) == 2
         assert [p["id"] for p in client.get(path, params={"etapa": "Dimensionado"}).json()] == [fresh["id"]]

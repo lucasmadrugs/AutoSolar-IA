@@ -13,6 +13,7 @@ from app.schemas.homologation import HomologationConfigInput
 from app.services.utility_modules import manifest_for, neoenergia
 from app.services.utility_modules.neo_gd import documents, evidence, profiles, validation
 from test_golden_elektro import client, _create_elektro, EXPORT_HEADERS
+from _project_version import url_version_headers
 
 
 @pytest.mark.parametrize("name,code", neoenergia.CODES.items())
@@ -142,7 +143,7 @@ def test_rateio():
 def test_revisao_vinculada_e_acompanhamento(client):
     url = "/api/v1/projects/" + _create_elektro(client)["id"] + "/guided-flow"
     def save(**values):
-        return client.put(url + "/state", json={"module_fields": values})
+        return client.put(url + "/state", headers=url_version_headers(client, url + "/state"), json={"module_fields": values})
     assert save(neo_diagrama="false").status_code == 422
     assert save(neo_tipo_ramal="privado@example.net").status_code == 422
     assert save(neo_categoria="invalida").status_code == 422
@@ -156,19 +157,19 @@ def test_revisao_vinculada_e_acompanhamento(client):
     review = flow["neo_review"]
     digest = review["digest"]
     assert review["installed_kw"] > 0
-    confirmed = client.put(url + "/state", json={"neo_confirm_hash": digest})
+    confirmed = client.put(url + "/state", headers=url_version_headers(client, url + "/state"), json={"neo_confirm_hash": digest})
     assert confirmed.status_code == 200, confirmed.text
     assert confirmed.json()["neo_review"]["record"]["actor"]
     tracked = save(neo_etapa="Protocolado", neo_protocolo="123").json()["neo_review"]
     assert tracked["record"] and tracked["events"][0]["neo_protocolo"] == "123"
     assert save(neo_diagrama=False).json()["neo_review"]["record"] is None
-    assert client.put(url + "/state", json={"neo_confirm_hash": digest}).status_code == 409
+    assert client.put(url + "/state", headers=url_version_headers(client, url + "/state"), json={"neo_confirm_hash": digest}).status_code == 409
 
 
 def test_dossie_separa_original_e_completo(client):
     pid = _create_elektro(client)["id"]
     url = f"/api/v1/projects/{pid}"
-    client.put(url + "/homologation/config", json={"uc_number": "8800112233", "grid_voltage": "127/220",
+    client.put(url + "/homologation/config", headers=url_version_headers(client, url + "/homologation/config"), json={"uc_number": "8800112233", "grid_voltage": "127/220",
                 "inverter_phases": "L1-L2", "entrance_breaker_a": 63, "subgroup": "B1"})
     buffer = io.BytesIO()
     doc = Canvas(buffer)
@@ -176,8 +177,8 @@ def test_dossie_separa_original_e_completo(client):
     doc.save()
     data = buffer.getvalue()
     upload = url + "/guided-flow/upload/neo_simplificado"
-    assert client.post(upload, files={"file": ("../Modelo.pdf", data, "application/pdf")}).status_code == 422
-    res = client.post(upload, files={"file": ("Modelo Original.pdf", data, "application/pdf")})
+    assert client.post(upload, headers=url_version_headers(client, upload), files={"file": ("../Modelo.pdf", data, "application/pdf")}).status_code == 422
+    res = client.post(upload, headers=url_version_headers(client, upload), files={"file": ("Modelo Original.pdf", data, "application/pdf")})
     assert res.status_code == 200, res.text
     path = "Anexos/neo_simplificado/neo_simplificado.pdf"
     flow = client.get(url + "/guided-flow").json()
@@ -223,31 +224,31 @@ def test_versao_conferida_com_anexos_reais(client, monkeypatch):
     assert res.status_code == 201, res.text
     item = res.json()
     url = "/api/v1/projects/" + item["id"]
-    res = client.put(url + "/homologation/config", json={
+    res = client.put(url + "/homologation/config", headers=url_version_headers(client, url + "/homologation/config"), json={
         "uc_number": "8800112233", "grid_voltage": "127/220", "subgroup": "B1",
         "inverter_phases": "L1-L2", "entrance_breaker_a": 63})
     assert res.status_code == 200, res.text
     guided = url + "/guided-flow"
     values = dict(survey(), neo_art_kw=item["inverter_power_kw"], neo_ordem_referencia="REFPRIVADA123")
-    res = client.put(guided + "/state", json={"latitude": "-22.5647", "longitude": "-47.4017",
+    res = client.put(guided + "/state", headers=url_version_headers(client, guided + "/state"), json={"latitude": "-22.5647", "longitude": "-47.4017",
                      "coordenada_confirmada": True, "module_fields": values})
     assert res.status_code == 200, res.text
     for kind, color in (("entrance_photo", "blue"), ("breaker_photo", "grey")):
         buf = io.BytesIO()
         Image.new("RGB", (100, 100), color).save(buf, "PNG")
-        res = client.post(url + "/homologation/photo/" + kind, files={"file": ("vista.png", buf.getvalue(), "image/png")})
+        res = client.post(url + "/homologation/photo/" + kind, headers=url_version_headers(client, url + "/homologation/photo/" + kind), files={"file": ("vista.png", buf.getvalue(), "image/png")})
         assert res.status_code == 200, res.text
     for kind in [*profiles.UPLOADS, "identificacao_titular"]:
         if kind == "neo_contrato":
             continue
         raw = pdf("Documento sintetico", kind)
-        res = client.post(guided + "/upload/" + kind, files={"file": (kind + ".pdf", raw, "application/pdf")})
+        res = client.post(guided + "/upload/" + kind, headers=url_version_headers(client, guided + "/upload/" + kind), files={"file": (kind + ".pdf", raw, "application/pdf")})
         assert res.status_code == 200, res.text
     data = pdf("ART - CREA", "Numero da ART: TESTE", "Titular: Cliente Elektro Dourado")
     res = upload(client, url, data)
     assert res.status_code == 200, res.text
-    review = client.put(url + "/art/config", json={"protocol_number": "TESTE"}).json()["review"]
-    approval = client.put(url + "/art/config", json={"protocol_number": "TESTE",
+    review = client.put(url + "/art/config", headers=url_version_headers(client, url + "/art/config"), json={"protocol_number": "TESTE"}).json()["review"]
+    approval = client.put(url + "/art/config", headers=url_version_headers(client, url + "/art/config"), json={"protocol_number": "TESTE",
         "review_sha256": hashlib.sha256(data).hexdigest(), "review_fingerprint": review["fingerprint"],
         "confirm_review": True})
     assert approval.status_code == 200, approval.text
@@ -263,17 +264,17 @@ def test_versao_conferida_com_anexos_reais(client, monkeypatch):
     monkeypatch.setattr(storage_service, "read_private_file_bytes", counted)
     flow = client.get(guided).json()
     assert flow["revisao_final"]["bloqueado_exportacao_pronto"]
-    confirmed = client.put(guided + "/state", json={"neo_confirm_hash": flow["neo_review"]["digest"]})
+    confirmed = client.put(guided + "/state", headers=url_version_headers(client, guided + "/state"), json={"neo_confirm_hash": flow["neo_review"]["digest"]})
     assert confirmed.status_code == 200, confirmed.text
     assert not reads
     assert confirmed.json()["neo_review"]["record"]["name"] == "Eng. Elektro"
     final = confirmed.json()["revisao_final"]
     assert not final["bloqueado_exportacao_pronto"], ([p["titulo"] for p in final["pendencias"]], final["motivos_pronto"])
-    tracked = client.put(guided + "/state", json={"module_fields": {"neo_etapa": "Pronto para portal"}})
+    tracked = client.put(guided + "/state", headers=url_version_headers(client, guided + "/state"), json={"module_fields": {"neo_etapa": "Pronto para portal"}})
     assert tracked.status_code == 200, tracked.text
     private = ("PROTINTERNO", "DEVOLUCAOPRIVADA", "CORRECAOINTERNA", "privado@example.net",
                "REFPRIVADA123")
-    tracked = client.put(guided + "/state", json={"module_fields": {
+    tracked = client.put(guided + "/state", headers=url_version_headers(client, guided + "/state"), json={"module_fields": {
         "neo_etapa": "Correção", "neo_protocolo": private[0], "neo_devolutiva": private[1],
         "neo_correcao": private[2] + " " + private[3],
     }})
@@ -318,7 +319,7 @@ def test_versao_conferida_com_anexos_reais(client, monkeypatch):
         res = client.post(url + "/homologation/dossier/" + fmt + "?export_mode=pronto", headers=EXPORT_HEADERS)
         assert res.status_code == 409 and "anexos" in res.text
     monkeypatch.setattr(storage_service, "read_private_file_bytes", read)
-    changed = client.post(guided + "/upload/neo_lista", files={"file": ("lista.pdf", pdf("Outra lista"), "application/pdf")})
+    changed = client.post(guided + "/upload/neo_lista", headers=url_version_headers(client, guided + "/upload/neo_lista"), files={"file": ("lista.pdf", pdf("Outra lista"), "application/pdf")})
     assert changed.status_code == 200
     flow = client.get(guided).json()
     assert flow["neo_review"]["record"] is None

@@ -341,6 +341,7 @@ export interface InvoiceMergeApplyRequest {
 
 export interface InvoiceMergeApplyResponse {
   project_id: string;
+  project_versao?: number;
   updated_fields: string[];
   kept_fields: string[];
   pending_divergences: string[];
@@ -385,6 +386,7 @@ export interface CrmUpdate {
 
 export interface ProjectCrm extends CrmUpdate {
   projeto_id: string;
+  project_versao?: number;
   etapa_atual: CrmStage;
 }
 
@@ -397,6 +399,12 @@ export interface Project {
   anonimizado_lgpd: boolean;
   code: string;
   status: string;
+  versao: number;
+  updated_by?: string | null;
+  updated_by_name?: string | null;
+  last_saved_section?: string | null;
+  draft_etapa?: EtapaFluxoId | null;
+  draft_subetapa?: string | null;
   crm_etapa: CrmStage;
   data_instalacao: string | null;
   project_price_brl: number;
@@ -532,6 +540,9 @@ export interface ProjectUpdateInput {
   structure_type?: RoofStructureType;
   status?: string;
   notes?: string;
+  draft_mode?: boolean;
+  versao_base?: number;
+  mutation_id?: string;
 }
 
 export interface MonthlyFinancialSummary {
@@ -622,6 +633,7 @@ export interface ProposalAnalysis {
   zero_export: boolean;
   partial_budget: boolean;
   project_id: string;
+  project_versao?: number;
   project_code: string;
   proposal_title: string;
   generated_at_br: string;
@@ -683,11 +695,13 @@ export interface ArtConfigInput {
   confirm_review?: boolean;
   review_fingerprint?: string;
   review_sha256?: string;
+  draft_mode?: boolean;
 }
 
 export interface ArtDraft {
   activity_description: string | null;
   project_id: string;
+  project_versao?: number;
   document_type: "ART" | "TRT" | "";
   council_name: string;
   protocol_number: string;
@@ -798,6 +812,7 @@ export interface EditorManifest {
   revisao: number;
   variante: string;
   projeto_id: string;
+  project_versao?: number;
   concessionaria_slug: string;
   modelo_id: string;
   origem_layout: "modelo_oficial_reproduzido" | "conforme_texto_norma" | "universal_fallback";
@@ -1203,6 +1218,7 @@ export interface HomologationDossier extends EntryData {
   utm: { datum: string; fuso: number; hemisferio: string; easting: number; northing: number } | null;
   declared_entrance_breaker_a?: number | null;
   project_id: string;
+  project_versao?: number;
   project_code: string;
   utility_company: string;
   utility_display_name: string;
@@ -2038,6 +2054,7 @@ export interface GuidedFlowResponse {
   ess_review?: EssReviewReport | null;
   project_id: string;
   project_code: string;
+  project_versao?: number;
   utility_company: string;
   revisao_distribuidora_pendente: boolean;
   etapa_atual: EtapaFluxoId;
@@ -2097,6 +2114,9 @@ export interface GuidedFlowStateUpdate {
   longitude?: string;
   coordenada_confirmada?: boolean;
   dispensar_aviso_troca?: boolean;
+  versao_base?: number;
+  mutation_id?: string;
+  draft_mode?: boolean;
 }
 
 

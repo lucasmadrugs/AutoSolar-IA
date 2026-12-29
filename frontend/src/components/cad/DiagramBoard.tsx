@@ -11,7 +11,12 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import {
+  useSectionAutosave,
+  type ProjectAutosaveCoordinator,
+} from "@/hooks/useProjectAutosave";
 import { getDiagramEditor, getDiagramRevision, renderDiagramEdit } from "@/lib/api";
+import { isVersionConflictError } from "@/lib/projectAutosave";
 import type { DiagramEdits, DiagramZone, EditorManifest, UnifilarRequest, ZoneEdit } from "@/lib/types";
 
 interface BoardProps {
@@ -20,6 +25,8 @@ interface BoardProps {
   options: UnifilarRequest;
   onClose: () => void;
   onSaved: (revision: number) => void;
+  coordinator?: ProjectAutosaveCoordinator | null;
+  onReloadProject?: () => Promise<void>;
 }
 
 const origins = {
@@ -144,7 +151,15 @@ function RegionList({ model, select, insert, busy }: {
   );
 }
 
-export function DiagramBoard({ projectId, filename, options, onClose, onSaved }: BoardProps) {
+export function DiagramBoard({
+  projectId,
+  filename,
+  options,
+  onClose,
+  onSaved,
+  coordinator = null,
+  onReloadProject,
+}: BoardProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [initial, setInitial] = useState<EditorManifest>();
   const [history, setHistory] = useState<DiagramEdits[]>([]);
@@ -162,6 +177,32 @@ export function DiagramBoard({ projectId, filename, options, onClose, onSaved }:
   const pending = dirty && rendered?.edits !== edits;
   const zone = model?.zones.find(z => z.zone_id === selected);
 
+  const diagramAutosave = useSectionAutosave<Record<string, unknown>>({
+    coordinator,
+    sectionId: "diagramas",
+    draftEtapa: "diagramas",
+    saveFn: async (payload, opts) => {
+      if (!initial) return undefined;
+      const nextEdits = (payload.edits as DiagramEdits) ?? edits;
+      const saved = await renderDiagramEdit(initial, options, nextEdits, true, undefined, {
+        ...opts,
+        versaoBase: opts.versaoBase ?? coordinator?.getVersao() ?? initial.project_versao,
+      });
+      setInitial(saved);
+      setHistory([saved.overrides_ativos]);
+      setIndex(0);
+      setRendered(undefined);
+      return saved.project_versao;
+    },
+    onReloadSection: async () => {
+      if (onReloadProject) await onReloadProject();
+      onClose();
+    },
+    onApplyToDuplicate: async () => {
+      // Diagrama duplicado mantém versão 1; o usuário pode reabrir no projeto duplicado.
+    },
+  });
+
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
@@ -170,6 +211,9 @@ export function DiagramBoard({ projectId, filename, options, onClose, onSaved }:
       if (controller.signal.aborted) return;
       setInitial(result);
       setHistory([result.overrides_ativos]);
+      if (result.project_versao) {
+        coordinator?.syncServerVersion(result.project_versao, { section: "diagramas" });
+      }
     }).catch(err => {
       if (!controller.signal.aborted) setError(err.message);
     });
@@ -177,7 +221,7 @@ export function DiagramBoard({ projectId, filename, options, onClose, onSaved }:
       controller.abort();
       el.close();
     };
-  }, [projectId, options]);
+  }, [projectId, options, coordinator]);
 
   useEffect(() => {
     if (!initial || !pending) return;
@@ -185,7 +229,10 @@ export function DiagramBoard({ projectId, filename, options, onClose, onSaved }:
     const timer = setTimeout(async () => {
       try {
         const next = await renderDiagramEdit(initial, options, edits, false, controller.signal);
-        if (!controller.signal.aborted) setRendered({ edits, model: next });
+        if (!controller.signal.aborted) {
+          setRendered({ edits, model: next });
+          diagramAutosave.scheduleSave({ edits });
+        }
       } catch (err) {
         if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Falha ao renderizar.");
       }
@@ -194,12 +241,18 @@ export function DiagramBoard({ projectId, filename, options, onClose, onSaved }:
       clearTimeout(timer);
       controller.abort();
     };
-  }, [initial, options, edits, pending]);
+  }, [initial, options, edits, pending, diagramAutosave]);
 
   function close() {
     if (saving) return;
-    if (dirty) {
+    if (dirty && !coordinator) {
       setConfirmDiscard(true);
+      return;
+    }
+    if (dirty && coordinator) {
+      void diagramAutosave.flush({ edits }).then((ok) => {
+        if (ok) onClose();
+      });
       return;
     }
     onClose();
@@ -246,10 +299,48 @@ export function DiagramBoard({ projectId, filename, options, onClose, onSaved }:
     if (!initial || !dirty || pending || saving) return;
     setSaving(true);
     try {
-      const saved = await renderDiagramEdit(initial, options, edits, true);
+      diagramAutosave.cancelPending();
+      const saved = await renderDiagramEdit(initial, options, edits, true, undefined, {
+        versaoBase: coordinator?.getVersao() ?? initial.project_versao,
+        draftEtapa: "diagramas",
+      });
+      coordinator?.syncServerVersion(saved.project_versao, {
+        section: "diagramas",
+        broadcast: true,
+        markSaved: true,
+      });
       onSaved(saved.revisao);
     } catch (err) {
       setSaving(false);
+      if (isVersionConflictError(err) && coordinator) {
+        coordinator.reportConflict({
+          sectionId: "diagramas",
+          conflict: err.conflict,
+          localSnapshot: {},
+          onApplyResolved: async (_merged, targetVersion) => {
+            const saved = await renderDiagramEdit(initial, options, edits, true, undefined, {
+              versaoBase: targetVersion,
+              draftEtapa: "diagramas",
+            });
+            coordinator.clearConflict();
+            coordinator.syncServerVersion(saved.project_versao, {
+              section: "diagramas",
+              broadcast: true,
+              markSaved: true,
+            });
+            onSaved(saved.revisao);
+          },
+          onReloadSection: async () => {
+            coordinator.clearConflict();
+            if (onReloadProject) await onReloadProject();
+            onClose();
+          },
+          onApplyToDuplicate: async () => {
+            coordinator.clearConflict();
+          },
+        });
+        return;
+      }
       setError(err instanceof Error ? err.message : "Falha ao salvar revisão.");
     }
   }

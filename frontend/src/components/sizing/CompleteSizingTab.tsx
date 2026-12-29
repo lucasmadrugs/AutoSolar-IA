@@ -42,10 +42,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { useAuth } from "@/components/auth/AuthProvider";
+import {
+  useSectionAutosave,
+  type ProjectAutosaveCoordinator,
+} from "@/hooks/useProjectAutosave";
 import { SavedConfigurations } from "@/components/library/KitCatalog";
 import { BomNav, BomEditor, NewMaterial, Presets } from "./BomEditor";
 import { BomSummary } from "./BomSummary";
 import type { Configuration, Library } from "@/lib/bom";
+import { isVersionConflictError } from "@/lib/projectAutosave";
 import {
   bomLibrary,
   previewBom,
@@ -73,8 +78,10 @@ import { cn } from "@/lib/utils";
 interface CompleteSizingTabProps {
   initialKit?: string | null;
   project: Project;
-  onProjectUpdated: (updated: Project) => void;
+  onProjectUpdated: (updated: Project, opts?: { fromAutosave?: boolean }) => void;
   onNavigateTab?: (tab: string) => void;
+  coordinator?: ProjectAutosaveCoordinator | null;
+  onReloadProject?: () => Promise<void>;
 }
 
 function getInverterTopologyLabel(type?: string): string {
@@ -110,6 +117,8 @@ export function CompleteSizingTab({
   project,
   onProjectUpdated,
   onNavigateTab,
+  coordinator = null,
+  onReloadProject,
 }: CompleteSizingTabProps) {
   const { user } = useAuth();
   const canSyncGlobalCatalog = Boolean(
@@ -129,15 +138,44 @@ export function CompleteSizingTab({
   const hasUnsavedChanges = dirty || !initialSizing.bom;
   const selectedModuleDocId = config?.module_doc_id;
   const selectedInverterDocId = config?.inverter_doc_id;
+
+  const bomAutosave = useSectionAutosave<Record<string, unknown>>({
+    coordinator,
+    sectionId: "equipamentos",
+    draftEtapa: "equipamentos",
+    saveFn: async (payload, opts) => {
+      const updated = await updateProject(project.id, payload, {
+        ...opts,
+        draftMode: true,
+      });
+      setLiveSizing(updated.sizing_details);
+      setDirty(false);
+      onProjectUpdated(updated, { fromAutosave: true });
+      return updated.versao;
+    },
+    onReloadSection: async () => {
+      if (onReloadProject) await onReloadProject();
+    },
+    onApplyToDuplicate: async (dupId, snapshot) => {
+      await updateProject(dupId, snapshot, {
+        versaoBase: 1,
+        draftMode: true,
+        draftEtapa: "equipamentos",
+      });
+    },
+  });
+
   async function reload() {
     setBomLib(await bomLibrary());
   }
   function update(next: Configuration) {
-    setConfig({ ...next });
+    const cloned = { ...next };
+    setConfig(cloned);
     setDirty(true);
     setCalculating(true);
     setProblem("");
     setFeedback(null);
+    bomAutosave.scheduleSave({ bom: cloned });
   }
   function notify(text: string, error = false) {
     setFeedback({ text, type: error ? "error" : "success" });
@@ -481,7 +519,17 @@ export function CompleteSizingTab({
     setSaving(true);
     setFeedback(null);
     try {
-      const updated = await updateProject(project.id, { bom: config });
+      const updated = await updateProject(
+        project.id,
+        { bom: config },
+        { versaoBase: coordinator?.getVersao(), draftEtapa: "equipamentos" },
+      );
+      bomAutosave.cancelPending();
+      coordinator?.syncServerVersion(updated.versao, {
+        section: "equipamentos",
+        broadcast: true,
+        markSaved: true,
+      });
       setLiveSizing(updated.sizing_details);
       setConfig(updated.sizing_details.bom?.config);
       setDirty(false);
@@ -491,6 +539,44 @@ export function CompleteSizingTab({
         text: `Equipamentos aplicados ao projeto ${updated.code}! Proposta, diagramas e datasheets do dossiê atualizados.`,
       });
     } catch (err) {
+      if (isVersionConflictError(err) && coordinator) {
+        coordinator.reportConflict({
+          sectionId: "equipamentos",
+          conflict: err.conflict,
+          localSnapshot: { bom: config },
+          onApplyResolved: async (merged, targetVersion) => {
+            const updated = await updateProject(project.id, merged, {
+              versaoBase: targetVersion,
+              draftEtapa: "equipamentos",
+            });
+            bomAutosave.cancelPending();
+            coordinator.clearConflict();
+            coordinator.syncServerVersion(updated.versao, {
+              section: "equipamentos",
+              broadcast: true,
+              markSaved: true,
+            });
+            setLiveSizing(updated.sizing_details);
+            setConfig(updated.sizing_details.bom?.config);
+            setDirty(false);
+            onProjectUpdated(updated);
+          },
+          onReloadSection: async () => {
+            bomAutosave.cancelPending();
+            coordinator.clearConflict();
+            if (onReloadProject) await onReloadProject();
+          },
+          onApplyToDuplicate: async (dupId) => {
+            await updateProject(dupId, { bom: config }, {
+              versaoBase: 1,
+              draftMode: true,
+              draftEtapa: "equipamentos",
+            });
+            coordinator.clearConflict();
+          },
+        });
+        return;
+      }
       setFeedback({
         type: "error",
         text:

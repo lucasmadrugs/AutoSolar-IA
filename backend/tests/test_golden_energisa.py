@@ -17,6 +17,7 @@ from app.core.config import settings
 from app.main import app
 from app.services.equipment_library import ensure_default_equipment_library
 from app.services.utility_modules import documents
+from _project_version import url_version_headers
 
 CREATE_HEADERS = {"X-Declaracao": "dados-cliente-v1"}
 EXPORT_HEADERS = {"X-Declaracao": "revisao-tecnica-v1"}
@@ -93,7 +94,7 @@ def test_golden_energisa_lte10kw_without_beneficiaries(client: TestClient):
     pid = proj["id"]
 
     cfg = client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "10203040",
             "grid_voltage": "127/220",
@@ -109,7 +110,7 @@ def test_golden_energisa_lte10kw_without_beneficiaries(client: TestClient):
 
     # Confirma pino SIRGAS 2000 único
     gf = client.put(
-        f"/api/v1/projects/{pid}/guided-flow/state",
+        f"/api/v1/projects/{pid}/guided-flow/state", headers=url_version_headers(client, f"/api/v1/projects/{pid}/guided-flow/state"),
         json={"latitude": "-22.125600", "longitude": "-51.388900", "coordenada_confirmada": True},
     )
     assert gf.status_code == 200
@@ -167,7 +168,7 @@ def test_golden_energisa_gt10kw_and_beneficiaries_residual_and_gt7_continuation(
     proj_gt10 = _create_energisa_project(client, connection="Trifásico", modules=24, kwh=1800)
     pid_gt10 = proj_gt10["id"]
     cfg_gt10 = client.put(
-        f"/api/v1/projects/{pid_gt10}/homologation/config",
+        f"/api/v1/projects/{pid_gt10}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid_gt10}/homologation/config"),
         json={
             "uc_number": "20304050",
             "grid_voltage": "127/220",
@@ -206,7 +207,7 @@ def test_golden_energisa_gt10kw_and_beneficiaries_residual_and_gt7_continuation(
         for i in range(1, 10)
     ]
     cfg_9 = client.put(
-        f"/api/v1/projects/{pid_9}/homologation/config",
+        f"/api/v1/projects/{pid_9}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid_9}/homologation/config"),
         json={
             "uc_number": "55000000",
             "grid_voltage": "127/220",
@@ -253,7 +254,7 @@ def test_golden_energisa_out_of_scope_blocks_export_honestly(client: TestClient)
     proj_bess = _create_energisa_project(client, connection="Bifásico", modules=8, kwh=450)
     pid_b = proj_bess["id"]
     client.put(
-        f"/api/v1/projects/{pid_b}/homologation/config",
+        f"/api/v1/projects/{pid_b}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid_b}/homologation/config"),
         json={
             "uc_number": "77889900",
             "grid_voltage": "127/254",

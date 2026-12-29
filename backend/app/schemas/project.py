@@ -3,9 +3,9 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.services.location import SiteUpdate
+from app.services.location import DraftSiteUpdate, SiteUpdate
 from app.schemas.bom import Configuration, Key, Strict
 from app.schemas.field_provenance import FieldProvenance
 from app.schemas.extraction import UploadedFileRef
@@ -96,10 +96,10 @@ class SolarChoice(Strict):
 
 class ProjectUpdate(BaseModel):
     irradiation: SolarChoice | None = None
-    location: SiteUpdate | None = None
+    location: DraftSiteUpdate | None = None
     invoice: UploadedFileRef | None = None
     bom: Configuration | None = None
-    client_name: str | None = Field(default=None, min_length=2, max_length=200)
+    client_name: str | None = Field(default=None, max_length=200)
     client_document: str | None = Field(default=None, max_length=24)
     client_phone: str | None = Field(default=None, max_length=40)
     client_email: str | None = Field(default=None, max_length=160)
@@ -107,7 +107,7 @@ class ProjectUpdate(BaseModel):
     consumer_class: str | None = Field(default=None, max_length=80)
     subgroup: str | None = Field(default=None, max_length=60)
     grid_voltage: Literal["", "127/220", "220/380", "127/254", "120/240", "115/230", "220/440"] | None = None
-    installation_address: str | None = Field(default=None, min_length=5, max_length=500)
+    installation_address: str | None = Field(default=None, max_length=500)
     utility_company: UtilityCompany | None = None
     connection_type: ConnectionType | None = None
     tariff_brl_kwh: float | None = Field(default=None, gt=0.1, le=5.0)
@@ -124,6 +124,25 @@ class ProjectUpdate(BaseModel):
     structure_type: str | None = Field(default=None, max_length=80)
     status: str | None = Field(default=None, max_length=32)
     notes: str | None = Field(default=None, max_length=2000)
+    versao_base: int | None = Field(default=None, ge=1)
+    mutation_id: str | None = Field(default=None, max_length=128)
+    draft_mode: bool = False
+
+    @model_validator(mode="after")
+    def validate_required_lengths_outside_draft(self) -> "ProjectUpdate":
+        if self.draft_mode:
+            return self
+        if self.client_name is not None and len(self.client_name.strip()) < 2:
+            raise ValueError("Nome do cliente deve ter pelo menos 2 caracteres.")
+        if self.installation_address is not None and len(self.installation_address.strip()) < 5:
+            raise ValueError("Endereço da instalação deve ter pelo menos 5 caracteres.")
+        if (
+            self.location is not None
+            and self.location.mailing is not None
+            and len(self.location.mailing.strip()) < 5
+        ):
+            raise ValueError("Endereço de correspondência deve ter pelo menos 5 caracteres.")
+        return self
 
 
 class CrmDates(BaseModel):
@@ -157,6 +176,7 @@ class CrmResponse(CrmUpdate):
 
     id: str | None = None
     projeto_id: str
+    project_versao: int = 1
     tenant_id: str
     etapa_atual: str = "Dimensionado"
     created_at: datetime | None = None
@@ -173,6 +193,12 @@ class ProjectResponse(BaseModel):
     anonimizado_lgpd: bool = False
     code: str
     status: str
+    versao: int = 1
+    updated_by: str | None = None
+    updated_by_name: str | None = None
+    last_saved_section: str | None = None
+    draft_etapa: str | None = None
+    draft_subetapa: str | None = None
     crm_etapa: str = "Dimensionado"
     data_instalacao: date | None = None
     technical_profile_id: str | None

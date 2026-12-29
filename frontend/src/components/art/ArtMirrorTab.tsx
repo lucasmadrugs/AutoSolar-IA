@@ -1,11 +1,15 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Copy, FileCheck2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  useSectionAutosave,
+  type ProjectAutosaveCoordinator,
+} from "@/hooks/useProjectAutosave";
 import { getProjectArtDraft, saveProjectArtConfig, uploadGuidedFlowDocument, resolveAssetUrl } from "@/lib/api";
 import {
   normalizeArtDraft,
@@ -16,7 +20,8 @@ import {
   copyValue,
   mirrorGroups,
 } from "@/lib/artMirror";
-import type { ArtAttestation, EtapaDestinoId } from "@/lib/types";
+import { isVersionConflictError } from "@/lib/projectAutosave";
+import type { ArtAttestation, ArtConfigInput, EtapaDestinoId } from "@/lib/types";
 
 interface Props {
   projectId: string;
@@ -24,6 +29,8 @@ interface Props {
   onDataChanged: () => void;
   onJump: (step: EtapaDestinoId, field: string) => void;
   onProposal: () => void;
+  coordinator?: ProjectAutosaveCoordinator | null;
+  onReloadProject?: () => Promise<void>;
 }
 
 const linkStyle = "app-focus text-xs font-semibold underline underline-offset-4 text-[var(--amber-700)]";
@@ -104,6 +111,8 @@ export function ArtMirrorForm({
   onDataChanged,
   onJump,
   onProposal,
+  coordinator = null,
+  onReloadProject,
   initialDraft,
   onRefreshFailed,
 }: Props & {
@@ -118,13 +127,89 @@ export function ArtMirrorForm({
   const [number, setNumber] = useState(draft.protocol_number);
   const [code, setCode] = useState(draft.validation_code);
   const [attested, setAttested] = useState<ArtAttestation[]>([]);
+  const baselineRef = useRef({
+    activity_description: draft.activity_description,
+    protocol_number: draft.protocol_number,
+    validation_code: draft.validation_code,
+  });
+
   function receive(input: unknown) {
     const data = normalizeArtDraft(input);
     setAttested([]);
     setDraft(data);
     setNumber(data.protocol_number);
     setCode(data.validation_code);
+    setDescription(data.activity_description);
+    baselineRef.current = {
+      activity_description: data.activity_description,
+      protocol_number: data.protocol_number,
+      validation_code: data.validation_code,
+    };
     return data;
+  }
+
+  function buildArtDiff(
+    overrides?: Partial<{ activity_description: string; protocol_number: string; validation_code: string }>,
+  ): ArtConfigInput {
+    const nextDesc = overrides?.activity_description ?? description;
+    const nextNum = overrides?.protocol_number ?? number;
+    const nextCode = overrides?.validation_code ?? code;
+    const diff: ArtConfigInput = {};
+    if (nextDesc !== baselineRef.current.activity_description) diff.activity_description = nextDesc;
+    if (nextNum !== baselineRef.current.protocol_number) diff.protocol_number = nextNum;
+    if (nextCode !== baselineRef.current.validation_code) diff.validation_code = nextCode;
+    return diff;
+  }
+
+  const autosave = useSectionAutosave<Record<string, unknown>>({
+    coordinator,
+    sectionId: "rt_art",
+    draftEtapa: "rt_art",
+    saveFn: async (diff, opts) => {
+      const raw = await saveProjectArtConfig(projectId, diff as ArtConfigInput, {
+        ...opts,
+        draftMode: true,
+      });
+      const saved = normalizeArtDraft(raw);
+      if (saved.review.sha256 !== draft.review.sha256 || saved.review.fingerprint !== draft.review.fingerprint) {
+        setAttested([]);
+      }
+      setDraft(saved);
+      baselineRef.current = {
+        activity_description: saved.activity_description,
+        protocol_number: saved.protocol_number,
+        validation_code: saved.validation_code,
+      };
+      onDataChanged();
+      return raw.project_versao;
+    },
+    onReloadSection: async () => {
+      if (onReloadProject) await onReloadProject();
+      else {
+        receive(await getProjectArtDraft(projectId));
+      }
+    },
+    onApplyToDuplicate: async (dupId, snapshot) => {
+      await saveProjectArtConfig(dupId, snapshot as ArtConfigInput, {
+        versaoBase: 1,
+        draftMode: true,
+        draftEtapa: "rt_art",
+      });
+    },
+  });
+
+  function scheduleArtChange(
+    overrides: Partial<{ activity_description: string; protocol_number: string; validation_code: string }>,
+  ) {
+    if (overrides.activity_description !== undefined) setDescription(overrides.activity_description);
+    if (overrides.protocol_number !== undefined) setNumber(overrides.protocol_number);
+    if (overrides.validation_code !== undefined) setCode(overrides.validation_code);
+    const diff = buildArtDiff(overrides);
+    if (Object.keys(diff).length > 0) {
+      autosave.scheduleSave(diff as Record<string, unknown>);
+    } else {
+      autosave.cancelPending();
+    }
   }
 
   async function copy(value: string, label: string) {
@@ -144,7 +229,21 @@ export function ArtMirrorForm({
     setError("");
     try {
       if (action === "upload" && file) {
-        await uploadGuidedFlowDocument(projectId, "art_assinada", file, draft.review.sha256);
+        const up = await uploadGuidedFlowDocument(
+          projectId,
+          "art_assinada",
+          file,
+          draft.review.sha256,
+          { versaoBase: coordinator?.getVersao() },
+        );
+        const nextVer = up.project_versao ? Number(up.project_versao) : undefined;
+        if (nextVer && Number.isInteger(nextVer)) {
+          coordinator?.syncServerVersion(nextVer, {
+            section: "rt_art",
+            broadcast: true,
+            markSaved: true,
+          });
+        }
         try {
           receive(await getProjectArtDraft(projectId));
         } catch {
@@ -152,33 +251,51 @@ export function ArtMirrorForm({
           return;
         }
       } else if (action === "description") {
-        const saved = normalizeArtDraft(
-          await saveProjectArtConfig(projectId, { activity_description: description }),
+        const raw = await saveProjectArtConfig(
+          projectId,
+          { activity_description: description },
+          { versaoBase: coordinator?.getVersao(), draftMode: true, draftEtapa: "rt_art" },
         );
+        autosave.cancelPending();
+        coordinator?.syncServerVersion(raw.project_versao, {
+          section: "rt_art",
+          broadcast: true,
+          markSaved: true,
+        });
+        const saved = normalizeArtDraft(raw);
         if (saved.review.sha256 !== draft.review.sha256 || saved.review.fingerprint !== draft.review.fingerprint) {
           setAttested([]);
         }
         setDraft(saved);
+        baselineRef.current.activity_description = saved.activity_description;
         if (saved.activity_description !== description) {
           setError("Confira a descrição salva antes de continuar.");
           return;
         }
       } else {
-        const saved = receive(
-          await saveProjectArtConfig(
-            projectId,
-            action === "confirm"
-              ? {
-                  confirm_review: true,
-                  attested_items: attested,
-                  review_sha256: draft.review.sha256 ?? "",
-                  review_fingerprint: draft.review.fingerprint,
-                  protocol_number: number,
-                  validation_code: code,
-                }
-              : { protocol_number: number, validation_code: code },
-          ),
-        );
+        const payload: ArtConfigInput =
+          action === "confirm"
+            ? {
+                confirm_review: true,
+                attested_items: attested,
+                review_sha256: draft.review.sha256 ?? "",
+                review_fingerprint: draft.review.fingerprint,
+                protocol_number: number,
+                validation_code: code,
+              }
+            : { protocol_number: number, validation_code: code };
+        const raw = await saveProjectArtConfig(projectId, payload, {
+          versaoBase: coordinator?.getVersao(),
+          draftMode: action !== "confirm",
+          draftEtapa: "rt_art",
+        });
+        autosave.cancelPending();
+        coordinator?.syncServerVersion(raw.project_versao, {
+          section: "rt_art",
+          broadcast: true,
+          markSaved: true,
+        });
+        const saved = receive(raw);
         if (action === "confirm" && saved.review.state !== "conferido") {
           setError("A conferência continua pendente. Confira os dados abaixo.");
           return;
@@ -194,7 +311,55 @@ export function ArtMirrorForm({
               ? "Identificação salva."
               : "Conferência registrada.",
       );
-    } catch {
+    } catch (err) {
+      if (isVersionConflictError(err) && coordinator) {
+        const localSnapshot: Record<string, unknown> =
+          action === "description"
+            ? { activity_description: description }
+            : action === "save"
+              ? { protocol_number: number, validation_code: code }
+              : {};
+        coordinator.reportConflict({
+          sectionId: "rt_art",
+          conflict: err.conflict,
+          localSnapshot,
+          onApplyResolved: async (merged, targetVersion) => {
+            if (Object.keys(merged).length === 0) {
+              coordinator.clearConflict();
+              if (onReloadProject) await onReloadProject();
+              return;
+            }
+            const raw = await saveProjectArtConfig(projectId, merged as ArtConfigInput, {
+              versaoBase: targetVersion,
+              draftMode: true,
+            });
+            coordinator.clearConflict();
+            coordinator.syncServerVersion(raw.project_versao, {
+              section: "rt_art",
+              broadcast: true,
+              markSaved: true,
+            });
+            receive(raw);
+            onDataChanged();
+          },
+          onReloadSection: async () => {
+            autosave.cancelPending();
+            coordinator.clearConflict();
+            if (onReloadProject) await onReloadProject();
+            else receive(await getProjectArtDraft(projectId));
+          },
+          onApplyToDuplicate: async (dupId) => {
+            if (Object.keys(localSnapshot).length > 0) {
+              await saveProjectArtConfig(dupId, localSnapshot as ArtConfigInput, {
+                versaoBase: 1,
+                draftMode: true,
+              });
+            }
+            coordinator.clearConflict();
+          },
+        });
+        return;
+      }
       setError(
         action === "upload"
           ? "Não foi possível anexar o PDF. Confira o arquivo e tente novamente."
@@ -307,7 +472,7 @@ export function ArtMirrorForm({
               variant="outline"
               size="sm"
               disabled={busy}
-              onClick={() => setDescription(draft.technical_observations)}
+              onClick={() => scheduleArtChange({ activity_description: draft.technical_observations })}
             >
               Usar sugestão do projeto
             </Button>
@@ -319,7 +484,8 @@ export function ArtMirrorForm({
             aria-describedby="art-help"
             rows={3}
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e) => scheduleArtChange({ activity_description: e.target.value })}
+            onBlur={() => void autosave.flush()}
           />
           <Button size="sm" disabled={busy || !edited} onClick={() => update("description")}>
             Salvar descrição
@@ -386,7 +552,13 @@ export function ArtMirrorForm({
           <div className="grid items-end gap-3 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="art-number">Número da ART/TRT</Label>
-              <Input id="art-number" maxLength={60} value={number} onChange={(e) => setNumber(e.target.value)} />
+              <Input
+                id="art-number"
+                maxLength={60}
+                value={number}
+                onChange={(e) => scheduleArtChange({ protocol_number: e.target.value })}
+                onBlur={() => void autosave.flush()}
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="art-code">Código de validação</Label>
@@ -395,7 +567,8 @@ export function ArtMirrorForm({
                 autoComplete="off"
                 maxLength={100}
                 value={code}
-                onChange={(e) => setCode(e.target.value)}
+                onChange={(e) => scheduleArtChange({ validation_code: e.target.value })}
+                onBlur={() => void autosave.flush()}
               />
             </div>
           </div>

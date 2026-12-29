@@ -14,6 +14,7 @@ from app.core.database import Base, get_db
 from app.main import app
 from app.services.financial_engine import detect_solar_location, get_fio_b_transition_factor
 from app.services.invoice_extractor import generate_sample_invoice_pdf
+from _project_version import url_version_headers
 
 
 def _make_transparent_png() -> bytes:
@@ -172,7 +173,7 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
 
             # 4. Ajusta margem / preço final e persiste configuração comercial
             cfg_res = client.put(
-                f"/api/v1/projects/{pid}/proposal/config",
+                f"/api/v1/projects/{pid}/proposal/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/proposal/config"),
                 json={
                     "margin_percent": 32.0,
                     "cash_discount_percent": 6.0,

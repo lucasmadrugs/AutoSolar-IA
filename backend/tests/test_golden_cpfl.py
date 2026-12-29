@@ -18,6 +18,7 @@ from app.core.config import settings
 from app.main import app
 from app.services.equipment_library import ensure_default_equipment_library
 from app.services.utility_modules.cpfl_gd import FILES
+from _project_version import url_version_headers
 
 CREATE_HEADERS = {"X-Declaracao": "dados-cliente-v1"}
 EXPORT_HEADERS = {"X-Declaracao": "revisao-tecnica-v1"}
@@ -93,7 +94,7 @@ def test_golden_cpfl_official_templates_e_f_replace_memorial_and_hide_g(client: 
     proj = _create_cpfl(client, connection="Bifásico", modules=8, kwh=450)
     pid = proj["id"]
     client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "400981234",
             "grid_voltage": "127/220",
@@ -104,7 +105,7 @@ def test_golden_cpfl_official_templates_e_f_replace_memorial_and_hide_g(client: 
         },
     )
     client.put(
-        f"/api/v1/projects/{pid}/guided-flow/state",
+        f"/api/v1/projects/{pid}/guided-flow/state", headers=url_version_headers(client, f"/api/v1/projects/{pid}/guided-flow/state"),
         json={"module_fields": {"cpfl_categoria_ged13": "B1", "cpfl_tipo_atendimento": "Aéreo"}},
     )
 
@@ -142,7 +143,7 @@ def test_golden_cpfl_monofasico_renderer_uses_cpfl_layout_with_anexo_c_plaque(cl
     proj = _create_cpfl(client, connection="Monofásico", modules=6, kwh=320)
     pid = proj["id"]
     client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "400112233",
             "grid_voltage": "220/380",
@@ -151,7 +152,7 @@ def test_golden_cpfl_monofasico_renderer_uses_cpfl_layout_with_anexo_c_plaque(cl
         },
     )
     client.put(
-        f"/api/v1/projects/{pid}/guided-flow/state",
+        f"/api/v1/projects/{pid}/guided-flow/state", headers=url_version_headers(client, f"/api/v1/projects/{pid}/guided-flow/state"),
         json={"module_fields": {"cpfl_categoria_ged13": "A4"}},
     )
     prev = client.post(f"/api/v1/projects/{pid}/cad/unifilar/preview", json={"mode": "complete", "sheet_format": "A3"})
@@ -177,7 +178,7 @@ def test_golden_cpfl_mono_inverter_in_trifasico_anexo_h_and_severe_blocks(client
     proj = _create_cpfl(client, connection="Trifásico", modules=8, kwh=450)
     pid = proj["id"]
     client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "400556677",
             "grid_voltage": "127/220",
@@ -186,7 +187,7 @@ def test_golden_cpfl_mono_inverter_in_trifasico_anexo_h_and_severe_blocks(client
         },
     )
     client.put(
-        f"/api/v1/projects/{pid}/guided-flow/state",
+        f"/api/v1/projects/{pid}/guided-flow/state", headers=url_version_headers(client, f"/api/v1/projects/{pid}/guided-flow/state"),
         json={"module_fields": {"cpfl_categoria_ged13": "C1"}},
     )
     flow = client.get(f"/api/v1/projects/{pid}/guided-flow").json()
@@ -195,7 +196,7 @@ def test_golden_cpfl_mono_inverter_in_trifasico_anexo_h_and_severe_blocks(client
 
     # Erro grave: DJ > 100 A bloqueia exportação citando GED 13
     client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "400556677",
             "grid_voltage": "127/220",

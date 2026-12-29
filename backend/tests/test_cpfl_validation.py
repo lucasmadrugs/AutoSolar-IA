@@ -29,6 +29,7 @@ from app.services.utility_modules.cpfl_gd.categories import (
 )
 from app.services.utility_modules.cpfl_gd.forms import fill_anexo_e, fill_anexo_f, fill_anexo_g1, fill_anexo_g2
 from app.services.utility_modules.cpfl_gd.validation import out_of_scope_reasons, validate_beneficiaries
+from _project_version import url_version_headers
 
 CREATE_HEADERS = {"X-Declaracao": "dados-cliente-v1"}
 EXPORT_HEADERS = {"X-Declaracao": "revisao-tecnica-v1"}
@@ -250,7 +251,7 @@ def test_rge_is_study_only_and_cpfl_never_marks_apto_or_leaks_other_utilities(ap
     ).json()
     pid = p_cpfl["id"]
     api_client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(api_client, f"/api/v1/projects/{pid}/homologation/config"),
         json={"uc_number": "400981234", "grid_voltage": "127/220", "inverter_phases": "L1-L2", "entrance_breaker_a": 63},
     )
     flow = api_client.get(f"/api/v1/projects/{pid}/guided-flow").json()
@@ -302,11 +303,11 @@ def test_cpfl_10kw_requires_nbr_certificates_and_pj_requires_contrato_social(api
     assert p_pj["inverter_power_kw"] > 10.0, p_pj
     pid = p_pj["id"]
     api_client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(api_client, f"/api/v1/projects/{pid}/homologation/config"),
         json={"uc_number": "400777888", "grid_voltage": "127/220", "inverter_phases": "L1-L2-L3", "entrance_breaker_a": 100},
     )
     api_client.put(
-        f"/api/v1/projects/{pid}/guided-flow/state",
+        f"/api/v1/projects/{pid}/guided-flow/state", headers=url_version_headers(api_client, f"/api/v1/projects/{pid}/guided-flow/state"),
         json={"module_fields": {"cpfl_categoria_ged13": "C3"}},
     )
     flow = api_client.get(f"/api/v1/projects/{pid}/guided-flow").json()
@@ -335,7 +336,7 @@ def test_cpfl_10kw_requires_nbr_certificates_and_pj_requires_contrato_social(api
     ).json()
     assert p_pf["inverter_power_kw"] <= 10.0, p_pf
     api_client.put(
-        f"/api/v1/projects/{p_pf['id']}/homologation/config",
+        f"/api/v1/projects/{p_pf['id']}/homologation/config", headers=url_version_headers(api_client, f"/api/v1/projects/{p_pf['id']}/homologation/config"),
         json={"uc_number": "400123999", "grid_voltage": "127/220", "inverter_phases": "L1-L2", "entrance_breaker_a": 63},
     )
     pf_flow = api_client.get(f"/api/v1/projects/{p_pf['id']}/guided-flow").json()
@@ -521,7 +522,7 @@ def test_cpfl_individual_document_downloads(api_client: TestClient):
     ).json()
     pid = p["id"]
     api_client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(api_client, f"/api/v1/projects/{pid}/homologation/config"),
         json={"uc_number": "400555111", "grid_voltage": "127/220", "inverter_phases": "L1-L2", "entrance_breaker_a": 63},
     )
 
@@ -538,7 +539,7 @@ def test_cpfl_individual_document_downloads(api_client: TestClient):
 
     # Com beneficiárias (conexão inicial): G.1 = 200, G.2 = 422
     cfg_res = api_client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(api_client, f"/api/v1/projects/{pid}/homologation/config"),
         json={
             "uc_number": "400555111",
             "grid_voltage": "127/220",
@@ -554,7 +555,7 @@ def test_cpfl_individual_document_downloads(api_client: TestClient):
     assert api_client.post(f"/api/v1/projects/{pid}/homologation/document/cpfl_anexo_g2", headers=EXPORT_HEADERS).status_code == 422
 
     # Alteração posterior (credit_change_requested=True): G.2 = 200, G.1 = 422
-    api_client.put(f"/api/v1/projects/{pid}/guided-flow/state", json={"credit_change_requested": True})
+    api_client.put(f"/api/v1/projects/{pid}/guided-flow/state", headers=url_version_headers(api_client, f"/api/v1/projects/{pid}/guided-flow/state"), json={"credit_change_requested": True})
     r_g2 = api_client.post(f"/api/v1/projects/{pid}/homologation/document/cpfl_anexo_g2", headers=EXPORT_HEADERS)
     assert r_g2.status_code == 200 and ".docx" in r_g2.headers.get("content-disposition", "")
     assert api_client.post(f"/api/v1/projects/{pid}/homologation/document/cpfl_anexo_g1", headers=EXPORT_HEADERS).status_code == 422
@@ -614,13 +615,13 @@ def test_cpfl_switch_to_neoenergia_isolates_portal_and_uploads(api_client: TestC
     ).json()
     pid = p["id"]
     api_client.put(
-        f"/api/v1/projects/{pid}/homologation/config",
+        f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(api_client, f"/api/v1/projects/{pid}/homologation/config"),
         json={"uc_number": "400888999", "grid_voltage": "127/220", "inverter_phases": "L1-L2", "entrance_breaker_a": 63},
     )
     assert api_client.get(f"/api/v1/projects/{pid}/guided-flow").json()["cpfl_portal"] is not None
 
     # Troca para Neoenergia Elektro
-    up = api_client.patch(f"/api/v1/projects/{pid}", json={"utility_company": "Neoenergia Elektro"})
+    up = api_client.patch(f"/api/v1/projects/{pid}", headers=url_version_headers(api_client, f"/api/v1/projects/{pid}"), json={"utility_company": "Neoenergia Elektro"})
     assert up.status_code == 200, up.text
     after = api_client.get(f"/api/v1/projects/{pid}/guided-flow").json()
     assert after["cpfl_portal"] is None

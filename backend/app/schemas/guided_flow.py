@@ -168,6 +168,7 @@ class EssConfirmation(BaseModel, extra="forbid"):
 class GuidedFlowResponse(BaseModel):
     ess_review: dict[str, Any] | None = None
     project_id: str
+    project_versao: int = 1
     project_code: str
     utility_company: str
     revisao_distribuidora_pendente: bool = False
@@ -209,6 +210,9 @@ class GuidedFlowStateUpdate(BaseModel):
     longitude: str | None = None
     coordenada_confirmada: bool | None = None
     dispensar_aviso_troca: bool = False
+    versao_base: int | None = Field(default=None, ge=1)
+    mutation_id: str | None = Field(default=None, max_length=128)
+    draft_mode: bool = False
 
 
 class CoordinatesConvertRequest(BaseModel):

@@ -13,6 +13,7 @@ from app.services.engineering_validations import evaluate_electrical_validations
 from app.services.ess_review import build_ess_review, confirmation, effective_pronto
 from app.services.guided_flow_service import compute_base_fingerprint
 from app.services.utility_modules import energisa_anexos, manifest_for
+from _project_version import url_version_headers
 
 
 @pytest.mark.parametrize(
@@ -70,10 +71,10 @@ def test_receipt_api(env, monkeypatch):
     initial = report()
     post = url + "/ess-confirmations"
     data = dict(item="portal", choice="confirmar", fingerprint=initial["fingerprint"])
-    assert c.post(post, json={**data, "by": "falso"}).status_code == 422
-    assert c.post(post, json={**data, "fingerprint": "0" * 64}).status_code == 409
-    assert c.post(post, json={**data, "item": "inexistente"}).status_code == 422
-    assert c.post(post, json=data).status_code == 200
+    assert c.post(post, headers=url_version_headers(c, post), json={**data, "by": "falso"}).status_code == 422
+    assert c.post(post, headers=url_version_headers(c, post), json={**data, "fingerprint": "0" * 64}).status_code == 409
+    assert c.post(post, headers=url_version_headers(c, post), json={**data, "item": "inexistente"}).status_code == 422
+    assert c.post(post, headers=url_version_headers(c, post), json=data).status_code == 200
     portal = next(i for i in report()["items"] if i["id"] == "portal")
     assert portal["confirmed"] and portal["at"] and portal["by"]
     manifest = c.get(root + "/homologation/manifest").json()
@@ -274,7 +275,7 @@ def test_rateio_estudo_sem_tolerancia_e_sem_pendencia_duplicada(env):
     codes = [i["codigo"] for i in flow["revisao_final"]["pendencias"] if "CONTINUACAO" in i["codigo"]]
     assert codes == ["ENERGISA_ANEXO_III_CONTINUACAO"]
     response = c.post(
-        url + "/guided-flow/ess-confirmations",
+        url + "/guided-flow/ess-confirmations", headers=url_version_headers(c, url + "/guided-flow/ess-confirmations"),
         json={"item": "continuacao", "choice": "confirmar", "fingerprint": flow["ess_review"]["fingerprint"]},
     )
     assert response.status_code == 200
