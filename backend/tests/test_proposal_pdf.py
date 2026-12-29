@@ -77,8 +77,7 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
 
     try:
         with TestClient(app) as client:
-            assert (
-                client.post(
+            _reg = client.post(
                     "/api/v1/auth/register",
                     headers={"X-Declaracao": "privacidade-v1"},
                     json={
@@ -88,9 +87,10 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
                         "email": "proposta@solbrasil.com.br",
                         "password": "Solar@2026",
                     },
-                ).status_code
-                == 201
             )
+            assert _reg.status_code == 201
+            from _entitlement_test_helper import grant_test_access_window
+            grant_test_access_window(test_engine, _reg.json()["user"]["integrador_id"])
             # 1. Cadastra Perfil Técnico com logo e assinatura PNG transparente
             png_bytes = _make_transparent_png()
             logo_res = client.post(

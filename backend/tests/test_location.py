@@ -54,6 +54,8 @@ def users(tmp_path_factory):
                 },
             )
             assert res.status_code == 201
+            from _entitlement_test_helper import grant_test_access_window
+            grant_test_access_window(engine, res.json()['user']['integrador_id'])
         yield (clients[0], clients[1], engine)
         for client in clients:
             client.close()

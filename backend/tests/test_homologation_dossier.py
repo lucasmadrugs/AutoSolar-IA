@@ -85,6 +85,8 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
                 },
             )
             assert reg_res.status_code == 201
+            from _entitlement_test_helper import grant_test_access_window
+            grant_test_access_window(test_engine, reg_res.json()['user']['integrador_id'])
 
             # 1. Configura Perfil Técnico completo com assinatura digitalizada
             profile_res = client.put(
@@ -359,6 +361,8 @@ def test_unified_dossier_with_nullable_client_document_and_minimal_profile(tmp_p
                 },
             )
             assert reg.status_code == 201
+            from _entitlement_test_helper import grant_test_access_window
+            grant_test_access_window(test_engine, reg.json()['user']['integrador_id'])
 
             create_res = client.post(
                 "/api/v1/projects",

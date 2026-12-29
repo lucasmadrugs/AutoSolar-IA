@@ -25,7 +25,7 @@ def engine(monkeypatch):
         database.init_db()
         root = Path(__file__).resolve().parents[1] / "migrations/sql"
         with engine.begin() as conn:
-            for number in range(4, 11):
+            for number in range(4, 13):
                 conn.execute(text(next(root.glob(f"{number:03d}_*.sql")).read_text()))
             conn.execute(text((root / "rls_autosolar.sql").read_text()))
         yield engine
@@ -380,3 +380,135 @@ def test_autosave_migration_reversible(engine):
             "SELECT policyname FROM pg_policies "
             "WHERE schemaname='public' AND tablename='project_mutation_receipts'"
         )))
+
+
+def test_postgres_012_entitlement_rls_append_only_and_reversible(engine):
+    root = Path(__file__).resolve().parents[1] / "migrations/sql"
+    sql = (root / "012_entitlement_ledger_and_access.sql").read_text(encoding="utf-8")
+    down = (root / "down" / "012_entitlement_ledger_and_access.sql").read_text(encoding="utf-8")
+    tables = (
+        "entitlement_ledger_events",
+        "project_identity_snapshots",
+        "extraction_ledger_events",
+        "entitlement_consumption_signals",
+    )
+
+    with engine.connect() as conn:
+        for _ in range(2):
+            conn.execute(text(sql))
+        assert conn.scalar(text(
+            "SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace "
+            "AND relname = ANY(:tbls) AND relrowsecurity"
+        ), {"tbls": list(tables)}) == 4
+        conn.execute(text(down))
+        for table in tables:
+            assert conn.scalar(text("SELECT to_regclass(:table)"), {"table": "public." + table}) is None
+        conn.execute(text(sql))
+
+        ev_id, snap_id, ext_id, sig_id, tenant_id, proj_id = (str(uuid4()) for _ in range(6))
+        conn.execute(
+            text("""
+                INSERT INTO public.entitlement_ledger_events
+                  (id, cnpj_hash, event_type, integrador_id, project_id, reason, metadata_json, created_at)
+                VALUES (:id, repeat('a', 64), 'consume_free_project', :tid, :pid, 'Teste', '{}'::json, now())
+            """),
+            {"id": ev_id, "tid": tenant_id, "pid": proj_id},
+        )
+        conn.execute(
+            text("""
+                INSERT INTO public.project_identity_snapshots
+                  (id, project_id, integrador_id, cnpj_hash, uc_hash, holder_doc_hash, holder_name_hash,
+                   utility_company_norm, address_hash, coords_hash, entitlement_event_id, captured_at)
+                VALUES (:id, :pid, :tid, repeat('a', 64), repeat('b', 64), repeat('c', 64), repeat('d', 64),
+                        'cpfl', repeat('e', 64), '', :ev, now())
+            """),
+            {"id": snap_id, "pid": proj_id, "tid": tenant_id, "ev": ev_id},
+        )
+        conn.execute(
+            text("""
+                INSERT INTO public.extraction_ledger_events
+                  (id, project_id, integrador_id, cnpj_hash, extraction_type, artifact_key, entitlement_source,
+                   file_sha256, file_size_bytes, uc_hash, holder_doc_hash, holder_name_hash,
+                   utility_company_norm, address_hash, coords_hash, drift_fields, created_at)
+                VALUES (:id, :pid, :tid, repeat('a', 64), 'proposal_pdf', 'simple', 'free_project',
+                        repeat('f', 64), 1024, repeat('b', 64), repeat('c', 64), repeat('d', 64),
+                        'cpfl', repeat('e', 64), '', '[]'::json, now())
+            """),
+            {"id": ext_id, "pid": proj_id, "tid": tenant_id},
+        )
+        conn.execute(
+            text("""
+                INSERT INTO public.entitlement_consumption_signals
+                  (id, entitlement_event_id, cnpj_hash, integrador_id, project_id, signal_type, signal_hash, created_at)
+                VALUES (:id, :ev, repeat('a', 64), :tid, :pid, 'rt_registration', repeat('9', 64), now())
+            """),
+            {"id": sig_id, "ev": ev_id, "tid": tenant_id, "pid": proj_id},
+        )
+
+        # Trigger append-only bloqueia UPDATE e DELETE nas 4 tabelas com SQLSTATE 55000.
+        mutations = (
+            ("entitlement_ledger_events", "UPDATE public.entitlement_ledger_events SET reason='x' WHERE id=:id", ev_id),
+            ("entitlement_ledger_events", "DELETE FROM public.entitlement_ledger_events WHERE id=:id", ev_id),
+            ("project_identity_snapshots", "UPDATE public.project_identity_snapshots SET utility_company_norm='x' WHERE id=:id", snap_id),
+            ("project_identity_snapshots", "DELETE FROM public.project_identity_snapshots WHERE id=:id", snap_id),
+            ("extraction_ledger_events", "UPDATE public.extraction_ledger_events SET artifact_key='x' WHERE id=:id", ext_id),
+            ("extraction_ledger_events", "DELETE FROM public.extraction_ledger_events WHERE id=:id", ext_id),
+            ("entitlement_consumption_signals", "UPDATE public.entitlement_consumption_signals SET signal_type='responsible_email' WHERE id=:id", sig_id),
+            ("entitlement_consumption_signals", "DELETE FROM public.entitlement_consumption_signals WHERE id=:id", sig_id),
+        )
+        for _tbl, stmt, row_id in mutations:
+            with pytest.raises(DBAPIError) as err:
+                with conn.begin_nested():
+                    conn.execute(text(stmt), {"id": row_id})
+            assert err.value.orig.sqlstate == "55000"
+
+        with pytest.raises(DBAPIError, match="Livro de concessões com eventos"):
+            with conn.begin_nested():
+                conn.execute(text(down))
+
+        assert "entitlement_audit_isolation" in set(conn.scalars(text(
+            "SELECT policyname FROM pg_policies WHERE schemaname='public' AND tablename='audit_logs'"
+        )))
+        conn.execute(
+            text("""
+                INSERT INTO public.integradores
+                  (id, nome_empresa, cnpj, plano, ativo, created_at, updated_at)
+                VALUES (:id, 'Teste 012', '', 'free_dev', true, now(), now())
+            """),
+            {"id": tenant_id},
+        )
+        conn.execute(
+            text("""
+                INSERT INTO public.audit_logs
+                  (id, integrador_id, acao, entidade, timestamp, ip, detalhes)
+                VALUES (:id, :tid, 'ENTITLEMENT_GRANTED', 'entitlement_ledger', now(), '', '{}')
+            """),
+            {"id": str(uuid4()), "tid": tenant_id},
+        )
+        assert conn.scalar(
+            text("SELECT count(*) FROM public.audit_logs WHERE integrador_id=:tid AND entidade='entitlement_ledger'"),
+            {"tid": tenant_id},
+        ) == 1
+
+        for table in tables:
+            with pytest.raises(DBAPIError) as denied:
+                with conn.begin_nested():
+                    conn.exec_driver_sql("SET LOCAL ROLE autosolar_tenant")
+                    conn.exec_driver_sql(f"SELECT * FROM public.{table}")
+            assert denied.value.orig.sqlstate == "42501"
+            sp = conn.begin_nested()
+            try:
+                conn.exec_driver_sql(f"GRANT SELECT, INSERT, UPDATE, DELETE ON public.{table} TO autosolar_tenant")
+                conn.exec_driver_sql("SET LOCAL ROLE autosolar_tenant")
+                conn.execute(
+                    text("SELECT set_config('app.current_integrador_id', :tid, true)"),
+                    {"tid": tenant_id},
+                )
+                assert conn.scalar(text(f"SELECT count(*) FROM public.{table}")) == 0
+                assert conn.scalar(
+                    text("SELECT count(*) FROM public.audit_logs WHERE integrador_id=:tid AND entidade='entitlement_ledger'"),
+                    {"tid": tenant_id},
+                ) == 0
+            finally:
+                sp.rollback()
+        # Rollback implícito ao sair de engine.connect() mantém o banco limpo para os demais testes.

@@ -89,8 +89,7 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
             assert "NT.00020.EQTL" in lib_multi.json()["models"][0]["norm_reference"]
 
             # 3. Fluxo autenticado: cria projeto com concessionária específica (Light — RJ)
-            assert (
-                client.post(
+            _reg = client.post(
                     "/api/v1/auth/register",
                     headers={"X-Declaracao": "privacidade-v1"},
                     json={
@@ -100,9 +99,10 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
                         "email": "engenharia@cariocasolar.com.br",
                         "password": "Solar@2026",
                     },
-                ).status_code
-                == 201
             )
+            assert _reg.status_code == 201
+            from _entitlement_test_helper import grant_test_access_window
+            grant_test_access_window(test_engine, _reg.json()["user"]["integrador_id"])
 
             proj_res = client.post(
                 "/api/v1/projects",

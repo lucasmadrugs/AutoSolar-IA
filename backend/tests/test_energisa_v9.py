@@ -92,6 +92,8 @@ def account(tmp_path_factory):
             },
         )
         assert profile.status_code == 200
+        from _entitlement_test_helper import grant_test_access_window
+        grant_test_access_window(engine, result.json()['user']['integrador_id'])
         yield client, engine
         client.close()
     engine.dispose()
