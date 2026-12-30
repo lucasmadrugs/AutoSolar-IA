@@ -13,9 +13,10 @@ from app.core.ddl_guard import ddl_guard
 
 logger = logging.getLogger(__name__)
 
-# Tabelas das migrations 011 a 013: aplicação exclusivamente manual em PostgreSQL após backup fresco.
+# Tabelas das migrations 011 a 013 e 016: aplicação exclusivamente manual em PostgreSQL após backup fresco.
 MANUAL_MIGRATION_TABLES: frozenset[str] = frozenset(
     {
+        "user_mfa",
         "admin_crm_cards",
         "admin_crm_events",
         "beta_invites",
@@ -44,6 +45,7 @@ class RuntimeSchemaStatus:
     crm_reason: str | None = None
     entitlements_reason: str | None = None
     beta_ready: bool = True
+    mfa_ready: bool = True
 
 
 _runtime_schema_status: RuntimeSchemaStatus | None = None
@@ -195,12 +197,12 @@ def check_readiness(db: Session) -> bool:
     conn = db.connection()
     if conn.dialect.name == "postgresql":
         status = verify_postgres_runtime(conn)
-        return status.crm_ready and status.entitlements_ready and status.beta_ready
+        return status.crm_ready and status.entitlements_ready and status.beta_ready and status.mfa_ready
     return _sqlite_ready(conn, MANUAL_MIGRATION_TABLES) and is_entitlements_schema_ready(db)
 
 
 def refresh_postgres_schema_status(connection) -> RuntimeSchemaStatus:
-    """Inspeciona (somente leitura, sem DDL) o estado das migrations manuais 011 a 013 no PostgreSQL."""
+    """Inspeciona (somente leitura, sem DDL) o estado das migrations manuais 011 a 013 e 016 no PostgreSQL."""
     crm_ok, crm_reason = _probe_crm_postgres(connection)
     ent_ok, ent_reason = _probe_entitlements_postgres(connection)
     ready = _manual_tables_ready(connection)
@@ -215,9 +217,17 @@ def refresh_postgres_schema_status(connection) -> RuntimeSchemaStatus:
         logger.warning("CRM em modo degradado (migration 011 pendente): %s", crm_reason)
     if not ent_ok:
         logger.warning("Concessões em modo degradado (migration 012 pendente): %s", ent_reason)
+    mfa_ok = "user_mfa" in ready and bool(connection.scalar(text("""
+        SELECT EXISTS (SELECT FROM pg_policies WHERE schemaname='public' AND tablename='audit_logs'
+          AND policyname='admin_audit_private' AND permissive='RESTRICTIVE' AND cmd='SELECT'
+          AND 'autosolar_tenant' = ANY(roles))
+    """)))
+    if not mfa_ok:
+        logger.warning("Autenticação degradada. Confira a migração 016.")
     status = RuntimeSchemaStatus(
         crm_ready=bool(crm_ok),
         beta_ready=beta_ok,
+        mfa_ready=mfa_ok,
         entitlements_ready=bool(ent_ok),
         crm_reason=crm_reason,
         entitlements_reason=ent_reason,
@@ -343,7 +353,7 @@ def apply_postgres_rls_context(
 def init_db() -> None:
     """Cria tabelas base e aplica migrações leves idempotentes.
 
-    Em PostgreSQL, as migrations 011 (CRM), 012 (concessões) e 013 (beta)
+    Em PostgreSQL, as migrations 011 (CRM), 012 (concessões), 013 (beta) e 016 (2FA)
     devem ser aplicadas manualmente após backup fresco.
     """
     from app.models import (  # noqa: F401

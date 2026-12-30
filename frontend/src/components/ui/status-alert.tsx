@@ -31,8 +31,8 @@ const ALERT_CONFIG: Record<
     role: "alert",
     label: "Bloqueante",
     containerClass: "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]",
-    badgeClass: "border-[var(--danger)] border-dashed bg-[var(--surface)] text-[var(--danger-text)]",
-    iconClass: "text-[var(--danger)]",
+    badgeClass: "border-[var(--danger-border)] border-dashed bg-[var(--surface)] text-[var(--danger-text)]",
+    iconClass: "text-[var(--danger-icon)]",
     Icon: ShieldAlert,
   },
   warning: {
@@ -40,7 +40,7 @@ const ALERT_CONFIG: Record<
     label: "Aviso",
     containerClass: "border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)]",
     badgeClass: "border-[var(--warning-border)] bg-[var(--surface)] text-[var(--warning-text)]",
-    iconClass: "text-[var(--warning)]",
+    iconClass: "text-[var(--warning-icon)]",
     Icon: AlertTriangle,
   },
   info: {
@@ -48,7 +48,7 @@ const ALERT_CONFIG: Record<
     label: "Nota técnica",
     containerClass: "border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--ink)]",
     badgeClass: "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)]",
-    iconClass: "text-[var(--navy-800)]",
+    iconClass: "text-[var(--link)]",
     Icon: Info,
   },
   success: {
@@ -56,7 +56,7 @@ const ALERT_CONFIG: Record<
     label: "Conferido",
     containerClass: "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]",
     badgeClass: "border-[var(--success-border)] bg-[var(--surface)] text-[var(--success-text)]",
-    iconClass: "text-[var(--success)]",
+    iconClass: "text-[var(--success-icon)]",
     Icon: CheckCircle2,
   },
 };

@@ -219,7 +219,7 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
               className={cn(
                 "app-focus flex min-h-10 shrink-0 grow items-center justify-center gap-1.5 rounded-md px-2 text-xs font-semibold enabled:cursor-pointer",
                 current
-                  ? "bg-[var(--navy-950)] text-white"
+                  ? "bg-[var(--active-bg)] text-[var(--active-fg)] ring-1 ring-[var(--active-border)]"
                   : locked
                     ? "text-[var(--ink-subtle)]"
                     : "text-[var(--ink)] hover:bg-[var(--surface-subtle)]",
@@ -228,7 +228,7 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
               {locked ? (
                 <LockKeyhole size={14} />
               ) : complete ? (
-                <CheckCircle2 size={16} className={current ? "text-white" : "text-[var(--success-text)]"} />
+                <CheckCircle2 size={16} className={current ? "text-[var(--active-fg)]" : "text-[var(--success-text)]"} />
               ) : (
                 <span
                   className={cn(
@@ -245,7 +245,7 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
                   aria-hidden="true"
                   className={cn(
                     "grid min-w-5 place-items-center rounded-full px-1 text-[11px] font-bold",
-                    current ? "bg-[var(--amber-400)] text-[var(--navy-950)]" : "bg-[var(--amber-100,#fef3c7)] text-[var(--amber-800,#92400e)]",
+                    current ? "bg-[var(--amber-400)] text-[var(--on-amber)]" : "bg-[var(--amber-bg)] text-[var(--amber-700)]",
                   )}
                 >
                   {pendentes}
@@ -278,7 +278,7 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
             <button
               type="button"
               disabled={disabled}
-              className="app-focus min-h-7 cursor-pointer text-left font-semibold text-[var(--navy-800)] underline"
+              className="app-focus min-h-7 cursor-pointer text-left font-semibold text-[var(--link)] underline"
               onClick={() => navigate(jump.etapa_destino, jump.subetapa_destino, jump.campo_destino)}
             >
               Ir para: {steps.find((step) => step.id === jump.etapa_destino)?.titulo ?? jump.titulo}
@@ -297,7 +297,7 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
                 <button
                   type="button"
                   disabled={disabled}
-                  className="app-focus cursor-pointer text-left text-[var(--navy-800)] underline disabled:cursor-default"
+                  className="app-focus cursor-pointer text-left text-[var(--link)] underline disabled:cursor-default"
                   onClick={() =>
                     navigate(pendencia.etapa_destino, pendencia.subetapa_destino, pendencia.campo_destino)
                   }

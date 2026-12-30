@@ -56,7 +56,7 @@ export function CrmUsage({ company: c, archived, save }: { company: Usage; archi
       {c.fraud_alerts && c.fraud_alerts.length > 0 && (
         <section
           role="alert"
-          className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950"
+          className="space-y-2 rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] p-4 text-[var(--warning-text)]"
         >
           <h3 className="text-sm font-semibold">Sinais antifraude (revisão humana)</h3>
           <p className="text-xs">
@@ -124,7 +124,7 @@ export function CrmUsage({ company: c, archived, save }: { company: Usage; archi
               }}
             >
               {exception && (
-                <p className="rounded-lg bg-amber-50 p-3 text-amber-950" role="alert">
+                <p className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3 text-[var(--warning-text)]" role="alert">
                   Já houve uso ou concessão para este CNPJ. Uma nova concessão exige exceção justificada.
                 </p>
               )}

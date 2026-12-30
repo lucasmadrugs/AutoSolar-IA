@@ -12,6 +12,7 @@ class Failure(RuntimeError):
 CHECKS = {
     "audit_logs": "acao IS NULL OR acao = ''",
     "integradores": "id IS NULL OR id = ''",
+    "user_mfa": "NOT EXISTS (SELECT FROM public.usuarios u WHERE u.id = t.usuario_id)",
     "usuarios": "NOT EXISTS (SELECT FROM public.integradores i WHERE i.id = t.integrador_id)",
     "clientes": "NOT EXISTS (SELECT FROM public.integradores i WHERE i.id = t.integrador_id)",
     "technical_profiles": "NOT EXISTS (SELECT FROM public.integradores i WHERE i.id = t.integrador_id)",
@@ -117,7 +118,9 @@ def check_runtime(connection):
             raise Failure("SCHEMA_012")
         if not status.beta_ready:
             raise Failure("SCHEMA_013")
-        return ["011", "012", "013"]
+        if not status.mfa_ready:
+            raise Failure("SCHEMA_016")
+        return ["011", "012", "013", "016"]
     finally:
         database.set_runtime_schema_status(previous)
 
