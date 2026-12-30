@@ -34,7 +34,7 @@ const jetbrainsMono = localFont({
 export const metadata: Metadata = {
   title: "AUTOSOLAR IA — Engenharia Fotovoltaica Inteligente para Integradores",
   description:
-    "Plataforma SaaS de engenharia fotovoltaica para integradores de energia solar no Brasil: leitura inteligente de faturas, dimensionamento determinístico, proposta PDF, conferência de ART/TRT, CAD DXF e homologação.",
+    "Da leitura da fatura ao dossiê para a concessionária: dimensionamento elétrico determinístico, proposta com payback, espelho para emissão da ART/TRT, unifilar .DXF e memorial para integradoras solares. O protocolo é feito pelo integrador.",
 };
 
 export default async function RootLayout({
