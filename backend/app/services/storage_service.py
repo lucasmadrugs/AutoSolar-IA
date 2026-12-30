@@ -613,7 +613,8 @@ def promote_draft_storage_key(
             _get_s3_client().copy_object(
                 Bucket=bucket,
                 CopySource={"Bucket": bucket, "Key": safe_current},
-                Key=target_key, IfNoneMatch="*",
+                Key=target_key,
+                IfNoneMatch="*",
             )
         except ClientError as exc:
             if exc.response.get("Error", {}).get("Code") in {"PreconditionFailed", "ConditionalRequestConflict"}:
@@ -670,7 +671,8 @@ def revert_promoted_storage_key(
         _get_s3_client().copy_object(
             Bucket=bucket,
             CopySource={"Bucket": bucket, "Key": safe_promoted},
-            Key=safe_draft, IfNoneMatch="*",
+            Key=safe_draft,
+            IfNoneMatch="*",
         )
         return bool(delete_private_file(safe_promoted, missing_ok=True))
     except Exception:
