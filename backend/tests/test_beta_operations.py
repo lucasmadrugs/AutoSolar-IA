@@ -197,3 +197,15 @@ def test_login_rejects_untrusted_origin_before_setting_cookie(local_api):
     client, _ = local_api
     response = client.post("/api/v1/auth/login", headers={"Origin": "https://evil.invalid"}, json={})
     assert response.status_code == 403 and "CSRF" in response.text
+
+
+def test_inventory_covers_excluded_backend_settings():
+    from app.core.config import Settings
+
+    inventory = ROOT / "docs/seguranca/inventario-segredos.md"
+    assert inventory.is_file()
+    text = inventory.read_text(encoding="utf-8")
+    for name, field in Settings.model_fields.items():
+        if field.exclude:
+            assert field.repr is False
+            assert f"`{name.upper()}`" in text
