@@ -1298,6 +1298,7 @@ export interface LegalConfirmation {
 }
 
 export interface AuthUserInfo {
+  admin_mfa_pending?: boolean;
   pending_legal: LegalConfirmation["document"][] | null;
   usuario_id: string;
   nome: string;
@@ -1328,6 +1329,7 @@ export interface RegisterIntegradorInput {
 }
 
 export interface LoginInput {
+  code?: string;
   email: string;
   password: string;
 }

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 import { MarketingPreference } from "./MarketingPreference";
+import { SecondFactor } from "./SecondFactor";
 import { PrivacyRights } from "./PrivacyRights";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { ImageUploadZone } from "@/components/profile/ImageUploadZone";
@@ -45,7 +46,7 @@ import { maskCNPJ, maskPhoneBR } from "@/lib/formatters";
 import { PROFESSIONAL_TITLES, type TechnicalProfileInput } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type ProfileTab = "empresa" | "rt" | "proposta" | "comunicacoes" | "direitos";
+type ProfileTab = "empresa" | "rt" | "proposta" | "comunicacoes" | "direitos" | "seguranca";
 
 const INITIAL_FORM: TechnicalProfileInput = {
   company_name: "",
@@ -64,7 +65,7 @@ const INITIAL_FORM: TechnicalProfileInput = {
 export default function TechnicalProfilePage() {
   const router = useRouter();
   const { user, refreshUser } = useAuth();
-  const [activeTab, setActiveTab] = useState<ProfileTab>("empresa");
+  const [activeTab, setActiveTab] = useState<ProfileTab>(user?.admin_mfa_pending ? "seguranca" : "empresa");
   const [form, setForm] = useState<TechnicalProfileInput>(INITIAL_FORM);
   const [isComplete, setIsComplete] = useState(false);
   const [justUnlockedOnboarding, setJustUnlockedOnboarding] = useState(false);
@@ -263,6 +264,7 @@ export default function TechnicalProfilePage() {
     { id: "rt", label: "Responsável Técnico", Icon: UserCheck, ready: rtReady },
     { id: "proposta", label: "Identidade da Proposta", Icon: Palette },
     { id: "comunicacoes", label: "Comunicações", Icon: Mail },
+    { id: "seguranca", label: "Segurança", Icon: ShieldCheck },
     { id: "direitos", label: "Privacidade e dados", Icon: ShieldCheck },
   ];
 
@@ -434,6 +436,8 @@ export default function TechnicalProfilePage() {
           </div>
           <div className="surface-sheet h-72 xl:col-span-4" />
         </SkeletonGroup>
+      ) : activeTab === "seguranca" ? (
+        user && <SecondFactor key={user.usuario_id} />
       ) : activeTab === "direitos" ? (
         user && <PrivacyRights key={user.usuario_id} userId={user.usuario_id} />
       ) : activeTab === "comunicacoes" ? (
