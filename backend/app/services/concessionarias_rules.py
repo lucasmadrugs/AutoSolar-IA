@@ -1628,14 +1628,11 @@ CONCESSIONARIAS_CAD_RULES: dict[str, ConcessionariaCadRule] = {
     item.utility_key: item for item in _ALL_UTILITIES_LIST
 }
 
-# Aliases legados e nomes alternativos (100% retrocompatibilidade com projetos antigos e testes)
+# Só nomes históricos unívocos. O nome de um grupo não seleciona uma subsidiária.
 LEGACY_UTILITY_ALIASES: dict[str, str] = {
-    "CPFL": "CPFL Paulista",
     "Cemig": "Cemig-D",
-    "Neoenergia": "Neoenergia Coelba",
     "Copel": "Copel-DIS",
     "Celesc": "Celesc-DIS",
-    "Equatorial": "Equatorial GO",
     "RGE": "RGE Sul",
     "Coelba": "Neoenergia Coelba",
     "Celpe": "Neoenergia Celpe",
@@ -1725,7 +1722,7 @@ UNIVERSAL_ABNT_CAD_RULE = ConcessionariaCadRule(
 
 
 def get_concessionaria_rule(utility_company: str | None, *, preserve_legacy_key: bool = True) -> ConcessionariaCadRule:
-    """Retorna a regra técnica completa da concessionária (com retrocompatibilidade para os 8 aliases legados e Modelo Universal ABNT)."""
+    """Retorna a regra técnica completa da concessionária (com nomes históricos unívocos e Modelo Universal ABNT)."""
     raw = (utility_company or "").strip()
     if _normalize_search(raw) in ("universal", "universal_abnt", "universal abnt", "modelo universal", "modelo universal abnt"):
         return UNIVERSAL_ABNT_CAD_RULE
@@ -1735,7 +1732,7 @@ def get_concessionaria_rule(utility_company: str | None, *, preserve_legacy_key:
         return dataclasses.replace(UNIVERSAL_ABNT_CAD_RULE, utility_key=raw or "Pendente",
                                    display_name="Distribuidora pendente de revisão", states=())
     rule = CONCESSIONARIAS_CAD_RULES[canonical_key]
-    if preserve_legacy_key and raw in ("CPFL", "Cemig", "Neoenergia", "Copel", "Celesc", "Equatorial"):
+    if preserve_legacy_key and raw in ("Cemig", "Copel", "Celesc"):
         return dataclasses.replace(rule, utility_key=raw)
     return rule
 

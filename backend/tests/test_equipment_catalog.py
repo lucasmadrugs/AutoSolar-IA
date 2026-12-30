@@ -97,8 +97,8 @@ def test_new_item_appears_once_without_fabricating_documents(db, monkeypatch, tm
     assert doc.inmetro_registry == ""
     assert doc.datasheet_source_type == "reference"
     assert doc.official_source_url == item["official_source_url"]
-    guide = PdfReader(tmp_path / doc.inmetro_filename).pages[0].extract_text()
-    assert "Não constitui certificado nem comprova registro" in guide
+    assert not doc.inmetro_filename and not doc.inmetro_url
+    assert not list(tmp_path.glob("inmetro_*.pdf"))
     assert library.sync_suppliers_equipment_library(db)["newly_added"] == 0
     assert db.scalars(select(EquipmentDocument)).one().id == original_id
 
@@ -206,7 +206,7 @@ def approved(tmp_path, monkeypatch):
     return item
 
 
-@pytest.mark.parametrize("problem", ["missing_sheet", "missing_query", "inactive", "other_model", "pending", "corrupt"])
+@pytest.mark.parametrize("problem", ["missing_sheet", "missing_query", "inactive", "other_model", "other_suffix", "no_aldo", "pending", "corrupt"])
 def test_block_unverified_aldo(db, approved, problem, tmp_path):
     row = approved["provenance"]
     if problem == "missing_sheet":
@@ -217,6 +217,10 @@ def test_block_unverified_aldo(db, approved, problem, tmp_path):
         row["inmetro"]["status"] = "Suspenso"
     elif problem == "other_model":
         row["inmetro"]["modelo"] += "-X"
+    elif problem == "other_suffix":
+        row["inmetro"]["linha"] = row["inmetro"]["linha"].replace(row["modelo"], row["modelo"] + "-PLUS")
+    elif problem == "no_aldo":
+        row["url_aldo"] = ""
     elif problem == "pending":
         row["resultado"] = "pendente"
     else:
@@ -258,21 +262,23 @@ def test_bom_selects_exact_global_files(db, tmp_path, monkeypatch, item):
     project = Project(
         code="QA", client_name="Teste", utility_company="Enel SP",
         system_power_kwp=16.38, inverter_power_kw=item["specs"]["power_kw"],
+        inverter_model=item["model_name"],
         sizing_details={
+            "module_model": module["model_name"],
             "selected_module_doc_id": docs["module"].id,
             "selected_inverter_doc_id": docs["inverter"].id,
             "bom": {"values": {"inmetro": "Conferir documentação"}},
         },
     )
     selected = library.match_project_equipment_docs(db, project)
-    assert selected == (docs["module"], docs["inverter"])
+    assert selected == (None, docs["inverter"])  # ficha legada sem proveniência e registro do módulo
     pdf = PdfReader(io.BytesIO(library.build_datasheets_and_inmetro_bundle_pdf(project, *selected)))
     expected = [page.get_contents().get_data()
-                for name in (module["official_datasheet_file"], item["official_datasheet_file"], item["official_inmetro_file"])
+                for name in (item["official_datasheet_file"], item["official_inmetro_file"])
                 for page in PdfReader(tmp_path / name).pages]
     assert [page.get_contents().get_data() for page in pdf.pages[1:]] == expected
     assert "Consulta oficial" in pdf.pages[0].extract_text()
-    assert library.equipment_documents_linked(project, *selected) == (False, False)
+    assert library.equipment_documents_linked(project, *selected) == (False, True)
 
 
 

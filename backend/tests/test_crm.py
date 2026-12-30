@@ -44,7 +44,7 @@ def create_project(client, name="Cliente Solar"):
     res = client.post("/api/v1/projects", headers={"X-Declaracao": "dados-cliente-v1"}, json={
         "client_name": name,
         "installation_address": "Rua do Sol, 10",
-        "utility_company": "CPFL",
+        "utility_company": "CPFL Paulista",
         "consumption_history": [{"month": "JAN/26", "kwh": 500}],
     })
     assert res.status_code == 201, res.text
@@ -249,7 +249,7 @@ def test_project_lists_filter_by_stage_with_existing_filters(client):
         assert len(client.get(path).json()) == 2
         assert [p["id"] for p in client.get(path, params={"etapa": "Dimensionado"}).json()] == [fresh["id"]]
         assert client.get(path, params={"etapa": "Pagamento"}).json() == []
-        params = {"etapa": "Instalação Agendada", "utility": "CPFL", "search": "padaria"}
+        params = {"etapa": "Instalação Agendada", "utility": "CPFL Paulista", "search": "padaria"}
         result = client.get(path, params=params).json()
         assert len(result) == 1 and result[0]["code"] == scheduled["code"]
         assert result[0]["data_instalacao"] == "2027-01-03"

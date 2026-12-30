@@ -12,6 +12,15 @@ from app.services.concessionarias_rules import (
 from . import REVIEW_REQUIRED, module_for
 
 
+STUDY_REASON = "ESCOPO_ESTUDO · Somente estudo. O pacote para esta distribuidora ainda não foi validado para protocolo."
+
+
+def supports_ready(utility, code):
+    from .neo_gd.profiles import ELEKTRO
+
+    return code == ELEKTRO and resolve_utility_key(utility) == "Neoenergia Elektro"
+
+
 def require_utility(project) -> None:
     if requires_utility_review(project.utility_company):
         raise HTTPException(422, REVIEW_REQUIRED)
@@ -82,10 +91,8 @@ def protocol_status(project, module, slug, cfg, layout, entry, supported, site, 
     """
     Calcula o estado de protocolo e bloqueios de exportação de forma transversal para TODOS os grupos.
     - Erro grave (violação objetiva de norma) bloqueia exportação em qualquer grupo citando norma/item.
-    - `apto_para_protocolo` só é True quando não há erros, avisos, templates ausentes, pendências ou revisão visual pendente.
-    - A localização SIRGAS2000 precisa estar confirmada no mapa, sem divergências.
+    - O status comum é sempre estudo. A revisão específica avalia o recorte liberado.
     """
-    from app.services.location import confirmed
 
     pending = requires_utility_review(project.utility_company)
     errors: list[str] = [REVIEW_REQUIRED] if pending else []
@@ -129,20 +136,10 @@ def protocol_status(project, module, slug, cfg, layout, entry, supported, site, 
                 errors.extend(module.document_errors(project, cfg, site, status))
 
         status["bloqueios_exportacao"] = _dedupe(errors)
-        status["apto_para_protocolo"] = bool(
-            not getattr(module, "FORCE_STUDY_ONLY", False)
-            and not status["bloqueios_exportacao"]
-            and confirmed(project)
-            and not confirmed(project)["warnings"]
-            and entry
-            and not entry.errors
-            and not entry.warnings
-            and supported
-            and reviewed
-            and all(item.status == "ok" for item in checks)
-            and all(value == "oficial" for value in status["entregaveis"].values())
-            and not status["status_assinatura"]
-        )
+        # Somente neo_gd.evidence.evaluate pode promover o recorte Elektro.
+        # ICP é uma orientação textual, nunca uma prova de assinatura.
+        if getattr(module, "FORCE_STUDY_ONLY", True) and code != "NEO-ELEKTRO":
+            status["alertas_normativos"] = [*status["alertas_normativos"], STUDY_REASON]
     else:
         # Mesmo sem módulo dedicado, violações graves de norma elétrica/potência/rateio bloqueiam exportação citando a norma.
         # Faltas cadastrais (ex.: perfil RT incompleto) seguem como pendência bloqueando o modo "pronto", sem impedir rascunho de estudo.

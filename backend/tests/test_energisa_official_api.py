@@ -60,7 +60,8 @@ def _prepared(account, large=False):
             ("inverter", "Sungrow", p.inverter_model),
         ]:
             key = category + "_doc_id"
-            orig = db.get(EquipmentDocument, conf[key])
+            reference = "Jinko Tiger Neo N-Type 555W TOPCon" if category == "module" else project.inverter_model
+            orig = db.query(EquipmentDocument).filter_by(category=category, model_name=reference).one()
             doc = EquipmentDocument(
                 integrador_id=project.integrador_id,
                 category=category,

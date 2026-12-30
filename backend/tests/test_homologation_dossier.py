@@ -115,7 +115,7 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
             assert lib_list.status_code == 200
             initial_docs = lib_list.json()
             assert len(initial_docs) >= 7
-            assert any(d["category"] == "module" and d["inmetro_url"] for d in initial_docs)
+            assert all(not d["inmetro_url"] or "inmetro_consulta_" in d["inmetro_url"] for d in initial_docs)
             assert any(d["category"] == "inverter" and d["datasheet_url"] for d in initial_docs)
 
             sample_pdf, _ = generate_sample_invoice_pdf("cpfl_residencial")
@@ -176,8 +176,10 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
             assert hom["calculations"]["dc_voltage_drop_pct"] <= 2.0
             assert hom["calculations"]["ac_voltage_drop_pct"] <= 2.0
             assert hom["has_blocking_errors"] is False
-            assert hom["linked_module_doc"] is not None
-            assert hom["linked_inverter_doc"] is not None
+            assert hom["linked_module_doc"] is None
+            assert hom["linked_inverter_doc"] is None
+            assert any(c["code"] == "INMETRO_DOCS" and c["status"] == "warning"
+                       and "Modelo não verificado" in c["detail"] for c in hom["checklist"])
             assert len(hom["package_files"]) == 8
             pkg_names = {item["filename"] for item in hom["package_files"]}
             assert "02_Memorial_Descritivo_Tecnico.pdf" not in pkg_names
@@ -371,7 +373,7 @@ def test_unified_dossier_with_nullable_client_document_and_minimal_profile(tmp_p
                     "client_name": "Cliente Sem Documento",
                     "client_document": "",
                     "installation_address": "Rua das Flores, 10 - Campinas/SP",
-                    "utility_company": "CPFL",
+                    "utility_company": "CPFL Paulista",
                     "connection_type": "Monofásico",
                     "tariff_brl_kwh": 0.92,
                     "consumption_history": [{"month": "Jan/26", "kwh": 450}],

@@ -436,3 +436,36 @@ def test_documents_origin_controls_supply_the_only_values_for_summary(env):
             assert fields[key]["valor"][0]["uc_number"] == allocation["uc_number"]
         else:
             assert fields[key]["valor"] == value
+
+
+def test_individual_document_expires_after_equipment_change(env):
+    client, _, _ = env
+    project = _create_project(client, utility="CPFL Paulista")
+    root = "/api/v1/projects/" + project["id"]
+    generated = client.post(root + "/homologation/document/datasheets", headers=EXPORT_HEADERS)
+    assert generated.status_code == 200, generated.text[:150] if generated.status_code != 200 else ""
+    before = client.get(root + "/guided-flow").json()
+    assert "documento_datasheets" in before["invalidation"]["generated_fingerprints"]
+    assert client.get(root).json()["versao"] == project["versao"]
+    changed = client.patch(root, headers=url_version_headers(client, root), json={"module_count_override": 9})
+    assert changed.status_code == 200
+    after = client.get(root + "/guided-flow").json()
+    assert "documento_datasheets" in after["invalidation"]["desatualizados"]
+    assert after["revisao_final"]["bloqueado_exportacao_pronto"]
+    assert client.post(root + "/homologation/document/datasheets", headers=EXPORT_HEADERS).status_code == 200
+    assert "documento_datasheets" not in client.get(root + "/guided-flow").json()["invalidation"]["desatualizados"]
+
+
+def test_simulation_never_refreshes_saved_document_and_new_package_replaces_stale(env):
+    client, _, _ = env
+    project = _create_project(client, utility="CPFL Paulista")
+    root = "/api/v1/projects/" + project["id"]
+    document = root + "/homologation/document/datasheets"
+    assert client.post(document, headers=EXPORT_HEADERS).status_code == 200
+    assert client.patch(root, headers=url_version_headers(client, root), json={"utility_company": "Light"}).status_code == 200
+    assert client.post(document, headers=EXPORT_HEADERS, json={"module_doc_id": None}).status_code == 200
+    assert "documento_datasheets" in client.get(root + "/guided-flow").json()["invalidation"]["desatualizados"]
+    version = client.get(root).json()["versao"]
+    assert client.post(root + "/homologation/dossier/zip", headers=EXPORT_HEADERS).status_code == 200
+    assert not client.get(root + "/guided-flow").json()["invalidation"]["desatualizados"]
+    assert client.get(root).json()["versao"] == version

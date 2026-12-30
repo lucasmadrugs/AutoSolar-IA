@@ -590,7 +590,7 @@ def evaluate_homologation_dossier(
     inmetro_detail = (
         "Fichas e documentos aplicáveis vinculados. Confira a validade dos registros."
         if inmetro_ok
-        else f"Documentos oficiais ausentes para: {'; '.join(missing_models)}. Referências do catálogo não comprovam registro."
+        else f"Modelo não verificado. Confira modelo exato, ficha oficial e registro INMETRO ativo para: {'; '.join(missing_models)}. Referências do catálogo não comprovam registro."
     )
     if bom:
         inmetro_detail += " Inversor principal · " + v["inmetro"]
@@ -1427,13 +1427,17 @@ def generate_technical_memorial_pdf(
     sizing = project.sizing_details or {}
     bom = sizing.get("bom")
     dc_target = 3
-    mod_ref = dossier.linked_module_doc.inmetro_registry if dossier.linked_module_doc else "A verificar"
-    inv_ref = dossier.linked_inverter_doc.inmetro_registry if dossier.linked_inverter_doc else "A verificar"
+    def registry(doc):
+        # Um número digitado na ficha privada não comprova um registro ativo.
+        if not doc or doc.integrador_id is not None:
+            return "Modelo não verificado"
+        return doc.inmetro_registry or "Modelo não verificado"
+
+    mod_ref = registry(dossier.linked_module_doc)
+    inv_ref = registry(dossier.linked_inverter_doc)
     inv_protection = "Proteção 27/59/81O/81U + Anti-ilhamento NBR IEC 62116"
     if bom:
-        if not dossier.linked_module_doc or not dossier.linked_module_doc.integrador_id:
-            mod_ref = "Conferir registro oficial do módulo"
-        if not dossier.linked_inverter_doc or not dossier.linked_inverter_doc.integrador_id or bom["values"]["exempt"] or sizing["inverter_unit_power_kw"] > 75:
+        if bom["values"]["exempt"] or sizing["inverter_unit_power_kw"] > 75:
             inv_ref = bom["values"]["inmetro"]
         inv_protection = protection(bom["values"])[1] + " · conferir anti-ilhamento na ficha"
     html_doc = f"""<!DOCTYPE html>

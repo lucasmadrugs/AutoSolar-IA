@@ -158,6 +158,13 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
             assert chk["mandatory_total"] >= 9
             assert any("Light" in item["title"] for item in chk["items"])
 
+            path = f"/api/v1/projects/{pid}/delivery-checklist"
+            attempt = client.put(path, headers=url_version_headers(client, path),
+                                 json={"toggle_code": "certificados_inmetro", "checked": True})
+            assert attempt.status_code == 200
+            cert = next(i for i in attempt.json()["items"] if i["code"] == "certificados_inmetro")
+            assert not cert["completed"] and not cert["manual_checked"]
+
             # Marca item manual (protocolo_portal) e salva nº de protocolo
             upd_res = client.put(
                 f"/api/v1/projects/{pid}/delivery-checklist", headers=url_version_headers(client, f"/api/v1/projects/{pid}/delivery-checklist"),
@@ -293,7 +300,7 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
             assert up_hom["calculations"]["voc_within_limit"] is True
             assert "√3" in up_hom["calculations"]["ac_formula_text"]
 
-            # 10. Regressão: filtro por concessionária canônica ("CPFL Paulista") encontra projeto legado ("CPFL")
+            # 10. Regressão: o grupo não identifica uma distribuidora, mas a seleção explícita continua filtrável.
             leg_res = client.post(
                 "/api/v1/projects",
                 headers={"X-Declaracao": "dados-cliente-v1"},
@@ -308,11 +315,11 @@ def test_all_brazilian_utilities_diagram_library_multifilar_and_delivery_checkli
                     "module_power_wp": 555,
                 },
             )
-            assert leg_res.status_code == 201
-            leg_id = leg_res.json()["id"]
+            assert leg_res.status_code == 422
+            assert "Selecione a distribuidora" in leg_res.text
             filtered = client.get("/api/v1/projects", params={"utility": "CPFL Paulista"})
             assert filtered.status_code == 200
-            assert any(p["id"] == leg_id for p in filtered.json())
+            assert any(p["id"] == parallel_id for p in filtered.json())
     finally:
         app.dependency_overrides.clear()
         settings.upload_dir = original_upload_dir

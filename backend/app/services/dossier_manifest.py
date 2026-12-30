@@ -10,6 +10,8 @@ from app.services.ess_review import build_ess_review, effective_pronto
 from app.services.dossier_crosscheck import CrossCheckReport
 from app.services.engineering_validations import NORMATIVE_SOURCES
 
+from app.services.utility_modules.protocol import STUDY_REASON, supports_ready
+
 MANIFEST_VERSION = "dossier_manifest_v1"
 
 
@@ -59,6 +61,8 @@ def readiness_reasons(project, profile, dossier, eng, crosscheck, stale=None, *,
     elif sigla == "RGE":
         from app.services.utility_modules.cpfl_gd.validation import RGE_STUDY_PENDING_REASON
         reasons.append(RGE_STUDY_PENDING_REASON)
+    elif not report and not supports_ready(getattr(project, "utility_company", ""), sigla):
+        reasons.append(STUDY_REASON)
     if not crosscheck.passed or not crosscheck.checked_fields_count or crosscheck.divergences:
         reasons.append("CROSSCHECK · Conferência cruzada incompleta ou divergente")
         reasons.extend(f"{d.field} · {d.value_a} × {d.value_b}" for d in crosscheck.divergences)
@@ -86,12 +90,12 @@ def _safe_manifest_filename(name: str) -> str:
 
 
 def export_manifest(manifest):
-    """Publicar só provas da revisão no pronto Elektro; preservar pronto completo nas demais; estudo com aviso interno."""
-    from app.services.utility_modules.neo_gd.profiles import ELEKTRO
+    """Somente o pacote conferido da Elektro pode sair da revisão interna."""
 
     templates = manifest.get("templates") or {}
     is_ready = manifest.get("export_mode") == "pronto" and not manifest.get("readiness_reasons")
-    if templates.get("code") == ELEKTRO and is_ready:
+    eligible = supports_ready(manifest.get("utility_company"), templates.get("code"))
+    if eligible and is_ready and manifest.get("apto_para_protocolo") is True:
         documents = dict(templates.get("documents", {}))
         for item in manifest.get("files", []):
             name = item["filename"]
@@ -121,37 +125,14 @@ def export_manifest(manifest):
             for k, v in templates["documents"].items()
         }
 
-    if is_ready and manifest.get("apto_para_protocolo") is True:
-        return {
-            "manifest_version": manifest.get("manifest_version"),
-            "compartilhavel": True,
-            "aviso_interno": None,
-            "export_mode": "pronto",
-            "apto_para_protocolo": True,
-            "platform_version": manifest.get("platform_version"),
-            "engineering_schema_version": manifest.get("engineering_schema_version"),
-            "engineering_rules_version": manifest.get("engineering_rules_version"),
-            "input_fingerprint": manifest.get("input_fingerprint"),
-            "project_code": manifest.get("project_code"),
-            "utility_company": manifest.get("utility_company"),
-            "norm": manifest.get("norm"),
-            "templates": safe_templates,
-            "equipment": manifest.get("equipment"),
-            "readiness_reasons": [],
-            "alerts": list(manifest.get("alerts") or []),
-            "art_trt": manifest.get("art_trt"),
-            "ess_review": manifest.get("ess_review"),
-            "blockers": manifest.get("blockers"),
-            "crosscheck": manifest.get("crosscheck"),
-            "approval": dict(manifest.get("approval") or {}),
-            "files": safe_files,
-        }
-
+    reasons = list(manifest.get("readiness_reasons") or [])
+    if not reasons and not eligible:
+        reasons.append(STUDY_REASON)
     return {
         "manifest_version": manifest.get("manifest_version"),
         "compartilhavel": False,
         "aviso_interno": _INTERNAL_STUDY_WARNING,
-        "export_mode": manifest.get("export_mode", "estudo"),
+        "export_mode": "estudo",
         "apto_para_protocolo": False,
         "platform_version": manifest.get("platform_version"),
         "engineering_schema_version": manifest.get("engineering_schema_version"),
@@ -162,7 +143,7 @@ def export_manifest(manifest):
         "norm": manifest.get("norm"),
         "templates": safe_templates,
         "equipment": manifest.get("equipment"),
-        "readiness_reasons": list(manifest.get("readiness_reasons") or []),
+        "readiness_reasons": reasons,
         "alerts": list(manifest.get("alerts") or []),
         "art_trt": manifest.get("art_trt"),
         "ess_review": manifest.get("ess_review"),

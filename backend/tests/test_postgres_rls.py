@@ -74,7 +74,7 @@ def test_rls_postgres(engine, monkeypatch):
         assert client.post("/api/v1/auth/refresh").status_code == 200
         response = client.post("/api/v1/projects", headers={"X-Declaracao": "dados-cliente-v1"}, json={
             "client_name": "Cliente Solar", "installation_address": "Rua do Sol, 10",
-            "utility_company": "CPFL", "consumption_history": [{"month": "JAN/26", "kwh": 500}],
+            "utility_company": "CPFL Paulista", "consumption_history": [{"month": "JAN/26", "kwh": 500}],
         })
         assert response.status_code == 201, response.text
         ids.append((tenant, response.json()["id"]))
@@ -312,7 +312,7 @@ def test_postgres_quota_races(engine, monkeypatch, tmp_path, kind):
                     with_client.cookies.update(client.cookies)
                     return with_client.post("/api/v1/projects", headers={"X-Declaracao": "dados-cliente-v1"},
                                             json={"client_name": "Teste", "installation_address": "Rua Solar, 10",
-                                                  "utility_company": "CPFL", "consumption_history": [
+                                                  "utility_company": "CPFL Paulista", "consumption_history": [
                                                       {"month": "JAN/26", "kwh": 500}]}).status_code
                 if kind == "storage":
                     put_private_bytes(db=db, storage_key=f"tenants/{tenant}/perfil/logo/{i}", raw_bytes=b"data")

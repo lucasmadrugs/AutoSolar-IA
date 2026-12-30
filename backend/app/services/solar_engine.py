@@ -12,9 +12,11 @@ from sqlalchemy.orm import Session
 
 from app.models.equipment_document import EquipmentDocument
 from app.schemas.sizing import QuickSizingRequest, QuickSizingResponse
-from app.services.concessionarias_rules import get_concessionaria_rule
+from app.services.concessionarias_rules import get_concessionaria_rule, requires_utility_review
 from app.services.irradiation import reference
 from app.services.equipment_library import (
+    exact_document,
+    verified_catalog_document,
     get_accessible_equipment_doc,
 )
 
@@ -180,6 +182,7 @@ def _parse_first_number(text: str, default: float) -> float:
 
 
 def _module_spec_from_doc(doc: EquipmentDocument, fallback_wp: int) -> dict[str, Any]:
+    verified = verified_catalog_document(doc)
     s = doc.specs_json or {}
     wp = int(_parse_first_number(str(s.get("power_wp") or doc.power_label), float(fallback_wp)))
     wp = max(330, min(750, wp))
@@ -200,9 +203,9 @@ def _module_spec_from_doc(doc: EquipmentDocument, fallback_wp: int) -> dict[str,
         "imp": imp,
         "beta_voc": float(s.get("beta_voc") or -0.25),
         "efficiency_pct": float(s.get("efficiency_pct") or 21.8),
-        "inmetro_registry": doc.inmetro_registry or "",
+        "inmetro_registry": doc.inmetro_registry if verified else "",
         "datasheet_url": doc.datasheet_url,
-        "inmetro_url": doc.inmetro_url,
+        "inmetro_url": doc.inmetro_url if verified else None,
     }
 
 
@@ -268,20 +271,15 @@ def _find_matching_library_doc(
     docs = db.execute(stmt).scalars().all()
     if not docs:
         return None
-    hint_l = re.sub(r"^\d+\s*x\s+", "", (model_hint or "").lower()).strip()
+    hint_l = (model_hint or "").strip()
     if category == "module":
-        # A potência faz parte da identidade. A popularidade desempata somente entre iguais.
+        # A potência faz parte da identidade. Seleção ambígua não vincula ficha.
         docs = [
             doc for doc in docs
             if _parse_first_number(str((doc.specs_json or {}).get("power_wp") or doc.power_label), 0)
             == float(power_hint)
         ]
-    if hint_l:
-        for d in docs:
-            if d.model_name.strip().lower() == hint_l:
-                return d
-    # Não vincular a ficha de outro inversor por semelhança parcial de potência.
-    return docs[0] if category == "module" and docs else None
+    return exact_document(docs, hint_l)
 
 
 def _select_module_spec(
@@ -295,6 +293,7 @@ def _select_module_spec(
         doc = get_accessible_equipment_doc(db, module_doc_id, category="module", integrador_id=integrador_id)
         if doc is not None:
             return _module_spec_from_doc(doc, module_power_wp)
+        raise HTTPException(422, "Modelo não verificado. Selecione novamente o módulo.")
 
     base = MODULE_CATALOG.get(module_power_wp)
     if db is not None:
@@ -524,6 +523,9 @@ def calculate_quick_sizing(
     availability_cost = AVAILABILITY_COST_KWH[payload.connection_type]
     notes: list[str] = []
 
+    if requires_utility_review(payload.utility_company):
+        notes.append("Estudo. Selecione a distribuidora para conferir tensão e regras de conexão.")
+
     if payload.consumption_history:
         avg_consumption = sum(x.kwh for x in payload.consumption_history) / len(payload.consumption_history)
     elif payload.average_consumption_kwh is not None:
@@ -570,6 +572,9 @@ def calculate_quick_sizing(
             category="inverter",
             integrador_id=integrador_id,
         )
+
+        if selected_inv_doc is None:
+            raise HTTPException(422, "Modelo não verificado. Selecione novamente o inversor.")
 
     if selected_inv_doc is not None:
         unit_inv = _inverter_spec_from_doc(selected_inv_doc)
@@ -758,6 +763,9 @@ def calculate_quick_sizing(
         f"(taxa de disponibilidade {availability_cost} kWh — {payload.connection_type})."
     )
 
+    verified_inv = selected_inv_doc and verified_catalog_document(selected_inv_doc)
+    if not module_spec.get("inmetro_registry") or not verified_inv:
+        notes.append("Modelo não verificado. Confira as fichas e os registros INMETRO dos modelos exatos antes da revisão.")
     return QuickSizingResponse(
         irradiation_source="Estimativa regional" if daily_hsp else "Referência da concessionária",
         utility_company=payload.utility_company,
@@ -801,9 +809,9 @@ def calculate_quick_sizing(
         dc_voltage_limit_v=dc_limit,
         inverter_mppt_range_v=f"{unit_inv.mppt_min_v}–{unit_inv.mppt_max_v} V",
         inverter_max_input_current_a=unit_inv.max_input_current_a,
-        inverter_inmetro_registry=selected_inv_doc.inmetro_registry if selected_inv_doc else "",
+        inverter_inmetro_registry=selected_inv_doc.inmetro_registry if verified_inv else "",
         inverter_datasheet_url=selected_inv_doc.datasheet_url if selected_inv_doc else None,
-        inverter_inmetro_url=selected_inv_doc.inmetro_url if selected_inv_doc else None,
+        inverter_inmetro_url=selected_inv_doc.inmetro_url if verified_inv else None,
         fdi_percent=fdi_percent,
         fdi_status=fdi_status,
         string_configuration=string_config,
