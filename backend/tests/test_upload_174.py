@@ -208,3 +208,11 @@ def test_tampered_draft_metadata_cannot_change_download(change, code):
     with pytest.raises(HTTPException) as error:
         UploadedFileRef(**(ref | change))
     assert error.value.headers["X-Upload-Error"] == code
+
+
+def test_all_guided_upload_types_have_an_explicit_filter():
+    from typing import get_args
+    from app.api.v1.guided_flow import GuidedUploadKind
+
+    for kind in get_args(GuidedUploadKind):
+        assert ".pdf" in storage.ALLOWED_EXTENSIONS_BY_CATEGORY.get(kind, set()), kind

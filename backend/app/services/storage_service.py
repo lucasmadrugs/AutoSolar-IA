@@ -35,6 +35,7 @@ from app.core.file_security import (
     validate_uploaded_file_content,
 )
 from app.core.security_crypto import get_fernet
+from app.services.utility_modules.cpfl_gd import CPFL_UPLOADS
 
 logger = logging.getLogger("autosolar.storage")
 FILE_PREFIX = b"autosolar:fernet:v1:"
@@ -73,6 +74,8 @@ ALLOWED_EXTENSIONS_BY_CATEGORY: dict[str, set[str]] = {
     "neo_registro_modulo": {".pdf"},
     "neo_registro_inversor": {".pdf"},
 
+    # Mesma política dos documentos comuns para as finalidades já declaradas.
+    **{kind: {".pdf", ".jpg", ".jpeg", ".png", ".webp"} for kind in CPFL_UPLOADS},
     "identificacao_titular": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
     "vista_frontal_padrao": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
     "planta_situacao": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
