@@ -143,7 +143,13 @@ def preview(query):
 def read_site(project):
     cfg = project.homologation_config or {}
     site = cfg.get(KEY) or {}
+    canonical = getattr(project, "canonical_data", None)
+    cleared = set(canonical.get("cleared_fields") or []) if isinstance(canonical, dict) else set()
     uc = (getattr(project, "uc_number", None) or cfg.get("uc_number") or "").strip()
+    if not uc and "uc_number" not in cleared:
+        # Legado: UC só gravada em localizacao_v1.uc (antes da fonte canônica).
+        # Sem este fallback ela "some" no F5 e o ponto vinculado é descartado.
+        uc = str(site.get("uc") or "").strip()
     valid = site.get("address") == project.installation_address and site.get("uc") == uc
     return dict(
         version=site.get("version", ""),
@@ -184,7 +190,13 @@ def save_site(project, update, user_id, previous=None):
     address = project.installation_address.strip()
     if len(address) < 5:
         raise HTTPException(422, "Complete o endereço da instalação.")
-    points = dict(current["points"]) if update.uc == current["uc"] and previous in (None, address) else {}
+    # Save parcial (ex.: confirmar ponto manda só version+points): campo ausente
+    # preserva o valor atual; campo presente e vazio limpa explicitamente.
+    # Sem respeitar model_fields_set, o default "" apagava a UC canônica.
+    fields_set = update.model_fields_set
+    effective_uc = update.uc if "uc" in fields_set else current["uc"]
+    effective_mailing = update.mailing if "mailing" in fields_set else current["mailing"]
+    points = dict(current["points"]) if effective_uc == current["uc"] and previous in (None, address) else {}
     for role, choice in update.points.items():
         if choice is None:
             points.pop(role, None)
@@ -202,7 +214,7 @@ def save_site(project, update, user_id, previous=None):
             confirmed_by=str(user_id),
             confirmed_at=datetime.now(timezone.utc).isoformat(),
         )
-    site = dict(version=str(uuid4()), address=address, mailing=update.mailing, uc=update.uc, points=points)
+    site = dict(version=str(uuid4()), address=address, mailing=effective_mailing, uc=effective_uc, points=points)
     from app.services.canonical_source import apply_canonical_update
     cfg = dict(project.homologation_config or {})
     cfg[KEY] = site
@@ -214,7 +226,15 @@ def save_site(project, update, user_id, previous=None):
                 form["entry_longitude"] = None
                 cfg[form_key] = form
     project.homologation_config = cfg
-    apply_canonical_update(project, {"uc_number": update.uc, "mailing_address": update.mailing})
+    # effective_uc migra o legado location.uc para a fonte canônica; mailing
+    # ausente preserva, presente como None limpa o endereço de correspondência.
+    apply_canonical_update(
+        project,
+        {
+            "uc_number": effective_uc,
+            "mailing_address": effective_mailing if effective_mailing is not None else ("" if "mailing" in fields_set else None),
+        },
+    )
     if hasattr(project, "canonical_data"):
         canonical = dict(project.canonical_data or {})
         cleared = set(canonical.get("cleared_fields") or [])

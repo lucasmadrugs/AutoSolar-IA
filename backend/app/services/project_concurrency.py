@@ -432,12 +432,18 @@ def persist_draft_navigation_without_bump(
     etapa_atual: str | None,
     subetapa_atual: str | None,
     new_hom_cfg: dict[str, Any],
+    subetapa_informada: bool = False,
 ) -> None:
-    """Persiste etapa/subetapa atual sem incrementar project.versao (navegação não gera conflito)."""
+    """Persiste etapa/subetapa atual sem incrementar project.versao (navegação não gera conflito).
+
+    ``subetapa_informada`` (fields_set do payload) distingue omitir a
+    subetapa (preserva a atual) de enviar null explícito (limpa a atual);
+    sem isso, navegar para uma etapa sem subetapa ressuscitava a antiga.
+    """
     values: dict[str, Any] = {"homologation_config": new_hom_cfg}
     if etapa_atual is not None:
         values["draft_etapa"] = etapa_atual
-    if subetapa_atual is not None:
+    if subetapa_informada:
         values["draft_subetapa"] = subetapa_atual
     db.execute(
         update(Project.__table__)

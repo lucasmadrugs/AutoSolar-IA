@@ -1,6 +1,7 @@
 """Módulo declarativo Grupo Equatorial (ESTACIONADO — NT.00020.EQTL Rev. 07, somente honestidade)."""
 from __future__ import annotations
 
+FORCE_STUDY_ONLY = True
 ID = "equatorial/nt-00020-rev07-estacionado"
 CODES = {
     "Equatorial GO": "EQTL-GO",

@@ -1,6 +1,7 @@
 """Módulo declarativo Cemig-D (ESTACIONADO — honestidade de ausências, sem renderer novo nesta rodada)."""
 from __future__ import annotations
 
+FORCE_STUDY_ONLY = True
 ID = "cemig/nd-5-30-estacionado"
 CODES = {"Cemig-D": "CEMIG"}
 BY_SLUG = {"cemig-d": "CEMIG"}

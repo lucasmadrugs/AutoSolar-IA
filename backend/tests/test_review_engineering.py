@@ -42,7 +42,7 @@ def test_stale_bom_and_cad():
 
 
 @pytest.mark.parametrize("model,status,expected", [
-    ("cs6w 555ms", "ativo", True), ("CS6W", "ativo", False),
+    ("cs6w 555ms", "ativo", False), ("CS6W", "ativo", False),
     ("", "ativo", False), ("CS6W-555MS", "inativo", False),
 ])
 def test_global_certificate(model, status, expected):

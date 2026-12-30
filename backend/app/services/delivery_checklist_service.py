@@ -161,7 +161,9 @@ def build_project_delivery_checklist(
             has_module_doc=module_ready,
             has_inverter_doc=inverter_ready,
         )
-        manual_checked = req.code in manual_checked_set and req.auto_check_source not in ("coords_ready","art_profile_ready")
+        manual_checked = req.code in manual_checked_set and req.auto_check_source not in (
+            "coords_ready", "art_profile_ready", "inmetro_docs_linked",
+        )
         # Itens manuais (ex: protocolo) só concluem com marcação manual; itens automáticos concluem via auto-check ou confirmação manual
         completed = manual_checked if req.auto_check_source == "manual_only" else (is_auto_ok or manual_checked)
         items.append(

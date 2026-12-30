@@ -159,7 +159,7 @@ def _create_project(
     client_document: str = "111.222.333-44",
     uc_number: str = "100200300",
     address: str = "Rua Exemplo, 10 - Campinas/SP",
-    utility_company: str = "CPFL",
+    utility_company: str = "CPFL Paulista",
 ) -> dict:
     res = client.post(
         "/api/v1/projects",
@@ -508,7 +508,7 @@ def test_blocker5_cumulative_drift_counts_address_coords_and_utility_at_two_fiel
     with TestClient(app) as c:
         u = _register(c, empresa="Drift Solar", email=f"{uuid4().hex[:8]}@drift.example", cnpj=cnpj)
         _set_profile(env, u["integrador_id"], cnpj=cnpj)
-        p = _create_project(c, uc_number="5101", address="Rua Um, 10", utility_company="CPFL")
+        p = _create_project(c, uc_number="5101", address="Rua Um, 10", utility_company="CPFL Paulista")
         assert c.post(
             f"/api/v1/projects/{p['id']}/cad/unifilar/pdf",
             headers={"X-Confirm-Free-Project": "1"},
@@ -786,7 +786,7 @@ def test_ressalva3_all_six_extraction_routes_strict_409_403_and_no_storage_bypas
     with TestClient(app) as c:
         u = _register(c, empresa="Epsilon Solar", email=f"{uuid4().hex[:8]}@eps.example", cnpj=cnpj)
         _set_profile(env, u["integrador_id"], cnpj=cnpj)
-        p = _create_project(c, uc_number="5001", client_document="555.444.333-22", utility_company="CPFL")
+        p = _create_project(c, uc_number="5001", client_document="555.444.333-22", utility_company="CPFL Paulista")
 
         pdf_routes = (
             ("POST", f"/api/v1/projects/{p['id']}/cad/unifilar/pdf", {"json": {}}),
@@ -1147,7 +1147,7 @@ def test_dxf_rule_free_project_allows_pdf_blocks_dxf_svg_library_and_omits_dxf_i
         _set_roles(env, adm["usuario_id"], platform_role="platform_admin")
         u = _register(c, empresa="PDF Only Solar", email=f"{uuid4().hex[:8]}@pdfonly.example", cnpj=cnpj)
         _set_profile(env, u["integrador_id"], cnpj=cnpj)
-        p = _create_project(c, uc_number="12101", client_document="111.222.333-44", utility_company="CPFL")
+        p = _create_project(c, uc_number="12101", client_document="111.222.333-44", utility_company="CPFL Paulista")
 
         # 1. Prévia da Biblioteca sem direito sai queimada em PNG; download DXF bloqueia sem consumir.
         lib_prev = c.get("/api/v1/concessionarias/diagram-library/preview")
@@ -1479,7 +1479,7 @@ def test_hole3_put_config_and_replays_degrade_deeply_without_document_reconstruc
                 assert "declarations" in d["form_options"]
 
         # Após consumir PDF grátis (projeto CPFL exportável), prévia libera; ao derivar 2+ campos, prévia volta a degradar.
-        p_cpfl = _create_project(c, uc_number="15002", client_document="222.333.444-55", utility_company="CPFL")
+        p_cpfl = _create_project(c, uc_number="15002", client_document="222.333.444-55", utility_company="CPFL Paulista")
         pdf_ok = c.post(f"/api/v1/projects/{p_cpfl['id']}/cad/unifilar/pdf", headers={"X-Confirm-Free-Project": "1"}, json={})
         assert pdf_ok.status_code == 200, pdf_ok.text
         assert c.get(f"/api/v1/projects/{p_cpfl['id']}/art").json()["preview_watermark_applied"] is False
@@ -1590,7 +1590,7 @@ def test_minor_quota_and_entitlement_reject_before_cpu_generation(env, monkeypat
     with TestClient(app) as c:
         u = _register(c, empresa="NoCpu Solar", email=f"{uuid4().hex[:8]}@nocpu.example", cnpj=cnpj)
         _set_profile(env, u["integrador_id"], cnpj=cnpj)
-        p = _create_project(c, uc_number="18001", client_document="111.222.333-44", utility_company="CPFL")
+        p = _create_project(c, uc_number="18001", client_document="111.222.333-44", utility_company="CPFL Paulista")
 
         def _boom(*_args, **_kwargs):
             raise AssertionError("CPU generation should NOT have run")
@@ -1792,7 +1792,8 @@ def test_editables_outside_free_energisa_zip_and_official_sheet(env):
                 ("inverter", "Sungrow", ep.inverter_model),
             ):
                 key = category + "_doc_id"
-                orig = db.get(EquipmentDocument, conf[key])
+                reference = "Jinko Tiger Neo N-Type 555W TOPCon" if category == "module" else proj_obj.inverter_model
+                orig = db.query(EquipmentDocument).filter_by(category=category, model_name=reference).one()
                 doc = EquipmentDocument(
                     integrador_id=proj_obj.integrador_id,
                     category=category,

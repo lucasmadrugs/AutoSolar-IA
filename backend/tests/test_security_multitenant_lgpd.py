@@ -146,7 +146,7 @@ def test_multitenant_isolation_lgpd_encryption_signed_urls_audit_and_anonymizati
                     "client_phone": "(19) 99123-4567",
                     "client_email": "carlos.mendes@exemplo.com.br",
                     "installation_address": "Rua Barao de Jaguara, 845 - Cambui, Campinas - SP",
-                    "utility_company": "CPFL",
+                    "utility_company": "CPFL Paulista",
                     "connection_type": "Bifásico",
                     "tariff_brl_kwh": 0.94,
                     "consumption_history": ext_data["extracted"]["consumption_history"],
@@ -280,7 +280,7 @@ def test_multitenant_isolation_lgpd_encryption_signed_urls_audit_and_anonymizati
             assert proj_after["installation_address"] == ANONYMIZED_PLACEHOLDER
             assert proj_after["attachments"] == []
             assert proj_after["system_power_kwp"] == expected_kwp
-            assert proj_after["utility_company"] == "CPFL"
+            assert proj_after["utility_company"] == "CPFL Paulista"
             assert proj_after["created_at"] is not None
 
             # Verifica trilha completa de auditoria LGPD do Integrador A

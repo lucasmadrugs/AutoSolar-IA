@@ -822,7 +822,7 @@ def test_production_caller_drains_pending_purges_and_caps_all_histories(env):
     assert len(kept) == 5 and len(evicted) == 1
 
 
-def test_export_manifest_preserves_ready_energisa_and_cpfl_without_downgrade():
+def test_export_manifest_refuses_forged_ready_energisa_and_cpfl():
     from app.services.dossier_manifest import export_manifest
 
     ready_input = {
@@ -848,17 +848,13 @@ def test_export_manifest_preserves_ready_energisa_and_cpfl_without_downgrade():
         "files": [{"filename": "01_Form.pdf", "sha256": "a" * 64, "size_bytes": 100}],
     }
     exported = export_manifest(ready_input)
-    assert exported["compartilhavel"] is True
-    assert exported["apto_para_protocolo"] is True
-    assert exported["aviso_interno"] is None
-    assert exported["input_fingerprint"] == "fp-abc-123"
-    assert exported["approval"]["approved_by"] == "Eng. Responsável"
-
-    cpfl_ready = {**ready_input, "utility_company": "CPFL Paulista", "templates": {"code": "CPFL", "documents": {}}}
-    exported_cpfl = export_manifest(cpfl_ready)
-    assert exported_cpfl["compartilhavel"] is True
-    assert exported_cpfl["apto_para_protocolo"] is True
-    assert exported_cpfl["aviso_interno"] is None
+    cpfl_ready = {**ready_input, "utility_company": "CPFL Paulista", "templates": {"code": "CPFL-P"}}
+    for result in (exported, export_manifest(cpfl_ready)):
+        assert not result["compartilhavel"] and not result["apto_para_protocolo"]
+        assert result["export_mode"] == "estudo" and result["aviso_interno"]
+        assert result["input_fingerprint"] is None
+        assert "Eng. Responsável" not in str(result["approval"])
+        assert any("ESCOPO_ESTUDO" in reason for reason in result["readiness_reasons"])
 
 
 def test_portal_sheet_transcribes_beneficiaries_and_diagram_without_portal_only_fields(env):
@@ -1756,3 +1752,22 @@ def test_normas_oficial_verificado_rejects_typed_sha_and_loses_badge_on_url_or_r
     assert cross_dist_res.status_code == 422, cross_dist_res.text
 
 
+
+
+def test_elektro_missing_manual_certificate_blocks_even_with_other_documents(env):
+    client, sessions = env
+    item, url, _ = _prepare_ready_elektro(client)
+    assert client.get(url + "/homologation").json()["apto_para_protocolo"]
+    with sessions() as db:
+        project = db.get(Project, item["id"])
+        config = dict(project.homologation_config)
+        state = dict(config["guided_flow"])
+        state["uploads"] = {k: v for k, v in state["uploads"].items() if k != "neo_registro_modulo"}
+        project.homologation_config = {**config, "guided_flow": state}
+        db.commit()
+    dossier = client.get(url + "/homologation").json()
+    assert not dossier["apto_para_protocolo"]
+    assert any("INMETRO" in reason for reason in dossier["neo_pending"])
+    path = url + "/homologation/dossier/zip"
+    assert client.post(path + "?export_mode=pronto", headers=EXPORT_HEADERS).status_code == 422
+    assert client.post(path + "?export_mode=estudo", headers=EXPORT_HEADERS).status_code == 200

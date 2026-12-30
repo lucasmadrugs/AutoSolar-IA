@@ -28,6 +28,8 @@ class Layout:
     evidence: Evidence
     spec: dict | None = None
     render: Callable | None = None
+    # Fallback nunca silencioso: condição exata que impediu a prancha específica.
+    motivo_fallback: str | None = None
 
 
 def select_layout(slug: str, mode: str, sheet: str, connection: str) -> Layout:
@@ -37,13 +39,20 @@ def select_layout(slug: str, mode: str, sheet: str, connection: str) -> Layout:
         raise ValueError("Identificador de concessionária inválido")
     path = SPECS / f"{slug}.json"
     if not path.is_file():
-        return Layout(slug, "base_universal_pendente")
+        return Layout(slug, "base_universal_pendente", motivo_fallback=(
+            f"Sem ficha de prancha registrada para {slug} "
+            f"(modo {mode}, folha {sheet}, ligação {connection})."
+        ))
     spec = json.loads(path.read_text(encoding="utf-8"))
     if spec["concessionaria_slug"] != slug:
         raise ValueError("Especificação de outra concessionária")
     evidence = spec["tipo_evidencia"]
     if evidence in ("pendente_documento", "base_universal_pendente"):
-        return Layout(slug, evidence, spec)
+        motivo = spec.get("pendencia_normativa") or (
+            f"Ficha de {slug} com evidência '{evidence}': sem desenho específico validado "
+            f"para modo {mode}, folha {sheet}, ligação {connection}."
+        )
+        return Layout(slug, evidence, spec, motivo_fallback=motivo)
     digest = spec.get("sha256_fonte") or ""
     pages = spec.get("paginas_anexo_modelo")
     renderer = LAYOUTS.get((slug, digest, mode, sheet, connection))
@@ -56,12 +65,40 @@ def select_layout(slug: str, mode: str, sheet: str, connection: str) -> Layout:
                    and spec.get("url_oficial") == "http://www.novapalmaenergia.com.br/GD3.pdf")
     if archived_np:
         pages = spec.get("paginas_requisitos")
-    if (renderer and evidence == "conforme_texto_norma"
-            and re.fullmatch("[0-9a-f]{64}", digest)
-            and spec.get("revisao_visual_humana") is False
-            and spec.get("origem_documento") in ("supabase", "disco_local", "url_projeto", "busca_web_oficial")
-            and all(spec.get(k) for k in ("norma_base", "revisao", "data_verificacao"))
-            and (archived_light or archived_np or str(spec.get("url_oficial") or "").startswith("https://"))
-            and pages and all(type(n) is int and n > 0 for n in pages)):
+    falhas: list[str] = []
+    if not renderer:
+        combos = sorted({(m, f, c) for (s, _d, m, f, c) in LAYOUTS if s == slug})
+        registradas = "; ".join(
+            f"{m} {f} {'/'.join(sorted({c for (mm, ff, c) in combos if (mm, ff) == (m, f)}))}"
+            for (m, f) in sorted({(m, f) for (m, f, _c) in combos})
+        ) or "nenhuma"
+        if any((m, f, c) == (mode, sheet, connection) for (m, f, c) in combos):
+            falhas.append(
+                f"sha256 da ficha de {slug} diverge do renderer registrado para "
+                f"modo {mode}, folha {sheet}, ligação {connection}"
+            )
+        else:
+            falhas.append(
+                f"sem renderer registrado para {slug} · modo {mode} · folha {sheet} · "
+                f"ligação {connection} (combinações registradas: {registradas})"
+            )
+    if evidence != "conforme_texto_norma":
+        falhas.append(f"evidência da ficha é '{evidence}', não 'conforme_texto_norma'")
+    if not re.fullmatch("[0-9a-f]{64}", digest):
+        falhas.append("sha256_fonte da ficha ausente ou inválido")
+    if spec.get("revisao_visual_humana") is not False:
+        falhas.append("revisao_visual_humana da ficha não é false")
+    if spec.get("origem_documento") not in ("supabase", "disco_local", "url_projeto", "busca_web_oficial"):
+        falhas.append(f"origem_documento não aceita: {spec.get('origem_documento')!r}")
+    faltando = [k for k in ("norma_base", "revisao", "data_verificacao") if not spec.get(k)]
+    if faltando:
+        falhas.append("ficha sem " + ", ".join(faltando))
+    if not (archived_light or archived_np or str(spec.get("url_oficial") or "").startswith("https://")):
+        falhas.append("url_oficial da ficha ausente ou não-HTTPS")
+    if not (pages and all(type(n) is int and n > 0 for n in pages)):
+        falhas.append("paginas_anexo_modelo da ficha ausentes ou inválidas")
+    if not falhas:
         return Layout(slug, evidence, spec, renderer)
-    return Layout(slug, "base_universal_pendente", spec)
+    return Layout(slug, "base_universal_pendente", spec, motivo_fallback=(
+        f"Prancha específica de {slug} não aplicada: " + "; ".join(falhas) + "."
+    ))

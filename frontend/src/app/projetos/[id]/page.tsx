@@ -231,6 +231,8 @@ function ProjectDetailContent() {
     if (!project || !flow) return;
     const target = destination(flow, next, sub, field);
     if (!target || !(await coordinator.flushAll())) return;
+    const previousEtapa = activeEtapa;
+    const previousFocusField = focusField;
     if (target.id === "documentos_concessionaria") setEtapa4View("documentos");
     setFocusField(target.field);
     setFocusSubetapa(target.sub);
@@ -243,12 +245,24 @@ function ProjectDetailContent() {
       element?.scrollIntoView({ block: control ? "center" : "start" });
     });
     try {
-      const updated = await updateProjectGuidedFlow(project.id, {
-        etapa_atual: target.id, subetapa_atual: target.sub ?? undefined,
-      });
+      const updated = await updateProjectGuidedFlow(
+        project.id,
+        // null explícito limpa a subetapa salva no servidor.
+        { etapa_atual: target.id, subetapa_atual: target.sub },
+        { versaoBase: coordinator.getVersao() },
+      );
+      coordinator.syncServerVersion(updated.project_versao);
       setFlow(updated);
-    } catch {
-      setFeedback({ type: "error", text: "Não foi possível registrar a mudança de etapa. Tente novamente." });
+    } catch (err) {
+      // Reverte a etapa otimista e mostra a causa real (ex.: 422 etapa
+      // ainda não desbloqueada), não uma mensagem genérica.
+      setActiveEtapa(previousEtapa);
+      setFocusField(previousFocusField);
+      setFocusSubetapa(flow.subetapa_atual ?? null);
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Não foi possível registrar a mudança de etapa. Tente novamente.",
+      });
     }
   }
 
@@ -626,7 +640,7 @@ function ProjectDetailContent() {
           }
         />
 
-        <div id="journey-content" tabIndex={-1} className="space-y-5 focus:outline-none">
+        <div id="journey-content" tabIndex={-1} className="scroll-mt-48 space-y-5 focus:outline-none lg:scroll-mt-44">
         <ProjectEntitlementBanner
           projectId={project.id}
           activeEtapa={activeEtapa}

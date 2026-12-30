@@ -294,7 +294,7 @@ def test_ready_zip_returns_reasons(env, code):
         if code == "VOC_EXCEDE_LIMITE":
             from app.services.equipment_library import match_project_equipment_docs
             module, _ = match_project_equipment_docs(db, p)
-            module.specs_json = dict(module.specs_json, voc=2000)
+            assert module is None  # Pré-dimensionamento sem identidade documental exata.
             p.sizing_details = dict(p.sizing_details, module_voc_v=2000)
         if code == "STALE_DIAGRAMAS":
             p.homologation_config = dict(p.homologation_config, guided_flow={"generated_fingerprints": {"diagramas": "old"}})

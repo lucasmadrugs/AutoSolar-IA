@@ -4,6 +4,7 @@ from __future__ import annotations
 from .neo_gd import profiles
 from .neo_gd.validation import extra_scope, exceptional_grid
 
+FORCE_STUDY_ONLY = True
 ID = "neoenergia/dis-nor-031-rev02"
 CODES = {
     "Neoenergia Elektro": "NEO-ELEKTRO",

@@ -48,6 +48,17 @@ const attestLabels: Record<ArtAttestation, string> = {
   system_power_kwp: "A potência instalada corresponde à do projeto.",
 };
 
+
+/** Causa real sanitizada: mensagem do backend + status/código, sem detalhe interno. */
+function realErrorMessage(err: unknown, fallback: string): string {
+  if (!(err instanceof Error) || !err.message || /^Erro HTTP \d+$/.test(err.message)) return fallback;
+  const meta = err as Error & { status?: unknown; code?: unknown };
+  const parts: string[] = [];
+  if (typeof meta.status === "number") parts.push(`HTTP ${meta.status}`);
+  if (typeof meta.code === "string" && /^[a-z0-9_]+$/i.test(meta.code)) parts.push(meta.code);
+  return parts.length ? `${err.message} (${parts.join(" · ")})` : err.message;
+}
+
 export function ArtMirrorTab(props: Props) {
   const [loaded, setLoaded] = useState<{ data: unknown } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -229,6 +240,14 @@ export function ArtMirrorForm({
     setError("");
     try {
       if (action === "upload" && file) {
+        // Drena o autosave antes do upload: salvar durante o envio muda a
+        // versão/fingerprint do projeto e derruba o anexo no servidor.
+        const flushed = coordinator ? await coordinator.flushAll() : await autosave.flush();
+        if (!flushed) {
+          setError("Há alterações não salvas ou um conflito pendente. Salve/resolva antes de anexar o PDF.");
+          return;
+        }
+        autosave.cancelPending();
         const up = await uploadGuidedFlowDocument(
           projectId,
           "art_assinada",
@@ -361,9 +380,12 @@ export function ArtMirrorForm({
         return;
       }
       setError(
-        action === "upload"
-          ? "Não foi possível anexar o PDF. Confira o arquivo e tente novamente."
-          : "Não foi possível salvar. Reabra a etapa RT e confira os dados antes de tentar novamente.",
+        realErrorMessage(
+          err,
+          action === "upload"
+            ? "Não foi possível anexar o PDF. Confira o arquivo e tente novamente."
+            : "Não foi possível salvar. Reabra a etapa RT e confira os dados antes de tentar novamente.",
+        ),
       );
     } finally {
       setBusy(false);
