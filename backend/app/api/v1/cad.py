@@ -9,6 +9,7 @@ from app.core.auth import (
     get_owned_project_or_403,
 )
 from app.core.database import get_db
+from app.services.generation_control import generation_endpoint
 from app.models.integrador import Integrador, Usuario
 from app.api.v1.artifact_generation import generation_base, get_tenant_profile as _get_tenant_profile, lock_generated_base
 from app.schemas.cad import UnifilarRequest
@@ -82,12 +83,14 @@ def preview_unifilar_cad(
 
 
 @router.post("/{project_id}/cad/unifilar/pdf")
+@generation_endpoint
 def download_unifilar_pdf(
     project_id: str,
     payload: UnifilarRequest | None = None,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
     x_confirm_free_project: str | None = Header(default=None, alias="X-Confirm-Free-Project"),
+    idempotency_key: str | None = Header(None, alias="X-Idempotency-Key", min_length=1, max_length=128),
 ) -> Response:
     """Gera e devolve a prancha vetorial em PDF (liberada no primeiro projeto grátis)."""
     import base64
@@ -187,12 +190,14 @@ def download_unifilar_pdf(
 
 
 @router.post("/{project_id}/cad/unifilar/dxf")
+@generation_endpoint
 def download_unifilar_dxf(
     project_id: str,
     payload: UnifilarRequest | None = None,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
     x_confirm_free_project: str | None = Header(default=None, alias="X-Confirm-Free-Project"),
+    idempotency_key: str | None = Header(None, alias="X-Idempotency-Key", min_length=1, max_length=128),
 ) -> Response:
     """Gera e devolve o arquivo nativo .dxf editável (exige projeto pago ou concessão DXF)."""
     import time
@@ -274,12 +279,14 @@ def download_unifilar_dxf(
 
 
 @router.post("/{project_id}/cad/unifilar/svg")
+@generation_endpoint
 def download_unifilar_svg(
     project_id: str,
     payload: UnifilarRequest | None = None,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
     x_confirm_free_project: str | None = Header(default=None, alias="X-Confirm-Free-Project"),
+    idempotency_key: str | None = Header(None, alias="X-Idempotency-Key", min_length=1, max_length=128),
 ) -> Response:
     """Gera e devolve o SVG vetorial editável (exige projeto pago ou concessão DXF)."""
     import time
