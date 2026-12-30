@@ -213,6 +213,7 @@ def enforce_storage_quota(
     if total_files + 1 > quota.max_files:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"X-Upload-Error": "tenant_file_count"},
             detail=(
                 f"Cota de arquivos do plano ({quota.plano}) excedida ({quota.max_files} arquivos). "
                 "Os arquivos existentes permanecem acessíveis."
@@ -222,6 +223,7 @@ def enforce_storage_quota(
         limit_mb = round(quota.max_storage_bytes / (1024 * 1024), 1)
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"X-Upload-Error": "tenant_storage_bytes"},
             detail=(
                 f"Cota de armazenamento do plano ({quota.plano}) excedida ({limit_mb} MB). "
                 "Os arquivos existentes permanecem acessíveis."

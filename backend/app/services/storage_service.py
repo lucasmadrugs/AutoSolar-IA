@@ -4,6 +4,7 @@ import base64
 import hashlib
 import io
 import logging
+import os
 import mimetypes
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -24,6 +25,9 @@ from app.core.file_security import (
     MAX_PDF_PAGES_NORMA,
     MAX_PDF_PAGES_STANDARD,
     read_upload_limited,
+    safe_upload_name,
+    upload_error,
+    MIME_BY_SUFFIX,
     upload_metadata,
     sniff_safe_inline_mime,
     validate_tenant_storage_key,
@@ -123,6 +127,8 @@ def _get_s3_client():
 def _resolve_local_private_path(storage_key: str) -> Path:
     base = settings.private_storage_path.resolve()
     target = (base / storage_key).resolve()
+    if target != base / storage_key:
+        raise HTTPException(403, "Caminho de arquivo inválido.")
     try:
         target.relative_to(base)
     except ValueError as exc:
@@ -258,15 +264,52 @@ def _object_sizes(prefix: str):
             offset += len(entries)
 
 
-def tenant_storage_totals(tenant: str) -> tuple[int, int]:
+def _storage_totals(prefix: str) -> tuple[int, int]:
     count = size = 0
     try:
-        for length in _object_sizes(f"tenants/{tenant}"):
+        for length in _object_sizes(prefix):
             count += 1
             size += length
     except Exception as exc:
-        raise HTTPException(503, "Não foi possível confirmar a cota de armazenamento.") from exc
+        raise upload_error("storage_inventory", "Não foi possível confirmar a cota de armazenamento.", 503) from exc
     return count, size
+
+
+def tenant_storage_totals(tenant: str) -> tuple[int, int]:
+    return _storage_totals(f"tenants/{tenant}")
+
+
+def _check_project_budget(key: str, *, incoming_bytes: int | None = None) -> None:
+    parts = key.split("/")
+    if len(parts) < 6 or parts[2] != "projetos" or parts[3] == "rascunho":
+        return
+    count, size = _storage_totals("/".join(parts[:4]))
+    if incoming_bytes is not None:
+        count += 1
+        size += incoming_bytes
+    if count > settings.project_upload_max_files:
+        raise upload_error("project_file_count", "Limite de arquivos do projeto excedido.", 429)
+    if size > settings.project_upload_max_bytes:
+        raise upload_error("project_storage_bytes", "Limite de armazenamento do projeto excedido.", 429)
+
+
+def _collision() -> HTTPException:
+    return upload_error("file_conflict", "Já existe um arquivo neste destino.", 409)
+
+
+def _move_local(source: Path, target: Path) -> None:
+    target.parent.mkdir(exist_ok=True, parents=True)
+    try:
+        target.hardlink_to(source)
+    except FileExistsError:
+        raise _collision() from None
+    except FileNotFoundError:
+        raise upload_error("draft_missing", "Rascunho não encontrado.", 404) from None
+    try:
+        source.unlink()
+    except OSError:
+        target.unlink()
+        raise upload_error("draft_move", "Não foi possível mover o rascunho.", 502) from None
 
 
 def put_private_bytes(
@@ -290,6 +333,7 @@ def put_private_bytes(
         content_type = "application/octet-stream"
         enforce_storage_quota(db, integrador_id=tenant, plano=company.plano,
                               incoming_bytes=len(raw_bytes))
+        _check_project_budget(storage_key, incoming_bytes=len(raw_bytes))
 
     if backend == "s3" and settings.s3_bucket_name and settings.s3_access_key_id:
         client = _get_s3_client()
@@ -297,6 +341,7 @@ def put_private_bytes(
             "Bucket": settings.s3_bucket_name,
             "Key": storage_key,
             "Body": raw_bytes,
+            "IfNoneMatch": "*",
             "ContentType": content_type,
         }
         # AES-256 server-side encryption para AWS S3 padrão
@@ -317,7 +362,7 @@ def put_private_bytes(
             "POST",
             url,
             content=raw_bytes,
-            extra_headers={"Content-Type": content_type, "x-upsert": "true"},
+            extra_headers={"Content-Type": content_type, "x-upsert": "false"},
             timeout=90.0,
         )
         if resp.status_code not in (200, 201):
@@ -330,7 +375,16 @@ def put_private_bytes(
     # Modo gratuito padrão: cofre privado fora de diretórios públicos
     target = _resolve_local_private_path(storage_key)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(raw_bytes)
+    try:
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        raise _collision() from None
+    try:
+        with os.fdopen(fd, "wb") as out:
+            out.write(raw_bytes)
+    except OSError:
+        target.unlink(missing_ok=True)
+        raise upload_error("storage_write", "Falha ao gravar arquivo privado.", 503) from None
     return "local_private"
 
 
@@ -503,20 +557,17 @@ def promote_draft_storage_key(
         tipo_documento=tipo_documento,
         stored_filename=stored_filename,
     )
-    if not current_key or current_key == target_key:
-        return target_key
-
-    # Garante estritamente que o rascunho pertence ao mesmo integrador (sem `..` nem prefixo alheio)
     safe_current = validate_tenant_storage_key(current_key, integrador_id)
+    validate_tenant_storage_key(target_key, integrador_id)
+    expected = build_tenant_storage_key(
+        integrador_id=integrador_id, projeto_id="rascunho",
+        tipo_documento=safe_upload_name(tipo_documento), stored_filename=safe_upload_name(stored_filename),
+    )
+    if safe_current != expected or target_key == expected:
+        raise upload_error("draft_mismatch", "Este arquivo não pertence ao rascunho indicado.", 403)
 
     if settings.storage_backend == "local_private":
-        source = _resolve_local_private_path(safe_current)
-        target = _resolve_local_private_path(target_key)
-        if source.is_file():
-            target.parent.mkdir(exist_ok=True, parents=True)
-            source.replace(target)
-        elif target.is_file():
-            return target_key
+        _move_local(_resolve_local_private_path(safe_current), _resolve_local_private_path(target_key))
     elif settings.storage_backend == "supabase":
         result = _supabase_request(
             "POST",
@@ -535,13 +586,23 @@ def promote_draft_storage_key(
             _get_s3_client().copy_object(
                 Bucket=bucket,
                 CopySource={"Bucket": bucket, "Key": safe_current},
-                Key=target_key,
+                Key=target_key, IfNoneMatch="*",
             )
         except Exception as exc:
             raise HTTPException(502, "Não foi possível promover o rascunho.") from exc
         if not delete_private_file(safe_current):
             delete_private_file(target_key, missing_ok=True)
             raise HTTPException(502, "Falha ao mover o rascunho.")
+    # O movimento não aumenta a cota do tenant. Confira os bytes físicos no
+    # destino antes de permitir o vínculo, sem segurar lock de banco durante I/O.
+    try:
+        _check_project_budget(target_key)
+    except HTTPException:
+        if not revert_promoted_storage_key(
+            promoted_key=target_key, draft_key=safe_current, integrador_id=integrador_id,
+        ):
+            raise upload_error("draft_revert", "Falha ao devolver arquivo ao rascunho.", 503) from None
+        raise
     return target_key
 
 
@@ -561,8 +622,7 @@ def revert_promoted_storage_key(
             source = _resolve_local_private_path(safe_promoted)
             if source.is_file():
                 target = _resolve_local_private_path(safe_draft)
-                target.parent.mkdir(exist_ok=True, parents=True)
-                source.replace(target)
+                _move_local(source, target)
             return True
         if settings.storage_backend == "supabase":
             result = _supabase_request(
@@ -579,7 +639,7 @@ def revert_promoted_storage_key(
         _get_s3_client().copy_object(
             Bucket=bucket,
             CopySource={"Bucket": bucket, "Key": safe_promoted},
-            Key=safe_draft,
+            Key=safe_draft, IfNoneMatch="*",
         )
         return bool(delete_private_file(safe_promoted, missing_ok=True))
     except Exception:
@@ -605,6 +665,13 @@ def generate_signed_download_url(
     a partir do bucket privado (S3/R2, Supabase Storage ou Cofre Privado Local HMAC).
     """
     validate_tenant_storage_key(storage_key, integrador_id)
+    suffix = Path(storage_key).suffix.lower()
+    try:
+        original_filename = safe_upload_name(original_filename)
+    except HTTPException:
+        original_filename = ""
+    if suffix not in MIME_BY_SUFFIX or Path(original_filename).suffix.lower() != suffix:
+        original_filename = "documento" + (suffix if suffix in MIME_BY_SUFFIX else ".bin")
     ttl = max(1, min(expires_in_seconds or 600, settings.signed_url_ttl_seconds, 600))
     expires_at = datetime.now(timezone.utc) + timedelta(seconds=ttl)
     # Todos os provedores entregam anexos pelo backend para decifrar o conteúdo.
