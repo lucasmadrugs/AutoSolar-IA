@@ -14,6 +14,7 @@ from .categories import (
     total_inverters_nominal_kw,
 )
 from .profiles import G2_CURRENCY_WARNING, PROFILES, is_sp_automatic
+from .native import pending, scope_issues
 from .validation import _cpfl_extra_fields, _guided_state
 
 
@@ -48,7 +49,7 @@ def build_cpfl_portal_sheet(
     state = _guided_state(project)
     extra = _cpfl_extra_fields(project, extra_fields)
     uploads = state.get("uploads") or {}
-    is_holder = bool(state.get("applicant_is_holder", True))
+    is_holder = source.applicant.role == "titular"
     is_pj = len(_digits(source.client_document)) == 14
     is_alteration = bool(state.get("credit_change_requested", False))
 
@@ -161,11 +162,20 @@ def build_cpfl_portal_sheet(
         return "pronto" if (uploads.get(kind) or {}).get("file_url") else "pendente"
 
     need_nbr_10kw = max(p_inst, inv_kw) > 10.0
-    checklist_anexos = [
-        {"doc_kind": "cpfl_anexo_e", "rotulo": f"Anexo E oficial ({FILES['anexo_e']})", "aplicavel": True, "status": "pronto", "nota": "Formulário único Res. ANEEL 3.354 gerado da fonte única."},
-        {"doc_kind": "cpfl_anexo_f", "rotulo": f"Anexo F oficial ({FILES['anexo_f']})", "aplicavel": True, "status": "pronto", "nota": "Substitui o memorial genérico. No Serviço 60, dispensado quando digitado em tela (GED 15303 §6.8.3)."},
-        {"doc_kind": "cpfl_anexo_g1", "rotulo": f"Anexo G.1 oficial ({FILES['anexo_g1']})", "aplicavel": bool(beneficiarias and not is_alteration), "status": "pronto" if (beneficiarias and not is_alteration) else "nao_aplicavel", "nota": "Exclusivo para conexão inicial com beneficiárias." if beneficiarias else "Não aplicável sem beneficiárias."},
-        {"doc_kind": "cpfl_anexo_g2", "rotulo": f"Anexo G.2 oficial ({FILES['anexo_g2']})", "aplicavel": bool(beneficiarias and is_alteration), "status": "pronto" if (beneficiarias and is_alteration) else "nao_aplicavel", "nota": f"{G2_CURRENCY_WARNING} Enviar para {dist.g2_email}." if (beneficiarias and is_alteration) else "Somente para alteração posterior."},
+    missing = pending(project, cfg, coords_bundle)
+    issues = scope_issues(project, cfg, code)
+    checklist_anexos = []
+    for key, label in (("anexo_e", "E"), ("anexo_f", "F"), ("anexo_g1", "G.1"), ("anexo_g2", "G.2")):
+        applies = label in missing
+        reasons = issues or missing.get(label, [])
+        checklist_anexos.append({
+            "doc_kind": "cpfl_" + key, "rotulo": f"Anexo {label} oficial ({FILES[key]})",
+            "aplicavel": applies,
+            "status": ("pendente" if reasons else "pronto") if applies else "nao_aplicavel",
+            "nota": ("Pendências · " + ", ".join(reasons) if reasons else "Dados preenchidos para revisão.")
+                    if applies else "Não aplicável nesta modalidade.",
+        })
+    checklist_anexos += [
         {"doc_kind": "art_assinada", "rotulo": "ART/TRT assinada e quitada", "aplicavel": True, "status": "pronto" if art_state == "conferida" else "pendente", "nota": f"Situação atual: {art_state}. Potência idêntica ao Anexo E/F."},
         {"doc_kind": "cpfl_certidao_rt", "rotulo": "Certidão de Registro Profissional e Anotações (CREA/CFT)", "aplicavel": True, "status": _upload_status("cpfl_certidao_rt"), "nota": "GED 15303 v13.0 p. 10."},
         {"doc_kind": "identificacao_titular", "rotulo": "Identificação do titular (RG/CNH PF ou rep. legal PJ)", "aplicavel": True, "status": _upload_status("identificacao_titular"), "nota": "Cartilha GD CPFL Out/2024 pp. 12 e 15."},
@@ -179,11 +189,9 @@ def build_cpfl_portal_sheet(
         "distribuidora_nome": dist.name,
         "portal_url": dist.portal_url,
         "g2_email": dist.g2_email,
-        "aviso": (
-            "Preenchimento assistido em nova aba pelo Responsável Técnico cadastrado no Portal Projetos Particulares "
-            "(Serviço 60 BT). Sem iframe, sem captura de credenciais e sem envio automático. "
-            "No Serviço 60, a guia 'Dados complementares de geração' substitui o upload do Anexo F (GED 15303 v13.0 §6.8.3)."
-        ),
+        "aviso": ("Anexos indisponíveis · " + " ".join(issues) if issues else
+                  "Os anexos são preenchidos aqui com os dados salvos. Confira as pendências e o arquivo antes de assinar. "
+                  "Estudo sem envio automático ou garantia de aprovação."),
         "g2_vigencia_alerta": G2_CURRENCY_WARNING if (beneficiarias and is_alteration) else None,
         "sections": sections,
         "beneficiarias": beneficiarias,

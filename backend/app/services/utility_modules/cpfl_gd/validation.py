@@ -17,7 +17,7 @@ from .categories import (
 from .profiles import G2_CURRENCY_WARNING, is_rge_study
 
 CPFL_STUDY_PENDING_REASON = (
-    "CPFL_PROVA_EXTERNA_PENDENTE · Pacote de estudo/revisão completo no escopo BT: "
+    "CPFL_PROVA_EXTERNA_PENDENTE · Pacote de estudo/revisão no escopo BT · "
     "apto_para_protocolo permanece falso até validação externa com prints reais do Serviço 60 "
     "e projeto CPFL real aprovado/revisado por integrador."
 )
@@ -52,8 +52,6 @@ def _cpfl_extra_fields(project: Any, extra_fields: dict[str, Any] | None = None)
     mf = state.get("module_fields") or {}
     if isinstance(mf.get("cpfl/ged-15303-v13"), dict):
         return dict(mf["cpfl/ged-15303-v13"])
-    if isinstance(mf.get("cpfl/ged-15303-v13/rge"), dict):
-        return dict(mf["cpfl/ged-15303-v13/rge"])
     return {k: v for k, v in mf.items() if not isinstance(v, dict)}
 
 
@@ -113,7 +111,7 @@ def out_of_scope_reasons(
         )
 
     # 5. Expansão / aumento de potência
-    if enq == "expansao_aumento":
+    if enq == "expansao_aumento" or cfg.get("existing_generation"):
         add(
             "EXPANSAO_AUMENTO",
             "GED 15303 v13.0 §6.8",
@@ -188,6 +186,7 @@ def validate_beneficiaries(
     extra: dict[str, Any],
     *,
     is_alteration: bool = False,
+    check_concession: bool = True,
 ) -> list[str]:
     """Valida regras oficiais CPFL para Anexo G.1 (conexão inicial) e G.2 (alteração)."""
     allocations = list(cfg.get("credit_allocations") or [])
@@ -196,18 +195,28 @@ def validate_beneficiaries(
         return []
     errors: list[str] = []
     if not allocations:
-        if remote:
-            errors.append(
-                "GED 15303 Anexo G.1 · Autoconsumo remoto exige ao menos uma UC beneficiária cadastrada."
-            )
-        return errors
-    if not is_alteration and len(allocations) > 88:
-        errors.append("GED 15303 Anexo G.1 · O formulário oficial suporta no máximo 88 UCs beneficiárias.")
-    total_pct = 0.0
+        return ["Anexo G · Informe ao menos uma UC beneficiária para o rateio."]
+    annex, limit = ("G.2", 20) if is_alteration else ("G.1", 88)
+    if len(allocations) > limit:
+        return [f"Anexo {annex} · O formulário oficial suporta no máximo {limit} UCs beneficiárias."]
+    total_pct = Decimal(0)
     max_decimals = 4 if is_alteration else 2
     holder_digits = _digits(getattr(project, "client_document", ""))
+    seen = set()
     for idx, row in enumerate(allocations, start=1):
-        pct = float(row.get("percentage") or 0.0)
+        if not isinstance(row, dict):
+            return [f"Anexo {annex} · Beneficiária #{idx} inválida."]
+        uc = str(row.get("uc_number") or "").strip()
+        if not uc or uc in seen:
+            errors.append(f"Anexo {annex} · UC #{idx} ausente ou duplicada.")
+        seen.add(uc)
+        try:
+            pct = Decimal(str(row.get("percentage")))
+        except InvalidOperation:
+            pct = Decimal(0)
+        if not pct.is_finite() or not 0 < pct <= 100:
+            errors.append(f"Anexo {annex} · Percentual inválido na linha {idx}.")
+            continue
         total_pct += pct
         if _decimal_places(pct) > max_decimals:
             errors.append(
@@ -226,14 +235,14 @@ def validate_beneficiaries(
                     f"GED 15303 Anexo {'G.2' if is_alteration else 'G.1'} · Beneficiária #{idx} diverge da "
                     "titularidade (mesmo CPF ou mesma raiz CNPJ exigidos em autoconsumo remoto)."
                 )
-    if abs(total_pct - 100.0) > 0.01:
+    if total_pct != 100:
         errors.append(
             f"GED 15303 Anexo {'G.2' if is_alteration else 'G.1'} · Soma dos percentuais das beneficiárias "
-            f"é {total_pct:.2f}% (exigido exatamente 100,00%)."
+            f"é {total_pct}% (exigido exatamente 100,00%)."
         )
-    if not extra.get("cpfl_beneficiarias_mesma_concessao"):
+    if check_concession and extra.get("cpfl_beneficiarias_mesma_concessao") is not True:
         errors.append(
-            "GED 15303 Anexo G.1 (instrução f) · Confirme que todas as UCs beneficiárias estão na mesma área de concessão."
+            f"GED 15303 Anexo {annex} · Confirme que todas as UCs beneficiárias estão na mesma área de concessão."
         )
     return errors
 

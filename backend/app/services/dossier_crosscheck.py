@@ -438,7 +438,8 @@ def run_dossier_crosscheck(
             if uc_dossier and _digits(uc_dossier) and _digits(uc_dossier) not in re.sub(r"\D", "", e_txt):
                 add_div("uc_number", "Dossiê/Projeto", uc_dossier, "Anexo E (.docx)", "ausente/divergente", "UC não localizada no Anexo E preenchido.")
             p_inst_cpfl = min(kwp_eng, kw_eng) if (kwp_eng > 0 and kw_eng > 0) else max(kwp_eng, kw_eng)
-            expected_e_kw = f"{p_inst_cpfl:.2f}".replace(".", ",") + " kW"
+            from app.services.utility_modules.cpfl_gd.forms import power_br
+            expected_e_kw = power_br(round(p_inst_cpfl, 3)) + " kW"
             if p_inst_cpfl > 0 and expected_e_kw not in e_txt:
                 add_div("inverter_power_kw", "EngineeringResult", expected_e_kw, "Anexo E (.docx)", "divergente", "Potência instalada (menor entre módulos e inversor) no Anexo E diverge do cálculo.")
         if cpfl_data.get("anexo_g1"):

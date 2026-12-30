@@ -69,7 +69,7 @@ def users(tmp_path_factory):
             for _tid in _db.scalars(select(Integrador.id)).all():
                 grant_test_access_window(engine, _tid)
 
-        def create():
+        def create(utility="CPFL Paulista"):
             response = a.post(
                 "/api/v1/projects",
                 headers={"X-Declaracao": "dados-cliente-v1"},
@@ -78,7 +78,7 @@ def users(tmp_path_factory):
                     "module_doc_id": module_id,
                     "inverter_doc_id": inverter_id,
                     "installation_address": "Campinas - SP",
-                    "utility_company": "CPFL Paulista",
+                    "utility_company": utility,
                     "consumption_history": [{"month": "JAN/26", "kwh": 650}],
                 },
             )
@@ -251,9 +251,10 @@ def pdf_text(content):
     return " ".join(" ".join(page.extract_text().split()) for page in PdfReader(io.BytesIO(content)).pages)
 
 
-def test_applied_bom_documents(users):
+@pytest.mark.parametrize("utility", ["CPFL Paulista", "Light"])
+def test_applied_bom_documents(users, utility):
     a, _, _, create = users
-    pid = create()
+    pid = create(utility)
     url = "/api/v1/projects/" + pid
     config = preview(a, pid)["config"]
     config["values"].update(
@@ -291,6 +292,11 @@ def test_applied_bom_documents(users):
     text = pdf_text(proposal.content)
     assert "Carport" in text and "Exclusões" in text and "Frete" in text and "1.000,00" in text
     response = a.post(url + "/homologation/dossier/zip", headers={"X-Declaracao": "revisao-tecnica-v1"})
+    if utility == "CPFL Paulista":
+        # Bateria e medição indireta não podem acionar o pacote genérico no lugar de E/F.
+        assert response.status_code == 422
+        assert all(cause in response.text for cause in ("CPFL_ANEXOS_FORA_DO_ESCOPO", "Bateria", "indireta"))
+        return
     assert response.status_code == 200, response.text[:400]
     with zipfile.ZipFile(io.BytesIO(response.content)) as z:
         items = list(csv.DictReader(io.StringIO(z.read("bom_materiais.csv").decode("utf-8-sig")), delimiter=";"))

@@ -12,7 +12,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from weasyprint import HTML
 
-from app.services.utility_modules import code_for
+from app.services.utility_modules import code_for, cpfl
 from app.api.v1.profile import _is_profile_complete
 from app.services import ess_review
 from app.models.project import Project
@@ -156,6 +156,17 @@ def compute_base_fingerprint(project: Project, profile: TechnicalProfile | None)
         "module_fields": state.get("module_fields") or {},
         "engineering_fingerprint": _safe_engineering_fingerprint(project),
     }
+    if cpfl.is_sp_automatic(cpfl.CODES.get(project.utility_company)):
+        from app.services.canonical_source import read_canonical_source
+        source = read_canonical_source(project)
+        payload["cpfl"] = {
+            "change": state.get("credit_change_requested") is True,
+            "source": source.model_dump(exclude={"provenance_v1"}),
+            "loads": (getattr(project, "canonical_data", None) or {}).get("loads"),
+            "templates": cpfl.HASHES,
+            "equipment": [sizing.get(key) for key in ("module_brand", "module_model", "inverter_brand",
+                                                        "inverter_quantity", "nominal_voltage_v")],
+        }
     if ess_review.is_ess(project.utility_company):
         payload["ess_revision"] = ess_review.revision()
         payload["ess_profile"] = ess_review.profile_digest(profile)
@@ -560,6 +571,10 @@ def build_guided_flow_response(
         )
 
     # Avalia subetapas de documentos da Etapa 4 a partir do manifesto
+    hidden = set()
+    if manifest.identidade.id == cpfl.ID:
+        from app.services.utility_modules.cpfl_gd.native import hidden_inputs
+        hidden = hidden_inputs(project, extra_fields)
     campos_by_id = {c.id: c for c in manifest.campos}
     docs_by_id = {d.id: d for d in manifest.documentos}
     subetapas_avaliadas: list[SubetapaAvaliada] = []
@@ -569,6 +584,8 @@ def build_guided_flow_response(
 
         resolved_fields: list[CampoResolvido] = []
         for cid in sub.campos_ids:
+            if cid in hidden:
+                continue
             c = campos_by_id[cid]
             val = (
                 _resolve_canonical_field_value(c.id, project, hom_cfg, state, coords_bundle)

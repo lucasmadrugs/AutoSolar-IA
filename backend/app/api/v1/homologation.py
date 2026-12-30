@@ -815,6 +815,8 @@ def download_individual_homologation_pdf(
     if is_ess(project.utility_company) and payload and payload.model_fields_set:
         raise HTTPException(422, "CONFIG_NAO_SALVA · Salve e revise os dados da ESS antes de gerar o documento.")
     active_module = module_for(project.utility_company)
+    if doc_key.startswith("cpfl_") and payload and _merge_config(project, payload) != _merge_config(project, None):
+        raise HTTPException(422, "CPFL_CONFIG_NAO_SALVA · Salve os dados antes de exportar os anexos.")
     is_print = doc_key == "official_print" or (
         doc_key in ("access_form", "memorial")
         and active_module is not None

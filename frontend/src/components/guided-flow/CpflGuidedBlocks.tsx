@@ -102,6 +102,7 @@ function CopyFieldButton({ label, value }: { label: string; value: string }) {
 export function CpflGuidedBlocks({ portal, downloadingDoc, onDownload }: CpflGuidedBlocksProps) {
   const benefTitleId = useId();
   const checkTitleId = useId();
+  const precision = portal.is_alteration ? 4 : 2;
   const hasBenef = portal.beneficiarias.length > 0;
 
   return (
@@ -236,7 +237,7 @@ export function CpflGuidedBlocks({ portal, downloadingDoc, onDownload }: CpflGui
           {hasBenef && (
             <div className="space-y-2">
               <h4 id={benefTitleId} className="text-xs font-bold uppercase tracking-wide text-[var(--ink-muted)]">
-                Beneficiárias SCEE (Anexo G.1 — soma 100%, máx. 2 casas)
+                Beneficiárias SCEE (Anexo {portal.is_alteration ? "G.2" : "G.1"} — soma 100%, máx. {precision} casas)
               </h4>
               <div
                 tabIndex={0}
@@ -260,7 +261,7 @@ export function CpflGuidedBlocks({ portal, downloadingDoc, onDownload }: CpflGui
                         </th>
                         <td className="px-3 py-2 text-[var(--ink-secondary)]">{row.holder_name || "—"}</td>
                         <td className="px-3 py-2 text-right font-mono text-[var(--ink)]">
-                          {row.percentage.toFixed(2).replace(".", ",")}%
+                          {row.percentage.toFixed(precision).replace(".", ",")}%
                         </td>
                       </tr>
                     ))}
@@ -301,7 +302,7 @@ export function CpflGuidedBlocks({ portal, downloadingDoc, onDownload }: CpflGui
                     <tr key={item.doc_kind}>
                       <th scope="row" className="px-3 py-2 font-semibold text-[var(--ink)]">{item.rotulo}</th>
                       <td className="px-3 py-2">
-                        <Badge variant={st.variant}>{st.label}</Badge>
+                        <Badge variant={st.variant}>{item.doc_kind.startsWith("cpfl_anexo_") && item.status === "pronto" ? "Para revisão" : st.label}</Badge>
                       </td>
                       <td className="px-3 py-2 text-[var(--ink-muted)]">{item.nota || "—"}</td>
                     </tr>

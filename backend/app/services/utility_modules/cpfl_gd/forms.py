@@ -10,12 +10,13 @@ from typing import Any
 from zoneinfo import ZoneInfo
 import xml.etree.ElementTree as ET
 
-import openpyxl
 from fastapi import HTTPException
 
 from app.services.canonical_source import read_canonical_source
 from . import ASSETS_DIR, FILES, HASHES, PORTAL_MIRROR_PDF, installed_power_kw
-from .categories import CATEGORIES, infer_category_from_entry, total_inverters_nominal_kw
+from .categories import total_inverters_nominal_kw
+from .native import E_CHOICES, date_br, f_values, scope_issues, signer, text, xml_value
+from .sheet import write_sheet
 from .profiles import G2_CURRENCY_WARNING, PROFILES, is_sp_automatic
 from .validation import _cpfl_extra_fields, _guided_state, validate_beneficiaries
 
@@ -47,29 +48,8 @@ def _today_br() -> tuple[str, str, str, str]:
     return now.strftime("%d/%m/%Y"), now.strftime("%d"), now.strftime("%m"), now.strftime("%Y")
 
 
-def _extract_cep_city(address: str) -> tuple[str, str]:
-    text = str(address or "").strip()
-    cep_match = re.search(r"\b(\d{5}-?\d{3})\b", text)
-    cep = cep_match.group(1) if cep_match else ""
-    if cep and "-" not in cep:
-        cep = f"{cep[:5]}-{cep[5:]}"
-    city = ""
-    parts = [p.strip() for p in re.split(r"[-–—,/]", text) if p.strip()]
-    # Tenta encontrar "Cidade - UF" no final do endereço
-    uf_match = re.search(r"([A-Za-zÀ-ÿ\s]{2,40})\s*[-–—/,]\s*([A-Z]{2})(?:\s*[-–—/,]|\s*\d{5}|\s*$)", text)
-    if uf_match:
-        city = uf_match.group(1).strip()
-    elif len(parts) >= 2:
-        city = parts[-2]
-    return cep, city
-
-
-def _split_brand_model(raw: str | None) -> tuple[str, str]:
-    text = " ".join(str(raw or "").split())
-    if not text:
-        return "", ""
-    parts = text.split(" ", 1)
-    return (parts[0], parts[1]) if len(parts) == 2 else (text, text)
+def power_br(kw: float) -> str:
+    return _fmt_br(kw, 2 if round(kw, 2) == kw else 3)
 
 
 def _register_and_serialize_word_xml(original_xml: bytes, root: ET.Element) -> bytes:
@@ -108,6 +88,14 @@ def _set_sdt_checkbox(sdt: ET.Element, checked: bool) -> None:
 
 
 def _set_sdt_date(sdt: ET.Element, date_br: str) -> None:
+    props = sdt.find(f"{W}sdtPr")
+    placeholder = props.find(f"{W}showingPlcHdr")
+    if placeholder is not None:
+        props.remove(placeholder)
+    date = props.find(f"{W}date")
+    date.attrib.pop(f"{W}fullDate", None)
+    if date_br:
+        date.set(f"{W}fullDate", datetime.strptime(date_br, "%d/%m/%Y").strftime("%Y-%m-%dT00:00:00Z"))
     t_el = sdt.find(f".//{W}sdtContent//{W}t")
     if t_el is not None:
         t_el.text = date_br
@@ -123,9 +111,11 @@ def _replace_wt_sequence(container: ET.Element, target_text: str, replacements: 
         if raw.strip() == target_text:
             leading = raw[: len(raw) - len(raw.lstrip())]
             trailing = raw[len(raw.rstrip()) :]
-            t_el.text = f"{leading}{replacements[idx]}{trailing}"
+            t_el.text = f"{leading}{xml_value(replacements[idx])}{trailing}"
             t_el.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
             idx += 1
+    if idx != len(replacements):
+        raise HTTPException(422, "CPFL_MODELO_INVALIDO · Caixa do Anexo E não encontrada.")
     return idx
 
 
@@ -151,19 +141,19 @@ def _fill_formtext_run(paragraph_or_cell: ET.Element, values: list[str]) -> int:
             instr_el = run.find(f"{W}instrText")
             if instr_el is not None and instr_el.text:
                 instr_buf += instr_el.text
+        elif state == "filled_wait_end":
+            for node in run.findall(f"{W}t"):
+                node.text = ""
         elif state == "in_result" and replaced < len(values):
             t_el = run.find(f"{W}t")
             if t_el is not None:
-                t_el.text = values[replaced]
+                t_el.text = xml_value(values[replaced])
                 t_el.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
                 replaced += 1
                 state = "filled_wait_end"
+    if replaced != len(values):
+        raise HTTPException(422, "CPFL_MODELO_INVALIDO · Caixa do Anexo G.2 não encontrada.")
     return replaced
-
-
-def _set_cell_val(ws, coord: str, value: Any) -> None:
-    """Escreve apenas no canto superior esquerdo (preservando mesclagens e estilos existentes)."""
-    ws[coord].value = value
 
 
 def fill_anexo_e(project: Any, cfg: Any, profile: Any, extra_fields: dict[str, Any] | None = None) -> bytes:
@@ -172,26 +162,17 @@ def fill_anexo_e(project: Any, cfg: Any, profile: Any, extra_fields: dict[str, A
     source = read_canonical_source(project)
     extra = _cpfl_extra_fields(project, extra_fields)
     sizing = getattr(project, "sizing_details", None) or {}
-    state = _guided_state(project)
     cfg_dict = cfg.model_dump() if hasattr(cfg, "model_dump") else dict(cfg or {})
 
     p_inst = installed_power_kw(project)
     inv_kw = total_inverters_nominal_kw(project)
-    inv_brand, inv_model = _split_brand_model(getattr(project, "inverter_model", ""))
-    grid = str(cfg_dict.get("grid_voltage") or "127/220")
-    nom_v = sizing.get("nominal_voltage_v") or (220 if grid == "220/380" else 127)
-    is_remote = bool(cfg_dict.get("remote_self_consumption") or (cfg_dict.get("credit_allocations") or []))
-    is_holder = bool(state.get("applicant_is_holder", True))
-    want_453 = bool(extra.get("cpfl_dispensa_inversao_fluxo")) and not is_remote and p_inst <= 7.5 + 1e-6
-
-    applicant_name = (source.client_name if is_holder else (source.applicant.name or source.client_name)) or ""
-    contact_parts = [
-        source.contacts.phone or source.contacts.mobile or "",
-        source.contacts.email or "",
-    ]
-    contact_str = " / ".join(p for p in contact_parts if p) or "Não informado"
-    _, city = _extract_cep_city(source.installation_address or "")
-    today_br, _, _, _ = _today_br()
+    nom_v = sizing.get("nominal_voltage_v")
+    is_remote = bool(cfg_dict.get("remote_self_consumption") or cfg_dict.get("credit_allocations"))
+    want_453 = extra.get("cpfl_dispensa_inversao_fluxo") is True and not is_remote and 0 < p_inst <= 7.5
+    applicant_name = source.applicant.name
+    contact_str = " / ".join(p for p in (source.applicant.phone, source.applicant.email) if p)
+    city = text(extra.get("cpfl_local_assinatura"))
+    signed_on = date_br(extra.get("cpfl_data_assinatura"))
 
     out_buf = io.BytesIO()
     with zipfile.ZipFile(template, "r") as zin:
@@ -199,7 +180,7 @@ def fill_anexo_e(project: Any, cfg: Any, profile: Any, extra_fields: dict[str, A
         root = ET.fromstring(doc_xml)
         tbl = root.find(f"{W}body/{W}tbl")
         if tbl is None:
-            raise RuntimeError("Estrutura inesperada no template oficial do Anexo E.")
+            raise HTTPException(422, "CPFL_MODELO_INVALIDO · Estrutura inesperada no Anexo E.")
         rows = tbl.findall(f"{W}tr")
 
         # 1.1 Código da UC
@@ -211,8 +192,7 @@ def fill_anexo_e(project: Any, cfg: Any, profile: Any, extra_fields: dict[str, A
             "-947841001": True,  # 2.3 Empregando conversor eletrônico/inversor
             "-1915845247": not is_remote,  # 2.5 Autoconsumo local
             "-1051685872": is_remote,  # 2.5 Autoconsumo remoto
-            "1831094143": True,  # 4.4 Declaração obrigatória
-            "-591864175": True,  # 4.6 Declaração obrigatória
+            **{sid: extra.get(key) is True for sid, (key, _) in E_CHOICES.items()},
             "-74288066": want_453,  # 4.5 Dispensa inversão de fluxo
             "753407676": want_453,  # 4.5.3 Autoconsumo local ≤ 7,5 kW
         }
@@ -224,18 +204,18 @@ def fill_anexo_e(project: Any, cfg: Any, profile: Any, extra_fields: dict[str, A
                     _set_sdt_checkbox(sdt, sdt_states[sid])
 
         # 2.2 Potência instalada (menor entre módulos e inversor)
-        _replace_wt_sequence(rows[14], "0000", [_fmt_br(p_inst, 2)])
+        _replace_wt_sequence(rows[14], "0000", [power_br(p_inst) if inv_kw and project.system_power_kwp else ""])
 
         # 2.4 Dados do inversor (5 campos 'Informar' em ordem)
         _replace_wt_sequence(
             rows[16],
             "Informar",
             [
-                inv_brand or "Conferir datasheet",
-                inv_model or "Conferir datasheet",
-                str(int(sizing.get("inverter_quantity") or 1)),
-                f"{nom_v} V ({grid} V)",
-                f"{_fmt_br(inv_kw, 2)} kW",
+                sizing.get("inverter_brand") or "",
+                getattr(project, "inverter_model", "") or "",
+                str(sizing.get("inverter_quantity") or ""),
+                f"{nom_v} V" if nom_v else "",
+                f"{power_br(inv_kw)} kW" if inv_kw else "",
             ],
         )
 
@@ -243,21 +223,21 @@ def fill_anexo_e(project: Any, cfg: Any, profile: Any, extra_fields: dict[str, A
         _replace_wt_sequence(rows[18], "Informar", ["Não aplicável"])
 
         # 5.1 Solicitante e 5.2 Contato
-        _replace_wt_sequence(rows[39], "Informar", [applicant_name or "Não informado"])
+        _replace_wt_sequence(rows[39], "Informar", [applicant_name or ""])
         _replace_wt_sequence(rows[40], "Informar", [contact_str])
 
         # Assinatura principal (linha 42) — Local e Data
-        _replace_wt_sequence(rows[42], "Informar", [city or "Local"])
+        _replace_wt_sequence(rows[42], "Informar", [city])
         date_sdts_42 = [s for s in rows[42].iter(f"{W}sdt") if s.find(f".//{W}sdtPr/{W}date") is not None]
         if date_sdts_42:
-            _set_sdt_date(date_sdts_42[0], today_br)
+            _set_sdt_date(date_sdts_42[0], signed_on)
         _replace_wt_sequence(rows[42], "Inserir", [""])
 
         # Termo 6 (linha 48) — somente quando 4.5.3 marcado
         _replace_wt_sequence(rows[48], "Informar", [city if want_453 else ""])
         date_sdts_48 = [s for s in rows[48].iter(f"{W}sdt") if s.find(f".//{W}sdtPr/{W}date") is not None]
         if date_sdts_48:
-            _set_sdt_date(date_sdts_48[0], today_br if want_453 else "")
+            _set_sdt_date(date_sdts_48[0], signed_on if want_453 else "")
         _replace_wt_sequence(rows[48], "Inserir", [""])
 
         new_doc_xml = _register_and_serialize_word_xml(doc_xml, root)
@@ -281,138 +261,46 @@ def fill_anexo_f(
 ) -> bytes:
     """Preenche apenas células de entrada do Anexo F .xlsx preservando estilos, mesclagens e aba oculta 'Suspensa'."""
     template = _template("anexo_f")
-    source = read_canonical_source(project)
     extra = _cpfl_extra_fields(project, extra_fields)
-    sizing = getattr(project, "sizing_details", None) or {}
     cfg_dict = cfg.model_dump() if hasattr(cfg, "model_dump") else dict(cfg or {})
+    inputs = f_values(project, cfg_dict, extra, coords_bundle or {})
+    cells = {}
+    for row, value in inputs.items():
+        if row < 60:
+            cells[f"B{row}"] = value
+        else:
+            # Apenas nova UFV em UC existente. Expansões não passam na verificação de escopo.
+            if extra.get("cpfl_enquadramento") == "bt_micro_padrao" and row in (60, 63, 64, 67, 68):
+                cells[f"B{row}"] = 0
+            cells[f"C{row}"] = cells[f"D{row}"] = value
+    return write_sheet(template, cells)
 
-    wb = openpyxl.load_workbook(template, data_only=False)
-    ws = wb["Anexo F - GED 15303"]
 
-    cep, city = _extract_cep_city(source.installation_address or "")
-    dec = (coords_bundle or {}).get("decimal") or {}
-    lat = dec.get("latitude", "")
-    lon = dec.get("longitude", "")
-
-    # Seção 1 — Dados da UC
-    _set_cell_val(ws, "B4", source.client_name or "")
-    _set_cell_val(ws, "B5", source.client_document or "")
-    _set_cell_val(ws, "B6", str(source.uc_number or ""))
-    _set_cell_val(ws, "B7", source.installation_address or "")
-    _set_cell_val(ws, "B8", cep)
-    _set_cell_val(ws, "B9", city)
-    _set_cell_val(ws, "B10", lat if lat != "" else "")
-    _set_cell_val(ws, "B11", lon if lon != "" else "")
-    _set_cell_val(ws, "B12", source.contacts.phone or source.contacts.mobile or "")
-    _set_cell_val(ws, "B13", source.contacts.email or "")
-    _set_cell_val(ws, "B14", "NÃO")
-
-    # Seção 2a — Microgeração (coluna Existente B21..B27; nunca preenche D "Novo")
-    cat_code = str(extra.get("cpfl_categoria_ged13") or "").strip().upper()
-    cat = CATEGORIES.get(cat_code) or infer_category_from_entry(
-        getattr(project, "connection_type", None),
-        cfg_dict.get("grid_voltage"),
-        cfg_dict.get("entrance_breaker_a"),
-    )
-    _set_cell_val(ws, "B21", cat.code if cat else "")
-    _set_cell_val(ws, "B22", str(extra.get("cpfl_tipo_atendimento") or ""))
-    _set_cell_val(ws, "B23", getattr(project, "connection_type", "") or "")
-    _set_cell_val(ws, "B24", f"Cu {cat.cable_cu_mm2} mm² / Al {cat.cable_al_mm2} mm² (GED 13)" if cat else "")
-    _set_cell_val(ws, "B25", cat.box_spec if cat else "")
-    _set_cell_val(ws, "B26", cat.range_label if cat else "")
-    _set_cell_val(ws, "B27", int(cfg_dict["entrance_breaker_a"]) if cfg_dict.get("entrance_breaker_a") else "")
-
-    # Seção 3 — UFV (B=Situação Atual, C=Acréscimo, D=Total Previsto)
-    mod_qty = int(getattr(project, "module_count", 0) or 0)
-    mod_brand = getattr(mod_doc, "brand", "") if mod_doc else ""
-    mod_model = getattr(mod_doc, "model_name", "") if mod_doc else str(sizing.get("module_model") or "")
-    if not mod_brand:
-        mod_brand, parsed_mod = _split_brand_model(mod_model)
-        if not mod_doc:
-            mod_model = parsed_mod
-
-    inv_qty = int(sizing.get("inverter_quantity") or 1)
-    inv_brand = getattr(inv_doc, "brand", "") if inv_doc else ""
-    inv_model = getattr(inv_doc, "model_name", "") if inv_doc else str(getattr(project, "inverter_model", "") or "")
-    if not inv_brand:
-        inv_brand, parsed_inv = _split_brand_model(inv_model)
-        if not inv_doc:
-            inv_model = parsed_inv
-
-    area_m2 = sizing.get("estimated_roof_area_m2")
-    mod_kwp = round(float(getattr(project, "system_power_kwp", 0.0) or 0.0), 3)
-    inv_kw = total_inverters_nominal_kw(project)
-    op_date = str(extra.get("cpfl_data_operacao") or "").strip()
-
-    for row, cur, add, total in (
-        (60, 0, mod_qty, mod_qty),
-        (61, "-", mod_brand, mod_brand),
-        (62, "-", mod_model, mod_model),
-        (63, 0, area_m2 if area_m2 else "", area_m2 if area_m2 else ""),
-        (64, 0, inv_qty, inv_qty),
-        (65, "-", inv_brand, inv_brand),
-        (66, "-", inv_model, inv_model),
-        (67, 0, mod_kwp, mod_kwp),
-        (68, 0, inv_kw, inv_kw),
-        (69, "-", op_date, op_date),
-    ):
-        _set_cell_val(ws, f"B{row}", cur)
-        _set_cell_val(ws, f"C{row}", add)
-        _set_cell_val(ws, f"D{row}", total)
-
-    # Garante aba oculta Suspensa preservada
-    if "Suspensa" in wb.sheetnames:
-        wb["Suspensa"].sheet_state = "hidden"
-
-    out_buf = io.BytesIO()
-    wb.save(out_buf)
-    return out_buf.getvalue()
+def _allocations(project, cfg, *, change):
+    data = cfg.model_dump() if hasattr(cfg, "model_dump") else dict(cfg or {})
+    errors = validate_beneficiaries(project, data, {}, is_alteration=change, check_concession=False)
+    if errors or not data.get("credit_allocations"):
+        raise HTTPException(422, " ".join(errors) or "Anexo G não aplicável sem beneficiárias.")
+    return data["credit_allocations"]
 
 
 def fill_anexo_g1(project: Any, cfg: Any) -> bytes:
-    """Preenche o Anexo G.1 .xlsx oficial preservando a fórmula D51='=SUM(B7:B50,D7:D50)' e instruções F1:I38."""
-    cfg_dict = cfg.model_dump() if hasattr(cfg, "model_dump") else dict(cfg or {})
-    allocations = list(cfg_dict.get("credit_allocations") or [])
-    if not allocations:
-        raise HTTPException(422, "Anexo G.1 não aplicável sem UCs beneficiárias.")
-    if len(allocations) > 88:
-        raise HTTPException(422, "Anexo G.1 oficial suporta no máximo 88 UCs beneficiárias.")
-
     template = _template("anexo_g1")
-    source = read_canonical_source(project)
-    wb = openpyxl.load_workbook(template, data_only=False)
-    ws = wb.active
-
-    _set_cell_val(ws, "B3", str(source.uc_number or ""))
-    for idx, row in enumerate(allocations):
-        uc_val = str(row.get("uc_number") or "").strip()
-        pct_val = round(float(row.get("percentage") or 0.0), 2)
-        if idx < 44:
-            r = 7 + idx
-            _set_cell_val(ws, f"A{r}", uc_val)
-            _set_cell_val(ws, f"B{r}", pct_val)
-        else:
-            r = 7 + (idx - 44)
-            _set_cell_val(ws, f"C{r}", uc_val)
-            _set_cell_val(ws, f"D{r}", pct_val)
-
-    # Preserva fórmula oficial de somatória
-    ws["D51"].value = "=SUM(B7:B50,D7:D50)"
-
-    out_buf = io.BytesIO()
-    wb.save(out_buf)
-    return out_buf.getvalue()
+    cells = {"B3": read_canonical_source(project).uc_number}
+    for idx, row in enumerate(_allocations(project, cfg, change=False)):
+        uc, pct = "AB" if idx < 44 else "CD"
+        line = 7 + idx % 44
+        cells[f"{uc}{line}"] = str(row["uc_number"]).strip()
+        cells[f"{pct}{line}"] = float(row["percentage"])
+    return write_sheet(template, cells, total=100)
 
 
 def fill_anexo_g2(project: Any, cfg: Any) -> bytes:
     """Preenche o Anexo G.2 .docx (alteração posterior — alerta de vigência v1.9 de 30/06/2023)."""
-    cfg_dict = cfg.model_dump() if hasattr(cfg, "model_dump") else dict(cfg or {})
-    allocations = list(cfg_dict.get("credit_allocations") or [])
-    if not allocations:
-        raise HTTPException(422, "Anexo G.2 não aplicável sem UCs beneficiárias.")
-
     template = _template("anexo_g2")
     source = read_canonical_source(project)
+    allocations = _allocations(project, cfg, change=True)
+    name, cpf = signer(source, _cpfl_extra_fields(project))
     _, dd, mm, yyyy = _today_br()
 
     out_buf = io.BytesIO()
@@ -424,7 +312,7 @@ def fill_anexo_g2(project: Any, cfg: Any) -> bytes:
             _fill_formtext_run(tbls[0], [str(source.uc_number or "")])
         if len(tbls) >= 2:
             table_vals: list[str] = []
-            for row in allocations[:22]:
+            for row in allocations:
                 table_vals.append(str(row.get("uc_number") or "").strip())
                 table_vals.append(_fmt_br(float(row.get("percentage") or 0.0), 4))
             _fill_formtext_run(tbls[1], table_vals)
@@ -435,11 +323,13 @@ def fill_anexo_g2(project: Any, cfg: Any) -> bytes:
             [source.client_name or ""],
             [source.client_document or ""],
             [source.contacts.email or ""],
-            [source.client_name or ""],
-            [source.client_name or ""],
-            [source.client_document or ""],
+            [""],  # assinatura é ato do signatário
+            [name],
+            [cpf],
             [dd, mm, yyyy, "", "", ""],
         ]
+        if len(p_form) != len(field_values):
+            raise HTTPException(422, "CPFL_MODELO_INVALIDO · Campos de identificação do Anexo G.2.")
         for p, vals in zip(p_form, field_values):
             _fill_formtext_run(p, vals)
 
@@ -495,13 +385,14 @@ def render_portal_mirror_pdf(portal_sheet: dict[str, Any], project: Any, font_co
     )
     benef_html = ""
     if portal_sheet.get("beneficiarias"):
+        change = portal_sheet.get("is_alteration")
         b_rows = "".join(
             f"<tr><td style='font-family:monospace'>{html.escape(str(b['uc_number']))}</td>"
-            f"<td style='font-family:monospace'>{_fmt_br(b['percentage'], 2)}%</td></tr>"
+            f"<td style='font-family:monospace'>{_fmt_br(b['percentage'], 4 if change else 2)}%</td></tr>"
             for b in portal_sheet["beneficiarias"]
         )
         benef_html = (
-            "<h2>Beneficiárias SCEE (Anexo G.1)</h2>"
+            f"<h2>Beneficiárias SCEE (Anexo G.{2 if change else 1})</h2>"
             "<table><thead><tr><th>UC Beneficiária</th><th>Percentual</th></tr></thead>"
             f"<tbody>{b_rows}</tbody></table>"
         )
@@ -524,7 +415,7 @@ def render_portal_mirror_pdf(portal_sheet: dict[str, Any], project: Any, font_co
 </style></head><body>
   <div class="hdr">
     <h1>Espelho Assistido — Portal Projetos Particulares CPFL (Serviço 60 BT)</h1>
-    <p>{html.escape(portal_sheet.get('distribuidora_nome', ''))} · Projeto {html.escape(str(getattr(project, 'code', '')))} · Uso interno para transcrição em nova aba</p>
+    <p>{html.escape(portal_sheet.get('distribuidora_nome', ''))} · Projeto {html.escape(str(getattr(project, 'code', '')))} · Estudo para conferência dos anexos</p>
   </div>
   <div class="banner">{html.escape(portal_sheet.get('aviso', ''))}</div>
   {sections_html}
@@ -557,6 +448,11 @@ def generate_package_files(
     if not is_sp_automatic(code):
         raise HTTPException(422, "Modelos oficiais automáticos não se aplicam ao perfil de estudo RGE Sul.")
 
+    data = cfg.model_dump() if hasattr(cfg, "model_dump") else dict(cfg or {})
+    issues = scope_issues(project, data, code)
+    if issues:
+        raise HTTPException(422, "CPFL_ANEXOS_FORA_DO_ESCOPO · " + " ".join(issues))
+
     from .portal import build_cpfl_portal_sheet
 
     state = _guided_state(project)
@@ -586,19 +482,8 @@ def generate_package_files(
 
 def uses_official_bt_templates(project: Any, cfg: Any, code: str) -> bool:
     """Usa E/F/G oficiais apenas para CPFL SP dentro do escopo BT (sem bateria/indireta/out-of-scope)."""
-    if not is_sp_automatic(code):
-        return False
-    cfg_dict = cfg.model_dump() if hasattr(cfg, "model_dump") else dict(cfg or {})
-    bom_vals = ((getattr(project, "sizing_details", None) or {}).get("bom") or {}).get("values") or {}
-    if str(bom_vals.get("battery") or "").strip().lower() == "sim":
-        return False
-    if "indireta" in str(bom_vals.get("entrance") or "").lower():
-        return False
-    from .validation import out_of_scope_reasons
-
-    if out_of_scope_reasons(project, code, cfg_dict):
-        return False
-    return True
+    data = cfg.model_dump() if hasattr(cfg, "model_dump") else dict(cfg or {})
+    return is_sp_automatic(code) and not scope_issues(project, data, code)
 
 
 def package_items(
@@ -608,11 +493,12 @@ def package_items(
     code: str = "CPFL-P",
     project: Any = None,
 ) -> list[Any]:
-    """Substitui 01/02 genéricos pelos modelos oficiais CPFL SP (nunca duplica memorial genérico + Anexo F)."""
+    """Não oferecer substitutos genéricos para E e F, mesmo fora do recorte BT."""
     if not is_sp_automatic(code):
         return items
+    kept = [item for item in items if not item.filename.startswith(("01_Formulario_", "02_Memorial_"))]
     if project is not None and not uses_official_bt_templates(project, cfg, code):
-        return items
+        return kept
     from app.schemas.homologation import DossierPackageFileItem
 
     cfg_dict = cfg.model_dump() if hasattr(cfg, "model_dump") else dict(cfg or {})
@@ -632,7 +518,7 @@ def package_items(
             title="Anexo F oficial · Dados para Registro MMGD (substitui memorial genérico)",
             file_type="XLSX",
             status="warning",
-            note="Preserva estilos e aba oculta. No Serviço 60 BT é dispensado quando digitado em tela.",
+            note="Confira as células preenchidas e as pendências do estudo.",
         ),
     ]
     if allocs:
@@ -662,13 +548,7 @@ def package_items(
             title="Espelho Assistido · Portal Projetos Particulares (Serviço 60 BT)",
             file_type="PDF",
             status="warning",
-            note="Apoio de transcrição (sem prints autenticados do Serviço 60 neste despacho).",
+            note="Conferência dos dados dos anexos.",
         )
     )
-    # Remove 01_Formulario_Solicitacao_Acesso.pdf e 02_Memorial_Descritivo_Tecnico.pdf genéricos
-    kept = [
-        item
-        for item in items
-        if not item.filename.startswith(("01_Formulario_", "02_Memorial_"))
-    ]
     return cpfl_items + kept

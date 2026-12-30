@@ -212,7 +212,7 @@ def configure_manifest(manifest, code: str):
             adapter_gerador="cpfl_anexo_f",
             nome_arquivo_saida=FILES["anexo_f"],
             preservar_nome_oficial=True,
-            assinatura_exigida="Conferido pelo Responsável Técnico (sem macro; dispensado no Serviço 60 quando digitado em tela).",
+            assinatura_exigida="Conferido pelo Responsável Técnico (sem macro).",
             substitui=["memorial_generico"],
             nao_substitui=["Conferência dos campos estruturados do Serviço 60"],
             norma_ref="ENER-15303-2025-RE-NOR v13.0 §6.8.3 (pp. 10–11) · Anexo F",
@@ -385,6 +385,9 @@ def configure_manifest(manifest, code: str):
             etapa_origem="documentos_concessionaria",
         ),
     ]
+    from .native import native_fields
+    e_fields, f_fields, g_fields = native_fields()
+    manifest.campos.extend([*e_fields, *f_fields, *g_fields])
     manifest.subetapas = [
         SubetapaDocumento(
             id="cpfl_anexo_e",
@@ -397,7 +400,7 @@ def configure_manifest(manifest, code: str):
             ),
             quando_se_aplica="Sempre aplicável em projetos CPFL BT.",
             aplicabilidade="sempre",
-            campos_ids=["uc_number", "consumer_class", "cpfl_enquadramento", "cpfl_dispensa_inversao_fluxo"],
+            campos_ids=["uc_number", "consumer_class", "cpfl_enquadramento", "cpfl_dispensa_inversao_fluxo", *(c.id for c in e_fields)],
             documentos_ids=["cpfl_anexo_e_doc", "cpfl_portal_mirror_doc"],
             observacoes_norma=[
                 "Formulário único substitui a divisão legada E.1/E.2/E.3.",
@@ -411,11 +414,11 @@ def configure_manifest(manifest, code: str):
             titulo="Anexo F — Dados Técnicos (substitui o memorial genérico)",
             descricao=(
                 "Planilha oficial preenchida nas células de entrada preservando estilos, mesclagens e aba oculta. "
-                "Nunca anexe memorial genérico duplicado. No Serviço 60 BT, o preenchimento em tela dispensa o arquivo."
+                "Preencha só o que falta. Confira os dados no arquivo exportado."
             ),
             quando_se_aplica="Sempre aplicável (substitui o memorial descritivo genérico).",
             aplicabilidade="sempre",
-            campos_ids=["cpfl_categoria_ged13", "cpfl_tipo_atendimento", "cpfl_data_operacao"],
+            campos_ids=["cpfl_categoria_ged13", "cpfl_tipo_atendimento", "cpfl_data_operacao", *(c.id for c in f_fields)],
             documentos_ids=["cpfl_anexo_f_doc"],
             observacoes_norma=[
                 "GED 15303 v13.0 §6.8.3 (pp. 10–11): Anexo F substitui o memorial descritivo; no Serviço 60 é preenchido em tela.",
@@ -434,7 +437,7 @@ def configure_manifest(manifest, code: str):
             ),
             quando_se_aplica="Somente quando houver UCs beneficiárias / autoconsumo remoto.",
             aplicabilidade="tem_beneficiarias_ou_rateio",
-            campos_ids=["credit_allocations", "cpfl_beneficiarias_mesma_concessao"],
+            campos_ids=["credit_allocations", "cpfl_beneficiarias_mesma_concessao", *(c.id for c in g_fields)],
             documentos_ids=["cpfl_anexo_g1_doc", "cpfl_anexo_g2_doc"],
             observacoes_norma=[
                 "Sem beneficiárias, esta subetapa some da jornada e o dossiê registra Anexo G como não aplicável.",
