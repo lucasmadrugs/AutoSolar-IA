@@ -310,7 +310,7 @@ async def extract_beneficiary_from_invoice_endpoint(
     saved = await save_uploaded_file(
         file,
         db=db,
-        category="complementary",
+        category="invoice",
         integrador_id=ctx.integrador_id,
         projeto_id=project.id,
     )
