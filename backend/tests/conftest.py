@@ -3,8 +3,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 
-@pytest.fixture(autouse=True)
-def browser_origin(monkeypatch):
+@pytest.fixture(scope="session", autouse=True)
+def browser_origin():
     """Simule o frontend nos clientes da suíte, sem alterar a aplicação ou a allowlist.
 
     Testes de ausência removem o cabeçalho do cliente. Origens passadas pelo
@@ -19,4 +19,7 @@ def browser_origin(monkeypatch):
         if "origin" not in self.headers:
             self.headers["Origin"] = settings.cors_origins_list[0]
 
-    monkeypatch.setattr(TestClient, "__init__", browser)
+    # Há clientes criados por fixtures de módulo antes da primeira função.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(TestClient, "__init__", browser)
+        yield
