@@ -4,6 +4,7 @@ import { test } from "node:test";
 import ts from "typescript";
 import { createJiti } from "jiti";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 
@@ -103,6 +104,14 @@ function createMountedComponent(name, apiMocks) {
     if (id === "react") return reactMock;
     if (id === "@/lib/api") return apiMocks;
     if (id === "@/lib/journey") return createJiti(import.meta.url)("../src/lib/journey.ts");
+    if (id === "@/lib/documentDisplayNames") {
+      return createJiti(import.meta.url)("../src/lib/documentDisplayNames.ts");
+    }
+    if (id === "@/lib/documentsChecklist") {
+      return createJiti(import.meta.url, {
+        alias: { "@": fileURLToPath(new URL("../src", import.meta.url)) },
+      })("../src/lib/documentsChecklist.ts");
+    }
     if (id === "@/lib/utils") return { cn: (...args) => args.filter(Boolean).join(" ") };
     if (id === "@/hooks/useProjectAutosave") {
       return {

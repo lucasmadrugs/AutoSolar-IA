@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import html
 import json
+import re
 from uuid import uuid4
 from datetime import datetime, timezone
 from typing import Any
@@ -36,6 +37,7 @@ from app.schemas.guided_flow import (
 from app.schemas.homologation import ENERGISA_ONLY_CONFIG_KEYS
 from app.services.art_service import build_art_draft
 from app.services.bt_entry import review_entry
+from app.services.canonical_source import resolve_applicant_is_holder
 from app.services.concessionarias_rules import get_concessionaria_rule, requires_utility_review
 from app.services.homologation_service import evaluate_homologation_dossier
 from app.services.location import Confirmation, SiteUpdate, confirmed, read_site, save_site
@@ -152,7 +154,7 @@ def compute_base_fingerprint(project: Project, profile: TechnicalProfile | None)
         "rt_name": profile.engineer_name if profile else "",
         "rt_reg": profile.registration_number if profile else "",
         "rt_rnp": profile.rnp if profile else "",
-        "applicant_is_holder": bool(state.get("applicant_is_holder", True)),
+        "applicant_is_holder": resolve_applicant_is_holder(project, state, project.homologation_config or {}),
         "module_fields": state.get("module_fields") or {},
         "engineering_fingerprint": _safe_engineering_fingerprint(project),
     }
@@ -386,7 +388,7 @@ def _build_applicability_context(
         "remote_self_consumption": bool(hom_cfg.get("remote_self_consumption", False)),
         "beneficiaries_count": len(allocations),
         "credit_change_requested": bool(state.get("credit_change_requested", False)),
-        "applicant_is_holder": bool(state.get("applicant_is_holder", True)),
+        "applicant_is_holder": resolve_applicant_is_holder(project, state, hom_cfg),
         "entrance_breaker_a": int(hom_cfg.get("entrance_breaker_a") or 0),
         "zero_grid": bool(hom_cfg.get("zero_grid") or hom_cfg.get("scrpi")),
         "scrpi": bool(hom_cfg.get("scrpi")),
@@ -423,7 +425,7 @@ def _resolve_canonical_field_value(
     if field_id == "credit_allocations":
         return hom_cfg.get("credit_allocations") or []
     if field_id == "applicant_is_holder":
-        return bool(state.get("applicant_is_holder", True))
+        return resolve_applicant_is_holder(project, state, hom_cfg)
     if field_id == "coordenadas_gms_sirgas":
         gms = coords_bundle.get("gms")
         return f"{gms['latitude']} / {gms['longitude']}" if gms else ""
@@ -541,6 +543,14 @@ def build_guided_flow_response(
 
     # Uploads do fluxo guiado
     raw_uploads = dict(state.get("uploads") or {})
+    is_pj = len(re.sub(r"\D", "", str(project.client_document or ""))) == 14
+    cpfl_need_nbr_10kw = True
+    if manifest.identidade.id.startswith("cpfl/"):
+        from app.services.utility_modules.cpfl_gd import installed_power_kw as cpfl_installed_kw
+        from app.services.utility_modules.cpfl_gd.categories import total_inverters_nominal_kw as cpfl_inv_kw
+
+        cpfl_need_nbr_10kw = max(cpfl_installed_kw(project), cpfl_inv_kw(project)) > 10.0
+
     uploads_map: dict[str, UploadStatusItem] = {}
     for doc_kind, label in UPLOAD_LABELS.items():
         if doc_kind in ess_review.EVIDENCE.values():
@@ -549,11 +559,24 @@ def build_guided_flow_response(
             continue
         if doc_kind in CPFL_UPLOADS and not manifest.identidade.id.startswith("cpfl/"):
             continue
+        aplicavel = True
+        motivo_nao_aplicavel: str | None = None
+        if doc_kind == "procuracao_assinada":
+            aplicavel = not app_ctx["applicant_is_holder"]
+            motivo_nao_aplicavel = None if aplicavel else "Solicitante é o próprio titular da UC."
+        elif doc_kind == "cpfl_contrato_social_pj":
+            aplicavel = is_pj
+            motivo_nao_aplicavel = None if aplicavel else "Obrigatório somente quando titular for PJ (CNPJ)."
+        elif doc_kind == "cpfl_certificado_inversor":
+            aplicavel = cpfl_need_nbr_10kw
+            motivo_nao_aplicavel = None if aplicavel else "Não exigido até 10 kW."
         info = raw_uploads.get(doc_kind) or {}
         uploads_map[doc_kind] = UploadStatusItem(
             doc_kind=doc_kind,
             rotulo=label,
             enviado=bool(info.get("file_url")),
+            aplicavel=aplicavel,
+            motivo_nao_aplicavel=motivo_nao_aplicavel,
             original_filename=info.get("original_filename"),
             file_url=info.get("file_url"),
             uploaded_at=info.get("uploaded_at"),

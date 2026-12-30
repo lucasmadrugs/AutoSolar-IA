@@ -181,7 +181,9 @@ def fill_anexo_e(project: Any, cfg: Any, profile: Any, extra_fields: dict[str, A
     grid = str(cfg_dict.get("grid_voltage") or "127/220")
     nom_v = sizing.get("nominal_voltage_v") or (220 if grid == "220/380" else 127)
     is_remote = bool(cfg_dict.get("remote_self_consumption") or (cfg_dict.get("credit_allocations") or []))
-    is_holder = bool(state.get("applicant_is_holder", True))
+    from app.services.canonical_source import resolve_applicant_is_holder
+
+    is_holder = resolve_applicant_is_holder(project, state, cfg_dict)
     want_453 = bool(extra.get("cpfl_dispensa_inversao_fluxo")) and not is_remote and p_inst <= 7.5 + 1e-6
 
     applicant_name = (source.client_name if is_holder else (source.applicant.name or source.client_name)) or ""

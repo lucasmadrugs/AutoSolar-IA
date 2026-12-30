@@ -126,7 +126,9 @@ def collect(project, source, *, include_bytes=False):
                   entrance_photo="Foto do padrão", breaker_photo="Foto do disjuntor")
     if len(digits(source.client_document)) != 14:
         labels.pop("neo_contrato")
-    if source.applicant.role != "titular" or not state.get("applicant_is_holder", True):
+    from app.services.canonical_source import resolve_applicant_is_holder
+
+    if source.applicant.role != "titular" or not resolve_applicant_is_holder(project, state):
         labels["procuracao_assinada"] = "Procuração assinada"
     errors, files, index, seen = [], {}, {}, set()
     for kind, label in labels.items():

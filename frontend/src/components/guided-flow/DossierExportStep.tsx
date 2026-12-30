@@ -34,6 +34,7 @@ import {
   downloadHomologationZip,
   getProjectHomologation,
 } from "@/lib/api";
+import { formatDocumentDisplayName } from "@/lib/documentDisplayNames";
 import type {
   EtapaFluxoId,
   GuidedFlowResponse,
@@ -111,7 +112,7 @@ export function DossierExportStep({
       await onExportCompleted();
       setFeedback({
         type: "success",
-        text: `Arquivo gerado: ${res.filename} (${Math.round(res.size / 1024)} KB).`,
+        text: `Arquivo gerado: ${formatDocumentDisplayName(res.filename)} (${Math.round(res.size / 1024)} KB).`,
       });
     } catch (err) {
       setFeedback({
@@ -132,7 +133,10 @@ export function DossierExportStep({
     setFeedback(null);
     try {
       const res = await downloadHomologationDocument(project.id, project.code, docKey);
-      setFeedback({ type: "success", text: `Documento baixado: ${res.filename}.` });
+      setFeedback({
+        type: "success",
+        text: `Documento baixado: ${formatDocumentDisplayName(res.filename)}.`,
+      });
     } catch (err) {
       setFeedback({
         type: "error",
@@ -365,49 +369,59 @@ export function DossierExportStep({
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {dossier.package_files.map((item) => (
-                        <TableRow key={item.filename}>
-                          <TableCell technical className="font-semibold">
-                            {item.filename}
-                          </TableCell>
-                          <TableCell>
-                            <p className="text-xs font-semibold text-[var(--ink)]">{item.title}</p>
-                            <p className="text-[11.5px] text-[var(--ink-muted)]">{item.note}</p>
-                          </TableCell>
-                          <TableCell technical className="whitespace-nowrap">
-                            {item.file_type}
-                          </TableCell>
-                          <TableCell numeric>
-                            <Stamp
-                              status={item.status === "ready" ? "pronto" : "pendencia"}
-                              label={item.status === "ready" ? "Pronto" : "Conferir"}
-                            />
-                          </TableCell>
-                        </TableRow>
-                      ))}
+                      {dossier.package_files.map((item) => {
+                        const displayName = formatDocumentDisplayName(item.filename, item.title);
+                        return (
+                          <TableRow key={item.filename}>
+                            <TableCell className="font-semibold text-[var(--ink)]">
+                              {displayName}
+                            </TableCell>
+                            <TableCell>
+                              {item.title && item.title !== displayName && (
+                                <p className="text-xs font-semibold text-[var(--ink)]">{item.title}</p>
+                              )}
+                              <p className="text-[11.5px] text-[var(--ink-muted)]">{item.note}</p>
+                            </TableCell>
+                            <TableCell technical className="whitespace-nowrap">
+                              {item.file_type}
+                            </TableCell>
+                            <TableCell numeric>
+                              <Stamp
+                                status={item.status === "ready" ? "pronto" : "pendencia"}
+                                label={item.status === "ready" ? "Pronto" : "Conferir"}
+                              />
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 </div>
 
                 {/* Mobile */}
                 <ul className="divide-y divide-[var(--border)] rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] md:hidden">
-                  {dossier.package_files.map((item) => (
-                    <li key={item.filename} className="space-y-1.5 p-3.5 text-xs">
-                      <div className="flex flex-col items-start gap-1.5">
-                        <Stamp
-                          status={item.status === "ready" ? "pronto" : "pendencia"}
-                          label={item.status === "ready" ? "Pronto" : "Conferir"}
-                        />
-                        <p className="w-full min-w-0 font-mono text-[12px] font-semibold [overflow-wrap:anywhere] text-[var(--ink)]">
-                          {item.filename}
+                  {dossier.package_files.map((item) => {
+                    const displayName = formatDocumentDisplayName(item.filename, item.title);
+                    return (
+                      <li key={item.filename} className="space-y-1.5 p-3.5 text-xs">
+                        <div className="flex flex-col items-start gap-1.5">
+                          <Stamp
+                            status={item.status === "ready" ? "pronto" : "pendencia"}
+                            label={item.status === "ready" ? "Pronto" : "Conferir"}
+                          />
+                          <p className="w-full min-w-0 text-[12px] font-semibold [overflow-wrap:anywhere] text-[var(--ink)]">
+                            {displayName}
+                          </p>
+                        </div>
+                        {item.title && item.title !== displayName && (
+                          <p className="font-medium text-[var(--ink)]">{item.title}</p>
+                        )}
+                        <p className="text-[11.5px] text-[var(--ink-muted)]">
+                          <span className="font-mono">{item.file_type}</span> · {item.note}
                         </p>
-                      </div>
-                      <p className="font-medium text-[var(--ink)]">{item.title}</p>
-                      <p className="text-[11.5px] text-[var(--ink-muted)]">
-                        <span className="font-mono">{item.file_type}</span> · {item.note}
-                      </p>
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
                 </ul>
 
                 {/* Downloads avulsos rápidos */}
@@ -416,7 +430,9 @@ export function DossierExportStep({
                     [
                       ["access_form", "Formulário (PDF)"],
                       ["memorial", "Memorial (PDF)"],
-                      ["procuracao", "Procuração (PDF)"],
+                      ...(!flow.applicant_is_holder
+                        ? ([["procuracao", "Procuração (PDF)"]] as Array<[HomologationDocumentKey, string]>)
+                        : []),
                       ["plaque", "Placa Advertência (PDF)"],
                       ["datasheets", "Datasheets + INMETRO (PDF)"],
                     ] as Array<[HomologationDocumentKey, string]>
@@ -488,7 +504,9 @@ export function DossierExportStep({
             </ul>
             <p className="pt-1.5 text-[11.5px] text-[var(--ink-muted)]">
               <strong className="text-[var(--ink)]">Procuração:</strong>{" "}
-              {flow.manifesto.protocolo.procuracao_regra}
+              {flow.applicant_is_holder
+                ? "Não aplicável neste projeto (solicitante é o próprio titular da UC)."
+                : flow.manifesto.protocolo.procuracao_regra}
             </p>
           </div>
         </CardContent>

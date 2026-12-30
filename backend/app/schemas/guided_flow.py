@@ -85,6 +85,8 @@ class UploadStatusItem(BaseModel):
     doc_kind: str
     rotulo: str
     enviado: bool
+    aplicavel: bool = True
+    motivo_nao_aplicavel: str | None = None
     original_filename: str | None = None
     file_url: str | None = None
     uploaded_at: str | None = None

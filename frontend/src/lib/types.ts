@@ -1898,6 +1898,8 @@ export interface UploadStatusItem {
   doc_kind: string;
   rotulo: string;
   enviado: boolean;
+  aplicavel?: boolean;
+  motivo_nao_aplicavel?: string | null;
   original_filename: string | null;
   file_url: string | null;
   uploaded_at: string | null;

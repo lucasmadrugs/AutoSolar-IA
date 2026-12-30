@@ -74,7 +74,9 @@ def build_elektro_portal_sheet(
     eq, dc, ac = eng.equipment, eng.dc_circuit, eng.ac_circuit
     gms = coords_bundle.get("gms") or {}
     utm = coords_bundle.get("utm") or {}
-    is_holder = bool(state.get("applicant_is_holder", True))
+    from app.services.canonical_source import resolve_applicant_is_holder
+
+    is_holder = resolve_applicant_is_holder(project, state, cfg)
     raw_allocations = list(cfg.get("credit_allocations") or [])
     beneficiarias = [
         {

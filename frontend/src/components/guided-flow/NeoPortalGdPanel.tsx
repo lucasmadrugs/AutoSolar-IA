@@ -241,11 +241,22 @@ export function NeoPortalGdPanel({
                 )}
               >
                 <div className="min-w-0">
-                  <p className="font-semibold text-[var(--ink)]">{anexo.rotulo}</p>
+                  <p
+                    id={`doc-checklist-neo-${anexo.doc_kind}`}
+                    tabIndex={-1}
+                    className="scroll-mt-48 rounded font-semibold text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-500)] lg:scroll-mt-44"
+                  >
+                    {anexo.rotulo}
+                  </p>
                   {anexo.safe_filename && (
-                    <p className="truncate font-mono text-[10.5px] text-[var(--ink-muted)]">
-                      {anexo.safe_filename}
-                      {anexo.sha256_short ? ` · ${anexo.sha256_short}` : ""}
+                    <p className="truncate text-[10.5px] text-[var(--ink-muted)]">
+                      Arquivo conferido
+                      {anexo.sha256_short ? (
+                        <>
+                          {" · "}
+                          <span className="font-mono">SHA-256 {anexo.sha256_short}</span>
+                        </>
+                      ) : null}
                     </p>
                   )}
                 </div>
