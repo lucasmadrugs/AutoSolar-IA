@@ -7,12 +7,20 @@ from fastapi.testclient import TestClient
 
 
 @pytest.mark.parametrize("production", [False, True])
-def test_security_headers_and_schema(monkeypatch, production):
+def test_security_headers_and_schema(monkeypatch, production, tmp_path):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app.core import database
+
+    local = create_engine(f"sqlite:///{tmp_path / 'headers.db'}")
+    monkeypatch.setattr(database, "SessionLocal", sessionmaker(local))
     monkeypatch.setenv("APP_ENV", "production" if production else "development")
     monkeypatch.setenv("CORS_ORIGINS", "https://testserver")
     monkeypatch.setattr("app.core.config.settings", Settings())
     # Inicializar as rotas sem recarregar o app compartilhado pela suíte.
     app = runpy.run_path(str(Path(__file__).parents[1] / "app/main.py"))["app"]
+
+    database.Base.metadata.create_all(local)
 
     @app.get("/test-error")
     def fail():

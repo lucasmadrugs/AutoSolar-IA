@@ -93,10 +93,10 @@ const nextConfig: NextConfig = {
         source: "/equipment-assets/:path*",
         destination: `${backendOrigin}/equipment-assets/:path*`,
       },
-      {
-        source: "/health",
-        destination: `${backendOrigin}/health`,
-      },
+      ...["health", "ready", "live"].map((path) => ({
+        source: `/${path}`,
+        destination: `${backendOrigin}/${path}`,
+      })),
     ];
   },
   images: {

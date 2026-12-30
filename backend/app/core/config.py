@@ -166,18 +166,25 @@ class Settings(BaseSettings):
                 self.cookie_secure = True
             if not self.cookie_secure:
                 raise ValueError("APP_ENV=production exige COOKIE_SECURE=true.")
-            if not self.cors_origins_list:
-                raise ValueError("CORS_ORIGINS deve incluir a origem HTTPS da aplicação.")
-            for origin in self.cors_origins_list:
-                if origin == "*" or "*" in origin:
-                    raise ValueError("CORS_ORIGINS em produção não permite wildcard '*'; informe origens exatas.")
+        schemes = {"https"} if self.app_env in ("production", "staging") else {"http", "https"}
+        if not self.cors_origins_list:
+            raise ValueError("CORS_ORIGINS deve incluir a origem da aplicação.")
+        for origin in self.cors_origins_list:
+            if "*" in origin:
+                raise ValueError("CORS_ORIGINS não permite wildcard com credenciais.")
+            try:
                 parsed = urlsplit(origin)
-                if (parsed.scheme != "https" or not parsed.hostname or parsed.username is not None
-                        or parsed.password is not None or parsed.path or parsed.query or parsed.fragment
-                        or any(c.isspace() for c in origin) or origin != f"https://{parsed.netloc}"):
-                    raise ValueError("CORS_ORIGINS exige uma origem HTTPS exata.")
-                if parsed.port == 0:
-                    raise ValueError(f"Origem CORS inválida em produção: {origin}")
+                port = parsed.port
+                host = parsed.hostname or ""
+            except ValueError:
+                raise ValueError("CORS_ORIGINS contém uma origem inválida.") from None
+            authority = f"[{host}]" if ":" in host else host
+            if port is not None:
+                authority += f":{port}"
+            if (parsed.scheme not in schemes or not host or port == 0
+                    or not all(c.isascii() and (c.isalnum() or c in ".-:") for c in host)
+                    or origin != f"{parsed.scheme}://{authority}"):
+                raise ValueError("CORS_ORIGINS exige origens exatas, sem caminho ou credenciais.")
         if self.cookie_samesite == "none" and not self.cookie_secure:
             raise ValueError("COOKIE_SAMESITE=none exige COOKIE_SECURE=true.")
         return self
