@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Boxes, Library, LockKeyhole, Tags } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton";
 import { kitApi } from "@/lib/api";
 import { catalogRequest, type Catalog, type Data, type Actions } from "@/lib/companyCatalog";
 import { CompanyItems } from "./CompanyItems";
@@ -118,7 +119,11 @@ export default function CatalogPage() {
           </Button>
         </div>
       ) : !actions ? (
-        <p role="status">Carregando catálogo…</p>
+        <SkeletonGroup label="Carregando catálogo…" className="space-y-3">
+          <Skeleton className="h-11 w-full" />
+          <Skeleton className="h-11 w-full" />
+          <Skeleton className="h-11 w-2/3" />
+        </SkeletonGroup>
       ) : (
         <>
           {!data?.can_edit && (
