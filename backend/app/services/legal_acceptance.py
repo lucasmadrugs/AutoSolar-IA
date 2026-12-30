@@ -15,7 +15,7 @@ from app.services.session_service import _summarize_user_agent
 # A suíte confronta estes valores com o conteúdo público de frontend/src/legal.
 CURRENT = {
     "terms": ("2026-12-30.1", "59c690ed3564c2b9f707e959c3c00411d712b8baef1f992d17cc59b47f58701b"),
-    "privacy": ("2026-12-30.1", "1c4bf68d7b79ba0b8f5d31bf2f9628a37ead851b9778546186f17e02d8870daa"),
+    "privacy": ("2026-12-30.1", "62dbae77f52bd07d052946a32a28f816b079a273a0410cda568587dee7e012db"),
     "beta": ("2026-12-30.1", "298d2195b7e8fc51d96055dc2b7b1a39e5945a619053efa18a903cf07b2ab5cb"),
 }
 STALE = "Confira as versões vigentes. Atualize a página e confirme cada documento pendente."

@@ -26,17 +26,43 @@ HEADERS = {"X-Declaracao": "documentos-versionados", "User-Agent": "Teste/1"}
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def confirmations():
+def public_documents():
     source = ROOT / "frontend/src/legal/documents.json"
     assert source.is_file()
     docs = json.loads(source.read_text())
     assert set(docs) == {"terms", "privacy", "beta"}
+    return docs
+
+
+def confirmations():
     return [
         dict(document=name, version=doc["version"], accepted=True, sha256=sha256(
             "\n\n".join([doc["title"], *[s for section in doc["sections"] for s in section]]).encode()
         ).hexdigest())
-        for name, doc in docs.items()
+        for name, doc in public_documents().items()
     ]
+
+
+def test_privacy_covers_local_invoice_reading_and_matches_server():
+    from app.services.legal_acceptance import CURRENT
+
+    privacy = public_documents()["privacy"]
+    disclosure = next((body for title, body in privacy["sections"] if "faturas" in title.lower()), "")
+    assert "não enviamos" in disclosure.lower() and "IA externa" in disclosure
+    assert "OpenAI" in disclosure and "OCR" in disclosure and "manual" in disclosure
+    assert {item["document"]: (item["version"], item["sha256"]) for item in confirmations()} == CURRENT
+
+
+def test_unpublished_privacy_digest_cannot_be_replayed(client, env):
+    # A minuta anterior tinha a mesma versão e omitia o tratamento de faturas.
+    docs = confirmations()
+    privacy = next(item for item in docs if item["document"] == "privacy")
+    privacy["sha256"] = "1c4bf68d7b79ba0b8f5d31bf2f9628a37ead851b9778546186f17e02d8870daa"
+    result = client.post(AUTH + "/register", headers=HEADERS, json=dict(REG, acceptances=docs))
+    assert result.status_code == 409
+    with env.connect() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM usuarios")) == 0
+        assert conn.scalar(text("SELECT count(*) FROM legal_acceptances")) == 0
 
 
 @pytest.fixture
