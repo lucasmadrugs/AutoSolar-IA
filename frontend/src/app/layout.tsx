@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { hasSessionCookie } from "@/lib/sessionCookies";
 import "./globals.css";
@@ -31,7 +31,16 @@ const jetbrainsMono = localFont({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f2e9" },
+    { media: "(prefers-color-scheme: dark)", color: "#11182b" },
+  ],
+};
+
 export const metadata: Metadata = {
+  applicationName: "AutoSolar IA",
+  appleWebApp: { capable: true, title: "AutoSolar IA", statusBarStyle: "default" },
   title: "AUTOSOLAR IA — Engenharia Fotovoltaica Inteligente para Integradores",
   description:
     "Da leitura da fatura ao dossiê para a concessionária: dimensionamento elétrico determinístico, proposta com payback, espelho para emissão da ART/TRT, unifilar .DXF e memorial para integradoras solares. O protocolo é feito pelo integrador.",
