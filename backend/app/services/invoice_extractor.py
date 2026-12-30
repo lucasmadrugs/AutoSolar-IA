@@ -685,6 +685,8 @@ async def extract_saved_invoice(db, ctx, saved, *, keep=True):
                 )
             )
         except HTTPException as exc:
+            if exc.headers and exc.headers.get("X-Invoice-Error") == "ai_budget_exceeded":
+                raise
             if exc.status_code == 429:
                 exc.headers = {**(exc.headers or {}), "X-Invoice-Error": "ocr_quota"}
                 exc.detail = "Limite de leitura de imagens atingido. Preencha os dados manualmente."
