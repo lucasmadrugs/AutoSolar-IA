@@ -9,6 +9,7 @@ from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import settings
+from app.core.ddl_guard import ddl_guard
 
 logger = logging.getLogger(__name__)
 
@@ -298,7 +299,7 @@ def init_db() -> None:
 
     get_fernet()  # Valide a configuração antes de modificar o esquema.
 
-    with engine.begin() as conn:
+    with ddl_guard(engine.url), engine.begin() as conn:
         if conn.dialect.name == "sqlite":
             # SQLite não inicia uma transação para DDL por padrão.
             conn.exec_driver_sql("BEGIN IMMEDIATE")

@@ -43,6 +43,8 @@ if str(REPO_ROOT / "scripts") not in sys.path:
 import psycopg
 from sqlalchemy import func, select, text
 
+from app.core.ddl_guard import ddl_guard
+
 
 def _load_env_file_if_present() -> None:
     env_path = BACKEND_DIR / ".env"
@@ -69,11 +71,11 @@ def _raw_psycopg_url(url: str) -> str:
 
 
 def apply_sql_migrations(raw_db_url: str) -> list[str]:
-    """Aplica 001_multi_tenant_rls_lgpd.sql e 002_normas_concessionarias_rls.sql no PostgreSQL Supabase."""
+    """Aplica os scripts SQL em ordem, sob a mesma confirmação do inicializador."""
     sql_dir = BACKEND_DIR / "migrations" / "sql"
     files = sorted(sql_dir.glob("*.sql"))
     applied: list[str] = []
-    with psycopg.connect(raw_db_url, autocommit=True) as conn:
+    with ddl_guard(raw_db_url), psycopg.connect(raw_db_url, autocommit=True) as conn:
         with conn.cursor() as cur:
             for sql_file in files:
                 sql_text = sql_file.read_text(encoding="utf-8")
@@ -121,11 +123,19 @@ def sync_biblioteca_to_supabase(
             "DATABASE_URL PostgreSQL do Supabase não configurada. "
             "Informe a URI do banco Supabase (ex.: postgresql://postgres.<ref>:<senha>@aws-0-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require)."
         )
-    if not skip_storage_upload and (not supa_url or not supa_key):
+    if not dry_run_check_only and not skip_storage_upload and (not supa_url or not supa_key):
         raise RuntimeError(
             "SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY são obrigatórias para conectar ao Supabase Storage privado."
         )
 
+    raw_pg = _raw_psycopg_url(db_url)
+    if dry_run_check_only:
+        return {"modo": "apenas_testar", "postgres": verify_postgres_rls(raw_pg)}
+    with ddl_guard(raw_pg):
+        return _synchronize(raw_pg, supa_url, supa_key, supa_bucket, skip_storage_upload)
+
+
+def _synchronize(raw_pg, supa_url, supa_key, supa_bucket, skip_storage_upload):
     # Força o backend a usar Supabase nesta execução
     os.environ["STORAGE_BACKEND"] = "supabase" if (supa_url and supa_key) else "local_private"
     os.environ["SUPABASE_STORAGE_BUCKET"] = supa_bucket
@@ -146,20 +156,12 @@ def sync_biblioteca_to_supabase(
     )
     import baixar_normas_publicas as bnp
 
-    raw_pg = _raw_psycopg_url(db_url)
-
-    # 1. Valida conectividade PostgreSQL
-    pg_info_before = verify_postgres_rls(raw_pg)
+    if _raw_psycopg_url(settings.database_url) != raw_pg:
+        raise RuntimeError("Alvo do backend diverge do destino confirmado. Operação cancelada.")
+    verify_postgres_rls(raw_pg)
     bucket_info: dict[str, Any] = {}
     if not skip_storage_upload:
         bucket_info = ensure_supabase_storage_bucket(bucket_name=supa_bucket)
-
-    if dry_run_check_only:
-        return {
-            "modo": "apenas_testar",
-            "postgres": pg_info_before,
-            "storage_bucket": bucket_info,
-        }
 
     # 2. Cria tabelas SQLAlchemy + aplica migrations SQL com RLS
     init_db()
@@ -426,7 +428,7 @@ def main() -> None:
     parser.add_argument(
         "--apenas-testar",
         action="store_true",
-        help="Testa conectividade com PostgreSQL e Supabase Storage sem alterar dados.",
+        help="Consulta somente o PostgreSQL, sem alterar banco ou Storage.",
     )
     parser.add_argument(
         "--pular-upload-storage",
