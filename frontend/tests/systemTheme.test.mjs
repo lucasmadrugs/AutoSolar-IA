@@ -15,6 +15,10 @@ const platformHeader = read("../src/components/layout/PlatformHeader.tsx");
 const appSidebar = read("../src/components/layout/AppSidebar.tsx");
 const adminShell = read("../src/components/admin/AdminShell.tsx");
 const profilePage = read("../src/app/perfil/page.tsx");
+const buttonTsx = read("../src/components/ui/button.tsx");
+const checkboxTsx = read("../src/components/ui/checkbox.tsx");
+const radioTsx = read("../src/components/ui/radio.tsx");
+const tabsTsx = read("../src/components/ui/tabs.tsx");
 
 function extractBlock(css, marker) {
   const start = css.indexOf(marker);
@@ -185,11 +189,6 @@ test("contraste WCAG AA calculado diretamente de tokens.css nos modos claro e es
     ["--danger-icon", "--surface", "ícone erro sobre cartão"],
   ];
 
-  const focusPairs = {
-    claro: ["--ink", "--surface", "anel de foco sobre cartão"],
-    escuro: ["--amber-400", "--surface", "anel de foco sobre cartão"],
-  };
-
   const darkUiExtra = [
     ["--line", "--surface", "borda de input sobre cartão"],
     ["--line", "--surface-subtle", "borda de controle sobre fundo sutil"],
@@ -210,7 +209,6 @@ test("contraste WCAG AA calculado diretamente de tokens.css nos modos claro e es
     }
     const modeUiPairs = [
       ...uiPairsCommon,
-      focusPairs[mode],
       ...(mode === "escuro" ? darkUiExtra : []),
     ];
     for (const [fgName, bgName, label] of modeUiPairs) {
@@ -223,4 +221,163 @@ test("contraste WCAG AA calculado diretamente de tokens.css nos modos claro e es
       );
     }
   }
+});
+
+test("contraste de foco usa os tokens reais de button, checkbox, radio, tabs, globals.css e tokens.css", () => {
+  const lightVars = parseVars(extractBlock(tokensCss, ":root"));
+  const darkVars = parseVars(extractBlock(tokensCss, 'html[data-theme="dark"]'), lightVars);
+  const globalsRootVars = parseVars(extractBlock(globalsCss, ":root"));
+  const paperVars = parseVars(extractBlock(globalsCss, ".document-paper"), darkVars);
+
+  const extractTokenRefs = (source, regex, label) => {
+    const tokens = [...source.matchAll(regex)].map((match) => match[1]);
+    assert.ok(tokens.length > 0, `Nenhum token de foco encontrado em ${label}`);
+    return [...new Set(tokens)];
+  };
+
+  const extractOutlineVar = (vars, name, label) => {
+    const raw = vars[name];
+    assert.ok(raw, `Token ${name} ausente em ${label}`);
+    const match = raw.match(/var\((--[a-z0-9-]+)\)/i);
+    assert.ok(match, `Token ${name} (${raw}) em ${label} precisa referenciar uma variável CSS`);
+    return match[1];
+  };
+
+  const ringRef = extractOutlineVar(globalsRootVars, "--ring", "globals.css :root");
+  assert.doesNotMatch(
+    ringRef,
+    /^--amber-(400|500)$/,
+    "globals.css --ring não deve fixar --amber-400/--amber-500 no modo claro",
+  );
+  assert.doesNotMatch(
+    buttonTsx,
+    /focus-visible:outline-\[var\(--amber-(400|500)\)\]/,
+    "button.tsx não deve fixar --amber-400/--amber-500 no foco",
+  );
+  assert.doesNotMatch(
+    tabsTsx,
+    /focus-visible:outline-\[var\(--amber-(400|500)\)\]/,
+    "tabs.tsx não deve fixar --amber-400/--amber-500 no foco",
+  );
+  assert.doesNotMatch(
+    checkboxTsx,
+    /peer-focus-visible:outline-\[var\(--amber-(400|500)\)\]/,
+    "checkbox.tsx não deve fixar --amber-400/--amber-500 no foco",
+  );
+  assert.doesNotMatch(
+    radioTsx,
+    /peer-focus-visible:outline-\[var\(--amber-(400|500)\)\]/,
+    "radio.tsx não deve fixar --amber-400/--amber-500 no foco",
+  );
+
+  const realFocusSources = [
+    ["globals.css --ring", [ringRef]],
+    [
+      "button.tsx",
+      extractTokenRefs(
+        buttonTsx,
+        /focus-visible:outline-\[var\((--[a-z0-9-]+)\)\]/g,
+        "button.tsx",
+      ),
+    ],
+    [
+      "checkbox.tsx",
+      extractTokenRefs(
+        checkboxTsx,
+        /peer-focus-visible:outline-\[var\((--[a-z0-9-]+)\)\]/g,
+        "checkbox.tsx",
+      ),
+    ],
+    [
+      "radio.tsx",
+      extractTokenRefs(
+        radioTsx,
+        /peer-focus-visible:outline-\[var\((--[a-z0-9-]+)\)\]/g,
+        "radio.tsx",
+      ),
+    ],
+    [
+      "tabs.tsx",
+      extractTokenRefs(
+        tabsTsx,
+        /focus-visible:outline-\[var\((--[a-z0-9-]+)\)\]/g,
+        "tabs.tsx",
+      ),
+    ],
+    [
+      "tokens.css --focus-outline (claro)",
+      [extractOutlineVar(lightVars, "--focus-outline", "tokens.css :root")],
+      "claro",
+    ],
+    [
+      "tokens.css --focus-outline (escuro)",
+      [extractOutlineVar(darkVars, "--focus-outline", 'tokens.css html[data-theme="dark"]')],
+      "escuro",
+    ],
+  ];
+
+  const modeEntries = [
+    ["claro", { ...lightVars, ...globalsRootVars }],
+    ["escuro", { ...darkVars, ...globalsRootVars }],
+  ];
+
+  for (const [source, tokens, onlyMode] of realFocusSources) {
+    for (const token of tokens) {
+      for (const [mode, vars] of modeEntries) {
+        if (onlyMode && mode !== onlyMode) continue;
+        const fg = resolveHex(vars, token);
+        for (const bgToken of ["--surface", "--surface-subtle"]) {
+          const bg = resolveHex(vars, bgToken);
+          const ratio = contrast(fg, bg);
+          assert.ok(
+            ratio >= 3.0,
+            `[${mode}] foco real ${source} (${token} ${fg} sobre ${bgToken} ${bg}): ${ratio.toFixed(2)}:1 < 3.0:1`,
+          );
+        }
+      }
+    }
+  }
+
+  for (const [mode, vars] of modeEntries) {
+    const darkOutlineToken = extractOutlineVar(vars, "--focus-outline-dark", `tokens.css (${mode})`);
+    const fg = resolveHex(vars, darkOutlineToken);
+    const bg = resolveHex(vars, "--chrome-dark");
+    const ratio = contrast(fg, bg);
+    assert.ok(
+      ratio >= 3.0,
+      `[${mode}] --focus-outline-dark (${darkOutlineToken} ${fg} sobre --chrome-dark ${bg}): ${ratio.toFixed(2)}:1 < 3.0:1`,
+    );
+  }
+
+  const paperFocus = resolveHex(paperVars, "--focus-ring");
+  const paperBg = paperVars["background-color"] || "#ffffff";
+  const paperRatio = contrast(paperFocus, "#ffffff");
+  assert.ok(
+    paperRatio >= 3.0,
+    `[.document-paper] --focus-ring (${paperFocus} sobre ${paperBg}): ${paperRatio.toFixed(2)}:1 < 3.0:1`,
+  );
+});
+
+test("blocos escuros duplicados em tokens.css (data-theme e prefers-color-scheme) têm declarações idênticas", () => {
+  const parseDeclarations = (block) => {
+    const stripped = block.replace(/\/\*[\s\S]*?\*\//g, "");
+    const declarations = {};
+    for (const match of stripped.matchAll(/([a-z-]+)\s*:\s*([^;]+);/gi)) {
+      declarations[match[1].toLowerCase()] = match[2].replace(/\s+/g, " ").trim();
+    }
+    return declarations;
+  };
+
+  const attrBlock = extractBlock(tokensCss, 'html[data-theme="dark"]');
+  const mediaOuter = extractBlock(tokensCss, "@media (prefers-color-scheme: dark)");
+  const mediaBlock = extractBlock(mediaOuter, 'html:not([data-theme="light"])');
+
+  const darkAttrDecls = parseDeclarations(attrBlock);
+  const darkMediaDecls = parseDeclarations(mediaBlock);
+
+  assert.ok(
+    Object.keys(darkAttrDecls).length > 40,
+    `Esperadas mais de 40 declarações escuras, encontradas ${Object.keys(darkAttrDecls).length}`,
+  );
+  assert.deepEqual(darkAttrDecls, darkMediaDecls);
 });

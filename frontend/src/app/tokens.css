@@ -135,7 +135,8 @@
   --mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
 
   /* Foco visível forte e instantâneo */
-  --focus-outline: 3px solid var(--ink);
+  --focus-ring: var(--ink);
+  --focus-outline: 3px solid var(--focus-ring);
   --focus-outline-dark: 3px solid var(--amber-500);
   --focus-halo: 0 0 0 6px rgb(245 161 20 / 0.35);
 
@@ -274,7 +275,8 @@ html[data-theme="dark"] {
     0 3px 8px rgb(0 0 0 / 0.40);
   --skeleton-from: #17223a;
   --skeleton-via: #223154;
-  --focus-outline: 3px solid var(--amber-400);
+  --focus-ring: var(--amber-400);
+  --focus-outline: 3px solid var(--focus-ring);
   --focus-outline-dark: 3px solid var(--amber-400);
   --focus-halo: 0 0 0 6px rgb(255 181 46 / 0.32);
 }
@@ -381,7 +383,8 @@ html[data-theme="dark"] {
       0 3px 8px rgb(0 0 0 / 0.40);
     --skeleton-from: #17223a;
     --skeleton-via: #223154;
-    --focus-outline: 3px solid var(--amber-400);
+    --focus-ring: var(--amber-400);
+    --focus-outline: 3px solid var(--focus-ring);
     --focus-outline-dark: 3px solid var(--amber-400);
     --focus-halo: 0 0 0 6px rgb(255 181 46 / 0.32);
   }

@@ -10,7 +10,7 @@ const buttonVariants = cva(
     "inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-semibold",
     "transition-[color,background-color,border-color,box-shadow,transform]",
     "duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)]",
-    "focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--amber-400)] focus-visible:shadow-[var(--focus-halo)]",
+    "focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] focus-visible:shadow-[var(--focus-halo)]",
     "active:opacity-90 disabled:pointer-events-none disabled:opacity-55 cursor-pointer",
     "[&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
     "motion-reduce:transition-none",
@@ -21,7 +21,7 @@ const buttonVariants = cva(
         default:
           "bg-[var(--amber-500)] text-[var(--on-amber)] hover:bg-[var(--amber-600)]",
         navy:
-          "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)] hover:bg-[var(--active-bg-hover)] focus-visible:outline-[var(--amber-400)]",
+          "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)] hover:bg-[var(--active-bg-hover)]",
         emerald:
           "bg-[var(--success)] text-[var(--on-solid)] hover:bg-[var(--success-hover)]",
         outline:

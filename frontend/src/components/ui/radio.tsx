@@ -33,7 +33,7 @@ const Radio = React.forwardRef<HTMLInputElement, RadioProps>(
             "pointer-events-none flex h-5 w-5 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)] transition-[background-color,border-color] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)] motion-reduce:transition-none",
             "peer-checked:border-[var(--control-checked-bg)] peer-checked:bg-[var(--control-checked-bg)]",
             "peer-aria-[invalid=true]:border-[var(--danger)] peer-aria-[invalid=true]:bg-[var(--danger-bg)]",
-            "peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--amber-400)] peer-focus-visible:shadow-[var(--focus-halo)]",
+            "peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--focus-ring)] peer-focus-visible:shadow-[var(--focus-halo)]",
             "peer-disabled:opacity-55",
             "[&>span]:scale-0 peer-checked:[&>span]:scale-100",
           )}

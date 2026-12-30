@@ -20,7 +20,7 @@
   --destructive: var(--danger);
   --destructive-foreground: var(--on-solid);
   --input: var(--line);
-  --ring: var(--amber-400);
+  --ring: var(--focus-ring);
   --radius: var(--radius-control);
 }
 
@@ -566,6 +566,8 @@ textarea {
   --ink: #11182b;
   --ink-muted: #4b5568;
   --ink-subtle: #5d677a;
+  --focus-ring: #11182b;
+  --focus-outline: 3px solid #11182b;
 }
 
 /* Grade quadriculada clara para visualização de assinaturas PNG e logos com transparência */
