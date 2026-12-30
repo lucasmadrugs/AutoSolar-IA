@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.engine import URL, make_url
 
+_TARGET_ENV = ("PGHOST", "PGHOSTADDR", "PGPORT", "PGDATABASE", "PGSERVICE")
 _authorized: ContextVar[URL | None] = ContextVar("ddl_target", default=None)
 BLOCKED = "DDL bloqueado. Use terminal interativo, declare o backup recente e confirme o alvo."
 
@@ -14,22 +15,17 @@ BLOCKED = "DDL bloqueado. Use terminal interativo, declare o backup recente e co
 def _local(url: URL) -> bool:
     if url.get_backend_name() == "sqlite":
         return True
-    # O libpq aceita vários hosts e substituição do destino por query, serviço ou ambiente.
-    return (
-        url.host in {"127.0.0.1", "::1"}
-        and not url.query
-        and not any(os.getenv(k) for k in ("PGHOSTADDR", "PGSERVICE", "PGHOST"))
-    )
+    return url.host in {"127.0.0.1", "::1"} and not url.query
 
 
 @contextmanager
 def ddl_guard(target: str | URL):
     url = make_url(target)
-    if url.get_backend_name() == "postgresql":
+    if url.get_backend_name() in {"postgres", "postgresql"}:
         url = url.set(drivername="postgresql")
         # Não confirme o host nominal quando o libpq pode usar outro servidor.
         if (set(url.query) & {"host", "hostaddr", "service", "port", "dbname"}
-                or os.getenv("PGHOSTADDR") or os.getenv("PGSERVICE")
+                or any(os.getenv(name) for name in _TARGET_ENV)
                 or "," in (url.host or "") or "=" in (url.database or "")):
             raise RuntimeError(BLOCKED)
     if _local(url) or _authorized.get() == url:

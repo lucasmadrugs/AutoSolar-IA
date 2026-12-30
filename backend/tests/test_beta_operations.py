@@ -1,5 +1,6 @@
 """Controles operacionais. Nenhuma conexão de rede, mesmo nos casos de recusa."""
 import runpy
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -23,6 +24,31 @@ def test_init_refuses_before_connect(monkeypatch, target):
     engine.begin.assert_not_called()
 
 
+@pytest.mark.parametrize(("variable", "value"), [
+    ("PGHOST", "other.example.invalid"),
+    ("PGPORT", "6543"),
+    ("PGDATABASE", "other_db"),
+    ("PGHOSTADDR", "192.0.2.1"),
+    ("PGSERVICE", "other_service"),
+])
+def test_libpq_override_refused_before_prompt_or_connect(monkeypatch, variable, value):
+    # Mesmo que o operador esteja pronto para confirmar o alvo nominal.
+    prompt = Mock(side_effect=[
+        datetime.now(timezone.utc).date().isoformat(),
+        "APLICAR DDL db.example.invalid:5432/test",
+    ])
+    engine = Mock(url=make_url(REMOTE))
+    engine.begin.side_effect = AssertionError("Tentou abrir conexão")
+    monkeypatch.setattr(database, "engine", engine)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", prompt)
+    monkeypatch.setenv(variable, value)
+    with pytest.raises(RuntimeError, match="DDL bloqueado"):
+        database.init_db()
+    prompt.assert_not_called()
+    engine.begin.assert_not_called()
+
+
 def test_supabase_sql_refuses_before_connect(monkeypatch):
     cli = runpy.run_path(str(ROOT / "scripts/conectar_supabase.py"))
     connect = Mock(side_effect=AssertionError("Tentou abrir conexão"))
@@ -34,7 +60,6 @@ def test_supabase_sql_refuses_before_connect(monkeypatch):
 
 
 def test_ddl_requires_current_backup_and_typed_target(monkeypatch):
-    from datetime import datetime, timezone
     from app.core.ddl_guard import ddl_guard
 
     today = datetime.now(timezone.utc).date().isoformat()
