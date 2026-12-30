@@ -197,3 +197,17 @@ for _service_only_table in (
         "after_create",
         DDL(f"ALTER TABLE {_service_only_table.name} ENABLE ROW LEVEL SECURITY").execute_if(dialect="postgresql"),
     )
+
+
+class UserMfa(Base):
+    """Somente o serviço de autenticação tem acesso. Nunca serializar no perfil."""
+    __tablename__ = "user_mfa"
+
+    usuario_id: Mapped[str] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), primary_key=True)
+    secret: Mapped[str | None] = mapped_column(EncryptedText())
+    last_step: Mapped[int | None] = mapped_column(Integer)
+    recovery: Mapped[list[str]] = mapped_column(JSON, default=list)
+    recovery_session: Mapped[str | None] = mapped_column(String(36))
+    pending: Mapped[str | None] = mapped_column(EncryptedText())
+    pending_until: Mapped[int | None] = mapped_column(Integer)
+    pending_session: Mapped[str | None] = mapped_column(String(36))

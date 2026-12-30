@@ -104,9 +104,10 @@ export function ImageUploadZone({
         ) : resolvedUrl ? (
           <div className="w-full space-y-2">
             <div
+              data-document-paper={checkerboard ? undefined : "true"}
               className={cn(
                 "mx-auto flex h-24 w-full max-w-[260px] items-center justify-center overflow-hidden rounded-[var(--radius-control)] border border-[var(--border)] p-2",
-                checkerboard ? "transparency-checkerboard" : "bg-[var(--surface)]",
+                checkerboard ? "transparency-checkerboard" : "document-paper",
               )}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}

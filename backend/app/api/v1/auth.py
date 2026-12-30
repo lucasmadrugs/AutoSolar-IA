@@ -76,14 +76,20 @@ def _build_user_info(
 ) -> AuthUserInfo:
     from app.core.permissions import permissions_for_platform_role
 
+    role = usuario.platform_role
+    if settings.admin_2fa_required and role == "platform_admin":
+        from app.services.second_factor import effective_role
+        with Session(db.get_bind()) as service:
+            role = effective_role(service, usuario)
     return AuthUserInfo(
+        admin_mfa_pending=role != usuario.platform_role,
         pending_legal=legal_acceptance.pending(db, usuario.id, integrador.id),
         usuario_id=usuario.id,
         nome=usuario.nome,
         email=usuario.email,
         role=usuario.role,
-        platform_role=usuario.platform_role,
-        platform_permissions=sorted(permissions_for_platform_role(usuario.platform_role)),
+        platform_role=role,
+        platform_permissions=sorted(permissions_for_platform_role(role)),
         integrador_id=integrador.id,
         nome_empresa=integrador.nome_empresa,
         cnpj=integrador.cnpj,
@@ -306,7 +312,10 @@ def confirm_documents(
 router.include_router(legal_router)
 
 
-@router.post("/login", response_model=AuthSessionResponse)
+login_router = APIRouter(route_class=PrivateRoute)
+
+
+@login_router.post("/login", response_model=AuthSessionResponse)
 def login_integrador(
     payload: LoginRequest,
     request: Request,
@@ -376,8 +385,31 @@ def login_integrador(
 
     from app.services.session_service import create_session_and_issue_cookies
 
+    from app.models.integrador import UserMfa
+    from app.services import second_factor as mfa
+
+    # Serializa com ativação, trocas de senha e consumo concorrente de códigos.
+    previous_hash = usuario.password_hash
+    usuario = mfa.lock_user(db, usuario.id)
+    if previous_hash != usuario.password_hash:
+        raise HTTPException(401, "Entre novamente.")
+    factor = db.get(UserMfa, usuario.id)
+    method = None
+    if factor and factor.secret:
+        window = consume_fixed_window(db, scope=f"mfa_login:{usuario.id}", limit=10, window_seconds=300)
+        if not window.allowed:
+            db.commit()
+            raise HTTPException(429, "Aguarde antes de tentar um novo código.")
+        method = mfa.consume(factor, payload.code.get_secret_value())
+        if not method:
+            record_login_failure(db, client_ip=client_ip, normalized_email=normalized_email)
+            db.commit()
+            raise HTTPException(401, "Informe um código válido do autenticador ou de recuperação.")
     clear_login_failures(db, client_ip=client_ip, normalized_email=normalized_email)
     session_row = create_session_and_issue_cookies(db, response, usuario=usuario, request=request)
+    if method == "recovery":
+        factor.recovery_session = session_row.id
+        mfa.log(db, usuario, "ADMIN_MFA_RECOVERY")
     db.commit()
 
     apply_postgres_rls_context(
@@ -407,6 +439,9 @@ def login_integrador(
             profile_complete=_is_tenant_profile_complete(db, integrador.id),
         ),
     )
+
+
+router.include_router(login_router)
 
 
 @router.post("/refresh", response_model=AuthSessionResponse)
@@ -564,27 +599,19 @@ def change_password(
     if password_error:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=password_error)
 
+    from app.services.second_factor import lock_user
+
+    previous_hash = usuario.password_hash
     new_hash = hash_password(payload.new_password)
-    now = int(time.time())
-    new_pwd_ts = (usuario.password_changed_at + 1) if usuario.password_changed_at >= now else now
-
-    if db.get_bind().dialect.name == "postgresql":
-        from app.core.database import SessionLocal as ServiceSessionLocal
-
-        with ServiceSessionLocal() as svc_db:
-            svc_user = svc_db.get(Usuario, ctx.usuario_id)
-            assert svc_user is not None
-            svc_user.password_hash = new_hash
-            svc_user.password_changed_at = new_pwd_ts
-            revoke_all_user_sessions(svc_db, usuario_id=svc_user.id, reason="password_change")
-            create_session_and_issue_cookies(svc_db, response, usuario=svc_user, request=request)
-            svc_db.commit()
-    else:
-        usuario.password_hash = new_hash
-        usuario.password_changed_at = new_pwd_ts
-        revoke_all_user_sessions(db, usuario_id=usuario.id, reason="password_change")
-        create_session_and_issue_cookies(db, response, usuario=usuario, request=request)
-        db.commit()
+    # Revalidar sob a mesma trava da ativação de 2FA antes de emitir outra sessão.
+    with Session(db.get_bind()) as service, service.begin():
+        locked = lock_user(service, ctx.usuario_id, ctx.session_id)
+        if locked.password_hash != previous_hash:
+            raise HTTPException(401, "Sessão encerrada. Entre novamente.")
+        locked.password_hash = new_hash
+        locked.password_changed_at = max(locked.password_changed_at + 1, int(time.time()))
+        revoke_all_user_sessions(service, usuario_id=locked.id, reason="password_change")
+        create_session_and_issue_cookies(service, response, usuario=locked, request=request)
 
     record_audit_log(
         db,
@@ -688,6 +715,7 @@ def get_current_session(
     return AuthSessionResponse(
         authenticated=True,
         user=AuthUserInfo(
+            admin_mfa_pending=ctx.admin_mfa_pending,
             pending_legal=legal_acceptance.pending(db, ctx.usuario_id, ctx.integrador_id),
             usuario_id=ctx.usuario_id,
             nome=ctx.usuario_nome,

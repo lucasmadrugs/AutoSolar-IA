@@ -6,7 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.auth import CurrentIntegradorContext, require_platform_permission
-from app.core.database import SessionLocal, get_db
+from app.api.v1.beta import PrivateRoute
+from app.core.database import get_db
+from app.services.second_factor import throttle
 from app.core.permissions import (
     PERM_PLATFORM_ROLE_MANAGE,
     permissions_for_platform_role,
@@ -15,7 +17,7 @@ from app.core.permissions import (
 from app.models.integrador import Usuario
 from app.schemas.security import PlatformRoleUpdateRequest, PlatformRoleUpdateResponse
 
-router = APIRouter(prefix="/platform", tags=["Administração da Plataforma"])
+router = APIRouter(route_class=PrivateRoute, prefix="/platform", tags=["Administração da Plataforma"])
 
 
 @router.put(
@@ -36,7 +38,8 @@ def update_user_platform_role(
     # Em PostgreSQL com RLS ativo na sessão de request (autosolar_tenant só tem SELECT em usuarios do próprio tenant),
     # utiliza uma sessão administrativa de serviço somente após a permissão `platform_role:manage` ter sido validada.
     use_service_session = db.get_bind().dialect.name == "postgresql"
-    work_db = SessionLocal() if use_service_session else db
+    throttle(db, ctx.usuario_id)
+    work_db = Session(db.get_bind()) if use_service_session else db
     try:
         target = work_db.execute(select(Usuario).where(Usuario.id == usuario_id)).scalar_one_or_none()
         if target is None:
@@ -50,6 +53,10 @@ def update_user_platform_role(
             actor_integrador_id=ctx.integrador_id,
             actor_ip=ctx.client_ip,
             via="api",
+            actor_session_id=ctx.session_id,
+            current_password=payload.current_password.get_secret_value(),
+            code=payload.code.get_secret_value(),
+            confirmation=payload.confirmation,
             allow_self_change=False,
         )
         work_db.expire_on_commit = False

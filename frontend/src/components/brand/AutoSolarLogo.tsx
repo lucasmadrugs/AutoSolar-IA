@@ -15,6 +15,33 @@ const ASSET_MAP = {
 } as const;
 
 export function AutoSolarLogo({ variant = "light", className }: AutoSolarLogoProps) {
+  if (variant === "light") {
+    return (
+      <>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={ASSET_MAP.light}
+          alt="AUTOSOLAR IA"
+          draggable={false}
+          className={cn(
+            "autosolar-logo-for-light h-7 w-auto object-contain select-none",
+            className,
+          )}
+        />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={ASSET_MAP.dark}
+          alt="AUTOSOLAR IA"
+          draggable={false}
+          className={cn(
+            "autosolar-logo-for-dark h-7 w-auto object-contain select-none",
+            className,
+          )}
+        />
+      </>
+    );
+  }
+
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img

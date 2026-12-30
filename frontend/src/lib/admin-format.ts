@@ -83,6 +83,11 @@ export function formatProjectStatus(status: string | null | undefined): string {
 }
 
 const AUDIT_ACTION_LABELS: Record<string, string> = {
+  ADMIN_INVITE_CREATED: "Convite criado",
+  ADMIN_INVITE_REVOKED: "Convite revogado",
+  ADMIN_MFA_ENABLED: "Autenticador configurado",
+  ADMIN_MFA_RECOVERY: "Código de recuperação utilizado",
+  ADMIN_DOWNLOAD_GLOBAL: "Download administrativo de arquivo global",
   GLOBAL_CATALOG_SYNC: "Sincronização do catálogo global",
   GLOBAL_NORMA_DOCUMENTO_CRIADO: "Norma global criada",
   GLOBAL_NORMA_DOCUMENTO_ATUALIZADO: "Norma global atualizada",

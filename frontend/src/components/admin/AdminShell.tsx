@@ -22,6 +22,7 @@ import {
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
+import { SystemThemeToggle } from "@/components/theme/SystemThemeToggle";
 import { Badge } from "@/components/ui/badge";
 import type { AuthUserInfo } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -128,8 +129,8 @@ export function AdminShellView({ pathname, user, onLogout, children }: AdminShel
   }, [mobileOpen]);
 
   const sidebarBody = (isMobile: boolean) => (
-    <div className="flex h-full flex-col overflow-y-auto bg-[var(--navy-950)] text-[var(--surface)]">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--surface)]/10 px-5 py-5">
+    <div className="flex h-full flex-col overflow-y-auto bg-[var(--chrome-dark)] text-[var(--on-dark)]">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--on-dark)]/10 px-5 py-5">
         <Link
           href="/admin"
           onClick={() => setMobileOpen(false)}
@@ -144,7 +145,7 @@ export function AdminShellView({ pathname, user, onLogout, children }: AdminShel
             type="button"
             aria-label="Fechar menu administrativo"
             onClick={() => setMobileOpen(false)}
-            className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-[var(--surface)]/75 hover:bg-[var(--surface)]/10 hover:text-[var(--surface)]"
+            className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-[var(--on-dark)]/75 hover:bg-[var(--on-dark)]/10 hover:text-[var(--on-dark)]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -174,15 +175,15 @@ export function AdminShellView({ pathname, user, onLogout, children }: AdminShel
                   className={cn(
                     "app-focus-dark flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3.5 py-2.5 text-sm font-semibold transition-colors",
                     active
-                      ? "bg-[var(--amber-500)] text-[var(--ink)]"
-                      : "text-[var(--surface)]/80 hover:bg-[var(--surface)]/10 hover:text-[var(--surface)]",
+                      ? "bg-[var(--amber-500)] text-[var(--on-amber)]"
+                      : "text-[var(--on-dark)]/80 hover:bg-[var(--on-dark)]/10 hover:text-[var(--on-dark)]",
                   )}
                 >
                   <Icon
                     aria-hidden={true}
                     className={cn(
                       "h-[18px] w-[18px] shrink-0",
-                      active ? "text-[var(--ink)]" : "text-[var(--surface)]/65",
+                      active ? "text-[var(--on-amber)]" : "text-[var(--on-dark)]/65",
                     )}
                   />
                   <span>{item.label}</span>
@@ -192,8 +193,8 @@ export function AdminShellView({ pathname, user, onLogout, children }: AdminShel
           })}
         </ul>
 
-        <div className="border-t border-[var(--surface)]/10 pt-4">
-          <p className="mb-2 px-3.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--surface)]/55">
+        <div className="border-t border-[var(--on-dark)]/10 pt-4">
+          <p className="mb-2 px-3.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--on-dark)]/60">
             Conteúdo global
           </p>
           <ul className="space-y-1">
@@ -204,9 +205,9 @@ export function AdminShellView({ pathname, user, onLogout, children }: AdminShel
                   <Link
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className="app-focus-dark flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3.5 py-2 text-xs font-semibold text-[var(--surface)]/75 transition-colors hover:bg-[var(--surface)]/10 hover:text-[var(--surface)]"
+                    className="app-focus-dark flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3.5 py-2 text-xs font-semibold text-[var(--on-dark)]/75 transition-colors hover:bg-[var(--on-dark)]/10 hover:text-[var(--on-dark)]"
                   >
-                    <Icon className="h-4 w-4 shrink-0 text-[var(--surface)]/60" aria-hidden={true} />
+                    <Icon className="h-4 w-4 shrink-0 text-[var(--on-dark)]/65" aria-hidden={true} />
                     <span>{item.label}</span>
                   </Link>
                 </li>
@@ -216,31 +217,31 @@ export function AdminShellView({ pathname, user, onLogout, children }: AdminShel
         </div>
       </nav>
 
-      <div className="space-y-3 border-t border-[var(--surface)]/10 p-4 pb-6">
+      <div className="space-y-3 border-t border-[var(--on-dark)]/10 p-4 pb-6">
         <Link
           href="/dashboard"
           onClick={() => setMobileOpen(false)}
-          className="app-focus-dark flex min-h-11 items-center gap-2.5 rounded-[var(--radius-control)] border border-[var(--surface)]/15 bg-[var(--surface)]/5 px-3.5 text-xs font-semibold text-[var(--surface)]/85 transition-colors hover:bg-[var(--surface)]/10 hover:text-[var(--surface)]"
+          className="app-focus-dark flex min-h-11 items-center gap-2.5 rounded-[var(--radius-control)] border border-[var(--on-dark)]/15 bg-[var(--on-dark)]/5 px-3.5 text-xs font-semibold text-[var(--on-dark)]/85 transition-colors hover:bg-[var(--on-dark)]/10 hover:text-[var(--on-dark)]"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
           Voltar ao AutoSolar
         </Link>
 
         {user && (
-          <div className="space-y-2.5 rounded-[var(--radius-control)] border border-[var(--surface)]/10 bg-[var(--navy-800)]/70 px-3.5 py-3">
+          <div className="space-y-2.5 rounded-[var(--radius-control)] border border-[var(--on-dark)]/10 bg-[var(--chrome-dark-elevated)]/70 px-3.5 py-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-xs font-bold text-[var(--surface)]">{user.nome}</span>
+              <span className="truncate text-xs font-bold text-[var(--on-dark)]">{user.nome}</span>
               <span className="shrink-0 rounded-[var(--radius-stamp)] bg-[var(--amber-500)]/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--amber-400)]">
                 {user.platform_role ?? "platform_admin"}
               </span>
             </div>
-            <p className="truncate text-[11px] text-[var(--surface)]/70" title={user.email}>
+            <p className="truncate text-[11px] text-[var(--on-dark)]/75" title={user.email}>
               {user.email}
             </p>
             <button
               type="button"
               onClick={() => onLogout?.()}
-              className="app-focus-dark flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--surface)]/15 bg-[var(--surface)]/5 px-3 text-xs font-semibold text-[var(--surface)] transition-colors hover:border-[var(--danger-border)]/60 hover:bg-[var(--danger)]/25 hover:text-[var(--danger-bg)]"
+              className="app-focus-dark flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--on-dark)]/15 bg-[var(--on-dark)]/5 px-3 text-xs font-semibold text-[var(--on-dark)] transition-colors hover:border-[var(--danger-border)]/60 hover:bg-[var(--danger)]/25 hover:text-[var(--on-dark)]"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               Sair da conta
@@ -257,7 +258,7 @@ export function AdminShellView({ pathname, user, onLogout, children }: AdminShel
         Ir ao conteúdo principal
       </a>
 
-      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-[var(--surface)]/10 bg-[var(--navy-950)] px-3 text-[var(--surface)] lg:hidden">
+      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-[var(--on-dark)]/10 bg-[var(--chrome-dark)] px-3 text-[var(--on-dark)] lg:hidden">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link
             href="/admin"
@@ -266,21 +267,24 @@ export function AdminShellView({ pathname, user, onLogout, children }: AdminShel
           >
             <AutoSolarLogo variant="dark" className="h-[20px] w-auto" />
           </Link>
-          <span className="truncate border-l border-[var(--surface)]/15 pl-2.5 text-xs font-semibold text-[var(--amber-400)]">
+          <span className="truncate border-l border-[var(--on-dark)]/15 pl-2.5 text-xs font-semibold text-[var(--amber-400)]">
             {sectionLabel}
           </span>
         </div>
-        <button
-          ref={openBtnRef}
-          type="button"
-          aria-label="Abrir menu administrativo"
-          aria-expanded={mobileOpen}
-          aria-controls="mobile-admin-nav"
-          onClick={() => setMobileOpen(true)}
-          className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-[var(--surface)]/85 hover:bg-[var(--surface)]/10 hover:text-[var(--surface)]"
-        >
-          <Menu className="h-5 w-5" aria-hidden="true" />
-        </button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <SystemThemeToggle variant="dark-chrome" />
+          <button
+            ref={openBtnRef}
+            type="button"
+            aria-label="Abrir menu administrativo"
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-admin-nav"
+            onClick={() => setMobileOpen(true)}
+            className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-[var(--on-dark)]/85 hover:bg-[var(--on-dark)]/10 hover:text-[var(--on-dark)]"
+          >
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
       {mobileOpen && (
@@ -289,7 +293,7 @@ export function AdminShellView({ pathname, user, onLogout, children }: AdminShel
             type="button"
             aria-label="Fechar menu administrativo"
             tabIndex={-1}
-            className="fixed inset-0 cursor-pointer bg-[var(--navy-950)]/65 backdrop-blur-xs"
+            className="fixed inset-0 cursor-pointer bg-[var(--chrome-dark)]/65 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
           />
           <aside
@@ -304,7 +308,7 @@ export function AdminShellView({ pathname, user, onLogout, children }: AdminShel
         </div>
       )}
 
-      <aside className="hidden border-r border-[var(--navy-800)] lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col">
+      <aside className="hidden border-r border-[var(--chrome-dark-elevated)] lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col">
         {sidebarBody(false)}
       </aside>
 
@@ -325,13 +329,14 @@ export function AdminShellView({ pathname, user, onLogout, children }: AdminShel
             </nav>
             <div className="flex items-center gap-2.5">
               <Badge variant="outline">
-                {sectionLabel === "CRM" || sectionLabel === "Concessões"
+                {["CRM", "Concessões", "Convites", "Usuários"].includes(sectionLabel)
                   ? "Uso interno"
                   : "Somente leitura"}
               </Badge>
               <span className="font-mono text-[11px] font-medium text-[var(--ink-muted)]">
                 America/Sao_Paulo
               </span>
+              <SystemThemeToggle variant="surface" />
             </div>
           </header>
         </div>

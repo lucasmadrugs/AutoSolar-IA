@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 
+import { useAuth } from "@/components/auth/AuthProvider";
 import { AdminUsersView } from "@/components/admin/AdminUsersView";
 import { listAdminUsers } from "@/lib/admin-api";
 import type {
@@ -11,6 +12,7 @@ import type {
 } from "@/lib/admin-types";
 
 export default function AdminUsersPage() {
+  const { user } = useAuth();
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [platformRoleFilter, setPlatformRoleFilter] = useState("all");
@@ -85,6 +87,7 @@ export default function AdminUsersPage() {
 
   return (
     <AdminUsersView
+      actorId={user?.usuario_id}
       data={result.data}
       loading={loading}
       error={loading ? null : result.error}

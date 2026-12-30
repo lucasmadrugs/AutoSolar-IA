@@ -348,30 +348,30 @@ export function DiagramBoard({
 
   return (
     <dialog ref={dialog} aria-label="Editar Diagrama" onCancel={e => { e.preventDefault(); close(); }}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none bg-white p-0 text-[var(--ink)] backdrop:bg-[var(--navy-950)]/60 open:flex open:flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-2 bg-[var(--navy-950)] px-4 py-3 text-[var(--surface)]">
+      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none bg-[var(--surface)] p-0 text-[var(--ink)] backdrop:bg-[var(--chrome-dark)]/60 open:flex open:flex-col">
+      <header className="flex flex-wrap items-center justify-between gap-2 bg-[var(--chrome-dark)] px-4 py-3 text-[var(--on-dark)]">
         <div className="flex min-w-0 items-center gap-3">
           <PencilRuler className="shrink-0 text-[var(--amber-400)]" />
           <div className="min-w-0">
             <h2 className="text-sm font-bold">Editar Diagrama</h2>
-            <p className="truncate font-mono text-[11px] text-[var(--surface)]/75">{filename}</p>
+            <p className="truncate font-mono text-[11px] text-[var(--on-dark)]/75">{filename}</p>
           </div>
         </div>
         <div className="flex items-center gap-3">
           {initial && (initial.revisao > 1 ? (
             <select aria-label="Restaurar revisão" value="" disabled={saving || restoring || pending}
               onChange={e => restore(Number(e.target.value))}
-              className="max-w-36 rounded-md bg-[var(--navy-800)] px-2 py-1.5 text-xs text-[var(--surface)]">
+              className="max-w-36 rounded-md bg-[var(--chrome-dark-elevated)] px-2 py-1.5 text-xs text-[var(--on-dark)]">
               <option value="" disabled>R{initial.revisao}{dirty ? " · Rascunho" : " · Histórico"}</option>
               {Array.from({ length: initial.revisao-1 }, (_, i) => initial.revisao-i-1).map(revision => (
                 <option key={revision} value={revision}>Restaurar R{revision}</option>
               ))}
             </select>
-          ) : <span className="text-xs text-[var(--surface)]/75">R{initial.revisao}{dirty && " · Rascunho"}</span>)}
+          ) : <span className="text-xs text-[var(--on-dark)]/75">R{initial.revisao}{dirty && " · Rascunho"}</span>)}
           <Button type="button" size="sm" disabled={!dirty || pending || saving || restoring} onClick={save}>
             {saving ? <Loader2 className="animate-spin" /> : <Save />} Salvar revisão
           </Button>
-          <Button type="button" size="icon" variant="ghost" className="text-[var(--surface)] hover:bg-[var(--surface)]/10"
+          <Button type="button" size="icon" variant="ghost" className="text-[var(--on-dark)] hover:bg-[var(--on-dark)]/10"
             aria-label="Fechar editor" disabled={saving} onClick={close}><X /></Button>
         </div>
       </header>
@@ -400,10 +400,10 @@ export function DiagramBoard({
                 {showSlots && model.insert_slots.map(slot => (
                   <button type="button" key={slot.slot_id} title={slot.label} aria-label={slot.label}
                     disabled={pending || saving} onClick={() => insert(slot.zone_type)}
-                    className="group absolute flex size-5 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--success)] bg-[var(--success-bg)] text-[var(--success-text)] shadow-sm hover:bg-[var(--success-text)] hover:text-[var(--surface)] focus-visible:ring-2 disabled:opacity-50"
+                    className="group absolute flex size-5 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--success)] bg-[var(--success-bg)] text-[var(--success-text)] shadow-sm hover:bg-[var(--success-text)] hover:text-[var(--on-solid)] focus-visible:ring-2 disabled:opacity-50"
                     style={{ left: `${slot.anchor.x * 100}%`, top: `${slot.anchor.y * 100}%`, zIndex: model.zones.length + 1 }}>
                     <Plus size={14} />
-                    <span className="pointer-events-none absolute bottom-full mb-1 hidden w-max rounded bg-[var(--navy-950)] px-2 py-1 text-xs text-[var(--surface)] group-hover:block group-focus-visible:block">
+                    <span className="pointer-events-none absolute bottom-full mb-1 hidden w-max rounded bg-[var(--chrome-dark)] px-2 py-1 text-xs text-[var(--on-dark)] group-hover:block group-focus-visible:block">
                       {slot.label}
                     </span>
                   </button>

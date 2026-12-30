@@ -70,12 +70,22 @@ function NormaPreview({ doc, pdf }: { doc: NormaDocumento; pdf: boolean }) {
   }
   if (!url) return <p role="status" className="p-4 text-sm text-[var(--ink-muted)]">Carregando arquivo…</p>;
   return (
-    <div className="overflow-hidden rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface-subtle)]">
+    <div className="overflow-hidden rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface-subtle)] p-2">
       {pdf ? (
-        <iframe title={doc.titulo} src={url} className="h-[520px] w-full bg-[var(--surface)]" />
+        <iframe
+          title={doc.titulo}
+          src={url}
+          data-document-paper="true"
+          className="document-paper h-[520px] w-full rounded-[var(--radius-control)] border-0"
+        />
       ) : (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt={doc.titulo} className="mx-auto max-h-[540px] w-auto rounded-[var(--radius-control)] p-3" />
+        <div
+          data-document-paper="true"
+          className="document-paper mx-auto flex w-fit max-w-full justify-center rounded-[var(--radius-control)] p-3"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt={doc.titulo} className="max-h-[540px] w-auto" />
+        </div>
       )}
     </div>
   );
@@ -112,7 +122,7 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
           className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--surface)]"
         >
           {/* Header */}
-          <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] bg-[var(--navy-950)] px-5 py-4 text-[var(--surface)]">
+          <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] bg-[var(--chrome-dark)] px-5 py-4 text-[var(--on-dark)]">
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
@@ -123,15 +133,15 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
                 >
                   {catMeta?.shortBadge || doc.categoria_label}
                 </span>
-                <span className="rounded-[var(--radius-stamp)] bg-[var(--surface)]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--surface)]">
+                <span className="rounded-[var(--radius-stamp)] bg-[var(--on-dark)]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--on-dark)]">
                   {doc.formato}
                 </span>
                 {doc.codigo_norma && (
-                  <span className="font-mono text-[11px] font-semibold text-[var(--amber-500)]">
+                  <span className="font-mono text-[11px] font-semibold text-[var(--amber-400)]">
                     {doc.codigo_norma}
                   </span>
                 )}
-                <span className="text-[11px] text-[var(--surface)]/75">
+                <span className="text-[11px] text-[var(--on-dark)]/75">
                   · {doc.concessionaria_sigla || "Base Nacional"}
                 </span>
               </div>
@@ -147,7 +157,7 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
               type="button"
               onClick={onClose}
               aria-label="Fechar visualização"
-              className="app-focus-dark -mr-1.5 -mt-1 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-[var(--surface)]/10 text-[var(--surface)]/85 transition-colors hover:bg-[var(--surface)]/20 hover:text-[var(--surface)]"
+              className="app-focus-dark -mr-1.5 -mt-1 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-[var(--on-dark)]/10 text-[var(--on-dark)]/85 transition-colors hover:bg-[var(--on-dark)]/20 hover:text-[var(--on-dark)]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

@@ -848,7 +848,7 @@ function ProjectDetailContent() {
                 className={cn(
                   "app-focus inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 text-xs font-semibold transition-colors duration-[var(--duration-quick)] sm:flex-none",
                   etapa4View === "documentos"
-                    ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                    ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
                     : "text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]",
                 )}
               >
@@ -856,7 +856,7 @@ function ProjectDetailContent() {
                   className={cn(
                     "h-4 w-4",
                     etapa4View === "documentos"
-                      ? "text-[var(--amber-500)]"
+                      ? "text-[var(--amber-400)]"
                       : "text-[var(--ink-muted)]",
                   )}
                   aria-hidden="true"
@@ -872,7 +872,7 @@ function ProjectDetailContent() {
                 className={cn(
                   "app-focus inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 text-xs font-semibold transition-colors duration-[var(--duration-quick)] sm:flex-none",
                   etapa4View === "avancado"
-                    ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                    ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
                     : "text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]",
                 )}
               >
@@ -880,7 +880,7 @@ function ProjectDetailContent() {
                   className={cn(
                     "h-4 w-4",
                     etapa4View === "avancado"
-                      ? "text-[var(--amber-500)]"
+                      ? "text-[var(--amber-400)]"
                       : "text-[var(--ink-muted)]",
                   )}
                   aria-hidden="true"

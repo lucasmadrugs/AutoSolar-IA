@@ -21,6 +21,7 @@ import {
 import { useAuth } from "@/components/auth/AuthProvider";
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
 import { usePlatformContext } from "@/components/layout/PlatformContext";
+import { SystemThemeToggle } from "@/components/theme/SystemThemeToggle";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -205,10 +206,10 @@ function SidebarNav({
         {onboardingLocked && (
           <div
             id={isMobileDrawer ? "sidebar-onboarding-notice-mobile" : "sidebar-onboarding-notice"}
-            className="mb-3 rounded-[var(--radius-control)] border border-[var(--amber-500)]/40 bg-[var(--amber-500)]/12 px-3.5 py-3 text-xs leading-snug text-[var(--amber-bg)]"
+            className="mb-3 rounded-[var(--radius-control)] border border-[var(--amber-500)]/40 bg-[var(--amber-500)]/12 px-3.5 py-3 text-xs leading-snug text-[var(--on-dark)]"
           >
             <p className="font-semibold text-[var(--amber-400)]">Configuração inicial</p>
-            <p className="mt-1 text-[var(--surface)]/85">
+            <p className="mt-1 text-[var(--on-dark)]/85">
               Finalize o <strong>Meu Perfil Técnico</strong> para liberar o Dashboard e criar projetos.
             </p>
           </div>
@@ -230,13 +231,13 @@ function SidebarNav({
                 id={itemId}
                 aria-disabled="true"
                 title="Conclua e salve seu Perfil Técnico primeiro para liberar esta aba"
-                className="flex min-h-11 items-center justify-between rounded-[var(--radius-control)] bg-[var(--surface)]/[0.03] px-3.5 py-2.5 text-sm font-medium text-[var(--surface)]/45 cursor-not-allowed select-none"
+                className="flex min-h-11 items-center justify-between rounded-[var(--radius-control)] bg-[var(--on-dark)]/[0.03] px-3.5 py-2.5 text-sm font-medium text-[var(--on-dark)]/45 cursor-not-allowed select-none"
               >
                 <span className="flex items-center gap-3">
-                  <Icon className="h-[18px] w-[18px] shrink-0 text-[var(--surface)]/40" aria-hidden={true} />
+                  <Icon className="h-[18px] w-[18px] shrink-0 text-[var(--on-dark)]/40" aria-hidden={true} />
                   <span>{item.label}</span>
                 </span>
-                <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--surface)]/40" aria-hidden={true} />
+                <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--on-dark)]/40" aria-hidden={true} />
               </div>
             );
           }
@@ -255,10 +256,10 @@ function SidebarNav({
               className={cn(
                 "t-sidebar-tab app-focus-dark flex min-h-11 items-center justify-between rounded-[var(--radius-control)] px-3.5 py-2.5 text-sm font-semibold",
                 isActive
-                  ? "text-[var(--ink)]"
+                  ? "text-[var(--on-amber)]"
                   : isWizard
-                    ? "text-[var(--amber-bg)] hover:text-[var(--amber-400)]"
-                    : "text-[var(--surface)]/80 hover:text-[var(--surface)]",
+                    ? "text-[var(--on-dark)] hover:text-[var(--amber-400)]"
+                    : "text-[var(--on-dark)]/80 hover:text-[var(--on-dark)]",
               )}
             >
               <span className="flex items-center gap-3">
@@ -267,10 +268,10 @@ function SidebarNav({
                   className={cn(
                     "h-[18px] w-[18px] shrink-0",
                     isActive
-                      ? "text-[var(--ink)]"
+                      ? "text-[var(--on-amber)]"
                       : isWizard
-                        ? "text-[var(--amber-500)]"
-                        : "text-[var(--surface)]/60",
+                        ? "text-[var(--amber-400)]"
+                        : "text-[var(--on-dark)]/65",
                   )}
                 />
                 <span>{item.label}</span>
@@ -280,7 +281,7 @@ function SidebarNav({
                   className={cn(
                     "rounded-[var(--radius-stamp)] px-1.5 py-0.5 text-[11px] font-semibold",
                     isActive
-                      ? "bg-[var(--navy-950)]/15 text-[var(--ink)]"
+                      ? "bg-[var(--chrome-dark)]/15 text-[var(--on-amber)]"
                       : "bg-[var(--amber-500)]/20 text-[var(--amber-400)]",
                   )}
                 >
@@ -293,14 +294,14 @@ function SidebarNav({
       </div>
 
       {/* Atalho administrativo (somente platform_admin) e Política de Dados */}
-      <div className="mt-4 space-y-1 border-t border-[var(--surface)]/10 pt-3">
+      <div className="mt-4 space-y-1 border-t border-[var(--on-dark)]/10 pt-3">
         {isPlatformAdmin && (
           <Link
             id={isMobileDrawer ? "nav-painel-admin-mobile" : "nav-painel-admin"}
             href="/admin"
             data-active="false"
             onClick={() => onNavigate()}
-            className="app-focus-dark flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold text-[var(--amber-400)] transition-colors hover:bg-[var(--surface)]/10 hover:text-[var(--amber-bg)]"
+            className="app-focus-dark flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold text-[var(--amber-400)] transition-colors hover:bg-[var(--on-dark)]/10 hover:text-[var(--on-dark)]"
           >
             <Shield aria-hidden={true} className="h-4 w-4 shrink-0 text-[var(--amber-400)]" />
             <span>Painel Admin</span>
@@ -322,15 +323,15 @@ function SidebarNav({
               className={cn(
                 "t-sidebar-tab app-focus-dark flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold",
                 isActive
-                  ? "text-[var(--ink)]"
-                  : "text-[var(--surface)]/70 hover:text-[var(--surface)]",
+                  ? "text-[var(--on-amber)]"
+                  : "text-[var(--on-dark)]/75 hover:text-[var(--on-dark)]",
               )}
             >
               <PolicyIcon
                 aria-hidden={true}
                 className={cn(
                   "h-4 w-4 shrink-0",
-                  isActive ? "text-[var(--ink)]" : "text-[var(--success-border)]",
+                  isActive ? "text-[var(--on-amber)]" : "text-[var(--success-border)]",
                 )}
               />
               <span>{POLICY_NAV_ITEM.label}</span>
@@ -373,9 +374,9 @@ export function AppSidebar() {
   }, [mobileOpen]);
 
   const navContent = (isMobileDrawer: boolean) => (
-    <div className="flex h-full flex-col overflow-y-auto bg-[var(--navy-950)] text-[var(--surface)]">
+    <div className="flex h-full flex-col overflow-y-auto bg-[var(--chrome-dark)] text-[var(--on-dark)]">
       {/* Marca Oficial AUTOSOLAR IA */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--surface)]/10 px-5 py-5">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--on-dark)]/10 px-5 py-5">
         <Link
           href={onboardingLocked ? "/perfil?onboarding=1" : "/dashboard"}
           className="app-focus-dark flex min-h-11 items-center rounded-[var(--radius-stamp)] transition-opacity duration-[var(--duration-quick)] hover:opacity-90"
@@ -390,7 +391,7 @@ export function AppSidebar() {
             type="button"
             aria-label="Fechar menu"
             onClick={() => setMobileOpen(false)}
-            className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-[var(--surface)]/75 transition-colors hover:bg-[var(--surface)]/10 hover:text-[var(--surface)]"
+            className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-[var(--on-dark)]/75 transition-colors hover:bg-[var(--on-dark)]/10 hover:text-[var(--on-dark)]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -407,11 +408,11 @@ export function AppSidebar() {
       />
 
       {/* Rodapé com Conta Conectada + Sair */}
-      <div className="border-t border-[var(--surface)]/10 p-4 pb-6">
+      <div className="border-t border-[var(--on-dark)]/10 p-4 pb-6">
         {user && (
-          <div className="space-y-2.5 rounded-[var(--radius-control)] border border-[var(--surface)]/10 bg-[var(--navy-800)]/70 px-3.5 py-3">
+          <div className="space-y-2.5 rounded-[var(--radius-control)] border border-[var(--on-dark)]/10 bg-[var(--chrome-dark-elevated)]/70 px-3.5 py-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-[var(--surface)]/70">
+              <span className="text-[11px] font-semibold text-[var(--on-dark)]/75">
                 Conta conectada
               </span>
               <span
@@ -422,12 +423,12 @@ export function AppSidebar() {
             <div className="min-w-0">
               <p
                 id="sidebar-tenant-company"
-                className="truncate text-xs font-bold text-[var(--surface)]"
+                className="truncate text-xs font-bold text-[var(--on-dark)]"
                 title={user.nome_empresa}
               >
                 {user.nome_empresa}
               </p>
-              <p className="truncate text-[11px] text-[var(--surface)]/70" title={user.email}>
+              <p className="truncate text-[11px] text-[var(--on-dark)]/75" title={user.email}>
                 {user.email}
               </p>
             </div>
@@ -435,7 +436,7 @@ export function AppSidebar() {
               id="btn-logout"
               type="button"
               onClick={() => logout()}
-              className="app-focus-dark flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--surface)]/15 bg-[var(--surface)]/5 px-3 text-xs font-semibold text-[var(--surface)] transition-colors duration-[var(--duration-quick)] hover:border-[var(--danger-border)]/60 hover:bg-[var(--danger)]/25 hover:text-[var(--danger-bg)]"
+              className="app-focus-dark flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--on-dark)]/15 bg-[var(--on-dark)]/5 px-3 text-xs font-semibold text-[var(--on-dark)] transition-colors duration-[var(--duration-quick)] hover:border-[var(--danger-border)]/60 hover:bg-[var(--danger)]/25 hover:text-[var(--on-dark)]"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
               Sair da Conta
@@ -449,7 +450,7 @@ export function AppSidebar() {
   return (
     <>
       {/* Top bar mobile (chrome em navy com contexto compacto do projeto) */}
-      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-[var(--surface)]/10 bg-[var(--navy-950)] px-3 text-[var(--surface)] lg:hidden">
+      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-[var(--on-dark)]/10 bg-[var(--chrome-dark)] px-3 text-[var(--on-dark)] lg:hidden">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link
             href={onboardingLocked ? "/perfil?onboarding=1" : "/dashboard"}
@@ -459,22 +460,25 @@ export function AppSidebar() {
             <AutoSolarLogo variant="dark" className="h-[22px] w-auto" />
           </Link>
           {projectContext && (
-            <span className="truncate border-l border-[var(--surface)]/15 pl-2.5 font-mono text-[11px] font-medium text-[var(--surface)]/80">
+            <span className="truncate border-l border-[var(--on-dark)]/15 pl-2.5 font-mono text-[11px] font-medium text-[var(--on-dark)]/80">
               {projectContext.code}
             </span>
           )}
         </div>
-        <button
-          ref={openBtnRef}
-          type="button"
-          aria-label="Abrir menu"
-          aria-expanded={mobileOpen}
-          aria-controls="mobile-platform-nav"
-          onClick={() => setMobileOpen(true)}
-          className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-[var(--surface)]/85 transition-colors hover:bg-[var(--surface)]/10 hover:text-[var(--surface)]"
-        >
-          <Menu className="h-5 w-5" aria-hidden="true" />
-        </button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <SystemThemeToggle variant="dark-chrome" />
+          <button
+            ref={openBtnRef}
+            type="button"
+            aria-label="Abrir menu"
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-platform-nav"
+            onClick={() => setMobileOpen(true)}
+            className="app-focus-dark grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-control)] text-[var(--on-dark)]/85 transition-colors hover:bg-[var(--on-dark)]/10 hover:text-[var(--on-dark)]"
+          >
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
       {/* Drawer mobile acessível */}
@@ -484,7 +488,7 @@ export function AppSidebar() {
             type="button"
             aria-label="Fechar menu"
             tabIndex={-1}
-            className="fixed inset-0 cursor-pointer bg-[var(--navy-950)]/65 backdrop-blur-xs"
+            className="fixed inset-0 cursor-pointer bg-[var(--chrome-dark)]/65 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
           />
           <aside
@@ -500,7 +504,7 @@ export function AppSidebar() {
       )}
 
       {/* Sidebar fixa desktop */}
-      <aside className="hidden border-r border-[var(--navy-800)] lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col">
+      <aside className="hidden border-r border-[var(--chrome-dark-elevated)] lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col">
         {navContent(false)}
       </aside>
     </>

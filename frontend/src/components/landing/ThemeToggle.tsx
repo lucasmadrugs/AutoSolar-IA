@@ -10,6 +10,11 @@ import {
   resolveLandingTheme,
   type LandingTheme,
 } from "./landingTheme";
+import {
+  syncColorSchemeMeta,
+  SYSTEM_THEME_ATTRIBUTE,
+  SYSTEM_THEME_KEY,
+} from "@/lib/theme";
 import s from "./landing.module.css";
 
 /**
@@ -28,11 +33,15 @@ export function LandingThemeScript() {
 }
 
 function currentTheme(): LandingTheme {
-  const applied = document.documentElement.getAttribute(LANDING_THEME_ATTRIBUTE);
+  const applied =
+    document.documentElement.getAttribute(SYSTEM_THEME_ATTRIBUTE) ??
+    document.documentElement.getAttribute(LANDING_THEME_ATTRIBUTE);
   if (applied === "dark" || applied === "light") return applied;
   let stored: string | null = null;
   try {
-    stored = localStorage.getItem(LANDING_THEME_KEY);
+    stored =
+      localStorage.getItem(SYSTEM_THEME_KEY) ??
+      localStorage.getItem(LANDING_THEME_KEY);
   } catch {
     stored = null;
   }
@@ -46,7 +55,7 @@ function subscribe(onChange: () => void) {
   const observer = new MutationObserver(onChange);
   observer.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: [LANDING_THEME_ATTRIBUTE],
+    attributeFilter: [LANDING_THEME_ATTRIBUTE, SYSTEM_THEME_ATTRIBUTE],
   });
   window.addEventListener("storage", onChange);
   return () => {
@@ -65,17 +74,24 @@ export function ThemeToggle() {
   );
 
   useLayoutEffect(() => {
-    // Reaplica o atributo caso o remount de dev do React limpe <html>.
+    // Reaplica os atributos caso o remount de dev do React limpe <html>.
+    const mode = currentTheme();
     if (!document.documentElement.hasAttribute(LANDING_THEME_ATTRIBUTE)) {
-      document.documentElement.setAttribute(LANDING_THEME_ATTRIBUTE, currentTheme());
+      document.documentElement.setAttribute(LANDING_THEME_ATTRIBUTE, mode);
+    }
+    if (!document.documentElement.hasAttribute(SYSTEM_THEME_ATTRIBUTE)) {
+      document.documentElement.setAttribute(SYSTEM_THEME_ATTRIBUTE, mode);
     }
   }, []);
 
   const toggle = () => {
     const next: LandingTheme = currentTheme() === "dark" ? "light" : "dark";
     document.documentElement.setAttribute(LANDING_THEME_ATTRIBUTE, next);
+    document.documentElement.setAttribute(SYSTEM_THEME_ATTRIBUTE, next);
+    syncColorSchemeMeta(next);
     try {
       localStorage.setItem(LANDING_THEME_KEY, next);
+      localStorage.setItem(SYSTEM_THEME_KEY, next);
     } catch {
       // Sem persistência disponível, a escolha vale para esta visita.
     }

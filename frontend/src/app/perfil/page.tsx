@@ -18,9 +18,11 @@ import {
 } from "lucide-react";
 
 import { MarketingPreference } from "./MarketingPreference";
+import { SecondFactor } from "./SecondFactor";
 import { PrivacyRights } from "./PrivacyRights";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { ImageUploadZone } from "@/components/profile/ImageUploadZone";
+import { ThemePreferenceControl } from "@/components/theme/SystemThemeToggle";
 import {
   DEFAULT_PROPOSAL_BRANDING,
   ProposalBrandingPanel,
@@ -45,7 +47,7 @@ import { maskCNPJ, maskPhoneBR } from "@/lib/formatters";
 import { PROFESSIONAL_TITLES, type TechnicalProfileInput } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type ProfileTab = "empresa" | "rt" | "proposta" | "comunicacoes" | "direitos";
+type ProfileTab = "empresa" | "rt" | "proposta" | "comunicacoes" | "direitos" | "seguranca";
 
 const INITIAL_FORM: TechnicalProfileInput = {
   company_name: "",
@@ -64,7 +66,7 @@ const INITIAL_FORM: TechnicalProfileInput = {
 export default function TechnicalProfilePage() {
   const router = useRouter();
   const { user, refreshUser } = useAuth();
-  const [activeTab, setActiveTab] = useState<ProfileTab>("empresa");
+  const [activeTab, setActiveTab] = useState<ProfileTab>(user?.admin_mfa_pending ? "seguranca" : "empresa");
   const [form, setForm] = useState<TechnicalProfileInput>(INITIAL_FORM);
   const [isComplete, setIsComplete] = useState(false);
   const [justUnlockedOnboarding, setJustUnlockedOnboarding] = useState(false);
@@ -263,6 +265,7 @@ export default function TechnicalProfilePage() {
     { id: "rt", label: "Responsável Técnico", Icon: UserCheck, ready: rtReady },
     { id: "proposta", label: "Identidade da Proposta", Icon: Palette },
     { id: "comunicacoes", label: "Comunicações", Icon: Mail },
+    { id: "seguranca", label: "Segurança", Icon: ShieldCheck },
     { id: "direitos", label: "Privacidade e dados", Icon: ShieldCheck },
   ];
 
@@ -272,20 +275,20 @@ export default function TechnicalProfilePage() {
       {isOnboardingMode && (
         <section
           id="profile-onboarding-banner"
-          className="overflow-hidden rounded-[var(--radius-sheet)] border border-[var(--navy-950)] border-b-2 border-b-[var(--amber-500)] bg-[var(--navy-950)] p-6 text-[var(--surface)]"
+          className="overflow-hidden rounded-[var(--radius-sheet)] border border-[var(--chrome-dark)] border-b-2 border-b-[var(--amber-500)] bg-[var(--chrome-dark)] p-6 text-[var(--on-dark)]"
         >
           <div className="space-y-3">
-            <p className="text-xs font-semibold text-[var(--amber-border)]">
+            <p className="text-xs font-semibold text-[var(--amber-400)]">
               Configuração inicial obrigatória da conta
             </p>
-            <h2 className="font-sans text-xl font-bold tracking-[-0.025em] text-[var(--surface)] sm:text-2xl">
+            <h2 className="font-sans text-xl font-bold tracking-[-0.025em] text-[var(--on-dark)] sm:text-2xl">
               Configure seu Perfil Técnico e a Identidade Visual da sua Proposta
             </h2>
-            <p className="max-w-3xl text-sm leading-relaxed text-[var(--surface)]/80">
-              Antes de acessar o <strong className="text-[var(--surface)]">Dashboard</strong> ou
-              criar seu <strong className="text-[var(--surface)]">Novo Projeto</strong>, preencha os
+            <p className="max-w-3xl text-sm leading-relaxed text-[var(--on-dark)]/80">
+              Antes de acessar o <strong className="text-[var(--on-dark)]">Dashboard</strong> ou
+              criar seu <strong className="text-[var(--on-dark)]">Novo Projeto</strong>, preencha os
               dados da sua integradora, do Responsável Técnico e personalize o{" "}
-              <strong className="text-[var(--amber-border)]">
+              <strong className="text-[var(--amber-400)]">
                 design, paleta de cores e logotipo das suas propostas comerciais
               </strong>
               . Você pode alterar essas configurações aqui sempre que quiser.
@@ -294,25 +297,25 @@ export default function TechnicalProfilePage() {
               <button
                 type="button"
                 onClick={() => setActiveTab("empresa")}
-                className="app-focus-dark inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--surface)]/20 bg-[var(--navy-800)] px-3 py-1.5 text-[var(--surface)] hover:border-[var(--amber-500)]"
+                className="app-focus-dark inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--on-dark)]/20 bg-[var(--chrome-dark-elevated)] px-3 py-1.5 text-[var(--on-dark)] hover:border-[var(--amber-500)]"
               >
-                <Building2 className="h-3.5 w-3.5 text-[var(--amber-500)]" aria-hidden="true" />
+                <Building2 className="h-3.5 w-3.5 text-[var(--amber-400)]" aria-hidden="true" />
                 1. Dados da Empresa
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab("rt")}
-                className="app-focus-dark inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--surface)]/20 bg-[var(--navy-800)] px-3 py-1.5 text-[var(--surface)] hover:border-[var(--amber-500)]"
+                className="app-focus-dark inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--on-dark)]/20 bg-[var(--chrome-dark-elevated)] px-3 py-1.5 text-[var(--on-dark)] hover:border-[var(--amber-500)]"
               >
-                <UserCheck className="h-3.5 w-3.5 text-[var(--amber-500)]" aria-hidden="true" />
+                <UserCheck className="h-3.5 w-3.5 text-[var(--amber-400)]" aria-hidden="true" />
                 2. Responsável Técnico
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab("proposta")}
-                className="app-focus-dark inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--surface)]/20 bg-[var(--navy-800)] px-3 py-1.5 text-[var(--surface)] hover:border-[var(--amber-500)]"
+                className="app-focus-dark inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--on-dark)]/20 bg-[var(--chrome-dark-elevated)] px-3 py-1.5 text-[var(--on-dark)] hover:border-[var(--amber-500)]"
               >
-                <Palette className="h-3.5 w-3.5 text-[var(--amber-500)]" aria-hidden="true" />
+                <Palette className="h-3.5 w-3.5 text-[var(--amber-400)]" aria-hidden="true" />
                 3. Design, Paleta e Logo da Proposta
               </button>
             </div>
@@ -339,6 +342,19 @@ export default function TechnicalProfilePage() {
           </p>
         </div>
       </div>
+
+      {/* Preferência de aparência compartilhada com a página inicial */}
+      <Card>
+        <CardContent className="space-y-3 p-4">
+          <div>
+            <p className="text-sm font-semibold text-[var(--ink)]">Aparência da plataforma</p>
+            <p className="text-xs text-[var(--ink-muted)]">
+              Vale para a jornada, o painel e a página inicial. Pranchas, diagramas e PDFs permanecem sempre claros.
+            </p>
+          </div>
+          <ThemePreferenceControl />
+        </CardContent>
+      </Card>
 
       {feedback && (
         <StatusAlert
@@ -387,16 +403,16 @@ export default function TechnicalProfilePage() {
                 aria-selected={selected}
                 onClick={() => setActiveTab(id)}
                 className={cn(
-                  "inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] px-3.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] sm:flex-none sm:text-sm",
+                  "app-focus inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] px-3.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] sm:flex-none sm:text-sm",
                   selected
-                    ? "app-focus-dark bg-[var(--navy-950)] text-[var(--surface)]"
-                    : "app-focus text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]",
+                    ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
+                    : "text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]",
                 )}
               >
                 <Icon
                   className={cn(
                     "h-4 w-4 shrink-0",
-                    selected ? "text-[var(--amber-500)]" : "text-[var(--ink-muted)]",
+                    selected ? "text-[var(--amber-400)]" : "text-[var(--ink-muted)]",
                   )}
                   aria-hidden={true}
                 />
@@ -408,7 +424,7 @@ export default function TechnicalProfilePage() {
                       ready
                         ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]"
                         : selected
-                          ? "border-[var(--amber-border)] bg-[var(--navy-800)] text-[var(--amber-border)]"
+                          ? "border-[var(--amber-400)] bg-[var(--chrome-dark-elevated)] text-[var(--amber-400)]"
                           : "border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)]",
                     )}
                   >
@@ -434,6 +450,8 @@ export default function TechnicalProfilePage() {
           </div>
           <div className="surface-sheet h-72 xl:col-span-4" />
         </SkeletonGroup>
+      ) : activeTab === "seguranca" ? (
+        user && <SecondFactor key={user.usuario_id} />
       ) : activeTab === "direitos" ? (
         user && <PrivacyRights key={user.usuario_id} userId={user.usuario_id} />
       ) : activeTab === "comunicacoes" ? (
@@ -448,7 +466,7 @@ export default function TechnicalProfilePage() {
               <Card>
                 <CardHeader className="border-b border-[var(--border)] pb-4">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-[var(--navy-950)] text-[var(--amber-500)]">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-[var(--chrome-dark)] text-[var(--amber-400)]">
                       <Building2 className="h-4 w-4" aria-hidden="true" />
                     </div>
                     <div>
@@ -529,7 +547,7 @@ export default function TechnicalProfilePage() {
               <Card>
                 <CardHeader className="border-b border-[var(--border)] pb-4">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-[var(--navy-950)] text-[var(--amber-500)]">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-[var(--chrome-dark)] text-[var(--amber-400)]">
                       <UserCheck className="h-4 w-4" aria-hidden="true" />
                     </div>
                     <div>
@@ -660,19 +678,22 @@ export default function TechnicalProfilePage() {
           <div className="xl:col-span-4">
             <div className="sticky top-6 space-y-5">
               <Card className="overflow-hidden">
-                <CardHeader className="border-b border-[var(--amber-500)] bg-[var(--navy-950)] text-[var(--surface)]">
+                <CardHeader className="border-b border-[var(--amber-500)] bg-[var(--chrome-dark)] text-[var(--on-dark)]">
                   <div className="flex items-center gap-2">
-                    <BadgeCheck className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
-                    <CardTitle className="font-sans text-sm text-[var(--surface)]">
+                    <BadgeCheck className="h-4 w-4 text-[var(--amber-400)]" aria-hidden="true" />
+                    <CardTitle className="font-sans text-sm text-[var(--on-dark)]">
                       Pré-visualização do Carimbo Técnico
                     </CardTitle>
                   </div>
-                  <CardDescription className="text-xs text-[var(--surface)]/75">
+                  <CardDescription className="text-xs text-[var(--on-dark)]/75">
                     Visual de referência para Memorial Descritivo e Diagrama Unifilar.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4 p-5">
-                  <div className="space-y-3 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-4">
+                  <div
+                    data-document-paper="true"
+                    className="document-paper space-y-3 rounded-[var(--radius-control)] border border-[var(--line)] p-4"
+                  >
                     <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
                       <div className="min-w-0">
                         <p className="truncate text-xs font-bold uppercase tracking-wide text-[var(--ink)]">

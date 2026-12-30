@@ -26,8 +26,10 @@ def engine(monkeypatch):
         database.init_db()
         root = Path(__file__).resolve().parents[1] / "migrations/sql"
         with engine.begin() as conn:
-            for number in range(4, 15):
-                conn.execute(text(next(root.glob(f"{number:03d}_*.sql")).read_text()))
+            for number in range(4, 17):
+                scripts = list(root.glob(f"{number:03d}_*.sql"))
+                assert len(scripts) == 1, f"Migração {number:03d} ausente ou duplicada"
+                conn.execute(text(scripts[0].read_text()))
             conn.execute(text((root / "rls_autosolar.sql").read_text()))
         yield engine
     finally:
@@ -214,13 +216,17 @@ def test_postgres_racing_sync_and_admin_cli(engine, monkeypatch):
     factory = sessionmaker(parallel)
     tenant = str(uuid4())
     emails = [f"{uuid4()}@example.org" for _ in range(2)]
+    from app.core.auth import hash_password
+    password = uuid4().hex
+    monkeypatch.setattr(cli, "getpass", lambda _: password)
+    monkeypatch.setattr("builtins.input", lambda prompt: prompt.split()[1])
     monkeypatch.setattr(cli, "SessionLocal", factory)
     monkeypatch.setattr(quotas, "GLOBAL_SYNC_LOCK_KEY", str(uuid4()))
     with factory.begin() as db:
         db.add(Integrador(id=tenant, nome_empresa="Bootstrap"))
         db.flush()
         for email in emails:
-            db.add(Usuario(integrador_id=tenant, nome="Teste", email=email, password_hash=""))
+            db.add(Usuario(integrador_id=tenant, nome="Teste", email=email, password_hash=hash_password(password)))
         db.flush()
         assert db.scalars(select(Usuario.platform_role).where(Usuario.integrador_id == tenant)).all() == [None, None]
 
@@ -248,9 +254,10 @@ def test_postgres_racing_sync_and_admin_cli(engine, monkeypatch):
         with factory() as db:
             admin = db.scalar(select(Usuario).where(Usuario.integrador_id == tenant, Usuario.platform_role == "platform_admin"))
             first = emails.index(admin.email)
-            database.apply_postgres_rls_context(db, tenant)
             log = db.scalars(select(AuditLog).where(AuditLog.acao == "PLATFORM_ROLE_GRANTED")).one()
             assert log.detalhes["via"] == "cli_bootstrap"
+            database.apply_postgres_rls_context(db, tenant)
+            assert db.scalar(select(AuditLog.id).where(AuditLog.acao == "PLATFORM_ROLE_GRANTED")) is None
         assert cli.main(["--email", emails[1-first], "--role", "platform_admin", "--actor-email", emails[first]]) == 0
         assert race(lambda i: cli.main(["--email", emails[i], "--role", "none", "--actor-email", emails[1-i]])) == [0, 1]
         with factory() as db:
@@ -595,3 +602,57 @@ def test_beta_runtime_degrades_on_incomplete_013(engine, fault):
         finally:
             conn.rollback()
             database.set_runtime_schema_status(None)
+
+
+def test_migration_016_private_and_reversible_without_active_factors(engine):
+    root = Path(__file__).resolve().parents[1] / "migrations/sql"
+    from app.services import second_factor
+    from fastapi import HTTPException
+
+    filename = "016_admin_mfa.sql"
+    with engine.connect() as conn:
+        tx = conn.begin()
+        try:
+            conn.execute(text((root / filename).read_text()))
+            assert not conn.scalar(text("SELECT has_table_privilege('autosolar_tenant','user_mfa','SELECT,INSERT,UPDATE,DELETE')"))
+            assert conn.scalar(text("SELECT relrowsecurity FROM pg_class WHERE oid='user_mfa'::regclass"))
+            conn.execute(text("DROP POLICY admin_audit_private ON public.audit_logs"))
+            assert not database.refresh_postgres_schema_status(conn).mfa_ready
+            conn.execute(text((root / filename).read_text()))
+            conn.execute(text((root / 'down' / filename).read_text()))
+            assert conn.scalar(text("SELECT to_regclass('public.transactional_emails') IS NOT NULL"))
+            assert not database.refresh_postgres_schema_status(conn).mfa_ready
+            with Session(conn) as db, pytest.raises(HTTPException) as error:
+                second_factor.check_schema(db)
+            assert error.value.status_code == 503 and "016" in error.value.detail
+            conn.execute(text((root / filename).read_text()))
+            assert database.refresh_postgres_schema_status(conn).mfa_ready
+        finally:
+            tx.rollback()
+
+
+def test_postgres_mfa_login_export_and_erasure(engine, monkeypatch, tmp_path):
+    from test_privacy_rights import ALL, PASSWORD, RIGHTS, account, assert_bundle, receipts
+    from test_admin_mfa import LOGIN, enroll
+    from app.core.config import settings
+    from app.models.integrador import UserMfa
+
+    def test_db():
+        with Session(engine, autoflush=False) as db:
+            yield db
+
+    monkeypatch.setitem(app.dependency_overrides, database.get_db, test_db)
+    monkeypatch.setattr(settings, "private_storage_dir", str(tmp_path / "private"))
+    client, user, proof = account()
+    _, key, codes = enroll(client, PASSWORD, monkeypatch)
+    login = {"email": user["email"], "password": PASSWORD, "code": codes[0]}
+    assert client.post(LOGIN, json=login).status_code == 200
+    assert client.post(LOGIN, json=login).status_code == 401
+    bundle = assert_bundle(client.post(RIGHTS + "/export", json=proof), user)
+    assert key not in str(bundle) and all(code not in str(bundle) for code in codes)
+    assert client.post(RIGHTS + "/delete", json=dict(proof, confirmation=ALL)).status_code == 204
+    with Session(engine) as db:
+        assert db.get(UserMfa, user["usuario_id"]) is None
+        assert set(db.scalars(text("SELECT kind FROM transactional_emails WHERE subject_id=:uid"),
+                              {"uid": user["usuario_id"]})) == {"created", "deleted"}
+        assert len(receipts(db, user["usuario_id"])) == 3

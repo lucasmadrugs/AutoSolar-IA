@@ -3,6 +3,7 @@
 import React from "react";
 import { RefreshCw, Search } from "lucide-react";
 
+import { AdminRoleAction } from "./AdminRoleAction";
 import { AdminDataTable, type AdminColumn } from "@/components/admin/AdminDataTable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ import type {
 } from "@/lib/admin-types";
 
 export interface AdminUsersViewProps {
+  actorId?: string;
   data: AdminUserListResponse | null;
   loading: boolean;
   error: string | null;
@@ -111,6 +113,7 @@ const COLUMNS: AdminColumn<AdminUserItem, AdminUserSortBy>[] = [
 ];
 
 export function AdminUsersView({
+  actorId,
   data,
   loading,
   error,
@@ -209,7 +212,10 @@ export function AdminUsersView({
 
       <AdminDataTable
         caption="Usuários cadastrados na plataforma"
-        columns={COLUMNS}
+        columns={actorId ? [...COLUMNS, {
+          key: "admin-action", label: "Administração",
+          render: (row) => <AdminRoleAction actorId={actorId} row={row} onChanged={onRetry} />,
+        }] : COLUMNS}
         rows={data?.items ?? []}
         rowKey={(row) => row.id}
         loading={loading}

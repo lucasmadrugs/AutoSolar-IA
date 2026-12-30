@@ -169,7 +169,7 @@ export function DiagramTemplatePreviewModal({
           className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--surface)]"
         >
           {/* Cabeçalho */}
-          <div className="flex flex-wrap items-start justify-between gap-3 bg-[var(--navy-950)] px-5 py-4 text-[var(--surface)]">
+          <div className="flex flex-wrap items-start justify-between gap-3 bg-[var(--chrome-dark)] px-5 py-4 text-[var(--on-dark)]">
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge
@@ -180,7 +180,7 @@ export function DiagramTemplatePreviewModal({
                   {target.isUniversal ? "Padrão Nacional Universal ABNT" : "Modelo Oficial Concessionária"}
                 </Badge>
                 {preview?.norm_code && (
-                  <span className="font-mono text-[11px] text-[var(--surface)]/75">
+                  <span className="font-mono text-[11px] text-[var(--on-dark)]/75">
                     {preview.norm_code}
                   </span>
                 )}
@@ -192,7 +192,7 @@ export function DiagramTemplatePreviewModal({
               </div>
               <h3
                 id="diagram-modal-title"
-                className="truncate font-sans text-lg font-extrabold tracking-tight text-[var(--surface)]"
+                className="truncate font-sans text-lg font-extrabold tracking-tight text-[var(--on-dark)]"
               >
                 {preview?.diagram_model_title || `${target.utilityName} — Prancha Técnica CAD`}
               </h3>
@@ -202,7 +202,7 @@ export function DiagramTemplatePreviewModal({
               id="btn-close-diagram-modal"
               type="button"
               onClick={onClose}
-              className="app-focus-dark -mr-1.5 -mt-1 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-[var(--surface)]/10 text-[var(--surface)]/85 transition-colors hover:bg-[var(--surface)]/20 hover:text-[var(--surface)]"
+              className="app-focus-dark -mr-1.5 -mt-1 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-[var(--on-dark)]/10 text-[var(--on-dark)]/85 transition-colors hover:bg-[var(--on-dark)]/20 hover:text-[var(--on-dark)]"
               aria-label="Fechar prévia do diagrama"
             >
               <X className="h-4 w-4" aria-hidden="true" />
@@ -221,7 +221,7 @@ export function DiagramTemplatePreviewModal({
                 className={cn(
                   "rounded-lg px-3 py-1.5 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                   activeMode === opt.id
-                    ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                    ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
                     : "bg-[var(--surface)] text-[var(--ink-muted)] border border-[var(--line)] hover:text-[var(--ink)]",
                 )}
               >
@@ -241,7 +241,7 @@ export function DiagramTemplatePreviewModal({
                   className={cn(
                     "rounded-md px-2.5 py-1 transition-colors cursor-pointer",
                     activeSheet === fmt
-                      ? "bg-[var(--amber-500)] text-[var(--ink)] font-bold"
+                      ? "bg-[var(--amber-500)] text-[var(--on-amber)] font-bold"
                       : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
                   )}
                 >
@@ -298,7 +298,8 @@ export function DiagramTemplatePreviewModal({
               <div className="overflow-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
                 <div
                   id="library-diagram-svg-canvas"
-                  className="mx-auto transition-[width] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)] motion-reduce:transition-none [&_img]:h-auto [&_img]:w-full"
+                  data-document-paper="true"
+                  className="document-paper mx-auto transition-[width] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)] motion-reduce:transition-none [&_img]:h-auto [&_img]:w-full"
                   style={{ width: `${zoom}%`, minWidth: "640px" }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
