@@ -775,7 +775,7 @@ _ALL_UTILITIES_LIST: list[ConcessionariaCadRule] = [
     _make_cpfl(
         "CPFL Paulista", "CPFL Paulista", "CPFL Paulista — Cia. Paulista de Força e Luz",
         ("SP",), "SE", 4.88, 220, 0.91, "33050196",
-        ("cpfl paulista", "companhia paulista de forca e luz", "cpfl"),
+        ("cpfl paulista", "companhia paulista de forca e luz"),
     ),
     _make_cpfl(
         "CPFL Piratininga", "CPFL Piratininga", "CPFL Piratininga — Cia. Piratininga de Força e Luz",

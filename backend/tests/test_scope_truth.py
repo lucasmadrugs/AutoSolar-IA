@@ -157,3 +157,24 @@ def test_changed_base_blocks_old_documents_diagrams_and_dossier(change):
 def test_legacy_guide_not_linked_by_id(docs):
     project = Project(sizing_details={"module_model": "M-550X", "selected_module_doc_id": "module"})
     assert library.match_project_equipment_docs(docs, project)[0] is None
+
+
+@pytest.mark.parametrize("group", ["cpfl", "neoenergia", "equatorial", "energisa", "enel", "edp"])
+def test_invoice_group_alone_does_not_identify_utility(group):
+    from app.services.invoice_extractor import _detect_utility
+
+    assert _detect_utility(f"grupo {group} - conta de energia") == (None, False)
+    assert _detect_utility("cpfl paulista - conta de energia") == ("CPFL Paulista", True)
+
+
+@pytest.mark.parametrize("kind", ["module", "inverter"])
+def test_unlinked_snapshot_preserves_inactive_warning_but_never_certifies(kind):
+    from app.services.engineering_engine import compute_engineering_result
+    from test_energisa_golden_matrix import _base_project
+
+    project, *_ = _base_project()
+    project.sizing_details.update({kind + "_inmetro_status": "suspenso", kind + "_inmetro_registry": "LEGADO"})
+    result = compute_engineering_result(project)
+    assert "INMETRO_NAO_ATIVO" in {b.code for b in result.blockers}
+    assert not getattr(result.equipment, kind + "_inmetro_registry")
+    assert not getattr(result.equipment, kind + "_has_inmetro")

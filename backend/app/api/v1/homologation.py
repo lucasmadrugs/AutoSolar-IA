@@ -21,7 +21,7 @@ from app.core.database import get_db
 from app.core.permissions import PERM_GLOBAL_CATALOG_SYNC
 from app.models.equipment_document import EquipmentDocument
 from app.models.project import Project
-from app.models.technical_profile import TechnicalProfile
+from app.api.v1.artifact_generation import generation_base, get_tenant_profile, lock_generated_base
 from app.schemas.homologation import (
     EntryData,
     EquipmentDocumentResponse,
@@ -58,21 +58,6 @@ from app.services.storage_service import delete_private_file, save_uploaded_file
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Homologação, Memorial & Biblioteca INMETRO"])
-
-
-def _get_tenant_profile(project: Project, db: Session, integrador_id: str) -> TechnicalProfile | None:
-    if project.technical_profile_id:
-        profile = db.execute(
-            select(TechnicalProfile).where(
-                TechnicalProfile.id == project.technical_profile_id,
-                TechnicalProfile.integrador_id == integrador_id,
-            )
-        ).scalar_one_or_none()
-        if profile is not None:
-            return profile
-    return db.execute(
-        select(TechnicalProfile).where(TechnicalProfile.integrador_id == integrador_id)
-    ).scalar_one_or_none()
 
 
 # ==================== BIBLIOTECA DE DATASHEETS E INMETRO ====================
@@ -318,7 +303,7 @@ def get_project_homologation(
 ) -> HomologationDossierResponse:
     """Retorna memória de cálculo, checklist anti-reprovação e status do dossiê de homologação."""
     project = get_owned_project_or_403(db, project_id, ctx)
-    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    profile = get_tenant_profile(project, db, ctx.integrador_id)
     dossier = evaluate_homologation_dossier(db, project, profile)
     return _maybe_degrade_homologation_preview(db, project, ctx, dossier)
 
@@ -341,7 +326,7 @@ def preview_project_homologation(
 ) -> HomologationDossierResponse:
     """Recalcula em tempo real a memória de cálculo e o checklist anti-reprovação."""
     project = get_owned_project_or_403(db, project_id, ctx)
-    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    profile = get_tenant_profile(project, db, ctx.integrador_id)
     _validate_homologation_photo_refs(payload, ctx.integrador_id)
     dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload)
     return _maybe_degrade_homologation_preview(db, project, ctx, dossier)
@@ -393,7 +378,7 @@ def save_project_homologation_config(
         return vals
 
     project = get_owned_project_or_403(db, project_id, ctx, lock=True)
-    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    profile = get_tenant_profile(project, db, ctx.integrador_id)
     replay = check_concurrency_or_replay(
         db,
         project,
@@ -780,22 +765,6 @@ async def upload_homologation_photo(
     }
 
 
-def _generation_base(project, profile):
-    from app.services.guided_flow_service import compute_base_fingerprint
-
-    return compute_base_fingerprint(project, profile)
-
-
-def _lock_generated_base(db, project_id, ctx, expected):
-    # Depois do trabalho pesado e antes de consumir a extração, recuse uma geração concorrente obsoleta.
-    db.expire_all()
-    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
-    profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    if _generation_base(project, profile) != expected:
-        raise HTTPException(409, "Projeto alterado durante a geração. Recarregue e gere novamente.")
-    return project, profile
-
-
 def _record_saved_generation(db, project, profile, key, payload):
     from app.services.guided_flow_service import record_artifact_generation
 
@@ -879,8 +848,8 @@ def download_individual_homologation_pdf(
     attempt_id = enforce_operation_quota(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation=op_kind
     )
-    profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    base = _generation_base(project, profile)
+    profile = get_tenant_profile(project, db, ctx.integrador_id)
+    base = generation_base(project, profile)
     dossier = evaluate_homologation_dossier(db, project, profile, config_override=payload, verify_art_bytes=True)
     require_export(dossier)
     started = time.monotonic()
@@ -980,7 +949,7 @@ def download_individual_homologation_pdf(
             detail=f"Erro ao gerar documento '{doc_key}'.",
         ) from exc
 
-    project, profile = _lock_generated_base(db, project_id, ctx, base)
+    project, profile = lock_generated_base(db, project_id, ctx, base)
     commit_extraction_and_record(
         db,
         project=project,
@@ -1041,7 +1010,7 @@ def get_project_homologation_manifest(
     from app.services.financial_engine import build_commercial_proposal_analysis
 
     project = get_owned_project_or_403(db, project_id, ctx)
-    profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    profile = get_tenant_profile(project, db, ctx.integrador_id)
     dossier = evaluate_homologation_dossier(db, project, profile)
     eng = compute_engineering_result(project, db=db)
     art_draft = build_art_draft(project, profile, eng=eng)
@@ -1114,8 +1083,8 @@ def download_homologation_zip(
     attempt_id = enforce_operation_quota(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano, operation="zip"
     )
-    profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    base = _generation_base(project, profile)
+    profile = get_tenant_profile(project, db, ctx.integrador_id)
+    base = generation_base(project, profile)
 
     _check_export(db, project, profile, export_mode, payload)
     started = time.monotonic()
@@ -1140,7 +1109,7 @@ def download_homologation_zip(
             detail="Erro ao empacotar Dossiê .ZIP.",
         ) from exc
 
-    project, profile = _lock_generated_base(db, project_id, ctx, base)
+    project, profile = lock_generated_base(db, project_id, ctx, base)
     commit_extraction_and_record(
         db,
         project=project,
@@ -1222,8 +1191,8 @@ def download_homologation_unified_pdf(
         confirm_free_project=confirm_free,
         requires_dxf=False,
     )
-    profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    base = _generation_base(project, profile)
+    profile = get_tenant_profile(project, db, ctx.integrador_id)
+    base = generation_base(project, profile)
 
     try:
         with metered_operation(db, ctx, "pdf"):
@@ -1242,7 +1211,7 @@ def download_homologation_unified_pdf(
 
     # Libera transação de uso antes de abrir a sessão curta do livro (evita lock duplo no SQLite).
     db.commit()
-    project, profile = _lock_generated_base(db, project_id, ctx, base)
+    project, profile = lock_generated_base(db, project_id, ctx, base)
     commit_extraction_and_record(
         db,
         project=project,

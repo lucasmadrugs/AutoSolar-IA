@@ -469,3 +469,27 @@ def test_simulation_never_refreshes_saved_document_and_new_package_replaces_stal
     assert client.post(root + "/homologation/dossier/zip", headers=EXPORT_HEADERS).status_code == 200
     assert not client.get(root + "/guided-flow").json()["invalidation"]["desatualizados"]
     assert client.get(root).json()["versao"] == version
+
+
+def test_cad_generation_rejects_concurrent_change_without_overwriting_new_base(env, monkeypatch):
+    from app.api.v1 import cad
+    from app.models.project import Project
+
+    client, _, engine = env
+    project = _create_project(client, utility="Light")
+    root = "/api/v1/projects/" + project["id"]
+    generate = cad.generate_unifilar_bundle
+
+    def change_during_render(**kwargs):
+        rendered = generate(**kwargs)
+        with Session(engine) as other:
+            current = other.get(Project, project["id"])
+            current.homologation_config = {**(current.homologation_config or {}), "entrance_breaker_a": 63}
+            other.commit()
+        return rendered
+
+    monkeypatch.setattr(cad, "generate_unifilar_bundle", change_during_render)
+    response = client.post(root + "/cad/unifilar/dxf", headers=EXPORT_HEADERS)
+    assert response.status_code == 409
+    assert client.get(root).json()["homologation_config"]["entrance_breaker_a"] == 63
+    assert "diagramas" not in client.get(root + "/guided-flow").json()["invalidation"]["generated_fingerprints"]
