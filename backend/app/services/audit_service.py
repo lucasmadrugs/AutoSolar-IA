@@ -20,6 +20,12 @@ def record_audit_log(
     commit: bool = True,
 ) -> AuditLog:
     """Registra evento de auditoria LGPD na tabela audit_logs."""
+    if (acao == "NORMA_ARQUIVO_ACESSADO" and usuario_id
+            and (detalhes or {}).get("escopo") == "global"):
+        from app.models.integrador import Usuario
+        actor = db.get(Usuario, usuario_id)
+        if actor and actor.platform_role == "platform_admin":
+            acao, detalhes = "ADMIN_DOWNLOAD_GLOBAL", {}
     entry = AuditLog(
         integrador_id=integrador_id,
         usuario_id=usuario_id,

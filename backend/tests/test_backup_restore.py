@@ -37,6 +37,7 @@ def synthetic_runtime(db):
         ALTER TABLE integradores ADD suspension_scope text, ADD suspended_at timestamptz, ADD suspension_reason_public text;
         ALTER TABLE usuarios ADD suspension_scope text, ADD suspended_at timestamptz, ADD suspension_reason_public text;
         ALTER TABLE beta_invites ADD UNIQUE(digest), ADD UNIQUE(company_id);
+        CREATE POLICY admin_audit_private ON audit_logs AS RESTRICTIVE FOR SELECT TO autosolar_tenant USING(false);
         CREATE POLICY crm_audit_isolation ON audit_logs AS RESTRICTIVE TO autosolar_tenant USING(false);
         CREATE POLICY entitlement_audit_isolation ON audit_logs AS RESTRICTIVE TO autosolar_tenant USING(false);
         CREATE FUNCTION deny_change() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'immutable'; END$$;
@@ -102,6 +103,7 @@ def lab():
                     CREATE TABLE entitlement_consumption_signals(entitlement_event_id text);
                     CREATE TABLE extraction_ledger_events(file_size_bytes integer);
                     CREATE TABLE beta_invites(created_by text, company_id text, used_at timestamptz);
+                    CREATE TABLE user_mfa(usuario_id text);
                     CREATE TABLE beta_interest(card_id text);
                     INSERT INTO integradores VALUES ('demo');
                     INSERT INTO usuarios VALUES ('admin','demo');
@@ -154,7 +156,7 @@ def test_joint_restore_real_postgres_rls_counts_and_business_queries(bundle, lab
     assert manifest["storage"]["files"] == 3 and "tenants/" not in str(manifest)
     report = ops.restore(path, checksum, lab / "clone")
     assert report["checks"] >= 14 and report["files"] == 3
-    assert report["ready"] == ["011", "012", "013"]
+    assert report["ready"] == ["011", "012", "013", "015"]
     assert not (lab / "clone").exists()
 
 

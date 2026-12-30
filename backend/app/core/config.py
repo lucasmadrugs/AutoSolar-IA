@@ -133,6 +133,7 @@ class Settings(BaseSettings):
     admin_search_rate_limit: int = 30
     admin_search_max_scan_rows: int = 500
     admin_search_max_matches: int = 200
+    admin_2fa_required: bool = False
     admin_max_page: int = 500
     admin_max_offset: int = 10_000
 

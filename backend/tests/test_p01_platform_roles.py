@@ -326,11 +326,20 @@ def test_p01_bootstrap_cli_promotes_first_admin_and_blocks_second_bootstrap(tmp_
             _register(c1, empresa="Socio 1", email=email1)
             _register(c2, empresa="Socio 2", email=email2)
 
-        # Primeiro bootstrap concede platform_admin
+        from app.core.config import settings
+        with pytest.MonkeyPatch.context() as prod:
+            prod.setattr(settings, "app_env", "production")
+            assert cli.main(["--email", email1, "--role", "platform_admin", "--bootstrap"]) == 1
+        # Primeiro bootstrap local concede platform_admin
         assert cli.main(["--email", email1, "--role", "platform_admin", "--bootstrap"]) == 0
         # Segundo bootstrap é recusado pois já existe platform_admin ativo
         assert cli.main(["--email", email2, "--role", "platform_admin", "--bootstrap"]) == 1
-        # Promoção do segundo sócio usando --actor-email funciona
+        # A indicação do ator por e-mail não autentica o operador.
+        patch.setattr("builtins.input", lambda _: "PROMOVER")
+        patch.setattr(cli, "getpass", lambda _: "incorreta")
+        assert cli.main(["--email", email2, "--role", "platform_admin", "--actor-email", email1]) == 1
+        patch.setattr(cli, "getpass", lambda _: "SolarSegura2026")
+        # Promoção do segundo sócio exige a senha do administrador indicado.
         assert cli.main(["--email", email2, "--role", "platform_admin", "--actor-email", email1]) == 0
         # Auto-rebaixamento pelo CLI também é bloqueado
         assert cli.main(["--email", email1, "--role", "none", "--actor-email", email1]) == 1

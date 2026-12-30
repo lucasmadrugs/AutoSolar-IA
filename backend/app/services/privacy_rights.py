@@ -178,6 +178,8 @@ def erase(db, user, company, confirmation):
     if confirmation != (COMPANY if close else PERSONAL):
         raise HTTPException(409, "Confira o alcance da exclusão e digite a confirmação indicada.")
     uid, cid = user.id, company.id
+    from app.models.integrador import UserMfa
+    db.execute(delete(UserMfa).where(UserMfa.usuario_id == uid))
     _clear_contacts(db, user, close)
     sessions = select(UserSession.id).where(UserSession.usuario_id == uid, UserSession.integrador_id == cid)
     db.execute(delete(UsedRefreshToken).where(UsedRefreshToken.session_id.in_(sessions)))

@@ -21,6 +21,7 @@ from app.models.admin_crm import CrmCard
 from app.models.beta import BetaInterest, BetaInvite, utcnow
 from app.models.integrador import Usuario
 from app.schemas.admin_crm import CardFields, Short, Strict
+from app.services.audit_service import record_audit_log
 from app.services import admin_crm, rate_limit_service
 from app.services.admin_service import enforce_admin_rate_limit
 from app.services.beta_access import check_cnpj, digest, limit_attempt, pending, require_beta
@@ -155,6 +156,8 @@ def issue(
     )
     db.add(invite)
     db.flush()
+    record_audit_log(db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id,
+                     acao="ADMIN_INVITE_CREATED", entidade="beta_invite", entidade_id=invite.id, commit=False)
     result = {"id": invite.id, "code": code, "expires_at": invite.expires_at}
     db.commit()
     return result
@@ -220,5 +223,7 @@ def revoke(
     )
     if not changed.rowcount:
         raise HTTPException(409, "Este convite não está mais pendente.")
+    record_audit_log(db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id,
+                     acao="ADMIN_INVITE_REVOKED", entidade="beta_invite", entidade_id=str(invite_id), commit=False)
     db.commit()
     return {"status": "revogado"}
