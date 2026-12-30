@@ -87,6 +87,18 @@ def _print_copy(data, pages):
                 for elem in (b"tableParts", b"hyperlinks", b"controls"):
                     body = re.sub(b"<" + elem + b"[^>]*>.*?</" + elem + b">", b"", body, flags=re.DOTALL)
                 body = re.sub(rb'(<pageSetup [^>]*?) r:id="[^"]+"', rb"\1", body)
+                # A escala do template foi calibrada no Excel; no Calc, a métrica
+                # da fonte substituta (Calibri→Carlito/Noto) faz a aba de carga
+                # vazar uma página e o render é recusado por contagem. Teto de
+                # escala só nesta projeção descartável, com margem para variação
+                # de versão do LibreOffice; o XLSM oficial não é alterado.
+                sheet_number = re.search(rb"sheet(\d+)\.xml$", name.encode())
+                if sheet_number and int(sheet_number[1]) in pages:
+                    body = re.sub(
+                        rb'(<pageSetup [^>]*?) scale="(\d+)"',
+                        lambda m: m[1] + b' scale="%d"' % min(60, int(m[2])),
+                        body,
+                    )
                 body = re.sub(rb' tabSelected="1"', b"", body)
             elif name.startswith("xl/drawings/"):
                 body = re.sub(rb' macro="[^"]*"', b"", body)
