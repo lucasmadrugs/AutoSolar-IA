@@ -18,6 +18,7 @@ from app.api.v1 import (
     profile,
     projects,
     proposals,
+    privacy_rights,
     security_lgpd,
     sizing,
 )
@@ -25,6 +26,7 @@ from app.api.v1 import (
 api_router = APIRouter()
 api_router.include_router(auth.router)
 api_router.include_router(platform_admin.router)
+api_router.include_router(privacy_rights.router)
 api_router.include_router(security_lgpd.router)
 api_router.include_router(concessionarias.router)
 api_router.include_router(profile.router)
