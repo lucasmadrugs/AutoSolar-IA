@@ -1,6 +1,13 @@
 # Uploads do beta · item 174
 
-**Bloqueio de publicação** — Sem um adaptador aprovado, produção e staging recusam novos uploads com HTTP 503 e `scan_unconfigured`. Isso inclui logos, faturas e ART. A configuração local de testes não libera nenhum desses ambientes. Nenhum serviço foi contratado.
+## Exceção temporária de produção
+
+Em **30/12/2026**, Lucas autorizou temporariamente uploads sem varredura antimalware para manter o beta operacional enquanto falta escolher o provedor e implementar o adaptador. Essa decisão aceita o risco de conteúdo malicioso passar pelos validadores de formato. Nenhum serviço foi contratado.
+
+- A exceção vem desligada. Para usar o prazo inicial autorizado, definir explicitamente `UPLOAD_SCAN_EXCEPTION_UNTIL=2027-01-31` no ambiente do backend. O formato é `AAAA-MM-DD`. A data é inclusiva no horário de Brasília (`America/Sao_Paulo`). Alterar o prazo requer nova decisão registrada.
+- A exceção vale somente em produção e na ausência de adaptador. A cada arquivo dispensado, o backend registra `upload_scan` com estado `exception` e emite `operations_alert` com motivo `upload_scan_exception_active` e a mesma correlação. Não há veredito `clean`. O arquivo ainda precisa passar pelas validações de tipo real, PDF passivo, limites e isolamento.
+- A data é conferida em cada uso. À **00h de 01/02/2027** em Brasília, a exceção inicial expira automaticamente, sem deploy. Sem provedor, a API volta a recusar uploads com HTTP 503 e `scan_unconfigured`. Flag ausente, vazia ou inválida também mantém o bloqueio. Em staging a exceção não se aplica.
+- Antes do vencimento, aprovar o provedor, validar o adaptador em ambiente isolado e retirar a flag. Se houver adaptador configurado, a varredura prevalece mesmo durante a vigência. A exceção nunca contorna uma recusa, falha, pendência ou timeout do provedor.
 
 ## Entradas
 
@@ -32,6 +39,6 @@ A API usa o prefixo `/api/v1`, salvo as duas operações da última linha. O lim
 ## Varredura antes da leitura e gravação
 
 1. Lucas decide provedor, custo máximo por objeto e volume, tráfego, tratamento de dados pessoais, localização e retenção. Para serviço remoto, revisar privacidade e autorização antes de transmitir qualquer byte. O desenho atual não envia dados para terceiros.
-2. Implementar um adaptador assíncrono confiável em `app.services.upload_scan.provider`. Recebe apenas os bytes limitados. Deve respeitar cancelamento e timeout próprio. O aplicativo aguarda até `UPLOAD_SCAN_TIMEOUT_SECONDS` (15 s por padrão). Ativar `UPLOAD_SCAN_REQUIRED=true` em teste local para validar o adaptador. Em produção e staging essa exigência é incondicional.
-3. Somente `clean` libera a validação estrutural e possível gravação. `refused` devolve 422. `pending`, resultado desconhecido, timeout, falha e falta de configuração devolvem 503 e geram `operations_alert`. Não há fila ou liberação posterior automática. Reenviar após regularização. Em desenvolvimento e teste com exigência desligada o evento é `disabled`. Arquivos antigos não são varridos retroativamente.
+2. Implementar um adaptador assíncrono confiável em `app.services.upload_scan.provider`. Recebe apenas os bytes limitados. Deve respeitar cancelamento e timeout próprio. O aplicativo aguarda até `UPLOAD_SCAN_TIMEOUT_SECONDS` (15 s por padrão). Ativar `UPLOAD_SCAN_REQUIRED=true` em teste local para validar o adaptador. Essa configuração local não libera produção ou staging.
+3. Com adaptador ativo, somente `clean` libera a validação estrutural e possível gravação. `refused` devolve 422. `pending`, resultado desconhecido, timeout, falha e falta de configuração devolvem 503 e geram `operations_alert`. Não há fila ou liberação posterior automática. Reenviar após regularização. Em desenvolvimento e teste com exigência desligada o evento é `disabled`. Arquivos antigos não são varridos retroativamente.
 4. Antes de publicar, validar em ambiente isolado com dados sintéticos, conferir os quatro resultados (limpo, recusado, pendente e indisponível), as permissões do bucket privado, colisões, custo e latência dos inventários. Conferir uma fatura, uma ART e o bloqueio de download por outra empresa. Nunca usar dados reais nessa prova.

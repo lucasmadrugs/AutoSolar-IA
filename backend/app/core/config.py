@@ -103,6 +103,8 @@ class Settings(BaseSettings):
     project_upload_max_files: int = Field(100, ge=1)
     project_upload_max_bytes: int = Field(150 * 1024 * 1024, ge=1)
     upload_scan_required: bool = False  # obrigatório em produção e staging, mesmo com false
+    # String para que uma data inválida bloqueie o upload sem impedir o boot.
+    upload_scan_exception_until: str = ""
     upload_scan_timeout_seconds: float = Field(15, gt=0, le=120)
     # Custos operacionais, independentes de plano. Zero mantém IA paga fechada.
     ai_call_max_cents: int = Field(0, ge=0, le=2_147_483_647)

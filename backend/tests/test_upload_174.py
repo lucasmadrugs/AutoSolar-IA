@@ -216,3 +216,101 @@ def test_all_guided_upload_types_have_an_explicit_filter():
 
     for kind in get_args(GuidedUploadKind):
         assert ".pdf" in storage.ALLOWED_EXTENSIONS_BY_CATEGORY.get(kind, set()), kind
+
+
+@pytest.fixture
+def scan_exception(monkeypatch):
+    """Carrega a flag real em ambiente local e simula apenas a política e o relógio."""
+    from datetime import datetime, timezone
+    from app.core.config import Settings
+    from app.services import upload_scan
+
+    clock = Mock()
+    clock.instant = datetime(2027, 2, 1, 2, 59, 59, tzinfo=timezone.utc)
+    clock.now.side_effect = lambda tz: clock.instant.astimezone(tz)
+    monkeypatch.setattr(upload_scan, "datetime", clock)
+    monkeypatch.setattr(upload_scan, "provider", None)
+
+    def configure(value, environment="production"):
+        if value is None:
+            monkeypatch.delenv("UPLOAD_SCAN_EXCEPTION_UNTIL", raising=False)
+        else:
+            monkeypatch.setenv("UPLOAD_SCAN_EXCEPTION_UNTIL", value)
+        config = Settings(_env_file=None)
+        config.app_env = environment
+        monkeypatch.setattr(upload_scan, "settings", config)
+        return clock
+
+    return configure
+
+
+@pytest.mark.parametrize("value", [None, "", "2027-01-30", "2027-02-29", "20270131",
+                                   "2027-W05-1", "2027-01-31T23:59:59", " 2027-01-31", "true"])
+def test_scan_exception_missing_expired_or_invalid_blocks(scan_exception, value):
+    from app.services.upload_scan import require_clean
+    scan_exception(value)
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(require_clean(_make_valid_pdf()))
+    assert error.value.status_code == 503
+    assert error.value.headers["X-Upload-Error"] == "scan_unconfigured"
+
+
+def test_scan_exception_logs_every_use_then_expires_without_restart(env, scan_exception, caplog):
+    import json
+    from datetime import timedelta
+
+    client, _ = env
+    _register(client, "prazo@example.test", "Prazo")
+    clock = scan_exception("2027-01-31")
+    pdf = _make_valid_pdf()
+    clock.instant -= timedelta(days=1)
+    for advance in (0, 1):
+        clock.instant += timedelta(days=advance)
+        response = attachment(client, "teste.pdf", pdf)
+        assert response.status_code == 200
+        assert storage.read_private_file_bytes(response.json()["storage_key"]) == pdf
+        events = [json.loads(record.getMessage()) for record in caplog.records
+                  if record.name == "autosolar.operations"]
+        correlated = [e for e in events if e["correlation_id"] == response.headers["X-Correlation-ID"]]
+        assert [(e["state"], e["reason"]) for e in correlated if e["event"] == "upload_scan"] == [
+            ("exception", "upload_scan_exception_active")
+        ]
+        assert [e["reason"] for e in correlated if e["event"] == "operations_alert"] == [
+            "upload_scan_exception_active"
+        ]
+    clock.instant += timedelta(seconds=1)
+    blocked = attachment(client, "teste.pdf", pdf)
+    assert blocked.status_code == 503 and blocked.headers["X-Upload-Error"] == "scan_unconfigured"
+    assert len(list(settings.private_storage_path.rglob("*.pdf"))) == 2
+
+
+def test_scan_exception_still_rejects_active_pdf(env, scan_exception):
+    client, _ = env
+    _register(client, "passivo@example.test", "Passivo")
+    scan_exception("2027-01-31")
+    writer = PdfWriter()
+    writer.add_blank_page(width=100, height=100)
+    writer.add_open_action(JavaScript(""))
+    stream = io.BytesIO()
+    writer.write(stream)
+    denied = attachment(client, "teste.pdf", stream.getvalue())
+    assert denied.status_code == 400 and denied.headers["X-Upload-Error"] == "pdf_active"
+    assert not list(settings.private_storage_path.rglob("*.pdf"))
+
+
+def test_scan_exception_only_for_unconfigured_production(scan_exception, monkeypatch):
+    from app.services import upload_scan
+
+    scan_exception("2027-01-31", "staging")
+    with pytest.raises(HTTPException) as missing:
+        asyncio.run(upload_scan.require_clean(_make_valid_pdf()))
+    assert missing.value.headers["X-Upload-Error"] == "scan_unconfigured"
+
+    async def refuse(_raw):
+        return "refused"
+
+    scan_exception("2027-01-31")
+    monkeypatch.setattr(upload_scan, "provider", refuse)
+    with pytest.raises(HTTPException) as denied:
+        asyncio.run(upload_scan.require_clean(_make_valid_pdf()))
+    assert denied.value.headers["X-Upload-Error"] == "scan_refused"
