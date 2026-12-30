@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
+from legal_fixtures import accepted_documents
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
@@ -20,6 +21,7 @@ def _register(client: TestClient, *, empresa: str, nome: str, email: str, market
         "/api/v1/auth/register",
         headers={"X-Declaracao": "privacidade-v1"},
         json={
+            "acceptances": accepted_documents(),
             "nome_empresa": empresa,
             "cnpj": "41.829.310/0001-52",
             "nome_usuario": nome,

@@ -22,7 +22,7 @@ import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { landingConfig } from "@/components/landing/landingConfig";
+import { DocumentText, LegalLinks } from "@/legal/Documents";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { listAuditLogs } from "@/lib/api";
 import type { AuditLogEntry } from "@/lib/types";
@@ -194,7 +194,7 @@ function PoliticaDeDadosContent() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-stamp)] border border-[var(--success)]/45 bg-[var(--success)]/15 px-2.5 py-1 font-mono text-[11px] font-semibold text-[var(--surface)]">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              LGPD · Lei nº 13.709/2018 · Versão 1
+              LGPD · Lei nº 13.709/2018
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-stamp)] border border-[var(--amber-500)]/45 bg-[var(--amber-500)]/15 px-2.5 py-1 font-mono text-[11px] font-semibold text-[var(--amber-500)]">
               <Scale className="h-3.5 w-3.5" aria-hidden="true" />
@@ -236,56 +236,10 @@ function PoliticaDeDadosContent() {
 
         {/* ==================== SEÇÃO 1: PRIVACIDADE, CRIPTOGRAFIA & LGPD ==================== */}
         <TabsContent value="lgpd">
-          <article className="space-y-7 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 text-base leading-7 text-[var(--ink)] sm:p-8 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-[var(--ink)]">
-            <section>
-              <h2>Quem decide como seus dados são usados?</h2>
-              {landingConfig.razaoSocial && <p>{landingConfig.razaoSocial} {landingConfig.cnpj}</p>}
-              <p>A integradora solar decide por que e como usar os dados dos seus clientes. Para preparar projetos em nome dela, o AutoSolar IA atua como operador, seguindo suas instruções. Para as decisões próprias sobre gestão de contas e segurança do serviço, o responsável pelo AutoSolar IA atua como controlador.</p>
-            </section>
-            <section>
-              <h2>Quais dados usamos e para quê?</h2>
-              <ul className="list-disc space-y-2 pl-5">
-                <li><strong>Conta e equipe.</strong> Nome, e-mail, telefone e CNPJ permitem identificar a empresa e administrar acessos. O registro profissional, a imagem da assinatura e o logotipo podem compor documentos técnicos.</li>
-                <li><strong>Projetos.</strong> A integradora fornece nome, CPF ou CNPJ, contatos, endereço, unidade consumidora, faturas, tarifas, consumo, fotos e documentos para dimensionar o sistema e preparar propostas e pedidos de conexão.</li>
-                <li><strong>Atendimento.</strong> Etapas, observações e situação do pagamento ajudam a equipe a acompanhar a contratação e a instalação.</li>
-                <li><strong>Comunicações opcionais.</strong> Com sua autorização, usamos o e-mail da conta para novidades e ofertas. Você pode revogar a autorização no perfil a qualquer momento, sem afetar o serviço.</li>
-                <li><strong>Declarações.</strong> Registramos a conta, a empresa, a data e a versão da declaração para documentar a ciência desta política, as escolhas de marketing e os avisos sobre projetos e exportações.</li>
-                <li><strong>Segurança.</strong> Podemos registrar identificadores da conta, ações, datas e endereço IP para investigar incidentes e rastrear alterações.</li>
-              </ul>
-            </section>
-            <section>
-              <h2>Como funciona a leitura de faturas por IA?</h2>
-              <p>Quando a integração está habilitada, a leitura automática pode enviar à OpenAI os primeiros 5.000 caracteres do texto extraído da fatura. Esse trecho pode conter nome, endereço, documento e número da unidade consumidora. A IA auxilia na extração de dados como consumo e tarifa. Confira os valores antes de prosseguir. O dimensionamento elétrico usa cálculos determinísticos.</p>
-            </section>
-            <section>
-              <h2>O que autoriza o tratamento?</h2>
-              <p>Conforme a finalidade, o controlador deve identificar a base aplicável do art. 7º da LGPD. Para prestar o serviço ao titular, pode ser a execução de contrato ou medidas preliminares a pedido dele. Outras hipóteses incluem obrigações legais ou regulatórias e exercício regular de direitos em processos. O uso de legítimo interesse para segurança exige avaliar necessidade, impacto e salvaguardas. Quando houver consentimento, ele deve ser específico e pode ser revogado.</p>
-            </section>
-            <section>
-              <h2>Quem pode receber dados?</h2>
-              <p>Além da equipe autorizada da integradora, fornecedores de infraestrutura podem processar dados para hospedar a aplicação, o banco e os arquivos. Conforme o ambiente, usamos armazenamento local, Supabase ou serviços compatíveis com S3. Quando você solicita uma nova senha, o Resend recebe o endereço de e-mail e o link temporário para entregar a mensagem. A integradora pode encaminhar documentos às distribuidoras e aos conselhos profissionais para registro e conexão.</p>
-              <p className="mt-3">A hospedagem e a leitura por IA podem envolver tratamento fora do Brasil. Transferências internacionais exigem um mecanismo válido nos termos do art. 33 da LGPD e das regras da ANPD.</p>
-            </section>
-            <section>
-              <h2>Como protegemos a conta e os documentos?</h2>
-              <p>Usamos controles de acesso por empresa, criptografia de campos do cadastro de clientes e links temporários para arquivos privados. Os cookies de autenticação mantêm a sessão e permitem renová-la. Por padrão, os prazos são de 30 minutos para acesso e 14 dias para renovação, sujeitos à configuração. Bloquear esses cookies pode impedir o login.</p>
-            </section>
-            <section>
-              <h2>Por quanto tempo os dados ficam registrados?</h2>
-              <p>O prazo depende da finalidade e das obrigações aplicáveis. Ao fim do tratamento, os dados devem ser eliminados, salvo hipóteses de conservação do art. 16 da LGPD. O encerramento da conta não implica remoção imediata de registros de auditoria e cópias de segurança.</p>
-              <p className="mt-3">A função de anonimização substitui campos de identificação em todos os projetos desse cliente na integradora e solicita a exclusão de anexos e fotos. Preserva dados técnicos. É preciso verificar separadamente outros registros, arquivos exportados e cópias já enviadas a terceiros.</p>
-            </section>
-            <section id="direitos" className="rounded-lg bg-[var(--surface-subtle)] p-4">
-              <h2>Como exercer seus direitos?</h2>
-              <p>Você pode pedir confirmação do tratamento, acesso, correção, portabilidade conforme a regulamentação e informações sobre compartilhamento. Pode solicitar anonimização, bloqueio ou eliminação de dados desnecessários, excessivos ou tratados em desacordo com a lei. Pode também consultar as consequências de negar consentimento, revogá-lo e pedir a eliminação dos dados tratados com essa base, ressalvadas as exceções legais.</p>
-              <p className="mt-3">Para dados de projetos, procure a integradora que coletou a fatura. Para dados da conta, procure o responsável pelo AutoSolar IA pelo canal informado na contratação, se disponível. Indique o pedido e apenas os dados necessários para localizar o cadastro. Podemos solicitar confirmação de identidade. Nunca envie senhas.</p>
-              {landingConfig.encarregado && <p>Encarregado — {landingConfig.encarregado}</p>}
-              {landingConfig.emailPrivacidade && (
-                <a className="inline-block break-all py-2 font-semibold underline" href={`mailto:${landingConfig.emailPrivacidade}`}>{landingConfig.emailPrivacidade}</a>
-              )}
-              <p className="mt-3">Se o controlador não atender ao pedido de forma satisfatória, você pode apresentar uma petição à <a className="underline" href="https://www.gov.br/anpd/pt-br">Autoridade Nacional de Proteção de Dados (ANPD)</a>.</p>
-            </section>
-          </article>
+          <div className="space-y-6 rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-8">
+            <DocumentText name="privacy" />
+            <LegalLinks />
+          </div>
         </TabsContent>
 
         {/* ==================== SEÇÃO 2: CONFORMIDADE LEGAL & NORMATIVA (PDF / ENGENHARIA) ==================== */}
