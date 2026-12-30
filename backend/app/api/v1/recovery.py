@@ -1,13 +1,9 @@
 from __future__ import annotations
 
 import hashlib
-import logging
-import secrets
 import time
-from urllib.parse import urlsplit
 
-import httpx
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import case, select, update
 from sqlalchemy.orm import Session
@@ -17,14 +13,13 @@ from app.core.auth import clear_auth_cookies, extract_client_ip, hash_password
 from app.core.config import settings
 from app.core.database import apply_postgres_rls_context, get_db
 from app.core.password_policy import validate_password_policy
-from app.core.security_crypto import email_lookup
 from app.models.integrador import Integrador, Usuario
+from app.services import email_outbox
 from app.services.audit_service import record_audit_log
 from app.services.rate_limit_service import consume_fixed_window, record_security_event
 
 router = APIRouter()
-logger = logging.getLogger(__name__)
-NOTICE = "Se houver uma conta ativa com esse e-mail, você receberá um link para redefinir sua senha."
+NOTICE = "Pedido recebido. Se a conta estiver ativa, confira seu e-mail para redefinir a senha."
 INVALID = "Link inválido, expirado ou já utilizado. Solicite um novo link."
 
 
@@ -37,47 +32,13 @@ class PasswordReset(BaseModel):
     password: str
 
 
-def _send(email: str, link: str) -> None:
-    try:
-        response = httpx.post(
-            "https://api.resend.com/emails",
-            headers={"Authorization": f"Bearer {settings.resend_api_key}"},
-            json={
-                "from": settings.password_reset_from,
-                "to": [email],
-                "subject": "Redefinição de senha | AutoSolar IA",
-                "text": f"Redefina sua senha do AutoSolar IA em até 30 minutos.\n{link}\nSe não solicitou, ignore esta mensagem.",
-                "html": (
-                    '<div style="font:16px Arial;color:#0F172A;max-width:520px;margin:auto;padding:24px">'
-                    '<strong>AutoSolar IA</strong><h1>Redefinição de senha</h1>'
-                    '<p>Recebemos uma solicitação para alterar sua senha. O link vale por 30 minutos e só pode ser usado uma vez.</p>'
-                    f'<a href="{link}" style="display:inline-block;padding:14px 20px;background:#F59E0B;color:#0F172A;border-radius:6px;font-weight:bold">Redefinir minha senha</a>'
-                    '<p>Se não solicitou a alteração, ignore este e-mail. Sua senha continuará a mesma.</p></div>'
-                ),
-            },
-            timeout=10,
-        )
-        response.raise_for_status()
-    except httpx.HTTPError:
-        logger.error("Falha na entrega do e-mail de recuperação pelo Resend.")
-
-
 @router.post("/forgot-password", status_code=202)
 def forgot_password(
     payload: RecoveryRequest,
     request: Request,
-    tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
-    origin = settings.public_web_url.rstrip("/")
-    url = urlsplit(origin)
-    if not (
-        settings.resend_api_key
-        and settings.password_reset_from
-        and url.hostname
-        and not (url.path or url.query or url.fragment or url.username)
-        and (url.scheme == "https" or (url.scheme == "http" and url.hostname in {"localhost", "127.0.0.1"}))
-    ):
+    if not email_outbox.sender("recovery") or not email_outbox.ready(db):
         raise HTTPException(503, "Recuperação por e-mail indisponível no momento. Tente mais tarde.")
 
     email = payload.email.strip().lower()
@@ -109,22 +70,7 @@ def forgot_password(
         window_seconds=settings.auth_rate_limit_window_seconds,
     )
     if email_decision.allowed:
-        token = secrets.token_urlsafe(32)
-        recipient = db.scalar(
-            update(Usuario)
-            .where(
-                Usuario.email_hash == email_lookup(email),
-                Usuario.ativo.is_(True),
-                Usuario.integrador_id.in_(select(Integrador.id).where(Integrador.ativo.is_(True))),
-            )
-            .values(
-                reset_digest=hashlib.sha256(token.encode()).hexdigest(),
-                reset_expiry=int(time.time()) + 1800,
-            )
-            .returning(Usuario.email)
-        )
-        if recipient:
-            tasks.add_task(_send, recipient, f"{origin}/redefinir-senha#token={token}")
+        email_outbox.recovery(db, email)
     else:
         record_security_event(
             db,

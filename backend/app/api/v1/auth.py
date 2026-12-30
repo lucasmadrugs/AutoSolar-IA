@@ -20,7 +20,7 @@ from app.core.auth import (
     verify_password_constant_time,
 )
 from app.api.v1.beta import PrivateRoute
-from app.services import legal_acceptance
+from app.services import email_outbox, legal_acceptance
 from app.api.v1.profile import _is_profile_complete
 from app.core.config import settings
 from app.core.database import apply_postgres_rls_context, get_db
@@ -56,7 +56,7 @@ REGISTER_GENERIC_ERROR = (
     "Revise os campos ou utilize a recuperação de senha."
 )
 REGISTER_UNIFORM_NOTICE = (
-    "Se os dados informados estiverem aptos para cadastro, você receberá as instruções de acesso."
+    "Solicitação recebida. Se você já possui uma conta, entre ou solicite a recuperação de senha."
 )
 
 
@@ -244,6 +244,7 @@ def register_integrador(
     )
     db.add(usuario)
     db.flush()
+    email_outbox.account_created(db, usuario)
     if not settings.auth_register_uniform_response:
         from app.services.session_service import create_session_and_issue_cookies
         create_session_and_issue_cookies(db, response, usuario=usuario, request=request)

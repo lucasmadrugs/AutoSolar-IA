@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-from unittest.mock import patch
-
-import httpx
+from email_fixtures import deliver_in_memory, install_outbox
 import pytest
 from fastapi.testclient import TestClient
 from legal_fixtures import accepted_documents
@@ -113,7 +111,9 @@ def test_p02_mass_registration_from_same_ip_is_rate_limited(tmp_path, monkeypatc
 
 
 def test_p02_recovery_behind_local_proxy_does_not_block_other_users(tmp_path, monkeypatch):
-    _, override_get_db = _make_db(tmp_path, "p02_recovery_proxy.db")
+    sessions, override_get_db = _make_db(tmp_path, "p02_recovery_proxy.db")
+    engine = sessions.kw["bind"]
+    install_outbox(engine)
     monkeypatch.setitem(app.dependency_overrides, get_db, override_get_db)
     monkeypatch.setattr(settings, "public_web_url", "https://autosolar.example.org")
     monkeypatch.setattr(settings, "password_reset_from", "AutoSolar IA <auth@autosolar.example.org>")
@@ -130,34 +130,31 @@ def test_p02_recovery_behind_local_proxy_does_not_block_other_users(tmp_path, mo
     )
     assert reg_b.status_code == 201
 
-    with patch("app.api.v1.recovery.httpx.post") as mock_send:
-        mock_send.return_value = httpx.Response(200, request=httpx.Request("POST", "https://api.resend.com/emails"))
-
-        # Usuário A (IP 203.0.113.10) esgota o limite de recuperação do próprio IP
-        for i in range(2):
-            res = proxy_client.post(
-                "/api/v1/auth/forgot-password",
-                headers={"X-Forwarded-For": "203.0.113.10, 10.0.0.5"},
-                json={"email": f"alvo{i}@solar.test"},
-            )
-            assert res.status_code == 202
-
-        blocked_a = proxy_client.post(
+    # Usuário A (IP 203.0.113.10) esgota o limite de recuperação do próprio IP
+    for i in range(2):
+        res = proxy_client.post(
             "/api/v1/auth/forgot-password",
             headers={"X-Forwarded-For": "203.0.113.10, 10.0.0.5"},
-            json={"email": "alvo2@solar.test"},
+            json={"email": f"alvo{i}@solar.test"},
         )
-        assert blocked_a.status_code == 429
+        assert res.status_code == 202
 
-        # Usuário B (IP 203.0.113.20) atrás do MESMO proxy 127.0.0.1 continua atendido normalmente
-        ok_b = proxy_client.post(
-            "/api/v1/auth/forgot-password",
-            headers={"X-Forwarded-For": "203.0.113.20, 10.0.0.5"},
-            json={"email": "usuario.b@solar.test"},
-        )
-        assert ok_b.status_code == 202
-        assert mock_send.call_count == 1
-        assert mock_send.call_args.kwargs["json"]["to"] == ["usuario.b@solar.test"]
+    blocked_a = proxy_client.post(
+        "/api/v1/auth/forgot-password",
+        headers={"X-Forwarded-For": "203.0.113.10, 10.0.0.5"},
+        json={"email": "alvo2@solar.test"},
+    )
+    assert blocked_a.status_code == 429
+
+    # Usuário B (IP 203.0.113.20) atrás do MESMO proxy 127.0.0.1 continua atendido normalmente
+    ok_b = proxy_client.post(
+        "/api/v1/auth/forgot-password",
+        headers={"X-Forwarded-For": "203.0.113.20, 10.0.0.5"},
+        json={"email": "usuario.b@solar.test"},
+    )
+    assert ok_b.status_code == 202
+    message, = deliver_in_memory(engine)
+    assert message["to"] == ["usuario.b@solar.test"]
 
 
 def test_p02_spoofed_x_forwarded_for_cannot_alter_audit_ip_or_bypass_rate_limit(tmp_path, monkeypatch):
@@ -225,7 +222,9 @@ def test_p02_spoofed_x_forwarded_for_cannot_alter_audit_ip_or_bypass_rate_limit(
 
 
 def test_p02_register_and_recovery_do_not_confirm_email_existence_and_password_policy_is_unified(tmp_path, monkeypatch):
-    _, override_get_db = _make_db(tmp_path, "p02_enum_pwd.db")
+    sessions, override_get_db = _make_db(tmp_path, "p02_enum_pwd.db")
+    engine = sessions.kw["bind"]
+    install_outbox(engine)
     monkeypatch.setitem(app.dependency_overrides, get_db, override_get_db)
     monkeypatch.setattr(settings, "public_web_url", "https://autosolar.example.org")
     monkeypatch.setattr(settings, "password_reset_from", "AutoSolar IA <auth@autosolar.example.org>")
@@ -285,24 +284,22 @@ def test_p02_register_and_recovery_do_not_confirm_email_existence_and_password_p
     assert u_existing.json() == u_new.json()
 
     # Recuperação retorna resposta idêntica (202 + mesma mensagem) para e-mail existente e inexistente
-    with patch("app.api.v1.recovery.httpx.post") as mock_send:
-        mock_send.return_value = httpx.Response(200, request=httpx.Request("POST", "https://api.resend.com/emails"))
-        rec_existing = client.post("/api/v1/auth/forgot-password", json={"email": "existente@solar.test"})
-        rec_missing = client.post("/api/v1/auth/forgot-password", json={"email": "naoexiste@solar.test"})
-        assert rec_existing.status_code == 202
-        assert rec_missing.status_code == 202
-        assert rec_existing.json() == rec_missing.json()
-        assert mock_send.call_count == 1
-        token = mock_send.call_args.kwargs["json"]["text"].splitlines()[1].split("#token=")[1]
+    rec_existing = client.post("/api/v1/auth/forgot-password", json={"email": "existente@solar.test"})
+    rec_missing = client.post("/api/v1/auth/forgot-password", json={"email": "naoexiste@solar.test"})
+    assert rec_existing.status_code == 202
+    assert rec_missing.status_code == 202
+    assert rec_existing.json() == rec_missing.json()
+    message, = deliver_in_memory(engine)
+    token = message["text"].splitlines()[1].split("#token=")[1]
 
-        # Reset também aplica a mesma política de senhas comuns
-        weak_reset = client.post("/api/v1/auth/reset-password", json={"token": token, "password": "password123"})
-        assert weak_reset.status_code == 400
-        ok_reset = client.post(
-            "/api/v1/auth/reset-password",
-            json={"token": token, "password": "nova frase solar segura"},
-        )
-        assert ok_reset.status_code == 200
+    # Reset também aplica a mesma política de senhas comuns
+    weak_reset = client.post("/api/v1/auth/reset-password", json={"token": token, "password": "password123"})
+    assert weak_reset.status_code == 400
+    ok_reset = client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": token, "password": "nova frase solar segura"},
+    )
+    assert ok_reset.status_code == 200
 
 
 def test_account_pressure_does_not_lock_another_ip(tmp_path, monkeypatch):
