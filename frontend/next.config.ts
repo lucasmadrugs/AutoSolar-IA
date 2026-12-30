@@ -62,6 +62,23 @@ const nextConfig: NextConfig = {
     }
     return [{ source: "/:path*", headers }];
   },
+  async redirects() {
+    // URLs legadas/adivinhadas das páginas legais (404 em produção até
+    // 2026-12-30). As páginas reais são /politica-de-dados e /termos-de-uso;
+    // redirect permanente em vez de página duplicada.
+    return [
+      {
+        source: "/politica-de-privacidade",
+        destination: "/politica-de-dados",
+        permanent: true,
+      },
+      {
+        source: "/termos",
+        destination: "/termos-de-uso",
+        permanent: true,
+      },
+    ];
+  },
   experimental: {
     // Evita HTTP 500 por timeout padrão de 30s do proxy durante geração de PDFs/Dossiês pesados em planos gratuitos (0.1 vCPU)
     proxyTimeout: 180_000,
