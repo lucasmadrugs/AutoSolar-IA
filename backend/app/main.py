@@ -12,6 +12,7 @@ from starlette.types import ASGIApp
 from app.api.v1 import admin, admin_crm, admin_entitlements, crm, diagram_editor, normas_biblioteca, security_lgpd
 from app.api.v1.router import api_router
 from app.core.config import settings
+from app.core.upload_limit import MultipartLimit
 from app.core.csrf import CookieOriginGuard
 from app.core.observability import RequestTelemetry, configure_production_logs
 from app.core.database import check_readiness, engine, get_db, verify_postgres_runtime
@@ -54,6 +55,7 @@ app = AutoSolarAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(MultipartLimit)
 app.add_middleware(CookieOriginGuard, origins=settings.cors_origins_list)
 app.add_middleware(
     CORSMiddleware,

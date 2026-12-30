@@ -41,8 +41,8 @@ def _make_valid_image(fmt: str = "PNG") -> bytes:
 def _make_valid_docx() -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("[Content_Types].xml", '<?xml version="1.0"?><Types></Types>')
-        zf.writestr("word/document.xml", '<?xml version="1.0"?><document/>')
+        zf.writestr("[Content_Types].xml", '<Types><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
+        zf.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body/></w:document>')
     return buf.getvalue()
 
 

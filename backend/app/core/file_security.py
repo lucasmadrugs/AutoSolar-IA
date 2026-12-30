@@ -6,6 +6,7 @@ import re
 import stat
 import unicodedata
 import zipfile
+import zlib
 from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, quote, urlparse
 
@@ -193,6 +194,10 @@ def sniff_safe_inline_mime(raw: bytes) -> str | None:
 
 def _check_passive_pdf(reader: PdfReader) -> None:
     # Percorre objetos alcançáveis, inclusive referências indiretas e dicionários de ações.
+    forbidden = {"/JS", "/JavaScript", "/AA", "/EmbeddedFiles", "/EF", "/RichMediaContent", "/XFA"}
+    actions = {"/JavaScript", "/Launch", "/GoToR", "/GoToE", "/URI", "/SubmitForm",
+               "/ImportData", "/Rendition", "/Movie", "/Sound", "/RichMediaExecute",
+               "/ResetForm", "/Hide", "/Named", "/SetOCGState", "/Trans", "/GoTo3DView"}
     pending = [reader.root_object]
     seen = set()
     while pending:
@@ -208,13 +213,10 @@ def _check_passive_pdf(reader: PdfReader) -> None:
         if isinstance(value, dict):
             # Recusar ações, sem regravar ou invalidar assinaturas. Destino interno
             # de navegação (página/zoom) não executa código.
-            forbidden = {"/JS", "/JavaScript", "/AA", "/EmbeddedFiles", "/EF", "/RichMediaContent", "/XFA"}
-            actions = {"/JavaScript", "/Launch", "/GoToR", "/GoToE", "/URI", "/SubmitForm",
-                       "/ImportData", "/Rendition", "/Movie", "/Sound", "/RichMediaExecute",
-                       "/ResetForm", "/Hide", "/Named", "/SetOCGState", "/Trans", "/GoTo3DView"}
-            if (value.keys() & forbidden or value.get("/S") in actions
+            action = value["/S"] if "/S" in value else None
+            if (value.keys() & forbidden or (isinstance(action, str) and action in actions)
                     or ("/OpenAction" in value and isinstance(value["/OpenAction"], dict))
-                    or (value.get("/Type") == "/Action" and value.get("/S") != "/GoTo")):
+                    or (value.get("/Type") == "/Action" and action != "/GoTo")):
                 raise upload_error("pdf_active", "PDF com ação ou conteúdo incorporado não permitido.")
             pending.extend(value.values())
         elif isinstance(value, list):
@@ -227,12 +229,6 @@ def validate_pdf_bytes(raw: bytes, *, max_pages: int = MAX_PDF_PAGES_STANDARD) -
         raise HTTPException(
             status_code=400,
             detail="Arquivo inválido: o conteúdo não corresponde a um documento PDF válido.",
-        )
-    lowered_head = raw[:512].lstrip().lower()
-    if lowered_head.startswith((b"<html", b"<!doctype", b"<script", b"<svg")):
-        raise HTTPException(
-            status_code=400,
-            detail="Arquivo inválido: conteúdo HTML/script mascarado como PDF foi recusado.",
         )
     try:
         if not raw.rstrip().endswith(b"%%EOF"):
@@ -358,6 +354,8 @@ def validate_safe_zip_bytes(
         present_names: set[str] = set()
         normalized_names = set()
         for info in infos:
+            if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                raise upload_error("zip_method", "Método de compressão ZIP não permitido.")
             name = info.filename
             normalized = unicodedata.normalize("NFKC", name).casefold()
             if (info.orig_filename != name or info.flag_bits & 1 or not name or
@@ -412,6 +410,12 @@ def validate_safe_zip_bytes(
                         detail="Arquivo rejeitado: taxa de compressão suspeita (proteção zip-bomb).",
                     )
             present_names.add(name)
+
+        try:
+            if not any(not part.is_dir() for part in infos) or zf.testzip() is not None:
+                raise zipfile.BadZipFile
+        except (zipfile.BadZipFile, RuntimeError, ValueError, OSError, EOFError, zlib.error):
+            raise upload_error("zip_integrity", "Arquivo ZIP vazio ou com dados corrompidos.") from None
 
         if required_entries and not required_entries.issubset(present_names):
             raise HTTPException(
@@ -469,6 +473,12 @@ def _check_office_parts(raw: bytes, ext: str) -> None:
         ".xlsx": ("xl/workbook.xml", "workbook"),
         ".odt": ("content.xml", "document-content"),
     }[ext]
+    namespace = {
+        ".docx": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+        ".xlsx": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+        ".odt": "urn:oasis:names:tc:opendocument:xmlns:office:1.0",
+    }[ext]
+    declared = ext == ".odt"
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         if ext == ".odt" and archive.read("mimetype") != b"application/vnd.oasis.opendocument.text":
             raise upload_error("office_structure", "Documento Office com tipo ODT inválido.")
@@ -487,13 +497,20 @@ def _check_office_parts(raw: bytes, ext: str) -> None:
                     elements = ElementTree.fromstring(xml)
                 except ElementTree.ParseError as exc:
                     raise upload_error("office_structure", "Metadados Office inválidos.") from exc
-                if name == main and elements.tag.split("}")[-1] != expected:
+                if name == main and elements.tag != f"{{{namespace}}}{expected}":
                     raise upload_error("office_structure", "Parte principal do documento Office inválida.")
                 for item in elements.iter():
+                    if name == "[content_types].xml" and item.get("PartName") == "/" + main:
+                        if item.get("ContentType") not in {t + ".main+xml" for t in MIME_BY_SUFFIX[ext]}:
+                            raise upload_error("office_structure", "Tipo da parte principal Office divergente.")
+                        declared = True
                     if (item.get("TargetMode", "").lower() == "external"
                             or "macroenabled" in item.get("ContentType", "").lower()
                             or item.tag.split("}")[-1] in ("scripts", "event-listeners")):
                         raise upload_error("office_active", "Macros e vínculos externos não são permitidos.")
+
+    if not declared:
+        raise upload_error("office_structure", "Tipo da parte principal Office ausente.")
 
 
 def _validate_legacy_office(raw: bytes, ext: str) -> str:

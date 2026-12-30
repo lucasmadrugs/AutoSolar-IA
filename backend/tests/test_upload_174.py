@@ -138,3 +138,58 @@ def test_production_scan_fail_closed_before_publish(env, monkeypatch, verdict, s
     else:
         saved = response.json()
         assert storage.read_private_file_bytes(saved["storage_key"]) == pdf
+
+
+@pytest.mark.parametrize("declared", [True, False])
+def test_multipart_ceiling_before_spool(env, declared):
+    client, _ = env
+    headers = {"Content-Type": "multipart/form-data; boundary=demo"}
+    if declared:
+        headers["Content-Length"] = str(42 * 1024 * 1024)
+    def chunks():
+        yield b'--demo\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\n\r\n'
+        if not declared:
+            for _ in range(42):
+                yield b"0" * 1024 * 1024
+        yield b"\r\n--demo--\r\n"
+    response = client.post("/api/v1/extraction/attachment", headers=headers, content=chunks())
+    assert response.status_code == 413
+    assert response.headers["X-Upload-Error"] == "multipart_too_large"
+    assert response.headers["X-Correlation-ID"]
+
+
+def test_zip_invalid_crc_or_no_file():
+    for empty in [False, True]:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as archive:
+            if not empty:
+                archive.writestr("item.txt", b"antes")
+        with pytest.raises(HTTPException) as error:
+            validate_uploaded_file_content(".zip", buf.getvalue().replace(b"antes", b"novo!"))
+        assert error.value.headers["X-Upload-Error"] == "zip_integrity"
+
+
+def test_equipment_and_reference_disguised_bytes():
+    for operation in (
+        save_equipment_pdf(upload("teste.pdf", b"texto"), "datasheet", db=None, integrador_id="test"),
+        storage.save_norma_uploaded_file(upload("teste.pdf", b"texto"),
+                                         scope="privado", tenant_id="test", concessionaria_slug="test", db=None),
+    ):
+        with pytest.raises(HTTPException) as error:
+            asyncio.run(operation)
+        assert error.value.headers["X-Upload-Error"] == "invalid_content"
+
+
+def test_real_synthetic_xlsx_and_forged_xlsx():
+    from openpyxl import Workbook
+    data = io.BytesIO()
+    workbook = Workbook()
+    workbook.active["A1"] = "sintético"
+    workbook.save(data)
+    assert validate_uploaded_file_content(".xlsx", data.getvalue()).endswith("sheet")
+    forged = io.BytesIO()
+    with zipfile.ZipFile(forged, "w") as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+        archive.writestr("xl/workbook.xml", "<workbook/>")
+    with pytest.raises(HTTPException):
+        validate_uploaded_file_content(".xlsx", forged.getvalue())
