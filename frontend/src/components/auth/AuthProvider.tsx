@@ -10,6 +10,7 @@ import { PlatformProvider } from "@/components/layout/PlatformContext";
 import { PlatformHeader } from "@/components/layout/PlatformHeader";
 import { ToastProvider } from "@/components/ui/toast";
 import { getAuthSession, logoutIntegrador } from "@/lib/api";
+import { PendingDocuments } from "@/legal/Confirmations";
 import type { AuthUserInfo } from "@/lib/types";
 
 interface AuthContextValue {
@@ -44,7 +45,7 @@ interface AuthProviderProps {
 export function AuthProvider({ children, hasCookie }: AuthProviderProps) {
   const pathname = usePathname();
   // A página institucional nunca consulta a API, mesmo com cookies antigos.
-  if (["/", "/lista-de-espera", "/termos-de-uso", "/esqueci-minha-senha", "/redefinir-senha"].includes(pathname)) return children;
+  if (["/", "/lista-de-espera", "/termos-de-uso", "/termo-de-beta", "/esqueci-minha-senha", "/redefinir-senha"].includes(pathname)) return children;
 
   return (
     <SessionProvider pathname={pathname} hasCookie={hasCookie}>
@@ -110,6 +111,16 @@ function SessionProvider({ children, hasCookie, pathname }: AuthProviderProps & 
     router.replace("/login");
   }, [router]);
 
+  const pending = user && !isOpenInfoRoute && (
+    <PendingDocuments
+      key={user.usuario_id}
+      user={user}
+      onConfirmed={() => setUser((current) =>
+        current?.usuario_id === user.usuario_id ? { ...current, pending_legal: [] } : current
+      )}
+    />
+  );
+
   return (
     <AuthContext.Provider value={{ user, loading, setUser, refreshUser, logout }}>
       <PlatformProvider>
@@ -132,7 +143,7 @@ function SessionProvider({ children, hasCookie, pathname }: AuthProviderProps & 
           ) : isAuthRoute || (isOpenInfoRoute && !user) ? (
             <div className="min-h-screen bg-[var(--surface-subtle)]">{children}</div>
           ) : user && isAdminRoute ? (
-            children
+            <>{pending}{children}</>
           ) : user && needsProfileOnboarding && !isAllowedDuringOnboarding ? (
             <div
               role="status"
@@ -156,6 +167,7 @@ function SessionProvider({ children, hasCookie, pathname }: AuthProviderProps & 
               <AppSidebar />
               <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
                 <PlatformHeader />
+                {pending}
                 <main id="conteudo-plataforma" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
                   <div className="mx-auto w-full max-w-[1380px] px-4 py-6 sm:px-6 lg:px-8 lg:py-7">
                     {children}

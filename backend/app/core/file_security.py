@@ -6,6 +6,7 @@ import re
 import stat
 import unicodedata
 import zipfile
+import zlib
 from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, quote, urlparse
 
@@ -43,6 +44,46 @@ _IMAGE_MIME_BY_FORMAT: dict[str, str] = {
 }
 
 
+MIME_BY_SUFFIX = {
+    ".pdf": {"application/pdf"},
+    ".jpg": {"image/jpeg"}, ".jpeg": {"image/jpeg"},
+    ".png": {"image/png"}, ".webp": {"image/webp"},
+    ".doc": {"application/msword"},
+    ".docx": {"application/vnd.openxmlformats-officedocument.wordprocessingml.document"},
+    ".xls": {"application/vnd.ms-excel"},
+    ".xlsx": {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
+    ".odt": {"application/vnd.oasis.opendocument.text"},
+    ".dwg": {"application/acad", "image/vnd.dwg", "application/dwg", "application/x-dwg"},
+    ".dxf": {"application/dxf", "image/vnd.dxf", "text/plain"},
+    ".zip": {"application/zip", "application/x-zip-compressed"},
+}
+
+
+def upload_error(code: str, message: str, status: int = 400) -> HTTPException:
+    return HTTPException(status, message, headers={"X-Upload-Error": code})
+
+
+def safe_upload_name(name: str | None) -> str:
+    name = unicodedata.normalize("NFKC", name or "")
+    if (not name or len(name) > 180 or name != name.strip(". ")
+            or any(ch in '/\\:<>"|?*' or unicodedata.category(ch).startswith("C") for ch in name)):
+        raise upload_error("unsafe_filename", "Nome de arquivo inválido. Use até 180 caracteres, sem caminhos.")
+    return name
+
+
+def upload_metadata(upload: UploadFile, allowed: set[str]) -> tuple[str, str]:
+    name = safe_upload_name(upload.filename)
+    ext = Path(name).suffix.lower()
+    if ext == ".xlsm":
+        raise upload_error("office_active", "Não envie planilhas com macros. Use XLSX.")
+    if ext not in allowed or ext not in MIME_BY_SUFFIX:
+        raise upload_error("extension_not_allowed", "Formato não permitido para este envio.")
+    declared = (upload.content_type or "").partition(";")[0].strip().lower()
+    if declared not in MIME_BY_SUFFIX[ext]:
+        raise upload_error("mime_mismatch", "O tipo MIME declarado não corresponde ao formato do arquivo.", 415)
+    return name, ext
+
+
 async def read_upload_limited(upload: UploadFile, max_bytes: int, *, chunk_size: int = 65_536) -> bytes:
     """Lê o upload em streaming aplicando limite estrito antes de alocar arquivos gigantes na memória."""
     chunks: list[bytes] = []
@@ -54,14 +95,13 @@ async def read_upload_limited(upload: UploadFile, max_bytes: int, *, chunk_size:
         total += len(chunk)
         if total > max_bytes:
             limit_mb = max(1, round(max_bytes / (1024 * 1024)))
-            raise HTTPException(
-                status_code=400,
-                detail=f"O arquivo excede o limite máximo de {limit_mb} MB.",
-            )
+            raise upload_error("file_too_large", f"O arquivo excede o limite máximo de {limit_mb} MB.")
         chunks.append(chunk)
     raw = b"".join(chunks)
     if not raw:
-        raise HTTPException(status_code=400, detail="O arquivo enviado está vazio.")
+        raise upload_error("empty_file", "O arquivo enviado está vazio.")
+    from app.services.upload_scan import require_clean
+    await require_clean(raw)
     return raw
 
 
@@ -146,17 +186,18 @@ def sniff_safe_inline_mime(raw: bytes) -> str | None:
             return validate_pdf_bytes(raw, max_pages=MAX_PDF_PAGES_NORMA)
         except HTTPException:
             return None
-    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "image/png"
-    if raw.startswith(b"\xff\xd8\xff"):
-        return "image/jpeg"
-    if len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
-        return "image/webp"
-    return None
+    try:
+        return validate_image_bytes(raw, allowed_formats=set(_IMAGE_MIME_BY_FORMAT))
+    except HTTPException:
+        return None
 
 
 def _check_passive_pdf(reader: PdfReader) -> None:
     # Percorre objetos alcançáveis, inclusive referências indiretas e dicionários de ações.
+    forbidden = {"/JS", "/JavaScript", "/AA", "/EmbeddedFiles", "/EF", "/RichMediaContent", "/XFA"}
+    actions = {"/JavaScript", "/Launch", "/GoToR", "/GoToE", "/URI", "/SubmitForm",
+               "/ImportData", "/Rendition", "/Movie", "/Sound", "/RichMediaExecute",
+               "/ResetForm", "/Hide", "/Named", "/SetOCGState", "/Trans", "/GoTo3DView"}
     pending = [reader.root_object]
     seen = set()
     while pending:
@@ -170,10 +211,13 @@ def _check_passive_pdf(reader: PdfReader) -> None:
                 raise ValueError("PDF complexo demais")
             value = value.get_object()
         if isinstance(value, dict):
-            if value.keys() & {"/JS", "/JavaScript", "/AA", "/EmbeddedFiles", "/RichMediaContent", "/XFA"}:
-                raise ValueError("Conteúdo ativo no PDF")
-            if value.get("/S") in ("/JavaScript", "/Launch", "/GoToR", "/SubmitForm", "/ImportData", "/Rendition"):
-                raise ValueError("Ação não permitida no PDF")
+            # Recusar ações, sem regravar ou invalidar assinaturas. Destino interno
+            # de navegação (página/zoom) não executa código.
+            action = value["/S"] if "/S" in value else None
+            if (value.keys() & forbidden or (isinstance(action, str) and action in actions)
+                    or ("/OpenAction" in value and isinstance(value["/OpenAction"], dict))
+                    or (value.get("/Type") == "/Action" and action != "/GoTo")):
+                raise upload_error("pdf_active", "PDF com ação ou conteúdo incorporado não permitido.")
             pending.extend(value.values())
         elif isinstance(value, list):
             pending.extend(value)
@@ -186,21 +230,17 @@ def validate_pdf_bytes(raw: bytes, *, max_pages: int = MAX_PDF_PAGES_STANDARD) -
             status_code=400,
             detail="Arquivo inválido: o conteúdo não corresponde a um documento PDF válido.",
         )
-    lowered_head = raw[:512].lstrip().lower()
-    if lowered_head.startswith((b"<html", b"<!doctype", b"<script", b"<svg")):
-        raise HTTPException(
-            status_code=400,
-            detail="Arquivo inválido: conteúdo HTML/script mascarado como PDF foi recusado.",
-        )
     try:
         if not raw.rstrip().endswith(b"%%EOF"):
-            raise ValueError("PDF truncado")
+            raise upload_error("pdf_truncated", "Arquivo PDF truncado ou com dados após o fim.")
         reader = PdfReader(io.BytesIO(raw), strict=True)
         if reader.is_encrypted:
-            raise ValueError("PDF protegido")
+            raise upload_error("pdf_encrypted", "O PDF está protegido por senha ou criptografia.")
         page_count = len(reader.pages)
         if 0 < page_count <= max_pages:
             _check_passive_pdf(reader)
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(
             status_code=400,
@@ -252,6 +292,11 @@ def validate_image_bytes(
                     detail=f"Imagem excede os limites máximos de dimensões ({max_dimension}px) ou pixels.",
                 )
             img.verify()
+        # verify() sozinho não decodifica os pixels JPEG.
+        with Image.open(io.BytesIO(raw)) as img:
+            if getattr(img, "is_animated", False):
+                raise upload_error("animated_image", "Envie uma imagem estática.")
+            img.load()
         return _IMAGE_MIME_BY_FORMAT[fmt]
     except HTTPException:
         raise
@@ -291,7 +336,7 @@ def validate_safe_zip_bytes(
         )
     try:
         zf = zipfile.ZipFile(io.BytesIO(raw))
-    except zipfile.BadZipFile as exc:
+    except (zipfile.BadZipFile, ValueError, UnicodeError) as exc:
         raise HTTPException(
             status_code=400,
             detail="Arquivo compactado ou documento Office corrompido.",
@@ -307,8 +352,17 @@ def validate_safe_zip_bytes(
 
         total_uncompressed = 0
         present_names: set[str] = set()
+        normalized_names = set()
         for info in infos:
+            if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                raise upload_error("zip_method", "Método de compressão ZIP não permitido.")
             name = info.filename
+            normalized = unicodedata.normalize("NFKC", name).casefold()
+            if (info.orig_filename != name or info.flag_bits & 1 or not name or
+                    any(part in ("", ".", "..") for part in normalized.rstrip("/").split("/"))
+                    or normalized in normalized_names):
+                raise upload_error("zip_entry", "Arquivo ZIP com caminho inválido, duplicado ou criptografado.")
+            normalized_names.add(normalized)
             if "\x00" in name or "\\" in name or name.startswith("/"):
                 raise HTTPException(
                     status_code=400,
@@ -356,6 +410,12 @@ def validate_safe_zip_bytes(
                         detail="Arquivo rejeitado: taxa de compressão suspeita (proteção zip-bomb).",
                     )
             present_names.add(name)
+
+        try:
+            if not any(not part.is_dir() for part in infos) or zf.testzip() is not None:
+                raise zipfile.BadZipFile
+        except (zipfile.BadZipFile, RuntimeError, ValueError, OSError, EOFError, zlib.error):
+            raise upload_error("zip_integrity", "Arquivo ZIP vazio ou com dados corrompidos.") from None
 
         if required_entries and not required_entries.issubset(present_names):
             raise HTTPException(
@@ -407,27 +467,76 @@ def safe_extract_zip_bytes(
     return extracted
 
 
-def _check_office_parts(raw: bytes) -> None:
+def _check_office_parts(raw: bytes, ext: str) -> None:
+    main, expected = {
+        ".docx": ("word/document.xml", "document"),
+        ".xlsx": ("xl/workbook.xml", "workbook"),
+        ".odt": ("content.xml", "document-content"),
+    }[ext]
+    namespace = {
+        ".docx": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+        ".xlsx": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+        ".odt": "urn:oasis:names:tc:opendocument:xmlns:office:1.0",
+    }[ext]
+    declared = ext == ".odt"
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        if ext == ".odt" and archive.read("mimetype") != b"application/vnd.oasis.opendocument.text":
+            raise upload_error("office_structure", "Documento Office com tipo ODT inválido.")
         for part in archive.infolist():
             name = part.filename.lower()
-            if "vbaproject" in name or "/externallinks/" in name or "/activex/" in name:
-                raise HTTPException(400, "Macros e vínculos externos não são permitidos.")
-            if name.endswith(".rels") or name == "[content_types].xml":
+            if ("vbaproject" in name or "/externallinks/" in name or "/activex/" in name
+                    or name.startswith(("basic/", "scripts/")) or "/embeddings/" in name):
+                raise upload_error("office_active", "Macros e objetos ativos não são permitidos.")
+            if name.endswith(".rels") or name in ("[content_types].xml", main):
+                if part.file_size > 16 * 1024 * 1024:
+                    raise upload_error("office_size", "XML interno do documento Office excede 16 MB.")
                 xml = archive.read(part)
-                if b"<!DOCTYPE" in xml or b"<!ENTITY" in xml:
-                    raise HTTPException(400, "Metadados Office inválidos.")
+                if b"<!DOCTYPE" in xml or b"<!ENTITY" in xml or b"\x00" in xml:
+                    raise upload_error("office_structure", "Metadados Office inválidos.")
                 try:
                     elements = ElementTree.fromstring(xml)
                 except ElementTree.ParseError as exc:
-                    raise HTTPException(400, "Metadados Office inválidos.") from exc
+                    raise upload_error("office_structure", "Metadados Office inválidos.") from exc
+                if name == main and elements.tag != f"{{{namespace}}}{expected}":
+                    raise upload_error("office_structure", "Parte principal do documento Office inválida.")
                 for item in elements.iter():
+                    if name == "[content_types].xml" and item.get("PartName") == "/" + main:
+                        if item.get("ContentType") not in {t + ".main+xml" for t in MIME_BY_SUFFIX[ext]}:
+                            raise upload_error("office_structure", "Tipo da parte principal Office divergente.")
+                        declared = True
                     if (item.get("TargetMode", "").lower() == "external"
-                            or "macroenabled" in item.get("ContentType", "").lower()):
-                        raise HTTPException(400, "Macros e vínculos externos não são permitidos.")
+                            or "macroenabled" in item.get("ContentType", "").lower()
+                            or item.tag.split("}")[-1] in ("scripts", "event-listeners")):
+                        raise upload_error("office_active", "Macros e vínculos externos não são permitidos.")
+
+    if not declared:
+        raise upload_error("office_structure", "Tipo da parte principal Office ausente.")
 
 
-def validate_uploaded_file_content(
+def _validate_legacy_office(raw: bytes, ext: str) -> str:
+    # Conferir cabeçalho CFB e entradas de diretório, sem abrir o Office.
+    if (len(raw) < 1024 or raw[:8] != bytes.fromhex("d0cf11e0a1b11ae1")
+            or raw[28:30] != b"\xfe\xff" or raw[30:32] not in (b"\x09\x00", b"\x0c\x00")):
+        raise upload_error("office_structure", "Cabeçalho Office OLE inválido.")
+    size = 1 << raw[30]
+    start = (int.from_bytes(raw[48:52], "little") + 1) * size
+    if start + size > len(raw) or len(raw) % size or raw[start + 66] != 5:
+        raise upload_error("office_structure", "Diretório Office OLE inválido.")
+    names = set()
+    for pos in range(size, len(raw), 128):
+        length = int.from_bytes(raw[pos + 64:pos + 66], "little")
+        if raw[pos + 66] in (1, 2) and 2 <= length <= 64:
+            names.add(raw[pos:pos + length - 2].decode("utf-16-le", errors="replace").lower())
+    if names & {"vba", "_vba_project", "macros"}:
+        raise upload_error("office_active", "Documento com macros não permitido.")
+    if ext == ".doc" and "worddocument" in names and names & {"0table", "1table"}:
+        return "application/msword"
+    if ext == ".xls" and names & {"workbook", "book"}:
+        return "application/vnd.ms-excel"
+    raise upload_error("office_structure", "Conteúdo OLE incompatível com a extensão Office.")
+
+
+def _validate_uploaded_file_content(
     ext: str,
     raw: bytes,
     *,
@@ -448,37 +557,26 @@ def validate_uploaded_file_content(
         return validate_image_bytes(raw, allowed_formats={"WEBP"})
     if ext_norm == ".docx":
         validate_safe_zip_bytes(raw, required_entries={"[Content_Types].xml", "word/document.xml"})
-        _check_office_parts(raw)
+        _check_office_parts(raw, ext_norm)
         return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     if ext_norm == ".xlsx":
         validate_safe_zip_bytes(raw, required_entries={"[Content_Types].xml", "xl/workbook.xml"})
-        _check_office_parts(raw)
+        _check_office_parts(raw, ext_norm)
         return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     if ext_norm == ".xlsm":
         validate_safe_zip_bytes(raw, required_entries={"[Content_Types].xml", "xl/workbook.xml"})
         raise HTTPException(400, "Não envie planilhas com macros. Use XLSX.")
     if ext_norm == ".odt":
         validate_safe_zip_bytes(raw, required_entries={"mimetype", "content.xml"})
+        _check_office_parts(raw, ext_norm)
         return "application/vnd.oasis.opendocument.text"
     if ext_norm == ".zip":
         validate_safe_zip_bytes(raw)
         return "application/zip"
-    if ext_norm == ".doc":
-        if len(raw) < 512 or not raw.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
-            raise HTTPException(
-                status_code=400,
-                detail="Arquivo inválido: assinatura OLE2 não reconhecida para .DOC.",
-            )
-        return "application/msword"
-    if ext_norm == ".xls":
-        if len(raw) < 512 or not raw.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
-            raise HTTPException(
-                status_code=400,
-                detail="Arquivo inválido: assinatura OLE2 não reconhecida para .XLS.",
-            )
-        return "application/vnd.ms-excel"
+    if ext_norm in (".doc", ".xls"):
+        return _validate_legacy_office(raw, ext_norm)
     if ext_norm == ".dwg":
-        if not raw.startswith(b"AC10"):
+        if len(raw) < 128 or not re.match(rb"AC10[0-9]{2}\x00{5}", raw):
             raise HTTPException(
                 status_code=400,
                 detail="Arquivo inválido: cabeçalho AutoCAD DWG (AC10xx) não reconhecido.",
@@ -488,7 +586,8 @@ def validate_uploaded_file_content(
         sample = raw[:1024].decode("latin-1", errors="ignore").upper()
         if "<SCRIPT" in sample or "<HTML" in sample:
             raise HTTPException(status_code=400, detail="Arquivo DXF contém marcação HTML/script proibida.")
-        if "SECTION" not in sample and "EOF" not in sample and "ENTITIES" not in sample and "HEADER" not in sample:
+        if (not re.search(r"(?m)^ *0\s+SECTION\s+2\s+[A-Z]+", sample)
+                or not re.search(rb"0\s+ENDSEC\s+0\s+EOF\s*$", raw[-1024:])):
             raise HTTPException(
                 status_code=400,
                 detail="Arquivo inválido: estrutura textual CAD DXF não reconhecida.",
@@ -499,3 +598,14 @@ def validate_uploaded_file_content(
         status_code=400,
         detail=f"Tipo de arquivo não suportado para validação segura ({ext_norm or 'sem extensão'}).",
     )
+
+
+def validate_uploaded_file_content(ext: str, raw: bytes, *, max_pdf_pages: int = MAX_PDF_PAGES_STANDARD) -> str:
+    try:
+        return _validate_uploaded_file_content(ext, raw, max_pdf_pages=max_pdf_pages)
+    except HTTPException as exc:
+        if not exc.headers:
+            exc.headers = {"X-Upload-Error": "invalid_content"}
+        raise
+    except (ValueError, RuntimeError, LookupError, OSError, EOFError, zipfile.BadZipFile) as exc:
+        raise upload_error("invalid_archive", "Documento Office ou ZIP corrompido.") from exc

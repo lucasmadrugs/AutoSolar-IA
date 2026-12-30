@@ -169,6 +169,7 @@ def fill_anexo_e(project: Any, cfg: Any, profile: Any, extra_fields: dict[str, A
     nom_v = sizing.get("nominal_voltage_v")
     is_remote = bool(cfg_dict.get("remote_self_consumption") or cfg_dict.get("credit_allocations"))
     want_453 = extra.get("cpfl_dispensa_inversao_fluxo") is True and not is_remote and 0 < p_inst <= 7.5
+    # O solicitante canônico já resolve a precedência do papel e do fluxo legado.
     applicant_name = source.applicant.name
     contact_str = " / ".join(p for p in (source.applicant.phone, source.applicant.email) if p)
     city = text(extra.get("cpfl_local_assinatura"))

@@ -2,8 +2,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import Header
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -20,6 +19,8 @@ from app.core.auth import (
     issue_auth_cookies,
     verify_password_constant_time,
 )
+from app.api.v1.beta import PrivateRoute
+from app.services import legal_acceptance
 from app.api.v1.profile import _is_profile_complete
 from app.core.config import settings
 from app.core.database import apply_postgres_rls_context, get_db
@@ -67,6 +68,7 @@ def _is_tenant_profile_complete(db: Session, integrador_id: str) -> bool:
 
 
 def _build_user_info(
+    db: Session,
     usuario: Usuario,
     integrador: Integrador,
     *,
@@ -75,6 +77,7 @@ def _build_user_info(
     from app.core.permissions import permissions_for_platform_role
 
     return AuthUserInfo(
+        pending_legal=legal_acceptance.pending(db, usuario.id, integrador.id),
         usuario_id=usuario.id,
         nome=usuario.nome,
         email=usuario.email,
@@ -124,13 +127,16 @@ def update_marketing(
     return payload
 
 
-@router.post("/register", response_model=None, status_code=status.HTTP_201_CREATED)
+legal_router = APIRouter(route_class=PrivateRoute)
+
+
+@legal_router.post("/register", response_model=None, status_code=status.HTTP_201_CREATED)
 def register_integrador(
     payload: RegisterIntegradorRequest,
     request: Request,
     response: Response,
     db: Session = Depends(get_db),
-    x_declaracao: Literal["privacidade-v1"] = Header(...),
+    x_declaracao: Literal["privacidade-v1", "documentos-versionados"] = Header(...),
 ) -> AuthSessionResponse | JSONResponse:
     """Cria uma nova organização integradora, seu usuário administrador e Perfil Técnico isolado."""
     client_ip = extract_client_ip(request)
@@ -251,12 +257,7 @@ def register_integrador(
     )
     db.add(profile)
     db.flush()
-    record_audit_log(
-        db, integrador_id=integrador.id, usuario_id=usuario.id, entidade="usuario",
-        entidade_id=usuario.id, acao="PRIVACY_NOTICE_READ",
-        detalhes={"declaracao": x_declaracao, "termos": "minuta-0.1-sem-aceite"},
-        commit=False,
-    )
+    legal_acceptance.record(db, request, usuario.id, integrador.id, payload.acceptances)
     if payload.marketing_email:
         _record_marketing(db, integrador.id, usuario.id, True)
     record_audit_log(
@@ -281,8 +282,27 @@ def register_integrador(
     db.commit()
     return AuthSessionResponse(
         authenticated=True,
-        user=_build_user_info(usuario, integrador, profile_complete=_is_profile_complete(profile)),
+        user=_build_user_info(db, usuario, integrador, profile_complete=_is_profile_complete(profile)),
     )
+
+
+@legal_router.post("/legal-acceptances")
+def confirm_documents(
+    payload: legal_acceptance.Renewal,
+    request: Request,
+    db: Session = Depends(get_db),
+    ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    x_declaracao: Literal["documentos-versionados"] = Header(...),
+) -> dict[str, bool]:
+    # Não atribuir uma confirmação à conta de outra aba após troca de sessão.
+    if payload.usuario_id != ctx.usuario_id:
+        raise HTTPException(409, "A conta mudou. Atualize a página antes de confirmar.")
+    legal_acceptance.record(db, request, ctx.usuario_id, ctx.integrador_id, payload.acceptances)
+    db.commit()
+    return {"accepted": True}
+
+
+router.include_router(legal_router)
 
 
 @router.post("/login", response_model=AuthSessionResponse)
@@ -380,6 +400,7 @@ def login_integrador(
     return AuthSessionResponse(
         authenticated=True,
         user=_build_user_info(
+            db,
             usuario,
             integrador,
             profile_complete=_is_tenant_profile_complete(db, integrador.id),
@@ -470,6 +491,7 @@ def refresh_session(
     return AuthSessionResponse(
         authenticated=True,
         user=_build_user_info(
+            db,
             usuario,
             integrador,
             profile_complete=_is_tenant_profile_complete(db, integrador.id),
@@ -576,6 +598,7 @@ def change_password(
     return AuthSessionResponse(
         authenticated=True,
         user=_build_user_info(
+            db,
             usuario,
             integrador,
             profile_complete=_is_tenant_profile_complete(db, integrador.id),
@@ -664,6 +687,7 @@ def get_current_session(
     return AuthSessionResponse(
         authenticated=True,
         user=AuthUserInfo(
+            pending_legal=legal_acceptance.pending(db, ctx.usuario_id, ctx.integrador_id),
             usuario_id=ctx.usuario_id,
             nome=ctx.usuario_nome,
             email=ctx.usuario_email,

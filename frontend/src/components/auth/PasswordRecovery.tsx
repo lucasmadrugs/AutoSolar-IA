@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { LegalLinks } from "@/legal/Documents";
 import { CheckCircle2, KeyRound, Mail } from "lucide-react";
 
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
@@ -164,6 +165,12 @@ export function PasswordRecovery({ reset }: { reset: boolean }) {
                     description={error}
                   />
                 )}
+                <p className="text-sm text-[var(--ink-muted)]">
+                  {reset
+                    ? "Usamos o código do link para validar a troca da sua senha."
+                    : "Usamos o e-mail para localizar a conta e enviar o link de recuperação."}
+                </p>
+                <LegalLinks />
                 <Button type="submit" loading={busy} className="w-full">
                   {busy
                     ? "Aguarde…"

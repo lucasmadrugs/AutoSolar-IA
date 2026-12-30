@@ -213,6 +213,7 @@ def enforce_storage_quota(
     if total_files + 1 > quota.max_files:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"X-Upload-Error": "tenant_file_count"},
             detail=(
                 f"Cota de arquivos do plano ({quota.plano}) excedida ({quota.max_files} arquivos). "
                 "Os arquivos existentes permanecem acessíveis."
@@ -222,6 +223,7 @@ def enforce_storage_quota(
         limit_mb = round(quota.max_storage_bytes / (1024 * 1024), 1)
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"X-Upload-Error": "tenant_storage_bytes"},
             detail=(
                 f"Cota de armazenamento do plano ({quota.plano}) excedida ({limit_mb} MB). "
                 "Os arquivos existentes permanecem acessíveis."
@@ -312,6 +314,9 @@ def enforce_operation_quota(db: Session, *, integrador_id: str, usuario_id: str 
     with Session(db.get_bind()) as ledger, ledger.begin():
         if scope := db.info.get("autosolar_scope"):
             apply_postgres_rls_context(ledger, *scope)
+        if operation == "ocr":
+            from app.services.ai_budget import check_ai_budget
+            check_ai_budget(ledger, integrador_id, usuario_id, paid=False)
         lock_budget(ledger, integrador_id, operation)
         try:
             _check_operation_quota(ledger, integrador_id=integrador_id, usuario_id=usuario_id,

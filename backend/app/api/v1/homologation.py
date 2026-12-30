@@ -18,6 +18,7 @@ from app.core.auth import (
     require_platform_permission,
 )
 from app.core.database import get_db
+from app.services.generation_control import generation_endpoint
 from app.core.permissions import PERM_GLOBAL_CATALOG_SYNC
 from app.models.equipment_document import EquipmentDocument
 from app.models.project import Project
@@ -791,6 +792,7 @@ def _record_saved_generation(db, project, profile, key, payload):
 
 
 @router.post("/projects/{project_id}/homologation/document/{doc_key}")
+@generation_endpoint
 def download_individual_homologation_pdf(
     project_id: str,
     doc_key: Literal["memorial", "access_form", "procuracao", "plaque", "datasheets", "official_sheet", "official_print", "official_compensation", "cpfl_anexo_e", "cpfl_anexo_f", "cpfl_anexo_g1", "cpfl_anexo_g2", "cpfl_portal_mirror", "cad_pdf", "cad_dxf", "site_pdf", "site_dxf", "tri_pdf", "tri_dxf"],
@@ -798,6 +800,7 @@ def download_individual_homologation_pdf(
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
     x_confirm_free_project: str | None = Header(default=None, alias="X-Confirm-Free-Project"),
+    idempotency_key: str | None = Header(None, alias="X-Idempotency-Key", min_length=1, max_length=128),
 ) -> Response:
     """Baixa individualmente qualquer documento PDF do dossiê de homologação."""
     import time
@@ -1050,6 +1053,7 @@ def _check_export(db, project, profile, mode, payload):
 
 
 @router.post("/projects/{project_id}/homologation/dossier/zip")
+@generation_endpoint
 def download_homologation_zip(
     project_id: str,
     payload: HomologationConfigInput | None = None,
@@ -1058,6 +1062,7 @@ def download_homologation_zip(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
     x_declaracao: Literal["revisao-tecnica-v1"] = Header(...),
     x_confirm_free_project: str | None = Header(default=None, alias="X-Confirm-Free-Project"),
+    idempotency_key: str | None = Header(None, alias="X-Idempotency-Key", min_length=1, max_length=128),
 ) -> Response:
     """Gera e devolve o Dossiê Completo (.ZIP) padronizado para upload nos portais das concessionárias."""
     import time
@@ -1164,6 +1169,7 @@ def download_homologation_zip(
 
 
 @router.post("/projects/{project_id}/homologation/dossier/unified-pdf")
+@generation_endpoint
 def download_homologation_unified_pdf(
     project_id: str,
     payload: HomologationConfigInput | None = None,
@@ -1172,6 +1178,7 @@ def download_homologation_unified_pdf(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
     x_declaracao: Literal["revisao-tecnica-v1"] = Header(...),
     x_confirm_free_project: str | None = Header(default=None, alias="X-Confirm-Free-Project"),
+    idempotency_key: str | None = Header(None, alias="X-Idempotency-Key", min_length=1, max_length=128),
 ) -> Response:
     """Gera e devolve o Dossiê Unificado em PDF Único com capa e índice paginado."""
     from app.models.integrador import Integrador, Usuario

@@ -5,6 +5,8 @@ import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from app.services.invoice_parser import valid_document
+
 from . import installed_power_kw
 from .categories import (
     CATEGORIES,
@@ -28,6 +30,12 @@ RGE_STUDY_PENDING_REASON = (
 
 def _digits(value: Any) -> str:
     return re.sub(r"\D", "", str(value or ""))
+
+
+def is_company_holder(project: Any) -> bool | None:
+    """GED 15303 v13, p. 20. Só o CPF válido permite dispensar os documentos de PJ."""
+    document = str(getattr(project, "client_document", "") or "").strip()
+    return len(_digits(document)) == 14 if valid_document(document) else None
 
 
 def _decimal_places(value: Any) -> int:
@@ -419,7 +427,7 @@ def evaluate_findings(
             "campo_destino": None,
         })
 
-    # 4. AFCI / INMETRO / >10 kW NBR
+    # 4. AFCI / INMETRO / certificado do fabricante
     if not extra.get("cpfl_afci_verificado"):
         findings.append({
             "codigo": "CPFL_AFCI_INMETRO",
@@ -434,20 +442,19 @@ def evaluate_findings(
         })
 
     p_inst = installed_power_kw(project)
-    if max(p_inst, total_inverters_nominal_kw(project)) > 10.0:
-        has_cert_upload = bool((uploads.get("cpfl_certificado_inversor") or {}).get("file_url"))
-        if not extra.get("cpfl_certificados_nbr_10kw") and not has_cert_upload:
-            findings.append({
-                "codigo": "CPFL_CERTIFICADO_10KW",
-                "titulo": "Certificados de conformidade do inversor obrigatórios acima de 10 kW",
-                "o_que_falta": "Confirme e/ou anexe as declarações ABNT NBR 16149:2013, NBR 16150:2013 e NBR IEC 62116:2012 (ou equivalência internacional do fabricante).",
-                "por_que_exigido": "A Cartilha Informativa GD CPFL (Out/2024 pp. 27–28) exige as três NBRs acima de 10 kW.",
-                "norma_ref": "Cartilha GD CPFL Out/2024 pp. 27–28",
-                "severidade": "pendencia",
-                "etapa_destino": "documentos_concessionaria",
-                "subetapa_destino": "cpfl_complementares",
-                "campo_destino": "cpfl_certificados_nbr_10kw",
-            })
+    # A confirmação legada de NBR não comprova o envio do certificado.
+    if not (uploads.get("cpfl_certificado_inversor") or {}).get("file_url"):
+        findings.append({
+            "codigo": "CPFL_CERTIFICADO_INVERSOR",
+            "titulo": "Certificado de conformidade do inversor pendente",
+            "o_que_falta": "Anexe o certificado do fabricante para o inversor utilizado, com os ensaios executados.",
+            "por_que_exigido": "A GED exige o certificado e não dispensa inversores de até 10 kW.",
+            "norma_ref": "GED 15303 v13.0 §6.8.6, p. 12",
+            "severidade": "pendencia",
+            "etapa_destino": "documentos_concessionaria",
+            "subetapa_destino": "cpfl_complementares",
+            "campo_destino": "cpfl_certificado_inversor",
+        })
 
     # 5. Certidão CREA/CFT + PF/PJ
     if not (uploads.get("cpfl_certidao_rt") or {}).get("file_url"):
@@ -476,13 +483,25 @@ def evaluate_findings(
             "campo_destino": "identificacao_titular",
         })
 
-    if len(_digits(getattr(project, "client_document", ""))) == 14 and not (uploads.get("cpfl_contrato_social_pj") or {}).get("file_url"):
+    is_pj = is_company_holder(project)
+    if is_pj is None:
+        findings.append({
+            "codigo": "CPFL_TITULARIDADE_PENDENTE",
+            "titulo": "Verificar se o titular precisa apresentar contrato social",
+            "o_que_falta": "Informe um CPF/CNPJ válido do titular em Cliente/UC.",
+            "por_que_exigido": "O contrato ou estatuto social e a ata são exigidos para pessoa jurídica.",
+            "norma_ref": "GED 15303 v13.0 p. 20",
+            "severidade": "pendencia",
+            "etapa_destino": "cliente_uc",
+            "campo_destino": "client_document",
+        })
+    elif is_pj and not (uploads.get("cpfl_contrato_social_pj") or {}).get("file_url"):
         findings.append({
             "codigo": "CPFL_CONTRATO_SOCIAL_PJ",
             "titulo": "Contrato ou Estatuto Social (PJ) pendente",
             "o_que_falta": "Anexe Contrato/Estatuto Social e ata/documento que comprova poderes do representante legal.",
             "por_que_exigido": "Obrigatório para titulares Pessoa Jurídica (CNPJ).",
-            "norma_ref": "Cartilha GD CPFL Out/2024 pp. 12 e 15",
+            "norma_ref": "GED 15303 v13.0 p. 20",
             "severidade": "pendencia",
             "etapa_destino": "documentos_concessionaria",
             "subetapa_destino": "cpfl_complementares",

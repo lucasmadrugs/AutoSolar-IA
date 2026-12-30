@@ -12,7 +12,9 @@ from starlette.types import ASGIApp
 from app.api.v1 import admin, admin_crm, admin_entitlements, crm, diagram_editor, normas_biblioteca, security_lgpd
 from app.api.v1.router import api_router
 from app.core.config import settings
+from app.core.upload_limit import MultipartLimit
 from app.core.csrf import CookieOriginGuard
+from app.core.observability import RequestTelemetry, configure_production_logs
 from app.core.database import check_readiness, engine, get_db, verify_postgres_runtime
 from app.core.security_headers import SecurityHeaders, receive_csp_report
 
@@ -32,12 +34,14 @@ async def lifespan(_: FastAPI):
 
 
 production = settings.app_env == "production"
+if production:
+    configure_production_logs()
 
 
 class AutoSolarAPI(FastAPI):
     def build_middleware_stack(self) -> ASGIApp:
         # A camada externa também cobre os 500 gerados pelo ServerErrorMiddleware.
-        return SecurityHeaders(super().build_middleware_stack(), production=production)
+        return RequestTelemetry(SecurityHeaders(super().build_middleware_stack(), production=production))
 
 
 app = AutoSolarAPI(
@@ -51,6 +55,7 @@ app = AutoSolarAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(MultipartLimit)
 app.add_middleware(CookieOriginGuard, origins=settings.cors_origins_list)
 app.add_middleware(
     CORSMiddleware,
@@ -73,7 +78,7 @@ app.add_middleware(
         "X-Draft-Etapa",
         "X-Draft-Subetapa",
     ],
-    expose_headers=["X-Project-Version", "ETag", "X-Idempotent-Replay"],
+    expose_headers=["X-Project-Version", "ETag", "X-Idempotent-Replay", "X-Correlation-ID", "X-Generation-State", "X-Upload-Error", "X-Upload-Scan"],
 )
 
 app.add_api_route(

@@ -377,13 +377,6 @@ def configure_manifest(manifest, code: str):
             norma_ref="Portaria INMETRO 140/2022 e 515/2023 · GED 15303",
             etapa_origem="documentos_concessionaria",
         ),
-        CampoManifesto(
-            id="cpfl_certificados_nbr_10kw", canonico=False,
-            rotulo="Confirmo declarações/certificados NBR 16149:2013, 16150:2013 e IEC 62116:2012 (> 10 kW)",
-            tipo="boolean", origem="manual", obrigatorio_quando="potencia_gt_10",
-            norma_ref="Cartilha GD CPFL Out/2024 pp. 27–28",
-            etapa_origem="documentos_concessionaria",
-        ),
     ]
     from .native import native_fields
     e_fields, f_fields, g_fields = native_fields()
@@ -448,11 +441,11 @@ def configure_manifest(manifest, code: str):
             id="cpfl_complementares",
             ordem=4,
             codigo="4.4",
-            titulo="ART/TRT · Certidão CREA/CFT · PF/PJ · Procuração · AFCI / NBR",
-            descricao="Conferência documental por PF/PJ, certidão do RT, procuração pública ou particular quando terceiro, AFCI/INMETRO e certificados > 10 kW.",
-            quando_se_aplica="ART/TRT, Certidão RT, identificação e AFCI sempre; Contrato Social em PJ; Procuração se solicitante ≠ titular; NBR > 10 kW.",
+            titulo="ART/TRT · Certidão CREA/CFT · PF/PJ · Procuração · AFCI e certificado do inversor",
+            descricao="Conferência documental por PF/PJ, certidão do RT, procuração pública ou particular quando terceiro, AFCI/INMETRO e certificado do fabricante do inversor.",
+            quando_se_aplica="O certificado do inversor se aplica em toda a faixa. Anexe contrato social para PJ e procuração quando o solicitante não for o titular.",
             aplicabilidade="sempre",
-            campos_ids=["applicant_is_holder", "cpfl_afci_verificado", "cpfl_certificados_nbr_10kw"],
+            campos_ids=["applicant_is_holder", "cpfl_afci_verificado"],
             documentos_ids=["cpfl_prancha_b1", "cpfl_procuracao_doc"],
             uploads_ids=["identificacao_titular", "procuracao_assinada", "art_assinada", *CPFL_UPLOADS.keys()],
             observacoes_norma=[
@@ -466,7 +459,7 @@ def configure_manifest(manifest, code: str):
         "1. Abrir o Portal Projetos Particulares (Serviço 60 BT) com o login do RT cadastrado",
         "2. Conferir os dados da UC e da geração nos Anexos E e F preenchidos em Documentos",
         "3. Anexar o Anexo E assinado e o diagrama unifilar (.PDF/.DXF)",
-        "4. Anexar ART/TRT assinada e quitada + Certidão CREA/CFT + Certificado INMETRO/AFCI (e NBR 16149/16150/62116 se > 10 kW)",
+        "4. Anexar ART/TRT assinada e quitada + Certidão CREA/CFT + INMETRO/AFCI e certificado do fabricante do inversor",
         "5. Se houver beneficiárias: anexar Anexo G.1 (conexão inicial) — nunca enviar G.1 vazio",
         "6. Identificação do titular (PF: RG/CNH; PJ: Contrato/Estatuto + doc. rep.) e Procuração Pública/Particular quando terceiro",
     ]

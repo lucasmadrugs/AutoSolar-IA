@@ -6,6 +6,7 @@ import { AlertTriangle, Check, CheckCircle2, Copy, Download, ExternalLink, Info,
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { cleanChecklistLabel } from "@/lib/documentDisplayNames";
 import type { CpflPortalSheet, HomologationDocumentKey } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -300,7 +301,14 @@ export function CpflGuidedBlocks({ portal, downloadingDoc, onDownload }: CpflGui
                   const st = STATUS_BADGE[item.status];
                   return (
                     <tr key={item.doc_kind}>
-                      <th scope="row" className="px-3 py-2 font-semibold text-[var(--ink)]">{item.rotulo}</th>
+                      <th
+                        id={`doc-checklist-cpfl-${item.doc_kind}`}
+                        scope="row"
+                        tabIndex={-1}
+                        className="scroll-mt-48 rounded px-3 py-2 font-semibold text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-500)] lg:scroll-mt-44"
+                      >
+                        {cleanChecklistLabel(item.rotulo, item.doc_kind)}
+                      </th>
                       <td className="px-3 py-2">
                         <Badge variant={st.variant}>{item.doc_kind.startsWith("cpfl_anexo_") && item.status === "pronto" ? "Para revisão" : st.label}</Badge>
                       </td>

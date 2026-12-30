@@ -41,6 +41,7 @@ from app.services.bom_documents import appendix, protection, zip_materials
 from app.services.art_service import build_art_draft
 from app.services.art_evidence import attachment, inspect_stored, insert_reading_copy, public_summary, reuse_verified_pdf, verified_bytes
 from app.services.bt_entry import POLES, review_entry
+from app.services.canonical_source import resolve_applicant_is_holder
 from app.services.normas_seed import utility_key_to_slug
 from engine.unifilar import EQUATORIAL_BT, select_layout
 from app.services.cad_service import _compute_strings, _supports_bt_sheet, generate_unifilar_bundle
@@ -922,12 +923,18 @@ def evaluate_homologation_dossier(
             status="ready" if inmetro_ok else "warning",
             note="Módulo + Inversor mesclados da Biblioteca local",
         ),
-        DossierPackageFileItem(
-            filename="06_Procuracao_Cliente.pdf",
-            title="Procuração Simples para Protocolo na Concessionária",
-            file_type="PDF",
-            status="ready",
-            note="Pronta para assinatura do titular da UC",
+        *(
+            [
+                DossierPackageFileItem(
+                    filename="06_Procuracao_Cliente.pdf",
+                    title="Procuração Simples para Protocolo na Concessionária",
+                    file_type="PDF",
+                    status="ready",
+                    note="Pronta para assinatura do titular da UC",
+                )
+            ]
+            if not resolve_applicant_is_holder(project)
+            else []
         ),
         DossierPackageFileItem(
             filename="07_Placa_Advertencia_Padrao.pdf",
@@ -1745,9 +1752,10 @@ def generate_access_form_pdf(
     else:
         inmetro = "X" if any(c.code == "INMETRO_DOCS" and c.status == "ok" for c in dossier.checklist) else " "
         art_mark = " X " if dossier.art_review.get("state") == "conferido" else "   "
+        proc_mark = "X" if not resolve_applicant_is_holder(project) else " "
         attachments = (
             f"[ X ] Memorial Descritivo Técnico e de Cálculo &nbsp;&nbsp; [ X ] Diagrama Unifilar (CAD/PDF) &nbsp;&nbsp; [{art_mark}] ART/TRT emitida no conselho<br/>"
-            f"[ {inmetro} ] Certificados INMETRO (Portaria 140/2022) e Datasheets &nbsp;&nbsp; [ X ] Procuração do Titular &nbsp;&nbsp; [ {'X' if dossier.remote_self_consumption else ' '} ] Lista de Rateio de Créditos"
+            f"[ {inmetro} ] Certificados INMETRO (Portaria 140/2022) e Datasheets &nbsp;&nbsp; [ {proc_mark} ] Procuração do Titular &nbsp;&nbsp; [ {'X' if dossier.remote_self_consumption else ' '} ] Lista de Rateio de Créditos"
         )
     html_doc = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"/>
@@ -2074,8 +2082,11 @@ def _build_all_dossier_artifacts(
         datasheets_pdf = (neo_docs.equipment_index(dossier, fc) if neo_ready else
                           build_datasheets_and_inmetro_bundle_pdf(project, mod_doc, inv_doc))
 
-        stage = "06 · Procuração do Cliente"
-        procuracao_pdf = generate_power_of_attorney_pdf(project, profile, dossier, font_config=fc)
+        needs_procuracao = not resolve_applicant_is_holder(project)
+        procuracao_pdf: bytes | None = None
+        if needs_procuracao:
+            stage = "06 · Procuração do Cliente"
+            procuracao_pdf = generate_power_of_attorney_pdf(project, profile, dossier, font_config=fc)
 
         stage = "07 · Placa de Advertência"
         placa_pdf = generate_warning_plaque_pdf(project, profile, font_config=fc)
@@ -2090,7 +2101,7 @@ def _build_all_dossier_artifacts(
         "03_Diagrama_Unifilar.pdf": unifilar_pdf,
         **({documents.ART: art_pdf} if art_pdf else {}),
         "05_Datasheets_e_Inmetro.pdf": datasheets_pdf,
-        "06_Procuracao_Cliente.pdf": procuracao_pdf,
+        **({"06_Procuracao_Cliente.pdf": procuracao_pdf} if procuracao_pdf is not None else {}),
         "07_Placa_Advertencia_Padrao.pdf": placa_pdf,
     }
     if dossier.modulo_normativo and dossier.include_trifilar:
@@ -2323,7 +2334,11 @@ def generate_unified_dossier_pdf(
         ("03", f"Diagrama Unifilar Completo — Prancha {rule.default_sheet} ({rule.norm_code})", "03_Diagrama_Unifilar.pdf"),
         ("04", "ART/TRT anexada · "+dossier.art_review["state"]+" · cópia para leitura", documents.ART),
         ("05", "Datasheets Técnicos e Certificados INMETRO (Portaria 140/2022)", "05_Datasheets_e_Inmetro.pdf"),
-        ("06", "Procuração do Titular da Unidade Consumidora", "06_Procuracao_Cliente.pdf"),
+        *(
+            [("06", "Procuração do Titular da Unidade Consumidora", "06_Procuracao_Cliente.pdf")]
+            if "06_Procuracao_Cliente.pdf" in files
+            else []
+        ),
         ("07", "Placa de advertência", "07_Placa_Advertencia_Padrao.pdf"),
     ]
 

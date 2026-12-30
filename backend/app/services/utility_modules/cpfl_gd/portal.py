@@ -1,11 +1,10 @@
 """Espelho assistido do Portal Projetos Particulares CPFL (Serviço 60 BT) — somente campos comprovados."""
 from __future__ import annotations
 
-import re
 from typing import Any
 
-from app.services.canonical_source import read_canonical_source
-from . import FILES, installed_power_kw
+from app.services.canonical_source import read_canonical_source, resolve_applicant_is_holder
+from . import CPFL_UPLOADS, installed_power_kw
 from .categories import (
     CATEGORIES,
     check_anexo_h,
@@ -15,11 +14,7 @@ from .categories import (
 )
 from .profiles import G2_CURRENCY_WARNING, PROFILES, is_sp_automatic
 from .native import pending, scope_issues
-from .validation import _cpfl_extra_fields, _guided_state
-
-
-def _digits(value: Any) -> str:
-    return re.sub(r"\D", "", str(value or ""))
+from .validation import _cpfl_extra_fields, _guided_state, is_company_holder
 
 
 def _fmt_num(value: Any, decimals: int = 2) -> str:
@@ -49,8 +44,8 @@ def build_cpfl_portal_sheet(
     state = _guided_state(project)
     extra = _cpfl_extra_fields(project, extra_fields)
     uploads = state.get("uploads") or {}
-    is_holder = source.applicant.role == "titular"
-    is_pj = len(_digits(source.client_document)) == 14
+    is_holder = resolve_applicant_is_holder(project, state, cfg)
+    is_pj = is_company_holder(project)
     is_alteration = bool(state.get("credit_change_requested", False))
 
     p_inst = installed_power_kw(project)
@@ -161,15 +156,18 @@ def build_cpfl_portal_sheet(
             return "nao_aplicavel"
         return "pronto" if (uploads.get(kind) or {}).get("file_url") else "pendente"
 
-    need_nbr_10kw = max(p_inst, inv_kw) > 10.0
     missing = pending(project, cfg, coords_bundle)
     issues = scope_issues(project, cfg, code)
     checklist_anexos = []
-    for key, label in (("anexo_e", "E"), ("anexo_f", "F"), ("anexo_g1", "G.1"), ("anexo_g2", "G.2")):
+    for key, label, description in (
+        ("anexo_e", "E", ""), ("anexo_f", "F", ""),
+        ("anexo_g1", "G.1", " — Beneficiárias SCEE"),
+        ("anexo_g2", "G.2", " — Alteração de beneficiárias"),
+    ):
         applies = label in missing
         reasons = issues or missing.get(label, [])
         checklist_anexos.append({
-            "doc_kind": "cpfl_" + key, "rotulo": f"Anexo {label} oficial ({FILES[key]})",
+            "doc_kind": "cpfl_" + key, "rotulo": f"Anexo {label} oficial{description} (GED 15303)",
             "aplicavel": applies,
             "status": ("pendente" if reasons else "pronto") if applies else "nao_aplicavel",
             "nota": ("Pendências · " + ", ".join(reasons) if reasons else "Dados preenchidos para revisão.")
@@ -179,9 +177,19 @@ def build_cpfl_portal_sheet(
         {"doc_kind": "art_assinada", "rotulo": "ART/TRT assinada e quitada", "aplicavel": True, "status": "pronto" if art_state == "conferida" else "pendente", "nota": f"Situação atual: {art_state}. Potência idêntica ao Anexo E/F."},
         {"doc_kind": "cpfl_certidao_rt", "rotulo": "Certidão de Registro Profissional e Anotações (CREA/CFT)", "aplicavel": True, "status": _upload_status("cpfl_certidao_rt"), "nota": "GED 15303 v13.0 p. 10."},
         {"doc_kind": "identificacao_titular", "rotulo": "Identificação do titular (RG/CNH PF ou rep. legal PJ)", "aplicavel": True, "status": _upload_status("identificacao_titular"), "nota": "Cartilha GD CPFL Out/2024 pp. 12 e 15."},
-        {"doc_kind": "cpfl_contrato_social_pj", "rotulo": "Contrato / Estatuto Social + ata (PJ)", "aplicavel": is_pj, "status": _upload_status("cpfl_contrato_social_pj", is_pj), "nota": "Obrigatório quando titular for CNPJ."},
+        {
+            "doc_kind": "cpfl_contrato_social_pj", "rotulo": CPFL_UPLOADS["cpfl_contrato_social_pj"],
+            "aplicavel": is_pj is not False,
+            "status": "pendente" if is_pj is None else _upload_status("cpfl_contrato_social_pj", is_pj),
+            "nota": "Confirme o CPF/CNPJ do titular em Cliente/UC." if is_pj is None
+                    else "Obrigatório para pessoa jurídica (GED 15303 v13.0 p. 20).",
+        },
         {"doc_kind": "procuracao_assinada", "rotulo": "Procuração Pública ou Particular", "aplicavel": not is_holder, "status": _upload_status("procuracao_assinada", not is_holder), "nota": "Somente quando solicitante ≠ titular."},
-        {"doc_kind": "cpfl_certificado_inversor", "rotulo": "Certificados NBR 16149 / 16150 / IEC 62116 (> 10 kW)", "aplicavel": need_nbr_10kw, "status": "pronto" if (not need_nbr_10kw or extra.get("cpfl_certificados_nbr_10kw") or (uploads.get("cpfl_certificado_inversor") or {}).get("file_url")) else "pendente", "nota": "Exigido acima de 10 kW (Cartilha Out/2024 pp. 27–28)." if need_nbr_10kw else "Não exigido ≤ 10 kW (registro INMETRO ativo basta)."},
+        {
+            "doc_kind": "cpfl_certificado_inversor", "rotulo": CPFL_UPLOADS["cpfl_certificado_inversor"],
+            "aplicavel": True, "status": _upload_status("cpfl_certificado_inversor"),
+            "nota": "Confira o modelo utilizado e os ensaios do fabricante (GED 15303 v13.0 §6.8.6).",
+        },
     ]
 
     return {

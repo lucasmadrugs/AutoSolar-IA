@@ -2,6 +2,13 @@
 
 Os arquivos são gerados no servidor com o mesmo código para o download e o ZIP. O recorte abrange Paulista, Piratininga e Santa Cruz, UC existente com medição direta, nova UFV e um inversor string. Aceita autoconsumo local e remoto. RGE Sul continua em estudo separado. A emissão de protocolo, a assinatura humana e a confirmação de vigência do G.2 permanecem pendentes. Nenhum anexo libera a condição de apto para protocolo.
 
+## Documentos complementares no recorte SP
+
+Fonte conferida no [GED 15303](../backend/assets/modelos_oficiais/cpfl/ged15303-v13/GED-15303.pdf), ENER-15303-2025-RE-NOR v13.0, publicado em 22/12/2025. SHA-256 `f73816e28d8e39b06b1b6d2d7fc306c5b7a676e17178d71754a47fd50703c21f`.
+
+- O §6.8.6, p. 12, pede certificado do fabricante do inversor com os ensaios executados. Não foi confirmada dispensa até 10 kW. O anexo segue pendente até o envio em toda a faixa. A antiga confirmação de NBR não substitui o arquivo. O envio comprova a presença do anexo e a conferência do conteúdo cabe ao responsável técnico.
+- A tabela da p. 20 exige contrato ou estatuto social e ata para PJ no autoconsumo local e remoto. CPF válido dispensa esse anexo. Sem CPF/CNPJ válido, a revisão pede a identificação do titular em Cliente/UC. A procuração segue a relação entre solicitante e titular.
+
 ## Originais
 
 Diretório [GED 15303 v13](../backend/assets/modelos_oficiais/cpfl/ged15303-v13/). A leitura compara os bytes com o SHA-256 do registro versionado antes de abrir o pacote Office. A divergência ou ausência retorna HTTP 422 com `CPFL_MODELO_INVALIDO`. Os arquivos originais não são alterados. A plataforma não executa macros.

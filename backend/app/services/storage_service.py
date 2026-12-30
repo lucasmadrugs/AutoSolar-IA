@@ -5,6 +5,7 @@ import hashlib
 import io
 import logging
 import mimetypes
+import os
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -14,6 +15,7 @@ from urllib.parse import parse_qs, quote, urlparse
 import boto3
 import httpx
 import jwt
+from botocore.exceptions import BotoCoreError, ClientError
 from cryptography.fernet import InvalidToken
 from fastapi import HTTPException, UploadFile
 from PIL import Image
@@ -24,11 +26,16 @@ from app.core.file_security import (
     MAX_PDF_PAGES_NORMA,
     MAX_PDF_PAGES_STANDARD,
     read_upload_limited,
+    safe_upload_name,
+    upload_error,
+    MIME_BY_SUFFIX,
+    upload_metadata,
     sniff_safe_inline_mime,
     validate_tenant_storage_key,
     validate_uploaded_file_content,
 )
 from app.core.security_crypto import get_fernet
+from app.services.utility_modules.cpfl_gd import CPFL_UPLOADS
 
 logger = logging.getLogger("autosolar.storage")
 FILE_PREFIX = b"autosolar:fernet:v1:"
@@ -67,6 +74,8 @@ ALLOWED_EXTENSIONS_BY_CATEGORY: dict[str, set[str]] = {
     "neo_registro_modulo": {".pdf"},
     "neo_registro_inversor": {".pdf"},
 
+    # Mesma política dos documentos comuns para as finalidades já declaradas.
+    **{kind: {".pdf", ".jpg", ".jpeg", ".png", ".webp"} for kind in CPFL_UPLOADS},
     "identificacao_titular": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
     "vista_frontal_padrao": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
     "planta_situacao": {".pdf", ".jpg", ".jpeg", ".png", ".webp"},
@@ -122,6 +131,8 @@ def _get_s3_client():
 def _resolve_local_private_path(storage_key: str) -> Path:
     base = settings.private_storage_path.resolve()
     target = (base / storage_key).resolve()
+    if target != base / storage_key:
+        raise HTTPException(403, "Caminho de arquivo inválido.")
     try:
         target.relative_to(base)
     except ValueError as exc:
@@ -224,11 +235,17 @@ def _object_sizes(prefix: str):
             if path.is_file():
                 yield path.stat().st_size
         return
+    for _, size in remote_inventory(prefix):
+        yield size
+
+
+def remote_inventory(prefix: str):
+    """Mesma paginação para o inventário e para a exclusão do cofre remoto."""
     if settings.storage_backend == "s3":
         pages = _get_s3_client().get_paginator("list_objects_v2")
         for page in pages.paginate(Bucket=settings.s3_bucket_name, Prefix=prefix + "/"):
             for entry in page.get("Contents", []):
-                yield int(entry["Size"])
+                yield entry.get("Key"), int(entry["Size"])
         return
     url = f"{settings.supabase_base_url}/storage/v1/object/list/{settings.supabase_storage_bucket}"
     folders = [prefix]
@@ -251,21 +268,61 @@ def _object_sizes(prefix: str):
                         raise ValueError("Pasta inválida")
                     folders.append(f"{folder}/{name}")
                 else:
-                    yield int(entry["metadata"]["size"])
+                    name = entry.get("name")
+                    # Inventário de tamanho pode não trazer a chave. Exclusão exige chave íntegra.
+                    key = f"{folder}/{name}" if isinstance(name, str) and name and "/" not in name else None
+                    yield key, int(entry["metadata"]["size"])
             if len(entries) < 100:
                 break
             offset += len(entries)
 
 
-def tenant_storage_totals(tenant: str) -> tuple[int, int]:
+def _storage_totals(prefix: str) -> tuple[int, int]:
     count = size = 0
     try:
-        for length in _object_sizes(f"tenants/{tenant}"):
+        for length in _object_sizes(prefix):
             count += 1
             size += length
     except Exception as exc:
-        raise HTTPException(503, "Não foi possível confirmar a cota de armazenamento.") from exc
+        raise upload_error("storage_inventory", "Não foi possível confirmar a cota de armazenamento.", 503) from exc
     return count, size
+
+
+def tenant_storage_totals(tenant: str) -> tuple[int, int]:
+    return _storage_totals(f"tenants/{tenant}")
+
+
+def _check_project_budget(key: str, *, incoming_bytes: int | None = None) -> None:
+    parts = key.split("/")
+    if len(parts) < 6 or parts[2] != "projetos" or parts[3] == "rascunho":
+        return
+    count, size = _storage_totals("/".join(parts[:4]))
+    if incoming_bytes is not None:
+        count += 1
+        size += incoming_bytes
+    if count > settings.project_upload_max_files:
+        raise upload_error("project_file_count", "Limite de arquivos do projeto excedido.", 429)
+    if size > settings.project_upload_max_bytes:
+        raise upload_error("project_storage_bytes", "Limite de armazenamento do projeto excedido.", 429)
+
+
+def _collision() -> HTTPException:
+    return upload_error("file_conflict", "Já existe um arquivo neste destino.", 409)
+
+
+def _move_local(source: Path, target: Path) -> None:
+    target.parent.mkdir(exist_ok=True, parents=True)
+    try:
+        target.hardlink_to(source)
+    except FileExistsError:
+        raise _collision() from None
+    except FileNotFoundError:
+        raise upload_error("draft_missing", "Rascunho não encontrado.", 404) from None
+    try:
+        source.unlink()
+    except OSError:
+        target.unlink()
+        raise upload_error("draft_move", "Não foi possível mover o rascunho.", 502) from None
 
 
 def put_private_bytes(
@@ -276,7 +333,6 @@ def put_private_bytes(
     content_type: str = "application/octet-stream",
 ) -> str:
     """Armazena bytes em bucket 100% privado (local_private gratuito, S3/Cloudflare R2 ou Supabase Storage)."""
-    backend = settings.storage_backend
     if storage_key.startswith("tenants/"):
         from app.models.integrador import Integrador
         from app.services.quota_service import enforce_storage_quota
@@ -289,19 +345,44 @@ def put_private_bytes(
         content_type = "application/octet-stream"
         enforce_storage_quota(db, integrador_id=tenant, plano=company.plano,
                               incoming_bytes=len(raw_bytes))
+        _check_project_budget(storage_key, incoming_bytes=len(raw_bytes))
 
-    if backend == "s3" and settings.s3_bucket_name and settings.s3_access_key_id:
+    try:
+        provider = _write_new_object(storage_key, raw_bytes, content_type)
+    except (httpx.HTTPError, BotoCoreError, OSError):
+        raise upload_error("storage_write", "Não foi possível gravar no armazenamento privado.", 503) from None
+    try:
+        # A promoção de um rascunho pode ocorrer sem o lock de escrita do tenant.
+        _check_project_budget(storage_key)
+    except HTTPException:
+        if not delete_private_file(storage_key, missing_ok=True):
+            raise upload_error("storage_cleanup", "Falha ao remover arquivo excedente.", 503) from None
+        raise
+    return provider
+
+
+def _write_new_object(storage_key: str, raw_bytes: bytes, content_type: str) -> str:
+    backend = settings.storage_backend
+    if backend == "s3":
+        if not settings.s3_bucket_name or not settings.s3_access_key_id:
+            raise upload_error("storage_unconfigured", "O armazenamento privado não está configurado.", 503)
         client = _get_s3_client()
         put_kwargs: dict[str, Any] = {
             "Bucket": settings.s3_bucket_name,
             "Key": storage_key,
             "Body": raw_bytes,
+            "IfNoneMatch": "*",
             "ContentType": content_type,
         }
         # AES-256 server-side encryption para AWS S3 padrão
         if not settings.s3_endpoint_url:
             put_kwargs["ServerSideEncryption"] = "AES256"
-        client.put_object(**put_kwargs)
+        try:
+            client.put_object(**put_kwargs)
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") in {"PreconditionFailed", "ConditionalRequestConflict"}:
+                raise _collision() from None
+            raise upload_error("storage_write", "Falha ao gravar arquivo no S3.", 502) from None
         return "s3"
 
     supa_base = settings.supabase_base_url
@@ -316,20 +397,28 @@ def put_private_bytes(
             "POST",
             url,
             content=raw_bytes,
-            extra_headers={"Content-Type": content_type, "x-upsert": "true"},
+            extra_headers={"Content-Type": content_type, "x-upsert": "false"},
             timeout=90.0,
         )
+        if resp.status_code == 409:
+            raise _collision()
         if resp.status_code not in (200, 201):
-            raise HTTPException(
-                status_code=502,
-                detail=f"Falha ao gravar arquivo no Supabase Storage privado (HTTP {resp.status_code}).",
-            )
+            raise upload_error("storage_write", "Falha ao gravar arquivo no Supabase Storage privado.", 502)
         return "supabase"
 
     # Modo gratuito padrão: cofre privado fora de diretórios públicos
     target = _resolve_local_private_path(storage_key)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(raw_bytes)
+    try:
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        raise _collision() from None
+    try:
+        with os.fdopen(fd, "wb") as out:
+            out.write(raw_bytes)
+    except OSError:
+        target.unlink(missing_ok=True)
+        raise upload_error("storage_write", "Falha ao gravar arquivo privado.", 503) from None
     return "local_private"
 
 
@@ -502,20 +591,17 @@ def promote_draft_storage_key(
         tipo_documento=tipo_documento,
         stored_filename=stored_filename,
     )
-    if not current_key or current_key == target_key:
-        return target_key
-
-    # Garante estritamente que o rascunho pertence ao mesmo integrador (sem `..` nem prefixo alheio)
     safe_current = validate_tenant_storage_key(current_key, integrador_id)
+    validate_tenant_storage_key(target_key, integrador_id)
+    expected = build_tenant_storage_key(
+        integrador_id=integrador_id, projeto_id="rascunho",
+        tipo_documento=safe_upload_name(tipo_documento), stored_filename=safe_upload_name(stored_filename),
+    )
+    if safe_current != expected or target_key == expected:
+        raise upload_error("draft_mismatch", "Este arquivo não pertence ao rascunho indicado.", 403)
 
     if settings.storage_backend == "local_private":
-        source = _resolve_local_private_path(safe_current)
-        target = _resolve_local_private_path(target_key)
-        if source.is_file():
-            target.parent.mkdir(exist_ok=True, parents=True)
-            source.replace(target)
-        elif target.is_file():
-            return target_key
+        _move_local(_resolve_local_private_path(safe_current), _resolve_local_private_path(target_key))
     elif settings.storage_backend == "supabase":
         result = _supabase_request(
             "POST",
@@ -526,8 +612,10 @@ def promote_draft_storage_key(
                 "destinationKey": target_key,
             },
         )
+        if result.status_code == 409:
+            raise _collision()
         if not result.is_success:
-            raise HTTPException(502, "Não foi possível promover o rascunho.")
+            raise upload_error("draft_move", "Não foi possível promover o rascunho.", 502)
     else:
         bucket = settings.s3_bucket_name
         try:
@@ -535,12 +623,27 @@ def promote_draft_storage_key(
                 Bucket=bucket,
                 CopySource={"Bucket": bucket, "Key": safe_current},
                 Key=target_key,
+                IfNoneMatch="*",
             )
-        except Exception as exc:
-            raise HTTPException(502, "Não foi possível promover o rascunho.") from exc
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") in {"PreconditionFailed", "ConditionalRequestConflict"}:
+                raise _collision() from None
+            raise upload_error("draft_move", "Não foi possível promover o rascunho.", 502) from None
+        except BotoCoreError:
+            raise upload_error("draft_move", "Não foi possível promover o rascunho.", 502) from None
         if not delete_private_file(safe_current):
             delete_private_file(target_key, missing_ok=True)
             raise HTTPException(502, "Falha ao mover o rascunho.")
+    # O movimento não aumenta a cota do tenant. Confira os bytes físicos no
+    # destino antes de permitir o vínculo, sem segurar lock de banco durante I/O.
+    try:
+        _check_project_budget(target_key)
+    except HTTPException:
+        if not revert_promoted_storage_key(
+            promoted_key=target_key, draft_key=safe_current, integrador_id=integrador_id,
+        ):
+            raise upload_error("draft_revert", "Falha ao devolver arquivo ao rascunho.", 503) from None
+        raise
     return target_key
 
 
@@ -560,8 +663,7 @@ def revert_promoted_storage_key(
             source = _resolve_local_private_path(safe_promoted)
             if source.is_file():
                 target = _resolve_local_private_path(safe_draft)
-                target.parent.mkdir(exist_ok=True, parents=True)
-                source.replace(target)
+                _move_local(source, target)
             return True
         if settings.storage_backend == "supabase":
             result = _supabase_request(
@@ -579,6 +681,7 @@ def revert_promoted_storage_key(
             Bucket=bucket,
             CopySource={"Bucket": bucket, "Key": safe_promoted},
             Key=safe_draft,
+            IfNoneMatch="*",
         )
         return bool(delete_private_file(safe_promoted, missing_ok=True))
     except Exception:
@@ -604,6 +707,13 @@ def generate_signed_download_url(
     a partir do bucket privado (S3/R2, Supabase Storage ou Cofre Privado Local HMAC).
     """
     validate_tenant_storage_key(storage_key, integrador_id)
+    suffix = Path(storage_key).suffix.lower()
+    try:
+        original_filename = safe_upload_name(original_filename)
+    except HTTPException:
+        original_filename = ""
+    if suffix not in MIME_BY_SUFFIX or Path(original_filename).suffix.lower() != suffix:
+        original_filename = "documento" + (suffix if suffix in MIME_BY_SUFFIX else ".bin")
     ttl = max(1, min(expires_in_seconds or 600, settings.signed_url_ttl_seconds, 600))
     expires_at = datetime.now(timezone.utc) + timedelta(seconds=ttl)
     # Todos os provedores entregam anexos pelo backend para decifrar o conteúdo.
@@ -688,32 +798,22 @@ async def save_uploaded_file(
     """
     Valida magic bytes + estrutura real e grava um upload no bucket privado isolado por tenant:
       tenants/{integrador_id}/projetos/{projeto_id}/{tipo_documento}/{arquivo}
-    Ignora o MIME enviado pelo cliente e persiste apenas o MIME derivado da validação.
+    Exige coerência entre tipo declarado e conteúdo comprovado.
     """
-    original_name = Path(upload.filename or "arquivo").name
-    ext = Path(original_name).suffix.lower()
-
-    allowed_exts = ALLOWED_EXTENSIONS_BY_CATEGORY.get(category)
-    if category=="invoice" and ext not in allowed_exts:
-        raise HTTPException(400, "Para faturas, envie PDF, JPG ou PNG. Converta HEIC ou WebP antes de enviar.", headers={"X-Invoice-Error":"invalid_file"})
-    if allowed_exts and ext not in allowed_exts:
-        allowed_str = ", ".join(sorted(allowed_exts))
-        raise HTTPException(
-            status_code=400,
-            detail=f"Formato inválido ({ext or 'sem extensão'}). Formatos aceitos: {allowed_str}.",
-        )
+    try:
+        original_name, ext = upload_metadata(upload, ALLOWED_EXTENSIONS_BY_CATEGORY.get(category, set()))
+    except HTTPException as exc:
+        if category == "invoice" and exc.headers["X-Upload-Error"] == "extension_not_allowed":
+            exc.detail = "Para faturas, envie PDF, JPG ou PNG. Converta HEIC ou WebP antes de enviar."
+            exc.headers["X-Invoice-Error"] = "invalid_file"
+        raise
 
     try:
         raw_bytes = await read_upload_limited(upload, MAX_FILE_SIZE_BYTES)
         art_fields, art_pages = None, None
         if category.startswith("ess_") and category in ALLOWED_EXTENSIONS_BY_CATEGORY:
             from app.services.art_evidence import inspect_passive_pdf
-            try:
-                await inspect_passive_pdf(raw_bytes, integrador_id)
-            except HTTPException as exc:
-                if exc.status_code != 422:
-                    raise
-                raise HTTPException(422, "Envie um PDF legível, sem conteúdo ativo e com até 15 páginas.") from exc
+            await inspect_passive_pdf(raw_bytes, integrador_id)
             verified_mime = "application/pdf"
         elif category == "art_assinada":
             from app.services.art_evidence import inspect_pdf
@@ -724,12 +824,17 @@ async def save_uploaded_file(
                 ext, raw_bytes, max_pdf_pages=15 if category=="invoice" else MAX_PDF_PAGES_STANDARD,
             )
     except HTTPException as exc:
-        if category=="art_assinada" and exc.status_code==400:
-            raise HTTPException(422,exc.detail,headers={"X-Art-Error":"art_pdf_size"}) from exc
-        if category=="invoice":
-            reason=str(exc.detail)
-            code="image_too_large" if "pixels" in reason else "pdf_pages" if "páginas" in reason else "invalid_file"
-            exc.detail=f"{code}: {reason}"
+        headers = dict(exc.headers or {})
+        headers.setdefault("X-Upload-Error", headers.get("X-Art-Error", "invalid_content"))
+        exc.headers = headers
+        if category == "art_assinada" and exc.status_code == 400:
+            exc.status_code = 422
+            headers["X-Art-Error"] = "art_pdf_size"
+        if category == "invoice" and exc.status_code == 400:
+            reason = str(exc.detail)
+            code = "image_too_large" if "pixels" in reason else "pdf_pages" if "páginas" in reason else "invalid_file"
+            headers["X-Invoice-Error"] = code
+            exc.detail = f"{code}: {reason}"
         raise
 
     has_transparency: bool | None = None
@@ -801,82 +906,9 @@ async def save_uploaded_file(
 
 NORMA_MAX_FILE_SIZE_BYTES = 30 * 1024 * 1024  # 30 MB
 
-NORMA_ALLOWED_EXTENSIONS: dict[str, tuple[str, set[str]]] = {
-    ".pdf": ("PDF", {"application/pdf"}),
-    ".docx": (
-        "DOCX",
-        {
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "application/zip",
-            "application/octet-stream",
-        },
-    ),
-    ".doc": (
-        "DOC",
-        {
-            "application/msword",
-            "application/octet-stream",
-        },
-    ),
-    ".odt": (
-        "ODT",
-        {
-            "application/vnd.oasis.opendocument.text",
-            "application/zip",
-            "application/octet-stream",
-        },
-    ),
-    ".xlsx": (
-        "XLSX",
-        {
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "application/zip",
-            "application/octet-stream",
-        },
-    ),
-    ".xlsm": (
-        "XLSM",
-        {
-            "application/vnd.ms-excel.sheet.macroenabled.12",
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "application/zip",
-            "application/octet-stream",
-        },
-    ),
-    ".xls": (
-        "XLS",
-        {
-            "application/vnd.ms-excel",
-            "application/octet-stream",
-        },
-    ),
-    ".dwg": (
-        "DWG/DXF",
-        {
-            "application/acad",
-            "image/vnd.dwg",
-            "application/dwg",
-            "application/x-dwg",
-            "application/octet-stream",
-        },
-    ),
-    ".dxf": (
-        "DWG/DXF",
-        {
-            "application/dxf",
-            "image/vnd.dxf",
-            "text/plain",
-            "application/octet-stream",
-        },
-    ),
-    ".zip": (
-        "ZIP",
-        {
-            "application/zip",
-            "application/x-zip-compressed",
-            "application/octet-stream",
-        },
-    ),
+NORMA_FORMATS = {
+    ".pdf": "PDF", ".docx": "DOCX", ".doc": "DOC", ".odt": "ODT", ".xlsx": "XLSX",
+    ".xls": "XLS", ".dwg": "DWG/DXF", ".dxf": "DWG/DXF", ".zip": "ZIP",
 }
 
 
@@ -922,17 +954,8 @@ async def save_norma_uploaded_file(
     Valida extensão, magic bytes, estrutura real (incluindo proteção zip-slip/zip-bomb)
     e tamanho (<= 30 MB), gravando com MIME derivado exclusivamente da validação.
     """
-    original_name = Path(upload.filename or "documento").name
-    ext = Path(original_name).suffix.lower()
-
-    if ext not in NORMA_ALLOWED_EXTENSIONS:
-        allowed_str = ", ".join(sorted(NORMA_ALLOWED_EXTENSIONS.keys()))
-        raise HTTPException(
-            status_code=400,
-            detail=f"Extensão não permitida ({ext or 'sem extensão'}). Aceitos: {allowed_str}.",
-        )
-
-    formato_label, _ = NORMA_ALLOWED_EXTENSIONS[ext]
+    original_name, ext = upload_metadata(upload, set(NORMA_FORMATS))
+    formato_label = NORMA_FORMATS[ext]
     raw_bytes = await read_upload_limited(upload, NORMA_MAX_FILE_SIZE_BYTES)
     resolved_mime = validate_uploaded_file_content(
         ext,

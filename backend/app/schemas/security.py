@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.auth import extract_client_ip
 from app.core.database import get_db
 from app.services.beta_access import guard_registration
+from app.services import legal_acceptance
 
 
 class MarketingPreference(BaseModel):
@@ -17,6 +18,7 @@ class MarketingPreference(BaseModel):
 
 
 class RegistrationBody(BaseModel):
+    acceptances: list[legal_acceptance.Confirmation] = Field(min_length=3, max_length=3)
     invite_code: str = Field(default="", max_length=128, repr=False)
     marketing_email: StrictBool = False
     nome_empresa: str = Field(..., min_length=2, max_length=200)
@@ -28,6 +30,7 @@ class RegistrationBody(BaseModel):
 
 
 def checked_registration(payload: RegistrationBody, request: Request, db: Session = Depends(get_db)) -> RegistrationBody:
+    legal_acceptance.validate(payload.acceptances, list(legal_acceptance.CURRENT))
     guard_registration(db, payload, extract_client_ip(request))
     return payload
 
@@ -43,6 +46,7 @@ class LoginRequest(BaseModel):
 
 
 class AuthUserInfo(BaseModel):
+    pending_legal: list[str] | None = None
     usuario_id: str
     nome: str
     email: str
