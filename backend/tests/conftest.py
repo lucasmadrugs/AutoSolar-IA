@@ -53,6 +53,7 @@ LEGACY_CLIENTS = {
     "test_api",
     "test_art_module",
     "test_bom",
+    "test_bugs_publicacao_2026_12_29",
     "test_cad_unifilar",
     "test_canonical_source_propagation",
     "test_concessionarias_multifilar_checklist",
@@ -99,3 +100,11 @@ def legacy_registration_client():
             if getattr(module, "TestClient", None) is TestClient:
                 patch.setattr(module, "TestClient", LegacyFixtureClient)
         yield
+
+
+@pytest.fixture(autouse=True)
+def legacy_inline_registration(request, monkeypatch):
+    # A fixture de localização do #63 importa TestClient dentro da função.
+    # Limite a substituição ao cenário que a solicita, sem tocar nos demais clientes.
+    if request.module.__name__ == "test_bugs_publicacao_2026_12_29" and "client_bug2" in request.fixturenames:
+        monkeypatch.setattr("fastapi.testclient.TestClient", LegacyFixtureClient)
