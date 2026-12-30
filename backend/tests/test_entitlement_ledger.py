@@ -79,7 +79,6 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(database, "engine", engine)
     monkeypatch.setattr(database, "SessionLocal", test_session_local)
     monkeypatch.setattr(main_mod, "engine", engine)
-    monkeypatch.setattr(main_mod, "SessionLocal", test_session_local)
     monkeypatch.setattr(settings, "database_url", "sqlite:///:memory:")
     monkeypatch.setattr(settings, "private_storage_dir", str(tmp_path))
     monkeypatch.setattr(settings, "storage_backend", "local_private")

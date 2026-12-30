@@ -115,3 +115,21 @@ def test_liveness_without_database(local_api, monkeypatch):
     failed.assert_not_called()
     result = client.get("/health")
     assert result.status_code == 503 and "detalhe interno" not in result.text
+
+
+def test_boot_never_creates_or_seeds_sqlite(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from sqlalchemy import create_engine, inspect
+    from sqlalchemy.orm import sessionmaker
+    import app.main as main
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'empty.db'}")
+    monkeypatch.setattr(main, "engine", engine)
+    monkeypatch.setattr(database, "engine", engine)
+    monkeypatch.setattr(database, "SessionLocal", sessionmaker(engine))
+    monkeypatch.setattr(main, "SessionLocal", database.SessionLocal, raising=False)
+    with TestClient(main.app) as client:
+        assert client.get("/live").status_code == 200
+        assert not inspect(engine).get_table_names()
+        assert client.get("/health").status_code == 503
+    engine.dispose()
