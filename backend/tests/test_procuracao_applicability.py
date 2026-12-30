@@ -19,6 +19,7 @@ from app.models.project import Project
 from app.services.equipment_library import ensure_default_equipment_library
 from app.services.utility_modules.cpfl_gd import FILES as CPFL_FILES
 from _project_version import url_version_headers
+from legal_fixtures import accepted_documents
 
 CREATE_HEADERS = {"X-Declaracao": "dados-cliente-v1"}
 EXPORT_HEADERS = {"X-Declaracao": "revisao-tecnica-v1"}
@@ -58,9 +59,10 @@ def isolated_env(tmp_path: Path):
                 "nome_usuario": "Eng. Teste",
                 "email": f"proc-{uuid4().hex[:6]}@example.org",
                 "password": "SolarPassword123!",
+                "acceptances": accepted_documents(),
             },
         )
-        assert reg.status_code == 201
+        assert reg.status_code == 201, reg.text
         from _entitlement_test_helper import grant_test_access_window
 
         grant_test_access_window(engine, reg.json()["user"]["integrador_id"])
