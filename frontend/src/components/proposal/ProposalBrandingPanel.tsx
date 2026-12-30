@@ -675,7 +675,7 @@ export function ProposalLiveCoverPreview({
       <div className="space-y-2">
         {!hideHeader && (
           <div className="flex items-center justify-between">
-            <Label className="text-xs font-bold uppercase tracking-wider text-[#475569]">
+            <Label className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
               Prévia Ao Vivo da Capa / Cabeçalho PDF
             </Label>
             <Badge variant="outline" className="text-[10px]">
@@ -687,7 +687,8 @@ export function ProposalLiveCoverPreview({
         {/* Mini-Folha A4 Interativa */}
         <div
           id="proposal-live-cover-preview"
-          className="overflow-hidden rounded-xl border border-[#CBD5E1] shadow-sm transition-all"
+          data-document-paper="true"
+          className="document-paper overflow-hidden rounded-xl border border-[var(--line)] shadow-sm transition-all"
           style={{
             backgroundColor:
               branding.design_template === "bold_energy"

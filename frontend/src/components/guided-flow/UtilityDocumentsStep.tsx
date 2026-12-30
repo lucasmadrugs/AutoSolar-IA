@@ -799,10 +799,10 @@ export function UtilityDocumentsStep({
                           next[idx] = { ...next[idx], document: maskCpfOrCnpj(e.target.value) };
                           setCreditAllocations(next);
                         }}
-                        className="min-h-10 text-xs bg-[var(--surface)] aria-invalid:border-red-600"
+                        className="min-h-10 text-xs bg-[var(--surface)] aria-invalid:border-[var(--danger)]"
                       />
                       {documentErrors[idx] && (
-                        <p id={`beneficiary-error-${idx}`} className="mt-1 text-xs text-red-700" role="alert">
+                        <p id={`beneficiary-error-${idx}`} className="mt-1 text-xs text-[var(--danger-text)]" role="alert">
                           {documentErrors[idx]}
                         </p>
                       )}
@@ -1000,8 +1000,8 @@ export function UtilityDocumentsStep({
                         "min-h-11 rounded-lg border px-3.5 py-2 text-left text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-500)]",
                         selected
-                          ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
-                          : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--amber-600)]",
+                          ? "border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
+                          : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--amber-500)]",
                       )}
                     >
                       <span className="font-mono text-[10px] opacity-80 mr-1.5">{sub.codigo}</span>

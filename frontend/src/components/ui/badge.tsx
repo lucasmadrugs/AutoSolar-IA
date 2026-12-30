@@ -18,7 +18,7 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default: "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)]",
-        navy: "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]",
+        navy: "border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]",
         amber: "border-[var(--amber-border)] bg-[var(--amber-bg)] text-[var(--amber-700)]",
         emerald: "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]",
         outline: "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)]",

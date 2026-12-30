@@ -291,9 +291,10 @@ export function DiagramViewport({ svg, alt, ratio, zones, selected, onSelect, ch
       >
         {!!size.w && (
           <div
+            data-document-paper="true"
             style={style}
             className={cn(
-              "absolute select-none bg-white shadow-md",
+              "document-paper absolute select-none shadow-md",
               !moving &&
                 "motion-safe:transition-[width,height,left,top] motion-safe:duration-300 motion-safe:ease-out",
             )}

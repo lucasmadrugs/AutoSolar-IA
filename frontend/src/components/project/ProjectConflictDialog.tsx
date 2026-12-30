@@ -48,7 +48,7 @@ export function ProjectConflictDialog({
       aria-labelledby="project-conflict-title"
       onCancel={(e) => e.preventDefault()}
       style={{ overscrollBehavior: "contain" }}
-      className="m-auto w-full max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--ink)] shadow-2xl backdrop:bg-slate-950/60 backdrop:overscroll-contain"
+      className="m-auto w-full max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--ink)] shadow-2xl backdrop:bg-black/60 backdrop:overscroll-contain"
     >
       <ProjectConflictDialogContent
         key={contentKey}
@@ -121,7 +121,7 @@ function ProjectConflictDialogContent({
   return (
       <div className="space-y-4 p-6">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-700">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--danger-border)]/50 bg-[var(--danger-bg)] text-[var(--danger-icon)]">
             <AlertTriangle className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -142,12 +142,12 @@ function ProjectConflictDialogContent({
         </div>
 
         {!hasOverlap && conflict.pode_reaplicar_automaticamente ? (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-950">
+          <div className="rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] p-3.5 text-sm text-[var(--success-text)]">
             As alterações foram feitas em <strong>campos diferentes</strong>. Você pode reaplicar sua
             alteração com segurança sobre a versão atual (v{conflict.versao_atual}).
           </div>
         ) : !hasOverlap && !conflict.pode_reaplicar_automaticamente ? (
-          <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-sm text-amber-950">
+          <div className="rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3.5 text-sm text-[var(--warning-text)]">
             Muitas alterações ocorreram desde a sua versão base (
             <span className="font-mono">v{conflict.versao_base}</span> →{" "}
             <span className="font-mono">v{conflict.versao_atual}</span>), então não é seguro reaplicar
@@ -156,8 +156,8 @@ function ProjectConflictDialogContent({
             <strong>Duplicar projeto com minha versão</strong>.
           </div>
         ) : (
-          <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4">
-            <p className="text-sm font-semibold text-amber-950">
+          <div className="space-y-3 rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)]/70 p-4">
+            <p className="text-sm font-semibold text-[var(--warning-text)]">
               Os mesmos campos foram alterados nas duas sessões. Escolha qual valor manter em cada campo:
             </p>
             <div className="max-h-72 space-y-3 overflow-y-auto pr-1">
@@ -174,7 +174,7 @@ function ProjectConflictDialogContent({
                       {fieldLabelPtBr(fieldKey)}
                     </legend>
                     <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--border)] p-2.5 text-xs has-[:checked]:border-[var(--navy-950)] has-[:checked]:bg-slate-50">
+                      <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--border)] p-2.5 text-xs has-[:checked]:border-[var(--active-border)] has-[:checked]:bg-[var(--surface-subtle)]">
                         <input
                           type="radio"
                           name={`conflict-${fieldKey}`}
@@ -191,7 +191,7 @@ function ProjectConflictDialogContent({
                           </span>
                         </span>
                       </label>
-                      <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--border)] p-2.5 text-xs has-[:checked]:border-[var(--amber-700)] has-[:checked]:bg-amber-50">
+                      <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--border)] p-2.5 text-xs has-[:checked]:border-[var(--amber-500)] has-[:checked]:bg-[var(--amber-bg)]">
                         <input
                           type="radio"
                           name={`conflict-${fieldKey}`}
@@ -217,13 +217,13 @@ function ProjectConflictDialogContent({
         )}
 
         {error && (
-          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900">
+          <p role="alert" className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs font-medium text-[var(--danger-text)]">
             {error}
           </p>
         )}
 
         {confirmReload && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-950">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-text)]">
             <span>
               Descartar suas alterações locais e carregar a versão <strong>v{conflict.versao_atual}</strong>?
             </span>

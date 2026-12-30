@@ -7,6 +7,7 @@ import { ChevronRight } from "lucide-react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { usePlatformContext } from "@/components/layout/PlatformContext";
+import { SystemThemeToggle } from "@/components/theme/SystemThemeToggle";
 import { Stamp } from "@/components/ui/badge";
 
 const SECTION_LABELS: Array<{ match: (pathname: string) => boolean; label: string }> = [
@@ -50,7 +51,7 @@ export function PlatformHeader() {
               />
               {projectContext ? (
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="shrink-0 font-mono text-xs font-semibold text-[var(--navy-800)]">
+                  <span className="shrink-0 font-mono text-xs font-semibold text-[var(--link)]">
                     {projectContext.code}
                   </span>
                   <span className="truncate font-semibold text-[var(--ink)]">
@@ -121,6 +122,7 @@ export function PlatformHeader() {
               {user.nome_empresa}
             </span>
           ) : null}
+          <SystemThemeToggle variant="surface" />
         </div>
       </header>
     </div>

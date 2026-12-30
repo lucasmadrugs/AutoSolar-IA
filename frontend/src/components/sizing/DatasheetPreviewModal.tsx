@@ -100,7 +100,8 @@ function DatasheetFrame({ href, title }: { href: string; title: string }) {
       id="datasheet-pdf-iframe"
       title={`Prévia PDF - ${title}`}
       src={src}
-      className="h-[60vh] min-h-[380px] w-full border-0 bg-[var(--surface)]"
+      data-document-paper="true"
+      className="document-paper h-[60vh] min-h-[380px] w-full border-0"
     />
   );
 }
@@ -153,7 +154,7 @@ export function DatasheetPreviewModal({
     >
       <div id="datasheet-preview-modal" className="flex max-h-[92dvh] flex-col overflow-hidden">
         {/* Cabeçalho */}
-        <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-[var(--amber-500)] bg-[var(--navy-950)] px-5 py-4 text-[var(--surface)]">
+        <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-[var(--amber-500)] bg-[var(--chrome-dark)] px-5 py-4 text-[var(--on-dark)]">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <Badge
@@ -166,25 +167,25 @@ export function DatasheetPreviewModal({
               {target.powerLabel && (
                 <Badge
                   variant="outline"
-                  className="border-[var(--surface)]/25 bg-transparent font-mono text-[var(--surface)]"
+                  className="border-[var(--on-dark)]/25 bg-transparent font-mono text-[var(--on-dark)]"
                 >
                   {target.powerLabel}
                 </Badge>
               )}
               {target.inmetroRegistry && (
-                <span className="font-mono text-[11.5px] text-[var(--surface)]/75">
+                <span className="font-mono text-[11.5px] text-[var(--on-dark)]/75">
                   {target.inmetroRegistry}
                 </span>
               )}
             </div>
             <h2
               id="datasheet-preview-modal-title"
-              className="truncate font-sans text-lg font-bold tracking-[-0.02em] text-[var(--surface)]"
+              className="truncate font-sans text-lg font-bold tracking-[-0.02em] text-[var(--on-dark)]"
             >
               {target.title}
             </h2>
             {target.suppliers && target.suppliers.length > 0 && (
-              <p className="text-xs text-[var(--surface)]/75">
+              <p className="text-xs text-[var(--on-dark)]/75">
                 Fornecedores no Brasil:{" "}
                 <span className="font-semibold text-[var(--amber-400)]">
                   {target.suppliers.join(" · ")}
@@ -197,7 +198,7 @@ export function DatasheetPreviewModal({
             id="btn-close-datasheet-modal"
             type="button"
             onClick={onClose}
-            className="app-focus-dark flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] text-[var(--surface)]/80 transition-colors hover:bg-[var(--navy-800)] hover:text-[var(--surface)]"
+            className="app-focus-dark flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] text-[var(--on-dark)]/80 transition-colors hover:bg-[var(--chrome-dark-elevated)] hover:text-[var(--on-dark)]"
             aria-label="Fechar prévia do datasheet"
           >
             <X className="h-5 w-5" aria-hidden="true" />

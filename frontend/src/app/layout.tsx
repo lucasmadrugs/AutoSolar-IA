@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { SystemThemeScript, SystemThemeSync } from "@/components/theme/SystemThemeToggle";
 import { hasSessionCookie } from "@/lib/sessionCookies";
 import "./globals.css";
 
@@ -32,6 +33,7 @@ const jetbrainsMono = localFont({
 });
 
 export const viewport: Viewport = {
+  colorScheme: "light dark",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f6f2e9" },
     { media: "(prefers-color-scheme: dark)", color: "#11182b" },
@@ -54,9 +56,14 @@ export default async function RootLayout({
   return (
     <html
       lang="pt-BR"
+      suppressHydrationWarning
       className={`${inter.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
+      <head>
+        <SystemThemeScript />
+      </head>
       <body className="min-h-full bg-[var(--surface-subtle)] text-[var(--ink)]">
+        <SystemThemeSync />
         <AuthProvider hasCookie={await hasSessionCookie()}>{children}</AuthProvider>
       </body>
     </html>

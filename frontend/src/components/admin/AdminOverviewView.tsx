@@ -179,7 +179,7 @@ export function AdminOverviewView({
                       {formatAdminInteger(data.totals.active_companies)} ativas
                     </p>
                   </div>
-                  <Building2 className="h-5 w-5 text-[var(--navy-800)]" aria-hidden="true" />
+                  <Building2 className="h-5 w-5 text-[var(--link)]" aria-hidden="true" />
                 </div>
               </CardContent>
             </Card>
@@ -196,7 +196,7 @@ export function AdminOverviewView({
                       {formatAdminInteger(data.totals.active_users)} ativos
                     </p>
                   </div>
-                  <Users className="h-5 w-5 text-[var(--navy-800)]" aria-hidden="true" />
+                  <Users className="h-5 w-5 text-[var(--link)]" aria-hidden="true" />
                 </div>
               </CardContent>
             </Card>
@@ -213,7 +213,7 @@ export function AdminOverviewView({
                       {formatAdminInteger(data.signups.projects_30d)} nos últimos 30 dias
                     </p>
                   </div>
-                  <FolderKanban className="h-5 w-5 text-[var(--navy-800)]" aria-hidden="true" />
+                  <FolderKanban className="h-5 w-5 text-[var(--link)]" aria-hidden="true" />
                 </div>
               </CardContent>
             </Card>
