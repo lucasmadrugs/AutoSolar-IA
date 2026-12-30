@@ -59,7 +59,6 @@ LEGACY_CLIENTS = {
     "test_cpfl_validation",
     "test_crm",
     "test_dossier_crosscheck_manifest",
-    "test_energisa_electrical_validations",
     "test_energisa_guided_flow_complete",
     "test_energisa_v9",
     "test_engineering_result_single_source",
@@ -97,6 +96,6 @@ def legacy_registration_client():
     with pytest.MonkeyPatch.context() as patch:
         for name in LEGACY_CLIENTS:
             module = sys.modules.get(name)
-            if module and module.TestClient is TestClient:
+            if getattr(module, "TestClient", None) is TestClient:
                 patch.setattr(module, "TestClient", LegacyFixtureClient)
         yield
