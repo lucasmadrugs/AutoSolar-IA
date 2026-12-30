@@ -4,6 +4,8 @@ image="${1:?Informe a imagem local}"
 # O banco de teste e os arquivos gerados morrem com o container.
 cid=$(docker run -d --network none -e APP_ENV=test \
   -e DATABASE_URL=sqlite:////home/autosolar/smoke.db \
+  -e ENTITLEMENT_HMAC_KEY="$(openssl rand -hex 32)" \
+  -e ENTITLEMENT_HMAC_LEGACY_KEYS="test:$(openssl rand -hex 32)" \
   -e JWT_SECRET_KEY="$(openssl rand -hex 48)" "$image")
 cleanup() {
   if [[ $? != 0 ]]; then docker logs "$cid"; fi
@@ -23,7 +25,15 @@ docker exec "$cid" bash -ec '
     python -c "import json,sys; assert json.load(sys.stdin)[\"status\"] == \"ok\""
 '
 docker exec -i "$cid" python - <<'PY'
+import os
 from pathlib import Path
+
+# docker exec herda a configuração inicial. O PID 1 é o Next após o exec do entrypoint.
+keys = {"ENTITLEMENT_HMAC_KEY", "ENTITLEMENT_HMAC_LEGACY_KEYS"}
+assert keys <= os.environ.keys()
+next_names = {entry.split(b"=", 1)[0] for entry in Path("/proc/1/environ").read_bytes().split(b"\0")}
+assert all(key.encode() not in next_names for key in keys)
+
 from PIL import Image, ImageDraw, ImageFont
 import pytesseract
 from weasyprint import HTML

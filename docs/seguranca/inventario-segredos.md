@@ -23,7 +23,7 @@ Revisão de código e histórico em 30/12/2026, base `35f6719`. Os locais e aces
 
 ## Pontos para a operação
 
-- O entrypoint retira várias credenciais do ambiente antes de iniciar o Next.js. Na revisão, as duas variáveis HMAC não estavam nessa remoção. Se definidas no serviço conjunto, o processo servidor do Next também as herda. Não há evidência de envio ao navegador. A restrição dessa herança ficou para revisão separada do operador.
+- O entrypoint inicia o backend e remove `ENTITLEMENT_HMAC_KEY` e `ENTITLEMENT_HMAC_LEGACY_KEYS` antes de iniciar o Next.js. O teste de contêiner verifica a ausência dessas variáveis no processo do Next sem revelar valores.
 - Manter valores fora de arquivos versionados, registros, relatórios, argumentos de linha de comando e previews. Registrar em cofre o responsável, a versão, a data e o resultado da validação. Não registrar o valor em tickets.
 - Antes de uma rotação, mapear consumidores e restauração. A troca direta de LGPD pode tornar dados ilegíveis. Preservar as versões necessárias de HMAC para consultar direitos antigos. Planejar a invalidação de sessões e links na troca da chave JWT. Validar primeiro em ambiente isolado. Esta auditoria não realizou rotação.
 
