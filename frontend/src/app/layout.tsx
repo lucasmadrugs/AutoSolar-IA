@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { SystemThemeScript, SystemThemeSync } from "@/components/theme/SystemThemeToggle";
 import { hasSessionCookie } from "@/lib/sessionCookies";
+import { siteUrl } from "@/lib/siteUrl";
 import "./globals.css";
 
 import { AuthProvider } from "@/components/auth/AuthProvider";
@@ -41,6 +42,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   applicationName: "AutoSolar IA",
   appleWebApp: { capable: true, title: "AutoSolar IA", statusBarStyle: "default" },
   title: "AUTOSOLAR IA — Engenharia Fotovoltaica Inteligente para Integradores",
