@@ -13,10 +13,12 @@ import {
   Palette,
   PlusCircle,
   Save,
+  ShieldCheck,
   UserCheck,
 } from "lucide-react";
 
 import { MarketingPreference } from "./MarketingPreference";
+import { PrivacyRights } from "./PrivacyRights";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { ImageUploadZone } from "@/components/profile/ImageUploadZone";
 import {
@@ -43,7 +45,7 @@ import { maskCNPJ, maskPhoneBR } from "@/lib/formatters";
 import { PROFESSIONAL_TITLES, type TechnicalProfileInput } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type ProfileTab = "empresa" | "rt" | "proposta" | "comunicacoes";
+type ProfileTab = "empresa" | "rt" | "proposta" | "comunicacoes" | "direitos";
 
 const INITIAL_FORM: TechnicalProfileInput = {
   company_name: "",
@@ -261,6 +263,7 @@ export default function TechnicalProfilePage() {
     { id: "rt", label: "Responsável Técnico", Icon: UserCheck, ready: rtReady },
     { id: "proposta", label: "Identidade da Proposta", Icon: Palette },
     { id: "comunicacoes", label: "Comunicações", Icon: Mail },
+    { id: "direitos", label: "Privacidade e dados", Icon: ShieldCheck },
   ];
 
   return (
@@ -431,6 +434,8 @@ export default function TechnicalProfilePage() {
           </div>
           <div className="surface-sheet h-72 xl:col-span-4" />
         </SkeletonGroup>
+      ) : activeTab === "direitos" ? (
+        user && <PrivacyRights key={user.usuario_id} userId={user.usuario_id} />
       ) : activeTab === "comunicacoes" ? (
         <div className="max-w-3xl">
           {user && <MarketingPreference key={user.usuario_id} />}

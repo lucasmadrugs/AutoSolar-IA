@@ -1649,3 +1649,29 @@ export async function downloadModuleConferencePdf(
   return triggerBrowserDownload(blob, filename);
 }
 
+
+export type RightsScope = "personal" | "company" | "review";
+
+export async function getRightsScope(userId: string) {
+  const response = await apiFetch("/api/v1/auth/rights", { cache: "no-store" });
+  const result = await handleResponse<{ usuario_id: string; scope: RightsScope }>(response);
+  if (result.usuario_id !== userId) throw new Error("A conta mudou.");
+  return result.scope;
+}
+
+export async function exerciseRight(usuario_id: string, current_password: string, confirmation?: string) {
+  const action = confirmation === undefined ? "export" : "delete";
+  // Nunca repetir uma senha ou exclusão automaticamente após troca de sessão.
+  const response = await apiFetch(`/api/v1/auth/rights/${action}`, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ usuario_id, current_password, confirmation }),
+  }, false);
+  if (!response.ok) return handleResponse<void>(response);
+  if (action === "export" && response.headers.get("Content-Type") === "application/zip") {
+    triggerBrowserDownload(await response.blob(), "meus-dados.zip");
+  } else if (action !== "delete" || response.status !== 204) {
+    throw new Error("Não foi possível confirmar a operação.");
+  }
+}
