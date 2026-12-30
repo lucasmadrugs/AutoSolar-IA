@@ -643,7 +643,9 @@ def test_blocker7_degraded_mode_when_011_or_012_tables_missing_without_crashing_
                 conn.execute(text(f"DROP TABLE IF EXISTS {tbl}"))
 
         # Rotas base continuam funcionando.
-        assert admin_c.get("/health").status_code == 200
+        assert admin_c.get("/live").status_code == 200
+        assert admin_c.get("/health").status_code == 503
+        assert admin_c.get("/ready").status_code == 503
         assert admin_c.get("/api/v1/projects").status_code == 200
 
         # CRM, concessões e extração respondem 503 limpo.

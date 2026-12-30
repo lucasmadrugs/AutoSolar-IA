@@ -30,14 +30,14 @@ unset DATABASE_URL JWT_SECRET_KEY SUPABASE_JWT_SECRET LGPD_ENCRYPTION_KEY
 unset SUPABASE_SERVICE_ROLE_KEY S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY
 unset OPENAI_API_KEY GEMINI_API_KEY RESEND_API_KEY AUTH_CAPTCHA_SECRET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
 
-# Aguarda o backend ficar saudável antes de expor o frontend
+# Exponha as rotas de diagnóstico mesmo em degradação. O Render consulta /health.
 BACKEND_READY=0
 for ((i=0; i<${BACKEND_STARTUP_SECONDS:-150}; i++)); do
   if ! kill -0 "$BACKEND_PID" 2>/dev/null; then
     echo "[AutoSolar IA] Backend encerrou no boot. Confira o erro acima e as migrações SQL." >&2
     exit 1
   fi
-  if curl --max-time 2 -fsS http://127.0.0.1:8000/health >/dev/null 2>&1; then
+  if curl --max-time 2 -fsS http://127.0.0.1:8000/live >/dev/null 2>&1; then
     echo "[AutoSolar IA] Backend FastAPI pronto!"
     BACKEND_READY=1
     break

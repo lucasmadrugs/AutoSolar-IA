@@ -574,3 +574,23 @@ def test_postgres_verify_runtime_degraded_without_011_and_012(engine):
         finally:
             database.set_runtime_schema_status(None)
         # Rollback automático ao sair mantém tabelas e dados dos outros testes intactos.
+
+
+@pytest.mark.parametrize("fault", [
+    "DROP TABLE public.beta_interest",
+    "ALTER TABLE public.beta_invites DROP COLUMN revoked_at",
+    "DROP POLICY beta_private ON public.beta_invites",
+    "GRANT SELECT ON public.beta_interest TO autosolar_tenant",
+])
+def test_beta_runtime_degrades_on_incomplete_013(engine, fault):
+    with engine.connect() as conn:
+        try:
+            healthy = database.refresh_postgres_schema_status(conn)
+            assert healthy.beta_ready and healthy.crm_ready and healthy.entitlements_ready
+            conn.exec_driver_sql(fault)
+            degraded = database.verify_postgres_runtime(conn)
+            assert not degraded.beta_ready
+            assert degraded.crm_ready and degraded.entitlements_ready
+        finally:
+            conn.rollback()
+            database.set_runtime_schema_status(None)

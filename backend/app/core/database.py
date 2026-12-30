@@ -33,6 +33,7 @@ ENTITLEMENT_TABLES: tuple[str, ...] = (
     "extraction_ledger_events",
     "entitlement_consumption_signals",
 )
+BETA_TABLES = ("beta_invites", "beta_interest")
 CRM_TABLES: tuple[str, ...] = ("admin_crm_cards", "admin_crm_events")
 
 
@@ -42,6 +43,7 @@ class RuntimeSchemaStatus:
     entitlements_ready: bool = True
     crm_reason: str | None = None
     entitlements_reason: str | None = None
+    beta_ready: bool = True
 
 
 _runtime_schema_status: RuntimeSchemaStatus | None = None
@@ -108,7 +110,7 @@ def _probe_entitlements_postgres(connection) -> tuple[bool, str | None]:
             "JOIN pg_class c ON c.oid = t.tgrelid "
             "WHERE c.relnamespace = 'public'::regnamespace "
             "AND c.relname = ANY(:tbls) "
-            "AND NOT t.tgisinternal "
+            "AND NOT t.tgisinternal AND t.tgenabled IN ('O', 'A') "
             "AND (t.tgname = 'trg_' || c.relname || '_append_only' "
             "  OR t.tgname = 'trg_' || c.relname || '_no_truncate')"
         ),
@@ -140,16 +142,82 @@ def _probe_entitlements_postgres(connection) -> tuple[bool, str | None]:
     return True, None
 
 
+def _manual_tables_ready(connection) -> set[str]:
+    """Uma leitura de catálogo para colunas, chaves e isolamento das tabelas manuais."""
+    from app.models import admin_crm, beta, entitlement  # noqa: F401
+
+    names = list(MANUAL_MIGRATION_TABLES)
+    rows = connection.execute(text("""
+        SELECT c.relname, array_agg(a.attname::text) AS columns
+        FROM pg_class c JOIN pg_attribute a ON a.attrelid=c.oid
+        WHERE c.relnamespace='public'::regnamespace AND c.relname=ANY(:tables)
+          AND a.attnum > 0 AND NOT a.attisdropped AND c.relrowsecurity
+          AND NOT has_table_privilege('autosolar_tenant', c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
+          AND EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid=c.oid AND i.indisprimary AND i.indisvalid)
+        GROUP BY c.relname
+    """), {"tables": names})
+    return {name for name, cols in rows if set(Base.metadata.tables[name].columns.keys()) <= set(cols)}
+
+
+def _probe_beta_postgres(connection) -> bool:
+    return bool(connection.scalar(text("""
+        SELECT count(*)=2 AND (
+            SELECT count(DISTINCT a.attname)=2 FROM pg_index i
+            JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=i.indkey[0]
+            WHERE i.indrelid=to_regclass('public.beta_invites') AND i.indisunique AND i.indisvalid
+              AND i.indnkeyatts=1 AND i.indpred IS NULL AND a.attname IN ('digest','company_id')
+        )
+        FROM pg_policies WHERE schemaname='public' AND tablename=ANY(:tables)
+          AND permissive='RESTRICTIVE' AND policyname='beta_private' AND cmd='ALL'
+          AND 'autosolar_tenant'=ANY(roles) AND qual='false' AND with_check='false'
+    """), {"tables": list(BETA_TABLES)}))
+
+
+def _sqlite_ready(connection, names) -> bool:
+    inspector = inspect(connection)
+    tables = set(inspector.get_table_names())
+    return all(
+        name in tables and set(Base.metadata.tables[name].columns.keys()) <=
+        {c["name"] for c in inspector.get_columns(name)}
+        for name in names
+    )
+
+
+def is_beta_schema_ready(db: Session) -> bool:
+    if db.get_bind().dialect.name != "postgresql":
+        return _sqlite_ready(db.connection(), BETA_TABLES)
+    if _runtime_schema_status is not None:
+        return _runtime_schema_status.beta_ready
+    return refresh_postgres_schema_status(db.connection()).beta_ready
+
+
+def check_readiness(db: Session) -> bool:
+    conn = db.connection()
+    if conn.dialect.name == "postgresql":
+        status = verify_postgres_runtime(conn)
+        return status.crm_ready and status.entitlements_ready and status.beta_ready
+    return _sqlite_ready(conn, MANUAL_MIGRATION_TABLES) and is_entitlements_schema_ready(db)
+
+
 def refresh_postgres_schema_status(connection) -> RuntimeSchemaStatus:
-    """Inspeciona (somente leitura, sem DDL) o estado das migrations manuais 011 e 012 no PostgreSQL."""
+    """Inspeciona (somente leitura, sem DDL) o estado das migrations manuais 011 a 013 no PostgreSQL."""
     crm_ok, crm_reason = _probe_crm_postgres(connection)
     ent_ok, ent_reason = _probe_entitlements_postgres(connection)
+    ready = _manual_tables_ready(connection)
+    if not set(CRM_TABLES) <= ready:
+        crm_ok, crm_reason = False, "Estrutura ou permissões incompletas na 011."
+    if not set(ENTITLEMENT_TABLES) <= ready:
+        ent_ok, ent_reason = False, "Estrutura ou permissões incompletas na 012."
+    beta_ok = set(BETA_TABLES) <= ready and _probe_beta_postgres(connection)
+    if not beta_ok:
+        logger.warning("Convites em modo degradado (migration 013 pendente).")
     if not crm_ok:
         logger.warning("CRM em modo degradado (migration 011 pendente): %s", crm_reason)
     if not ent_ok:
         logger.warning("Concessões em modo degradado (migration 012 pendente): %s", ent_reason)
     status = RuntimeSchemaStatus(
         crm_ready=bool(crm_ok),
+        beta_ready=beta_ok,
         entitlements_ready=bool(ent_ok),
         crm_reason=crm_reason,
         entitlements_reason=ent_reason,
@@ -440,7 +508,7 @@ def init_db() -> None:
 
 
 def verify_postgres_runtime(connection) -> RuntimeSchemaStatus:
-    """Pré-voo sem DDL. Falha apenas em esquema base; 011 (CRM) e 012 (concessões) degradam graciosamente."""
+    """Pré-voo sem DDL. Falha apenas em esquema base; 011 (CRM), 012 (concessões) e 013 (beta) degradam graciosamente."""
     from app.core.security_crypto import get_fernet
 
     get_fernet()

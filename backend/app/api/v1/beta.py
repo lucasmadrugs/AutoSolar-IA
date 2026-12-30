@@ -23,7 +23,7 @@ from app.models.integrador import Usuario
 from app.schemas.admin_crm import CardFields, Short, Strict
 from app.services import admin_crm, rate_limit_service
 from app.services.admin_service import enforce_admin_rate_limit
-from app.services.beta_access import check_cnpj, digest, limit_attempt, pending
+from app.services.beta_access import check_cnpj, digest, limit_attempt, pending, require_beta
 
 
 class PrivateRoute(APIRoute):
@@ -77,6 +77,7 @@ def public_settings():
 
 @public.post("/waitlist", status_code=202)
 def waitlist(payload: Interest, request: Request, db: Session = Depends(get_db)):
+    require_beta(db, crm=True)
     ip = extract_client_ip(request)
     email = payload.email.lower()
     limit_attempt(db, "beta_waitlist", ip, email)
@@ -123,6 +124,7 @@ def admin_session(
 ):
     enforce_admin_rate_limit(db, ctx=ctx, is_search=False)
     with Session(db.get_bind(), autoflush=False) as service:
+        require_beta(service, crm=True)
         yield service
 
 

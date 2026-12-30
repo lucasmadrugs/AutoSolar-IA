@@ -57,3 +57,61 @@ def test_sqlite_and_literal_loopback_need_no_prompt():
 
     with ddl_guard("sqlite:///:memory:"), ddl_guard("postgresql://127.0.0.1/test"):
         pass
+
+
+@pytest.fixture
+def local_api(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+    from app.main import app
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'schema.db'}")
+    database.Base.metadata.create_all(engine)
+
+    def override():
+        with Session(engine) as db:
+            yield db
+
+    monkeypatch.setitem(app.dependency_overrides, database.get_db, override)
+    yield TestClient(app, raise_server_exceptions=False), engine
+    engine.dispose()
+
+
+@pytest.mark.parametrize("table", ["admin_crm_cards", "entitlement_ledger_events", "beta_invites", "beta_interest"])
+def test_readiness_tracks_missing_schema_and_recovery(local_api, table):
+    client, engine = local_api
+    assert client.get("/health").json() == {"status": "ok"}
+    with engine.begin() as conn:
+        conn.exec_driver_sql(f"DROP TABLE {table}")
+    for url in ("/health", "/ready"):
+        result = client.get(url)
+        assert result.status_code == 503
+        assert result.json() == {"status": "unavailable"}
+    assert client.get("/live").json() == {"status": "ok"}
+    database.Base.metadata.create_all(engine)
+    assert client.get("/ready").status_code == 200
+
+
+def test_beta_missing_is_named_and_does_not_write(local_api):
+    from sqlalchemy import text
+
+    client, engine = local_api
+    with engine.begin() as conn:
+        conn.exec_driver_sql("DROP TABLE beta_interest")
+    data = dict(name="Solar", contact="Teste", city="Campinas", uf="SP",
+                email="teste@example.org", utilities=["CPFL"], consent=True)
+    result = client.post("/api/v1/auth/waitlist", json=data)
+    assert result.status_code == 503 and "013" in result.text
+    with engine.connect() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM admin_crm_cards")) == 0
+
+
+def test_liveness_without_database(local_api, monkeypatch):
+    client, engine = local_api
+    failed = Mock(side_effect=RuntimeError("detalhe interno"))
+    monkeypatch.setattr(engine, "connect", failed)
+    assert client.get("/live").status_code == 200
+    failed.assert_not_called()
+    result = client.get("/health")
+    assert result.status_code == 503 and "detalhe interno" not in result.text

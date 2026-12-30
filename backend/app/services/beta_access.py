@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.beta import BETA_QUOTA_KEY, beta, captcha_required
 from app.core.config import settings
+from app.core.database import is_beta_schema_ready, is_crm_schema_ready, is_entitlements_schema_ready
 from app.core.password_policy import validate_password_policy
 from app.core.security_crypto import email_lookup, hash_cpf_cnpj
 from app.models.beta import BetaInvite, utcnow
@@ -63,7 +64,18 @@ def pending(now):
     return (BetaInvite.used_at.is_(None), BetaInvite.revoked_at.is_(None), BetaInvite.expires_at > now)
 
 
+def require_beta(db: Session, *, crm: bool = False) -> None:
+    if not is_beta_schema_ready(db):
+        raise HTTPException(503, "Convites do beta indisponíveis. Verifique a migração 013.")
+    if crm and not is_crm_schema_ready(db):
+        raise HTTPException(503, "CRM indisponível. Verifique a migração 011.")
+
+
 def guard_registration(db: Session, payload, ip: str) -> None:
+    if beta.beta_closed or payload.invite_code:
+        require_beta(db)
+        if not is_entitlements_schema_ready(db):
+            raise HTTPException(503, "Concessões indisponíveis. Verifique a migração 012.")
     email = payload.email.strip().lower()
     limit_attempt(db, "beta_register", ip, email)
     protected = captcha_required()
