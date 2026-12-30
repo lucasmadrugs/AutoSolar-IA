@@ -405,19 +405,14 @@ async def save_equipment_pdf(
     db: Session,
     integrador_id: str | None = None,
 ) -> tuple[str | None, str | None]:
-    if upload is None or not upload.filename:
+    if upload is None:
         return None, None
-    from app.core.file_security import read_upload_limited, validate_pdf_bytes
+    from app.core.file_security import read_upload_limited, upload_metadata, validate_pdf_bytes
 
-    original = Path(upload.filename).name
-    if not original.lower().endswith(".pdf"):
-        raise HTTPException(
-            status_code=400,
-            detail=f"O arquivo '{original}' deve estar no formato PDF (.pdf).",
-        )
+    upload_metadata(upload, {".pdf"})
     raw = await read_upload_limited(upload, MAX_EQUIPMENT_PDF_BYTES)
     validate_pdf_bytes(raw, max_pages=MAX_EQUIPMENT_PDF_PAGES)
-    stored = f"{prefix}_{uuid.uuid4().hex[:10]}_{_slugify(Path(original).stem)}.pdf"
+    stored = f"{prefix}_{uuid.uuid4().hex}.pdf"
     if integrador_id:
         from urllib.parse import quote
         from app.services.storage_service import build_tenant_storage_key, put_private_bytes
@@ -431,7 +426,8 @@ async def save_equipment_pdf(
         return stored, f"/api/v1/storage/asset?key={quote(storage_key, safe='')}"
 
     target = settings.equipment_assets_path / stored
-    target.write_bytes(raw)
+    with target.open("xb") as stream:
+        stream.write(raw)
     return stored, f"/equipment-assets/{stored}"
 
 

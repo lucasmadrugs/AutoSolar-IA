@@ -76,7 +76,7 @@ app.add_middleware(
         "X-Draft-Etapa",
         "X-Draft-Subetapa",
     ],
-    expose_headers=["X-Project-Version", "ETag", "X-Idempotent-Replay", "X-Correlation-ID", "X-Generation-State"],
+    expose_headers=["X-Project-Version", "ETag", "X-Idempotent-Replay", "X-Correlation-ID", "X-Generation-State", "X-Upload-Error", "X-Upload-Scan"],
 )
 
 app.add_api_route(

@@ -100,6 +100,8 @@ class Settings(BaseSettings):
     quota_user_hourly_limit: int = 60
     guard_max_concurrency_libreoffice: int = 1
     invoice_ocr_enabled: bool = False
+    upload_scan_required: bool = False  # obrigatório em produção e staging, mesmo com false
+    upload_scan_timeout_seconds: float = Field(15, gt=0, le=120)
     # Custos operacionais, independentes de plano. Zero mantém IA paga fechada.
     ai_call_max_cents: int = Field(0, ge=0, le=2_147_483_647)
     ai_tenant_daily_cents: int = Field(0, ge=0)

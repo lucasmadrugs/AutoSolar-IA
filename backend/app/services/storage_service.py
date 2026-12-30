@@ -24,6 +24,7 @@ from app.core.file_security import (
     MAX_PDF_PAGES_NORMA,
     MAX_PDF_PAGES_STANDARD,
     read_upload_limited,
+    upload_metadata,
     sniff_safe_inline_mime,
     validate_tenant_storage_key,
     validate_uploaded_file_content,
@@ -688,32 +689,22 @@ async def save_uploaded_file(
     """
     Valida magic bytes + estrutura real e grava um upload no bucket privado isolado por tenant:
       tenants/{integrador_id}/projetos/{projeto_id}/{tipo_documento}/{arquivo}
-    Ignora o MIME enviado pelo cliente e persiste apenas o MIME derivado da validação.
+    Exige coerência entre tipo declarado e conteúdo comprovado.
     """
-    original_name = Path(upload.filename or "arquivo").name
-    ext = Path(original_name).suffix.lower()
-
-    allowed_exts = ALLOWED_EXTENSIONS_BY_CATEGORY.get(category)
-    if category=="invoice" and ext not in allowed_exts:
-        raise HTTPException(400, "Para faturas, envie PDF, JPG ou PNG. Converta HEIC ou WebP antes de enviar.", headers={"X-Invoice-Error":"invalid_file"})
-    if allowed_exts and ext not in allowed_exts:
-        allowed_str = ", ".join(sorted(allowed_exts))
-        raise HTTPException(
-            status_code=400,
-            detail=f"Formato inválido ({ext or 'sem extensão'}). Formatos aceitos: {allowed_str}.",
-        )
+    try:
+        original_name, ext = upload_metadata(upload, ALLOWED_EXTENSIONS_BY_CATEGORY.get(category, set()))
+    except HTTPException as exc:
+        if category == "invoice" and exc.headers["X-Upload-Error"] == "extension_not_allowed":
+            exc.detail = "Para faturas, envie PDF, JPG ou PNG. Converta HEIC ou WebP antes de enviar."
+            exc.headers["X-Invoice-Error"] = "invalid_file"
+        raise
 
     try:
         raw_bytes = await read_upload_limited(upload, MAX_FILE_SIZE_BYTES)
         art_fields, art_pages = None, None
         if category.startswith("ess_") and category in ALLOWED_EXTENSIONS_BY_CATEGORY:
             from app.services.art_evidence import inspect_passive_pdf
-            try:
-                await inspect_passive_pdf(raw_bytes, integrador_id)
-            except HTTPException as exc:
-                if exc.status_code != 422:
-                    raise
-                raise HTTPException(422, "Envie um PDF legível, sem conteúdo ativo e com até 15 páginas.") from exc
+            await inspect_passive_pdf(raw_bytes, integrador_id)
             verified_mime = "application/pdf"
         elif category == "art_assinada":
             from app.services.art_evidence import inspect_pdf
@@ -724,12 +715,17 @@ async def save_uploaded_file(
                 ext, raw_bytes, max_pdf_pages=15 if category=="invoice" else MAX_PDF_PAGES_STANDARD,
             )
     except HTTPException as exc:
-        if category=="art_assinada" and exc.status_code==400:
-            raise HTTPException(422,exc.detail,headers={"X-Art-Error":"art_pdf_size"}) from exc
-        if category=="invoice":
-            reason=str(exc.detail)
-            code="image_too_large" if "pixels" in reason else "pdf_pages" if "páginas" in reason else "invalid_file"
-            exc.detail=f"{code}: {reason}"
+        headers = dict(exc.headers or {})
+        headers.setdefault("X-Upload-Error", headers.get("X-Art-Error", "invalid_content"))
+        exc.headers = headers
+        if category == "art_assinada" and exc.status_code == 400:
+            exc.status_code = 422
+            headers["X-Art-Error"] = "art_pdf_size"
+        if category == "invoice" and exc.status_code == 400:
+            reason = str(exc.detail)
+            code = "image_too_large" if "pixels" in reason else "pdf_pages" if "páginas" in reason else "invalid_file"
+            headers["X-Invoice-Error"] = code
+            exc.detail = f"{code}: {reason}"
         raise
 
     has_transparency: bool | None = None
@@ -801,82 +797,9 @@ async def save_uploaded_file(
 
 NORMA_MAX_FILE_SIZE_BYTES = 30 * 1024 * 1024  # 30 MB
 
-NORMA_ALLOWED_EXTENSIONS: dict[str, tuple[str, set[str]]] = {
-    ".pdf": ("PDF", {"application/pdf"}),
-    ".docx": (
-        "DOCX",
-        {
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "application/zip",
-            "application/octet-stream",
-        },
-    ),
-    ".doc": (
-        "DOC",
-        {
-            "application/msword",
-            "application/octet-stream",
-        },
-    ),
-    ".odt": (
-        "ODT",
-        {
-            "application/vnd.oasis.opendocument.text",
-            "application/zip",
-            "application/octet-stream",
-        },
-    ),
-    ".xlsx": (
-        "XLSX",
-        {
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "application/zip",
-            "application/octet-stream",
-        },
-    ),
-    ".xlsm": (
-        "XLSM",
-        {
-            "application/vnd.ms-excel.sheet.macroenabled.12",
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "application/zip",
-            "application/octet-stream",
-        },
-    ),
-    ".xls": (
-        "XLS",
-        {
-            "application/vnd.ms-excel",
-            "application/octet-stream",
-        },
-    ),
-    ".dwg": (
-        "DWG/DXF",
-        {
-            "application/acad",
-            "image/vnd.dwg",
-            "application/dwg",
-            "application/x-dwg",
-            "application/octet-stream",
-        },
-    ),
-    ".dxf": (
-        "DWG/DXF",
-        {
-            "application/dxf",
-            "image/vnd.dxf",
-            "text/plain",
-            "application/octet-stream",
-        },
-    ),
-    ".zip": (
-        "ZIP",
-        {
-            "application/zip",
-            "application/x-zip-compressed",
-            "application/octet-stream",
-        },
-    ),
+NORMA_FORMATS = {
+    ".pdf": "PDF", ".docx": "DOCX", ".doc": "DOC", ".odt": "ODT", ".xlsx": "XLSX",
+    ".xls": "XLS", ".dwg": "DWG/DXF", ".dxf": "DWG/DXF", ".zip": "ZIP",
 }
 
 
@@ -922,17 +845,8 @@ async def save_norma_uploaded_file(
     Valida extensão, magic bytes, estrutura real (incluindo proteção zip-slip/zip-bomb)
     e tamanho (<= 30 MB), gravando com MIME derivado exclusivamente da validação.
     """
-    original_name = Path(upload.filename or "documento").name
-    ext = Path(original_name).suffix.lower()
-
-    if ext not in NORMA_ALLOWED_EXTENSIONS:
-        allowed_str = ", ".join(sorted(NORMA_ALLOWED_EXTENSIONS.keys()))
-        raise HTTPException(
-            status_code=400,
-            detail=f"Extensão não permitida ({ext or 'sem extensão'}). Aceitos: {allowed_str}.",
-        )
-
-    formato_label, _ = NORMA_ALLOWED_EXTENSIONS[ext]
+    original_name, ext = upload_metadata(upload, set(NORMA_FORMATS))
+    formato_label = NORMA_FORMATS[ext]
     raw_bytes = await read_upload_limited(upload, NORMA_MAX_FILE_SIZE_BYTES)
     resolved_mime = validate_uploaded_file_content(
         ext,

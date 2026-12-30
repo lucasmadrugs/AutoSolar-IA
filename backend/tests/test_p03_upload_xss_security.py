@@ -78,7 +78,7 @@ def env(tmp_path, monkeypatch):
     return TestClient(app, client=("198.51.100.41", 51001)), TestClient(app, client=("198.51.100.42", 51002))
 
 
-def test_p03_html_renamed_to_pdf_or_jpg_is_rejected_and_client_mime_ignored(env):
+def test_p03_html_renamed_to_pdf_or_jpg_is_rejected_and_client_mime_checked(env):
     client_a, _ = env
     _register(client_a, "upload.a@solar.test", "Empresa A")
 
@@ -99,21 +99,32 @@ def test_p03_html_renamed_to_pdf_or_jpg_is_rejected_and_client_mime_ignored(env)
     )
     assert bad_jpg.status_code == 400
 
-    # PDF legítimo enviado com MIME forjado `text/html` grava MIME derivado `application/pdf`
+    # Conteúdo legítimo com MIME forjado também deve ser recusado.
+    for name, data in (("conta.pdf", _make_valid_pdf()), ("memorial.docx", _make_valid_docx())):
+        mismatch = client_a.post(
+            "/api/v1/extraction/attachment",
+            headers={"X-Declaracao": "dados-cliente-v1"},
+            files={"file": (name, data, "text/html")},
+        )
+        assert mismatch.status_code == 415
+        assert mismatch.headers["X-Upload-Error"] == "mime_mismatch"
+
+    # PDF íntegro e MIME correspondente.
     valid_pdf = _make_valid_pdf()
     ok_pdf = client_a.post(
         "/api/v1/extraction/attachment",
         headers={"X-Declaracao": "dados-cliente-v1"},
-        files={"file": ("conta_valida.pdf", valid_pdf, "text/html")},
+        files={"file": ("conta_valida.pdf", valid_pdf, "application/pdf")},
     )
     assert ok_pdf.status_code == 200, ok_pdf.text
     assert ok_pdf.json()["content_type"] == "application/pdf"
 
-    # DOCX legítimo enviado com MIME forjado `text/html` grava MIME OOXML canônico
+    # DOCX legítimo preserva o MIME canônico.
     ok_docx = client_a.post(
         "/api/v1/extraction/attachment",
         headers={"X-Declaracao": "dados-cliente-v1"},
-        files={"file": ("memorial.docx", _make_valid_docx(), "text/html")},
+        files={"file": ("memorial.docx", _make_valid_docx(),
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
     )
     assert ok_docx.status_code == 200, ok_docx.text
     assert ok_docx.json()["content_type"] == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
