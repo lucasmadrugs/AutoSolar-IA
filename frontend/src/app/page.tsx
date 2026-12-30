@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { hasSessionCookie } from "@/lib/sessionCookies";
+import { siteUrl } from "@/lib/siteUrl";
 import { Hero, Pillars, StartButton } from "@/components/landing/Hero";
 import { Comparison, Deliverables, Steps } from "@/components/landing/Workflow";
 import { LandingHeader } from "@/components/landing/LandingHeader";
@@ -11,10 +12,10 @@ import { distribuidoras } from "@/components/landing/distribuidoras";
 import s from "@/components/landing/landing.module.css";
 
 const title = "AutoSolar IA | Engenharia fotovoltaica para integradoras";
-const description = "Da leitura da fatura ao dossiê de homologação. Dimensionamento elétrico determinístico, proposta com payback, espelho para emissão da ART/TRT, unifilar .DXF e memorial para integradoras solares.";
+const description = "Da leitura da fatura ao dossiê para a concessionária. Dimensionamento elétrico determinístico, proposta com payback, espelho para emissão da ART/TRT, unifilar .DXF e memorial para integradoras solares. O protocolo é feito pelo integrador.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://autosolar-ia.onrender.com"),
+  metadataBase: new URL(siteUrl()),
   title,
   description,
   alternates: { canonical: "/" },
