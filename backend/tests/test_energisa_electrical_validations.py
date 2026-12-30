@@ -426,6 +426,7 @@ def test_api_blocks_hard_violations_and_inactive_inmetro_but_allows_study_with_p
     import json
     from uuid import uuid4
     from fastapi.testclient import TestClient
+    from legal_fixtures import accepted_documents
     from sqlalchemy import create_engine
     from sqlalchemy.orm import Session
     from app.core import database
@@ -451,6 +452,7 @@ def test_api_blocks_hard_violations_and_inactive_inmetro_but_allows_study_with_p
             "/api/v1/auth/register",
             headers={"X-Declaracao": "privacidade-v1"},
             json={
+                "acceptances": accepted_documents(),
                 "nome_empresa": "Solar Val7 Ltda",
                 "nome_usuario": "Eng. Val7",
                 "email": f"val7-{uuid4().hex[:6]}@example.org",

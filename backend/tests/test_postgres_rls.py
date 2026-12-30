@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from legal_fixtures import accepted_documents
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -25,7 +26,7 @@ def engine(monkeypatch):
         database.init_db()
         root = Path(__file__).resolve().parents[1] / "migrations/sql"
         with engine.begin() as conn:
-            for number in range(4, 14):
+            for number in range(4, 15):
                 conn.execute(text(next(root.glob(f"{number:03d}_*.sql")).read_text()))
             conn.execute(text((root / "rls_autosolar.sql").read_text()))
         yield engine
@@ -67,7 +68,7 @@ def test_rls_postgres(engine, monkeypatch):
         email = f"{uuid4()}@example.org"
         login = {"email": email, "password": "TesteSolar123"}
         registration = client.post("/api/v1/auth/register", headers={"X-Declaracao": "privacidade-v1"},
-                                   json={**login, "nome_empresa": "Solar", "nome_usuario": "Teste"})
+                                   json={"acceptances": accepted_documents(), **login, "nome_empresa": "Solar", "nome_usuario": "Teste"})
         assert registration.status_code == 201, registration.text
         tenant = registration.json()["user"]["integrador_id"]
         assert client.post("/api/v1/auth/login", json=login).status_code == 200
@@ -295,7 +296,7 @@ def test_postgres_quota_races(engine, monkeypatch, tmp_path, kind):
     monkeypatch.setattr(settings, "quota_free_cad_daily", 1)
     client = TestClient(app, client=(f"2001:db8::{uuid4().hex[:4]}", 50000))
     res = client.post("/api/v1/auth/register", headers={"X-Declaracao": "privacidade-v1"},
-                      json={"nome_empresa": "Teste", "nome_usuario": "Teste", "email": f"{uuid4()}@example.org",
+                      json={"acceptances": accepted_documents(), "nome_empresa": "Teste", "nome_usuario": "Teste", "email": f"{uuid4()}@example.org",
                             "password": uuid4().hex})
     assert res.status_code == 201
     user = res.json()["user"]
