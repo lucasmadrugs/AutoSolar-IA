@@ -165,10 +165,12 @@ def test_energisa_escopo_dps_e_dossie():
     assert "16 mm²" in energisa_entrance_spd("urbano_com_pda")
     assert "confirmar" in energisa_entrance_spd(None)
     p = reference_project("Energisa PB", "Trifásico", 20, 585, 1300)
-    for options in ({"sheet_format": "A3"},
-                    {"mode": "simplified"}, {"utility_override": "Energisa"}):
+    # Bug 1 (2026-12-29): A3 explícito força A1 nativo; simplified/override seguem universal com motivo.
+    _, preview = generate_unifilar_bundle(p, None, UnifilarRequest(sheet_format="A3"))
+    assert not preview.usa_base_universal and preview.sheet_format == "A1"
+    for options in ({"mode": "simplified"}, {"utility_override": "Energisa"}):
         _, preview = generate_unifilar_bundle(p, None, UnifilarRequest(**options))
-        assert preview.usa_base_universal
+        assert preview.usa_base_universal and preview.motivo_base_universal
     p.status = "draft"
     raw, content = generate_unifilar_pdf(p, None)
     doc = ezdxf.read(io.StringIO(raw.decode()))
@@ -207,7 +209,7 @@ def test_borborema_sem_equivalencia_presumida(api):
     project = reference_project(key, "Bifásico", 8, 555, 500)
     _, preview = generate_unifilar_bundle(project, None, UnifilarRequest())
     assert "Borborema" in preview.pendencias_entrada[0]
-    assert preview.mandatory_notes[0].startswith("Modelo Universal")
+    assert preview.mandatory_notes[0].startswith("BASE UNIVERSAL DE ESTUDO — ")
     assert "NDU" not in preview.norm_code
     assert preview.concessionaria_slug == "energisa-borborema"
     assert preview.usa_base_universal and preview.tipo_evidencia == "pendente_documento"
