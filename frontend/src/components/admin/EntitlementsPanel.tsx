@@ -518,14 +518,14 @@ export function EntitlementsPanel() {
             </Card>
 
             {detail.fraud_alerts.length > 0 && (
-              <Card className="border-amber-300 bg-amber-50/70">
+              <Card className="border-[var(--warning-border)] bg-[var(--warning-bg)]">
                 <CardHeader className="pb-2">
-                  <CardTitle className="flex items-center gap-2 text-base text-amber-950">
-                    <AlertTriangle className="h-4 w-4 text-amber-700" aria-hidden="true" />
+                  <CardTitle className="flex items-center gap-2 text-base text-[var(--warning-text)]">
+                    <AlertTriangle className="h-4 w-4 text-[var(--warning-icon)]" aria-hidden="true" />
                     Sinais antifraude para revisão humana ({detail.fraud_alerts.length})
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-2 text-sm text-amber-950">
+                <CardContent className="space-y-2 text-sm text-[var(--warning-text)]">
                   <p className="text-xs">
                     Sinais nunca bloqueiam automaticamente. Empresas legítimas podem compartilhar o mesmo RT.
                   </p>
@@ -533,7 +533,7 @@ export function EntitlementsPanel() {
                     {detail.fraud_alerts.map((alert) => (
                       <li
                         key={alert.signal_type}
-                        className="space-y-1.5 rounded-lg border border-amber-200 bg-white/70 px-3 py-2 text-xs"
+                        className="space-y-1.5 rounded-lg border border-[var(--warning-border)]/70 bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)]"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-semibold">{alert.signal_label}</span>
@@ -544,13 +544,13 @@ export function EntitlementsPanel() {
                         </div>
                         {alert.other_companies && alert.other_companies.length > 0 && (
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-amber-900">Outra(s) empresa(s):</span>
+                            <span className="text-[var(--ink-muted)]">Outra(s) empresa(s):</span>
                             {alert.other_companies.map((other, idx) =>
                               other.company_id ? (
                                 <Link
                                   key={`${other.company_id}-${idx}`}
                                   href={`/admin/concessoes?company=${encodeURIComponent(other.company_id)}`}
-                                  className="font-semibold underline"
+                                  className="font-semibold text-[var(--link)] underline"
                                 >
                                   {other.company_name} ({other.cnpj_masked || `hash ${other.cnpj_hash_short}`})
                                 </Link>
@@ -580,7 +580,7 @@ export function EntitlementsPanel() {
                   </CardHeader>
                   <CardContent className="space-y-4">
                     {!detail.cnpj_verified && (
-                      <p className="rounded-[var(--radius-control)] border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950">
+                      <p className="rounded-[var(--radius-control)] border border-[var(--warning-border)] bg-[var(--warning-bg)] p-2.5 text-xs text-[var(--warning-text)]">
                         Para evitar concessões órfãs, cadastre/corrija um CNPJ válido (com dígitos verificadores) antes de conceder.
                       </p>
                     )}
@@ -1285,7 +1285,7 @@ export function EntitlementsPanel() {
                         <Badge variant="destructive">Suspensa ({item.suspension_scope})</Badge>
                       )}
                       {item.fraud_alerts_count > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded-[var(--radius-stamp)] border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                        <span className="inline-flex items-center gap-1 rounded-[var(--radius-stamp)] border border-[var(--warning-border)] bg-[var(--warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--warning-text)]">
                           <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                           {item.fraud_alerts_count} alerta(s)
                         </span>

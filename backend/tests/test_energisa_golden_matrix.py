@@ -5,6 +5,7 @@ import io
 import json
 import os
 import zipfile
+from collections import Counter
 from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
@@ -16,8 +17,10 @@ import pytest
 from pypdf import PdfReader
 
 from app.models.project import Project
+from app.schemas.cad import UnifilarRequest
 from app.schemas.homologation import HomologationConfigInput
 from app.services.art_service import build_art_draft
+from app.services.cad_reference import reference_project
 from app.services.cad_service import generate_unifilar_bundle
 from app.services.dossier_crosscheck import run_dossier_crosscheck
 from app.services.dossier_manifest import build_dossier_manifest
@@ -378,28 +381,25 @@ def _read_xlsm_cells(xlsm_bytes: bytes) -> dict[str, dict[str, str | None]]:
 
 
 def _dxf_semantic_summary(project: Project) -> dict:
-    from app.schemas.cad import UnifilarRequest
-
-    try:
-        dxf_bytes, _ = generate_unifilar_bundle(project, _profile(), UnifilarRequest(sheet_format="A1"))
-        doc = ezdxf.read(io.StringIO(dxf_bytes.decode("utf-8", errors="ignore")))
-        auditor = doc.audit()
-        texts = sorted(
-            {
-                str(e.dxf.text).strip()
-                for e in doc.modelspace()
-                if e.dxftype() == "TEXT" and str(e.dxf.text).strip()
-            }
-        )
-        return {
-            "layers": sorted(l.dxf.name for l in doc.layers if l.dxf.name != "0"),
-            "audit_errors": len(auditor.errors),
-            "contains_client": any(project.client_name in t for t in texts),
-            "contains_inverter": any(project.inverter_model in t for t in texts),
-            "text_count": len(texts),
+    dxf_bytes, preview = generate_unifilar_bundle(project, _profile(), UnifilarRequest(sheet_format="A1"))
+    # Cenário 01 mantém a prova da base universal por dimensionamento incompleto.
+    assert preview.usa_base_universal and "dimensionamento sem" in preview.motivo_base_universal
+    doc = ezdxf.read(io.StringIO(dxf_bytes.decode("utf-8", errors="ignore")))
+    auditor = doc.audit()
+    texts = sorted(
+        {
+            str(e.dxf.text).strip()
+            for e in doc.modelspace()
+            if e.dxftype() == "TEXT" and str(e.dxf.text).strip()
         }
-    except Exception as exc:
-        return {"skipped_reason": type(exc).__name__}
+    )
+    return {
+        "layers": sorted(l.dxf.name for l in doc.layers if l.dxf.name != "0"),
+        "audit_errors": len(auditor.errors),
+        "contains_client": any(project.client_name in t for t in texts),
+        "contains_inverter": any(project.inverter_model in t for t in texts),
+        "text_count": len(texts),
+    }
 
 
 def _snapshot_case(
@@ -624,7 +624,6 @@ def _assert_invariants(scenario: str, actual: dict) -> None:
         assert actual["xlsm_mapping_errors"] == []
         assert actual["xlsm_cells"]["vba_sha256_match"]["ok"] == "True"
     if scenario == "01_bi_ate_10kw_sem_beneficiarias":
-        assert "skipped_reason" not in actual["dxf_semantic"]
         assert actual["dxf_semantic"]["audit_errors"] == 0
         assert actual["mirror_semantic"]["has_client_name"] is True
         assert actual["mirror_semantic"]["has_inverter_model"] is True
@@ -702,3 +701,40 @@ def test_matrix_independent_electrical_reference():
             drop_pct = round(100 * resistance * 13.19 / vmp, 2)
             assert dc["dc_voltage_drop_percent"] == drop_pct
             assert dc["dc_voltage_drop_v"] == round(vmp * drop_pct / 100, 2)
+
+
+def test_energisa_native_sheet():
+    project = reference_project("Energisa Sul-Sudeste", "Bifásico", 8, 555, 500)
+    project.status = "dimensionado"
+    data, preview = generate_unifilar_bundle(project, None, UnifilarRequest(sheet_format="A3"))
+    assert not preview.usa_base_universal, preview.motivo_base_universal
+    assert preview.sheet_format == "A1"
+    assert preview.motivo_base_universal is None
+    assert preview.tipo_evidencia == "conforme_texto_norma"
+
+    doc = ezdxf.read(io.StringIO(data.decode("utf-8")))
+    assert not doc.audit().errors
+    meta = doc.ezdxf_metadata()
+    assert meta["concessionaria_slug"] == preview.concessionaria_slug == "energisa-sul-sudeste"
+    assert meta["tipo_evidencia"] == preview.tipo_evidencia
+    assert meta["formato_prancha"] == preview.sheet_format
+    texts = [entity.dxf.text.strip() for entity in doc.modelspace().query("TEXT")]
+    assert not any("BASE UNIVERSAL" in line for line in texts)
+    assert "MEDIÇÃO BIDIRECIONAL" in texts
+    assert any("NDU 013.01" in line for line in texts)
+    assert any("NDU 013.09" in line for line in texts)
+    assert any(project.inverter_model in line for line in texts)
+
+    # Não gravar carimbo, dados pessoais, datas, handles ou bytes voláteis do DXF.
+    actual = {
+        "concessionaria": meta["concessionaria_slug"],
+        "modelo": preview.diagram_model_id,
+        "folha": meta["formato_prancha"],
+        "fonte_sha256": meta["sha256_fonte"],
+        "entidades": dict(Counter(e.dxftype() for e in doc.modelspace())),
+        "camadas": sorted(layer.dxf.name for layer in doc.layers),
+    }
+    target = GOLDEN_DIR / "ess_bi_nativa_a1.json"
+    if UPDATE_GOLDENS:
+        target.write_text(json.dumps(actual, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    assert actual == json.loads(target.read_text(encoding="utf-8"))

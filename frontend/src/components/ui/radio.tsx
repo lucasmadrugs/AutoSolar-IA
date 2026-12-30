@@ -30,15 +30,15 @@ const Radio = React.forwardRef<HTMLInputElement, RadioProps>(
         <span
           aria-hidden="true"
           className={cn(
-            "pointer-events-none flex h-5 w-5 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)] transition-[background-color,border-color] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)]",
-            "peer-checked:border-[var(--navy-950)] peer-checked:bg-[var(--navy-950)]",
+            "pointer-events-none flex h-5 w-5 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)] transition-[background-color,border-color] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)] motion-reduce:transition-none",
+            "peer-checked:border-[var(--control-checked-bg)] peer-checked:bg-[var(--control-checked-bg)]",
             "peer-aria-[invalid=true]:border-[var(--danger)] peer-aria-[invalid=true]:bg-[var(--danger-bg)]",
-            "peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--ink)] peer-focus-visible:shadow-[var(--focus-halo)]",
+            "peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--focus-ring)] peer-focus-visible:shadow-[var(--focus-halo)]",
             "peer-disabled:opacity-55",
             "[&>span]:scale-0 peer-checked:[&>span]:scale-100",
           )}
         >
-          <span className="h-2 w-2 rounded-full bg-[var(--surface)] transition-transform duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)] motion-reduce:transition-none" />
+          <span className="h-2 w-2 rounded-full bg-[var(--control-checked-fg)] transition-transform duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)] motion-reduce:transition-none" />
         </span>
       </span>
     );

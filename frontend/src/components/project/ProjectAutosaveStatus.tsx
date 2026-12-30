@@ -36,21 +36,21 @@ export function ProjectAutosaveStatus({
         title={errorMessage || `Versão atual do projeto: v${versao}`}
         className={cn(
           "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
-          phase === "saved" && "border-emerald-200 bg-emerald-50 text-emerald-800",
+          phase === "saved" && "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]",
           phase === "idle" && "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-muted)]",
-          phase === "dirty" && "border-amber-200 bg-amber-50 text-amber-900",
-          phase === "saving" && "border-sky-200 bg-sky-50 text-sky-900",
-          phase === "offline_retrying" && "border-amber-300 bg-amber-50 text-amber-950",
-          (phase === "conflict" || phase === "error") && "border-red-300 bg-red-50 text-red-900",
+          phase === "dirty" && "border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)]",
+          phase === "saving" && "border-[var(--info-border)] bg-[var(--info-bg)] text-[var(--info-text)]",
+          phase === "offline_retrying" && "border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)]",
+          (phase === "conflict" || phase === "error") && "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]",
         )}
       >
         {phase === "saving" && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
         {(phase === "saved" || phase === "idle") && (
-          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+          <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success-icon)]" aria-hidden="true" />
         )}
-        {phase === "offline_retrying" && <CloudOff className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />}
+        {phase === "offline_retrying" && <CloudOff className="h-3.5 w-3.5 text-[var(--warning-icon)]" aria-hidden="true" />}
         {(phase === "conflict" || phase === "error") && (
-          <AlertTriangle className="h-3.5 w-3.5 text-red-700" aria-hidden="true" />
+          <AlertTriangle className="h-3.5 w-3.5 text-[var(--danger-icon)]" aria-hidden="true" />
         )}
         <span>{label}</span>
         <span className="font-mono text-[10px] opacity-75">v{versao}</span>
@@ -63,7 +63,7 @@ export function ProjectAutosaveStatus({
         </Button>
       )}
       {phase === "conflict" && onOpenConflict && (
-        <Button type="button" variant="outline" size="sm" className="h-7 border-red-300 px-2 text-xs text-red-800 hover:bg-red-50" onClick={onOpenConflict}>
+        <Button type="button" variant="outline" size="sm" className="h-7 border-[var(--danger-border)] px-2 text-xs text-[var(--danger-text)] hover:bg-[var(--danger-bg)]" onClick={onOpenConflict}>
           Resolver conflito
         </Button>
       )}

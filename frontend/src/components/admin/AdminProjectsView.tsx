@@ -54,7 +54,7 @@ const COLUMNS: AdminColumn<AdminProjectItem, AdminProjectSortBy>[] = [
     label: "Código",
     sortKey: "code",
     render: (row) => (
-      <span className="whitespace-nowrap font-mono text-[13px] font-semibold text-[var(--navy-800)]">
+      <span className="whitespace-nowrap font-mono text-[13px] font-semibold text-[var(--link)]">
         {row.code}
       </span>
     ),

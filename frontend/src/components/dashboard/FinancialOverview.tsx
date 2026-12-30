@@ -72,7 +72,7 @@ export function FinancialOverview({ months }: { months: MonthlyFinancialSummary[
                 className={cn(
                   "app-focus min-h-11 cursor-pointer rounded-[var(--radius-stamp)] px-3.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)]",
                   period === n
-                    ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                    ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
                     : "text-[var(--ink-muted)] hover:bg-[var(--surface)] hover:text-[var(--ink)]",
                 )}
               >
@@ -99,7 +99,7 @@ export function FinancialOverview({ months }: { months: MonthlyFinancialSummary[
             <dl className="grid gap-4 @[490px]:grid-cols-2 @[760px]:grid-cols-1">
               <div>
                 <dt className="flex items-center gap-2 text-xs font-semibold text-[var(--ink-muted)]">
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-[2px] bg-[var(--navy-950)]" aria-hidden="true" />
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-[2px] bg-[var(--link)]" aria-hidden="true" />
                   Total faturado no mês
                 </dt>
                 <dd
@@ -181,7 +181,7 @@ export function FinancialOverview({ months }: { months: MonthlyFinancialSummary[
                               key={i}
                               className={cn(
                                 "relative w-[46%]",
-                                i === 0 ? "bg-[var(--navy-950)]" : "bg-[var(--success)]",
+                                i === 0 ? "bg-[var(--link)]" : "bg-[var(--success)]",
                                 amount < 0 ? "rounded-b-[2px]" : "rounded-t-[2px]",
                               )}
                               style={{

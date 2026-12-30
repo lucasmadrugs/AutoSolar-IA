@@ -10,7 +10,7 @@ const buttonVariants = cva(
     "inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-semibold",
     "transition-[color,background-color,border-color,box-shadow,transform]",
     "duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)]",
-    "focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] focus-visible:shadow-[var(--focus-halo)]",
+    "focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] focus-visible:shadow-[var(--focus-halo)]",
     "active:opacity-90 disabled:pointer-events-none disabled:opacity-55 cursor-pointer",
     "[&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
     "motion-reduce:transition-none",
@@ -19,11 +19,11 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-[var(--amber-500)] text-[var(--ink)] hover:bg-[var(--amber-600)]",
+          "bg-[var(--amber-500)] text-[var(--on-amber)] hover:bg-[var(--amber-600)]",
         navy:
-          "bg-[var(--navy-950)] text-[var(--surface)] hover:bg-[var(--navy-800)] focus-visible:outline-[var(--amber-500)]",
+          "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)] hover:bg-[var(--active-bg-hover)]",
         emerald:
-          "bg-[var(--success)] text-[var(--surface)] hover:bg-[var(--success-text)]",
+          "bg-[var(--success)] text-[var(--on-solid)] hover:bg-[var(--success-hover)]",
         outline:
           "border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink-muted)] hover:bg-[var(--surface-subtle)]",
         secondary:
@@ -33,7 +33,7 @@ const buttonVariants = cva(
         ghost:
           "text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]",
         destructive:
-          "bg-[var(--danger)] text-[var(--surface)] hover:bg-[var(--danger-text)]",
+          "bg-[var(--danger)] text-[var(--on-solid)] hover:bg-[var(--danger-hover)]",
       },
       size: {
         default: "min-h-11 rounded-[var(--radius-control)] px-4 py-2.5",

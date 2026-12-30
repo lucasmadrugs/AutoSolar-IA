@@ -172,7 +172,7 @@ export function DocumentsChecklistSidebar({
             aria-expanded={mobileOpen}
             aria-controls={mobileOpen ? mobileDialogId : undefined}
             onClick={() => setMobileOpen(true)}
-            className="app-focus inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-[var(--navy-950)] px-3 text-xs font-semibold text-white"
+            className="app-focus inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--active-border)] bg-[var(--active-bg)] px-3 text-xs font-semibold text-[var(--active-fg)] hover:bg-[var(--active-bg-hover)]"
           >
             Ver checklist
           </button>
