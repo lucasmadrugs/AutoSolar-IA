@@ -27,7 +27,8 @@ def _migrate_sensitive_data(conn: Connection, metadata: MetaData) -> None:
     conn.exec_driver_sql("ALTER TABLE usuarios ADD COLUMN email_hash VARCHAR(64)")
     for model in metadata.sorted_tables:
         fields = [c for c in model.columns if isinstance(c.type, (EncryptedText, EncryptedJSON))]
-        if not fields:
+        # Em PostgreSQL a 015 é manual e pode ainda não ter sido aplicada.
+        if not fields or (model.name == "user_mfa" and not inspector.has_table(model.name)):
             continue
         table = Table(model.name, MetaData(), autoload_with=conn, resolve_fks=False)
         if postgres:
@@ -38,10 +39,12 @@ def _migrate_sensitive_data(conn: Connection, metadata: MetaData) -> None:
                     conn.exec_driver_sql(f'ALTER TABLE "{model.name}" ALTER COLUMN "{field.name}" TYPE TEXT')
 
         fields = [c for c in fields if c.name in table.c]
-        query = select(table.c.id, *(table.c[c.name] for c in fields)).order_by(table.c.id)
+        # A paginação e o UPDATE devem usar a mesma chave, inclusive user_mfa.usuario_id.
+        (pk,) = table.primary_key.columns
+        query = select(pk, *(table.c[c.name] for c in fields)).order_by(pk)
         last = None
         while True:
-            batch = query if last is None else query.where(table.c.id > last)
+            batch = query if last is None else query.where(pk > last)
             rows = conn.execute(batch.limit(100)).mappings().all()
             if not rows:
                 break
@@ -60,8 +63,8 @@ def _migrate_sensitive_data(conn: Connection, metadata: MetaData) -> None:
                         if model.name == "usuarios" and col.name == "email":
                             values["email_hash"] = email_lookup(decoded)
                 if values:
-                    conn.execute(table.update().where(table.c.id == row["id"]).values(**values))
-            last = rows[-1]["id"]
+                    conn.execute(table.update().where(pk == row[pk]).values(**values))
+            last = rows[-1][pk]
     if postgres:
         conn.exec_driver_sql("ALTER TABLE usuarios ALTER COLUMN email_hash SET NOT NULL")
     conn.exec_driver_sql("CREATE UNIQUE INDEX ix_usuarios_email_hash ON usuarios (email_hash)")
