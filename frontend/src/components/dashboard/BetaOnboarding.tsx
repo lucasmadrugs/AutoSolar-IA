@@ -6,7 +6,7 @@ import { Check, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getProjectGuidedFlow } from "@/lib/api";
 import type { AuthUserInfo, DashboardSummary, GuidedFlowResponse } from "@/lib/types";
-import { steps } from "./firstSteps";
+import { steps, utilityStep } from "./firstSteps";
 
 const memory = new Set<string>();
 
@@ -93,6 +93,7 @@ export function BetaChecklist({ user, summary }: { user: AuthUserInfo; summary: 
 
   const done = steps(first, flow);
   if (!visible || !available || !done || done.every(Boolean)) return null;
+  const note = first && flow && utilityStep(flow).note;
   return (
     <section aria-labelledby="beta-steps" className="surface-sheet p-5 text-[var(--ink)]">
       <div className="flex flex-wrap items-center justify-between gap-x-3">
@@ -111,9 +112,7 @@ export function BetaChecklist({ user, summary }: { user: AuthUserInfo; summary: 
           </li>
         ))}
       </ol>
-      {first && !done[1] && (
-        <p className="text-sm">Confira a distribuidora da fatura. Fora do recorte, o projeto segue como estudo.</p>
-      )}
+      {note && <p className="text-sm">{note}</p>}
       {first && <Link href={`/projetos/${first.id}`}
         className="app-focus inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline underline-offset-4">
         Continuar primeiro projeto <ArrowRight size={16} aria-hidden="true" />

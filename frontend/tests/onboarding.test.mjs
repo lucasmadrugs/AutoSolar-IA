@@ -26,6 +26,17 @@ test("primeiros passos seguem a distribuidora e a conclusão real das etapas do 
   assert.equal(steps(project, { ...flow, project_id:"other" }), null);
 });
 
+test("módulo em estudo permite concluir o checklist, mas genérico e revisão pendente não", () => {
+  const { steps } = load("../src/components/dashboard/firstSteps.ts");
+  const study = { ...flow, manifesto: { identidade: { status_modulo: "estacionado" } } };
+  assert.deepEqual(steps(project, study), [true, true, true, true]);
+  assert.equal(steps(project, { ...study, utility_company: " " })[1], false);
+  assert.equal(steps(project, { ...study, revisao_distribuidora_pendente: true })[1], false);
+  assert.equal(steps(project, { ...study, revisao_final: { fora_do_escopo: true } })[1], false);
+  const generic = { ...flow, manifesto: { identidade: { status_modulo: "generico" } } };
+  assert.deepEqual(steps(project, generic), [true, false, true, true]);
+});
+
 test("beta guarda só preferências por conta, devolve foco e retira o checklist concluído", async () => {
   const {outputFiles} = await build({
     stdin: { resolveDir: root, loader: "tsx", contents: `
@@ -49,6 +60,9 @@ test("beta guarda só preferências por conta, devolve foco e retira o checklist
           export default function Link(props){return <a {...props}/>}
           export async function getProjectGuidedFlow(){
             const data = ${JSON.stringify(flow)};
+            if (location.pathname === "/b") data.manifesto.identidade.status_modulo = "estacionado";
+            if (location.pathname === "/generic") data.manifesto.identidade.status_modulo = "generico";
+            if (location.pathname === "/active") data.honest_status = {codigo:"estudo_exportavel"};
             if (!location.search) data.etapas.pop();
             return data;
           }`
@@ -101,10 +115,20 @@ test("beta guarda só preferências por conta, devolve foco e retira o checklist
     await open("b");
     await welcome.waitFor();
     await checklist.waitFor();
+    assert.equal(await page.getByText("Concluído.").count(), 3);
+    assert.equal(await page.getByText(/Módulo em estudo/).count(), 1);
+    assert.equal(await page.getByText(/Fora do recorte/).count(), 0);
     await page.getByRole("button",{name:"Dispensar boas-vindas"}).click();
     await welcome.waitFor({state:"detached"});
     await open("b?generated");
     assert.equal(await welcome.count(),0);
     assert.equal(await checklist.count(),0);
+    await open("generic?generated");
+    await checklist.waitFor();
+    assert.equal(await page.getByText(/Fora do recorte/).count(), 1);
+    assert.equal(await page.getByText(/Módulo em estudo/).count(), 0);
+    await open("active");
+    await checklist.waitFor();
+    assert.equal(await page.getByText(/Projeto em estudo/).count(), 1);
   } finally { await browser.close(); }
 });
