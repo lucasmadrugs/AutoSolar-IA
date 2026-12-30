@@ -4,8 +4,8 @@ import base64
 import hashlib
 import io
 import logging
-import os
 import mimetypes
+import os
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, quote, urlparse
 import boto3
 import httpx
 import jwt
+from botocore.exceptions import BotoCoreError, ClientError
 from cryptography.fernet import InvalidToken
 from fastapi import HTTPException, UploadFile
 from PIL import Image
@@ -320,7 +321,6 @@ def put_private_bytes(
     content_type: str = "application/octet-stream",
 ) -> str:
     """Armazena bytes em bucket 100% privado (local_private gratuito, S3/Cloudflare R2 ou Supabase Storage)."""
-    backend = settings.storage_backend
     if storage_key.startswith("tenants/"):
         from app.models.integrador import Integrador
         from app.services.quota_service import enforce_storage_quota
@@ -335,7 +335,25 @@ def put_private_bytes(
                               incoming_bytes=len(raw_bytes))
         _check_project_budget(storage_key, incoming_bytes=len(raw_bytes))
 
-    if backend == "s3" and settings.s3_bucket_name and settings.s3_access_key_id:
+    try:
+        provider = _write_new_object(storage_key, raw_bytes, content_type)
+    except (httpx.HTTPError, BotoCoreError, OSError):
+        raise upload_error("storage_write", "Não foi possível gravar no armazenamento privado.", 503) from None
+    try:
+        # A promoção de um rascunho pode ocorrer sem o lock de escrita do tenant.
+        _check_project_budget(storage_key)
+    except HTTPException:
+        if not delete_private_file(storage_key, missing_ok=True):
+            raise upload_error("storage_cleanup", "Falha ao remover arquivo excedente.", 503) from None
+        raise
+    return provider
+
+
+def _write_new_object(storage_key: str, raw_bytes: bytes, content_type: str) -> str:
+    backend = settings.storage_backend
+    if backend == "s3":
+        if not settings.s3_bucket_name or not settings.s3_access_key_id:
+            raise upload_error("storage_unconfigured", "O armazenamento privado não está configurado.", 503)
         client = _get_s3_client()
         put_kwargs: dict[str, Any] = {
             "Bucket": settings.s3_bucket_name,
@@ -347,7 +365,12 @@ def put_private_bytes(
         # AES-256 server-side encryption para AWS S3 padrão
         if not settings.s3_endpoint_url:
             put_kwargs["ServerSideEncryption"] = "AES256"
-        client.put_object(**put_kwargs)
+        try:
+            client.put_object(**put_kwargs)
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") in {"PreconditionFailed", "ConditionalRequestConflict"}:
+                raise _collision() from None
+            raise upload_error("storage_write", "Falha ao gravar arquivo no S3.", 502) from None
         return "s3"
 
     supa_base = settings.supabase_base_url
@@ -365,11 +388,10 @@ def put_private_bytes(
             extra_headers={"Content-Type": content_type, "x-upsert": "false"},
             timeout=90.0,
         )
+        if resp.status_code == 409:
+            raise _collision()
         if resp.status_code not in (200, 201):
-            raise HTTPException(
-                status_code=502,
-                detail=f"Falha ao gravar arquivo no Supabase Storage privado (HTTP {resp.status_code}).",
-            )
+            raise upload_error("storage_write", "Falha ao gravar arquivo no Supabase Storage privado.", 502)
         return "supabase"
 
     # Modo gratuito padrão: cofre privado fora de diretórios públicos
@@ -578,8 +600,10 @@ def promote_draft_storage_key(
                 "destinationKey": target_key,
             },
         )
+        if result.status_code == 409:
+            raise _collision()
         if not result.is_success:
-            raise HTTPException(502, "Não foi possível promover o rascunho.")
+            raise upload_error("draft_move", "Não foi possível promover o rascunho.", 502)
     else:
         bucket = settings.s3_bucket_name
         try:
@@ -588,8 +612,12 @@ def promote_draft_storage_key(
                 CopySource={"Bucket": bucket, "Key": safe_current},
                 Key=target_key, IfNoneMatch="*",
             )
-        except Exception as exc:
-            raise HTTPException(502, "Não foi possível promover o rascunho.") from exc
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") in {"PreconditionFailed", "ConditionalRequestConflict"}:
+                raise _collision() from None
+            raise upload_error("draft_move", "Não foi possível promover o rascunho.", 502) from None
+        except BotoCoreError:
+            raise upload_error("draft_move", "Não foi possível promover o rascunho.", 502) from None
         if not delete_private_file(safe_current):
             delete_private_file(target_key, missing_ok=True)
             raise HTTPException(502, "Falha ao mover o rascunho.")

@@ -73,3 +73,47 @@ def test_no_overwrite_or_reassignment(vault):
         assert error.value.status_code == status
     assert storage.read_private_file_bytes(existing) == one
     assert storage.read_private_file_bytes(draft) == two
+
+
+def test_promotion_racing_direct_upload_cannot_bypass_limit(vault, monkeypatch):
+    sessions, tenant = vault
+    key = f"tenants/{tenant}/projetos/p/invoice/new.pdf"
+    monkeypatch.setattr(settings, "project_upload_max_files", 1)
+    totals = storage._storage_totals
+
+    def inventory(prefix):
+        count, size = totals(prefix)
+        # Outra promoção acabou de ocupar a última vaga entre o pré-cheque e a escrita.
+        return (count + 1, size + 1) if count and prefix.endswith("/p") else (count, size)
+
+    monkeypatch.setattr(storage, "_storage_totals", inventory)
+    with pytest.raises(HTTPException) as error:
+        put(sessions, key, _make_valid_pdf())
+    assert error.value.headers["X-Upload-Error"] == "project_file_count"
+    assert storage.read_private_file_bytes(key) is None
+
+
+@pytest.mark.parametrize("backend", ["s3", "supabase"])
+def test_remote_collisions_refused_without_replacing_object(monkeypatch, backend):
+    from unittest.mock import Mock
+    from botocore.exceptions import ClientError
+    import httpx
+
+    monkeypatch.setattr(settings, "storage_backend", backend)
+    if backend == "s3":
+        monkeypatch.setattr(settings, "s3_access_key_id", "test")
+        client = Mock()
+        client.put_object.side_effect = ClientError({"Error": {"Code": "PreconditionFailed"}}, "PutObject")
+        monkeypatch.setattr(storage, "_get_s3_client", lambda: client)
+    else:
+        monkeypatch.setattr(settings, "supabase_url", "https://example.invalid")
+        monkeypatch.setattr(settings, "supabase_service_role_key", "test")
+        request = Mock(return_value=httpx.Response(409))
+        monkeypatch.setattr(storage, "_supabase_request", request)
+    with pytest.raises(HTTPException) as error:
+        storage.put_private_bytes(storage_key="global/normas/nacional/demo.pdf", raw_bytes=_make_valid_pdf())
+    assert error.value.status_code == 409 and error.value.headers["X-Upload-Error"] == "file_conflict"
+    if backend == "s3":
+        assert client.put_object.call_args.kwargs["IfNoneMatch"] == "*"
+    else:
+        assert request.call_args.kwargs["extra_headers"]["x-upsert"] == "false"

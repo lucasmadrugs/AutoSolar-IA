@@ -193,3 +193,18 @@ def test_real_synthetic_xlsx_and_forged_xlsx():
         archive.writestr("xl/workbook.xml", "<workbook/>")
     with pytest.raises(HTTPException):
         validate_uploaded_file_content(".xlsx", forged.getvalue())
+
+
+@pytest.mark.parametrize("change,code", [
+    ({"original_filename": "../novo.pdf"}, "unsafe_filename"),
+    ({"stored_filename": "p/novo.pdf"}, "unsafe_filename"),
+    ({"original_filename": "novo.exe"}, "reference_mismatch"),
+    ({"content_type": "text/html"}, "reference_mismatch"),
+])
+def test_tampered_draft_metadata_cannot_change_download(change, code):
+    from app.schemas.extraction import UploadedFileRef
+    ref = dict(original_filename="conta.pdf", stored_filename="nova.pdf", file_url="",
+               file_size=123, content_type="application/pdf")
+    with pytest.raises(HTTPException) as error:
+        UploadedFileRef(**(ref | change))
+    assert error.value.headers["X-Upload-Error"] == code
