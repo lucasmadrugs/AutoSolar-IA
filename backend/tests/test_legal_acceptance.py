@@ -167,6 +167,13 @@ def test_legacy_login_read_reaccept_and_version_history(client, env, monkeypatch
     confirm = AUTH + "/legal-acceptances"
     body = dict(usuario_id=uid, acceptances=docs)
     assert TestClient(app).post(confirm, headers=HEADERS, json=body).status_code == 401
+    # O cookie identifica a conta, mas só uma origem autorizada pode registrar a escolha.
+    origin = client.headers.pop("Origin")
+    for headers in (HEADERS, {**HEADERS, "Origin": "https://externo.invalid"}):
+        denied = client.post(confirm, headers=headers, json=body)
+        assert denied.status_code == 403 and "CSRF" in denied.text
+    assert receipts(env, uid) == []
+    client.headers["Origin"] = origin
     assert client.post(confirm, headers=HEADERS, json=dict(body, usuario_id="outra")).status_code == 409
     assert client.post(confirm, headers=HEADERS, json=dict(body, acceptances=docs[:-1])).status_code == 409
     assert receipts(env, uid) == []
