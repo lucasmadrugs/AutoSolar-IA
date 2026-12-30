@@ -31,3 +31,12 @@ test("CPFL document keys and upload kinds are registered in types.ts and api.ts"
   assert.match(api, /cpfl_anexo_e.*docx/s);
   assert.match(api, /cpfl_anexo_f.*xlsx/s);
 });
+
+test("as caixas CPFL respeitam a precisão do G aplicável e aguardam o salvamento antes de baixar", () => {
+  const step = fs.readFileSync(path.resolve(import.meta.dirname, "../src/components/guided-flow/UtilityDocumentsStep.tsx"), "utf8");
+  const blocks = fs.readFileSync(componentPath, "utf8");
+  assert.match(blocks, /portal\.is_alteration \? 4 : 2/);
+  assert.match(step, /flow\.cpfl_portal\s*\?\s*\(creditChangeRequested \? 0\.0001 : 0\.01\)/);
+  const download = step.slice(step.indexOf("<CpflGuidedBlocks"), step.indexOf("DEMAIS CONCESSIONÁRIAS"));
+  assert.match(download, /await docAutosave\.flush\(\)[\s\S]*buildDocDiffs\(\)[\s\S]*return;[\s\S]*downloadHomologationDocument/);
+});

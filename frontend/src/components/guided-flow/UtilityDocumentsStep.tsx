@@ -127,7 +127,7 @@ function validateExtraFieldInline(campo: CampoResolvido, rawValue: unknown): str
     if (digits.length < 4 || digits.length > 7) {
       return "Formato de CNAE inválido (ex.: 4711-3/02 ou 4 dígitos).";
     }
-  } else if (campo.id === "neo_ordem_data") {
+  } else if (campo.id === "neo_ordem_data" || (campo.id.startsWith("cpfl_") && campo.validacao_formato === "data_br")) {
     const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(strVal);
     if (!m) {
       return "Informe a data no formato DD/MM/AAAA.";
@@ -720,6 +720,11 @@ export function UtilityDocumentsStep({
                     {allocationSum.toFixed(1)}%
                   </strong>
                 </p>
+              ) : flow.cpfl_portal ? (
+                <p className="text-[11px] text-[var(--ink-muted)]" role="status">
+                  {creditChangeRequested ? "G.2 · até 20 UCs e 4 casas decimais" : "G.1 · até 88 UCs e 2 casas decimais"}.
+                  {" "}A soma deve ser 100%. Total informado {allocationSum.toFixed(creditChangeRequested ? 4 : 2).replace(".", ",")}%.
+                </p>
               ) : (
                 <p className="text-[11px] text-[var(--ink-muted)]">
                   Soma atual:{" "}
@@ -745,12 +750,13 @@ export function UtilityDocumentsStep({
                     (acc, row) => acc + (Number.isFinite(row.percentage) ? row.percentage : 0),
                     0,
                   );
-                  const remaining = Math.round((100 - currentSum) * 100) / 100;
+                  const scale = flow.cpfl_portal && creditChangeRequested ? 10000 : 100;
+                  const remaining = Math.round((100 - currentSum) * scale) / scale;
                   return [
                     ...prev,
                     {
                       uc_number: "",
-                      holder_name: isNeoUtility ? project.client_name : "",
+                      holder_name: isNeoUtility || flow.cpfl_portal ? project.client_name : "",
                       address: "",
                       ...(isNeoUtility && project.client_document
                         ? { document: maskCpfOrCnpj(project.client_document) }
@@ -835,7 +841,7 @@ export function UtilityDocumentsStep({
                   <Input
                     id={idx === 0 ? "field-credit_allocations" : undefined}
                     type="number"
-                    step="0.1"
+                    step={flow.cpfl_portal ? (creditChangeRequested ? 0.0001 : 0.01) : 0.1}
                     min={0}
                     max={100}
                     placeholder="%"
@@ -1048,18 +1054,23 @@ export function UtilityDocumentsStep({
         <CpflGuidedBlocks
           portal={flow.cpfl_portal}
           downloadingDoc={downloadingDoc}
-          onDownload={(docKey) => {
+          onDownload={async (docKey) => {
             setDownloadingDoc(docKey);
             setFeedback(null);
-            downloadHomologationDocument(project.id, project.code, docKey)
-              .then((res) =>
-                setFeedback({
-                  type: "success",
-                  text: `Arquivo baixado: ${formatDocumentDisplayName(res.filename)}.`,
-                }),
-              )
-              .catch((err) => setFeedback({ type: "error", text: err instanceof Error ? err.message : "Erro ao gerar documento CPFL." }))
-              .finally(() => setDownloadingDoc(null));
+            try {
+              const saved = await docAutosave.flush();
+              const { homDiff, flowDiff } = buildDocDiffs();
+              if (!saved || saving || !dossier || Object.keys(homDiff).length || Object.keys(flowDiff).length) {
+                setFeedback({ type: "error", text: "Confira se os dados foram salvos antes de baixar o anexo." });
+                return;
+              }
+              const res = await downloadHomologationDocument(project.id, project.code, docKey);
+              setFeedback({ type: "success", text: `Estudo baixado · ${formatDocumentDisplayName(res.filename)}. Confira as pendências do anexo.` });
+            } catch (err) {
+              setFeedback({ type: "error", text: err instanceof Error ? err.message : "Erro ao gerar documento CPFL." });
+            } finally {
+              setDownloadingDoc(null);
+            }
           }}
         />
       )}
