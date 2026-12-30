@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { SystemThemeScript, SystemThemeSync } from "@/components/theme/SystemThemeToggle";
 import { hasSessionCookie } from "@/lib/sessionCookies";
 import "./globals.css";
 
@@ -31,6 +32,10 @@ const jetbrainsMono = localFont({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  colorScheme: "light dark",
+};
+
 export const metadata: Metadata = {
   title: "AUTOSOLAR IA — Engenharia Fotovoltaica Inteligente para Integradores",
   description:
@@ -45,9 +50,14 @@ export default async function RootLayout({
   return (
     <html
       lang="pt-BR"
+      suppressHydrationWarning
       className={`${inter.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
+      <head>
+        <SystemThemeScript />
+      </head>
       <body className="min-h-full bg-[var(--surface-subtle)] text-[var(--ink)]">
+        <SystemThemeSync />
         <AuthProvider hasCookie={await hasSessionCookie()}>{children}</AuthProvider>
       </body>
     </html>

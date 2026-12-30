@@ -61,10 +61,10 @@ export default function CrmPage() {
           <div className="flex flex-wrap items-center gap-2 font-semibold">
             {c.name}
             {c.linked && (
-              <Link2 className="size-4 shrink-0 text-emerald-700" aria-label="Empresa vinculada" />
+              <Link2 className="size-4 shrink-0 text-[var(--success-text)]" aria-label="Empresa vinculada" />
             )}
             {(c.fraud_alerts_count ?? 0) > 0 && (
-              <span className="inline-flex items-center rounded-[var(--radius-stamp)] border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+              <span className="inline-flex items-center rounded-[var(--radius-stamp)] border border-[var(--warning-border)] bg-[var(--warning-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--warning-text)]">
                 {c.fraud_alerts_count} alerta(s) antifraude
               </span>
             )}
@@ -81,7 +81,7 @@ export default function CrmPage() {
               (overdue
                 ? "text-[var(--danger-text)]"
                 : c.due_on === data!.today
-                  ? "text-amber-800"
+                  ? "text-[var(--warning-text)]"
                   : "text-[var(--ink-muted)]")
             }
           >

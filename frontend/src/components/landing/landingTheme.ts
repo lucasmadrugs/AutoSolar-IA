@@ -2,6 +2,8 @@ export type LandingTheme = "light" | "dark";
 
 export const LANDING_THEME_KEY = "autosolar-landing-theme";
 export const LANDING_THEME_ATTRIBUTE = "data-landing-theme";
+const SHARED_SYSTEM_THEME_KEY = "autosolar-theme";
+const SHARED_SYSTEM_THEME_ATTRIBUTE = "data-theme";
 
 export function resolveLandingTheme(
   stored: string | null,
@@ -13,8 +15,8 @@ export function resolveLandingTheme(
 
 /**
  * Roda sincronamente durante o parsing do HTML, antes da primeira pintura,
- * para aplicar o tema salvo (ou o do sistema) sem flash. Escopo restrito:
- * o atributo só tem efeito CSS dentro do wrapper `.landing` (e da página
- * 404, que reutiliza esse wrapper) — o sistema autenticado não é afetado.
+ * para aplicar o tema salvo (ou o do sistema) sem flash. Mantém sincronia
+ * com `autosolar-theme` / `data-theme` para compartilhar a preferência entre
+ * landing, 404 e plataforma autenticada sem alterar o escopo visual `.landing`.
  */
-export const landingThemeScript = `(function(){try{var t=localStorage.getItem("${LANDING_THEME_KEY}");if(t!=="dark"&&t!=="light"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.setAttribute("${LANDING_THEME_ATTRIBUTE}",t)}catch(e){}})()`;
+export const landingThemeScript = `(function(){try{var s=localStorage.getItem("${SHARED_SYSTEM_THEME_KEY}");var l=localStorage.getItem("${LANDING_THEME_KEY}");var stored=(s==="dark"||s==="light")?s:((l==="dark"||l==="light")?l:null);var t=stored||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("${LANDING_THEME_ATTRIBUTE}",t);document.documentElement.setAttribute("${SHARED_SYSTEM_THEME_ATTRIBUTE}",t);var c=document.querySelector('meta[name="color-scheme"]');if(c){c.setAttribute("content",stored||"light dark")}}catch(e){}})()`;

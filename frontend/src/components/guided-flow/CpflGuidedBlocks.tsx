@@ -76,7 +76,7 @@ function CopyFieldButton({ label, value }: { label: string; value: string }) {
         data-copied={state === "copied" ? "" : undefined}
         data-failed={state === "failed" ? "" : undefined}
         className={cn(
-          "inline-flex min-h-8 min-w-8 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-[11px] font-semibold text-[var(--ink)] transition-opacity hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--navy-950)] motion-reduce:transition-none",
+          "app-focus inline-flex min-h-8 min-w-8 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-[11px] font-semibold text-[var(--ink)] transition-opacity hover:bg-[var(--surface-subtle)] motion-reduce:transition-none",
           state === "copied" && "border-[var(--emerald)] text-[var(--emerald-text)]",
           state === "failed" && "border-[var(--danger)] text-[var(--danger-text)]",
         )}
@@ -123,7 +123,7 @@ export function CpflGuidedBlocks({ portal, downloadingDoc, onDownload }: CpflGui
               href={portal.portal_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[var(--navy-950)] px-3.5 text-xs font-semibold text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--navy-950)]"
+              className="app-focus inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--active-border)] bg-[var(--active-bg)] px-3.5 text-xs font-semibold text-[var(--active-fg)] hover:bg-[var(--active-bg-hover)]"
             >
               Abrir Portal Projetos Particulares
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -276,7 +276,7 @@ export function CpflGuidedBlocks({ portal, downloadingDoc, onDownload }: CpflGui
       <Card>
         <CardHeader className="pb-2">
           <CardTitle id={checkTitleId} className="flex items-center gap-2 text-sm">
-            <CheckCircle2 className="h-4 w-4 text-[var(--navy-950)]" aria-hidden="true" />
+            <CheckCircle2 className="h-4 w-4 text-[var(--ink)]" aria-hidden="true" />
             Checklist documental CPFL (PF/PJ, ART/Certidão, AFCI/NBR)
           </CardTitle>
         </CardHeader>

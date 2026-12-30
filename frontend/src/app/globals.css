@@ -10,17 +10,17 @@
   --popover: var(--surface);
   --popover-foreground: var(--ink);
   --primary: var(--amber-500);
-  --primary-foreground: var(--ink);
-  --secondary: var(--navy-950);
-  --secondary-foreground: var(--surface);
+  --primary-foreground: var(--on-amber);
+  --secondary: var(--active-bg);
+  --secondary-foreground: var(--active-fg);
   --muted: var(--surface-subtle);
   --muted-foreground: var(--ink-muted);
   --accent: var(--amber-bg);
   --accent-foreground: var(--amber-700);
   --destructive: var(--danger);
-  --destructive-foreground: var(--surface);
+  --destructive-foreground: var(--on-solid);
   --input: var(--line);
-  --ring: var(--ink);
+  --ring: var(--amber-400);
   --radius: var(--radius-control);
 }
 
@@ -268,10 +268,15 @@ textarea {
       transform var(--duration-medium) var(--ease-smooth-out);
   }
 
-  /* Skeleton em papel quente */
+  /* Skeleton em papel quente / escuro */
   .t-skeleton {
     border-radius: var(--radius-control);
-    background: linear-gradient(90deg, #efe9dc 0%, #f6f2e9 48%, #efe9dc 100%);
+    background: linear-gradient(
+      90deg,
+      var(--skeleton-from) 0%,
+      var(--skeleton-via) 48%,
+      var(--skeleton-from) 100%
+    );
     background-size: 220% 100%;
     animation: autosolar-skeleton-sweep 1.4s linear infinite;
   }
@@ -316,7 +321,7 @@ textarea {
 
   @media (hover: hover) and (pointer: fine) {
     .t-sidebar-tab:not([data-active="true"]):hover {
-      background-color: var(--navy-800);
+      background-color: var(--chrome-dark-elevated);
       transition-duration: var(--tabs-dur), var(--press-hover-in), var(--press-release);
     }
   }
@@ -342,7 +347,7 @@ textarea {
     width: 0;
     height: 0;
     border-radius: var(--radius-control);
-    background: var(--navy-950);
+    background: var(--active-bg);
     opacity: 0;
     transform: translate3d(0, 0, 0);
     transition:
@@ -377,8 +382,8 @@ textarea {
   }
 
   .t-stepper-list:not([data-sliding="true"]) .t-stepper-tab[aria-selected="true"] {
-    border-color: var(--navy-950);
-    background-color: var(--navy-950);
+    border-color: var(--active-border);
+    background-color: var(--active-bg);
   }
 
   @supports (corner-shape: squircle) {
@@ -486,7 +491,7 @@ textarea {
 
   .t-skeleton {
     animation: none;
-    background: #efe9dc;
+    background: var(--skeleton-from);
   }
 }
 
@@ -548,14 +553,30 @@ textarea {
   }
 }
 
-/* Grade quadriculada sutil para visualização de transparência em assinaturas PNG */
+/* Superfície isolada de documento/prancha/PDF: não muda de cor no modo escuro. */
+.document-paper {
+  color-scheme: only light;
+  background-color: #ffffff;
+  color: #11182b;
+  --surface: #fffdf9;
+  --surface-subtle: #f6f2e9;
+  --surface-elevated: #ffffff;
+  --border: #e4ddcd;
+  --line: #cfc6ae;
+  --ink: #11182b;
+  --ink-muted: #4b5568;
+  --ink-subtle: #5d677a;
+}
+
+/* Grade quadriculada clara para visualização de assinaturas PNG e logos com transparência */
 .transparency-checkerboard {
-  background-color: var(--surface);
+  color-scheme: only light;
+  background-color: #ffffff;
   background-image:
-    linear-gradient(45deg, var(--border) 25%, transparent 25%),
-    linear-gradient(-45deg, var(--border) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, var(--border) 75%),
-    linear-gradient(-45deg, transparent 75%, var(--border) 75%);
+    linear-gradient(45deg, #e4ddcd 25%, transparent 25%),
+    linear-gradient(-45deg, #e4ddcd 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e4ddcd 75%),
+    linear-gradient(-45deg, transparent 75%, #e4ddcd 75%);
   background-size: 16px 16px;
   background-position:
     0 0,
@@ -564,11 +585,89 @@ textarea {
     -8px 0;
 }
 
+/* Alternância CSS da logo oficial sem flash (variant="light" usa par claro/escuro) */
+.autosolar-logo-for-dark {
+  display: none;
+}
+
+html[data-theme="dark"] .autosolar-logo-for-light {
+  display: none;
+}
+
+html[data-theme="dark"] .autosolar-logo-for-dark {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .autosolar-logo-for-light {
+    display: none;
+  }
+
+  html:not([data-theme="light"]) .autosolar-logo-for-dark {
+    display: block;
+  }
+}
+
+/* Ajustes defensivos para blocos que ainda combinam --navy-950 / --navy-800 / --amber-500 */
+html[data-theme="dark"] .bg-\[var\(--navy-950\)\],
+html[data-theme="dark"] .bg-\[var\(--navy-800\)\] {
+  --surface: var(--on-dark);
+}
+
+html[data-theme="dark"] .bg-\[var\(--navy-950\)\].text-\[var\(--surface\)\],
+html[data-theme="dark"] .bg-\[var\(--navy-800\)\].text-\[var\(--surface\)\] {
+  color: var(--on-dark);
+}
+
+html[data-theme="dark"] .bg-\[var\(--amber-500\)\].text-\[var\(--ink\)\],
+html[data-theme="dark"] .bg-\[var\(--amber-400\)\].text-\[var\(--navy-950\)\],
+html[data-theme="dark"] .bg-\[var\(--amber-500\)\].text-\[var\(--navy-950\)\] {
+  color: var(--on-amber);
+}
+
+html[data-theme="dark"] .text-\[var\(--navy-800\)\] {
+  color: var(--link);
+}
+
+html[data-theme="dark"] .text-\[var\(--navy-950\)\]:not(.bg-\[var\(--amber-500\)\]):not(.bg-\[var\(--amber-400\)\]) {
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .bg-\[var\(--surface-subtle\)\] .border-\[var\(--navy-950\)\]\/25 {
+  border-color: var(--active-border);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .bg-\[var\(--navy-950\)\],
+  html:not([data-theme="light"]) .bg-\[var\(--navy-800\)\] {
+    --surface: var(--on-dark);
+  }
+
+  html:not([data-theme="light"]) .bg-\[var\(--navy-950\)\].text-\[var\(--surface\)\],
+  html:not([data-theme="light"]) .bg-\[var\(--navy-800\)\].text-\[var\(--surface\)\] {
+    color: var(--on-dark);
+  }
+
+  html:not([data-theme="light"]) .bg-\[var\(--amber-500\)\].text-\[var\(--ink\)\],
+  html:not([data-theme="light"]) .bg-\[var\(--amber-400\)\].text-\[var\(--navy-950\)\],
+  html:not([data-theme="light"]) .bg-\[var\(--amber-500\)\].text-\[var\(--navy-950\)\] {
+    color: var(--on-amber);
+  }
+
+  html:not([data-theme="light"]) .text-\[var\(--navy-800\)\] {
+    color: var(--link);
+  }
+
+  html:not([data-theme="light"]) .text-\[var\(--navy-950\)\]:not(.bg-\[var\(--amber-500\)\]):not(.bg-\[var\(--amber-400\)\]) {
+    color: var(--ink);
+  }
+}
+
 .leaflet-container[data-layer="local"] {
-  background-color: #edf5fa;
+  background-color: var(--map-local-bg);
   background-image:
-    linear-gradient(#cedfe999 1px, transparent 1px),
-    linear-gradient(90deg, #cedfe999 1px, transparent 1px);
+    linear-gradient(var(--map-local-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--map-local-grid) 1px, transparent 1px);
   background-size: 40px 40px;
 }
 

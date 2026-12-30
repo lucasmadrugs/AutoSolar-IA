@@ -43,7 +43,7 @@ const TONE_META: Record<
 > = {
   neutral: {
     Icon: Info,
-    iconClass: "text-[var(--navy-800)]",
+    iconClass: "text-[var(--link)]",
     borderClass: "border-[var(--line)]",
   },
   success: {
