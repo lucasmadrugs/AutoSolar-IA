@@ -4,10 +4,10 @@ O papel `platform_admin` vale para todas as empresas. Administrar a própria emp
 
 ## Antes de publicar
 
-1. Confira a numeração depois das outras frentes. A base desta alteração termina em 014. Faça e verifique um backup fresco com as ferramentas da versão anterior. Proteja separadamente a chave estável `LGPD_ENCRYPTION_KEY` já usada pelo serviço. Perder essa chave também impede abrir os fatores. Confira a sincronização de hora dos servidores.
-2. Após autorização, aplique manualmente [015_admin_mfa.sql](../../backend/migrations/sql/015_admin_mfa.sql) em uma transação, depois da 014 e antes do novo backend. Siga as travas de alvo e backup. A sessão de autenticação precisa ter acesso à tabela. A role de requisições de empresa não pode lê-la. Não há DDL no boot.
-3. Publique backend e frontend juntos com `ADMIN_2FA_REQUIRED=false` (padrão). Confira `/ready`, o login e o perfil. A falta da 015 deixa a prontidão vermelha e impede emitir login por senha sem checar o fator. A partir daqui use o verificador de backup novo, que exige a 015.
-4. Antes de cadastrar fatores, um rollback pode usar o [SQL reverso](../../backend/migrations/sql/down/015_admin_mfa.sql) em janela sem escritas. Com fatores ativos, o SQL recusa. Não volte a um backend que ignore os fatores. Contenha o acesso e corrija preservando os registros.
+1. Faça e verifique um backup fresco com as ferramentas da versão anterior. Proteja separadamente a chave estável `LGPD_ENCRYPTION_KEY` já usada pelo serviço. Perder essa chave também impede abrir os fatores. Confira a sincronização de hora dos servidores.
+2. Após autorização, aplique manualmente [016_admin_mfa.sql](../../backend/migrations/sql/016_admin_mfa.sql) em uma transação, depois da [015 de e-mails](../../backend/migrations/sql/015_transactional_emails.sql) e **antes de iniciar o novo backend**. Siga as travas de alvo e backup. A sessão de autenticação precisa ter acesso à tabela. A role de requisições de empresa não pode lê-la. Não há DDL no boot.
+3. Publique backend e frontend juntos com `ADMIN_2FA_REQUIRED=false` (padrão). Confira `/ready`, o login e o perfil. Sem a 016, a prontidão falha e o login com senha válida retorna HTTP 503 mesmo com a exigência de 2FA desligada. A partir daqui use o verificador de backup novo, que exige a 016.
+4. Antes de cadastrar fatores, um rollback pode usar o [SQL reverso](../../backend/migrations/sql/down/016_admin_mfa.sql) em janela sem escritas. Com fatores ativos, o SQL recusa. Não volte a um backend que ignore os fatores. Contenha o acesso e corrija preservando os registros.
 
 ## Lucas e sócio
 

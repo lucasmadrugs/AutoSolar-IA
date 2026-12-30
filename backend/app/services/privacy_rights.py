@@ -17,7 +17,7 @@ from app.models.cliente import Cliente
 from app.models.diagram_revision import DiagramRevision
 from app.models.equipment_document import EquipmentDocument
 from app.models.integrador import (
-    AuthSecurityEvent, Integrador, TenantUsageEvent, UsedRefreshToken, UserSession, Usuario,
+    AuthSecurityEvent, Integrador, TenantUsageEvent, UsedRefreshToken, UserMfa, UserSession, Usuario,
 )
 from app.models.normas import NormaConcessionariaDocumento, NormaConcessionariaRegra
 from app.models.project import Project
@@ -25,7 +25,7 @@ from app.models.project_mutation import ProjectMutationReceipt
 from app.models.projeto_acompanhamento import ProjetoAcompanhamento
 from app.models.proposta import Proposta
 from app.models.technical_profile import TechnicalProfile
-from app.services import privacy_storage
+from app.services import email_outbox, privacy_storage
 from app.services.storage_service import extract_storage_key_from_ref
 
 REVIEW = "Vínculos compartilhados exigem revisão pelo canal de privacidade."
@@ -178,7 +178,7 @@ def erase(db, user, company, confirmation):
     if confirmation != (COMPANY if close else PERSONAL):
         raise HTTPException(409, "Confira o alcance da exclusão e digite a confirmação indicada.")
     uid, cid = user.id, company.id
-    from app.models.integrador import UserMfa
+    email_outbox.account_deleted(db, user)
     db.execute(delete(UserMfa).where(UserMfa.usuario_id == uid))
     _clear_contacts(db, user, close)
     sessions = select(UserSession.id).where(UserSession.usuario_id == uid, UserSession.integrador_id == cid)

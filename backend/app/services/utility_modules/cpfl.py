@@ -113,7 +113,7 @@ def notices(code: str) -> list[str]:
         "GED 13 v46.0 (tab. conf. v44.0): medição direta até C3 (38 kVA, 100 A) em 127/220 V e até C10 (66 kVA, 100 A) em 220/380 V; C4–C6 e C11 exigem medição indireta (Caixa Tipo H + 3 TCs).",
         "GED 15303 v13.0 Anexo H (pp. 56–57): teto da soma nominal dos inversores por categoria e ligação (FN/FF/FFFN).",
         PLATE,
-        "Portarias INMETRO 140/2022 e 515/2023: inversor ≤ 75 kW com proteção AFCI; acima de 10 kW exigir declarações NBR 16149:2013, 16150:2013 e IEC 62116:2012.",
+        "GED 15303 v13.0 §6.8.6 exige certificado do fabricante com os ensaios do inversor. Até 75 kW, conferir também registro INMETRO e proteção AFCI.",
         G2_CURRENCY_WARNING,
         CPFL_STUDY_PENDING_REASON,
     ]
@@ -223,7 +223,7 @@ def _base_manifest():
                 "Módulo CPFL SP (Paulista, Piratininga e Santa Cruz) com modelos oficiais versionados "
                 "(Anexo E único Res. 3.354, Anexo F substituindo memorial genérico, Anexo G.1 condicional e G.2 v1.9 com alerta), "
                 "tabela completa GED 13 (A1–C11), matriz Anexo H (18×3) e prancha unifilar BT (mono/bi/tri) com placa 13 × 13 cm. "
-                "Pacote de estudo/revisão completo: apto_para_protocolo permanece falso até validação externa (prints Serviço 60 + projeto real aprovado)."
+                "Estudo sujeito à conferência dos anexos e à validação externa. O pacote grátis não inclui os editáveis E, F e G."
             ),
         ),
         escopo=EscopoDeclarado(
@@ -271,13 +271,13 @@ def _base_manifest():
             ),
             ValidacaoManifesto(
                 codigo="CPFL_AFCI_INMETRO_NBR",
-                titulo="AFCI, INMETRO do modelo exato e NBRs acima de 10 kW",
+                titulo="AFCI, INMETRO do modelo exato e certificado do inversor",
                 severidade="pendencia",
-                norma_ref="Portarias INMETRO 140/2022 e 515/2023 · Cartilha GD Out/2024 pp. 27–28",
+                norma_ref="Portarias INMETRO 140/2022 e 515/2023 · GED 15303 v13.0 §6.8.6",
                 etapa_destino="documentos_concessionaria",
                 subetapa_destino="cpfl_complementares",
                 campo_destino="cpfl_afci_verificado",
-                descricao="Exige AFCI ≤ 75 kW e declarações NBR 16149/16150/62116 acima de 10 kW.",
+                descricao="Exige AFCI até 75 kW e certificado do fabricante com os ensaios executados.",
             ),
         ],
         diagramas=RequisitosDiagrama(
@@ -314,8 +314,8 @@ def _base_manifest():
             nomes_esperados=[],
             passos_externos_integrador=[
                 "Acessar o Portal Projetos Particulares com o login do Responsável Técnico cadastrado.",
-                "Preencher os dados estruturados do Serviço 60 usando o espelho assistido (dispensa upload duplicado do Anexo F).",
-                "Anexar unifilar, ART/TRT + Certidão CREA/CFT, INMETRO/AFCI (e NBRs se > 10 kW), identificação/procuração e G.1 se houver beneficiárias.",
+                "Conferir no AutoSolar os anexos preenchidos em Documentos e as pendências antes do envio pelo RT.",
+                "Anexar unifilar, ART/TRT + Certidão CREA/CFT, INMETRO/AFCI, certificado do fabricante do inversor, identificação/procuração e G.1 se houver beneficiárias.",
             ],
             prazos_criticos=[
                 "Checagem documental inicial de até 5 dias úteis no portal (conferir versão vigente da GED 15303 / GED 13 antes do protocolo).",

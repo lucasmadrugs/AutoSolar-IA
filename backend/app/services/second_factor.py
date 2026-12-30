@@ -29,7 +29,7 @@ def now() -> int:
 
 def check_schema(db):
     if db.get_bind().dialect.name == "postgresql" and not get_runtime_schema_status().mfa_ready:
-        raise HTTPException(503, "Autenticação em duas etapas indisponível. Confira a migração 015.")
+        raise HTTPException(503, "Autenticação em duas etapas indisponível. Confira a migração 016.")
 
 
 def enabled(db: Session, uid: str) -> bool:

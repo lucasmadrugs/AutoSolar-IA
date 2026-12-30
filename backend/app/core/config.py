@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     jwt_audience: str = "autosolar-api"
     resend_api_key: str = Field(default="", repr=False, exclude=True)
     password_reset_from: str = ""
+    transactional_email_provider: Literal["disabled", "recovery_only", "resend"] = "recovery_only"
+    transactional_email_from: str = ""
     public_web_url: str = ""
     jwt_access_token_minutes: int = 30
     jwt_refresh_token_days: int = 14

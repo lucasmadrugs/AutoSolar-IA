@@ -27,7 +27,7 @@ def _migrate_sensitive_data(conn: Connection, metadata: MetaData) -> None:
     conn.exec_driver_sql("ALTER TABLE usuarios ADD COLUMN email_hash VARCHAR(64)")
     for model in metadata.sorted_tables:
         fields = [c for c in model.columns if isinstance(c.type, (EncryptedText, EncryptedJSON))]
-        # Em PostgreSQL a 015 é manual e pode ainda não ter sido aplicada.
+        # Em PostgreSQL a 016 é manual e pode ainda não ter sido aplicada.
         if not fields or (model.name == "user_mfa" and not inspector.has_table(model.name)):
             continue
         table = Table(model.name, MetaData(), autoload_with=conn, resolve_fks=False)

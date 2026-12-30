@@ -1,6 +1,5 @@
-from unittest.mock import patch
-
-import httpx
+from email_fixtures import deliver_in_memory, install_outbox
+from app.services import email_outbox
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
@@ -15,6 +14,7 @@ from app.models.integrador import Usuario
 def test_password_recovery(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path / 'reset.db'}")
     Base.metadata.create_all(engine)
+    install_outbox(engine)
     sessions = sessionmaker(engine)
 
     def database():
@@ -42,30 +42,33 @@ def test_password_recovery(tmp_path, monkeypatch):
 
     assert request().status_code == 503
     monkeypatch.setattr(settings, "resend_api_key", "mock")
-    with patch("app.api.v1.recovery.httpx.post") as send:
-        send.return_value = httpx.Response(200, request=httpx.Request("POST", "https://example.org"))
-        unknown = request("unknown@example.org")
-        assert unknown.status_code == 202 and not send.called
-        assert request().json() == unknown.json()
-        mail = send.call_args.kwargs["json"]
-        assert mail["to"] == [account["email"]]
-        link = mail["text"].splitlines()[1]
-        assert link.startswith("https://example.org/redefinir-senha#token=")
-        first = link.split("#token=")[1]
-        with sessions() as db:
-            user = db.scalar(select(Usuario))
-            assert first not in user.reset_digest
-            user.reset_expiry = 0
-            db.commit()
-        assert reset(first).status_code == 400
-        assert request().status_code == 202
-        second = send.call_args.kwargs["json"]["text"].splitlines()[1].split("#token=")[1]
-        assert request().status_code == 202
-        third = send.call_args.kwargs["json"]["text"].splitlines()[1].split("#token=")[1]
-        assert request().json() == unknown.json() and send.call_count == 3
-        assert reset(second).status_code == 400
-        assert reset(third).status_code == 200
-        assert reset(third).status_code == 400
+    unknown = request("unknown@example.org")
+    assert unknown.status_code == 202 and not deliver_in_memory(engine)
+    assert request().json() == unknown.json()
+    mail, = deliver_in_memory(engine)
+    assert mail["to"] == [account["email"]]
+    link = mail["text"].splitlines()[1]
+    assert link.startswith("https://example.org/redefinir-senha#token=")
+    first = link.split("#token=")[1]
+    with sessions() as db:
+        user = db.scalar(select(Usuario))
+        assert first not in user.reset_digest
+        user.reset_expiry = 0
+        db.commit()
+    assert reset(first).status_code == 400
+    assert request().status_code == 202
+    second_mail, = deliver_in_memory(engine)
+    second = second_mail["text"].splitlines()[1].split("#token=")[1]
+    # Uma nova solicitação fora da janela de deduplicação invalida o token anterior.
+    later = email_outbox.now_seconds() + 61
+    monkeypatch.setattr(email_outbox, "now_seconds", lambda: later)
+    assert request().status_code == 202
+    third_mail, = deliver_in_memory(engine)
+    third = third_mail["text"].splitlines()[1].split("#token=")[1]
+    assert request().json() == unknown.json() and not deliver_in_memory(engine)
+    assert reset(second).status_code == 400
+    assert reset(third).status_code == 200
+    assert reset(third).status_code == 400
     assert old.get(base + "/me").status_code == 401
     assert old.post(base + "/refresh").status_code == 401
     assert client.post(base + "/login", json=account).status_code == 401

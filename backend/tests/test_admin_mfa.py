@@ -72,12 +72,16 @@ def test_admin_changes_need_existing_admin_and_strong_confirmation(accounts, env
     assert "PLATFORM_ROLE_GRANTED" not in admin.get("/api/v1/audit-logs").text
 
 
-def test_admin_invites_private_audit(accounts):
+def test_admin_invites_private_audit(accounts, env):
+    from email_fixtures import install_outbox
+
+    install_outbox(env)
     admin, partner, ids, password = accounts
     url = "/api/admin/invites"
     email = "convite@example.test"
     invite = admin.post(url, json={"email": email})
     assert invite.status_code == 201
+    assert invite.json()["email_status"] == "disabled"
     key = invite.json()["id"]
     assert admin.post(f"{url}/{key}/revoke").status_code == 200
     assert partner.get(AUDIT).status_code == 403

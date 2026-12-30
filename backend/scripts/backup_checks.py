@@ -119,8 +119,8 @@ def check_runtime(connection):
         if not status.beta_ready:
             raise Failure("SCHEMA_013")
         if not status.mfa_ready:
-            raise Failure("SCHEMA_015")
-        return ["011", "012", "013", "015"]
+            raise Failure("SCHEMA_016")
+        return ["011", "012", "013", "016"]
     finally:
         database.set_runtime_schema_status(previous)
 

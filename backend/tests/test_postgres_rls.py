@@ -26,8 +26,10 @@ def engine(monkeypatch):
         database.init_db()
         root = Path(__file__).resolve().parents[1] / "migrations/sql"
         with engine.begin() as conn:
-            for number in range(4, 16):
-                conn.execute(text(next(root.glob(f"{number:03d}_*.sql")).read_text()))
+            for number in range(4, 17):
+                scripts = list(root.glob(f"{number:03d}_*.sql"))
+                assert len(scripts) == 1, f"Migração {number:03d} ausente ou duplicada"
+                conn.execute(text(scripts[0].read_text()))
             conn.execute(text((root / "rls_autosolar.sql").read_text()))
         yield engine
     finally:
@@ -602,9 +604,12 @@ def test_beta_runtime_degrades_on_incomplete_013(engine, fault):
             database.set_runtime_schema_status(None)
 
 
-def test_migration_015_private_and_reversible_without_active_factors(engine):
+def test_migration_016_private_and_reversible_without_active_factors(engine):
     root = Path(__file__).resolve().parents[1] / "migrations/sql"
-    filename = "015_admin_mfa.sql"
+    from app.services import second_factor
+    from fastapi import HTTPException
+
+    filename = "016_admin_mfa.sql"
     with engine.connect() as conn:
         tx = conn.begin()
         try:
@@ -615,7 +620,11 @@ def test_migration_015_private_and_reversible_without_active_factors(engine):
             assert not database.refresh_postgres_schema_status(conn).mfa_ready
             conn.execute(text((root / filename).read_text()))
             conn.execute(text((root / 'down' / filename).read_text()))
+            assert conn.scalar(text("SELECT to_regclass('public.transactional_emails') IS NOT NULL"))
             assert not database.refresh_postgres_schema_status(conn).mfa_ready
+            with Session(conn) as db, pytest.raises(HTTPException) as error:
+                second_factor.check_schema(db)
+            assert error.value.status_code == 503 and "016" in error.value.detail
             conn.execute(text((root / filename).read_text()))
             assert database.refresh_postgres_schema_status(conn).mfa_ready
         finally:
@@ -644,4 +653,6 @@ def test_postgres_mfa_login_export_and_erasure(engine, monkeypatch, tmp_path):
     assert client.post(RIGHTS + "/delete", json=dict(proof, confirmation=ALL)).status_code == 204
     with Session(engine) as db:
         assert db.get(UserMfa, user["usuario_id"]) is None
+        assert set(db.scalars(text("SELECT kind FROM transactional_emails WHERE subject_id=:uid"),
+                              {"uid": user["usuario_id"]})) == {"created", "deleted"}
         assert len(receipts(db, user["usuario_id"])) == 3

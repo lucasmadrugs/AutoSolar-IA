@@ -13,7 +13,7 @@ from app.core.ddl_guard import ddl_guard
 
 logger = logging.getLogger(__name__)
 
-# Tabelas das migrations 011 a 013 e 015: aplicação exclusivamente manual em PostgreSQL após backup fresco.
+# Tabelas das migrations 011 a 013 e 016: aplicação exclusivamente manual em PostgreSQL após backup fresco.
 MANUAL_MIGRATION_TABLES: frozenset[str] = frozenset(
     {
         "user_mfa",
@@ -202,7 +202,7 @@ def check_readiness(db: Session) -> bool:
 
 
 def refresh_postgres_schema_status(connection) -> RuntimeSchemaStatus:
-    """Inspeciona (somente leitura, sem DDL) o estado das migrations manuais 011 a 013 e 015 no PostgreSQL."""
+    """Inspeciona (somente leitura, sem DDL) o estado das migrations manuais 011 a 013 e 016 no PostgreSQL."""
     crm_ok, crm_reason = _probe_crm_postgres(connection)
     ent_ok, ent_reason = _probe_entitlements_postgres(connection)
     ready = _manual_tables_ready(connection)
@@ -223,7 +223,7 @@ def refresh_postgres_schema_status(connection) -> RuntimeSchemaStatus:
           AND 'autosolar_tenant' = ANY(roles))
     """)))
     if not mfa_ok:
-        logger.warning("Autenticação degradada. Confira a migração 015.")
+        logger.warning("Autenticação degradada. Confira a migração 016.")
     status = RuntimeSchemaStatus(
         crm_ready=bool(crm_ok),
         beta_ready=beta_ok,
@@ -353,7 +353,7 @@ def apply_postgres_rls_context(
 def init_db() -> None:
     """Cria tabelas base e aplica migrações leves idempotentes.
 
-    Em PostgreSQL, as migrations 011 (CRM), 012 (concessões), 013 (beta) e 015 (2FA)
+    Em PostgreSQL, as migrations 011 (CRM), 012 (concessões), 013 (beta) e 016 (2FA)
     devem ser aplicadas manualmente após backup fresco.
     """
     from app.models import (  # noqa: F401

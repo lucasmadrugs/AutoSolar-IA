@@ -287,7 +287,7 @@ def test_rge_is_study_only_and_cpfl_never_marks_apto_or_leaks_other_utilities(ap
     assert "GED 15303" not in json.dumps(neo_flow["manifesto"], ensure_ascii=False)
 
 
-def test_cpfl_10kw_requires_nbr_certificates_and_pj_requires_contrato_social(api_client: TestClient):
+def test_cpfl_requires_inverter_certificate_at_both_powers_and_contract_only_for_pj(api_client: TestClient):
     p_pj = api_client.post(
         "/api/v1/projects",
         headers=CREATE_HEADERS,
@@ -315,13 +315,15 @@ def test_cpfl_10kw_requires_nbr_certificates_and_pj_requires_contrato_social(api
     flow = api_client.get(f"/api/v1/projects/{pid}/guided-flow").json()
     codigos = {p["codigo"] for p in flow["revisao_final"]["pendencias"]}
     assert "CPFL_AFCI_INMETRO" in codigos
-    assert "CPFL_CERTIFICADO_10KW" in codigos
+    assert "CPFL_CERTIFICADO_INVERSOR" in codigos
+    assert flow["uploads"]["cpfl_certificado_inversor"]["aplicavel"]
+    assert flow["uploads"]["cpfl_contrato_social_pj"]["aplicavel"]
     assert "CPFL_CERTIDAO_RT" in codigos
     assert "CPFL_CONTRATO_SOCIAL_PJ" in codigos
     assert "CPFL_ID_TITULAR" in codigos
     assert "CPFL_PROVA_EXTERNA_PENDENTE" in codigos
 
-    # Projeto PF <= 10 kW não deve exigir certificado > 10 kW nem contrato social PJ
+    # A potência não dispensa o certificado. A PF é dispensada do contrato social.
     p_pf = api_client.post(
         "/api/v1/projects",
         headers=CREATE_HEADERS,
@@ -343,7 +345,7 @@ def test_cpfl_10kw_requires_nbr_certificates_and_pj_requires_contrato_social(api
     )
     pf_flow = api_client.get(f"/api/v1/projects/{p_pf['id']}/guided-flow").json()
     pf_codigos = {p["codigo"] for p in pf_flow["revisao_final"]["pendencias"]}
-    assert "CPFL_CERTIFICADO_10KW" not in pf_codigos
+    assert "CPFL_CERTIFICADO_INVERSOR" in pf_codigos
     assert "CPFL_CONTRATO_SOCIAL_PJ" not in pf_codigos
 
 
@@ -694,3 +696,48 @@ def test_uses_official_bt_templates_and_sirgas_coords_in_anexo_f_and_mirror():
     assert "-22.907886" in pdf_text and "-47.057316" in pdf_text
 
 
+def test_cpfl_upload_rules_use_ged_even_with_legacy_checkbox(api_client):
+    from test_procuracao_applicability import _create_cpfl_project, _minimal_pdf_bytes
+
+    pid = _create_cpfl_project(api_client)
+    root = f"/api/v1/projects/{pid}"
+    state = root + "/guided-flow/state"
+    res = api_client.put(state, headers=url_version_headers(api_client, state),
+                         json={"module_fields": {"cpfl_certificados_nbr_10kw": True}})
+    assert res.status_code == 200
+    flow = api_client.get(root + "/guided-flow").json()
+    cert = "cpfl_certificado_inversor"
+    rows = {row["doc_kind"]: row for row in flow["cpfl_portal"]["checklist_anexos"]}
+    assert flow["uploads"][cert]["aplicavel"] is True
+    assert rows[cert]["aplicavel"] is True and rows[cert]["status"] == "pendente"
+    finding = next(p for p in flow["revisao_final"]["pendencias"] if p["campo_destino"] == cert)
+    assert "6.8.6" in finding["norma_ref"]
+    assert not flow["uploads"]["cpfl_contrato_social_pj"]["aplicavel"]
+    assert rows["cpfl_contrato_social_pj"]["status"] == "nao_aplicavel"
+    assert all(c["id"] != "cpfl_certificados_nbr_10kw" for c in flow["manifesto"]["campos"])
+
+    url = root + "/guided-flow/upload/" + cert
+    res = api_client.post(url, headers=url_version_headers(api_client, url),
+                          files={"file": ("inversor.pdf", _minimal_pdf_bytes(), "application/pdf")})
+    assert res.status_code == 200
+    after = api_client.get(root + "/guided-flow").json()
+    rows = {row["doc_kind"]: row for row in after["cpfl_portal"]["checklist_anexos"]}
+    assert after["uploads"][cert]["enviado"] and rows[cert]["status"] == "pronto"
+    assert not any(p["campo_destino"] == cert for p in after["revisao_final"]["pendencias"])
+    assert after["revisao_final"]["apto_para_protocolo"] is False
+
+
+def test_cpfl_unknown_holder_does_not_exempt_social_documents(api_client):
+    p = api_client.post("/api/v1/projects", headers=CREATE_HEADERS, json={
+        "client_name": "Titular sem documento", "installation_address": "Campinas - SP",
+        "utility_company": "CPFL Santa Cruz", "connection_type": "Bifásico",
+        "tariff_brl_kwh": 0.9, "consumption_history": [{"month": "JAN/26", "kwh": 450}],
+        "module_count_override": 8,
+    })
+    assert p.status_code == 201
+    flow = api_client.get(f"/api/v1/projects/{p.json()['id']}/guided-flow").json()
+    doc = "cpfl_contrato_social_pj"
+    row = next(row for row in flow["cpfl_portal"]["checklist_anexos"] if row["doc_kind"] == doc)
+    assert flow["uploads"][doc]["aplicavel"] and row["status"] == "pendente"
+    assert "CPF/CNPJ" in row["nota"]
+    assert any(p["codigo"] == "CPFL_TITULARIDADE_PENDENTE" for p in flow["revisao_final"]["pendencias"])

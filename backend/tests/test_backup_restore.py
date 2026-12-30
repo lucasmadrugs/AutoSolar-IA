@@ -156,7 +156,7 @@ def test_joint_restore_real_postgres_rls_counts_and_business_queries(bundle, lab
     assert manifest["storage"]["files"] == 3 and "tenants/" not in str(manifest)
     report = ops.restore(path, checksum, lab / "clone")
     assert report["checks"] >= 14 and report["files"] == 3
-    assert report["ready"] == ["011", "012", "013", "015"]
+    assert report["ready"] == ["011", "012", "013", "016"]
     assert not (lab / "clone").exists()
 
 

@@ -21,8 +21,8 @@ from app.models.admin_crm import CrmCard
 from app.models.beta import BetaInterest, BetaInvite, utcnow
 from app.models.integrador import Usuario
 from app.schemas.admin_crm import CardFields, Short, Strict
+from app.services import admin_crm, email_outbox, rate_limit_service
 from app.services.audit_service import record_audit_log
-from app.services import admin_crm, rate_limit_service
 from app.services.admin_service import enforce_admin_rate_limit
 from app.services.beta_access import check_cnpj, digest, limit_attempt, pending, require_beta
 
@@ -159,6 +159,7 @@ def issue(
     record_audit_log(db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id,
                      acao="ADMIN_INVITE_CREATED", entidade="beta_invite", entidade_id=invite.id, commit=False)
     result = {"id": invite.id, "code": code, "expires_at": invite.expires_at}
+    result["email_status"] = email_outbox.invitation(db, invite, code)
     db.commit()
     return result
 
