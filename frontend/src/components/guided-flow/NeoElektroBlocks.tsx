@@ -255,29 +255,53 @@ export function NeoElektroBlocks({
                 Modelos oficiais e anexos obrigatórios
               </h4>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {uploads.map((up) =>
-                  up.doc_kind === "art_assinada" ? (
-                    <div
-                      key={up.doc_kind}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-[var(--ink)]">{up.rotulo}</p>
-                        <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
-                          {up.enviado ? "ART/TRT anexada — confira na etapa RT." : "Anexe o PDF emitido pelo conselho."}
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="min-h-10 shrink-0 text-xs"
-                        onClick={() => onNavigateEtapa("rt_art")}
+                {uploads.map((up) => {
+                  const isApplicable =
+                    up.aplicavel ??
+                    (up.doc_kind === "procuracao_assinada" ? !flow.applicant_is_holder : true);
+                  if (up.doc_kind === "art_assinada") {
+                    return (
+                      <div
+                        key={up.doc_kind}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5"
                       >
-                        {up.enviado ? "Conferir ART/TRT" : "Anexar ART/TRT"}
-                      </Button>
-                    </div>
-                  ) : (
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-[var(--ink)]">{up.rotulo}</p>
+                          <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
+                            {up.enviado ? "ART/TRT anexada — confira na etapa RT." : "Anexe o PDF emitido pelo conselho."}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="min-h-10 shrink-0 text-xs"
+                          onClick={() => onNavigateEtapa("rt_art")}
+                        >
+                          {up.enviado ? "Conferir ART/TRT" : "Anexar ART/TRT"}
+                        </Button>
+                      </div>
+                    );
+                  }
+                  if (!isApplicable) {
+                    return (
+                      <div
+                        key={up.doc_kind}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]/70 p-3.5 opacity-85"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-[var(--ink)]">{up.rotulo}</p>
+                          <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
+                            {up.motivo_nao_aplicavel || "Não aplicável neste projeto."}
+                          </p>
+                        </div>
+                        <Badge variant="outline" className="shrink-0">
+                          Não aplicável
+                        </Badge>
+                      </div>
+                    );
+                  }
+                  return (
                     <div
                       key={up.doc_kind}
                       className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5"
@@ -314,8 +338,8 @@ export function NeoElektroBlocks({
                         />
                       </label>
                     </div>
-                  ),
-                )}
+                  );
+                })}
               </div>
             </div>
           )}

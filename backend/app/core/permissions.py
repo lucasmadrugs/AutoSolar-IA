@@ -88,6 +88,10 @@ def set_user_platform_role(
     actor_ip: str = "",
     via: str = "api",
     allow_self_change: bool = False,
+    actor_session_id: str | None = None,
+    current_password: str = "",
+    confirmation: str = "",
+    code: str = "",
 ) -> tuple[str | None, str | None]:
     """
     Concede, altera ou revoga o papel de plataforma de um usuário com proteções críticas:
@@ -105,11 +109,14 @@ def set_user_platform_role(
         db.execute(text("SELECT pg_advisory_xact_lock(70420184)"))
     else:
         db.execute(text("UPDATE usuarios SET ativo=ativo WHERE false"))
-    db.refresh(target_user)
+    db.refresh(target_user, with_for_update=True)
     if via == "cli_bootstrap":
-        if (not target_user.ativo or normalized_new != PLATFORM_ROLE_ADMIN or
-                db.scalar(select(Usuario.id).where(Usuario.platform_role == PLATFORM_ROLE_ADMIN,
-                                                   Usuario.ativo.is_(True)).limit(1))):
+        from app.core.config import settings
+        from app.core.ddl_guard import _local
+        if (settings.app_env not in {"development", "test"} or not _local(db.get_bind().url)
+                or not target_user.ativo
+                or normalized_new != PLATFORM_ROLE_ADMIN
+                or db.scalar(select(Usuario.id).where(Usuario.platform_role == PLATFORM_ROLE_ADMIN).limit(1))):
             raise HTTPException(409, "Bootstrap indisponível.")
     elif via in {"api", "cli"}:
         actor = db.get(Usuario, actor_user_id, populate_existing=True) if actor_user_id else None
@@ -136,8 +143,27 @@ def set_user_platform_role(
                 detail="Não é permitido remover ou rebaixar o último platform_admin ativo da plataforma.",
             )
 
+    if via not in {"api", "cli", "cli_bootstrap"}:
+        raise HTTPException(403, "Origem administrativa inválida.")
     if old_role == normalized_new:
         return old_role, normalized_new
+
+    if PLATFORM_ROLE_ADMIN in (normalized_new, old_role) and via != "cli_bootstrap":
+        from app.services import second_factor as mfa
+        from app.services.session_service import revoke_all_user_sessions
+
+        actor = mfa.lock_user(db, actor_user_id, actor_session_id)
+        if (mfa.effective_role(db, actor) != PLATFORM_ROLE_ADMIN or not actor.integrador.ativo
+                or actor.suspension_scope == "login" or actor.integrador.suspension_scope == "login"):
+            raise HTTPException(403, "Administrador ativo e verificado obrigatório.")
+        promoting = normalized_new == PLATFORM_ROLE_ADMIN
+        if promoting and (not target_user.ativo or not target_user.integrador.ativo
+                          or target_user.suspension_scope == "login" or target_user.integrador.suspension_scope == "login"):
+            raise HTTPException(409, "Conta de destino inativa ou suspensa.")
+        if confirmation != ("PROMOVER" if promoting else "REVOGAR"):
+            raise HTTPException(403, "Confira a confirmação da alteração de administrador.")
+        mfa.confirm_identity(db, actor, current_password, code)
+        revoke_all_user_sessions(db, usuario_id=target_user.id, reason="platform_role_changed")
 
     target_user.platform_role = normalized_new
     db.flush()

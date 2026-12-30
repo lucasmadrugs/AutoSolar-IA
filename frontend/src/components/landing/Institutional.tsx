@@ -65,6 +65,7 @@ export function Footer({ hasSession }: { hasSession: boolean }) {
             <AutoSolarLogo variant="dark" />
           </a>
           <p>{landingConfig.descricao}</p>
+          <p>{landingConfig.razaoSocial}</p>
           {landingConfig.cnpj && <p>CNPJ {landingConfig.cnpj}</p>}
           <div className={s.footerCta}>
             <StartButton hasSession={hasSession} />
@@ -90,6 +91,13 @@ export function Footer({ hasSession }: { hasSession: boolean }) {
           <strong>Institucional</strong>
           <a href="#faq">Perguntas frequentes</a>
           {contato && <a href={contato}>Contato</a>}
+          {landingConfig.emailPrivacidade && (
+            <a href={`mailto:${landingConfig.emailPrivacidade}`}>Contato de privacidade</a>
+          )}
+          {landingConfig.emailSuporte && (
+            <a href={`mailto:${landingConfig.emailSuporte}`}>Suporte</a>
+          )}
+          <a href={landingConfig.termoBeta}>Termo de Beta</a>
           {landingConfig.termos && <a href={landingConfig.termos}>Termos de uso</a>}
           {landingConfig.privacidade && (
             <a href={landingConfig.privacidade}>Política de dados e privacidade</a>

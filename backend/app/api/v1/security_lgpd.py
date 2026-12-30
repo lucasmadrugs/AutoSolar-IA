@@ -417,11 +417,13 @@ def list_audit_logs(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> list[AuditLogResponse]:
     """Retorna os logs de auditoria LGPD exclusivos do integrador autenticado."""
+    from app.services.admin_validators import GLOBAL_AUDIT_ACTIONS
     stmt = (
         select(AuditLog)
         .where(
             AuditLog.integrador_id == ctx.integrador_id,
-            AuditLog.entidade.notin_(("crm_card", "entitlement_ledger")),
+            AuditLog.entidade.notin_(("crm_card", "entitlement_ledger", "beta_invite")),
+            AuditLog.acao.notin_(GLOBAL_AUDIT_ACTIONS),
         )
         .order_by(desc(AuditLog.timestamp))
         .limit(limit)

@@ -403,36 +403,27 @@ async def save_equipment_pdf(
     prefix: str,
     *,
     db: Session,
-    integrador_id: str | None = None,
+    integrador_id: str,
 ) -> tuple[str | None, str | None]:
-    if upload is None or not upload.filename:
+    if upload is None:
         return None, None
-    from app.core.file_security import read_upload_limited, validate_pdf_bytes
+    from app.core.file_security import read_upload_limited, upload_metadata, validate_uploaded_file_content
 
-    original = Path(upload.filename).name
-    if not original.lower().endswith(".pdf"):
-        raise HTTPException(
-            status_code=400,
-            detail=f"O arquivo '{original}' deve estar no formato PDF (.pdf).",
-        )
+    upload_metadata(upload, {".pdf"})
     raw = await read_upload_limited(upload, MAX_EQUIPMENT_PDF_BYTES)
-    validate_pdf_bytes(raw, max_pages=MAX_EQUIPMENT_PDF_PAGES)
-    stored = f"{prefix}_{uuid.uuid4().hex[:10]}_{_slugify(Path(original).stem)}.pdf"
-    if integrador_id:
-        from urllib.parse import quote
-        from app.services.storage_service import build_tenant_storage_key, put_private_bytes
-
-        storage_key = build_tenant_storage_key(
-            integrador_id=integrador_id,
-            tipo_documento=f"equipamento_{prefix}",
-            stored_filename=stored,
-        )
-        put_private_bytes(db=db, storage_key=storage_key, raw_bytes=raw, content_type="application/pdf")
-        return stored, f"/api/v1/storage/asset?key={quote(storage_key, safe='')}"
-
-    target = settings.equipment_assets_path / stored
-    target.write_bytes(raw)
-    return stored, f"/equipment-assets/{stored}"
+    validate_uploaded_file_content(".pdf", raw, max_pdf_pages=MAX_EQUIPMENT_PDF_PAGES)
+    stored = f"{prefix}_{uuid.uuid4().hex}.pdf"
+    if not integrador_id:
+        raise HTTPException(403, "Empresa obrigatória para gravar o documento.")
+    from urllib.parse import quote
+    from app.services.storage_service import build_tenant_storage_key, put_private_bytes
+    storage_key = build_tenant_storage_key(
+        integrador_id=integrador_id,
+        tipo_documento=f"equipamento_{prefix}",
+        stored_filename=stored,
+    )
+    put_private_bytes(db=db, storage_key=storage_key, raw_bytes=raw, content_type="application/pdf")
+    return stored, f"/api/v1/storage/asset?key={quote(storage_key, safe='')}"
 
 
 def _read_equipment_asset_bytes(asset_url: str | None) -> bytes | None:

@@ -1747,12 +1747,12 @@ def test_editables_outside_free_energisa_zip_and_official_sheet(env):
                 "02_Memorial_Descritivo_Tecnico.pdf",
                 "03_Diagrama_Unifilar.pdf",
                 "05_Datasheets_e_Inmetro.pdf",
-                "06_Procuracao_Cliente.pdf",
                 "07_Placa_Advertencia_Padrao.pdf",
                 "00_Pendencias.txt",
                 "00_Manifesto_Dossie.json",
             ):
                 assert pdf_name in names, (pdf_name, names)
+            assert "06_Procuracao_Cliente.pdf" not in names, names
             assert "02_Memorial_Generico.xlsx" not in names, names
             assert not any(n.lower().endswith(editable_exts) for n in names), names
             manifest = json.loads(zf.read("00_Manifesto_Dossie.json").decode("utf-8"))
@@ -1976,12 +1976,12 @@ def test_editables_outside_free_cpfl_zip_and_anexos(env):
                 "08_Espelho_Portal_Servico60_CPFL.pdf",
                 "03_Diagrama_Unifilar.pdf",
                 "05_Datasheets_e_Inmetro.pdf",
-                "06_Procuracao_Cliente.pdf",
                 "07_Placa_Advertencia_Padrao.pdf",
                 "00_Pendencias.txt",
                 "00_Manifesto_Dossie.json",
             ):
                 assert pdf_name in names, (pdf_name, names)
+            assert "06_Procuracao_Cliente.pdf" not in names, names
             assert not any(n.lower().endswith(editable_exts) for n in names), names
             manifest = json.loads(zf.read("00_Manifesto_Dossie.json").decode("utf-8"))
             assert not any(item["filename"].lower().endswith(editable_exts) for item in manifest["files"])

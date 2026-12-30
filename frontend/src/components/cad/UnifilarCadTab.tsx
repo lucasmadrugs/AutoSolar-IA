@@ -268,7 +268,7 @@ export function UnifilarCadTab({
         <CardContent className="p-4 sm:p-5 space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3 min-w-0">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--navy-950)] text-[var(--amber-500)]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--chrome-dark)] text-[var(--amber-400)]">
                 <FileCode2 className="h-5 w-5" />
               </div>
               <div className="min-w-0">
@@ -371,19 +371,19 @@ export function UnifilarCadTab({
               className={cn(
                 "rounded-xl border p-3 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
                 mode === "simplified"
-                  ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
-                  : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--amber-600)] hover:bg-[var(--surface)]",
+                  ? "border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
+                  : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--amber-500)] hover:bg-[var(--surface)]",
               )}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-extrabold">1 · Unifilar Simplificado</span>
                 {mode === "simplified" && (
-                  <span className="rounded bg-[var(--amber-500)] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[var(--ink)]">
+                  <span className="rounded bg-[var(--amber-500)] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[var(--on-amber)]">
                     ATIVO
                   </span>
                 )}
               </div>
-              <p className={cn("mt-1 text-[11px] leading-snug", mode === "simplified" ? "text-[var(--surface)]/75" : "text-[var(--ink-muted)]")}>
+              <p className={cn("mt-1 text-[11px] leading-snug", mode === "simplified" ? "text-[var(--active-fg)]/80" : "text-[var(--ink-muted)]")}>
                 Fluxo rápido: Arranjo FV → Inversor → QGBT → Medidor → Rede.
               </p>
             </button>
@@ -395,19 +395,19 @@ export function UnifilarCadTab({
               className={cn(
                 "rounded-xl border p-3 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
                 mode === "complete"
-                  ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
-                  : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--amber-600)] hover:bg-[var(--surface)]",
+                  ? "border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
+                  : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--amber-500)] hover:bg-[var(--surface)]",
               )}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-extrabold">2 · Unifilar Completo</span>
                 {mode === "complete" && (
-                  <span className="rounded bg-[var(--amber-500)] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[var(--ink)]">
+                  <span className="rounded bg-[var(--amber-500)] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[var(--on-amber)]">
                     ATIVO
                   </span>
                 )}
               </div>
-              <p className={cn("mt-1 text-[11px] leading-snug", mode === "complete" ? "text-[var(--surface)]/75" : "text-[var(--ink-muted)]")}>
+              <p className={cn("mt-1 text-[11px] leading-snug", mode === "complete" ? "text-[var(--active-fg)]/80" : "text-[var(--ink-muted)]")}>
                 NBR 16690: Strings/MPPT, String Box CC, Proteções CA e Malha PE.
               </p>
             </button>
@@ -419,17 +419,17 @@ export function UnifilarCadTab({
               className={cn(
                 "rounded-xl border p-3 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
                 mode === "multifilar"
-                  ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
-                  : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--amber-600)] hover:bg-[var(--surface)]",
+                  ? "border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
+                  : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--amber-500)] hover:bg-[var(--surface)]",
               )}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1 text-xs font-extrabold">
-                  <GitBranch className="h-3.5 w-3.5 text-[var(--amber-500)]" />
+                  <GitBranch className="h-3.5 w-3.5 text-[var(--amber-400)]" />
                   3 · Multifilar
                 </span>
                 {mode === "multifilar" ? (
-                  <span className="rounded bg-[var(--amber-500)] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[var(--ink)]">
+                  <span className="rounded bg-[var(--amber-500)] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[var(--on-amber)]">
                     ATIVO
                   </span>
                 ) : (
@@ -438,7 +438,7 @@ export function UnifilarCadTab({
                   </span>
                 )}
               </div>
-              <p className={cn("mt-1 text-[11px] leading-snug", mode === "multifilar" ? "text-[var(--surface)]/75" : "text-[var(--ink-muted)]")}>
+              <p className={cn("mt-1 text-[11px] leading-snug", mode === "multifilar" ? "text-[var(--active-fg)]/80" : "text-[var(--ink-muted)]")}>
                 Fios individuais: +CC / -CC / PE, fases L1/L2/L3, Neutro e BEP.
               </p>
             </button>
@@ -522,15 +522,15 @@ export function UnifilarCadTab({
 
       {/* 2. Visualizador CAD Interativo (Hero em Largura Total) */}
       <Card className="overflow-hidden border-[var(--line)]">
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--navy-950)] px-4 py-2.5 text-[var(--surface)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--chrome-dark)] px-4 py-2.5 text-[var(--on-dark)]">
           <div className="flex flex-wrap items-center gap-2 text-xs min-w-0">
-            <span className="font-mono font-bold text-[var(--amber-500)] truncate">
+            <span className="font-mono font-bold text-[var(--amber-400)] truncate">
               {preview?.dxf_filename || "Diagrama.dxf"}
             </span>
             {preview && (
               <>
-                <span className="text-[var(--ink-muted)]">·</span>
-                <span className="text-[var(--surface)]/75 text-[11px]">
+                <span className="text-[var(--on-dark)]/60">·</span>
+                <span className="text-[var(--on-dark)]/75 text-[11px]">
                   {preview.dxf_entity_count} entidades · {preview.sheet_format} · {preview.dxf_version}
                 </span>
               </>
@@ -587,11 +587,11 @@ export function UnifilarCadTab({
           className={cn(
             "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
             activeInspector === "rules"
-              ? "bg-[var(--navy-950)] text-[var(--surface)]"
+              ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
               : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
           )}
         >
-          <ShieldAlert className={cn("h-3.5 w-3.5", activeInspector === "rules" && "text-[var(--amber-500)]")} />
+          <ShieldAlert className={cn("h-3.5 w-3.5", activeInspector === "rules" && "text-[var(--amber-400)]")} />
           1. Regras &amp; Carimbo
         </button>
         <button
@@ -601,11 +601,11 @@ export function UnifilarCadTab({
           className={cn(
             "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
             activeInspector === "layers"
-              ? "bg-[var(--navy-950)] text-[var(--surface)]"
+              ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
               : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
           )}
         >
-          <Layers className={cn("h-3.5 w-3.5", activeInspector === "layers" && "text-[var(--amber-500)]")} />
+          <Layers className={cn("h-3.5 w-3.5", activeInspector === "layers" && "text-[var(--amber-400)]")} />
           2. Camadas .DXF &amp; Strings
         </button>
         <button
@@ -615,11 +615,11 @@ export function UnifilarCadTab({
           className={cn(
             "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
             activeInspector === "library"
-              ? "bg-[var(--navy-950)] text-[var(--surface)]"
+              ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
               : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
           )}
         >
-          <BookOpen className={cn("h-3.5 w-3.5", activeInspector === "library" && "text-[var(--amber-500)]")} />
+          <BookOpen className={cn("h-3.5 w-3.5", activeInspector === "library" && "text-[var(--amber-400)]")} />
           3. Biblioteca de Modelos
         </button>
       </div>
@@ -786,7 +786,7 @@ export function UnifilarCadTab({
                   className={cn(
                     "rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors cursor-pointer",
                     libraryScope === "current"
-                      ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                      ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
                       : "bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink)]",
                   )}
                 >
@@ -799,7 +799,7 @@ export function UnifilarCadTab({
                   className={cn(
                     "rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors cursor-pointer",
                     libraryScope === "all"
-                      ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                      ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
                       : "bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink)]",
                   )}
                 >
@@ -856,7 +856,7 @@ export function UnifilarCadTab({
                       className={cn(
                         "flex flex-col justify-between rounded-xl border p-3.5 transition-colors duration-[var(--duration-quick)]",
                         isActive
-                          ? "border-[var(--navy-950)] bg-[var(--surface-subtle)] ring-2 ring-[var(--amber-500)]/35"
+                          ? "border-[var(--active-border)] bg-[var(--surface-subtle)] ring-2 ring-[var(--amber-500)]/35"
                           : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--line)]",
                       )}
                     >

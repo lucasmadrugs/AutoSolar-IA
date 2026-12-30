@@ -20,6 +20,7 @@ import { RtBoundary } from "@/components/project/ProjectRecovery";
 import { ArtMirrorTab } from "@/components/art/ArtMirrorTab";
 import { UnifilarCadTab } from "@/components/cad/UnifilarCadTab";
 import { ClientUcStep } from "@/components/guided-flow/ClientUcStep";
+import { DiagramNormCards, DiagramStepLayout } from "@/components/guided-flow/DiagramStepLayout";
 import { DossierExportStep } from "@/components/guided-flow/DossierExportStep";
 import { FinalReviewStep } from "@/components/guided-flow/FinalReviewStep";
 import { canVisit, destination, journey } from "@/lib/journey";
@@ -45,7 +46,6 @@ import {
 import { UtilitySearchCombobox } from "@/components/utilities/UtilitySearchCombobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton";
 import { StatusAlert } from "@/components/ui/status-alert";
 import { useProjectAutosaveCoordinator } from "@/hooks/useProjectAutosave";
@@ -848,7 +848,7 @@ function ProjectDetailContent() {
                 className={cn(
                   "app-focus inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 text-xs font-semibold transition-colors duration-[var(--duration-quick)] sm:flex-none",
                   etapa4View === "documentos"
-                    ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                    ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
                     : "text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]",
                 )}
               >
@@ -856,7 +856,7 @@ function ProjectDetailContent() {
                   className={cn(
                     "h-4 w-4",
                     etapa4View === "documentos"
-                      ? "text-[var(--amber-500)]"
+                      ? "text-[var(--amber-400)]"
                       : "text-[var(--ink-muted)]",
                   )}
                   aria-hidden="true"
@@ -872,7 +872,7 @@ function ProjectDetailContent() {
                 className={cn(
                   "app-focus inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 text-xs font-semibold transition-colors duration-[var(--duration-quick)] sm:flex-none",
                   etapa4View === "avancado"
-                    ? "bg-[var(--navy-950)] text-[var(--surface)]"
+                    ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
                     : "text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]",
                 )}
               >
@@ -880,7 +880,7 @@ function ProjectDetailContent() {
                   className={cn(
                     "h-4 w-4",
                     etapa4View === "avancado"
-                      ? "text-[var(--amber-500)]"
+                      ? "text-[var(--amber-400)]"
                       : "text-[var(--ink-muted)]",
                   )}
                   aria-hidden="true"
@@ -928,75 +928,43 @@ function ProjectDetailContent() {
 
         {/* ==================== ETAPA 5: DIAGRAMAS ==================== */}
         {activeEtapa === "diagramas" && (
-          <div className="space-y-5">
-            <Card>
-              <CardContent className="grid grid-cols-1 gap-4 p-4 text-xs md:grid-cols-3 md:divide-x md:divide-[var(--border)]">
-                <div>
-                  <p className="font-semibold text-[var(--ink-muted)]">
-                    Diagramas exigidos ({flow.manifesto.identidade.grupo})
-                  </p>
-                  <p className="mt-1 font-semibold text-[var(--ink)]">
-                    {flow.manifesto.diagramas.tipos_exigidos.join(" · ")}
-                  </p>
-                </div>
-                <div className="md:pl-4">
-                  <p className="font-semibold text-[var(--ink-muted)]">Placa de advertência</p>
-                  <p className="mt-1 text-[var(--ink)]">
-                    {flow.manifesto.diagramas.placa_advertencia.dimensoes_mm ? (
-                      <span className="font-mono">
-                        {flow.manifesto.diagramas.placa_advertencia.dimensoes_mm}
-                      </span>
-                    ) : null}
-                    {flow.manifesto.diagramas.placa_advertencia.dimensoes_mm ? " · " : ""}
-                    {flow.manifesto.diagramas.placa_advertencia.texto} (
-                    <span className="font-mono">
-                      {flow.manifesto.diagramas.placa_advertencia.norma_ref}
-                    </span>
-                    )
-                  </p>
-                </div>
-                <div className="md:pl-4">
-                  <p className="font-semibold text-[var(--ink-muted)]">Regras gráficas</p>
-                  <p className="mt-1 text-[var(--ink)]">
-                    {flow.manifesto.diagramas.regras_graficas[0] ||
-                      "Padrão técnico conforme norma da distribuidora."}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-
-            <UnifilarCadTab
-              key={`${project.id}-${project.utility_company}-${reloadNonce}`}
-              project={project}
-              guidedMode
-              coordinator={coordinator}
-              onReloadProject={reloadProjectAndFlow}
-              onArtifactGenerated={() => {
-                void refreshFlow(project.id);
-              }}
-            />
-
-            <div className="surface-sheet flex flex-wrap items-center justify-between gap-3 p-4">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => handleSelectEtapa("documentos_concessionaria")}
-              >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                Voltar (Documentos da concessionária)
-              </Button>
-              <Button
-                id="btn-step5-continue"
-                type="button"
-                variant="navy"
-                loading={advancingStep}
-                onClick={() => handleContinueFromStep("diagramas")}
-              >
-                Continuar para Revisão final
-                <ArrowRight className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
+          <DiagramStepLayout
+            previewSlot={
+              <UnifilarCadTab
+                key={`${project.id}-${project.utility_company}-${reloadNonce}`}
+                project={project}
+                guidedMode
+                coordinator={coordinator}
+                onReloadProject={reloadProjectAndFlow}
+                onArtifactGenerated={() => {
+                  void refreshFlow(project.id);
+                }}
+              />
+            }
+            normCardSlot={<DiagramNormCards manifesto={flow.manifesto} />}
+            footerSlot={
+              <div className="surface-sheet flex flex-wrap items-center justify-between gap-3 p-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => handleSelectEtapa("documentos_concessionaria")}
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  Voltar (Documentos da concessionária)
+                </Button>
+                <Button
+                  id="btn-step5-continue"
+                  type="button"
+                  variant="navy"
+                  loading={advancingStep}
+                  onClick={() => handleContinueFromStep("diagramas")}
+                >
+                  Continuar para Revisão final
+                  <ArrowRight className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
+                </Button>
+              </div>
+            }
+          />
         )}
 
         {/* ==================== ETAPA 6: REVISÃO FINAL ==================== */}

@@ -783,7 +783,7 @@ export default function BibliotecaPage() {
 
       {/* Conteúdo principal */}
       {activeTab === "kits" ? <KitCatalog /> : loading ? (
-        <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--ink-muted)]">
+        <div role="status" aria-busy="true" className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--ink-muted)]">
           <Loader2 className="h-6 w-6 animate-spin text-[var(--amber-600)] motion-reduce:animate-none" />
           <span>Carregando datasheets, normas das {totalConcessionariasCount} concessionárias, diagramas e registros INMETRO...</span>
         </div>
@@ -800,6 +800,11 @@ export default function BibliotecaPage() {
                       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
                       <Input
                         id="input-lib-ds-search"
+                        type="search"
+                        aria-label="Buscar datasheet por fabricante, modelo, potência ou INMETRO"
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
                         value={dsSearch}
                         onChange={(e) => setDsSearch(e.target.value)}
                         placeholder="Buscar por fabricante, modelo, potência ou INMETRO..."
@@ -1290,6 +1295,11 @@ export default function BibliotecaPage() {
                         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
                         <Input
                           id="input-lib-diag-search"
+                        type="search"
+                        aria-label="Pesquisar concessionária, UF, norma ou modelo"
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
                           value={diagSearch}
                           onChange={(e) => setDiagSearch(e.target.value)}
                           placeholder="Pesquisar concessionária, UF, norma ou modelo (ex: CEMIG, DUB, NDU 013, DWG)..."
@@ -1736,6 +1746,11 @@ export default function BibliotecaPage() {
                       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
                       <Input
                         id="input-lib-inmetro-search"
+                        type="search"
+                        aria-label="Pesquisar registro INMETRO, fabricante ou modelo"
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
                         value={inmetroSearch}
                         onChange={(e) => setInmetroSearch(e.target.value)}
                         placeholder="Pesquisar nº registro INMETRO, fabricante ou modelo..."

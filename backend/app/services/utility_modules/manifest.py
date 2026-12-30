@@ -218,7 +218,8 @@ def avaliar_aplicabilidade(condicao: str | None, ctx: dict[str, Any]) -> bool:
     beneficiaries = int(ctx.get("beneficiaries_count") or 0)
     remote = bool(ctx.get("remote_self_consumption"))
     credit_change = bool(ctx.get("credit_change_requested"))
-    applicant_is_holder = bool(ctx.get("applicant_is_holder", True))
+    raw_holder = ctx.get("applicant_is_holder")
+    applicant_is_holder = True if raw_holder is None else bool(raw_holder)
     entrance_breaker = int(ctx.get("entrance_breaker_a") or 0)
 
     predicates: dict[str, bool] = {

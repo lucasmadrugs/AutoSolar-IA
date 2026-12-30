@@ -1,6 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { SystemThemeScript, SystemThemeSync } from "@/components/theme/SystemThemeToggle";
 import { hasSessionCookie } from "@/lib/sessionCookies";
+import { siteUrl } from "@/lib/siteUrl";
 import "./globals.css";
 
 import { AuthProvider } from "@/components/auth/AuthProvider";
@@ -31,7 +33,18 @@ const jetbrainsMono = localFont({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  colorScheme: "light dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f2e9" },
+    { media: "(prefers-color-scheme: dark)", color: "#11182b" },
+  ],
+};
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
+  applicationName: "AutoSolar IA",
+  appleWebApp: { capable: true, title: "AutoSolar IA", statusBarStyle: "default" },
   title: "AUTOSOLAR IA — Engenharia Fotovoltaica Inteligente para Integradores",
   description:
     "Da leitura da fatura ao dossiê para a concessionária: dimensionamento elétrico determinístico, proposta com payback, espelho para emissão da ART/TRT, unifilar .DXF e memorial para integradoras solares. O protocolo é feito pelo integrador.",
@@ -45,9 +58,14 @@ export default async function RootLayout({
   return (
     <html
       lang="pt-BR"
+      suppressHydrationWarning
       className={`${inter.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
+      <head>
+        <SystemThemeScript />
+      </head>
       <body className="min-h-full bg-[var(--surface-subtle)] text-[var(--ink)]">
+        <SystemThemeSync />
         <AuthProvider hasCookie={await hasSessionCookie()}>{children}</AuthProvider>
       </body>
     </html>

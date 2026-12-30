@@ -337,7 +337,7 @@ export function CrmPanel({ id, owners, currentUser, close, saved }: Props) {
         e.preventDefault();
         if (!busy) close();
       }}
-      className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-xl overflow-y-auto overscroll-contain bg-[var(--surface)] text-sm text-[var(--ink)] shadow-2xl backdrop:bg-slate-950/40 [overflow-wrap:anywhere]"
+      className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-xl overflow-y-auto overscroll-contain bg-[var(--surface)] text-sm text-[var(--ink)] shadow-2xl backdrop:bg-black/55 [overflow-wrap:anywhere]"
     >
       <header className="sticky top-0 z-10 border-b border-[var(--line)] bg-[var(--surface)] p-4">
         <div className="flex items-center justify-between gap-3">
@@ -373,7 +373,7 @@ export function CrmPanel({ id, owners, currentUser, close, saved }: Props) {
       </header>
       <div className="px-5">
         {error && (
-          <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-red-900">
+          <p role="alert" className="mt-3 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-[var(--danger-text)]">
             {error}
           </p>
         )}

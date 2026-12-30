@@ -41,6 +41,7 @@ from app.services.bom_documents import appendix, protection, zip_materials
 from app.services.art_service import build_art_draft
 from app.services.art_evidence import attachment, inspect_stored, insert_reading_copy, public_summary, reuse_verified_pdf, verified_bytes
 from app.services.bt_entry import POLES, review_entry
+from app.services.canonical_source import resolve_applicant_is_holder
 from app.services.normas_seed import utility_key_to_slug
 from engine.unifilar import EQUATORIAL_BT, select_layout
 from app.services.cad_service import _compute_strings, _supports_bt_sheet, generate_unifilar_bundle
@@ -813,6 +814,18 @@ def evaluate_homologation_dossier(
             )
         )
     protocol = protocol_status(project, module, slug, cfg, layout, entry, supported, art_draft.client_site, checklist)
+    if module and module.ID == "cpfl/ged-15303-v13" and slug != "rge-sul":
+        from app.services.utility_modules.coordinates import format_sirgas_bundle
+        from app.services.utility_modules.cpfl_gd.native import pending, scope_issues
+        coords = format_sirgas_bundle(point["lat"], point["lon"], confirmada=True) if point else {}
+        data = cfg.model_dump()
+        issues = scope_issues(project, data, code_for(module, slug))
+        if issues:
+            protocol["alertas_normativos"].append("Anexos CPFL indisponíveis · " + " ".join(issues))
+        else:
+            for annex, reasons in pending(project, data, coords).items():
+                if reasons:
+                    protocol["alertas_normativos"].append(f"Anexo {annex} · Pendências · " + ", ".join(reasons))
     if slug.startswith("neoenergia-") and module:
         from app.services.utility_modules.neo_gd.evidence import evaluate
         evaluate(
@@ -910,12 +923,18 @@ def evaluate_homologation_dossier(
             status="ready" if inmetro_ok else "warning",
             note="Módulo + Inversor mesclados da Biblioteca local",
         ),
-        DossierPackageFileItem(
-            filename="06_Procuracao_Cliente.pdf",
-            title="Procuração Simples para Protocolo na Concessionária",
-            file_type="PDF",
-            status="ready",
-            note="Pronta para assinatura do titular da UC",
+        *(
+            [
+                DossierPackageFileItem(
+                    filename="06_Procuracao_Cliente.pdf",
+                    title="Procuração Simples para Protocolo na Concessionária",
+                    file_type="PDF",
+                    status="ready",
+                    note="Pronta para assinatura do titular da UC",
+                )
+            ]
+            if not resolve_applicant_is_holder(project)
+            else []
         ),
         DossierPackageFileItem(
             filename="07_Placa_Advertencia_Padrao.pdf",
@@ -1733,9 +1752,10 @@ def generate_access_form_pdf(
     else:
         inmetro = "X" if any(c.code == "INMETRO_DOCS" and c.status == "ok" for c in dossier.checklist) else " "
         art_mark = " X " if dossier.art_review.get("state") == "conferido" else "   "
+        proc_mark = "X" if not resolve_applicant_is_holder(project) else " "
         attachments = (
             f"[ X ] Memorial Descritivo Técnico e de Cálculo &nbsp;&nbsp; [ X ] Diagrama Unifilar (CAD/PDF) &nbsp;&nbsp; [{art_mark}] ART/TRT emitida no conselho<br/>"
-            f"[ {inmetro} ] Certificados INMETRO (Portaria 140/2022) e Datasheets &nbsp;&nbsp; [ X ] Procuração do Titular &nbsp;&nbsp; [ {'X' if dossier.remote_self_consumption else ' '} ] Lista de Rateio de Créditos"
+            f"[ {inmetro} ] Certificados INMETRO (Portaria 140/2022) e Datasheets &nbsp;&nbsp; [ {proc_mark} ] Procuração do Titular &nbsp;&nbsp; [ {'X' if dossier.remote_self_consumption else ' '} ] Lista de Rateio de Créditos"
         )
     html_doc = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"/>
@@ -1993,9 +2013,9 @@ def _build_all_dossier_artifacts(
 
         from app.services.utility_modules.cpfl_gd import forms as cpfl_forms
 
-        is_cpfl_sp = cpfl_forms.uses_official_bt_templates(
-            project, _merge_config(project, config_override), dossier.sigla_distribuidora
-        )
+        is_cpfl_sp = cpfl_forms.is_sp_automatic(dossier.sigla_distribuidora)
+        if is_cpfl_sp and config_override and _merge_config(project, config_override) != _merge_config(project, None):
+            raise HTTPException(422, "CPFL_CONFIG_NAO_SALVA · Salve os dados antes de exportar os anexos.")
         cpfl_official_files: dict[str, bytes] = {}
         if dossier.official_forms:
             stage = "Anexos oficiais"
@@ -2062,8 +2082,11 @@ def _build_all_dossier_artifacts(
         datasheets_pdf = (neo_docs.equipment_index(dossier, fc) if neo_ready else
                           build_datasheets_and_inmetro_bundle_pdf(project, mod_doc, inv_doc))
 
-        stage = "06 · Procuração do Cliente"
-        procuracao_pdf = generate_power_of_attorney_pdf(project, profile, dossier, font_config=fc)
+        needs_procuracao = not resolve_applicant_is_holder(project)
+        procuracao_pdf: bytes | None = None
+        if needs_procuracao:
+            stage = "06 · Procuração do Cliente"
+            procuracao_pdf = generate_power_of_attorney_pdf(project, profile, dossier, font_config=fc)
 
         stage = "07 · Placa de Advertência"
         placa_pdf = generate_warning_plaque_pdf(project, profile, font_config=fc)
@@ -2078,7 +2101,7 @@ def _build_all_dossier_artifacts(
         "03_Diagrama_Unifilar.pdf": unifilar_pdf,
         **({documents.ART: art_pdf} if art_pdf else {}),
         "05_Datasheets_e_Inmetro.pdf": datasheets_pdf,
-        "06_Procuracao_Cliente.pdf": procuracao_pdf,
+        **({"06_Procuracao_Cliente.pdf": procuracao_pdf} if procuracao_pdf is not None else {}),
         "07_Placa_Advertencia_Padrao.pdf": placa_pdf,
     }
     if dossier.modulo_normativo and dossier.include_trifilar:
@@ -2119,6 +2142,8 @@ def _build_all_dossier_artifacts(
         if include_zip_extras:
             has_benef = bool(dossier.credit_allocations)
             g_note = "Anexo G.1/G.2 incluído conforme aplicabilidade." if has_benef else "Anexo G.1: não aplicável — autoconsumo local sem UCs beneficiárias."
+            if has_benef and not include_dxf:
+                g_note = "Anexo G aplicável, ausente do pacote grátis."
             listed_cpfl = [
                 k for k in cpfl_official_files if include_dxf or not _is_editable_export_file(k)
             ]
@@ -2309,7 +2334,11 @@ def generate_unified_dossier_pdf(
         ("03", f"Diagrama Unifilar Completo — Prancha {rule.default_sheet} ({rule.norm_code})", "03_Diagrama_Unifilar.pdf"),
         ("04", "ART/TRT anexada · "+dossier.art_review["state"]+" · cópia para leitura", documents.ART),
         ("05", "Datasheets Técnicos e Certificados INMETRO (Portaria 140/2022)", "05_Datasheets_e_Inmetro.pdf"),
-        ("06", "Procuração do Titular da Unidade Consumidora", "06_Procuracao_Cliente.pdf"),
+        *(
+            [("06", "Procuração do Titular da Unidade Consumidora", "06_Procuracao_Cliente.pdf")]
+            if "06_Procuracao_Cliente.pdf" in files
+            else []
+        ),
         ("07", "Placa de advertência", "07_Placa_Advertencia_Padrao.pdf"),
     ]
 

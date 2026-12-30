@@ -29,7 +29,7 @@ RGE_CODE = "RGE"
 
 CPFL_UPLOADS: dict[str, str] = {
     "cpfl_certidao_rt": "Certidão de Registro Profissional e Anotações (CREA/CFT)",
-    "cpfl_certificado_inversor": "Certificado / declaração do inversor (NBR 16149/16150/62116 para > 10 kW)",
+    "cpfl_certificado_inversor": "Certificado do fabricante do inversor com os ensaios executados",
     "cpfl_contrato_social_pj": "Contrato ou Estatuto Social + ata/doc. do representante (PJ)",
 }
 

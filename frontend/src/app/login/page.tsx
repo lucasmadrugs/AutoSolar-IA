@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { LegalLinks } from "@/legal/Documents";
 import { useRouter } from "next/navigation";
 import { KeyRound, Lock, ShieldCheck } from "lucide-react";
 
@@ -28,11 +29,16 @@ export default function LoginPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (challenge.token === null || submitting) return;
+    const code = String(new FormData(e.currentTarget as HTMLFormElement).get("code") ?? "").trim();
     setSubmitting(true);
     setError(null);
     try {
-      const credentials = { email, password, captcha_token: challenge.token };
+      const credentials = { email, password, code, captcha_token: challenge.token };
       const session = await loginIntegrador(credentials);
+      if (session.user.admin_mfa_pending) {
+        window.location.replace("/perfil");
+        return;
+      }
       setUser(session.user);
       router.replace(session.user.profile_complete ? "/dashboard" : "/perfil?onboarding=1");
     } catch (err) {
@@ -123,6 +129,16 @@ export default function LoginPage() {
                 </div>
               </div>
 
+              <div className="space-y-2">
+                <Label htmlFor="login-code">Código 2FA, se ativado</Label>
+                <Input id="login-code" name="code" type="password" autoComplete="one-time-code"
+                  maxLength={64} placeholder="Autenticador ou recuperação" />
+              </div>
+              <p className="text-sm text-[var(--ink-muted)]">
+                Usamos e-mail e senha para autenticar você e cookies para manter o acesso.
+                Entrar não confirma documentos nem autoriza ofertas.
+              </p>
+              <LegalLinks />
               {challenge.widget}
               <Button
                 disabled={challenge.token === null}
@@ -154,13 +170,6 @@ export default function LoginPage() {
         <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-xs font-medium text-[var(--ink-muted)]">
           <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--success)]" aria-hidden="true" />
           <span>Seus dados são protegidos.</span>
-          <Link
-            prefetch={false}
-            href="/politica-de-dados"
-            className="app-focus inline-flex min-h-11 items-center rounded-[var(--radius-stamp)] px-1 font-semibold text-[var(--ink)] underline underline-offset-4 hover:text-[var(--amber-700)]"
-          >
-            Política de Dados e Conformidade
-          </Link>
         </div>
       </div>
     </main>

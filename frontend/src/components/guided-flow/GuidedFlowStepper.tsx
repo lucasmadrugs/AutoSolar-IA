@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { ArrowRight, CheckCircle2, FileText, House, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { canVisit, completed, journey, normLabel } from "@/lib/journey";
+import { useAutoHideStickyHeader } from "@/lib/stickyHeaderVisibility";
 import type { EtapaFluxoId, GuidedFlowResponse, PendenciaItem } from "@/lib/types";
 
 type EtapaComMotivos = GuidedFlowResponse["etapas"][number] & { motivos?: string[] };
@@ -31,17 +32,28 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
   const detalhePendencias = etapaDetalhe ? pendenciasDe(etapaDetalhe.id) : [];
   const detalheMotivos = etapaDetalhe ? motivosDe(etapaDetalhe.id) : [];
   const { grupo, normas } = flow.manifesto.identidade;
+  const navRef = useRef<HTMLElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const home = active === "visao_geral";
   const action = jump?.etapa_destino === next?.id ? jump : null;
+  const { hidden: headerHidden, onFocus: handleHeaderFocus, onBlur: handleHeaderBlur } =
+    useAutoHideStickyHeader({
+      enabled: !home,
+      resetKey: active,
+      containerRef: navRef,
+    });
 
   useEffect(() => {
-    const nav = rail.current!.closest("nav")!;
+    const nav = navRef.current ?? rail.current!.closest("nav")!;
     const root = document.documentElement;
     const previous = root.style.scrollPaddingTop;
+    const previousStickyOffset = root.style.getPropertyValue("--journey-sticky-offset");
     function reserveSpace() {
       const top = parseFloat(getComputedStyle(nav).top) || 0;
-      root.style.scrollPaddingTop = `${home ? 84 : top + nav.offsetHeight + 12}px`;
+      const fullOffset = home ? 84 : top + nav.offsetHeight + 12;
+      root.style.scrollPaddingTop = `${fullOffset}px`;
+      const visibleOffset = home ? 84 : headerHidden ? Math.max(top, 76) + 12 : fullOffset;
+      root.style.setProperty("--journey-sticky-offset", `${visibleOffset}px`);
     }
     const observer = new ResizeObserver(reserveSpace);
     observer.observe(nav);
@@ -49,8 +61,13 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
     return () => {
       observer.disconnect();
       root.style.scrollPaddingTop = previous;
+      if (previousStickyOffset) {
+        root.style.setProperty("--journey-sticky-offset", previousStickyOffset);
+      } else {
+        root.style.removeProperty("--journey-sticky-offset");
+      }
     };
-  }, [home]);
+  }, [home, headerHidden]);
 
   useEffect(() => {
     const container = rail.current!;
@@ -79,12 +96,22 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
 
   return (
     <nav
+      ref={navRef}
       aria-label="Jornada de Homologação"
       id="project-journey"
       tabIndex={-1}
+      data-header-hidden={!home && headerHidden ? "true" : "false"}
+      onFocus={handleHeaderFocus}
+      onBlur={handleHeaderBlur}
       className={cn(
         "surface-sheet bg-[var(--surface)] shadow-sm",
-        !home && "sticky top-14 z-10 lg:top-[76px]",
+        !home && [
+          "sticky top-14 z-10 lg:top-[76px]",
+          "motion-safe:transition-[transform,opacity] motion-safe:duration-200 motion-safe:ease-out motion-reduce:transition-none will-change-transform",
+          headerHidden
+            ? "-translate-y-[calc(100%+6rem)] opacity-0 pointer-events-none"
+            : "translate-y-0 opacity-100 pointer-events-auto",
+        ],
       )}
     >
       <div
@@ -192,7 +219,7 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
               className={cn(
                 "app-focus flex min-h-10 shrink-0 grow items-center justify-center gap-1.5 rounded-md px-2 text-xs font-semibold enabled:cursor-pointer",
                 current
-                  ? "bg-[var(--navy-950)] text-white"
+                  ? "bg-[var(--active-bg)] text-[var(--active-fg)] ring-1 ring-[var(--active-border)]"
                   : locked
                     ? "text-[var(--ink-subtle)]"
                     : "text-[var(--ink)] hover:bg-[var(--surface-subtle)]",
@@ -201,7 +228,7 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
               {locked ? (
                 <LockKeyhole size={14} />
               ) : complete ? (
-                <CheckCircle2 size={16} className={current ? "text-white" : "text-[var(--success-text)]"} />
+                <CheckCircle2 size={16} className={current ? "text-[var(--active-fg)]" : "text-[var(--success-text)]"} />
               ) : (
                 <span
                   className={cn(
@@ -218,7 +245,7 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
                   aria-hidden="true"
                   className={cn(
                     "grid min-w-5 place-items-center rounded-full px-1 text-[11px] font-bold",
-                    current ? "bg-[var(--amber-400)] text-[var(--navy-950)]" : "bg-[var(--amber-100,#fef3c7)] text-[var(--amber-800,#92400e)]",
+                    current ? "bg-[var(--amber-400)] text-[var(--on-amber)]" : "bg-[var(--amber-bg)] text-[var(--amber-700)]",
                   )}
                 >
                   {pendentes}
@@ -251,7 +278,7 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
             <button
               type="button"
               disabled={disabled}
-              className="app-focus min-h-7 cursor-pointer text-left font-semibold text-[var(--navy-800)] underline"
+              className="app-focus min-h-7 cursor-pointer text-left font-semibold text-[var(--link)] underline"
               onClick={() => navigate(jump.etapa_destino, jump.subetapa_destino, jump.campo_destino)}
             >
               Ir para: {steps.find((step) => step.id === jump.etapa_destino)?.titulo ?? jump.titulo}
@@ -270,7 +297,7 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
                 <button
                   type="button"
                   disabled={disabled}
-                  className="app-focus cursor-pointer text-left text-[var(--navy-800)] underline disabled:cursor-default"
+                  className="app-focus cursor-pointer text-left text-[var(--link)] underline disabled:cursor-default"
                   onClick={() =>
                     navigate(pendencia.etapa_destino, pendencia.subetapa_destino, pendencia.campo_destino)
                   }

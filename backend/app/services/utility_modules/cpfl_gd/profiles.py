@@ -212,7 +212,7 @@ def configure_manifest(manifest, code: str):
             adapter_gerador="cpfl_anexo_f",
             nome_arquivo_saida=FILES["anexo_f"],
             preservar_nome_oficial=True,
-            assinatura_exigida="Conferido pelo Responsável Técnico (sem macro; dispensado no Serviço 60 quando digitado em tela).",
+            assinatura_exigida="Conferido pelo Responsável Técnico (sem macro).",
             substitui=["memorial_generico"],
             nao_substitui=["Conferência dos campos estruturados do Serviço 60"],
             norma_ref="ENER-15303-2025-RE-NOR v13.0 §6.8.3 (pp. 10–11) · Anexo F",
@@ -265,7 +265,7 @@ def configure_manifest(manifest, code: str):
             ),
             adapter_gerador="cpfl_portal_mirror",
             nome_arquivo_saida=PORTAL_MIRROR_PDF,
-            assinatura_exigida="Uso interno para transcrição em nova aba pelo RT cadastrado.",
+            assinatura_exigida="Conferência interna dos anexos pelo RT.",
             norma_ref="Guia CPFL Serviço 60 / GED 15303 v13.0 §6.8.3",
         ),
         DocumentoManifesto(
@@ -377,14 +377,10 @@ def configure_manifest(manifest, code: str):
             norma_ref="Portaria INMETRO 140/2022 e 515/2023 · GED 15303",
             etapa_origem="documentos_concessionaria",
         ),
-        CampoManifesto(
-            id="cpfl_certificados_nbr_10kw", canonico=False,
-            rotulo="Confirmo declarações/certificados NBR 16149:2013, 16150:2013 e IEC 62116:2012 (> 10 kW)",
-            tipo="boolean", origem="manual", obrigatorio_quando="potencia_gt_10",
-            norma_ref="Cartilha GD CPFL Out/2024 pp. 27–28",
-            etapa_origem="documentos_concessionaria",
-        ),
     ]
+    from .native import native_fields
+    e_fields, f_fields, g_fields = native_fields()
+    manifest.campos.extend([*e_fields, *f_fields, *g_fields])
     manifest.subetapas = [
         SubetapaDocumento(
             id="cpfl_anexo_e",
@@ -397,7 +393,7 @@ def configure_manifest(manifest, code: str):
             ),
             quando_se_aplica="Sempre aplicável em projetos CPFL BT.",
             aplicabilidade="sempre",
-            campos_ids=["uc_number", "consumer_class", "cpfl_enquadramento", "cpfl_dispensa_inversao_fluxo"],
+            campos_ids=["uc_number", "consumer_class", "cpfl_enquadramento", "cpfl_dispensa_inversao_fluxo", *(c.id for c in e_fields)],
             documentos_ids=["cpfl_anexo_e_doc", "cpfl_portal_mirror_doc"],
             observacoes_norma=[
                 "Formulário único substitui a divisão legada E.1/E.2/E.3.",
@@ -411,11 +407,11 @@ def configure_manifest(manifest, code: str):
             titulo="Anexo F — Dados Técnicos (substitui o memorial genérico)",
             descricao=(
                 "Planilha oficial preenchida nas células de entrada preservando estilos, mesclagens e aba oculta. "
-                "Nunca anexe memorial genérico duplicado. No Serviço 60 BT, o preenchimento em tela dispensa o arquivo."
+                "Preencha só o que falta. Confira os dados no arquivo exportado."
             ),
             quando_se_aplica="Sempre aplicável (substitui o memorial descritivo genérico).",
             aplicabilidade="sempre",
-            campos_ids=["cpfl_categoria_ged13", "cpfl_tipo_atendimento", "cpfl_data_operacao"],
+            campos_ids=["cpfl_categoria_ged13", "cpfl_tipo_atendimento", "cpfl_data_operacao", *(c.id for c in f_fields)],
             documentos_ids=["cpfl_anexo_f_doc"],
             observacoes_norma=[
                 "GED 15303 v13.0 §6.8.3 (pp. 10–11): Anexo F substitui o memorial descritivo; no Serviço 60 é preenchido em tela.",
@@ -434,7 +430,7 @@ def configure_manifest(manifest, code: str):
             ),
             quando_se_aplica="Somente quando houver UCs beneficiárias / autoconsumo remoto.",
             aplicabilidade="tem_beneficiarias_ou_rateio",
-            campos_ids=["credit_allocations", "cpfl_beneficiarias_mesma_concessao"],
+            campos_ids=["credit_allocations", "cpfl_beneficiarias_mesma_concessao", *(c.id for c in g_fields)],
             documentos_ids=["cpfl_anexo_g1_doc", "cpfl_anexo_g2_doc"],
             observacoes_norma=[
                 "Sem beneficiárias, esta subetapa some da jornada e o dossiê registra Anexo G como não aplicável.",
@@ -445,11 +441,11 @@ def configure_manifest(manifest, code: str):
             id="cpfl_complementares",
             ordem=4,
             codigo="4.4",
-            titulo="ART/TRT · Certidão CREA/CFT · PF/PJ · Procuração · AFCI / NBR",
-            descricao="Conferência documental por PF/PJ, certidão do RT, procuração pública ou particular quando terceiro, AFCI/INMETRO e certificados > 10 kW.",
-            quando_se_aplica="ART/TRT, Certidão RT, identificação e AFCI sempre; Contrato Social em PJ; Procuração se solicitante ≠ titular; NBR > 10 kW.",
+            titulo="ART/TRT · Certidão CREA/CFT · PF/PJ · Procuração · AFCI e certificado do inversor",
+            descricao="Conferência documental por PF/PJ, certidão do RT, procuração pública ou particular quando terceiro, AFCI/INMETRO e certificado do fabricante do inversor.",
+            quando_se_aplica="O certificado do inversor se aplica em toda a faixa. Anexe contrato social para PJ e procuração quando o solicitante não for o titular.",
             aplicabilidade="sempre",
-            campos_ids=["applicant_is_holder", "cpfl_afci_verificado", "cpfl_certificados_nbr_10kw"],
+            campos_ids=["applicant_is_holder", "cpfl_afci_verificado"],
             documentos_ids=["cpfl_prancha_b1", "cpfl_procuracao_doc"],
             uploads_ids=["identificacao_titular", "procuracao_assinada", "art_assinada", *CPFL_UPLOADS.keys()],
             observacoes_norma=[
@@ -461,9 +457,9 @@ def configure_manifest(manifest, code: str):
     ]
     manifest.protocolo.ordem_upload = [
         "1. Abrir o Portal Projetos Particulares (Serviço 60 BT) com o login do RT cadastrado",
-        "2. Preencher dados da UC e guia 'Dados complementares de geração' (equivalente ao Anexo F — dispensa upload duplicado)",
-        "3. Anexar Anexo E oficial assinado (ou confirmar declarações no portal) e Diagrama Unifilar (.PDF/.DXF)",
-        "4. Anexar ART/TRT assinada e quitada + Certidão CREA/CFT + Certificado INMETRO/AFCI (e NBR 16149/16150/62116 se > 10 kW)",
+        "2. Conferir os dados da UC e da geração nos Anexos E e F preenchidos em Documentos",
+        "3. Anexar o Anexo E assinado e o diagrama unifilar (.PDF/.DXF)",
+        "4. Anexar ART/TRT assinada e quitada + Certidão CREA/CFT + INMETRO/AFCI e certificado do fabricante do inversor",
         "5. Se houver beneficiárias: anexar Anexo G.1 (conexão inicial) — nunca enviar G.1 vazio",
         "6. Identificação do titular (PF: RG/CNH; PJ: Contrato/Estatuto + doc. rep.) e Procuração Pública/Particular quando terceiro",
     ]

@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     jwt_audience: str = "autosolar-api"
     resend_api_key: str = Field(default="", repr=False, exclude=True)
     password_reset_from: str = ""
+    transactional_email_provider: Literal["disabled", "recovery_only", "resend"] = "recovery_only"
+    transactional_email_from: str = ""
     public_web_url: str = ""
     jwt_access_token_minutes: int = 30
     jwt_refresh_token_days: int = 14
@@ -100,6 +102,12 @@ class Settings(BaseSettings):
     quota_user_hourly_limit: int = 60
     guard_max_concurrency_libreoffice: int = 1
     invoice_ocr_enabled: bool = False
+    project_upload_max_files: int = Field(100, ge=1)
+    project_upload_max_bytes: int = Field(150 * 1024 * 1024, ge=1)
+    upload_scan_required: bool = False  # obrigatório em produção e staging, mesmo com false
+    # String para que uma data inválida bloqueie o upload sem impedir o boot.
+    upload_scan_exception_until: str = ""
+    upload_scan_timeout_seconds: float = Field(15, gt=0, le=120)
     # Custos operacionais, independentes de plano. Zero mantém IA paga fechada.
     ai_call_max_cents: int = Field(0, ge=0, le=2_147_483_647)
     ai_tenant_daily_cents: int = Field(0, ge=0)
@@ -127,6 +135,7 @@ class Settings(BaseSettings):
     admin_search_rate_limit: int = 30
     admin_search_max_scan_rows: int = 500
     admin_search_max_matches: int = 200
+    admin_2fa_required: bool = False
     admin_max_page: int = 500
     admin_max_offset: int = 10_000
 

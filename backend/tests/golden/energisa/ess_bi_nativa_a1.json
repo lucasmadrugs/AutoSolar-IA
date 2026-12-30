@@ -1,0 +1,25 @@
+{
+  "camadas": [
+    "0",
+    "0-BORDA",
+    "1-CARIMBO",
+    "2-CABOS-CC",
+    "3-CABOS-CA",
+    "4-EQUIPAMENTOS",
+    "5-PROTECOES",
+    "6-TEXTOS",
+    "Defpoints"
+  ],
+  "concessionaria": "energisa-sul-sudeste",
+  "entidades": {
+    "CIRCLE": 12,
+    "INSERT": 8,
+    "LINE": 134,
+    "LWPOLYLINE": 17,
+    "SOLID": 2,
+    "TEXT": 112
+  },
+  "folha": "A1",
+  "fonte_sha256": "ed15ddaa396f4e469f37974ca8d689cee192d858ca9da927f1015daeb5363b38",
+  "modelo": "energisa_sul_sudeste_unifilar_completo"
+}

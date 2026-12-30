@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from legal_fixtures import accepted_documents
 import pytest
 from sqlalchemy import event, func, select, text
 from sqlalchemy.orm import Session
@@ -29,6 +30,7 @@ ROOT = "/api/admin/invites"
 EMAIL = "convidada@example.org"
 CNPJ = "11.222.333/0001-81"
 BODY = dict(
+    acceptances=accepted_documents(),
     nome_usuario="Teste", nome_empresa="Solar fictícia", password="ExemploSolar2026!", email=EMAIL, cnpj=CNPJ
 )
 

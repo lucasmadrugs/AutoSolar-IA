@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Literal, Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
+from app.core.file_security import MIME_BY_SUFFIX, safe_upload_name, upload_error
 from app.schemas.field_provenance import FieldProvenance
 from app.schemas.sizing import ConnectionType, MonthlyConsumptionItem, QuickSizingResponse
 from app.services.invoice_parser import StructuredAddress
@@ -19,6 +21,17 @@ class UploadedFileRef(BaseModel):
     file_url: str
     storage_provider: str = "local_private"
     storage_key: str = ""
+
+    @model_validator(mode="after")
+    def validate_reference(self) -> "UploadedFileRef":
+        # O cliente devolve estes campos ao anexar o rascunho ao projeto.
+        self.original_filename = safe_upload_name(self.original_filename)
+        self.stored_filename = safe_upload_name(self.stored_filename)
+        suffix = Path(self.stored_filename).suffix.lower()
+        if (Path(self.original_filename).suffix.lower() != suffix
+                or self.content_type not in MIME_BY_SUFFIX.get(suffix, ())):
+            raise upload_error("reference_mismatch", "O nome ou o tipo do anexo diverge do arquivo enviado.")
+        return self
 
 
 class InvoiceField(BaseModel):

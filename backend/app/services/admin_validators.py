@@ -22,6 +22,8 @@ from app.services.concessionarias_rules import (
 from app.services.normas_seed import utility_key_to_slug
 
 GLOBAL_AUDIT_ACTIONS: Final[tuple[str, ...]] = (
+    "ADMIN_INVITE_CREATED", "ADMIN_INVITE_REVOKED", "ADMIN_DOWNLOAD_GLOBAL",
+    "ADMIN_MFA_ENABLED", "ADMIN_MFA_RECOVERY",
     "CRM_CREATE", "CRM_EDIT", "CRM_MOVE", "CRM_NOTE", "CRM_LINK", "CRM_GRANT", "CRM_EXCEPTION", "CRM_ARCHIVE",
     "ENTITLEMENT_CNPJ_CORRECTED",
     "ENTITLEMENT_COMPANY_REACTIVATED",
@@ -45,6 +47,7 @@ ALLOWED_GLOBAL_AUDIT_ENTITIES: Final[frozenset[str]] = frozenset(
     {
         "normas_concessionaria_documentos",
         "normas_concessionaria_regras",
+        "beta_invite",
         "crm_card",
         "entitlement_ledger",
         "equipment_library",
@@ -229,7 +232,7 @@ def sanitize_audit_entity_id(entidade: str | None, entidade_id: str | None) -> s
     if not cleaned:
         return None
     entity = (entidade or "").strip()
-    if entity in {"normas_concessionaria_documentos", "usuario", "crm_card", "entitlement_ledger"}:
+    if entity in {"beta_invite", "normas_concessionaria_documentos", "usuario", "crm_card", "entitlement_ledger"}:
         return cleaned.lower() if _UUID_RE.fullmatch(cleaned) else None
     if entity == "normas_concessionaria_regras":
         return cleaned if cleaned in VALID_CONCESSIONARIA_IDS else None

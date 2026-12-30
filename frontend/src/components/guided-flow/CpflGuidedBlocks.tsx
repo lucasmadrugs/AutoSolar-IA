@@ -6,6 +6,7 @@ import { AlertTriangle, Check, CheckCircle2, Copy, Download, ExternalLink, Info,
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { cleanChecklistLabel } from "@/lib/documentDisplayNames";
 import type { CpflPortalSheet, HomologationDocumentKey } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -75,7 +76,7 @@ function CopyFieldButton({ label, value }: { label: string; value: string }) {
         data-copied={state === "copied" ? "" : undefined}
         data-failed={state === "failed" ? "" : undefined}
         className={cn(
-          "inline-flex min-h-8 min-w-8 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-[11px] font-semibold text-[var(--ink)] transition-opacity hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--navy-950)] motion-reduce:transition-none",
+          "app-focus inline-flex min-h-8 min-w-8 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-[11px] font-semibold text-[var(--ink)] transition-opacity hover:bg-[var(--surface-subtle)] motion-reduce:transition-none",
           state === "copied" && "border-[var(--emerald)] text-[var(--emerald-text)]",
           state === "failed" && "border-[var(--danger)] text-[var(--danger-text)]",
         )}
@@ -102,6 +103,7 @@ function CopyFieldButton({ label, value }: { label: string; value: string }) {
 export function CpflGuidedBlocks({ portal, downloadingDoc, onDownload }: CpflGuidedBlocksProps) {
   const benefTitleId = useId();
   const checkTitleId = useId();
+  const precision = portal.is_alteration ? 4 : 2;
   const hasBenef = portal.beneficiarias.length > 0;
 
   return (
@@ -122,7 +124,7 @@ export function CpflGuidedBlocks({ portal, downloadingDoc, onDownload }: CpflGui
               href={portal.portal_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[var(--navy-950)] px-3.5 text-xs font-semibold text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--navy-950)]"
+              className="app-focus inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--active-border)] bg-[var(--active-bg)] px-3.5 text-xs font-semibold text-[var(--active-fg)] hover:bg-[var(--active-bg-hover)]"
             >
               Abrir Portal Projetos Particulares
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -236,7 +238,7 @@ export function CpflGuidedBlocks({ portal, downloadingDoc, onDownload }: CpflGui
           {hasBenef && (
             <div className="space-y-2">
               <h4 id={benefTitleId} className="text-xs font-bold uppercase tracking-wide text-[var(--ink-muted)]">
-                Beneficiárias SCEE (Anexo G.1 — soma 100%, máx. 2 casas)
+                Beneficiárias SCEE (Anexo {portal.is_alteration ? "G.2" : "G.1"} — soma 100%, máx. {precision} casas)
               </h4>
               <div
                 tabIndex={0}
@@ -260,7 +262,7 @@ export function CpflGuidedBlocks({ portal, downloadingDoc, onDownload }: CpflGui
                         </th>
                         <td className="px-3 py-2 text-[var(--ink-secondary)]">{row.holder_name || "—"}</td>
                         <td className="px-3 py-2 text-right font-mono text-[var(--ink)]">
-                          {row.percentage.toFixed(2).replace(".", ",")}%
+                          {row.percentage.toFixed(precision).replace(".", ",")}%
                         </td>
                       </tr>
                     ))}
@@ -275,7 +277,7 @@ export function CpflGuidedBlocks({ portal, downloadingDoc, onDownload }: CpflGui
       <Card>
         <CardHeader className="pb-2">
           <CardTitle id={checkTitleId} className="flex items-center gap-2 text-sm">
-            <CheckCircle2 className="h-4 w-4 text-[var(--navy-950)]" aria-hidden="true" />
+            <CheckCircle2 className="h-4 w-4 text-[var(--ink)]" aria-hidden="true" />
             Checklist documental CPFL (PF/PJ, ART/Certidão, AFCI/NBR)
           </CardTitle>
         </CardHeader>
@@ -299,9 +301,16 @@ export function CpflGuidedBlocks({ portal, downloadingDoc, onDownload }: CpflGui
                   const st = STATUS_BADGE[item.status];
                   return (
                     <tr key={item.doc_kind}>
-                      <th scope="row" className="px-3 py-2 font-semibold text-[var(--ink)]">{item.rotulo}</th>
+                      <th
+                        id={`doc-checklist-cpfl-${item.doc_kind}`}
+                        scope="row"
+                        tabIndex={-1}
+                        className="scroll-mt-48 rounded px-3 py-2 font-semibold text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-500)] lg:scroll-mt-44"
+                      >
+                        {cleanChecklistLabel(item.rotulo, item.doc_kind)}
+                      </th>
                       <td className="px-3 py-2">
-                        <Badge variant={st.variant}>{st.label}</Badge>
+                        <Badge variant={st.variant}>{item.doc_kind.startsWith("cpfl_anexo_") && item.status === "pronto" ? "Para revisão" : st.label}</Badge>
                       </td>
                       <td className="px-3 py-2 text-[var(--ink-muted)]">{item.nota || "—"}</td>
                     </tr>

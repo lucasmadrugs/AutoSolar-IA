@@ -47,6 +47,7 @@ class CurrentIntegradorContext:
     platform_role: str | None = None
     platform_permissions: frozenset[str] = frozenset()
     session_id: str | None = None
+    admin_mfa_pending: bool = False
 
     def has_platform_permission(self, permission: str) -> bool:
         return permission in self.platform_permissions
@@ -255,6 +256,10 @@ def get_current_integrador(
     if payload.get("pwd", 0) != usuario.password_changed_at:
         raise HTTPException(status_code=401, detail="Sessão encerrada. Entre novamente.")
 
+    # Ler o requisito antes da sessão. Se o 2FA acabou de ser ativado, a
+    # consulta seguinte já observa a revogação das sessões anteriores.
+    from app.services.second_factor import effective_role
+    platform_role = effective_role(db, usuario)
     session_row = db.execute(
         select(UserSession).where(
             UserSession.id == sid,
@@ -295,7 +300,7 @@ def get_current_integrador(
         integrador.id,
         user_id=usuario.id,
         user_role=usuario.role,
-        platform_role=usuario.platform_role,
+        platform_role=platform_role,
     )
 
     return CurrentIntegradorContext(
@@ -308,9 +313,10 @@ def get_current_integrador(
         usuario_email=usuario.email,
         role=usuario.role,
         client_ip=extract_client_ip(request),
-        platform_role=usuario.platform_role,
-        platform_permissions=permissions_for_platform_role(usuario.platform_role),
+        platform_role=platform_role,
+        platform_permissions=permissions_for_platform_role(platform_role),
         session_id=session_row.id,
+        admin_mfa_pending=platform_role != usuario.platform_role,
     )
 
 

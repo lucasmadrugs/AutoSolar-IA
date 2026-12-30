@@ -4,12 +4,13 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import Depends, Request
-from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StrictBool
 from sqlalchemy.orm import Session
 
 from app.core.auth import extract_client_ip
 from app.core.database import get_db
 from app.services.beta_access import guard_registration
+from app.services import legal_acceptance
 
 
 class MarketingPreference(BaseModel):
@@ -17,6 +18,7 @@ class MarketingPreference(BaseModel):
 
 
 class RegistrationBody(BaseModel):
+    acceptances: list[legal_acceptance.Confirmation] = Field(min_length=3, max_length=3)
     invite_code: str = Field(default="", max_length=128, repr=False)
     marketing_email: StrictBool = False
     nome_empresa: str = Field(..., min_length=2, max_length=200)
@@ -28,6 +30,7 @@ class RegistrationBody(BaseModel):
 
 
 def checked_registration(payload: RegistrationBody, request: Request, db: Session = Depends(get_db)) -> RegistrationBody:
+    legal_acceptance.validate(payload.acceptances, list(legal_acceptance.CURRENT))
     guard_registration(db, payload, extract_client_ip(request))
     return payload
 
@@ -37,12 +40,15 @@ RegisterIntegradorRequest = Annotated[RegistrationBody, Depends(checked_registra
 
 
 class LoginRequest(BaseModel):
+    code: SecretStr = Field(default=SecretStr(""), max_length=64)
     email: str = Field(..., min_length=5, max_length=200)
     password: str = Field(..., min_length=1, max_length=128)
     captcha_token: str | None = Field(default=None, max_length=4096)
 
 
 class AuthUserInfo(BaseModel):
+    admin_mfa_pending: bool = False
+    pending_legal: list[str] | None = None
     usuario_id: str
     nome: str
     email: str
@@ -57,6 +63,9 @@ class AuthUserInfo(BaseModel):
 
 
 class PlatformRoleUpdateRequest(BaseModel):
+    current_password: SecretStr = Field(default=SecretStr(""), max_length=128)
+    confirmation: str = Field(default="", max_length=16)
+    code: SecretStr = Field(default=SecretStr(""), max_length=64)
     platform_role: str | None = Field(default=None, max_length=32)
 
 

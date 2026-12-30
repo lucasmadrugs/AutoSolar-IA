@@ -10,6 +10,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from legal_fixtures import accepted_documents
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -134,6 +135,7 @@ def _register(
         "/api/v1/auth/register",
         headers=PRIVACY_HEADERS,
         json={
+            "acceptances": accepted_documents(),
             "nome_empresa": empresa,
             "cnpj": cnpj,
             "nome_usuario": f"Resp {empresa}",
@@ -950,8 +952,10 @@ def test_admin_panel_postgres_rls_and_read_only_transaction(monkeypatch):
         database.init_db()
         sql_root = Path(__file__).resolve().parents[1] / "migrations/sql"
         with pg_engine.begin() as conn:
-            for num in range(4, 9):
-                conn.execute(text(next(sql_root.glob(f"{num:03d}_*.sql")).read_text(encoding="utf-8")))
+            for num in range(4, 17):
+                scripts = list(sql_root.glob(f"{num:03d}_*.sql"))
+                assert len(scripts) == 1, f"Migração {num:03d} ausente ou duplicada"
+                conn.execute(text(scripts[0].read_text(encoding="utf-8")))
             conn.execute(text((sql_root / "rls_autosolar.sql").read_text(encoding="utf-8")))
 
         def test_db():

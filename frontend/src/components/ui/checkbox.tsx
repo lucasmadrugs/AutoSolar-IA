@@ -31,10 +31,10 @@ const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
         <span
           aria-hidden="true"
           className={cn(
-            "pointer-events-none flex h-5 w-5 items-center justify-center rounded-[5px] border border-[var(--line)] bg-[var(--surface)] text-[var(--surface)] transition-[background-color,border-color] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)]",
-            "peer-checked:border-[var(--navy-950)] peer-checked:bg-[var(--navy-950)]",
+            "pointer-events-none flex h-5 w-5 items-center justify-center rounded-[5px] border border-[var(--line)] bg-[var(--surface)] text-[var(--control-checked-fg)] transition-[background-color,border-color] duration-[var(--duration-quick)] ease-[var(--ease-smooth-out)] motion-reduce:transition-none",
+            "peer-checked:border-[var(--control-checked-bg)] peer-checked:bg-[var(--control-checked-bg)]",
             "peer-aria-[invalid=true]:border-[var(--danger)] peer-aria-[invalid=true]:bg-[var(--danger-bg)]",
-            "peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--ink)] peer-focus-visible:shadow-[var(--focus-halo)]",
+            "peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--focus-ring)] peer-focus-visible:shadow-[var(--focus-halo)]",
             "peer-disabled:opacity-55",
             "[&_svg]:opacity-0 peer-checked:[&_svg]:opacity-100",
           )}
