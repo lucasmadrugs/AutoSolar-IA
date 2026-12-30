@@ -110,6 +110,7 @@ class Settings(BaseSettings):
     ai_tenant_monthly_calls: int = Field(1800, ge=0)
     ai_user_daily_calls: int = Field(60, ge=0)
     ai_user_monthly_calls: int = Field(1800, ge=0)
+    generation_timeout_seconds: float = Field(120, gt=0, le=3600)
     guard_max_concurrency_ocr: int = 2
     guard_max_concurrency_pdf: int = 2
     guard_max_concurrency_zip: int = 2
