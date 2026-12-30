@@ -136,3 +136,8 @@
 @supports (corner-shape: squircle) {
   .dialog { corner-shape: squircle; }
 }
+
+/* Modo escuro da landing: o diálogo da demonstração acompanha o tema. */
+:global(html[data-landing-theme="dark"]) .dialog {
+  background: linear-gradient(160deg, rgb(22 32 58 / 0.96), rgb(12 18 32 / 0.92));
+}
