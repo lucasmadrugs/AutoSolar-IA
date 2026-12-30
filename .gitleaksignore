@@ -18,3 +18,5 @@ f5584f3f3c0c3f526072d404b06a73275f58fe77:backend/tests/test_postgres_rls.py:gene
 795b6585114a426fe868d217c382a1ece6fbd2a1:backend/tests/test_neoenergia_modularity_hardening.py:generic-api-key:222
 2b6ccae39c673b222bf7ad87edb93c02e24c1327:frontend/src/lib/api.ts:generic-api-key:778
 2b6ccae39c673b222bf7ad87edb93c02e24c1327:frontend/src/lib/api.ts:generic-api-key:780
+# Item 174. Falso positivo nos argumentos Key e IfNoneMatch do copy_object S3, sem credencial.
+d7917f771075f37900fda516d2e7ad7a4b88d4e7:backend/app/services/storage_service.py:generic-api-key:589
