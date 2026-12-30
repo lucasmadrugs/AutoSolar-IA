@@ -224,11 +224,17 @@ def _object_sizes(prefix: str):
             if path.is_file():
                 yield path.stat().st_size
         return
+    for _, size in remote_inventory(prefix):
+        yield size
+
+
+def remote_inventory(prefix: str):
+    """Mesma paginação para o inventário e para a exclusão do cofre remoto."""
     if settings.storage_backend == "s3":
         pages = _get_s3_client().get_paginator("list_objects_v2")
         for page in pages.paginate(Bucket=settings.s3_bucket_name, Prefix=prefix + "/"):
             for entry in page.get("Contents", []):
-                yield int(entry["Size"])
+                yield entry.get("Key"), int(entry["Size"])
         return
     url = f"{settings.supabase_base_url}/storage/v1/object/list/{settings.supabase_storage_bucket}"
     folders = [prefix]
@@ -251,7 +257,10 @@ def _object_sizes(prefix: str):
                         raise ValueError("Pasta inválida")
                     folders.append(f"{folder}/{name}")
                 else:
-                    yield int(entry["metadata"]["size"])
+                    name = entry.get("name")
+                    # Inventário de tamanho pode não trazer a chave. Exclusão exige chave íntegra.
+                    key = f"{folder}/{name}" if isinstance(name, str) and name and "/" not in name else None
+                    yield key, int(entry["metadata"]["size"])
             if len(entries) < 100:
                 break
             offset += len(entries)
