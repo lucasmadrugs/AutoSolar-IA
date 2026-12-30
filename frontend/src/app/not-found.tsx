@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { landingThemeScript } from "@/components/landing/landingTheme";
+import s from "@/components/landing/landing.module.css";
+
 export const metadata: Metadata = {
   title: "Página não encontrada | AutoSolar IA",
   robots: { index: false, follow: false },
@@ -8,7 +11,9 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <main className="flex min-h-dvh items-center justify-center px-6 py-16">
+    <div className={s.landing}>
+      <script dangerouslySetInnerHTML={{ __html: landingThemeScript }} />
+      <main className="flex min-h-dvh items-center justify-center px-6 py-16">
       <div className="w-full max-w-xl text-center">
         <p className="font-mono text-sm font-semibold tracking-[0.2em] text-[var(--amber-700)]">
           ERRO 404
@@ -34,7 +39,8 @@ export default function NotFound() {
             Entrar na conta
           </Link>
         </div>
-      </div>
-    </main>
+        </div>
+      </main>
+    </div>
   );
 }
