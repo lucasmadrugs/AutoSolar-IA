@@ -173,7 +173,7 @@ function PoliticaDeDadosContent() {
     <div className={user ? "space-y-6" : "mx-auto max-w-5xl px-4 py-8 sm:px-6 space-y-6"}>
       {/* Barra superior quando acessado sem login */}
       {!user && (
-        <div className="flex items-center justify-between gap-4 pb-2 border-b border-[var(--border)]">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-2 border-b border-[var(--border)]">
           <AutoSolarLogo variant="light" className="h-8 w-auto" />
           <Button asChild variant="outline" size="sm">
             <Link href="/login">
