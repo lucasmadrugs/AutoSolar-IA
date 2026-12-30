@@ -814,6 +814,18 @@ def evaluate_homologation_dossier(
             )
         )
     protocol = protocol_status(project, module, slug, cfg, layout, entry, supported, art_draft.client_site, checklist)
+    if module and module.ID == "cpfl/ged-15303-v13" and slug != "rge-sul":
+        from app.services.utility_modules.coordinates import format_sirgas_bundle
+        from app.services.utility_modules.cpfl_gd.native import pending, scope_issues
+        coords = format_sirgas_bundle(point["lat"], point["lon"], confirmada=True) if point else {}
+        data = cfg.model_dump()
+        issues = scope_issues(project, data, code_for(module, slug))
+        if issues:
+            protocol["alertas_normativos"].append("Anexos CPFL indisponíveis · " + " ".join(issues))
+        else:
+            for annex, reasons in pending(project, data, coords).items():
+                if reasons:
+                    protocol["alertas_normativos"].append(f"Anexo {annex} · Pendências · " + ", ".join(reasons))
     if slug.startswith("neoenergia-") and module:
         from app.services.utility_modules.neo_gd.evidence import evaluate
         evaluate(
@@ -2001,9 +2013,9 @@ def _build_all_dossier_artifacts(
 
         from app.services.utility_modules.cpfl_gd import forms as cpfl_forms
 
-        is_cpfl_sp = cpfl_forms.uses_official_bt_templates(
-            project, _merge_config(project, config_override), dossier.sigla_distribuidora
-        )
+        is_cpfl_sp = cpfl_forms.is_sp_automatic(dossier.sigla_distribuidora)
+        if is_cpfl_sp and config_override and _merge_config(project, config_override) != _merge_config(project, None):
+            raise HTTPException(422, "CPFL_CONFIG_NAO_SALVA · Salve os dados antes de exportar os anexos.")
         cpfl_official_files: dict[str, bytes] = {}
         if dossier.official_forms:
             stage = "Anexos oficiais"
@@ -2130,6 +2142,8 @@ def _build_all_dossier_artifacts(
         if include_zip_extras:
             has_benef = bool(dossier.credit_allocations)
             g_note = "Anexo G.1/G.2 incluído conforme aplicabilidade." if has_benef else "Anexo G.1: não aplicável — autoconsumo local sem UCs beneficiárias."
+            if has_benef and not include_dxf:
+                g_note = "Anexo G aplicável, ausente do pacote grátis."
             listed_cpfl = [
                 k for k in cpfl_official_files if include_dxf or not _is_editable_export_file(k)
             ]

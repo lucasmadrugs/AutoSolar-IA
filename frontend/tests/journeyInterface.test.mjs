@@ -317,6 +317,9 @@ test("Item 252 + Nomes limpos: CpflGuidedBlocks tem âncoras focáveis para todo
     checklist_anexos: [
       { doc_kind: "cpfl_anexo_e", rotulo: "Anexo E oficial (Formul_rio__Anexo_E_-_GED_15303.docx)", aplicavel: true, status: "pronto", nota: "Nota E" },
       { doc_kind: "cpfl_anexo_f", rotulo: "Anexo F oficial (Formul_rio_Anexo_F_-_GED_15303.xlsx)", aplicavel: true, status: "pronto", nota: "Nota F" },
+      { doc_kind: "cpfl_anexo_g1", rotulo: "Anexo G.1", aplicavel: true, status: "pendente", nota: "Pendências · UC beneficiária" },
+      { doc_kind: "cpfl_certificado_inversor", rotulo: "Certificado do fabricante do inversor", aplicavel: true, status: "pendente", nota: "GED 15303 §6.8.6" },
+      { doc_kind: "cpfl_contrato_social_pj", rotulo: "Contrato social", aplicavel: false, status: "nao_aplicavel", nota: "Apenas PJ" },
       { doc_kind: "procuracao_assinada", rotulo: "Procuração Pública ou Particular", aplicavel: false, status: "nao_aplicavel", nota: "Somente quando solicitante ≠ titular." },
     ],
   };
@@ -324,6 +327,11 @@ test("Item 252 + Nomes limpos: CpflGuidedBlocks tem âncoras focáveis para todo
     createElement(CpflGuidedBlocks, { portal, downloadingDoc: null, onDownload: () => {} }),
   );
   const summary = deriveDocumentsChecklist({ ...makeFlow(), cpfl_portal: portal });
+  assert.equal(summary.applicableCount, 4);
+  assert.equal(summary.readyCount, 2);
+  assert.match(html, /Para revisão/);
+  assert.match(html, /Pendências · UC beneficiária/);
+  assert.match(html, /Certificado do fabricante do inversor/);
   for (const item of summary.items) {
     assert.match(html, new RegExp(`id="${item.targetId}"[^>]*tabindex="-1"`));
   }

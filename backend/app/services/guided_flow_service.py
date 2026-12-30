@@ -4,7 +4,6 @@ from __future__ import annotations
 import hashlib
 import html
 import json
-import re
 from uuid import uuid4
 from datetime import datetime, timezone
 from typing import Any
@@ -13,7 +12,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from weasyprint import HTML
 
-from app.services.utility_modules import code_for
+from app.services.utility_modules import code_for, cpfl
 from app.api.v1.profile import _is_profile_complete
 from app.services import ess_review
 from app.models.project import Project
@@ -158,6 +157,17 @@ def compute_base_fingerprint(project: Project, profile: TechnicalProfile | None)
         "module_fields": state.get("module_fields") or {},
         "engineering_fingerprint": _safe_engineering_fingerprint(project),
     }
+    if cpfl.is_sp_automatic(cpfl.CODES.get(project.utility_company)):
+        from app.services.canonical_source import read_canonical_source
+        source = read_canonical_source(project)
+        payload["cpfl"] = {
+            "change": state.get("credit_change_requested") is True,
+            "source": source.model_dump(exclude={"provenance_v1"}),
+            "loads": (getattr(project, "canonical_data", None) or {}).get("loads"),
+            "templates": cpfl.HASHES,
+            "equipment": [sizing.get(key) for key in ("module_brand", "module_model", "inverter_brand",
+                                                        "inverter_quantity", "nominal_voltage_v")],
+        }
     if ess_review.is_ess(project.utility_company):
         payload["ess_revision"] = ess_review.revision()
         payload["ess_profile"] = ess_review.profile_digest(profile)
@@ -543,14 +553,6 @@ def build_guided_flow_response(
 
     # Uploads do fluxo guiado
     raw_uploads = dict(state.get("uploads") or {})
-    is_pj = len(re.sub(r"\D", "", str(project.client_document or ""))) == 14
-    cpfl_need_nbr_10kw = True
-    if manifest.identidade.id.startswith("cpfl/"):
-        from app.services.utility_modules.cpfl_gd import installed_power_kw as cpfl_installed_kw
-        from app.services.utility_modules.cpfl_gd.categories import total_inverters_nominal_kw as cpfl_inv_kw
-
-        cpfl_need_nbr_10kw = max(cpfl_installed_kw(project), cpfl_inv_kw(project)) > 10.0
-
     uploads_map: dict[str, UploadStatusItem] = {}
     for doc_kind, label in UPLOAD_LABELS.items():
         if doc_kind in ess_review.EVIDENCE.values():
@@ -565,11 +567,10 @@ def build_guided_flow_response(
             aplicavel = not app_ctx["applicant_is_holder"]
             motivo_nao_aplicavel = None if aplicavel else "Solicitante é o próprio titular da UC."
         elif doc_kind == "cpfl_contrato_social_pj":
-            aplicavel = is_pj
+            from app.services.utility_modules.cpfl_gd.validation import is_company_holder
+
+            aplicavel = is_company_holder(project) is not False
             motivo_nao_aplicavel = None if aplicavel else "Obrigatório somente quando titular for PJ (CNPJ)."
-        elif doc_kind == "cpfl_certificado_inversor":
-            aplicavel = cpfl_need_nbr_10kw
-            motivo_nao_aplicavel = None if aplicavel else "Não exigido até 10 kW."
         info = raw_uploads.get(doc_kind) or {}
         uploads_map[doc_kind] = UploadStatusItem(
             doc_kind=doc_kind,
@@ -583,6 +584,10 @@ def build_guided_flow_response(
         )
 
     # Avalia subetapas de documentos da Etapa 4 a partir do manifesto
+    hidden = set()
+    if manifest.identidade.id == cpfl.ID:
+        from app.services.utility_modules.cpfl_gd.native import hidden_inputs
+        hidden = hidden_inputs(project, extra_fields)
     campos_by_id = {c.id: c for c in manifest.campos}
     docs_by_id = {d.id: d for d in manifest.documentos}
     subetapas_avaliadas: list[SubetapaAvaliada] = []
@@ -592,6 +597,8 @@ def build_guided_flow_response(
 
         resolved_fields: list[CampoResolvido] = []
         for cid in sub.campos_ids:
+            if cid in hidden:
+                continue
             c = campos_by_id[cid]
             val = (
                 _resolve_canonical_field_value(c.id, project, hom_cfg, state, coords_bundle)
