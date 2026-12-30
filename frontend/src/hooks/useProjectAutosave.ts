@@ -6,6 +6,7 @@ import {
   TAB_SYNC_STORAGE_KEY,
   computeBackoffMs,
   createMutationId,
+  createSerialWriteQueue,
   isRetryableNetworkError,
   isVersionConflictError,
   sanitizeCrossTabSyncPayload,
@@ -56,6 +57,12 @@ export interface ProjectAutosaveCoordinator {
   clearOtherTabNotice: () => void;
   registerSection: (id: string, handle: PendingSectionHandle) => () => void;
   flushAll: () => Promise<boolean>;
+  /**
+   * Serializa TODAS as escritas desta aba (autosaves de seções diferentes e
+   * saves diretos). A tarefa deve ler getVersao() ao rodar, não ao enfileirar:
+   * é isso que impede o 409 contra si mesmo entre dois formulários da etapa.
+   */
+  enqueueWrite: <T>(task: () => Promise<T>) => Promise<T>;
   retryNow: () => void;
   isBlockedByConflictOrTab: () => boolean;
 }
@@ -80,6 +87,7 @@ export function useProjectAutosaveCoordinator(params: {
   const [otherTabNotice, setOtherTabNotice] = useState<OtherTabNotice | null>(null);
   const [hasPendingChanges, setHasPendingChanges] = useState<boolean>(false);
 
+  const writeQueueRef = useRef(createSerialWriteQueue());
   const sectionsRef = useRef<Map<string, PendingSectionHandle>>(new Map());
   const channelRef = useRef<BroadcastChannel | null>(null);
   const retryTriggerRef = useRef<(() => void) | null>(null);
@@ -95,7 +103,9 @@ export function useProjectAutosaveCoordinator(params: {
   }, [otherTabNotice]);
 
   useEffect(() => {
-    if (initialVersion >= 1 && initialVersion !== versaoRef.current) {
+    // Só avança: um project prop velho (resposta anterior chegando depois)
+    // rebaixava versaoRef e a próxima escrita nascia com versaoBase velha.
+    if (initialVersion >= 1 && initialVersion > versaoRef.current) {
       versaoRef.current = initialVersion;
       setVersao(initialVersion);
     }
@@ -206,7 +216,8 @@ export function useProjectAutosaveCoordinator(params: {
     ) => {
       const nowIso = options?.updatedAt || new Date().toISOString();
       if (typeof nextVersao === "number" && Number.isInteger(nextVersao) && nextVersao >= 1) {
-        if (nextVersao > versaoRef.current || options?.markSaved) {
+        // Versão do servidor só cresce; resposta velha não rebaixa a conhecida.
+        if (nextVersao > versaoRef.current) {
           versaoRef.current = nextVersao;
           setVersao(nextVersao);
         }
@@ -281,6 +292,11 @@ export function useProjectAutosaveCoordinator(params: {
     return true;
   }, []);
 
+  const enqueueWrite = useCallback(
+    <T,>(task: () => Promise<T>): Promise<T> => writeQueueRef.current.enqueue(task),
+    [],
+  );
+
   const retryNow = useCallback(() => {
     retryTriggerRef.current?.();
   }, []);
@@ -316,6 +332,7 @@ export function useProjectAutosaveCoordinator(params: {
       clearOtherTabNotice,
       registerSection,
       flushAll,
+      enqueueWrite,
       retryNow,
       isBlockedByConflictOrTab,
     }),
@@ -337,6 +354,7 @@ export function useProjectAutosaveCoordinator(params: {
       clearOtherTabNotice,
       registerSection,
       flushAll,
+      enqueueWrite,
       retryNow,
       isBlockedByConflictOrTab,
     ],
@@ -370,7 +388,7 @@ export function useSectionAutosave<TPayload extends Record<string, unknown>>({
   const pendingSignatureRef = useRef<string | null>(null);
   const mutationIdRef = useRef<string | null>(null);
   const attemptRef = useRef<number>(0);
-  const inFlightRef = useRef<boolean>(false);
+  const queuedSaveRef = useRef<{ signature: string; promise: Promise<boolean> } | null>(null);
   const executeSaveRef = useRef<(() => Promise<boolean>) | null>(null);
 
   const clearTimers = useCallback(() => {
@@ -406,21 +424,29 @@ export function useSectionAutosave<TPayload extends Record<string, unknown>>({
         mutationIdRef.current = createMutationId();
       }
       clearTimers();
-      if (inFlightRef.current) return false;
-      inFlightRef.current = true;
-      coordinator.setPhaseState("saving");
-
+      const signature = JSON.stringify(payload);
+      // Mesmo payload já na fila/em voo: espera a mesma escrita (flush no blur
+      // não duplica nem retorna false só porque outra seção está salvando).
+      if (queuedSaveRef.current?.signature === signature) {
+        return queuedSaveRef.current.promise;
+      }
       const currentMutationId = mutationIdRef.current;
-      const baseVersion = explicitOpts?.versaoBase ?? coordinator.getVersao();
-      const opts: ProjectWriteOptions = {
-        versaoBase: baseVersion,
-        mutationId: currentMutationId,
-        draftMode: explicitOpts?.draftMode ?? true,
-        draftEtapa: explicitOpts?.draftEtapa ?? draftEtapa,
-        draftSubetapa: explicitOpts?.draftSubetapa ?? draftSubetapa,
-      };
 
-      try {
+      const runSave = async (): Promise<boolean> => {
+        // Recheca ao rodar: se a escrita anterior da fila gerou conflito real,
+        // esta não dispara com versaoBase velha por cima.
+        if (coordinator.isBlockedByConflictOrTab()) return false;
+        coordinator.setPhaseState("saving");
+        // versaoBase lida DENTRO da fila: já inclui o que a própria aba gravou.
+        const baseVersion = explicitOpts?.versaoBase ?? coordinator.getVersao();
+        const opts: ProjectWriteOptions = {
+          versaoBase: baseVersion,
+          mutationId: currentMutationId,
+          draftMode: explicitOpts?.draftMode ?? true,
+          draftEtapa: explicitOpts?.draftEtapa ?? draftEtapa,
+          draftSubetapa: explicitOpts?.draftSubetapa ?? draftSubetapa,
+        };
+        try {
         const nextVersion = await saveFn(payload, opts);
         // Só limpa pendência e exibe "Salvo às HH:MM" depois do 2xx do servidor
         if (pendingSignatureRef.current === JSON.stringify(payload)) {
@@ -494,8 +520,17 @@ export function useSectionAutosave<TPayload extends Record<string, unknown>>({
         }
         coordinator.setPhaseState("error", err instanceof Error ? err.message : "Falha ao salvar rascunho.");
         return false;
+        }
+      };
+
+      const promise = coordinator.enqueueWrite(runSave);
+      queuedSaveRef.current = { signature, promise };
+      try {
+        return await promise;
       } finally {
-        inFlightRef.current = false;
+        if (queuedSaveRef.current?.promise === promise) {
+          queuedSaveRef.current = null;
+        }
       }
     },
     [clearTimers, coordinator, draftEtapa, draftSubetapa, onApplyToDuplicate, onReloadSection, saveFn, sectionId],

@@ -185,7 +185,7 @@ export function DossierExportStep({
       <Card marks>
         <CardHeader className="relative z-10 border-b border-[var(--border)] pb-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
+            <div className="min-w-0 flex-1 basis-64">
               <CardTitle className="flex items-center gap-2 font-sans text-base">
                 <FileArchive className="h-4 w-4 text-[var(--amber-600)]" aria-hidden="true" />
                 Dossiê de Homologação — {flow.utility_company}
@@ -195,6 +195,7 @@ export function DossierExportStep({
               </CardDescription>
             </div>
             <Stamp
+              className="h-auto max-w-full whitespace-normal text-left leading-snug"
               status={rev.apto_para_protocolo ? "pronto" : (rev.bloqueado_exportacao_estudo ? "bloqueado" : "em_revisao")}
               label={
                 flow.honest_status?.rotulo ??

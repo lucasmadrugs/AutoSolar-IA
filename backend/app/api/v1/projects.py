@@ -475,7 +475,12 @@ def create_project(
             cpf_cnpj=payload.client_document,
             telefone=payload.client_phone,
             email=payload.client_email,
-            endereco_completo=(payload.location.mailing if payload.location else None) or payload.installation_address,
+            endereco_completo=(
+                payload.location.mailing
+                if payload.location and "mailing" in payload.location.model_fields_set
+                else None
+            )
+            or payload.installation_address,
         )
 
         initial_homologation_cfg: dict = {
@@ -539,12 +544,22 @@ def create_project(
         apply_canonical_update(
             project,
             {
-                "uc_number": payload.uc_number or (payload.location.uc if payload.location else None),
+                "uc_number": payload.uc_number
+                or (
+                    payload.location.uc
+                    if payload.location and "uc" in payload.location.model_fields_set
+                    else None
+                ),
                 "consumer_class": payload.consumer_class,
                 "subgroup": payload.subgroup if payload.subgroup is not None else ("" if cls_from_invoice else None),
                 "grid_voltage": payload.grid_voltage,
                 "reference_month": payload.reference_month,
-                "mailing_address": payload.mailing_address or (payload.location.mailing if payload.location else None),
+                "mailing_address": payload.mailing_address
+                or (
+                    payload.location.mailing
+                    if payload.location and "mailing" in payload.location.model_fields_set
+                    else None
+                ),
                 "installation_address_structured": payload.installation_address_structured,
                 "mailing_address_structured": payload.mailing_address_structured,
                 "contacts": {
@@ -822,8 +837,13 @@ def update_project(
                 cfg_loc[KEY] = {
                     **site_cur,
                     "address": project.installation_address.strip(),
-                    "mailing": payload.location.mailing,
-                    "uc": payload.location.uc,
+                    # Save parcial: ausente preserva, presente (mesmo vazio) vale.
+                    "mailing": payload.location.mailing
+                    if "mailing" in payload.location.model_fields_set
+                    else site_cur.get("mailing"),
+                    "uc": payload.location.uc
+                    if "uc" in payload.location.model_fields_set
+                    else site_cur.get("uc", ""),
                     "points": {},
                 }
                 project.homologation_config = cfg_loc
@@ -857,9 +877,17 @@ def update_project(
                 cpf_cnpj=payload.client_document,
                 telefone=payload.client_phone,
                 email=payload.client_email,
-                endereco_completo=(payload.location.mailing or project.installation_address)
-                if payload.location else project.installation_address,
+                endereco_completo=(
+                    (payload.location.mailing or project.installation_address)
+                    if "mailing" in payload.location.model_fields_set
+                    else project.installation_address
+                )
+                if payload.location
+                else project.installation_address,
             )
+        # UC só entra se enviada de fato: location parcial sem uc (default "")
+        # não pode apagar a UC canônica; uc presente e vazia limpa explicitamente.
+        location_uc_sent = bool(payload.location and "uc" in payload.location.model_fields_set)
         if any(
             val is not None
             for val in (
@@ -869,7 +897,7 @@ def update_project(
                 payload.grid_voltage,
                 payload.client_phone,
                 payload.client_email,
-                payload.location.uc if payload.location else None,
+                payload.location.uc if location_uc_sent else None,
             )
         ):
             from app.services.canonical_source import apply_canonical_update
@@ -877,7 +905,9 @@ def update_project(
             apply_canonical_update(
                 project,
                 {
-                    "uc_number": payload.uc_number if payload.uc_number is not None else (payload.location.uc if payload.location else None),
+                    "uc_number": payload.uc_number
+                    if payload.uc_number is not None
+                    else (payload.location.uc if location_uc_sent else None),
                     "consumer_class": payload.consumer_class,
                     "subgroup": payload.subgroup,
                     "grid_voltage": payload.grid_voltage,

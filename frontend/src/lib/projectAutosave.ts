@@ -118,6 +118,65 @@ export function fieldLabelPtBr(fieldKey: string): string {
   return fieldKey;
 }
 
+/**
+ * Fila serial de escritas da MESMA aba. Dois formulários da mesma etapa têm
+ * debounce/inFlight próprios; sem serialização os dois leem a mesma versaoBase
+ * (ex.: v5), o primeiro grava v6 e o segundo bate 409 contra si mesmo.
+ * Quem enfileira deve ler a versão conhecida DENTRO da tarefa, nunca antes.
+ * Conflito real (outra aba/usuário) continua propagando o 409 da tarefa.
+ */
+export interface SerialWriteQueue {
+  enqueue: <T>(task: () => Promise<T>) => Promise<T>;
+}
+
+export function createSerialWriteQueue(): SerialWriteQueue {
+  let tail: Promise<unknown> = Promise.resolve();
+  return {
+    enqueue<T>(task: () => Promise<T>): Promise<T> {
+      const run = tail.then(task, task);
+      // Erro de uma escrita não pode travar as próximas da fila.
+      tail = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      return run;
+    },
+  };
+}
+
+export interface StepFormatError {
+  fieldId: string;
+  label: string;
+  message: string;
+}
+
+/**
+ * Primeiro erro de formato da etapa Cliente e UC, nomeando o campo e o id do
+ * input visível para rolar/focar. Sem isso o aviso era genérico ("formato
+ * inválido destacado") e o destaque podia estar num campo oculto de outro
+ * formulário — o usuário não achava o que corrigir.
+ */
+export function firstStepFormatError(errors: {
+  documentError: string | null;
+  breakerError: string | null;
+}): StepFormatError | null {
+  if (errors.documentError) {
+    return {
+      fieldId: "field-client_document",
+      label: "CPF / CNPJ",
+      message: `Corrija o campo CPF / CNPJ antes de continuar: ${errors.documentError}`,
+    };
+  }
+  if (errors.breakerError) {
+    return {
+      fieldId: "field-entrance_breaker_a",
+      label: "Corrente do disjuntor geral (A)",
+      message: `Corrija o campo Corrente do disjuntor geral (A) antes de continuar: ${errors.breakerError}`,
+    };
+  }
+  return null;
+}
+
 export function computeBackoffMs(attempt: number): number {
   const idx = Math.max(0, Math.min(BACKOFF_DELAYS_MS.length - 1, attempt));
   return BACKOFF_DELAYS_MS[idx];

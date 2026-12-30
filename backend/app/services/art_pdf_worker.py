@@ -19,6 +19,17 @@ MAX_OUTPUT = 48 << 20
 def inspect(data, native):
     if not data.startswith(b"%PDF-") or len(data) > MAX_BYTES:
         return {"error": "invalid"}
+    try:
+        return _inspect(data, native)
+    except MemoryError:
+        raise
+    except Exception:
+        # PDF truncado/corrompido é "invalid", não "ocr_unavailable":
+        # preservar o reason real sem vazar detalhe interno (bug 6).
+        return {"error": "invalid"}
+
+
+def _inspect(data, native):
     with pdf.PdfDocument(data) as doc:
         if not 1 <= len(doc) <= MAX_PAGES:
             return {"error": "pages"}

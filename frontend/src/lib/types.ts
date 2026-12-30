@@ -893,6 +893,8 @@ export interface UnifilarPreview {
   status_desenho: string;
   bloqueios_exportacao: string[];
   pendencias_entrada: string[];
+  usa_base_universal?: boolean;
+  motivo_base_universal?: string | null;
   campos_carimbo: [string, string][];
   personalizado: boolean;
   revisao: number;

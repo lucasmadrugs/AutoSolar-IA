@@ -511,6 +511,15 @@ export function UnifilarCadTab({
         </CardContent>
       </Card>
 
+      {preview?.usa_base_universal && preview.motivo_base_universal && (
+        <div className="flex items-start gap-2 rounded-lg border border-[var(--warning-border,#d97706)] bg-[var(--warning-bg,#fffbeb)] px-3 py-2 text-xs text-[var(--ink)]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            <strong>Base universal de estudo.</strong> {preview.motivo_base_universal}
+          </span>
+        </div>
+      )}
+
       {/* 2. Visualizador CAD Interativo (Hero em Largura Total) */}
       <Card className="overflow-hidden border-[var(--line)]">
         <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--navy-950)] px-4 py-2.5 text-[var(--surface)]">

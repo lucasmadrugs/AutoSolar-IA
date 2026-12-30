@@ -901,6 +901,25 @@ def build_guided_flow_response(
             campo_destino="subgroup",
         )
 
+    # 6c. Layout universal nunca silencioso: prancha específica esperada que caiu
+    # para a base universal vira pendência grave nomeando a condição que falhou.
+    from app.services.cad_service import layout_fallback_motivo
+
+    motivo_layout = layout_fallback_motivo(project, hom_cfg)
+    if motivo_layout:
+        add_pendencia(
+            codigo="LAYOUT_BASE_UNIVERSAL",
+            titulo="Diagrama em base universal — prancha específica não aplicada",
+            o_que_falta=motivo_layout,
+            por_que_exigido=(
+                "A prancha universal é só estudo; o protocolo exige o desenho da "
+                "distribuidora ou a correção da condição nomeada."
+            ),
+            norma_ref=rule.norm_code,
+            severidade="erro_grave",
+            etapa_destino="diagramas",
+        )
+
     # 7. Artefatos desatualizados (stale)
     for stale_key in stale_keys:
         add_pendencia(

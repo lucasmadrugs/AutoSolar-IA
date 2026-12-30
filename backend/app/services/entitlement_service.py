@@ -101,7 +101,7 @@ DRIFT_FIELD_LABELS: Final[dict[str, str]] = {
 }
 PREVIEW_WATERMARK_TEXT: Final[str] = "PRÉVIA · AUTOSOLAR IA · SEM EXTRAÇÃO"
 PREVIEW_PDF_ONLY_WATERMARK_TEXT: Final[str] = "PRÉVIA PDF · EDITÁVEIS (DXF/EXCEL) SOB CONCESSÃO"
-_MAX_PREVIEW_EDGE_PX: Final[int] = 960
+_MAX_PREVIEW_EDGE_PX: Final[int] = 1867  # página CSS px; render pdfium 72dpi devolve ~1400px reais
 _BR_UFS: Final[frozenset[str]] = frozenset(
     {
         "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS",
@@ -1669,7 +1669,7 @@ def render_burned_watermark_preview_data_uri(
     *,
     watermark_text: str = PREVIEW_WATERMARK_TEXT,
 ) -> str:
-    """Rasteriza o SVG em PNG de resolução limitada (~720 px no lado maior) com marca d'água queimada nos pixels.
+    """Rasteriza o SVG em PNG de resolução limitada (~1400 px no lado maior) com marca d'água queimada nos pixels.
 
     Não devolve vetor limpo nem grupo SVG removível.
     """
