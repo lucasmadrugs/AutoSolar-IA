@@ -1,6 +1,13 @@
 // Antes de publicar, preencha apenas dados oficiais. Campos vazios ficam ocultos.
 // Para demonstrações, informe uma URL, WhatsApp (com DDI e DDD, só números)
 // ou e-mail, nessa ordem de preferência. O acesso ao beta começa pela lista de espera.
+const PENDENTE_LUCAS_CNPJ = "";
+const PENDENTE_LUCAS_DPO = "";
+const PENDENTE_LUCAS_CANAL_PRIVACIDADE = "";
+const PENDENTE_LUCAS_CANAL_SUPORTE = "";
+const PENDENTE_LUCAS_FORO = "";
+const PENDENTE_LUCAS_PRECO = "";
+
 export const landingConfig = {
   login: "/login",
   dashboard: "/dashboard",
@@ -11,10 +18,14 @@ export const landingConfig = {
   whatsapp: "",
   email: "",
   // Identifique o controlador e valide o canal de direitos antes da publicação.
-  razaoSocial: "",
-  emailPrivacidade: "",
-  encarregado: "",
-  cnpj: "",
+  razaoSocial: "Eucas Inova Simples I.s.",
+  emailPrivacidade: PENDENTE_LUCAS_CANAL_PRIVACIDADE,
+  emailSuporte: PENDENTE_LUCAS_CANAL_SUPORTE,
+  foro: PENDENTE_LUCAS_FORO,
+  preco: PENDENTE_LUCAS_PRECO,
+  encarregado: PENDENTE_LUCAS_DPO,
+  cnpj: PENDENTE_LUCAS_CNPJ,
+  termoBeta: "/termo-de-beta",
   termos: "/termos-de-uso",
   privacidade: "/politica-de-dados",
   descricao: "Engenharia fotovoltaica de precisão para integradoras e responsáveis técnicos no Brasil.",

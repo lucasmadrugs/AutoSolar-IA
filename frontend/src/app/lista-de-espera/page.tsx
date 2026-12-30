@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LegalLinks } from "@/legal/Documents";
 import { useState, type FormEvent } from "react";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
@@ -133,11 +134,9 @@ export default function WaitlistPage() {
               </div>
               <label className="flex items-start gap-3 text-sm">
                 <input name="consent" type="checkbox" required className="mt-1 size-4 shrink-0" />
-                Autorizo o contato por e-mail sobre a participação no beta fechado do AutoSolar IA.
+                Autorizo o uso destes dados para avaliar meu pedido e me contatar por e-mail sobre o beta fechado. Isso não inclui ofertas.
               </label>
-              <Link className="text-sm underline" href="/politica-de-dados" target="_blank">
-                Política de dados
-              </Link>
+              <LegalLinks />
               {challenge.widget}
               {error && (
                 <p role="alert" className="text-sm text-[var(--danger-text)]">

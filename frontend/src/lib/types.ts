@@ -1290,7 +1290,15 @@ export interface HomologationDossier extends EntryData {
   applicable_norms: string[];
 }
 
+export interface LegalConfirmation {
+  document: keyof typeof import("@/legal/documents.json");
+  version: string;
+  sha256: string;
+  accepted: boolean;
+}
+
 export interface AuthUserInfo {
+  pending_legal: LegalConfirmation["document"][] | null;
   usuario_id: string;
   nome: string;
   email: string;
@@ -1310,6 +1318,7 @@ export interface AuthSessionResponse {
 }
 
 export interface RegisterIntegradorInput {
+  acceptances: LegalConfirmation[];
   marketing_email: boolean;
   nome_empresa: string;
   cnpj?: string;

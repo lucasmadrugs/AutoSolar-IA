@@ -8,7 +8,7 @@ import { Building2, UserPlus } from "lucide-react";
 import { useBetaChallenge } from "@/components/auth/BetaChallenge";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
-import { landingConfig } from "@/components/landing/landingConfig";
+import { DocumentChoices, confirmations } from "@/legal/Confirmations";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -50,6 +50,7 @@ export default function CadastroIntegradorPage() {
       const registration = {
         captcha_token: challenge.token,
         invite_code: String(choices.get("invite") || "").trim(),
+        acceptances: await confirmations(choices),
         marketing_email: choices.has("marketing"),
         nome_empresa: nomeEmpresa,
         cnpj,
@@ -57,7 +58,7 @@ export default function CadastroIntegradorPage() {
         email,
         password,
       };
-      const session = await registerIntegrador(choices.has("privacy"), registration);
+      const session = await registerIntegrador(registration);
       if (!session.user) {
         router.replace("/login");
         return;
@@ -187,38 +188,18 @@ export default function CadastroIntegradorPage() {
               </div>
 
               <div className="space-y-0.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)]/55 px-3.5 py-2">
-                <Checkbox
-                  required
-                  id="privacy"
-                  name="privacy"
-                  label={
-                    <span>
-                      Estou ciente da{" "}
-                      <a
-                        href={landingConfig.privacidade}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="app-focus rounded-[var(--radius-stamp)] font-semibold text-[var(--ink)] underline decoration-[var(--amber-600)] underline-offset-4 hover:text-[var(--amber-700)]"
-                      >
-                        Política de Privacidade
-                      </a>
-                      .
-                    </span>
-                  }
-                />
-                <Checkbox
-                  name="marketing"
-                  label="Quero receber novidades e ofertas por e-mail (opcional)."
-                />
-                <div className="pl-8 pb-1">
-                  <a
-                    href={landingConfig.termos}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="app-focus inline-flex min-h-11 items-center rounded-[var(--radius-stamp)] text-xs font-medium text-[var(--ink-muted)] underline underline-offset-4 hover:text-[var(--ink)]"
-                  >
-                    Consultar a minuta dos Termos de Uso
-                  </a>
+                <p className="py-2 text-sm text-[var(--ink-muted)]">
+                  Usamos seus dados para validar o convite, verificar a elegibilidade da integradora
+                  e criar seu acesso pessoal.
+                </p>
+                <DocumentChoices />
+                <div className="border-t border-[var(--border)] pt-1">
+                  <Checkbox
+                    name="marketing"
+                    autoComplete="off"
+                    label="Quero receber novidades e ofertas por e-mail (opcional)."
+                    description="Você pode cancelar no perfil a qualquer momento."
+                  />
                 </div>
               </div>
 

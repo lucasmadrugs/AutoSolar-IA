@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 import jwt
 import pytest
 from fastapi.testclient import TestClient
+from legal_fixtures import accepted_documents
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
@@ -17,6 +18,7 @@ from app.models.integrador import UserSession, Usuario
 
 def _register_and_login_payload(email: str, password: str = "FraseSeguraSessao2026") -> dict:
     return {
+        "acceptances": accepted_documents(),
         "nome_empresa": "Integradora Sessoes",
         "cnpj": "12.345.678/0001-90",
         "nome_usuario": "Engenheiro Sessao",
