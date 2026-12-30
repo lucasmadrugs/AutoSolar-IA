@@ -4,6 +4,7 @@ import { hasSessionCookie } from "@/lib/sessionCookies";
 import { Hero, Pillars, StartButton } from "@/components/landing/Hero";
 import { Comparison, Deliverables, Steps } from "@/components/landing/Workflow";
 import { LandingHeader } from "@/components/landing/LandingHeader";
+import { LandingThemeScript } from "@/components/landing/ThemeToggle";
 import { Closing, Coverage, Footer } from "@/components/landing/Institutional";
 import { Faq } from "@/components/landing/Faq";
 import { distribuidoras } from "@/components/landing/distribuidoras";
@@ -41,6 +42,7 @@ export default async function LandingPage() {
   const totalConcessionarias = distribuidoras.length;
   return (
     <div className={s.landing} id="inicio">
+      <LandingThemeScript />
       <a className={s.skip} href="#conteudo">Ir ao conteúdo</a>
       <LandingHeader hasSession={hasSession} />
       <main id="conteudo" tabIndex={-1}>
