@@ -277,3 +277,18 @@ def test_four_decimals_only_in_g2(project):
         fill_anexo_g1(project, cfg)
     table = word("anexo_g2", fill_anexo_g2(project, cfg)).findall(W + "tbl")[1]
     assert all(v in row_text(table) for v in ("33,3333", "66,6667"))
+
+
+@pytest.mark.parametrize("code", ["CPFL-P", "CPFL-PIR", "CPFL-SC"])
+def test_sp_questions_stay_in_documents_without_portal_reentry(code):
+    from app.services.utility_modules.cpfl import manifest_for_code
+
+    manifest = manifest_for_code(code)
+    keys = {f.id for f in manifest.campos if f.editavel}
+    assert {"cpfl_outorga", "cpfl_e_46", "cpfl_area_m2"} <= keys
+    assert "cpfl_area_m2" not in {f.id for f in manifest_for_code("RGE").campos}
+    body = manifest.model_dump_json().lower()
+    assert "preencher os dados estruturados" not in body
+    assert "preencher dados da uc" not in body
+    assert "transcrição em nova aba" not in body
+    assert "pacote de estudo/revisão completo" not in body

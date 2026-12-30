@@ -265,7 +265,7 @@ def configure_manifest(manifest, code: str):
             ),
             adapter_gerador="cpfl_portal_mirror",
             nome_arquivo_saida=PORTAL_MIRROR_PDF,
-            assinatura_exigida="Uso interno para transcrição em nova aba pelo RT cadastrado.",
+            assinatura_exigida="Conferência interna dos anexos pelo RT.",
             norma_ref="Guia CPFL Serviço 60 / GED 15303 v13.0 §6.8.3",
         ),
         DocumentoManifesto(
@@ -464,8 +464,8 @@ def configure_manifest(manifest, code: str):
     ]
     manifest.protocolo.ordem_upload = [
         "1. Abrir o Portal Projetos Particulares (Serviço 60 BT) com o login do RT cadastrado",
-        "2. Preencher dados da UC e guia 'Dados complementares de geração' (equivalente ao Anexo F — dispensa upload duplicado)",
-        "3. Anexar Anexo E oficial assinado (ou confirmar declarações no portal) e Diagrama Unifilar (.PDF/.DXF)",
+        "2. Conferir os dados da UC e da geração nos Anexos E e F preenchidos em Documentos",
+        "3. Anexar o Anexo E assinado e o diagrama unifilar (.PDF/.DXF)",
         "4. Anexar ART/TRT assinada e quitada + Certidão CREA/CFT + Certificado INMETRO/AFCI (e NBR 16149/16150/62116 se > 10 kW)",
         "5. Se houver beneficiárias: anexar Anexo G.1 (conexão inicial) — nunca enviar G.1 vazio",
         "6. Identificação do titular (PF: RG/CNH; PJ: Contrato/Estatuto + doc. rep.) e Procuração Pública/Particular quando terceiro",

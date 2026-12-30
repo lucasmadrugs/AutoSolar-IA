@@ -223,7 +223,7 @@ def _base_manifest():
                 "Módulo CPFL SP (Paulista, Piratininga e Santa Cruz) com modelos oficiais versionados "
                 "(Anexo E único Res. 3.354, Anexo F substituindo memorial genérico, Anexo G.1 condicional e G.2 v1.9 com alerta), "
                 "tabela completa GED 13 (A1–C11), matriz Anexo H (18×3) e prancha unifilar BT (mono/bi/tri) com placa 13 × 13 cm. "
-                "Pacote de estudo/revisão completo: apto_para_protocolo permanece falso até validação externa (prints Serviço 60 + projeto real aprovado)."
+                "Estudo sujeito à conferência dos anexos e à validação externa. O pacote grátis não inclui os editáveis E, F e G."
             ),
         ),
         escopo=EscopoDeclarado(
@@ -314,7 +314,7 @@ def _base_manifest():
             nomes_esperados=[],
             passos_externos_integrador=[
                 "Acessar o Portal Projetos Particulares com o login do Responsável Técnico cadastrado.",
-                "Preencher os dados estruturados do Serviço 60 usando o espelho assistido (dispensa upload duplicado do Anexo F).",
+                "Conferir no AutoSolar os anexos preenchidos em Documentos e as pendências antes do envio pelo RT.",
                 "Anexar unifilar, ART/TRT + Certidão CREA/CFT, INMETRO/AFCI (e NBRs se > 10 kW), identificação/procuração e G.1 se houver beneficiárias.",
             ],
             prazos_criticos=[
