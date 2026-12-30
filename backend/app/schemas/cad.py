@@ -74,6 +74,7 @@ class UnifilarPreviewResponse(BaseModel):
     concessionaria_slug: str
     tipo_evidencia: Evidence
     usa_base_universal: bool
+    motivo_base_universal: str | None = None
     status_desenho: str = "validação pendente"
     bloqueios_exportacao: list[str] = Field(default_factory=list)
     pendencias_entrada: list[str] = Field(default_factory=list)

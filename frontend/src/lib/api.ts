@@ -363,7 +363,14 @@ async function handleResponse<T>(res: Response): Promise<T> {
     } catch {
       // ignora erro ao ler JSON
     }
-    throw new ApiResponseError(res.status, detail, detailObj);
+    const error = new ApiResponseError(res.status, detail, detailObj);
+    // Causa sanitizada do anexo ART (ex.: art_pdf_pages) — só o código
+    // allowlistado do backend, nunca detalhe interno.
+    const artError = res.headers.get("X-Art-Error");
+    if (!error.code && artError && /^art_pdf_[a-z_]+$/.test(artError)) {
+      (error as { code?: string }).code = artError;
+    }
+    throw error;
   }
   if (res.status === 204) {
     return undefined as T;
@@ -1572,7 +1579,8 @@ export async function confirmEssItem(
 
 export async function updateProjectGuidedFlow(
   projectId: string,
-  payload: GuidedFlowStateUpdate,
+  // subetapa_atual: null explícito limpa a subetapa salva; omitir preserva.
+  payload: Omit<GuidedFlowStateUpdate, "subetapa_atual"> & { subetapa_atual?: string | null },
   opts?: ProjectWriteOptions,
 ): Promise<GuidedFlowResponse> {
   const body = opts?.draftMode ? { ...payload, draft_mode: true } : payload;

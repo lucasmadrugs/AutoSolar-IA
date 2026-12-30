@@ -10,6 +10,7 @@ import {
   type ProjectAutosaveCoordinator,
 } from "@/hooks/useProjectAutosave";
 import { applyInvoiceMerge, getProject, previewInvoiceMerge, updateProject } from "@/lib/api";
+import { validateCpfCnpjInline } from "@/lib/formatters";
 import { isVersionConflictError } from "@/lib/projectAutosave";
 import type {
   InvoiceMergeDecision,
@@ -75,6 +76,19 @@ export function ClientSiteTab({
     };
   }
 
+  // Documento tem um estado só: este campo visível valida inline e o erro
+  // some ao corrigir (derivado do valor atual, sem estado de aviso separado).
+  const documentError = validateCpfCnpjInline(document);
+  useEffect(() => {
+    // Correção vinda de fora (fatura/outro formulário) reflete aqui se o
+    // usuário não está editando o documento agora.
+    if (document === baselineRef.current.document && project.client_document !== document) {
+      baselineRef.current.document = project.client_document;
+      setDocument(project.client_document);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.client_document]);
+
   const changed = address.trim() !== project.installation_address || uc.trim() !== site.uc;
   const saved = changed ? null : site.points[role];
   const invoices = project.attachments.filter((a) => a.category === "invoice");
@@ -125,7 +139,19 @@ export function ClientSiteTab({
     sectionId: "cliente_uc",
     draftEtapa: "cliente_uc",
     saveFn: async (payload, opts) => {
-      const updated = await updateProject(project.id, payload as ProjectUpdateInput, {
+      // location.version do payload é da hora da digitação; se a escrita
+      // anterior da fila já gravou localização, usa a versão que ela devolveu.
+      const freshPayload =
+        payload.location && typeof payload.location === "object"
+          ? {
+              ...payload,
+              location: {
+                ...(payload.location as Record<string, unknown>),
+                version: latestProjectRef.current.location.version,
+              },
+            }
+          : payload;
+      const updated = await updateProject(project.id, freshPayload as ProjectUpdateInput, {
         ...opts,
         draftMode: true,
       });
@@ -193,17 +219,32 @@ export function ClientSiteTab({
     setWorking(true);
     setError("");
     try {
-      const merged = await applyInvoiceMerge(
-        project.id,
-        {
-          extracted: mergePreview.extracted,
-          field_provenance: mergePreview.field_provenance,
-          attachment: mergePreview.attachment ?? null,
-          decisions,
-          confirmar_fatura_divergente: confirmWrongBill,
-        },
-        { versaoBase: coordinator?.getVersao() },
-      );
+      // Na fila serial da aba: não disputa versaoBase com autosave em voo.
+      const merged = await (coordinator
+        ? coordinator.enqueueWrite(() =>
+            applyInvoiceMerge(
+              project.id,
+              {
+                extracted: mergePreview.extracted,
+                field_provenance: mergePreview.field_provenance,
+                attachment: mergePreview.attachment ?? null,
+                decisions,
+                confirmar_fatura_divergente: confirmWrongBill,
+              },
+              { versaoBase: coordinator.getVersao() },
+            ),
+          )
+        : applyInvoiceMerge(
+            project.id,
+            {
+              extracted: mergePreview.extracted,
+              field_provenance: mergePreview.field_provenance,
+              attachment: mergePreview.attachment ?? null,
+              decisions,
+              confirmar_fatura_divergente: confirmWrongBill,
+            },
+            {},
+          ));
       if (merged.project_versao) {
         coordinator?.syncServerVersion(merged.project_versao, {
           section: "cliente_uc",
@@ -252,10 +293,30 @@ export function ClientSiteTab({
         }
         return;
       }
-      const updated = await updateProject(project.id, payload as ProjectUpdateInput, {
-        versaoBase: coordinator?.getVersao(),
-        draftMode: point === undefined,
-      });
+      // Confirmar/retirar ponto também entra na fila: antes furava o autosave
+      // em voo com a mesma versaoBase e gerava conflito contra si mesmo.
+      const updated = await (coordinator
+        ? coordinator.enqueueWrite(() =>
+            updateProject(
+              project.id,
+              (payload.location && typeof payload.location === "object"
+                ? {
+                    ...payload,
+                    location: {
+                      ...(payload.location as Record<string, unknown>),
+                      version: latestProjectRef.current.location.version,
+                    },
+                  }
+                : payload) as ProjectUpdateInput,
+              {
+                versaoBase: coordinator.getVersao(),
+                draftMode: point === undefined,
+              },
+            ),
+          )
+        : updateProject(project.id, payload as ProjectUpdateInput, {
+            draftMode: point === undefined,
+          }));
       syncBaselineFromProject(updated);
       coordinator?.syncServerVersion(updated.versao, {
         section: "cliente_uc",
@@ -347,8 +408,18 @@ export function ClientSiteTab({
             onDiscard={() => setMergePreview(null)}
           />
         )}
-        <details className="rounded-xl border border-[var(--border)] px-3 py-2.5">
-          <summary className="cursor-pointer text-sm font-semibold">Titular e contatos · {name}</summary>
+        <details
+          open={documentError ? true : undefined}
+          className="rounded-xl border border-[var(--border)] px-3 py-2.5"
+        >
+          <summary className="cursor-pointer text-sm font-semibold">
+            Titular e contatos · {name}
+            {documentError && (
+              <span className="ml-2 text-xs font-bold text-[var(--danger-text)]">
+                CPF / CNPJ com formato inválido
+              </span>
+            )}
+          </summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label>
               Titular
@@ -361,10 +432,24 @@ export function ClientSiteTab({
             <label>
               CPF/CNPJ
               <Input
+                id="field-client_document"
                 value={document}
+                placeholder="000.000.000-00"
                 onChange={(e) => scheduleFieldChange({ document: e.target.value })}
                 onBlur={() => void autosave.flush()}
+                aria-invalid={Boolean(documentError)}
+                aria-describedby={documentError ? "field-client_document-error" : undefined}
+                className={documentError ? "border-[var(--danger)] focus-visible:ring-[var(--danger)]" : undefined}
               />
+              {documentError && (
+                <p
+                  id="field-client_document-error"
+                  role="alert"
+                  className="mt-1 text-[11px] font-semibold text-[var(--danger-text)]"
+                >
+                  CPF / CNPJ: {documentError}
+                </p>
+              )}
             </label>
             <label>
               Telefone

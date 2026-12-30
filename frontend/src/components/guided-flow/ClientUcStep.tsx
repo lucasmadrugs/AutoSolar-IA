@@ -37,7 +37,7 @@ import {
   uploadHomologationPhoto,
 } from "@/lib/api";
 import { formatFileSize, validateCpfCnpjInline } from "@/lib/formatters";
-import { isVersionConflictError } from "@/lib/projectAutosave";
+import { firstStepFormatError, isVersionConflictError } from "@/lib/projectAutosave";
 import type {
   ConnectionType,
   GuidedFlowResponse,
@@ -177,6 +177,20 @@ export function ClientUcStep({
     coordConfirmed: flow.coordenadas_sirgas.confirmada,
   });
 
+  const editedFieldsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    // Documento corrigido no ClientSiteTab reflete aqui (sem edição local).
+    if (
+      clientDocument === baselineRef.current.clientDocument &&
+      (project.client_document || "") !== clientDocument
+    ) {
+      baselineRef.current.clientDocument = project.client_document || "";
+      setClientDocument(project.client_document || "");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.client_document]);
+
   useEffect(() => {
     let mounted = true;
     getProjectHomologation(project.id)
@@ -193,27 +207,21 @@ export function ClientUcStep({
               ? "nao"
               : "";
         setDossier(d);
-        setUcNumber(d.uc_number || "");
-        setConsumerClass(d.consumer_class || "");
-        setSubgroup(d.subgroup || "");
-        setGridVoltage(d.grid_voltage || "");
-        setInverterPhases(d.inverter_phases || "");
-        setEntranceBreakerA(initBreaker);
-        setEntranceEnvironment(d.entrance_environment || "");
-        setGenerationInstalled(initGen);
+        // Não sobrescreve campo já editado enquanto o dossiê carregava
+        // (ex.: disjuntor corrigido voltava ao valor velho = aviso fantasma).
+        const edited = editedFieldsRef.current;
+        const nextBaseline = { ...baselineRef.current };
+        if (!edited.has("ucNumber")) { setUcNumber(d.uc_number || ""); nextBaseline.ucNumber = d.uc_number || ""; }
+        if (!edited.has("consumerClass")) { setConsumerClass(d.consumer_class || ""); nextBaseline.consumerClass = d.consumer_class || ""; }
+        if (!edited.has("subgroup")) { setSubgroup(d.subgroup || ""); nextBaseline.subgroup = d.subgroup || ""; }
+        if (!edited.has("gridVoltage")) { setGridVoltage(d.grid_voltage || ""); nextBaseline.gridVoltage = d.grid_voltage || ""; }
+        if (!edited.has("inverterPhases")) { setInverterPhases(d.inverter_phases || ""); nextBaseline.inverterPhases = d.inverter_phases || ""; }
+        if (!edited.has("entranceBreakerA")) { setEntranceBreakerA(initBreaker); nextBaseline.entranceBreakerA = initBreaker; }
+        if (!edited.has("entranceEnvironment")) { setEntranceEnvironment(d.entrance_environment || ""); nextBaseline.entranceEnvironment = d.entrance_environment || ""; }
+        if (!edited.has("generationInstalled")) { setGenerationInstalled(initGen); nextBaseline.generationInstalled = initGen; }
         setEntrancePhotoUrl(d.entrance_photo_url);
         setBreakerPhotoUrl(d.breaker_photo_url);
-        baselineRef.current = {
-          ...baselineRef.current,
-          ucNumber: d.uc_number || "",
-          consumerClass: d.consumer_class || "",
-          subgroup: d.subgroup || "",
-          gridVoltage: d.grid_voltage || "",
-          inverterPhases: d.inverter_phases || "",
-          entranceBreakerA: initBreaker,
-          entranceEnvironment: d.entrance_environment || "",
-          generationInstalled: initGen,
-        };
+        baselineRef.current = nextBaseline;
       })
       .finally(() => {
         if (mounted) setLoadingDossier(false);
@@ -232,12 +240,33 @@ export function ClientUcStep({
     }
   }, [focusField, loadingDossier]);
 
-  const docFormatError = validateCpfCnpjInline(clientDocument);
+  // Estado único do documento: em modo compacto quem edita é o ClientSiteTab,
+  // então valida o valor do projeto — nunca a cópia oculta/velha deste form,
+  // que gerava o aviso fantasma mesmo depois da correção no outro formulário.
+  const docFormatError = validateCpfCnpjInline(
+    compactEntryOnly ? project.client_document || "" : clientDocument,
+  );
   const breakerNum = entranceBreakerA.trim() ? Number(entranceBreakerA) : null;
   const breakerFormatError =
     entranceBreakerA.trim() && (!Number.isFinite(breakerNum) || (breakerNum ?? 0) <= 0 || (breakerNum ?? 0) > 1000)
       ? "Informe uma corrente nominal válida entre 1 A e 1000 A."
       : null;
+
+  // Aviso de formato some assim que o campo é corrigido (derivado, sem efeito).
+  const visibleFeedback =
+    feedback?.type === "error" &&
+    feedback.text.startsWith("Corrija o campo") &&
+    !docFormatError &&
+    !breakerFormatError
+      ? null
+      : feedback;
+
+  function focusFormatField(fieldId: string) {
+    const el = document.getElementById(fieldId);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.focus();
+  }
 
   function buildCurrentValues(overrides?: Partial<EntryDraftValues>): EntryDraftValues {
     return {
@@ -443,6 +472,7 @@ export function ClientUcStep({
   });
 
   function scheduleEntryChange(overrides: Partial<EntryDraftValues>) {
+    for (const key of Object.keys(overrides)) editedFieldsRef.current.add(key);
     if (overrides.clientName !== undefined) setClientName(overrides.clientName);
     if (overrides.clientDocument !== undefined) setClientDocument(overrides.clientDocument);
     if (overrides.clientPhone !== undefined) setClientPhone(overrides.clientPhone);
@@ -473,9 +503,13 @@ export function ClientUcStep({
     setUploadingPhoto(kind);
     setFeedback(null);
     try {
-      const res = await uploadHomologationPhoto(project.id, kind, file, {
-        versaoBase: coordinator?.getVersao(),
-      });
+      const res = await (coordinator
+        ? coordinator.enqueueWrite(() =>
+            uploadHomologationPhoto(project.id, kind, file, {
+              versaoBase: coordinator.getVersao(),
+            }),
+          )
+        : uploadHomologationPhoto(project.id, kind, file, {}));
       if (kind === "entrance_photo") setEntrancePhotoUrl(res.file_url);
       else setBreakerPhotoUrl(res.file_url);
       const nextVer = res.project_versao ? Number(res.project_versao) : undefined;
@@ -530,16 +564,30 @@ export function ClientUcStep({
   }
 
   async function handleSave(advance: boolean) {
-    if (advance && (docFormatError || breakerFormatError)) {
-      setFeedback({
-        type: "error",
-        text: "Corrija o formato inválido destacado antes de continuar.",
-      });
-      return;
-    }
     setSaving(true);
     setFeedback(null);
     try {
+      if (advance && coordinator) {
+        // Flush de TODAS as seções antes de validar: a correção do documento
+        // pode estar pendente no ClientSiteTab (debounce) — validar antes
+        // disso era o aviso fantasma.
+        const flushedAll = await coordinator.flushAll();
+        if (!flushedAll && coordinator.activeConflict) return;
+      }
+      if (advance) {
+        const freshDocument = compactEntryOnly
+          ? (await getProject(project.id).catch(() => project)).client_document || ""
+          : clientDocument;
+        const formatError = firstStepFormatError({
+          documentError: validateCpfCnpjInline(freshDocument),
+          breakerError: breakerFormatError,
+        });
+        if (formatError) {
+          setFeedback({ type: "error", text: formatError.message });
+          focusFormatField(formatError.fieldId);
+          return;
+        }
+      }
       const diff = buildDiffFromValues(buildCurrentValues());
       if (Object.keys(diff).length > 0 && coordinator) {
         const ok = await autosave.flush(diff, { draftMode: !advance });
@@ -548,22 +596,26 @@ export function ClientUcStep({
         await applyDiffPayload(diff, project.versao, undefined, !advance);
       }
 
-      const nextVer = coordinator?.getVersao() ?? project.versao;
       let updatedFlow: GuidedFlowResponse;
       if (advance) {
-        updatedFlow = await updateProjectGuidedFlow(
-          project.id,
-          {
-            etapa_atual: "cliente_uc",
-            avancar: true,
-          },
-          { versaoBase: nextVer },
-        );
-        coordinator?.syncServerVersion(updatedFlow.project_versao, {
-          section: "cliente_uc",
-          broadcast: true,
-          markSaved: true,
-        });
+        // Na fila serial, lendo a versão ao rodar (não a de antes do flush).
+        const advanceWrite = async () => {
+          const flow = await updateProjectGuidedFlow(
+            project.id,
+            {
+              etapa_atual: "cliente_uc",
+              avancar: true,
+            },
+            { versaoBase: coordinator?.getVersao() ?? project.versao },
+          );
+          coordinator?.syncServerVersion(flow.project_versao, {
+            section: "cliente_uc",
+            broadcast: true,
+            markSaved: true,
+          });
+          return flow;
+        };
+        updatedFlow = coordinator ? await coordinator.enqueueWrite(advanceWrite) : await advanceWrite();
       } else {
         updatedFlow = await updateProjectGuidedFlow(project.id, {
           etapa_atual: "cliente_uc",
@@ -611,17 +663,17 @@ export function ClientUcStep({
 
   return (
     <div className="space-y-5">
-      {feedback && (
+      {visibleFeedback && (
         <div
-          role={feedback.type === "error" ? "alert" : "status"}
+          role={visibleFeedback.type === "error" ? "alert" : "status"}
           className={cn(
             "rounded-xl border px-4 py-3 text-xs font-semibold",
-            feedback.type === "success"
+            visibleFeedback.type === "success"
               ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]"
               : "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]",
           )}
         >
-          {feedback.text}
+          {visibleFeedback.text}
         </div>
       )}
 
@@ -691,8 +743,8 @@ export function ClientUcStep({
                 )}
               />
               {docFormatError && (
-                <p role="alert" className="mt-1 text-[11px] font-semibold text-[var(--danger-text)]">
-                  {docFormatError}
+                <p id="field-client_document-error" role="alert" className="mt-1 text-[11px] font-semibold text-[var(--danger-text)]">
+                  CPF / CNPJ: {docFormatError}
                 </p>
               )}
             </div>
@@ -869,8 +921,8 @@ export function ClientUcStep({
                     )}
                   />
                   {breakerFormatError && (
-                    <p role="alert" className="mt-1 text-[11px] font-semibold text-[var(--danger-text)]">
-                      {breakerFormatError}
+                    <p id="field-entrance_breaker_a-error" role="alert" className="mt-1 text-[11px] font-semibold text-[var(--danger-text)]">
+                      Corrente do disjuntor geral (A): {breakerFormatError}
                     </p>
                   )}
                 </div>

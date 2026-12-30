@@ -217,9 +217,12 @@ def test_sheet_zones_match_actual_render(utility, slug, native, sheet, orientati
         variants.add(manifest.variante)
         assert manifest.concessionaria_slug == slug
         assert manifest.modelo_id == preview.diagram_model_id
-        assert manifest.canvas.formato == sheet and manifest.canvas.orientacao == orientation
+        # Bug 1 (2026-12-29): Energisa só tem renderer nativo em A1; pedir outro
+        # formato na tela força A1 em vez de cair na base universal em silêncio.
+        effective = "A1" if slug == "energisa-sul-sudeste" and mode in ("complete", "multifilar") else sheet
+        assert manifest.canvas.formato == effective and manifest.canvas.orientacao == orientation
         assert manifest.preview.data == preview.svg_preview
-        specific = sheet == native and (mode == "complete" or (mode == "multifilar" and native == "A1"))
+        specific = effective == native and (mode == "complete" or (mode == "multifilar" and native == "A1"))
         assert (manifest.origem_layout != "universal_fallback") == specific
         assert manifest.zones
         for zone in manifest.zones:

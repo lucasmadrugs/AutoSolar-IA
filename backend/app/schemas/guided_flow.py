@@ -39,7 +39,10 @@ class ProximaAcaoPayload(BaseModel):
 
 
 class EtapaResumo(BaseModel):
-    """Estado neutro da etapa no stepper (nunca enumera pendências/faltas nas etapas 1–5)."""
+    """Estado da etapa no stepper. Pendências nomeadas vão em
+    ``GuidedFlowResponse.pendencias_por_etapa[id]``; ``motivos`` cobre a
+    incompletude sem pendência correspondente (ex.: dossiê não gerado,
+    revisão não confirmada), para etapa incompleta nunca ficar muda."""
 
     id: EtapaFluxoId
     numero: int | None = None
@@ -50,6 +53,7 @@ class EtapaResumo(BaseModel):
     visitada: bool
     concluida: bool = False  # Independente da indicação visual de etapa atual.
     opcional: bool = False
+    motivos: list[str] = Field(default_factory=list)  # Só quando incompleta e sem pendência nomeada.
 
 
 class CampoResolvido(BaseModel):
@@ -102,7 +106,9 @@ class SubetapaAvaliada(BaseModel):
 
 
 class PendenciaItem(BaseModel):
-    """Item listado exclusivamente na Revisão final (Etapa 6) e na barreira de exportação."""
+    """Pendência nomeada: listada na Revisão final, na barreira de exportação
+    e agrupada por etapa em ``pendencias_por_etapa`` para o stepper mostrar
+    o que falta na etapa ativa/incompleta, com link ao campo."""
 
     codigo: str
     titulo: str
