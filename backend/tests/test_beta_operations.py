@@ -164,3 +164,36 @@ def test_preflight_only_allows_exact_frontend(local_api):
         else:
             assert response.status_code == 400
             assert "access-control-allow-origin" not in response.headers
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
+@pytest.mark.parametrize("cookie", ["autosolar_access_token", "autosolar_refresh_token"])
+def test_cookie_writes_require_one_explicit_trusted_origin(local_api, cookie, method):
+    from app.core.config import settings
+
+    client, _ = local_api
+    client.headers.pop("origin", None)
+    client.cookies.set(cookie, "synthetic")
+    allowed = settings.cors_origins_list[0]
+    path = "/api/v1/auth/logout"
+    for headers in ({}, {"Origin": "null"}, {"Origin": "https://evil.invalid"},
+                    {"Origin": "https://evil.invalid", "Sec-Fetch-Site": "same-origin"},
+                    [("Origin", allowed), ("Origin", "https://evil.invalid")]):
+        result = client.request(method, path, headers=headers)
+        assert result.status_code == 403 and "CSRF" in result.text
+        assert "set-cookie" not in result.headers
+    assert client.get("/live").status_code == 200
+    assert client.request(method, path, headers={"Origin": allowed}).status_code != 403
+
+
+def test_bearer_only_has_no_cookie_csrf_requirement(local_api):
+    client, _ = local_api
+    client.headers.pop("origin", None)
+    response = client.post("/api/v1/projects", headers={"Authorization": "Bearer invalid"})
+    assert response.status_code == 401
+
+
+def test_login_rejects_untrusted_origin_before_setting_cookie(local_api):
+    client, _ = local_api
+    response = client.post("/api/v1/auth/login", headers={"Origin": "https://evil.invalid"}, json={})
+    assert response.status_code == 403 and "CSRF" in response.text
