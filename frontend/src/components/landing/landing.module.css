@@ -771,3 +771,77 @@
 }
 
 .offerNote { margin-top: 14px; color: var(--ink-muted); font-size: 14px; font-weight: 550; }
+
+/* Modo escuro da landing — escopo isolado no wrapper .landing.
+   O atributo data-landing-theme em <html> só tem efeito aqui dentro;
+   tokens globais (tokens.css) e o sistema autenticado ficam intactos.
+   Seções .dark (cobertura/fechamento/rodapé) já nascem escuras e
+   mantêm a paleta própria nos dois modos. */
+.themeToggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+.themeToggle:hover { border-color: var(--ink-muted); background: var(--surface-subtle); }
+.themeToggle svg { width: 19px; height: 19px; }
+.logoDark { display: none; }
+
+:global(html[data-landing-theme="dark"]) .landing {
+  color-scheme: dark;
+  --surface: #0c1220;
+  --surface-subtle: #121a2e;
+  --surface-elevated: #16203a;
+  --surface-hover: #1c2947;
+  --border: #263354;
+  --line: #3a4a73;
+  --ink: #f4f1e8;
+  --ink-muted: #c3cad9;
+  --ink-subtle: #aab4c8;
+  --amber-700: #ffb52e;
+  --amber-bg: #2a2110;
+  --amber-border: #6b5316;
+  --success-bg: #0e2e26;
+  --success-border: #1f5c4a;
+  --success-text: #7fe3c3;
+  --glass-bg: linear-gradient(135deg, rgb(22 32 58 / 0.88), rgb(12 18 32 / 0.80));
+  --glass-bg-strong: linear-gradient(160deg, rgb(22 32 58 / 0.96), rgb(12 18 32 / 0.92));
+  --glass-border: rgb(255 255 255 / 0.14);
+  --glass-highlight:
+    inset 0 1px 0 rgb(255 255 255 / 0.10),
+    inset 1px 0 0 rgb(255 255 255 / 0.05),
+    inset 0 -1px 0 rgb(0 0 0 / 0.25);
+}
+:global(html[data-landing-theme="dark"]) .logoLight { display: none; }
+:global(html[data-landing-theme="dark"]) .logoDark { display: block; }
+:global(html[data-landing-theme="dark"]) .desktopNav a,
+:global(html[data-landing-theme="dark"]) .mobileNav a:not(.action) { color: var(--ink-muted); }
+:global(html[data-landing-theme="dark"]) .primary { color: #11182b; }
+:global(html[data-landing-theme="dark"]) .visual {
+  background: linear-gradient(160deg, rgb(28 41 71 / 0.85), rgb(18 26 46 / 0.65));
+}
+/* Seções já escuras: texto próprio não pode herdar --line/--surface do modo. */
+:global(html[data-landing-theme="dark"]) .dark { color: #fffdf9; }
+:global(html[data-landing-theme="dark"]) .dark p,
+:global(html[data-landing-theme="dark"]) .footer nav a,
+:global(html[data-landing-theme="dark"]) .resultBar,
+:global(html[data-landing-theme="dark"]) .results li div,
+:global(html[data-landing-theme="dark"]) .closing .lead,
+:global(html[data-landing-theme="dark"]) .searchLabel,
+:global(html[data-landing-theme="dark"]) .searchNext p { color: #cfc6ae; }
+:global(html[data-landing-theme="dark"]) .dark .secondary { color: #fffdf9; border-color: #5d677a; }
+:global(html[data-landing-theme="dark"]) .dark .secondary:hover { border-color: #fffdf9; }
+:global(html[data-landing-theme="dark"]) .dark .primary:focus-visible { outline-color: #fffdf9; }
+@media (prefers-reduced-transparency: reduce) {
+  :global(html[data-landing-theme="dark"]) .header,
+  :global(html[data-landing-theme="dark"]) .mobileCta,
+  :global(html[data-landing-theme="dark"]) .preview { background: var(--surface-elevated); }
+}
+:global(html[data-landing-theme="dark"]) .groups li,
+:global(html[data-landing-theme="dark"]) .results li,
+:global(html[data-landing-theme="dark"]) .governance { border-color: #3a4a73; }

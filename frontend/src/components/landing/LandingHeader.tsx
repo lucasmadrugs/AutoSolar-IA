@@ -6,6 +6,7 @@ import { LogIn, Menu, X } from "lucide-react";
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
 import { Button } from "@/components/ui/button";
 import { acesso, ctaPrincipal, landingConfig, navegacao } from "./landingConfig";
+import { ThemeToggle } from "./ThemeToggle";
 import s from "./landing.module.css";
 
 export function LandingHeader({ hasSession }: { hasSession: boolean }) {
@@ -113,10 +114,12 @@ export function LandingHeader({ hasSession }: { hasSession: boolean }) {
     >
       <div className={`${s.container} ${s.bar}`}>
         <a href="#inicio" className={s.brand} aria-label="AutoSolar IA, início" onClick={() => setOpen(false)}>
-          <AutoSolarLogo />
+          <AutoSolarLogo className={s.logoLight} />
+          <AutoSolarLogo variant="dark" className={s.logoDark} />
         </a>
         <nav className={s.desktopNav} aria-label="Navegação principal">{links}</nav>
         <div className={s.headerActions}>
+          <ThemeToggle />
           {accountLink}
           {!hasSession && (
             <Button asChild className={`${s.action} ${s.primary} ${s.headerCta}`}>
