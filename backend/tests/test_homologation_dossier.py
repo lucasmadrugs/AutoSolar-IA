@@ -27,7 +27,6 @@ EXPECTED_ZIP_FILES = {
     "03_Diagrama_Unifilar.dxf",
     "03_Diagrama_Unifilar.pdf",
     "05_Datasheets_e_Inmetro.pdf",
-    "06_Procuracao_Cliente.pdf",
     "07_Placa_Advertencia_Padrao.pdf",
     "00_Pendencias.txt",
 }
@@ -180,8 +179,9 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
             assert hom["linked_inverter_doc"] is None
             assert any(c["code"] == "INMETRO_DOCS" and c["status"] == "warning"
                        and "Modelo não verificado" in c["detail"] for c in hom["checklist"])
-            assert len(hom["package_files"]) == 8
+            assert len(hom["package_files"]) == 7
             pkg_names = {item["filename"] for item in hom["package_files"]}
+            assert "06_Procuracao_Cliente.pdf" not in pkg_names
             assert "02_Memorial_Descritivo_Tecnico.pdf" not in pkg_names
             assert CPFL_FILES["anexo_f"] in pkg_names
 
@@ -280,12 +280,13 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
                 else:
                     assert len(pages) >= 1
 
-            # 10. Valida Dossiê Completo (.ZIP) com todos os 8 arquivos padronizados
+            # 10. Valida Dossiê Completo (.ZIP) com todos os 7 arquivos padronizados (sem procuração quando solicitante = titular)
             zip_res = client.post(f"/api/v1/projects/{pid}/homologation/dossier/zip", headers={"X-Declaracao": "revisao-tecnica-v1"})
             assert zip_res.status_code == 200
             assert zip_res.headers["content-type"] == "application/zip"
             with zipfile.ZipFile(io.BytesIO(zip_res.content), "r") as zf:
                 names = set(zf.namelist())
+                assert "06_Procuracao_Cliente.pdf" not in names
                 assert names == EXPECTED_ZIP_FILES | {"00_Manifesto_Dossie.json"}
 
                 # Valida DXF dentro do ZIP com ezdxf

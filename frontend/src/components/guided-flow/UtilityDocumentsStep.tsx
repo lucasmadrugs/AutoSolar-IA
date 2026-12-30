@@ -28,8 +28,14 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { CpflGuidedBlocks } from "./CpflGuidedBlocks";
+import { DocumentsChecklistSidebar } from "./DocumentsChecklistSidebar";
 import { EnergisaGuidedFormsPanel } from "./EnergisaGuidedFormsPanel";
 import { NeoElektroBlocks } from "./NeoElektroBlocks";
+import { formatDocumentDisplayName } from "@/lib/documentDisplayNames";
+import {
+  deriveDocumentsChecklist,
+  type DocumentChecklistEntry,
+} from "@/lib/documentsChecklist";
 import {
   useSectionAutosave,
   type ProjectAutosaveCoordinator,
@@ -877,8 +883,28 @@ export function UtilityDocumentsStep({
     </div>
   );
 
+  const checklistSummary = deriveDocumentsChecklist(flow);
+
+  function handleSelectChecklistItem(entry: DocumentChecklistEntry) {
+    const focusTarget = () => {
+      const el = document.getElementById(entry.targetId);
+      if (!el) return;
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+      el.focus({ preventScroll: true });
+    };
+
+    if (entry.subetapaId && entry.subetapaId !== activeSubId) {
+      handleSelectSubstep(entry.subetapaId);
+      window.requestAnimationFrame(() => window.requestAnimationFrame(focusTarget));
+      return;
+    }
+    window.requestAnimationFrame(focusTarget);
+  }
+
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5 pb-20 lg:flex-row lg:items-start lg:pb-0">
+    <div className="min-w-0 flex-1 space-y-5">
       {feedback && (
         <div
           aria-live="polite" role={feedback.type === "error" ? "alert" : "status"}
@@ -1026,7 +1052,12 @@ export function UtilityDocumentsStep({
             setDownloadingDoc(docKey);
             setFeedback(null);
             downloadHomologationDocument(project.id, project.code, docKey)
-              .then((res) => setFeedback({ type: "success", text: `Arquivo baixado: ${res.filename}` }))
+              .then((res) =>
+                setFeedback({
+                  type: "success",
+                  text: `Arquivo baixado: ${formatDocumentDisplayName(res.filename)}.`,
+                }),
+              )
               .catch((err) => setFeedback({ type: "error", text: err instanceof Error ? err.message : "Erro ao gerar documento CPFL." }))
               .finally(() => setDownloadingDoc(null));
           }}
@@ -1191,33 +1222,46 @@ export function UtilityDocumentsStep({
                   {activeSub.documentos.map(({ documento, aplicavel, motivo_nao_aplicavel, pode_gerar_previa }) => (
                     <div
                       key={documento.id}
-                      className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2.5"
+                      className={cn(
+                        "rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2.5",
+                        !aplicavel && "bg-[var(--surface-subtle)]/70 opacity-85",
+                      )}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <FileText className="h-4 w-4 text-[var(--ink)]" />
-                            <p className="text-sm font-bold text-[var(--ink)]">{documento.nome_oficial}</p>
-                            <Badge
-                              variant={
-                                documento.status_template === "oficial_preenchido"
-                                  ? "emerald"
-                                  : documento.status_template === "portal_externo"
-                                    ? "navy"
-                                    : "amber"
-                              }
+                            <FileText className="h-4 w-4 text-[var(--ink)]" aria-hidden="true" />
+                            <p
+                              id={`doc-checklist-item-${documento.id}`}
+                              tabIndex={-1}
+                              className="scroll-mt-48 rounded text-sm font-bold text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-500)] lg:scroll-mt-44"
                             >
-                              {documento.status_template === "oficial_preenchido"
-                                ? "Modelo oficial"
-                                : documento.status_template === "portal_externo"
-                                  ? "Preenchimento no Portal"
-                                  : "Conferência / Estudo"}
-                            </Badge>
+                              {documento.nome_oficial}
+                            </p>
+                            {!aplicavel ? (
+                              <Badge variant="outline">Não aplicável</Badge>
+                            ) : (
+                              <Badge
+                                variant={
+                                  documento.status_template === "oficial_preenchido"
+                                    ? "emerald"
+                                    : documento.status_template === "portal_externo"
+                                      ? "navy"
+                                      : "amber"
+                                }
+                              >
+                                {documento.status_template === "oficial_preenchido"
+                                  ? "Modelo oficial"
+                                  : documento.status_template === "portal_externo"
+                                    ? "Preenchimento no Portal"
+                                    : "Conferência / Estudo"}
+                              </Badge>
+                            )}
                           </div>
                           <p className="text-xs text-[var(--ink-muted)]">
                             Saída esperada:{" "}
-                            <strong className="font-mono text-[var(--ink)]">
-                              {documento.nome_arquivo_saida}
+                            <strong className="text-[var(--ink)]">
+                              {formatDocumentDisplayName(documento.nome_arquivo_saida, documento.nome_oficial)}
                             </strong>{" "}
                             · {documento.norma_ref}
                           </p>
@@ -1278,45 +1322,90 @@ export function UtilityDocumentsStep({
                   Anexos assinados / complementares desta subetapa
                 </h4>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {activeSub.uploads.map((up) => up.doc_kind === "art_assinada" ? (
-                    <Button key={up.doc_kind} variant="outline" type="button" onClick={() => onNavigateEtapa("rt_art")}>
-                      {up.enviado ? "Conferir ART/TRT" : "Anexar ART/TRT do conselho"}
-                    </Button>
-                  ) : (
-                    <div
-                      key={up.doc_kind}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-[var(--ink)]">{up.rotulo}</p>
-                        <p className="mt-0.5 truncate text-[11px] text-[var(--ink-muted)]">
-                          {up.enviado
-                            ? `Anexado: ${up.original_filename}`
-                            : "PDF, JPG, PNG ou WEBP."}
-                        </p>
-                      </div>
-                      <label
-                        htmlFor={`field-${up.doc_kind}`}
-                        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
+                  {activeSub.uploads.map((up) => {
+                    const isApplicable =
+                      up.aplicavel ??
+                      (up.doc_kind === "procuracao_assinada" ? !flow.applicant_is_holder : true);
+                    if (up.doc_kind === "art_assinada") {
+                      return (
+                        <Button
+                          key={up.doc_kind}
+                          id={`doc-checklist-upload-${up.doc_kind}`}
+                          variant="outline"
+                          type="button"
+                          onClick={() => onNavigateEtapa("rt_art")}
+                          className="scroll-mt-48 lg:scroll-mt-44"
+                        >
+                          {up.enviado ? "Conferir ART/TRT" : "Anexar ART/TRT do conselho"}
+                        </Button>
+                      );
+                    }
+                    if (!isApplicable) {
+                      return (
+                        <div
+                          key={up.doc_kind}
+                          className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]/70 p-3.5 opacity-85"
+                        >
+                          <div className="min-w-0">
+                            <p
+                              id={`doc-checklist-upload-${up.doc_kind}`}
+                              tabIndex={-1}
+                              className="scroll-mt-48 rounded text-xs font-bold text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-500)] lg:scroll-mt-44"
+                            >
+                              {up.rotulo}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
+                              {up.motivo_nao_aplicavel || "Não aplicável neste projeto."}
+                            </p>
+                          </div>
+                          <Badge variant="outline" className="shrink-0">
+                            Não aplicável
+                          </Badge>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div
+                        key={up.doc_kind}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5"
                       >
-                        {uploadingKind === up.doc_kind ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : up.enviado ? (
-                          <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success-text)]" />
-                        ) : (
-                          <Upload className="h-3.5 w-3.5" />
-                        )}
-                        {up.enviado ? "Substituir" : "Anexar"}
-                        <input
-                          id={`field-${up.doc_kind}`}
-                          type="file"
-                          accept=".pdf,.jpg,.jpeg,.png,.webp"
-                          className="sr-only"
-                          onChange={(e) => handleUpload(up.doc_kind, e.target.files?.[0] ?? null)}
-                        />
-                      </label>
-                    </div>
-                  ))}
+                        <div className="min-w-0">
+                          <p
+                            id={`doc-checklist-upload-${up.doc_kind}`}
+                            tabIndex={-1}
+                            className="scroll-mt-48 rounded text-xs font-bold text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-500)] lg:scroll-mt-44"
+                          >
+                            {up.rotulo}
+                          </p>
+                          <p className="mt-0.5 truncate text-[11px] text-[var(--ink-muted)]">
+                            {up.enviado
+                              ? `Anexado: ${up.original_filename}`
+                              : "PDF, JPG, PNG ou WEBP."}
+                          </p>
+                        </div>
+                        <label
+                          htmlFor={`field-${up.doc_kind}`}
+                          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
+                        >
+                          {uploadingKind === up.doc_kind ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : up.enviado ? (
+                            <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success-text)]" />
+                          ) : (
+                            <Upload className="h-3.5 w-3.5" />
+                          )}
+                          {up.enviado ? "Substituir" : "Anexar"}
+                          <input
+                            id={`field-${up.doc_kind}`}
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png,.webp"
+                            className="sr-only"
+                            onChange={(e) => handleUpload(up.doc_kind, e.target.files?.[0] ?? null)}
+                          />
+                        </label>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -1385,6 +1474,11 @@ export function UtilityDocumentsStep({
           </Button>
         </div>
       </div>
+    </div>
+    <DocumentsChecklistSidebar
+      summary={checklistSummary}
+      onSelectItem={handleSelectChecklistItem}
+    />
     </div>
   );
 }

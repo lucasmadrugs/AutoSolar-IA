@@ -342,7 +342,9 @@ def save_project_guided_flow_state(
             elif f == "coordenada_confirmada":
                 vals[f] = bool(gf.get("coordenada_confirmada", False))
             elif f == "applicant_is_holder":
-                vals[f] = bool(gf.get("applicant_is_holder", True))
+                from app.services.canonical_source import resolve_applicant_is_holder
+
+                vals[f] = resolve_applicant_is_holder(project, gf, project.homologation_config or {})
             elif f == "credit_change_requested":
                 vals[f] = bool(gf.get("credit_change_requested", False))
             elif f == "marcar_revisao_concluida":

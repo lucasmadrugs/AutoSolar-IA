@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { ArrowRight, CheckCircle2, FileText, House, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { canVisit, completed, journey, normLabel } from "@/lib/journey";
+import { useAutoHideStickyHeader } from "@/lib/stickyHeaderVisibility";
 import type { EtapaFluxoId, GuidedFlowResponse, PendenciaItem } from "@/lib/types";
 
 type EtapaComMotivos = GuidedFlowResponse["etapas"][number] & { motivos?: string[] };
@@ -31,17 +32,28 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
   const detalhePendencias = etapaDetalhe ? pendenciasDe(etapaDetalhe.id) : [];
   const detalheMotivos = etapaDetalhe ? motivosDe(etapaDetalhe.id) : [];
   const { grupo, normas } = flow.manifesto.identidade;
+  const navRef = useRef<HTMLElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const home = active === "visao_geral";
   const action = jump?.etapa_destino === next?.id ? jump : null;
+  const { hidden: headerHidden, onFocus: handleHeaderFocus, onBlur: handleHeaderBlur } =
+    useAutoHideStickyHeader({
+      enabled: !home,
+      resetKey: active,
+      containerRef: navRef,
+    });
 
   useEffect(() => {
-    const nav = rail.current!.closest("nav")!;
+    const nav = navRef.current ?? rail.current!.closest("nav")!;
     const root = document.documentElement;
     const previous = root.style.scrollPaddingTop;
+    const previousStickyOffset = root.style.getPropertyValue("--journey-sticky-offset");
     function reserveSpace() {
       const top = parseFloat(getComputedStyle(nav).top) || 0;
-      root.style.scrollPaddingTop = `${home ? 84 : top + nav.offsetHeight + 12}px`;
+      const fullOffset = home ? 84 : top + nav.offsetHeight + 12;
+      root.style.scrollPaddingTop = `${fullOffset}px`;
+      const visibleOffset = home ? 84 : headerHidden ? Math.max(top, 76) + 12 : fullOffset;
+      root.style.setProperty("--journey-sticky-offset", `${visibleOffset}px`);
     }
     const observer = new ResizeObserver(reserveSpace);
     observer.observe(nav);
@@ -49,8 +61,13 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
     return () => {
       observer.disconnect();
       root.style.scrollPaddingTop = previous;
+      if (previousStickyOffset) {
+        root.style.setProperty("--journey-sticky-offset", previousStickyOffset);
+      } else {
+        root.style.removeProperty("--journey-sticky-offset");
+      }
     };
-  }, [home]);
+  }, [home, headerHidden]);
 
   useEffect(() => {
     const container = rail.current!;
@@ -79,12 +96,22 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
 
   return (
     <nav
+      ref={navRef}
       aria-label="Jornada de Homologação"
       id="project-journey"
       tabIndex={-1}
+      data-header-hidden={!home && headerHidden ? "true" : "false"}
+      onFocus={handleHeaderFocus}
+      onBlur={handleHeaderBlur}
       className={cn(
         "surface-sheet bg-[var(--surface)] shadow-sm",
-        !home && "sticky top-14 z-10 lg:top-[76px]",
+        !home && [
+          "sticky top-14 z-10 lg:top-[76px]",
+          "motion-safe:transition-[transform,opacity] motion-safe:duration-200 motion-safe:ease-out motion-reduce:transition-none will-change-transform",
+          headerHidden
+            ? "-translate-y-[calc(100%+6rem)] opacity-0 pointer-events-none"
+            : "translate-y-0 opacity-100 pointer-events-auto",
+        ],
       )}
     >
       <div

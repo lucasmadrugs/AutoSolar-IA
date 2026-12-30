@@ -194,6 +194,35 @@ def _read_contacts(project: Any, canonical: dict[str, Any], forms: dict[str, Any
     )
 
 
+def resolve_applicant_is_holder(
+    project: Any = None,
+    state: dict[str, Any] | None = None,
+    cfg: dict[str, Any] | None = None,
+) -> bool:
+    """Retorna True quando o solicitante é o próprio titular (precedência: canonical_data > official_forms > guided_flow > cfg > True)."""
+    eff_cfg = cfg if isinstance(cfg, dict) else (getattr(project, "homologation_config", None) or {})
+    if not isinstance(eff_cfg, dict):
+        eff_cfg = {}
+    canonical = getattr(project, "canonical_data", None) if project is not None else None
+    canonical = canonical if isinstance(canonical, dict) else {}
+    forms = eff_cfg.get("official_forms") if isinstance(eff_cfg.get("official_forms"), dict) else {}
+
+    for raw_role in (canonical.get("applicant_role"), forms.get("applicant_role")):
+        if isinstance(raw_role, str) and raw_role.strip():
+            return raw_role.strip().lower() == "titular"
+
+    eff_state = state if isinstance(state, dict) else eff_cfg.get("guided_flow")
+    if isinstance(eff_state, dict) and "applicant_is_holder" in eff_state:
+        raw_val = eff_state.get("applicant_is_holder")
+        if raw_val is not None:
+            return bool(raw_val)
+
+    if "applicant_is_holder" in eff_cfg and eff_cfg.get("applicant_is_holder") is not None:
+        return bool(eff_cfg.get("applicant_is_holder"))
+
+    return True
+
+
 def resolve_applicant(
     project: Any,
     *,
@@ -212,7 +241,7 @@ def resolve_applicant(
         role
         or canonical.get("applicant_role")
         or forms_dict.get("applicant_role")
-        or ("titular" if (cfg.get("guided_flow") or {}).get("applicant_is_holder", cfg.get("applicant_is_holder", True)) else "terceiro")
+        or ("titular" if resolve_applicant_is_holder(project, cfg={**cfg, "official_forms": forms_dict}) else "terceiro")
     )
     if chosen_role == "titular":
         saved_contacts = canonical.get("contacts") if isinstance(canonical.get("contacts"), dict) else {}

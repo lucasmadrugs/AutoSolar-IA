@@ -48,7 +48,9 @@ def build_cpfl_portal_sheet(
     state = _guided_state(project)
     extra = _cpfl_extra_fields(project, extra_fields)
     uploads = state.get("uploads") or {}
-    is_holder = bool(state.get("applicant_is_holder", True))
+    from app.services.canonical_source import resolve_applicant_is_holder
+
+    is_holder = resolve_applicant_is_holder(project, state, cfg)
     is_pj = len(_digits(source.client_document)) == 14
     is_alteration = bool(state.get("credit_change_requested", False))
 
@@ -162,10 +164,10 @@ def build_cpfl_portal_sheet(
 
     need_nbr_10kw = max(p_inst, inv_kw) > 10.0
     checklist_anexos = [
-        {"doc_kind": "cpfl_anexo_e", "rotulo": f"Anexo E oficial ({FILES['anexo_e']})", "aplicavel": True, "status": "pronto", "nota": "Formulário único Res. ANEEL 3.354 gerado da fonte única."},
-        {"doc_kind": "cpfl_anexo_f", "rotulo": f"Anexo F oficial ({FILES['anexo_f']})", "aplicavel": True, "status": "pronto", "nota": "Substitui o memorial genérico. No Serviço 60, dispensado quando digitado em tela (GED 15303 §6.8.3)."},
-        {"doc_kind": "cpfl_anexo_g1", "rotulo": f"Anexo G.1 oficial ({FILES['anexo_g1']})", "aplicavel": bool(beneficiarias and not is_alteration), "status": "pronto" if (beneficiarias and not is_alteration) else "nao_aplicavel", "nota": "Exclusivo para conexão inicial com beneficiárias." if beneficiarias else "Não aplicável sem beneficiárias."},
-        {"doc_kind": "cpfl_anexo_g2", "rotulo": f"Anexo G.2 oficial ({FILES['anexo_g2']})", "aplicavel": bool(beneficiarias and is_alteration), "status": "pronto" if (beneficiarias and is_alteration) else "nao_aplicavel", "nota": f"{G2_CURRENCY_WARNING} Enviar para {dist.g2_email}." if (beneficiarias and is_alteration) else "Somente para alteração posterior."},
+        {"doc_kind": "cpfl_anexo_e", "rotulo": "Anexo E oficial (GED 15303)", "aplicavel": True, "status": "pronto", "nota": "Formulário único Res. ANEEL 3.354 gerado da fonte única."},
+        {"doc_kind": "cpfl_anexo_f", "rotulo": "Anexo F oficial (GED 15303)", "aplicavel": True, "status": "pronto", "nota": "Substitui o memorial genérico. No Serviço 60, dispensado quando digitado em tela (GED 15303 §6.8.3)."},
+        {"doc_kind": "cpfl_anexo_g1", "rotulo": "Anexo G.1 oficial — Beneficiárias SCEE (GED 15303)", "aplicavel": bool(beneficiarias and not is_alteration), "status": "pronto" if (beneficiarias and not is_alteration) else "nao_aplicavel", "nota": "Exclusivo para conexão inicial com beneficiárias." if beneficiarias else "Não aplicável sem beneficiárias."},
+        {"doc_kind": "cpfl_anexo_g2", "rotulo": "Anexo G.2 oficial — Alteração de beneficiárias (GED 15303)", "aplicavel": bool(beneficiarias and is_alteration), "status": "pronto" if (beneficiarias and is_alteration) else "nao_aplicavel", "nota": f"{G2_CURRENCY_WARNING} Enviar para {dist.g2_email}." if (beneficiarias and is_alteration) else "Somente para alteração posterior."},
         {"doc_kind": "art_assinada", "rotulo": "ART/TRT assinada e quitada", "aplicavel": True, "status": "pronto" if art_state == "conferida" else "pendente", "nota": f"Situação atual: {art_state}. Potência idêntica ao Anexo E/F."},
         {"doc_kind": "cpfl_certidao_rt", "rotulo": "Certidão de Registro Profissional e Anotações (CREA/CFT)", "aplicavel": True, "status": _upload_status("cpfl_certidao_rt"), "nota": "GED 15303 v13.0 p. 10."},
         {"doc_kind": "identificacao_titular", "rotulo": "Identificação do titular (RG/CNH PF ou rep. legal PJ)", "aplicavel": True, "status": _upload_status("identificacao_titular"), "nota": "Cartilha GD CPFL Out/2024 pp. 12 e 15."},

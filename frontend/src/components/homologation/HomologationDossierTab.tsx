@@ -33,6 +33,7 @@ import {
   getProjectHomologation,
   listNormasConcessionarias,
 } from "@/lib/api";
+import { formatDocumentDisplayName } from "@/lib/documentDisplayNames";
 import { formatNumberBR } from "@/lib/formatters";
 import type {
   ConcessionariaNormasSummary,
@@ -490,11 +491,14 @@ export function HomologationDossierTab({
                       >
                         {item.file_type}
                       </Badge>
-                      <p className="font-mono text-xs font-bold text-[var(--ink)] truncate">
-                        {item.filename}
+                      <p className="text-xs font-bold text-[var(--ink)]">
+                        {formatDocumentDisplayName(item.filename, item.title)}
                       </p>
                     </div>
-                    <p className="text-xs font-semibold text-[var(--ink)]">{item.title}</p>
+                    {item.title &&
+                      item.title !== formatDocumentDisplayName(item.filename, item.title) && (
+                        <p className="text-xs font-semibold text-[var(--ink)]">{item.title}</p>
+                      )}
                     <p className="text-[11px] text-[var(--ink-muted)]">{item.note}</p>
                   </div>
                   <div className="shrink-0">
