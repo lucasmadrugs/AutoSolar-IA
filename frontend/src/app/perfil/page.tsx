@@ -19,6 +19,7 @@ import {
 
 import { MarketingPreference } from "./MarketingPreference";
 import { PrivacyRights } from "./PrivacyRights";
+import { BetaWelcome } from "@/components/dashboard/BetaOnboarding";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { ImageUploadZone } from "@/components/profile/ImageUploadZone";
 import {
@@ -268,6 +269,9 @@ export default function TechnicalProfilePage() {
 
   return (
     <div className="space-y-6">
+      {isOnboardingMode && user?.plano === "beta_convite" && (
+        <BetaWelcome key={user.usuario_id} user={user} ready={false} />
+      )}
       {/* Banner de Primeiro Acesso / Configuração Inicial Obrigatória */}
       {isOnboardingMode && (
         <section
@@ -293,6 +297,7 @@ export default function TechnicalProfilePage() {
             <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-semibold">
               <button
                 type="button"
+                id="profile-start"
                 onClick={() => setActiveTab("empresa")}
                 className="app-focus-dark inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--surface)]/20 bg-[var(--navy-800)] px-3 py-1.5 text-[var(--surface)] hover:border-[var(--amber-500)]"
               >
@@ -359,7 +364,7 @@ export default function TechnicalProfilePage() {
                 <Button id="btn-onboarding-go-new-project" asChild size="sm" className="min-h-11">
                   <Link href="/projetos/novo">
                     <PlusCircle className="h-4 w-4" aria-hidden="true" />
-                    Criar Novo Projeto
+                    {user?.plano === "beta_convite" ? "Criar primeiro projeto" : "Criar Novo Projeto"}
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 </Button>

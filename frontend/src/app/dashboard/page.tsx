@@ -4,6 +4,8 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, PlusCircle } from "lucide-react";
 
+import { useAuth } from "@/components/auth/AuthProvider";
+import { BetaChecklist, BetaWelcome } from "@/components/dashboard/BetaOnboarding";
 import { FinancialOverview } from "@/components/dashboard/FinancialOverview";
 import { CrmBadge } from "@/components/project/CrmBadge";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +27,7 @@ import { formatCurrencyBRL, formatDateBR, formatNumberBR } from "@/lib/formatter
 import type { DashboardSummary } from "@/lib/types";
 
 export default function DashboardPage() {
+  const { user } = useAuth();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +69,13 @@ export default function DashboardPage() {
           </Link>
         </Button>
       </div>
+
+      {user?.plano === "beta_convite" && summary?.profile_complete && (
+        <React.Fragment key={user.usuario_id}>
+          {summary.total_projects === 0 && <BetaWelcome user={user} ready />}
+          <BetaChecklist user={user} summary={summary} />
+        </React.Fragment>
+      )}
 
       {/* Aviso se Perfil Técnico ainda estiver pendente */}
       {!loading && summary && !summary.profile_complete && (

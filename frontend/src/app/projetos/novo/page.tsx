@@ -667,10 +667,15 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                 {([["uc_number", "UC"], ["consumer_class", "Classe"], ["subgroup", "Subgrupo"]] as const).map(([key,label]) => (
                   <div className="space-y-1.5" key={key}>
                     <Label htmlFor={key}>{label}</Label>
-                    <Input id={key} value={unit[key]} onChange={event => {
+                    <Input id={key} aria-describedby={key === "uc_number" ? "uc-help" : undefined} value={unit[key]} onChange={event => {
                       setUnit({ ...unit, [key]: event.target.value });
                       if (key === "uc_number") setVerified(null);
                     }}/>
+                    {key === "uc_number" && (
+                      <p id="uc-help" className="text-xs text-[var(--ink-muted)]">
+                        O número da unidade consumidora na fatura identifica a instalação do projeto.
+                      </p>
+                    )}
                   </div>
                 ))}
                 <div className="space-y-1.5">
