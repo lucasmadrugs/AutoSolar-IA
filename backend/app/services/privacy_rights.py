@@ -17,7 +17,7 @@ from app.models.cliente import Cliente
 from app.models.diagram_revision import DiagramRevision
 from app.models.equipment_document import EquipmentDocument
 from app.models.integrador import (
-    AuthSecurityEvent, Integrador, TenantUsageEvent, UsedRefreshToken, UserSession, Usuario,
+    AuthSecurityEvent, Integrador, TenantUsageEvent, UsedRefreshToken, UserMfa, UserSession, Usuario,
 )
 from app.models.normas import NormaConcessionariaDocumento, NormaConcessionariaRegra
 from app.models.project import Project
@@ -179,6 +179,7 @@ def erase(db, user, company, confirmation):
         raise HTTPException(409, "Confira o alcance da exclusão e digite a confirmação indicada.")
     uid, cid = user.id, company.id
     email_outbox.account_deleted(db, user)
+    db.execute(delete(UserMfa).where(UserMfa.usuario_id == uid))
     _clear_contacts(db, user, close)
     sessions = select(UserSession.id).where(UserSession.usuario_id == uid, UserSession.integrador_id == cid)
     db.execute(delete(UsedRefreshToken).where(UsedRefreshToken.session_id.in_(sessions)))

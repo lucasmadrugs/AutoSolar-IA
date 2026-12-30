@@ -1,17 +1,11 @@
 #!/usr/bin/env python3
-"""CLI administrativo seguro para conceder ou revogar papéis de plataforma (sem endpoint público).
-
-Uso (no servidor / Render Shell, com DATABASE_URL e LGPD_ENCRYPTION_KEY já no ambiente):
-    PYTHONPATH=backend python backend/scripts/manage_platform_role.py \
-        --email socio@empresa.com.br --role platform_admin --bootstrap
-
-Para alterações subsequentes por um administrador já existente:
-    PYTHONPATH=backend python backend/scripts/manage_platform_role.py \
-        --email editor@empresa.com.br --role platform_editor --actor-email socio@empresa.com.br
+"""CLI de papéis. O bootstrap é exclusivo de instalação local de teste ou desenvolvimento.
+Para contas reais, prefira Admin > Usuários. Veja docs/seguranca/admin-2fa.md.
 """
 from __future__ import annotations
 
 import argparse
+from getpass import getpass
 import sys
 from pathlib import Path
 
@@ -51,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--bootstrap",
         action="store_true",
-        help="Permite conceder o primeiro platform_admin quando ainda não existe nenhum platform_admin ativo.",
+        help="Somente desenvolvimento/teste sem nenhum platform_admin cadastrado.",
     )
     parser.add_argument(
         "--actor-email",
@@ -87,6 +81,7 @@ def main(argv: list[str] | None = None) -> int:
         actor_integrador_id: str | None = None
         via = "cli"
 
+        proof = {}
         if args.bootstrap:
             if active_admins > 0:
                 print(
@@ -110,6 +105,17 @@ def main(argv: list[str] | None = None) -> int:
             if actor is None or not actor.ativo or actor.platform_role != PLATFORM_ROLE_ADMIN:
                 print("Erro: --actor-email precisa pertencer a um platform_admin ativo.", file=sys.stderr)
                 return 1
+            if PLATFORM_ROLE_ADMIN in (target.platform_role, new_role):
+                from app.services.second_factor import throttle
+                try:
+                    throttle(db, actor.id)
+                    word = "PROMOVER" if new_role == PLATFORM_ROLE_ADMIN else "REVOGAR"
+                    proof = dict(confirmation=input(f"Digite {word} para o usuário {target.id}: "),
+                                 current_password=getpass("Senha atual do administrador: "),
+                                 code=getpass("Código 2FA, se ativo: "))
+                except (EOFError, OSError, HTTPException):
+                    print("Confirmação indisponível ou limite atingido.", file=sys.stderr)
+                    return 1
             actor_user_id = actor.id
             actor_integrador_id = actor.integrador_id
 
@@ -122,6 +128,7 @@ def main(argv: list[str] | None = None) -> int:
                 actor_integrador_id=actor_integrador_id,
                 actor_ip="cli",
                 via=via,
+                **proof,
                 allow_self_change=False,
             )
             db.commit()

@@ -380,3 +380,24 @@ test("admin-api envia busca apenas no header X-Admin-Search e nunca na query str
   assert.equal(calls[0].headers["X-Admin-Search"], encodeURIComponent("Solar São João"));
   assert.equal(calls[1].headers["X-Admin-Search"], encodeURIComponent("teste@empresa.org"));
 });
+
+test("Confirmação de admin identifica a conta e exige nova prova", () => {
+  const { AdminRoleAction } = load("../src/components/admin/AdminRoleAction.tsx");
+  const row = { id: "target", email: "sintetico@example.test", company_name: "Exemplo", ativo: true };
+  const render = (role, actorId) => renderToStaticMarkup(createElement(AdminRoleAction, {
+    row: { ...row, platform_role: role }, actorId,
+  }));
+  assert.equal(render("platform_admin", "target"), "");
+  assert.match(render(null, "actor"), /PROMOVER/);
+  assert.match(render("platform_admin", "actor"), /REVOGAR/);
+  assert.match(render(null, "actor"), /sintetico@example.test/);
+  assert.match(render(null, "actor"), /autocomplete="current-password"/i);
+  assert.match(render(null, "actor"), /autocomplete="one-time-code"/i);
+  assert.equal(fmt.formatAuditAction("ADMIN_INVITE_CREATED"), "Convite criado");
+});
+
+test("Admin de usuários permite confirmação e não anuncia somente leitura", () => {
+  const html = renderToStaticMarkup(createElement(AdminShellView, { pathname: "/admin/usuarios", user: null }));
+  assert.doesNotMatch(html, /Somente leitura/);
+  assert.match(html, /Uso interno/);
+});
