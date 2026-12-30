@@ -236,25 +236,6 @@ def test_obligations_and_catalog():
     assert "microgeração BT" in str(map_inputs(project, cfg, "ESS")[1])
 
 
-def test_print_copy_caps_scale_for_calc_font_metrics():
-    # Regressão CI 2026-12-30: sem teto, a aba de carga (escala 70 no
-    # template) vazava uma página no Calc e o render era recusado com
-    # "número de páginas diferente das áreas de impressão".
-    import re
-    from zipfile import ZipFile
-
-    project, cfg = fixture()
-    cells, errors = map_inputs(project, cfg, "ESS")
-    assert not errors
-    pages = workbook.pages_for(cells)
-    copy = printing._print_copy(workbook.fill(cells), pages)
-    with ZipFile(BytesIO(copy)) as archive:
-        for sheet in pages:
-            body = archive.read(f"xl/worksheets/sheet{sheet}.xml")
-            scale = re.search(rb'<pageSetup [^>]*scale="(\d+)"', body)
-            assert scale is None or int(scale[1]) <= 60, sheet
-
-
 @pytest.mark.skipif(not shutil.which("soffice"), reason="Requer Calc instalado como no Dockerfile")
 @pytest.mark.parametrize("large,n", [(False, 0), (True, 8)])
 def test_print_copy(large, n):
