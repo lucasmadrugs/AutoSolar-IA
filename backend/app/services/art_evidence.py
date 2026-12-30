@@ -131,6 +131,10 @@ def checked_result(result):
             "memory_limit": "memory_limit",
             "ocr_unavailable": "unavailable",
         }.get(error, error)
+        if reason in ("pdf_active", "pdf_encrypted"):
+            message = ("PDF com ação ou conteúdo incorporado não permitido." if reason == "pdf_active"
+                       else "O PDF está protegido por senha ou criptografia.")
+            raise HTTPException(422, message, headers={"X-Art-Error": "art_" + reason, "X-Upload-Error": reason})
         if reason not in {
             "images",
             "pages",

@@ -93,3 +93,7 @@ class RequestTelemetry:
                     alert("http_5xx")
             finally:
                 _correlation.reset(token)
+
+
+def upload_scan(state: str, reason: str) -> None:
+    _emit("upload_scan", state=state, reason=reason)

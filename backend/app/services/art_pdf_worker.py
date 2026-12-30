@@ -4,6 +4,7 @@ import io
 
 import pypdfium2 as pdf
 from pypdf import PdfReader, PdfWriter
+from fastapi import HTTPException
 
 from app.core.file_security import validate_pdf_bytes
 
@@ -21,6 +22,9 @@ def inspect(data, native):
         return {"error": "invalid"}
     try:
         return _inspect(data, native)
+    except HTTPException as exc:
+        reason = (exc.headers or {}).get("X-Upload-Error")
+        return {"error": reason if reason in ("pdf_active", "pdf_encrypted") else "invalid"}
     except MemoryError:
         raise
     except Exception:
