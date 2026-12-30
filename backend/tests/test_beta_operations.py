@@ -133,3 +133,34 @@ def test_boot_never_creates_or_seeds_sqlite(tmp_path, monkeypatch):
         assert not inspect(engine).get_table_names()
         assert client.get("/health").status_code == 503
     engine.dispose()
+
+
+@pytest.mark.parametrize("env, origin", [
+    ("development", "*"), ("test", "null"), ("test", "https://*.example.org"),
+    ("staging", "http://demo.example.org"), ("production", "https://demo.example.org:"),
+    ("test", "https://app.example.org/path"), ("test", "https://app.example.org@fake.example.org"),
+])
+def test_only_explicit_origins_in_every_environment(env, origin):
+    from app.core.config import Settings
+
+    with pytest.raises(ValueError, match="CORS_ORIGINS"):
+        Settings(_env_file=None, app_env=env, cors_origins=origin)
+
+
+def test_preflight_only_allows_exact_frontend(local_api):
+    from app.core.config import settings
+
+    client, _ = local_api
+    allowed = settings.cors_origins_list[0]
+    for origin in (allowed, "https://fake.example.org", "null", "https://app.example.org.evil.invalid"):
+        response = client.options("/api/v1/projects", headers={
+            "Origin": origin, "Access-Control-Request-Method": "PATCH",
+            "Access-Control-Request-Headers": "content-type,x-project-version,x-mutation-id",
+        })
+        if origin == allowed:
+            assert response.status_code == 200
+            assert response.headers["access-control-allow-origin"] == allowed
+            assert response.headers["access-control-allow-credentials"] == "true"
+        else:
+            assert response.status_code == 400
+            assert "access-control-allow-origin" not in response.headers
