@@ -538,7 +538,7 @@ def compute_engineering_result(
             )
         )
 
-    from app.services.engineering_validations import active_certificate
+    from app.services.engineering_validations import INACTIVE_INMETRO_STATUSES, active_certificate
 
     derived_kwp = round(frozen["module_count"] * wp / 1000, 4)
     if module and getattr(module, "STRICT_STUDY_BLOCKING", False):
@@ -609,6 +609,14 @@ def compute_engineering_result(
         elif gpv_required:
             require("gpv", False, "Lucas/RT deve confirmar a coordenação gPV. BOM legado 1,4 × Isc e motor 1,5 × Isc.")
 
+    def registry_status(kind, specs, verified):
+        # Um aviso negativo sem ficha continua exigindo revisão. Um cache positivo nunca comprova o registro.
+        status = str(specs.get("inmetro_status") or "").strip()
+        if verified or status.casefold() in INACTIVE_INMETRO_STATUSES:
+            return status
+        previous = str(sizing.get(kind + "_inmetro_status") or "").strip()
+        return previous if previous.casefold() in INACTIVE_INMETRO_STATUSES else ""
+
     mod_has_ds = bool(mod_doc and getattr(mod_doc, "datasheet_url", None))
     mod_has_inm = active_certificate(mod_doc, sizing.get("module_model"))
     inv_has_ds = bool(inv_doc and getattr(inv_doc, "datasheet_url", None))
@@ -642,9 +650,9 @@ def compute_engineering_result(
             module_beta_voc=beta_voc,
             module_beta_vmp=beta_vmp,
             module_beta_vmp_is_default=not has_beta_vmp,
-            module_doc_id=getattr(mod_doc, "id", None) or frozen.get("module_doc_id"),
-            module_inmetro_registry=str(getattr(mod_doc, "inmetro_registry", None) or sizing.get("module_inmetro_registry") or ""),
-            module_inmetro_status=str(mod_specs.get("inmetro_status") or sizing.get("module_inmetro_status") or ""),
+            module_doc_id=getattr(mod_doc, "id", None),
+            module_inmetro_registry=mod_doc.inmetro_registry if mod_has_inm else "",
+            module_inmetro_status=registry_status("module", mod_specs, mod_has_inm),
             module_has_datasheet=mod_has_ds,
             module_has_inmetro=mod_has_inm,
             module_doc_model=str(getattr(mod_doc, "model_name", "") or ""),
@@ -661,9 +669,9 @@ def compute_engineering_result(
             inverter_mppt_max_v=mppt_max,
             inverter_max_input_current_a=inv_max_i,
             inverter_max_isc_a=inv_max_isc,
-            inverter_doc_id=getattr(inv_doc, "id", None) or frozen.get("inverter_doc_id"),
-            inverter_inmetro_registry=str(getattr(inv_doc, "inmetro_registry", None) or sizing.get("inverter_inmetro_registry") or ""),
-            inverter_inmetro_status=str(inv_specs.get("inmetro_status") or sizing.get("inverter_inmetro_status") or ""),
+            inverter_doc_id=getattr(inv_doc, "id", None),
+            inverter_inmetro_registry=inv_doc.inmetro_registry if inv_has_inm else "",
+            inverter_inmetro_status=registry_status("inverter", inv_specs, inv_has_inm),
             inverter_has_datasheet=inv_has_ds,
             inverter_has_inmetro=inv_has_inm,
             inverter_doc_model=str(getattr(inv_doc, "model_name", "") or ""),

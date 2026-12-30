@@ -65,7 +65,7 @@ EPS = 1e-6
 
 
 def _norm_model(text: str | None) -> str:
-    return re.sub(r"[^a-z0-9]+", "", (text or "").lower())
+    return (text or "").strip().casefold()
 
 
 def _parse_fuse_rating_a(fuse_spec: str) -> float | None:
@@ -91,13 +91,24 @@ def _models_compatible(project_model: str, doc_model: str) -> bool:
 
 
 def active_certificate(doc: Any, model: str) -> bool:
+    from app.services.equipment_library import verified_catalog_document
+
+    if not doc or not _models_compatible(model, getattr(doc, "model_name", "")):
+        return False
+    if getattr(doc, "integrador_id", None) is None:
+        return verified_catalog_document(doc) and bool(doc.id) and (doc.specs_json or {}).get("inmetro_status") == "Ativo"
+    # Ficha enviada pelo integrador exige conferência registrada no projeto.
+    # specs_json é informado pelo próprio usuário e não certifica um upload.
+    from app.models.equipment_document import EquipmentDocument
+
+    if isinstance(doc, EquipmentDocument) or getattr(doc, "datasheet_source_type", None) in {"custom_upload", "reference"}:
+        return False
     specs = getattr(doc, "specs_json", None) or {}
     return bool(
         getattr(doc, "id", None)
         and getattr(doc, "inmetro_url", None)
         and str(getattr(doc, "inmetro_registry", "") or "").strip()
         and str(specs.get("inmetro_status") or "").strip().casefold() == "ativo"
-        and _models_compatible(model, getattr(doc, "model_name", ""))
     )
 
 

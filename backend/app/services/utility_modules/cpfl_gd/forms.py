@@ -1,6 +1,7 @@
 """Preenchimento server-side dos modelos oficiais CPFL (GED 15303 v13.0) sem macros e sem alterar o layout."""
 from __future__ import annotations
 
+import hashlib
 import io
 import re
 import zipfile
@@ -13,7 +14,7 @@ import openpyxl
 from fastapi import HTTPException
 
 from app.services.canonical_source import read_canonical_source
-from . import ASSETS_DIR, FILES, PORTAL_MIRROR_PDF, installed_power_kw
+from . import ASSETS_DIR, FILES, HASHES, PORTAL_MIRROR_PDF, installed_power_kw
 from .categories import CATEGORIES, infer_category_from_entry, total_inverters_nominal_kw
 from .profiles import G2_CURRENCY_WARNING, PROFILES, is_sp_automatic
 from .validation import _cpfl_extra_fields, _guided_state, validate_beneficiaries
@@ -23,6 +24,18 @@ W14_NS = "http://schemas.microsoft.com/office/word/2010/wordml"
 W = f"{{{W_NS}}}"
 W14 = f"{{{W14_NS}}}"
 SAO_PAULO_TZ = ZoneInfo("America/Sao_Paulo")
+
+
+def _template(kind: str) -> io.BytesIO:
+    """O parser recebe exatamente os bytes cujo SHA-256 foi verificado."""
+    message = f"CPFL_MODELO_INVALIDO · GED 15303 · {kind}. Modelo ausente ou alterado. Solicite a revisão do arquivo oficial."
+    try:
+        data = (ASSETS_DIR / FILES[kind]).read_bytes()
+    except (KeyError, OSError) as exc:
+        raise HTTPException(422, message) from exc
+    if hashlib.sha256(data).hexdigest() != HASHES.get(kind):
+        raise HTTPException(422, message)
+    return io.BytesIO(data)
 
 
 def _fmt_br(value: float, decimals: int = 2) -> str:
@@ -155,7 +168,7 @@ def _set_cell_val(ws, coord: str, value: Any) -> None:
 
 def fill_anexo_e(project: Any, cfg: Any, profile: Any, extra_fields: dict[str, Any] | None = None) -> bytes:
     """Preenche o Anexo E único oficial (Res. Homologatória ANEEL nº 3.354/2024) preservando SDTs e rodapé."""
-    template_path = ASSETS_DIR / FILES["anexo_e"]
+    template = _template("anexo_e")
     source = read_canonical_source(project)
     extra = _cpfl_extra_fields(project, extra_fields)
     sizing = getattr(project, "sizing_details", None) or {}
@@ -181,7 +194,7 @@ def fill_anexo_e(project: Any, cfg: Any, profile: Any, extra_fields: dict[str, A
     today_br, _, _, _ = _today_br()
 
     out_buf = io.BytesIO()
-    with zipfile.ZipFile(template_path, "r") as zin:
+    with zipfile.ZipFile(template, "r") as zin:
         doc_xml = zin.read("word/document.xml")
         root = ET.fromstring(doc_xml)
         tbl = root.find(f"{W}body/{W}tbl")
@@ -267,13 +280,13 @@ def fill_anexo_f(
     inv_doc: Any = None,
 ) -> bytes:
     """Preenche apenas células de entrada do Anexo F .xlsx preservando estilos, mesclagens e aba oculta 'Suspensa'."""
-    template_path = ASSETS_DIR / FILES["anexo_f"]
+    template = _template("anexo_f")
     source = read_canonical_source(project)
     extra = _cpfl_extra_fields(project, extra_fields)
     sizing = getattr(project, "sizing_details", None) or {}
     cfg_dict = cfg.model_dump() if hasattr(cfg, "model_dump") else dict(cfg or {})
 
-    wb = openpyxl.load_workbook(template_path, data_only=False)
+    wb = openpyxl.load_workbook(template, data_only=False)
     ws = wb["Anexo F - GED 15303"]
 
     cep, city = _extract_cep_city(source.installation_address or "")
@@ -365,9 +378,9 @@ def fill_anexo_g1(project: Any, cfg: Any) -> bytes:
     if len(allocations) > 88:
         raise HTTPException(422, "Anexo G.1 oficial suporta no máximo 88 UCs beneficiárias.")
 
-    template_path = ASSETS_DIR / FILES["anexo_g1"]
+    template = _template("anexo_g1")
     source = read_canonical_source(project)
-    wb = openpyxl.load_workbook(template_path, data_only=False)
+    wb = openpyxl.load_workbook(template, data_only=False)
     ws = wb.active
 
     _set_cell_val(ws, "B3", str(source.uc_number or ""))
@@ -398,12 +411,12 @@ def fill_anexo_g2(project: Any, cfg: Any) -> bytes:
     if not allocations:
         raise HTTPException(422, "Anexo G.2 não aplicável sem UCs beneficiárias.")
 
-    template_path = ASSETS_DIR / FILES["anexo_g2"]
+    template = _template("anexo_g2")
     source = read_canonical_source(project)
     _, dd, mm, yyyy = _today_br()
 
     out_buf = io.BytesIO()
-    with zipfile.ZipFile(template_path, "r") as zin:
+    with zipfile.ZipFile(template, "r") as zin:
         doc_xml = zin.read("word/document.xml")
         root = ET.fromstring(doc_xml)
         tbls = root.findall(f"{W}body/{W}tbl")

@@ -1,6 +1,7 @@
 """Módulo declarativo Grupo EDP Brasil (foco EDP SP) — PT.DT.PDN.00059 Versão 08."""
 from __future__ import annotations
 
+FORCE_STUDY_ONLY = True
 ID = "edp/pt-dt-pdn-00059-v8"
 CODES = {
     "EDP SP": "EDP-SP",

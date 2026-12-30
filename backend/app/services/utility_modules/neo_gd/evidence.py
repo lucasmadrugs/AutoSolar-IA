@@ -166,10 +166,11 @@ def collect(project, source, *, include_bytes=False):
 def evaluate(status, project, profile, cfg, eng, checklist, entry, supported, review, saved):
     from app.services.canonical_source import read_canonical_source
     from ..neoenergia import _estimated_unbalance_a
+    from ..protocol import supports_ready
 
     code = status["sigla_distribuidora"]
     status["apto_para_protocolo"] = False
-    if code != ELEKTRO:
+    if code != ELEKTRO or not supports_ready(project.utility_company, code):
         status["neo_pending"] = ["Somente estudo. " + PROFILES[code].documents]
         status["entregaveis"] = {"estudo": PROFILES[code].documents}
         return
@@ -207,12 +208,18 @@ def evaluate(status, project, profile, cfg, eng, checklist, entry, supported, re
     from app.services.engineering_validations import INACTIVE_INMETRO_STATUSES
     if not number((project.sizing_details or {}).get("estimated_roof_area_m2")):
         pending.append("Área do arranjo ausente. Rever a ficha dos módulos.")
+    equipment_verified = valid and values.get("neo_conferencia") is True
     for kind in ("module", "inverter"):
         model = getattr(eng.equipment, kind + "_model")
         linked = getattr(eng.equipment, kind + "_doc_model")
         if getattr(eng.equipment, kind + "_inmetro_status").strip().lower() in INACTIVE_INMETRO_STATUSES:
+            equipment_verified = False
             pending.append(f"Registro INMETRO não ativo para {model}.")
-        if not model or (linked and model.strip().casefold() != linked.strip().casefold()):
+        selected = (project.sizing_details or {}).get(f"selected_{kind}_doc_id") or getattr(cfg, f"{kind}_doc_id", None)
+        if (selected and not linked) or not model.strip() or model.startswith("Referência preliminar") or (kind == "module" and not (project.sizing_details or {}).get("module_model")) or (
+            linked and model.strip().casefold() != linked.strip().casefold()
+        ):
+            equipment_verified = False
             pending.append(f"Rever modelo exato e ficha vinculada ({model} × {linked}).")
     pending.extend(technical_errors(values, cfg, project.connection_type, eng.system_power_kwp,
                                    eng.inverter_power_kw, eng.ac_circuit.available_power_kw,
@@ -222,7 +229,10 @@ def evaluate(status, project, profile, cfg, eng, checklist, entry, supported, re
     # A conferência cobre apenas os avisos abaixo.
     resolutions = {
         "TECHNICAL_PROFILE": values.get("neo_quitacao") is True,
-        "INMETRO_DOCS": sum(k.startswith(("Anexos/neo_registro_", "Anexos/neo_ficha_")) for k in index) == 4,
+        "INMETRO_DOCS": equipment_verified and all(
+            safe_archive_path(kind, "documento.pdf") in index
+            for kind in ("neo_ficha_modulo", "neo_ficha_inversor", "neo_registro_modulo", "neo_registro_inversor")
+        ),
         "BT_ENTRY": entry and not entry.errors and has_structured_meter_breaker_evidence(values) and values.get("neo_diagrama") is True,
     }
     for check in checklist:
@@ -230,6 +240,8 @@ def evaluate(status, project, profile, cfg, eng, checklist, entry, supported, re
             check.status = "ok"
             check.bucket = "informacao"
             check.action_label = None
+            if check.code == "INMETRO_DOCS":
+                check.detail = "Modelos e quatro documentos conferidos manualmente. Sem validação automática do registro."
             check.detail += " · Conferência humana registrada em " + recorded["at"]
         if check.status != "ok":
             pending.append(check.title)

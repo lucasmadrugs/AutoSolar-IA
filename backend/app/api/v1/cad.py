@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Header, Response
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.auth import (
@@ -11,8 +10,7 @@ from app.core.auth import (
 )
 from app.core.database import get_db
 from app.models.integrador import Integrador, Usuario
-from app.models.project import Project
-from app.models.technical_profile import TechnicalProfile
+from app.api.v1.artifact_generation import generation_base, get_tenant_profile as _get_tenant_profile, lock_generated_base
 from app.schemas.cad import UnifilarRequest
 from app.schemas.diagram_editor import InteractivePreview, PreviewMap
 from engine.unifilar.editor_manifest import ZoneRegistry
@@ -28,21 +26,6 @@ from app.services.entitlement_service import (
 from app.services.utility_modules.protocol import require_export
 
 router = APIRouter(prefix="/projects", tags=["Diagrama Unifilar AutoCAD (DXF)"])
-
-
-def _get_tenant_profile(project: Project, db: Session, integrador_id: str) -> TechnicalProfile | None:
-    if project.technical_profile_id:
-        profile = db.execute(
-            select(TechnicalProfile).where(
-                TechnicalProfile.id == project.technical_profile_id,
-                TechnicalProfile.integrador_id == integrador_id,
-            )
-        ).scalar_one_or_none()
-        if profile is not None:
-            return profile
-    return db.execute(
-        select(TechnicalProfile).where(TechnicalProfile.integrador_id == integrador_id)
-    ).scalar_one_or_none()
 
 
 @router.post("/{project_id}/cad/unifilar/preview", response_model=InteractivePreview)
@@ -132,6 +115,7 @@ def download_unifilar_pdf(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=getattr(ctx, "plano", "free_dev"), operation="cad"
     )
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    base = generation_base(project, profile)
     started = time.monotonic()
     with guarded_operation("cad", tenant=ctx.integrador_id):
         _, preview = generate_unifilar_bundle(project=project, profile=profile, req=req)
@@ -147,6 +131,7 @@ def download_unifilar_pdf(
         pdf_bytes = HTML(string=html_doc, url_fetcher=safe_weasyprint_url_fetcher).write_pdf()
     assert pdf_bytes is not None
 
+    project, profile = lock_generated_base(db, project_id, ctx, base)
     commit_extraction_and_record(
         db,
         project=project,
@@ -230,6 +215,7 @@ def download_unifilar_dxf(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=getattr(ctx, "plano", "free_dev"), operation="cad"
     )
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    base = generation_base(project, profile)
     started = time.monotonic()
     with guarded_operation("cad", tenant=ctx.integrador_id):
         dxf_bytes, preview = generate_unifilar_bundle(project=project, profile=profile, req=payload or UnifilarRequest())
@@ -237,6 +223,7 @@ def download_unifilar_dxf(
     require_export(preview)
     from app.services.guided_flow_service import record_artifact_generation
 
+    project, profile = lock_generated_base(db, project_id, ctx, base)
     commit_extraction_and_record(
         db,
         project=project,
@@ -315,6 +302,7 @@ def download_unifilar_svg(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=getattr(ctx, "plano", "free_dev"), operation="cad"
     )
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
+    base = generation_base(project, profile)
     started = time.monotonic()
     with guarded_operation("cad", tenant=ctx.integrador_id):
         _, preview = generate_unifilar_bundle(project=project, profile=profile, req=payload or UnifilarRequest())
@@ -322,6 +310,7 @@ def download_unifilar_svg(
     from app.services.guided_flow_service import record_artifact_generation
 
     svg_bytes = preview.svg_preview.encode("utf-8")
+    project, profile = lock_generated_base(db, project_id, ctx, base)
     commit_extraction_and_record(
         db,
         project=project,

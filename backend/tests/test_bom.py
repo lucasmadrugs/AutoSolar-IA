@@ -49,7 +49,9 @@ def users(tmp_path_factory):
         with Session(engine) as db:
             ensure_default_equipment_library(db)
             # Ficha sintética apenas para os ensaios de DPS e paralelismo.
-            base = db.query(EquipmentDocument).filter(EquipmentDocument.model_name.contains("MIN 5000TL-X")).first()
+            module_id = db.query(EquipmentDocument).filter_by(model_name="Jinko Tiger Neo N-Type 555W TOPCon").one().id
+            base = db.query(EquipmentDocument).filter_by(model_name="Growatt MIN 5000TL-X (5,0 kW)").one()
+            inverter_id = base.id
             db.add(EquipmentDocument(
                 id="test-parallel", category="inverter", brand="Teste", model_name="Ensaio de proteções",
                 power_label="5 kW", popularity_rank=9999,
@@ -73,6 +75,8 @@ def users(tmp_path_factory):
                 headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
                     "client_name": "Teste BOM",
+                    "module_doc_id": module_id,
+                    "inverter_doc_id": inverter_id,
                     "installation_address": "Campinas - SP",
                     "utility_company": "CPFL Paulista",
                     "consumption_history": [{"month": "JAN/26", "kwh": 650}],
@@ -669,7 +673,9 @@ def test_legacy_quantities_and_power_match(users):
     url = f"/api/v1/projects/{pid}"
     for wp in (515, 575, 580, 605, 700):
         res = a.post("/api/v1/sizing/quick", json={"module_power_wp": wp})
-        assert res.json()["module_power_wp"] == wp and res.json()["selected_module_doc_id"]
+        assert res.json()["module_power_wp"] == wp
+        assert res.json()["selected_module_doc_id"] is None
+        assert not res.json()["module_inmetro_registry"]
     original = a.patch(url, headers=url_version_headers(a, url), json={"module_count_override": 16, "inverter_quantity": 2}).json()
     updated = a.patch(url, headers=url_version_headers(a, url), json={"tariff_brl_kwh": .96}).json()
     assert updated["sizing_details"]["tariff_brl_kwh"] == .96

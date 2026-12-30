@@ -17,7 +17,7 @@ class MonthlyConsumptionItem(BaseModel):
 
 class QuickSizingRequest(BaseModel):
     installation_address: str = Field(default="", max_length=500)
-    utility_company: UtilityCompany = "CPFL Paulista"
+    utility_company: UtilityCompany | Literal[""] = ""  # Simulação sem distribuidora não escolhe um módulo.
     connection_type: ConnectionType = "Bifásico"
     tariff_brl_kwh: float = Field(default=0.92, gt=0.1, le=5.0)
     consumption_history: list[MonthlyConsumptionItem] = Field(default_factory=list)

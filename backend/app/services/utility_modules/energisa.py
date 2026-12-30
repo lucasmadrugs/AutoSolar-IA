@@ -12,6 +12,7 @@ from .energisa_anexos import (
     survey,
 )
 
+FORCE_STUDY_ONLY = True
 ID = "energisa/NDU013-v9"
 ENTRY_REFERENCE = "NDU 013 v9.0 §8.2"
 CODES = {

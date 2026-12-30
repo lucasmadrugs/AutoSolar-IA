@@ -1,6 +1,7 @@
 """Módulo declarativo Grupo Enel Brasil (foco Enel SP) — GRI-EDBR-CNC-GRI-0005 Rev. 05."""
 from __future__ import annotations
 
+FORCE_STUDY_ONLY = True
 ID = "enel/gri-edbr-cnc-gri-0005-v05"
 CODES = {
     "Enel SP": "ENEL-SP",

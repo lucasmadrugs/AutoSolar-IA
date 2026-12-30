@@ -47,7 +47,7 @@ _REQUIRED_SPECS = {
 
 
 @lru_cache(maxsize=256)
-def _pdf_digest(path: Path, modified_ns: int, size: int) -> str:
+def _pdf_digest(path: Path, modified_ns: int, changed_ns: int, size: int) -> str:
     """Evita reler os mesmos PDFs a cada busca. Uma alteração invalida a chave."""
     data = path.read_bytes()
     return hashlib.sha256(data).hexdigest() if data.startswith(b"%PDF-") else ""
@@ -61,7 +61,9 @@ def _verified_files(item: dict[str, Any]) -> bool:
     if not (
         row.get("resultado") == "liberado" and model
         and registry.get("status") == "Ativo" and registry.get("modelo") == model
-        and model.casefold() in registry.get("linha", "").casefold()
+        and row.get("sku") and row.get("nome_aldo")
+        and str(row.get("url_aldo") or "").startswith("https://www.aldo.com.br/")
+        and re.search(r"(?<![\w./+-])" + re.escape(model) + r"(?![\w./+-])", registry.get("linha", ""), re.I)
         and row["marca"].casefold() in registry.get("linha", "").casefold()
         and row["marca"] == item["brand"] and row["specs"] == item["specs"]
         and item["model_name"].split(" (")[0] == f"{row['marca']} {model}"
@@ -83,7 +85,7 @@ def _verified_files(item: dict[str, Any]) -> bool:
         if not path.is_file() or not metadata.get("sha256"):
             return False
         stat = path.stat()
-        if _pdf_digest(path, stat.st_mtime_ns, stat.st_size) != metadata["sha256"]:
+        if _pdf_digest(path, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size) != metadata["sha256"]:
             return False
     return True
 
@@ -238,7 +240,7 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
         brand = item["brand"]
         model_name = item["model_name"]
         power_label = item["power_label"]
-        inmetro_registry = item.get("inmetro_registry") or ""
+        inmetro_registry = item["inmetro_registry"] if item.get("provenance") else ""
         specs = dict(item.get("specs") or {})
         if item.get("provenance") and _verified_files(item):
             specs["inmetro_status"] = item["provenance"]["inmetro"]["status"]
@@ -287,17 +289,9 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
                 )
                 ds_path.write_bytes(ds_bytes)
 
-        inm_file = item.get("official_inmetro_file") or f"inmetro_{slug}.pdf"
-        inm_path = base_dir / inm_file
-        # Mantenha o link legado mesmo em instalações sem os anexos da biblioteca.
-        if not item.get("official_inmetro_file") and not inm_path.is_file():
-            inm_path.write_bytes(_generate_reference_pdf(
-                title="VERIFICAÇÃO DOCUMENTAL INMETRO",
-                subtitle="Guia de conferência. Não constitui certificado nem comprova registro.",
-                lines=[f"Fabricante: {brand}", f"Modelo: {model_name}",
-                       "Verifique o enquadramento nas Portarias 140/2022 e 515/2023.",
-                       "Consulte o cadastro oficial, confira o modelo e a validade e anexe o PDF oficial."],
-            ))
+        # Um guia de consulta não é evidência para nenhum modelo.
+        inm_file = item.get("official_inmetro_file")
+        inm_url = f"/equipment-assets/{inm_file}" if inm_file else None
         if doc is None:
             doc = EquipmentDocument(
                 integrador_id=None,
@@ -309,7 +303,7 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
                 datasheet_filename=ds_file,
                 datasheet_url=f"/equipment-assets/{ds_file}",
                 inmetro_filename=inm_file,
-                inmetro_url=f"/equipment-assets/{inm_file}",
+                inmetro_url=inm_url,
                 specs_json=specs,
                 suppliers_json=suppliers,
                 is_popular=is_popular,
@@ -330,7 +324,7 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
             doc.datasheet_filename = ds_file
             doc.datasheet_url = f"/equipment-assets/{ds_file}"
             doc.inmetro_filename = inm_file
-            doc.inmetro_url = f"/equipment-assets/{inm_file}"
+            doc.inmetro_url = inm_url
             doc.specs_json = specs
             doc.suppliers_json = suppliers
             doc.is_popular = is_popular
@@ -384,6 +378,7 @@ def ensure_default_equipment_library(db: Session) -> None:
     }
     if any(not doc.specs_json for doc in existing_globals) or any(
         (doc := existing_keys.get(_catalog_key(item["category"], item.get("brand", ""), item["model_name"]))) is None
+        or (not item.get("provenance") and (doc.inmetro_url or doc.inmetro_registry))
         or (item.get("official_inmetro_file") and (
             doc.inmetro_url != f"/equipment-assets/{item['official_inmetro_file']}"
             or doc.datasheet_url != f"/equipment-assets/{item['official_datasheet_file']}"
@@ -482,13 +477,60 @@ def get_accessible_equipment_doc(
     return db.execute(stmt).scalar_one_or_none()
 
 
+def verified_catalog_document(doc: EquipmentDocument) -> bool:
+    """A linha persistida não substitui a identidade e os hashes da revisão liberada."""
+    if doc.integrador_id is not None or not getattr(doc, "category", None):
+        return False
+    for item in ALL_SYNCED_EQUIPMENT:
+        row = item.get("provenance")
+        if not row or doc.category != item["category"] or doc.brand != item["brand"]:
+            continue
+        if doc.model_name not in (item["model_name"], row["modelo"]):
+            continue
+        return bool(
+            doc.inmetro_registry == item["inmetro_registry"]
+            and doc.official_source_url == item["official_source_url"]
+            and doc.datasheet_url == "/equipment-assets/" + item["official_datasheet_file"]
+            and doc.inmetro_url == "/equipment-assets/" + item["official_inmetro_file"]
+            and all((doc.specs_json or {}).get(k) == v for k, v in item["specs"].items())
+            and "Aldo Solar" in (doc.suppliers_json or [])
+            and _verified_files(item)
+        )
+    return False
+
+
+def equipment_response(doc: EquipmentDocument):
+    """Oculta guias globais antigos mesmo antes da próxima sincronização."""
+    from app.schemas.homologation import EquipmentDocumentResponse
+
+    result = EquipmentDocumentResponse.model_validate(doc)
+    if doc.integrador_id is None and not verified_catalog_document(doc):
+        result.inmetro_registry = ""
+        result.inmetro_url = result.inmetro_filename = None
+        result.specs_json = {k: v for k, v in result.specs_json.items() if k != "inmetro_status"}
+    return result
+
+
+def exact_document(docs, model, selected_id=None):
+    """Seleção explícita não pode cair em outro ID. Só automatize a identidade comprovada."""
+    from app.services.engineering_validations import _models_compatible
+
+    matches = [
+        doc for doc in docs
+        if _models_compatible(model, doc.model_name)
+        and (not selected_id or doc.id == selected_id)
+        and (verified_catalog_document(doc) or (selected_id and doc.integrador_id is not None))
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
 def match_project_equipment_docs(
     db: Session,
     project: Project,
     module_doc_id: str | None = None,
     inverter_doc_id: str | None = None,
 ) -> tuple[EquipmentDocument | None, EquipmentDocument | None]:
-    """Vincula automaticamente Datasheet e INMETRO priorizando a seleção do Dimensionamento Completo."""
+    """Seleciona a ficha do modelo exato, respeitando a empresa e os IDs salvos."""
 
     stmt = (
         select(EquipmentDocument)
@@ -506,45 +548,19 @@ def match_project_equipment_docs(
 
     sizing = project.sizing_details or {}
     hom_cfg = project.homologation_config or {}
-    if sizing.get("bom"):
-        return (next((d for d in modules if d.id == sizing.get("selected_module_doc_id")),None),
-                next((d for d in inverters if d.id == sizing.get("selected_inverter_doc_id")),None))
-    effective_mod_id = module_doc_id or hom_cfg.get("module_doc_id") or sizing.get("selected_module_doc_id")
-    effective_inv_id = inverter_doc_id or hom_cfg.get("inverter_doc_id") or sizing.get("selected_inverter_doc_id")
+    def selected(category, requested):
+        key = category + "_doc_id"
+        chosen = sizing.get("selected_" + key)
+        configured = requested or hom_cfg.get(key)
+        if configured and (chosen or sizing.get("bom")) and configured != chosen:
+            return None
+        model = sizing.get("module_model") if category == "module" else project.inverter_model
+        candidates = modules if category == "module" else inverters
+        if category == "module" and project.module_power_wp:
+            candidates = [d for d in candidates if (d.specs_json or {}).get("power_wp") in (None, project.module_power_wp)]
+        return exact_document(candidates, model, configured or chosen)
 
-    mod_model = str(sizing.get("module_model") or f"{project.module_power_wp}").lower()
-    inv_model = (project.inverter_model or "").lower()
-    # Remove prefixos como "2x " para fazer match com o equipamento unitário na biblioteca
-    inv_model_clean = re.sub(r"^\d+\s*x\s+", "", inv_model).strip()
-
-    matched_mod = next((d for d in modules if effective_mod_id and d.id == effective_mod_id), None)
-    if matched_mod is None:
-        matched_mod = next(
-            (d for d in modules if d.model_name.lower() in mod_model or mod_model in d.model_name.lower()),
-            None,
-        )
-    if matched_mod is None:
-        wp_str = str(project.module_power_wp)
-        matched_mod = next((d for d in modules if wp_str in d.power_label or wp_str in d.model_name), None)
-    if matched_mod is None and modules:
-        matched_mod = modules[0]
-
-    matched_inv = next((d for d in inverters if effective_inv_id and d.id == effective_inv_id), None)
-    if matched_inv is None:
-        matched_inv = next(
-            (
-                d
-                for d in inverters
-                if d.model_name.lower() in inv_model_clean or inv_model_clean in d.model_name.lower()
-            ),
-            None,
-        )
-    if matched_inv is None:
-        matched_inv = next((d for d in inverters if d.brand.lower() in inv_model_clean), None)
-    if matched_inv is None and inverters:
-        matched_inv = inverters[0]
-
-    return matched_mod, matched_inv
+    return selected("module", module_doc_id), selected("inverter", inverter_doc_id)
 
 
 def equipment_documents_linked(
@@ -552,12 +568,10 @@ def equipment_documents_linked(
 ) -> tuple[bool, bool]:
     from app.services.engineering_validations import active_certificate
     sizing = project.sizing_details or {}
-    bom = sizing.get("bom", {})
-    exempt = bom.get("values", {}).get("exempt", False) or (sizing.get("inverter_unit_power_kw") or 0) > 75
-    module_ready = bool(module and module.datasheet_url and active_certificate(module, sizing.get("module_model")))
+    bom = sizing.get("bom") or {}
+    module_ready = bool(module and active_certificate(module, sizing.get("module_model")))
     inverter_ready = bool(
-        inverter and inverter.datasheet_url
-        and (exempt or active_certificate(inverter, project.inverter_model))
+        inverter and active_certificate(inverter, project.inverter_model)
         and not bom.get("config", {}).get("inverters")
     )
     return module_ready, inverter_ready
@@ -571,43 +585,24 @@ def build_datasheets_and_inmetro_bundle_pdf(
     """Gera o arquivo 05_Datasheets_e_Inmetro.pdf mesclando folha de rosto + PDFs oficiais da biblioteca."""
     writer = PdfWriter()
 
+    verified = equipment_documents_linked(project, module_doc, inverter_doc)
     cover_lines = [
         f"Projeto: {project.code}",
         f"Concessionária: {project.utility_company} · Potência: {project.system_power_kwp:.2f} kWp / {project.inverter_power_kw:.2f} kW",
-        "## 1. Módulo Fotovoltaico Vinculado",
-        f"Modelo: {module_doc.model_name if module_doc else 'Não vinculado na biblioteca'}",
-        f"Fabricante: {module_doc.brand if module_doc else '-'} · Potência: {module_doc.power_label if module_doc else '-'}",
-        f"Registro INMETRO: {module_doc.inmetro_registry if module_doc else 'Pendente'}",
-        *(
-            [
-                f"Datasheet técnico: {'PDF Oficial do Fabricante' if module_doc.datasheet_source_type == 'official_pdf' else 'Ficha Técnica'}",
-                "Registro INMETRO: Documento vinculado" if module_doc.inmetro_url else "Registro INMETRO: Pendente",
-            ]
-            if module_doc
-            else ["Cadastre o PDF na Biblioteca de Equipamentos."]
-        ),
-        "## 2. Inversor / Microinversor Vinculado",
-        f"Modelo: {inverter_doc.model_name if inverter_doc else project.inverter_model}",
-        f"Fabricante: {inverter_doc.brand if inverter_doc else '-'} · Potência: {inverter_doc.power_label if inverter_doc else '-'}",
-        f"Registro INMETRO: {inverter_doc.inmetro_registry if inverter_doc else 'Pendente'}",
-        *(
-            [
-                f"Datasheet técnico: {'PDF Oficial do Fabricante' if inverter_doc.datasheet_source_type == 'official_pdf' else 'Ficha Técnica'}",
-                "Registro INMETRO: Documento vinculado" if inverter_doc.inmetro_url else "Registro INMETRO: Pendente",
-            ]
-            if inverter_doc
-            else ["Cadastre o PDF na Biblioteca de Equipamentos."]
-        ),
     ]
-    bom = (project.sizing_details or {}).get("bom")
-    if bom:
-        cover_lines = [line for line in cover_lines if not line.startswith(("Registro INMETRO:", "Arquivo INMETRO:"))]
-        cover_lines.extend(["## Enquadramento INMETRO · Portarias 140/2022 e 515/2023",
-                            "Inversor · " + bom["values"]["inmetro"],
-                            "Referências do catálogo requerem verificação. Anexar certificados oficiais aplicáveis."])
-    for doc in (module_doc, inverter_doc):
-        if doc and (doc.inmetro_url or "").startswith("/equipment-assets/inmetro_consulta_"):
+    assets = []
+    for label, doc, ok in zip(("Módulo", "Inversor"), (module_doc, inverter_doc), verified, strict=True):
+        cover_lines.append(f"## {label}")
+        if not ok:
+            cover_lines.append("Modelo não verificado. Confira a ficha oficial e o registro INMETRO do modelo exato.")
+        if not doc:
+            continue
+        cover_lines.append(f"Modelo: {doc.model_name}")
+        if doc.datasheet_source_type in {"official_pdf", "custom_upload"}:
+            assets.append(doc.datasheet_url)
+        if ok:
             cover_lines.append(f"Consulta oficial do registro INMETRO {doc.inmetro_registry} · {doc.model_name}")
+            assets.append(doc.inmetro_url)
     cover_bytes = _generate_reference_pdf(
         title="ANEXO TÉCNICO — DATASHEETS E REGISTROS INMETRO",
         subtitle="Portaria INMETRO nº 140/2022 · Documentação dos Equipamentos Selecionados",
@@ -619,28 +614,19 @@ def build_datasheets_and_inmetro_bundle_pdf(
     max_pages_per_doc = 60
     max_total_pages = 200
     total_pages = len(writer.pages)
-    for doc in (module_doc, inverter_doc):
-        if doc is None or total_pages >= max_total_pages:
-            continue
-        for asset_url in (doc.datasheet_url, doc.inmetro_url):
-            if (bom and asset_url == doc.inmetro_url and doc.integrador_id is None
-                    and (asset_url or "").startswith("/equipment-assets/inmetro_")
-                    and not asset_url.startswith("/equipment-assets/inmetro_consulta_")
-                    and not (doc.specs_json or {}).get("inmetro_status")):
-                continue
-            if total_pages >= max_total_pages:
-                break
-            raw_pdf = _read_equipment_asset_bytes(asset_url)
-            if raw_pdf:
-                try:
-                    reader = PdfReader(io.BytesIO(raw_pdf))
-                    for pg in reader.pages[:max_pages_per_doc]:
-                        if total_pages >= max_total_pages:
-                            break
-                        writer.add_page(pg)
-                        total_pages += 1
-                except Exception:
-                    continue
+    for asset_url in assets:
+        raw_pdf = _read_equipment_asset_bytes(asset_url)
+        if not raw_pdf:
+            raise HTTPException(422, "Documento do equipamento indisponível. Confira a ficha e o INMETRO.")
+        try:
+            reader = PdfReader(io.BytesIO(raw_pdf))
+            if not 0 < len(reader.pages) <= min(max_pages_per_doc, max_total_pages - total_pages):
+                raise ValueError("limite de páginas")
+            for pg in reader.pages:
+                writer.add_page(pg)
+                total_pages += 1
+        except Exception as exc:
+            raise HTTPException(422, "Documento do equipamento ilegível ou acima do limite de páginas.") from exc
 
     out_buf = io.BytesIO()
     writer.write(out_buf)
