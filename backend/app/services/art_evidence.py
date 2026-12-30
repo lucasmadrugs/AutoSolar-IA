@@ -88,7 +88,11 @@ def parse_fields(text):
         r"(?:espelho|rascunho|dados para emissao).{0,90}autosolar|autosolar.{0,90}(?:espelho|rascunho|dados para emissao)|nao e (?:uma )?(?:art|trt)\b",
         plain,
     ):
-        raise HTTPException(422, "Anexe o documento emitido no conselho, sem rascunhos ou espelhos.")
+        raise HTTPException(
+            422,
+            "Anexe o documento emitido no conselho, sem rascunhos ou espelhos.",
+            headers={"X-Art-Error": "art_pdf_mirror"},
+        )
     types = set(re.findall(r"\b(art|trt)\b", plain))
     primary = set(re.findall(r"\b(?:numero da |n[o°] da )(art|trt)\b", plain))
     if "anotacao de responsabilidade tecnica" in plain:
@@ -98,7 +102,9 @@ def parse_fields(text):
     types = primary or types
     if text.strip() and (not types or not re.search(r"\b(crea|cft|crt)\b|responsabilidade tecnica", plain)):
         raise HTTPException(
-            422, "O PDF não foi reconhecido como ART ou TRT. Confira o arquivo emitido no conselho."
+            422,
+            "O PDF não foi reconhecido como ART ou TRT. Confira o arquivo emitido no conselho.",
+            headers={"X-Art-Error": "art_pdf_unrecognized"},
         )
     result = {"document_type": [next(iter(types)).upper()]} if len(types) == 1 else {}
     for line in text.splitlines():
@@ -118,7 +124,13 @@ def parse_fields(text):
 def checked_result(result):
     error = result.get("error")
     if error:
-        reason = {"ocr_timeout": "timeout", "memory_limit": "memory_limit"}.get(error, error)
+        # Allowlist: reason do worker é preservado só se conhecido/sanitizado;
+        # qualquer outro valor interno vira "invalid" sem vazar para o cliente.
+        reason = {
+            "ocr_timeout": "timeout",
+            "memory_limit": "memory_limit",
+            "ocr_unavailable": "unavailable",
+        }.get(error, error)
         if reason not in {
             "images",
             "pages",
@@ -128,14 +140,19 @@ def checked_result(result):
             "empty",
             "timeout",
             "memory_limit",
+            "unavailable",
         }:
             reason = "invalid"
         message = {
             "pages": "O PDF deve ter de 1 a 15 páginas.",
             "images": "O PDF tem mais de 64 imagens. Envie uma versão simplificada.",
             "decoded_limit": "As imagens excedem o limite de leitura. Reduza a resolução do PDF.",
+            "dimensions": "As dimensões das páginas do PDF excedem o limite de leitura. Envie uma versão simplificada.",
+            "complexity": "O PDF é complexo demais para leitura segura. Envie uma versão simplificada.",
             "empty": "PDF vazio. Anexe o documento emitido no conselho.",
             "timeout": "A leitura demorou demais. Confira o arquivo ou envie uma versão menor.",
+            "memory_limit": "O PDF excedeu o limite de leitura. Envie uma versão menor ou simplificada.",
+            "unavailable": "A leitura do PDF está indisponível no momento. Tente novamente em alguns minutos; se persistir, envie uma versão menor ou simplificada.",
         }.get(reason, "Não foi possível abrir o PDF com segurança. Confira o documento emitido no conselho.")
         raise HTTPException(422, message, headers={"X-Art-Error": "art_pdf_" + reason})
     return result

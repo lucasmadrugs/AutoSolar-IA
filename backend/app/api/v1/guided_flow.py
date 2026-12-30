@@ -84,6 +84,50 @@ def _get_tenant_profile(project: Project, db: Session, integrador_id: str) -> Te
     ).scalar_one_or_none()
 
 
+
+# Motivo nomeado por etapa quando ela está incompleta mas nenhuma pendência
+# de pendencias_por_etapa aponta para ela (ex.: dossiê nunca gerado, revisão
+# nunca confirmada, diagrama nunca gerado). Sem isto a etapa muda só dizia
+# "Pendente" e o usuário não sabia o que faltava (bug 7).
+_MOTIVO_SEM_PENDENCIA = {
+    "cliente_uc": "Dados obrigatórios do cliente/UC ou o pino SIRGAS 2000 ainda não foram confirmados.",
+    "equipamentos": "Dimensionamento/equipamentos ainda incompletos (módulos e inversor).",
+    "rt_art": "Perfil do responsável técnico ou conferência da ART/TRT ainda não concluída.",
+    "documentos_concessionaria": "Campos ou anexos obrigatórios da concessionária ainda pendentes nesta etapa.",
+    "diagramas": "Diagrama ainda não gerado ou não conferido.",
+    "revisao_final": "Revisão final ainda não confirmada.",
+    "dossie": "Dossiê ainda não gerado. Gere o pacote na etapa Dossiê.",
+}
+_MOTIVO_DESATUALIZADA = {
+    "diagramas": "Diagrama desatualizado: os dados-base mudaram após a geração. Regere o diagrama.",
+    "dossie": "Dossiê desatualizado: os dados-base mudaram após a geração. Regere o dossiê.",
+}
+
+
+def _with_etapa_motivos(flow: GuidedFlowResponse) -> GuidedFlowResponse:
+    """Preenche etapas[].motivos onde há incompletude sem pendência nomeada."""
+    pendencias = flow.pendencias_por_etapa or {}
+    total_outras = sum(len(v) for v in pendencias.values())
+    for etapa in flow.etapas:
+        if (
+            etapa.numero is None
+            or not etapa.desbloqueada
+            or etapa.concluida
+            or pendencias.get(etapa.id)
+            or etapa.estado not in ("incompleta", "desatualizada", "em_andamento")
+        ):
+            continue
+        if etapa.estado == "desatualizada" and etapa.id in _MOTIVO_DESATUALIZADA:
+            etapa.motivos = [_MOTIVO_DESATUALIZADA[etapa.id]]
+        elif etapa.id == "revisao_final" and total_outras:
+            etapa.motivos = [
+                f"Há {total_outras} pendência(s) em etapas anteriores; resolva-as e confirme a revisão final."
+            ]
+        elif etapa.id in _MOTIVO_SEM_PENDENCIA:
+            etapa.motivos = [_MOTIVO_SEM_PENDENCIA[etapa.id]]
+    return flow
+
+
 @router.get("/projects/{project_id}/guided-flow", response_model=GuidedFlowResponse)
 def get_project_guided_flow(
     project_id: str,
@@ -93,7 +137,7 @@ def get_project_guided_flow(
     """Retorna o estado do fluxo guiado universal, manifesto avaliado, coordenadas SIRGAS2000 e Revisão final."""
     project = get_owned_project_or_403(db, project_id, ctx)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
-    return build_guided_flow_response(db, project, profile)
+    return _with_etapa_motivos(build_guided_flow_response(db, project, profile))
 
 
 @router.post("/projects/{project_id}/guided-flow/ess-confirmations", response_model=GuidedFlowResponse)
@@ -132,7 +176,7 @@ def confirm_ess_item(
     )
     if replay is not None:
         set_version_headers(response, project, replayed=True)
-        return build_guided_flow_response(db, project, profile)
+        return _with_etapa_motivos(build_guided_flow_response(db, project, profile))
 
     if project.anonimizado_lgpd:
         raise HTTPException(422, "Projeto anonimizado.")
@@ -145,7 +189,9 @@ def confirm_ess_item(
         db.rollback()
         fresh_project = get_owned_project_or_403(db, project_id, ctx)
         set_version_headers(response, fresh_project)
-        return build_guided_flow_response(db, fresh_project, _get_tenant_profile(fresh_project, db, ctx.integrador_id))
+        return _with_etapa_motivos(
+            build_guided_flow_response(db, fresh_project, _get_tenant_profile(fresh_project, db, ctx.integrador_id))
+        )
     state["ess_confirmations"] = {**(state.get("ess_confirmations") or {}), payload.item: receipt}
     state["ess_revision"] = receipt["revision"]
     _set_guided_state_raw(project, state)
@@ -165,7 +211,7 @@ def confirm_ess_item(
     )
     db.commit()
     set_version_headers(response, project)
-    return build_guided_flow_response(db, project, profile)
+    return _with_etapa_motivos(build_guided_flow_response(db, project, profile))
 
 
 @router.put("/projects/{project_id}/guided-flow/state", response_model=GuidedFlowResponse)
@@ -235,9 +281,15 @@ def save_project_guided_flow_state(
         state["etapa_atual"] = etapa_dest
         state["maior_etapa_desbloqueada"] = maior
         state["visitadas"] = sorted(visitadas)
+        # fields_set distingue "não mexer" (omitido) de "limpar" (null
+        # explícito): sem isto, navegar sem subetapa ressuscitava a antiga.
+        subetapa_informada = "subetapa_atual" in payload.model_fields_set
         subetapa_dest = payload.subetapa_atual
-        if subetapa_dest is not None:
-            state["subetapa_atual"] = subetapa_dest
+        if subetapa_informada:
+            if subetapa_dest is None:
+                state.pop("subetapa_atual", None)
+            else:
+                state["subetapa_atual"] = subetapa_dest
         hom_cfg["guided_flow"] = state
         persist_draft_navigation_without_bump(
             db,
@@ -245,10 +297,11 @@ def save_project_guided_flow_state(
             ctx,
             etapa_atual=etapa_dest,
             subetapa_atual=subetapa_dest,
+            subetapa_informada=subetapa_informada,
             new_hom_cfg=hom_cfg,
         )
         set_version_headers(response, project)
-        return build_guided_flow_response(db, project, profile)
+        return _with_etapa_motivos(build_guided_flow_response(db, project, profile))
 
     cc = extract_concurrency_context(
         request,
@@ -310,7 +363,7 @@ def save_project_guided_flow_state(
     )
     if replay is not None:
         set_version_headers(response, project, replayed=True)
-        return build_guided_flow_response(db, project, profile)
+        return _with_etapa_motivos(build_guided_flow_response(db, project, profile))
 
     before_gf_vals = _read_gf_fields(project, requested_fields)
     update_guided_flow_state(
@@ -339,7 +392,7 @@ def save_project_guided_flow_state(
     )
     db.commit()
     db.refresh(project)
-    guided_response = build_guided_flow_response(db, project, profile)
+    guided_response = _with_etapa_motivos(build_guided_flow_response(db, project, profile))
     record_audit_log(
         db,
         integrador_id=ctx.integrador_id,
@@ -570,9 +623,13 @@ async def upload_guided_flow_document(
         if project.anonimizado_lgpd:
             raise HTTPException(422, "Projeto anonimizado.")
         previous = attachment(project)
-        if (project.art_config or {}).get("review") or replace_sha256:
-            if not replace_sha256 or replace_sha256 != previous.get("sha256"):
-                raise HTTPException(409, "Confirme a substituição do PDF atual antes de enviar.")
+        # Só exige confirmação de substituição quando existe PDF atual.
+        # Review órfão (sem anexo) exigia replace_sha256 de um arquivo que
+        # não existe mais: deadlock sem saída pela UI (bug 6).
+        if replace_sha256 and replace_sha256 != previous.get("sha256"):
+            raise HTTPException(409, "Confirme a substituição do PDF atual antes de enviar.")
+        if previous.get("sha256") and (project.art_config or {}).get("review") and not replace_sha256:
+            raise HTTPException(409, "Confirme a substituição do PDF atual antes de enviar.")
         version = _art_version(project, db, ctx)
     else:
         if project.anonimizado_lgpd:

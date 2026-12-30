@@ -2,12 +2,18 @@
 from sqlalchemy import MetaData, Table, Text, inspect, select
 from sqlalchemy.engine import Connection
 
+from app.core.ddl_guard import ddl_guard
 from app.core.security_crypto import (
     EncryptedJSON, EncryptedText, decrypt_sensitive, email_lookup, encrypt_sensitive,
 )
 
 
 def migrate_sensitive_data(conn: Connection, metadata: MetaData) -> None:
+    with ddl_guard(conn.engine.url):
+        _migrate_sensitive_data(conn, metadata)
+
+
+def _migrate_sensitive_data(conn: Connection, metadata: MetaData) -> None:
     inspector = inspect(conn)
     postgres = conn.dialect.name == "postgresql"
     if any(c["name"] == "email_hash" for c in inspector.get_columns("usuarios")):

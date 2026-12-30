@@ -260,7 +260,11 @@ def resolve_canonical_coordinates(project: Any) -> tuple[CanonicalCoordinateRef 
     loc = cfg.get("localizacao_v1") if isinstance(cfg.get("localizacao_v1"), dict) else {}
     points = loc.get("points") if isinstance(loc.get("points"), dict) else {}
     address = str(getattr(project, "installation_address", "") or "").strip()
+    canonical = getattr(project, "canonical_data", None)
+    cleared = set(canonical.get("cleared_fields") or []) if isinstance(canonical, dict) else set()
     uc = str(getattr(project, "uc_number", None) or cfg.get("uc_number") or "").strip()
+    if not uc and "uc_number" not in cleared:
+        uc = str(loc.get("uc") or "").strip()  # legado localizacao_v1.uc
     loc_valid = (
         (not loc.get("address") or loc.get("address") == address)
         and (not loc.get("uc") or loc.get("uc") == uc)
@@ -340,7 +344,11 @@ def read_canonical_source(project: Any) -> CanonicalSourceSnapshot:
     prov_map = read_saved_provenance(raw_prov)
 
     cleared = set(canonical.get("cleared_fields") or [])
-    uc_number = "" if "uc_number" in cleared else str(getattr(project, "uc_number", None) or cfg.get("uc_number") or "").strip()
+    uc_number = (
+        ""
+        if "uc_number" in cleared
+        else str(getattr(project, "uc_number", None) or cfg.get("uc_number") or loc.get("uc") or "").strip()
+    )
     raw_class = "" if "consumer_class" in cleared else str(getattr(project, "consumer_class", None) or cfg.get("consumer_class") or "").strip()
     subgroup = "" if "subgroup" in cleared else str(getattr(project, "subgroup", None) or cfg.get("subgroup") or "").strip()
     consumer_class = _project_consumer_class(raw_class, subgroup)

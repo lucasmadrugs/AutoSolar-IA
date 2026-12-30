@@ -1151,26 +1151,170 @@ def _draw_multifilar_diagram(
     )
 
 
-def _supports_bt_sheet(project, req, strings, config):
-    """Recorte validado. Não aplicar a outros modos de geração ou fichas legadas."""
+def _bt_sheet_reasons(project, req, strings, config) -> list[str]:
+    """Condições do recorte BT que falharam, nomeadas (fallback nunca silencioso)."""
     s = project.sizing_details or {}
     fields = ("module_model", "inverter_phase", "nominal_voltage_v", "nominal_ac_current_a",
               "design_ac_current_a", "breaker_specification", "ac_cable_specification",
               "dc_cable_specification", "dps_specification", "dps_ac_voltage", "dps_dc_voltage")
     from app.services.canonical_source import is_grupo_b_subgroup
 
-    return (
-        req.include_string_box
-        and is_grupo_b_subgroup(config.get("subgroup"))
-        and not any(config.get(k) for k in ("zero_grid", "scrpi", "bess", "indirect_metering"))
-        and s.get("inverter_type") == "string" and s.get("inverter_quantity") == 1
-        and 0 < project.inverter_power_kw <= 75 and 0 < project.system_power_kwp <= 75
-        and 1 <= len(strings) <= min(4, s.get("inverter_mppt_count") or 0)
-        and (project.connection_type == "Trifásico") == ("Trifásico" in (s.get("inverter_phase") or ""))
-        and all(s.get(k) for k in fields)
-        and all(s.get(k) is not None for k in ("voltage_drop_percent", "dc_voltage_drop_percent"))
-        and all(s.get(k) is True for k in ("phase_compatible", "voc_within_limit", "mppt_current_compatible"))
-    )
+    reasons: list[str] = []
+    if not req.include_string_box:
+        reasons.append("proteção CC externa (string box) desligada/ausente — a prancha "
+                       "registrada desenha String Box CC externa")
+    if not is_grupo_b_subgroup(config.get("subgroup")):
+        reasons.append(f"subgrupo {config.get('subgroup')!r} fora do recorte Grupo B da prancha")
+    for key, label in (("zero_grid", "zero grid/controle de exportação"), ("scrpi", "SCRPI"),
+                       ("bess", "BESS/bateria"), ("indirect_metering", "medição indireta")):
+        if config.get(key):
+            reasons.append(f"{label} presente, fora do recorte da prancha registrada")
+    if s.get("inverter_type") != "string":
+        reasons.append(f"tipo de inversor {s.get('inverter_type')!r} fora do recorte "
+                       "(1 inversor string)")
+    if s.get("inverter_quantity") != 1:
+        reasons.append(f"quantidade de inversores {s.get('inverter_quantity')!r} fora do "
+                       "recorte (1 inversor)")
+    if not (0 < (project.inverter_power_kw or 0) <= 75):
+        reasons.append(f"potência do inversor {project.inverter_power_kw} kW fora do recorte BT (≤ 75 kW)")
+    if not (0 < (project.system_power_kwp or 0) <= 75):
+        reasons.append(f"potência do arranjo {project.system_power_kwp} kWp fora do recorte BT (≤ 75 kWp)")
+    mppt = s.get("inverter_mppt_count") or 0
+    if not (1 <= len(strings) <= min(4, mppt)):
+        reasons.append(f"{len(strings)} string(s) para {mppt} MPPT(s) — recorte exige "
+                       "1 string por MPPT, no máximo 4")
+    if (project.connection_type == "Trifásico") != ("Trifásico" in (s.get("inverter_phase") or "")):
+        reasons.append(f"fase do inversor {s.get('inverter_phase')!r} incompatível com "
+                       f"ligação {project.connection_type!r}")
+    missing = [k for k in fields if not s.get(k)]
+    if missing:
+        reasons.append("dimensionamento sem " + ", ".join(missing) +
+                       " (redimensionar o projeto para preencher)")
+    drops = [k for k in ("voltage_drop_percent", "dc_voltage_drop_percent") if s.get(k) is None]
+    if drops:
+        reasons.append("dimensionamento sem " + ", ".join(drops))
+    flags = [k for k in ("phase_compatible", "voc_within_limit", "mppt_current_compatible")
+             if s.get(k) is not True]
+    if flags:
+        reasons.append("verificação(ões) não aprovada(s) no dimensionamento: " + ", ".join(flags))
+    return reasons
+
+
+def _supports_bt_sheet(project, req, strings, config):
+    """Recorte validado. Não aplicar a outros modos de geração ou fichas legadas."""
+    return not _bt_sheet_reasons(project, req, strings, config)
+
+
+def _layout_trap_reasons(project, req, strings, config, *, slug, module, layout,
+                         visible_disconnect, tri_errors, utility_key) -> list[str]:
+    """2ª trava: motivos nomeados para derrubar um renderer já selecionado."""
+    reasons: list[str] = list(tri_errors or [])
+    reasons.extend(_bt_sheet_reasons(project, req, strings, config))
+    if slug in FECOERGS_BT:
+        if project.connection_type == "Monofásico" and project.inverter_power_kw > 8:
+            reasons.append(f"monofásico com inversor de {project.inverter_power_kw} kW acima "
+                           "do recorte FECOERGS (≤ 8 kW)")
+        for key in ("off_grid", "coupling_transformer", "multiple_units", "emuc"):
+            if config.get(key):
+                reasons.append(f"{key} presente, fora do recorte FECOERGS")
+    if slug == "cerbranorte":
+        if project.inverter_power_kw > 65:
+            reasons.append(f"inversor de {project.inverter_power_kw} kW acima do recorte "
+                           "Cerbranorte (≤ 65 kW)")
+        if config.get("entrance_breaker_a") == 125:
+            reasons.append("disjuntor geral de 125 A fora do recorte Cerbranorte")
+    if slug == "hidropan" and (
+        max(project.system_power_kwp, project.inverter_power_kw) > 15
+        or (project.sizing_details or {}).get("nominal_ac_current_a", 0) > 40
+    ):
+        reasons.append("potência/corrente acima do recorte Hidropan (≤ 15 kW e ≤ 40 A)")
+    if slug == "dcelt" and not (
+        (project.connection_type == "Monofásico"
+         and max(project.system_power_kwp, project.inverter_power_kw) <= 5)
+        or (project.connection_type == "Trifásico"
+            and min(project.system_power_kwp, project.inverter_power_kw) > 10)
+    ):
+        reasons.append(f"combinação {project.connection_type} / "
+                       f"{project.system_power_kwp} kWp fora do recorte Dcelt estudado")
+    spec_disconnect = bool((layout.spec or {}).get("topologia", {}).get("seccionadora_visivel"))
+    if (not getattr(module, "HANDLES_OWN_DISCONNECT_LAYOUT", False)
+            and visible_disconnect != spec_disconnect):
+        reasons.append(
+            "seccionadora CA visível "
+            + ("presente" if visible_disconnect else "ausente")
+            + " diverge da prancha registrada ("
+            + ("com" if spec_disconnect else "sem") + " seccionadora visível)"
+        )
+    if module and (project.status != "modelo"
+                   or (slug == "energisa-sul-sudeste" and project.connection_type == "Monofásico")):
+        reasons.extend(module.scope_errors(project, code_for(module, slug), config))
+    if utility_key == "Equatorial":
+        reasons.append("concessionária legada 'Equatorial' sem distribuidora específica "
+                       "selecionada")
+    if slug in EQUATORIAL_BT:
+        if config.get("entrance_environment") == "rural":
+            reasons.append("entrada rural fora do recorte Equatorial BT")
+        if (config.get("consumer_class") or "").startswith("B2"):
+            reasons.append("classe B2 fora do recorte Equatorial BT")
+        for key in ("coupling_transformer", "reticulado", "spot", "rural", "off_grid"):
+            if config.get(key):
+                reasons.append(f"{key} presente, fora do recorte Equatorial BT")
+    studied = (layout.spec or {}).get("topologia", {}).get("rede_fn_ff")
+    if studied:
+        if config.get("grid_voltage") not in (None, "", studied):
+            reasons.append(f"rede {config.get('grid_voltage')} V diverge da rede estudada "
+                           f"{studied} V")
+        nominal = (project.sizing_details or {}).get("nominal_voltage_v")
+        expected = int(studied.split("/")[0 if project.connection_type == "Monofásico" else 1])
+        if nominal != expected:
+            reasons.append(f"tensão nominal do inversor {nominal} V diverge da rede "
+                           f"estudada {studied} V (esperado {expected} V)")
+    return reasons
+
+
+def layout_fallback_motivo(project, config: dict | None = None) -> str | None:
+    """Motivo do fallback para a Revisão final, sem gerar a prancha.
+
+    Só quando havia prancha específica esperada (ficha conforme_texto_norma);
+    distribuidora genérica/pendente já tem pendência própria de escopo.
+    """
+    try:
+        canonical = get_concessionaria_rule(project.utility_company, preserve_legacy_key=False)
+        slug = utility_key_to_slug(canonical.utility_key)
+        sheet = canonical.default_sheet
+        layout = select_layout(slug, "complete", sheet, project.connection_type)
+        if (layout.spec or {}).get("tipo_evidencia") != "conforme_texto_norma":
+            return None
+        if not layout.render:
+            return layout.motivo_fallback
+        cfg = {**(project.homologation_config or {}), **(config or {})}
+        for key in ("uc_number", "consumer_class", "subgroup", "grid_voltage"):
+            if not cfg.get(key) and getattr(project, key, None):
+                cfg[key] = getattr(project, key)
+        sizing = project.sizing_details or {}
+        v = sizing.get("bom", {}).get("values", {})
+        include_box = v["topology"] == "String Box CC externa" if v else True
+        visible = v["disconnect"] == "Sim" if v else canonical.requires_visible_ac_disconnect
+        if v:
+            cfg.update(zero_grid=cfg.get("zero_grid") or v["zero"],
+                       bess=cfg.get("bess") or v["battery"] == "Sim",
+                       indirect_metering=cfg.get("indirect_metering")
+                       or v["entrance"] == "Medição indireta TC/TP",
+                       coupling_transformer=cfg.get("coupling_transformer")
+                       or "Transformador" in v["entrance"])
+        req = UnifilarRequest(mode="complete", sheet_format=sheet, include_string_box=include_box)
+        reasons = _layout_trap_reasons(
+            project, req, _compute_strings(project), cfg, slug=slug,
+            module=BY_SLUG.get(slug), layout=layout, visible_disconnect=visible,
+            tri_errors=[], utility_key=project.utility_company,
+        )
+        if slug in REGIONAIS_BT and project.status != "modelo":
+            reasons.append("referência regional apenas de estudo, sem prancha de protocolo")
+        if not reasons:
+            return None
+        return f"Prancha específica de {slug} não aplicada: " + "; ".join(reasons) + "."
+    except Exception:
+        return None
 
 
 def generate_unifilar_bundle(
@@ -1188,8 +1332,10 @@ def generate_unifilar_bundle(
     rule = get_concessionaria_rule(utility_key)
     canonical = get_concessionaria_rule(utility_key, preserve_legacy_key=False)
     slug = utility_key_to_slug(canonical.utility_key)
-    if ("sheet_format" not in req.model_fields_set and canonical.default_sheet == "A1"
+    if (canonical.default_sheet == "A1"
             and (req.mode == "complete" or (slug in BY_SLUG and req.mode == "multifilar"))):
+        # Único formato com renderer registrado (ex.: Energisa NDU 013 em A1):
+        # pedir A3 na tela não pode derrubar para a base universal em silêncio.
         req = req.model_copy(update={"sheet_format": "A1"})
     module = BY_SLUG.get(slug)
     layout = select_layout(slug, req.mode, req.sheet_format, project.connection_type)
@@ -1197,7 +1343,10 @@ def generate_unifilar_bundle(
     # Recortes históricos ou com divergências só podem orientar os ensaios da Biblioteca.
     regional = slug in REGIONAIS_BT
     if regional and project.status != "modelo" and layout.render:
-        layout = Layout(slug, "base_universal_pendente", layout.spec)
+        layout = Layout(slug, "base_universal_pendente", layout.spec, motivo_fallback=(
+            f"Prancha específica de {slug} não aplicada: referência regional apenas de "
+            "estudo, sem prancha de protocolo para este projeto."
+        ))
     if regional and not layout.render:
         pending = "Referência regional de estudo. Confirmar norma e padrão antes do protocolo."
     if pending:
@@ -1210,6 +1359,9 @@ def generate_unifilar_bundle(
                        warning_plaque_text=universal.warning_plaque_text)
     strings = _compute_strings(project)
     config = {**(project.homologation_config or {}), **(config_override or {})}
+    for _key in ("uc_number", "consumer_class", "subgroup", "grid_voltage"):
+        if not config.get(_key) and getattr(project, _key, None):
+            config[_key] = getattr(project, _key)
     title_block = _build_title_block_data(project=project, profile=profile, rule=rule, req=req, config=config)
 
     visible_disconnect = (
@@ -1230,44 +1382,25 @@ def generate_unifilar_bundle(
                       coupling_transformer=config.get("coupling_transformer") or "Transformador" in v["entrance"])
     tri_errors = (module.trifilar_errors(project, strings, visible_disconnect, config.get("ac_spd_side"))
                   if module and hasattr(module, "trifilar_errors") and req.mode == "multifilar" else [])
-    studied_grid = (layout.spec or {}).get("topologia", {}).get("rede_fn_ff")
-    if layout.render and (
-        tri_errors or not _supports_bt_sheet(project, req, strings, config)
-        or (slug in FECOERGS_BT and (
-            (project.connection_type == "Monofásico" and project.inverter_power_kw > 8)
-            or any(config.get(k) for k in ("off_grid", "coupling_transformer", "multiple_units", "emuc"))
-        ))
-        or (slug == "cerbranorte" and (
-            project.inverter_power_kw > 65 or config.get("entrance_breaker_a") == 125
-        ))
-        or (slug == "hidropan" and (max(project.system_power_kwp, project.inverter_power_kw) > 15
-                                     or project.sizing_details["nominal_ac_current_a"] > 40))
-        or (slug == "dcelt" and not (
-            (project.connection_type == "Monofásico" and max(project.system_power_kwp, project.inverter_power_kw) <= 5)
-            or (project.connection_type == "Trifásico" and min(project.system_power_kwp, project.inverter_power_kw) > 10)
-        ))
-        or (not getattr(module, "HANDLES_OWN_DISCONNECT_LAYOUT", False) and visible_disconnect != bool(layout.spec["topologia"]["seccionadora_visivel"]))
-        or (module and module.scope_errors(project, code_for(module, slug), config)
-            and (project.status != "modelo" or (slug == "energisa-sul-sudeste" and project.connection_type == "Monofásico")))
-        or utility_key == "Equatorial"
-        or (slug in EQUATORIAL_BT and (
-            config.get("entrance_environment") == "rural"
-            or (config.get("consumer_class") or "").startswith("B2")
-            or any(config.get(k) for k in ("coupling_transformer", "reticulado", "spot", "rural", "off_grid"))
-        ))
-        or (studied_grid and (
-            config.get("grid_voltage") not in (None, "", studied_grid)
-            or project.sizing_details["nominal_voltage_v"] != int(
-                studied_grid.split("/")[0 if project.connection_type == "Monofásico" else 1]
-            )
-        ))
-    ):
-        layout = Layout(slug, "base_universal_pendente", layout.spec)
+    if layout.render:
+        trap_reasons = _layout_trap_reasons(
+            project, req, strings, config, slug=slug, module=module, layout=layout,
+            visible_disconnect=visible_disconnect, tri_errors=tri_errors,
+            utility_key=utility_key,
+        )
+        if trap_reasons:
+            layout = Layout(slug, "base_universal_pendente", layout.spec, motivo_fallback=(
+                f"Prancha específica de {slug} não aplicada: " + "; ".join(trap_reasons) + "."
+            ))
     if module and getattr(module, "STRICT_STUDY_BLOCKING", False) and not layout.render:
         pending = module.ID + " · base universal, sem desenho validado para esta combinação."
         universal = get_concessionaria_rule("UNIVERSAL_ABNT")
         rule = replace(universal, mandatory_notes=(pending,))
         title_block = _build_title_block_data(project=project, profile=profile, rule=rule, req=req, config=config)
+    if not layout.render and layout.motivo_fallback:
+        nota_motivo = "BASE UNIVERSAL DE ESTUDO — " + layout.motivo_fallback
+        if nota_motivo not in rule.mandatory_notes:
+            rule = replace(rule, mandatory_notes=(nota_motivo, *rule.mandatory_notes))
     if layout.render:
         title_block.stamp_layout = layout.spec["carimbo"]["id"]
         title_block.stamp_header = layout.spec["nome_oficial"]
@@ -1484,6 +1617,7 @@ def generate_unifilar_bundle(
         concessionaria_slug=slug,
         tipo_evidencia=layout.evidence,
         usa_base_universal=layout.render is None,
+        motivo_base_universal=layout.motivo_fallback if layout.render is None else None,
         status_desenho=status_desenho,
         bloqueios_exportacao=tri_errors + cad_errors(project, module, slug, config, layout, entry, req.utility_override),
         pendencias_entrada=[*entry.errors, *entry.warnings] if entry else ([pending] if pending else []),

@@ -4,7 +4,9 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { ArrowRight, CheckCircle2, FileText, House, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { canVisit, completed, journey, normLabel } from "@/lib/journey";
-import type { EtapaFluxoId, GuidedFlowResponse } from "@/lib/types";
+import type { EtapaFluxoId, GuidedFlowResponse, PendenciaItem } from "@/lib/types";
+
+type EtapaComMotivos = GuidedFlowResponse["etapas"][number] & { motivos?: string[] };
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -17,6 +19,17 @@ type Props = {
 
 export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus }: Props) {
   const { steps, next, jump, done } = journey(flow);
+  // Bug 7: pendências nomeadas por etapa (já vinham da API sem consumo) +
+  // motivos de incompletude sem pendência correspondente.
+  const pendenciasDe = (id: EtapaFluxoId): PendenciaItem[] => flow.pendencias_por_etapa?.[id] ?? [];
+  const motivosDe = (id: EtapaFluxoId): string[] =>
+    (flow.etapas.find((e) => e.id === id) as EtapaComMotivos | undefined)?.motivos ?? [];
+  const contagemDe = (id: EtapaFluxoId) => pendenciasDe(id).length + motivosDe(id).length;
+  const etapaDetalhe =
+    steps.find((s) => s.id === active && contagemDe(s.id) > 0) ??
+    steps.find((s) => canVisit(flow, s.id) && !completed(s) && contagemDe(s.id) > 0);
+  const detalhePendencias = etapaDetalhe ? pendenciasDe(etapaDetalhe.id) : [];
+  const detalheMotivos = etapaDetalhe ? motivosDe(etapaDetalhe.id) : [];
   const { grupo, normas } = flow.manifesto.identidade;
   const rail = useRef<HTMLDivElement>(null);
   const home = active === "visao_geral";
@@ -70,7 +83,7 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
       id="project-journey"
       tabIndex={-1}
       className={cn(
-        "surface-sheet overflow-hidden bg-[var(--surface)] shadow-sm",
+        "surface-sheet bg-[var(--surface)] shadow-sm",
         !home && "sticky top-14 z-10 lg:top-[76px]",
       )}
     >
@@ -157,6 +170,7 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
           const locked = !canVisit(flow, s.id);
           const current = s.id === active;
           const complete = completed(s);
+          const pendentes = locked || complete ? 0 : contagemDe(s.id);
           const state = locked
             ? "Bloqueada"
             : current
@@ -173,8 +187,8 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
               disabled={locked || disabled}
               onClick={() => navigate(s.id)}
               aria-current={current ? "step" : undefined}
-              aria-label={`${s.numero}. ${s.titulo} · ${state}`}
-              title={`${s.titulo} · ${state}`}
+              aria-label={`${s.numero}. ${s.titulo} · ${state}${pendentes ? ` · ${pendentes} pendência${pendentes > 1 ? "s" : ""}` : ""}`}
+              title={`${s.titulo} · ${state}${pendentes ? ` · ${pendentes} pendência${pendentes > 1 ? "s" : ""}` : ""}`}
               className={cn(
                 "app-focus flex min-h-10 shrink-0 grow items-center justify-center gap-1.5 rounded-md px-2 text-xs font-semibold enabled:cursor-pointer",
                 current
@@ -199,6 +213,17 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
                 </span>
               )}
               {s.id === "documentos_concessionaria" ? "Documentos" : s.titulo}
+              {pendentes > 0 && (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "grid min-w-5 place-items-center rounded-full px-1 text-[11px] font-bold",
+                    current ? "bg-[var(--amber-400)] text-[var(--navy-950)]" : "bg-[var(--amber-100,#fef3c7)] text-[var(--amber-800,#92400e)]",
+                  )}
+                >
+                  {pendentes}
+                </span>
+              )}
             </button>
           );
         })}
@@ -233,6 +258,36 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
             </button>
           )}
       </div>
+      {etapaDetalhe && (
+        <div className="border-t px-4 py-2 text-xs">
+          <p className="font-semibold text-[var(--ink)]">
+            {etapaDetalhe.numero}. {etapaDetalhe.titulo} ·{" "}
+            {contagemDe(etapaDetalhe.id)} pendência{contagemDe(etapaDetalhe.id) > 1 ? "s" : ""}
+          </p>
+          <ul className="mt-1 max-h-32 overflow-y-auto space-y-1 pr-1">
+            {detalhePendencias.map((pendencia) => (
+              <li key={pendencia.codigo + pendencia.o_que_falta}>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  className="app-focus cursor-pointer text-left text-[var(--navy-800)] underline disabled:cursor-default"
+                  onClick={() =>
+                    navigate(pendencia.etapa_destino, pendencia.subetapa_destino, pendencia.campo_destino)
+                  }
+                >
+                  {pendencia.titulo}
+                </button>{" "}
+                <span className="text-[var(--ink-muted)]">— {pendencia.o_que_falta}</span>
+              </li>
+            ))}
+            {detalheMotivos.map((motivo) => (
+              <li key={motivo} className="text-[var(--ink-muted)]">
+                {motivo}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </nav>
   );
 }
