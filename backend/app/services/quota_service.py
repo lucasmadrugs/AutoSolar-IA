@@ -312,6 +312,9 @@ def enforce_operation_quota(db: Session, *, integrador_id: str, usuario_id: str 
     with Session(db.get_bind()) as ledger, ledger.begin():
         if scope := db.info.get("autosolar_scope"):
             apply_postgres_rls_context(ledger, *scope)
+        if operation == "ocr":
+            from app.services.ai_budget import check_ai_budget
+            check_ai_budget(ledger, integrador_id, usuario_id, paid=False)
         lock_budget(ledger, integrador_id, operation)
         try:
             _check_operation_quota(ledger, integrador_id=integrador_id, usuario_id=usuario_id,
