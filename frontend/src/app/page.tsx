@@ -43,7 +43,7 @@ export default async function LandingPage() {
     <div className={s.landing} id="inicio">
       <a className={s.skip} href="#conteudo">Ir ao conteúdo</a>
       <LandingHeader hasSession={hasSession} />
-      <main id="conteudo">
+      <main id="conteudo" tabIndex={-1}>
         <Hero hasSession={hasSession} totalConcessionarias={totalConcessionarias} />
         <Pillars totalConcessionarias={totalConcessionarias} />
         <Comparison hasSession={hasSession} />
