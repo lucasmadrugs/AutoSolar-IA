@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -12,6 +12,7 @@ from app.core.auth import (
     get_owned_project_or_403,
 )
 from app.core.database import get_db
+from app.services.generation_control import confirm_generation, generation_endpoint
 from app.models.project import Project
 from app.services.utility_modules.protocol import require_utility
 from app.models.proposta import Proposta
@@ -212,11 +213,13 @@ def save_project_proposal_config(
 
 
 @router.post("/{project_id}/proposal/pdf")
+@generation_endpoint
 def generate_project_proposal_pdf_post(
     project_id: str,
     payload: ProposalConfigInput | None = None,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    idempotency_key: str | None = Header(None, alias="X-Idempotency-Key", min_length=1, max_length=128),
 ) -> Response:
     """Gera e devolve o PDF A4 oficial da Proposta Comercial (Simples ou Detalhada).
 
@@ -240,12 +243,13 @@ def generate_project_proposal_pdf_post(
     except HTTPException:
         raise
     except Exception as exc:
-        logger.exception("Erro ao gerar Proposta Comercial PDF do projeto %s", project_id)
+        logger.error("Erro ao gerar Proposta Comercial PDF")
         raise HTTPException(
             status_code=500,
-            detail=f"Erro ao gerar Proposta Comercial PDF: {exc}",
+            detail="Erro ao gerar Proposta Comercial PDF.",
         ) from exc
 
+    confirm_generation(db, db)
     record_usage_event(
         db,
         attempt_id=attempt_id,
@@ -290,6 +294,7 @@ def generate_project_proposal_pdf_get(
     project_id: str,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
+    idempotency_key: str | None = Header(None, alias="X-Idempotency-Key", min_length=1, max_length=128),
 ) -> Response:
     """Download direto do PDF da Proposta Comercial usando as condições comerciais e identidade salvas no projeto."""
-    return generate_project_proposal_pdf_post(project_id, payload=None, db=db, ctx=ctx)
+    return generate_project_proposal_pdf_post(project_id=project_id, payload=None, db=db, ctx=ctx, idempotency_key=idempotency_key)

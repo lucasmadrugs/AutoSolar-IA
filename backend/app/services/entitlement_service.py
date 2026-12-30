@@ -1589,7 +1589,10 @@ def commit_extraction_and_record(
             coords_hash=recheck.current_identity.coords_hash,
             drift_fields=list(recheck.drift_fields),
         )
+        from app.services.generation_control import confirm_generation
+
         svc.add(extraction_event)
+        confirm_generation(db, svc)
         svc.commit()
         svc.refresh(extraction_event)
         return extraction_event
