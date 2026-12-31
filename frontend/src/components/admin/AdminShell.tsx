@@ -129,7 +129,7 @@ export function AdminShellView({ pathname, user, onLogout, children }: AdminShel
   }, [mobileOpen]);
 
   const sidebarBody = (isMobile: boolean) => (
-    <div className="flex h-full flex-col overflow-y-auto bg-[var(--chrome-dark)] text-[var(--on-dark)]">
+    <div className="app-scrollbar-dark flex h-full flex-col overflow-y-auto bg-[var(--chrome-dark)] text-[var(--on-dark)]">
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--on-dark)]/10 px-5 py-5">
         <Link
           href="/admin"

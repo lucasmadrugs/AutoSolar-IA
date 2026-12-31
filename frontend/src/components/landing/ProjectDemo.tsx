@@ -21,7 +21,7 @@ function DiagramSheet() {
         {zoomed && <span>Role para ver os detalhes</span>}
       </div>
       <div id="prancha-demo" role="region" aria-label="Prancha do projeto"
-        className={`${s.blueprint} ${zoomed ? d.zoomed : ""}`} tabIndex={zoomed ? 0 : undefined}>
+        className={`${s.blueprint} document-paper ${zoomed ? d.zoomed : ""}`} data-document-paper="true" tabIndex={zoomed ? 0 : undefined}>
         <Diagram id="demo" />
       </div>
     </div>
