@@ -59,6 +59,10 @@ def contents(name, data):
 
 @pytest.mark.parametrize("key", CASES)
 def test_study_isolation(key, api_client):
+    create_study(key, api_client)
+
+
+def create_study(key, api_client, uc="400123456"):
     profile = api_client.put("/api/v1/profile", json={
         "company_name": "Integradora Sintética", "cnpj": DEFAULT_TEST_CNPJ,
         "phone": "19000000000", "address": "Campinas - SP", "engineer_name": "RT Sintético",
@@ -79,13 +83,13 @@ def test_study_isolation(key, api_client):
     root = f"/api/v1/projects/{result.json()['id']}"
     url = root + "/homologation/config"
     config = {
-        "uc_number": "400123456", "grid_voltage": "127/220", "inverter_phases": "L1-L2",
+        "uc_number": uc, "grid_voltage": "127/220", "inverter_phases": "L1-L2",
         "entrance_breaker_a": 63,
     }
     config.update({k: v for k, v in entry.items() if k in config or k == "generation_installed"})
     saved = api_client.put(url, headers=url_version_headers(api_client, url), json=config)
     assert saved.status_code == 200
-    check_package(key, api_client, root)
+    return check_package(key, api_client, root)
 
 
 def test_ess_official_package(account):
@@ -116,6 +120,35 @@ def check_package(key, api_client, root, *, official=False):
         assert {step["id"] for step in flow["subetapas_avaliadas"]} == {"cpfl_rge_estudo"}
     bad = leaks(key, parts)
     assert not bad, bad
+    return flow, parts
+
+
+def test_paulista_preserves_sp_after_rge(api_client):
+    from app.services.utility_modules.cpfl_gd import CPFL_UPLOADS, FILES
+    from app.services.utility_modules.cpfl_gd.profiles import G2_CURRENCY_WARNING
+
+    # Mesma sessão e ordem deliberada. Asserções nos retornos da API, sem usar
+    # o cache de manifestos da matriz como fonte do resultado esperado.
+    rge, rs_files = create_study("RGE Sul", api_client)
+    assert G2_CURRENCY_WARNING not in json.dumps(rge["manifesto"], ensure_ascii=False)
+    assert set(FILES.values()).isdisjoint(rs_files)
+
+    flow, files = create_study("CPFL Paulista", api_client, uc="400123457")
+    spec = flow["manifesto"]
+    steps = {step["id"]: step for step in spec["subetapas"]}
+    docs = {doc["id"] for doc in spec["documentos"]}
+    for suffix in ("e", "f", "g2"):
+        doc_id = f"cpfl_anexo_{suffix}_doc"
+        assert doc_id in docs
+        assert doc_id in steps[f"cpfl_anexo_{suffix[0]}"]["documentos_ids"]
+    assert G2_CURRENCY_WARNING in steps["cpfl_anexo_g"]["observacoes_norma"]
+    assert {FILES["anexo_e"], FILES["anexo_f"]} <= files.keys()
+    assert FILES["anexo_g2"] not in files  # Autoconsumo local, sem alteração de rateio.
+    uploads = steps["cpfl_complementares"]["uploads_ids"]
+    assert set(CPFL_UPLOADS) <= set(uploads) <= flow["uploads"].keys()
+    rules = {rule["codigo"]: rule for rule in spec["validacoes"]}
+    assert rules["CPFL_ANEXO_H_LIMITE"]["subetapa_destino"] == "cpfl_anexo_f"
+    assert rules["CPFL_AFCI_INMETRO_NBR"]["campo_destino"] == "cpfl_afci_verificado"
 
 
 def normalize(value):
