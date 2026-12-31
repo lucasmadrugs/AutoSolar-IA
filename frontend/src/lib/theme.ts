@@ -10,11 +10,23 @@ function normalizeStoredTheme(value: string | null | undefined): ThemeMode | nul
   return value === "dark" || value === "light" ? value : null;
 }
 
+function normalizeStoredPreference(
+  value: string | null | undefined,
+): ThemePreference | null {
+  return value === "system" || value === "dark" || value === "light" ? value : null;
+}
+
 export function resolveThemePreference(
   storedSystem: string | null | undefined,
   storedLanding: string | null | undefined,
 ): ThemePreference {
-  return normalizeStoredTheme(storedSystem) ?? normalizeStoredTheme(storedLanding) ?? "system";
+  // Decisão do Lucas (2026-12-31): sem escolha salva, o padrão é claro.
+  // "system" só vale quando a pessoa escolheu Sistema explicitamente no perfil.
+  return (
+    normalizeStoredPreference(storedSystem) ??
+    normalizeStoredPreference(storedLanding) ??
+    "light"
+  );
 }
 
 export function resolveSystemTheme(
@@ -33,14 +45,14 @@ export function getSystemPrefersDark(): boolean {
 }
 
 export function readStoredThemePreference(): ThemePreference {
-  if (typeof window === "undefined") return "system";
+  if (typeof window === "undefined") return "light";
   try {
     return resolveThemePreference(
       window.localStorage.getItem(SYSTEM_THEME_KEY),
       window.localStorage.getItem(LEGACY_LANDING_THEME_KEY),
     );
   } catch {
-    return "system";
+    return "light";
   }
 }
 
@@ -80,13 +92,10 @@ export function applyThemePreference(preference: ThemePreference): ThemeMode {
 
   if (typeof window !== "undefined") {
     try {
-      if (preference === "system") {
-        window.localStorage.removeItem(SYSTEM_THEME_KEY);
-        window.localStorage.removeItem(LEGACY_LANDING_THEME_KEY);
-      } else {
-        window.localStorage.setItem(SYSTEM_THEME_KEY, preference);
-        window.localStorage.setItem(LEGACY_LANDING_THEME_KEY, preference);
-      }
+      // Grava inclusive "system": ausência de chave significa padrão claro,
+      // então seguir o dispositivo precisa ser uma escolha explícita salva.
+      window.localStorage.setItem(SYSTEM_THEME_KEY, preference);
+      window.localStorage.setItem(LEGACY_LANDING_THEME_KEY, preference);
     } catch {
       // Sem persistência disponível, a escolha vale para esta sessão.
     }
@@ -98,7 +107,8 @@ export function applyThemePreference(preference: ThemePreference): ThemeMode {
 
 /**
  * Script inline síncrono pré-pintura para evitar flash (FOUC) em todo o app.
- * Ordem de leitura: autosolar-theme -> autosolar-landing-theme -> prefers-color-scheme.
+ * Ordem de leitura: autosolar-theme -> autosolar-landing-theme -> claro (padrão).
+ * prefers-color-scheme só entra se a preferência salva for "system".
  * Aplica data-theme, data-landing-theme e mantém <meta name="color-scheme"> em sincronia.
  */
-export const systemThemeScript = `(function(){try{var s=localStorage.getItem("${SYSTEM_THEME_KEY}");var l=localStorage.getItem("${LEGACY_LANDING_THEME_KEY}");var p=(s==="dark"||s==="light")?s:((l==="dark"||l==="light")?l:null);var m=p||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");var r=document.documentElement;r.setAttribute("${SYSTEM_THEME_ATTRIBUTE}",m);r.setAttribute("${LEGACY_LANDING_THEME_ATTRIBUTE}",m);var c=document.querySelector('meta[name="color-scheme"]');if(c){c.setAttribute("content",p||"light dark")}}catch(e){}})()`;
+export const systemThemeScript = `(function(){try{var s=localStorage.getItem("${SYSTEM_THEME_KEY}");var l=localStorage.getItem("${LEGACY_LANDING_THEME_KEY}");var p=(s==="system"||s==="dark"||s==="light")?s:((l==="system"||l==="dark"||l==="light")?l:null);var m=p==="system"?(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):(p||"light");var r=document.documentElement;r.setAttribute("${SYSTEM_THEME_ATTRIBUTE}",m);r.setAttribute("${LEGACY_LANDING_THEME_ATTRIBUTE}",m);var c=document.querySelector('meta[name="color-scheme"]');if(c){c.setAttribute("content",p==="system"?"light dark":m)}}catch(e){}})()`;
