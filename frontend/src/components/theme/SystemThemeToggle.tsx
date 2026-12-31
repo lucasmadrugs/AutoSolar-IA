@@ -65,7 +65,7 @@ function subscribeTheme(onChange: () => void) {
 
 /**
  * Sincroniza mudanças de prefers-color-scheme do sistema operacional apenas quando
- * não há escolha explícita salva (nunca apaga preferência manual do usuário) e
+ * a pessoa escolheu "Sistema" explicitamente (nunca apaga preferência manual) e
  * reflete alterações feitas em outras abas via evento storage.
  */
 export function SystemThemeSync() {
@@ -127,10 +127,9 @@ export function SystemThemeToggle({
   const handleToggle = () => {
     const current = readResolvedTheme();
     const target: ThemeMode = current === "dark" ? "light" : "dark";
-    const systemMode: ThemeMode = getSystemPrefersDark() ? "dark" : "light";
-    // Segue Modern Web Guidance: se o alvo coincide com o sistema no momento do clique,
-    // remove o override para voltar a seguir o SO; se diverge, fixa explicitamente.
-    applyThemePreference(target === systemMode ? "system" : target);
+    // Alternância manual fixa a escolha: o padrão é claro e o escuro só
+    // entra por ação da pessoa (ou pela opção Sistema no perfil).
+    applyThemePreference(target);
   };
 
   return (
@@ -165,15 +164,9 @@ const PREF_OPTIONS: Array<{
   Icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 }> = [
   {
-    value: "system",
-    label: "Sistema",
-    description: "Acompanha o tema do seu dispositivo.",
-    Icon: Monitor,
-  },
-  {
     value: "light",
     label: "Claro",
-    description: "Papel quente clássico.",
+    description: "Papel quente clássico. É o padrão ao entrar.",
     Icon: Sun,
   },
   {
@@ -181,6 +174,12 @@ const PREF_OPTIONS: Array<{
     label: "Escuro",
     description: "Interface escura com pranchas claras.",
     Icon: Moon,
+  },
+  {
+    value: "system",
+    label: "Sistema",
+    description: "Acompanha o tema do seu dispositivo.",
+    Icon: Monitor,
   },
 ];
 

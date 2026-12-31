@@ -10,14 +10,15 @@ const page = read("../src/app/page.tsx");
 const notFound = read("../src/app/not-found.tsx");
 const css = read("../src/components/landing/landing.module.css");
 
-test("primeira visita respeita prefers-color-scheme e escolha salva vence", () => {
-  assert.match(theme, /prefers-color-scheme: dark/);
+test("primeira visita é clara mesmo com dispositivo escuro; escolha salva vence", async () => {
+  const { resolveLandingTheme } = await import("../src/components/landing/landingTheme.ts");
+  assert.equal(resolveLandingTheme(null, true), "light", "sem escolha salva, claro sempre");
+  assert.equal(resolveLandingTheme(null, false), "light");
+  assert.equal(resolveLandingTheme("dark", false), "dark", "dark manual persiste");
+  assert.equal(resolveLandingTheme("light", true), "light");
+  assert.equal(resolveLandingTheme("system", true), "dark", "Sistema explícito acompanha o dispositivo");
+  assert.equal(resolveLandingTheme("system", false), "light");
   assert.match(theme, /localStorage\.getItem\("\$\{LANDING_THEME_KEY\}"\)/);
-  assert.match(
-    theme,
-    /if \(stored === "dark" \|\| stored === "light"\) return stored;/,
-    "escolha persistida precisa vencer a preferência do sistema",
-  );
 });
 
 test("alternância persiste em localStorage e aplica o atributo de escopo", () => {

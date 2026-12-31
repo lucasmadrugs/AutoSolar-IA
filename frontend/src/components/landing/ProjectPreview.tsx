@@ -27,7 +27,7 @@ export function ProjectPreview() {
           </div>
         ))}
       </dl>
-      <div className={s.blueprint}>
+      <div className={`${s.blueprint} document-paper`} data-document-paper="true">
         <Diagram id="projeto" />
         <DemoButton className={s.expand} label="Ver diagrama unifilar" step={4}>
           <span><Expand aria-hidden /></span>
