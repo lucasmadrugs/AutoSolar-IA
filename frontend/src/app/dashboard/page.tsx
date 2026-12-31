@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpCenter } from "@/components/HelpCenter";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, PlusCircle } from "lucide-react";
@@ -62,12 +63,15 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <Button id="cta-dashboard-novo-projeto" asChild size="lg">
-          <Link href="/projetos/novo">
-            <PlusCircle className="h-4 w-4" aria-hidden="true" />
-            Novo Projeto
-          </Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <HelpCenter />
+          <Button id="cta-dashboard-novo-projeto" asChild size="lg">
+            <Link href="/projetos/novo">
+              <PlusCircle className="h-4 w-4" aria-hidden="true" />
+              Novo Projeto
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {user?.plano === "beta_convite" && summary?.profile_complete && (
