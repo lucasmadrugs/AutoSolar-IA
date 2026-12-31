@@ -369,6 +369,19 @@ def create_project(
     x_declaracao: Literal["dados-cliente-v1"] = Header(...),
 ) -> ProjectResponse:
     """Cria um novo projeto isolado ao integrador, criptografando dados LGPD do cliente e promovendo arquivos para o caminho definitivo."""
+    return create_in_transaction(payload, response, db, ctx, x_declaracao)
+
+
+def create_in_transaction(
+    payload: ProjectCreate, response: Response, db: Session, ctx: CurrentIntegradorContext,
+    x_declaracao: Literal["dados-cliente-v1"], *, restore_client: Cliente | None = None,
+) -> ProjectResponse:
+    """Na restauração o chamador confirma o lote inteiro, sem alterar o cliente existente."""
+    if restore_client is not None and (
+        restore_client.integrador_id != ctx.integrador_id or restore_client.anonimizado_lgpd
+        or payload.attachments or payload.kit
+    ):
+        raise HTTPException(422, "Referência inválida para restauração.")
     from app.services.invoice_merge import validate_creation
     validate_creation(payload, ctx)
     from app.services.quota_service import enforce_project_quota, get_plan_quota, sample_denial
@@ -434,6 +447,8 @@ def create_project(
         try:
             enforce_project_quota(db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano)
         except HTTPException:
+            if restore_client is not None:
+                raise
             # Só a amostra de bloqueio é persistida.
             sample_denial(db, ctx.integrador_id, ctx.usuario_id, "project_create")
             db.commit()
@@ -468,7 +483,7 @@ def create_project(
             select(TechnicalProfile).where(TechnicalProfile.integrador_id == ctx.integrador_id)
         ).scalar_one_or_none()
 
-        cliente = _upsert_encrypted_cliente(
+        cliente = restore_client or _upsert_encrypted_cliente(
             db,
             integrador_id=ctx.integrador_id,
             nome=payload.client_name,
@@ -608,7 +623,8 @@ def create_project(
                 "attachments_count": len(project.attachments),
             },
         )
-        db.commit()
+        if restore_client is None:
+            db.commit()
         set_version_headers(response, project)
         return response_data
     except Exception:
