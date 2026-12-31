@@ -58,9 +58,17 @@ export function UtilitySearchCombobox({
   const [states, setStates] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedUf, setSelectedUf] = useState<string>("ALL");
+  const [restoreFocusTick, setRestoreFocusTick] = useState(0);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (restoreFocusTick > 0) {
+      triggerRef.current?.focus();
+    }
+  }, [restoreFocusTick]);
 
   useEffect(() => {
     let mounted = true;
@@ -88,7 +96,10 @@ export function UtilitySearchCombobox({
       }
     }
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     }
     if (open) {
       document.addEventListener("mousedown", handleOutsideClick);
@@ -146,17 +157,20 @@ export function UtilitySearchCombobox({
     onChange(utilityKey, detail);
     setOpen(false);
     setSearchTerm("");
+    setRestoreFocusTick((n) => n + 1);
   }
 
   return (
     <div ref={containerRef} className={cn("relative w-full", className)}>
       {/* Botão Gatilho de Pesquisa de Concessionária */}
       <button
+        ref={triggerRef}
         id={id}
         type="button"
         disabled={disabled}
         aria-expanded={open}
         aria-haspopup="listbox"
+        aria-controls={open ? `${id}-listbox` : undefined}
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
           "app-focus flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] text-left transition-[border-color,background-color] duration-[var(--duration-quick)]",
@@ -213,7 +227,6 @@ export function UtilitySearchCombobox({
       {open && (
         <div
           id={`${id}-popover`}
-          role="listbox"
           className="surface-glass-dialog absolute left-0 right-0 z-50 mt-1.5 min-w-[min(300px,calc(100vw-2rem))] overflow-hidden rounded-[var(--radius-sheet)] sm:min-w-[380px]"
         >
           {/* Barra de pesquisa + filtro por UF */}
@@ -228,6 +241,7 @@ export function UtilitySearchCombobox({
                   ref={inputRef}
                   id={`${id}-search-input`}
                   type="text"
+                  aria-label="Buscar concessionária por sigla, UF ou norma"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Buscar sigla, UF ou norma (ex: Light, MG, ND 5.30)…"
@@ -262,7 +276,7 @@ export function UtilitySearchCombobox({
             </div>
 
             <div className="flex items-center justify-between px-0.5 text-[11px] font-medium text-[var(--ink-muted)]">
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center gap-1" role="status" aria-live="polite">
                 <Building2 className="h-3.5 w-3.5 text-[var(--amber-700)]" aria-hidden="true" />
                 {filteredItems.length} de {items.length} distribuidoras ANEEL ({states.length} UFs)
               </span>
@@ -279,7 +293,12 @@ export function UtilitySearchCombobox({
           </div>
 
           {/* Lista agrupada */}
-          <div className="max-h-72 overflow-y-auto bg-[var(--surface)] p-1.5">
+          <div
+            id={`${id}-listbox`}
+            role="listbox"
+            aria-label="Lista de concessionárias"
+            className="max-h-72 overflow-y-auto bg-[var(--surface)] p-1.5"
+          >
             {allowAllOption && (
               <button
                 type="button"

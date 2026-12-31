@@ -28,21 +28,26 @@ export function NeoPortalGdPanel({
   onGoToTracking,
 }: NeoPortalGdPanelProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedAnnouncement, setCopiedAnnouncement] = useState("");
   const beneficiarias = sheet.beneficiarias ?? [];
 
-  async function handleCopy(id: string, value: string) {
+  async function handleCopy(id: string, value: string, label: string) {
     if (!value) return;
     try {
       await navigator.clipboard.writeText(value);
       setCopiedId(id);
+      setCopiedAnnouncement(`${label} copiado para a área de transferência.`);
       setTimeout(() => setCopiedId((curr) => (curr === id ? null : curr)), 1800);
     } catch {
-      // Fallback silencioso quando navegador bloqueia clipboard sem permissão
+      setCopiedAnnouncement(`Não foi possível copiar ${label}.`);
     }
   }
 
   return (
     <Card className="border-[var(--line)] bg-[var(--surface)]" data-testid="neo-portal-gd-panel">
+      <div role="status" aria-live="polite" className="sr-only">
+        {copiedAnnouncement}
+      </div>
       <CardHeader className="border-b border-[var(--border)] pb-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
@@ -64,9 +69,10 @@ export function NeoPortalGdPanel({
               href={sheet.portal_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[var(--navy-950)] px-3.5 text-xs font-semibold text-[var(--surface)] hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--amber-600)]"
+              className="app-focus inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[var(--navy-950)] px-3.5 text-xs font-semibold text-[var(--surface)] hover:opacity-90 sm:min-h-10"
             >
               Abrir Portal GD Elektro
+              <span className="sr-only"> (abre em nova aba)</span>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           </div>
@@ -93,7 +99,7 @@ export function NeoPortalGdPanel({
                 variant="outline"
                 disabled={saving}
                 onClick={onSaveNow}
-                className="min-h-9 shrink-0 bg-[var(--surface)] text-xs"
+                className="min-h-11 shrink-0 bg-[var(--surface)] text-xs sm:min-h-9"
               >
                 <Save className="h-3.5 w-3.5" aria-hidden="true" />
                 Salvar agora
@@ -117,35 +123,35 @@ export function NeoPortalGdPanel({
                   return (
                     <div
                       key={key}
-                      className="flex items-center justify-between gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5"
+                      className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5"
                     >
-                      <div className="min-w-0">
-                        <dt className="text-[10.5px] font-medium text-[var(--ink-muted)]">
-                          {campo.rotulo}
-                        </dt>
-                        <dd className="truncate font-mono text-xs font-semibold text-[var(--ink)]">
+                      <dt className="text-[10.5px] font-medium text-[var(--ink-muted)]">
+                        {campo.rotulo}
+                      </dt>
+                      <dd className="mt-0.5 flex flex-wrap items-center justify-between gap-2">
+                        <span className="min-w-0 flex-1 break-words font-mono text-xs font-semibold text-[var(--ink)]">
                           {campo.valor || "Pendente na fonte única"}
-                        </dd>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={!campo.valor}
-                        onClick={() => void handleCopy(key, campo.valor)}
-                        aria-label={`Copiar ${campo.rotulo}`}
-                        className="inline-flex h-8 shrink-0 items-center gap-1 rounded border border-[var(--border)] px-2 text-[10.5px] font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--amber-600)]"
-                      >
-                        {isCopied ? (
-                          <>
-                            <Check className="h-3 w-3 text-[var(--success-text)]" aria-hidden="true" />
-                            Copiado
-                          </>
-                        ) : (
-                          <>
-                            <ClipboardCopy className="h-3 w-3" aria-hidden="true" />
-                            Copiar
-                          </>
-                        )}
-                      </button>
+                        </span>
+                        <button
+                          type="button"
+                          disabled={!campo.valor}
+                          onClick={() => void handleCopy(key, campo.valor, campo.rotulo)}
+                          aria-label={`Copiar ${campo.rotulo}`}
+                          className="app-focus inline-flex h-auto min-h-11 shrink-0 items-center gap-1 rounded border border-[var(--border)] px-2 py-1.5 text-[10.5px] font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] disabled:opacity-40 sm:min-h-9"
+                        >
+                          {isCopied ? (
+                            <>
+                              <Check className="h-3 w-3 text-[var(--success-text)]" aria-hidden="true" />
+                              Copiado
+                            </>
+                          ) : (
+                            <>
+                              <ClipboardCopy className="h-3 w-3" aria-hidden="true" />
+                              Copiar
+                            </>
+                          )}
+                        </button>
+                      </dd>
                     </div>
                   );
                 })}
@@ -181,12 +187,12 @@ export function NeoPortalGdPanel({
                                 key={key}
                                 type="button"
                                 disabled={!item.value}
-                                onClick={() => void handleCopy(key, item.value)}
+                                onClick={() => void handleCopy(key, item.value, `${item.label} da beneficiária ${idx + 1}`)}
                                 aria-label={`Copiar ${item.label} da beneficiária ${idx + 1}`}
-                                className="inline-flex min-h-8 items-center gap-1 rounded border border-[var(--border)] bg-[var(--surface-subtle)] px-2 text-[10.5px] font-mono font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--amber-600)]"
+                                className="app-focus inline-flex h-auto min-h-11 items-center gap-1 rounded border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-1.5 text-[10.5px] font-mono font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] disabled:opacity-40 sm:min-h-9"
                               >
                                 <span className="font-sans text-[var(--ink-muted)]">{item.label}:</span>
-                                <span>{item.value || "Pendente"}</span>
+                                <span className="break-all">{item.value || "Pendente"}</span>
                                 {isCopied ? (
                                   <Check className="h-3 w-3 text-[var(--success-text)]" aria-hidden="true" />
                                 ) : (
@@ -244,7 +250,7 @@ export function NeoPortalGdPanel({
                   <p
                     id={`doc-checklist-neo-${anexo.doc_kind}`}
                     tabIndex={-1}
-                    className="scroll-mt-48 rounded font-semibold text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-500)] lg:scroll-mt-44"
+                    className="scroll-mt-48 rounded font-semibold text-[var(--ink)] focus:outline-[3px] focus:outline-offset-2 focus:outline-[var(--focus-ring)] lg:scroll-mt-44"
                   >
                     {anexo.rotulo}
                   </p>

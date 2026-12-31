@@ -194,7 +194,7 @@ export function ProjectCrmCard({
                   <li
                     key={step.date}
                     aria-current={current ? "step" : undefined}
-                    aria-label={step.label}
+                    aria-label={`${step.label}: ${current ? "atual" : done ? "concluída" : "pendente"}`}
                   >
                     <div
                       className={cn(
@@ -228,6 +228,7 @@ export function ProjectCrmCard({
               disabled={saving}
               className="grid min-w-0 gap-3 @[320px]:grid-cols-2 @[540px]:grid-cols-3"
             >
+              <legend className="sr-only">Marcos de acompanhamento do cliente</legend>
               {milestones.map((step) => {
                 const name = step.flag === "instalado" ? "instalação" : step.label.toLowerCase();
                 const value = form[step.date];
@@ -237,7 +238,6 @@ export function ProjectCrmCard({
                       checked={completed(form, step)}
                       onChange={(event) => toggle(step, event.target.checked)}
                       label={<span className="text-xs font-semibold text-[var(--ink)]">{step.label}</span>}
-                      className="min-h-9 py-0.5"
                     />
                     <div className="relative">
                       <Input
@@ -247,9 +247,9 @@ export function ProjectCrmCard({
                         inputMode="numeric"
                         value={value ?? ""}
                         onChange={(event) => changeDate(step, maskDate(event.target.value))}
-                        className="h-10 pl-3 pr-10 font-mono text-[13px] tabular-nums"
+                        className="h-10 pl-3 pr-11 font-mono text-[13px] tabular-nums"
                       />
-                      <label className="app-focus absolute inset-y-0 right-0 grid w-10 cursor-pointer place-items-center rounded-[var(--radius-control)] text-[var(--ink-muted)] hover:text-[var(--ink)]">
+                      <label className="absolute inset-y-0 right-0 grid w-11 cursor-pointer place-items-center rounded-[var(--radius-control)] text-[var(--ink-muted)] hover:text-[var(--ink)] focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-[var(--focus-ring)]">
                         <CalendarDays className="h-4 w-4" aria-hidden="true" />
                         <input
                           type="date"

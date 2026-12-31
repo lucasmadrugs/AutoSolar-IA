@@ -700,13 +700,14 @@ export function ClientUcStep({
                   key={att.id}
                   type="button"
                   onClick={() => handleOpenAttachment(att.id)}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
+                  className="app-focus inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
                 >
-                  <ExternalLink className="h-3.5 w-3.5 text-[var(--amber-700)]" />
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[var(--amber-700)]" aria-hidden="true" />
                   <span>{att.original_filename}</span>
                   <span className="font-mono text-[10px] text-[var(--ink-muted)]">
                     ({formatFileSize(att.file_size)})
                   </span>
+                  <span className="sr-only"> (abre em nova aba)</span>
                 </button>
               ))}
             </div>
@@ -737,6 +738,7 @@ export function ClientUcStep({
                 onChange={(e) => scheduleEntryChange({ clientDocument: e.target.value })}
                 onBlur={() => void autosave.flush()}
                 aria-invalid={Boolean(docFormatError)}
+                aria-describedby={docFormatError ? "field-client_document-error" : undefined}
                 className={cn(
                   "mt-1 min-h-11 font-mono",
                   docFormatError && "border-[var(--danger)] focus-visible:ring-[var(--danger)]",
@@ -827,7 +829,7 @@ export function ClientUcStep({
       <Card className="border-[var(--border)] shadow-xs">
         <CardHeader className="border-b border-[var(--border)] pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
-            <Zap className="h-4 w-4 text-[var(--amber-500)]" />
+            <Zap className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
             2. Distribuidora e Padrão de Entrada
           </CardTitle>
           <CardDescription className="text-xs">
@@ -836,8 +838,8 @@ export function ClientUcStep({
         </CardHeader>
         <CardContent className="p-5 space-y-4">
           {loadingDossier ? (
-            <div className="flex items-center gap-2 py-4 text-xs text-[var(--ink-muted)]">
-              <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-500)]" />
+            <div role="status" className="flex items-center gap-2 py-4 text-xs text-[var(--ink-muted)]">
+              <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-500)]" aria-hidden="true" />
               Carregando configuração elétrica da UC...
             </div>
           ) : (
@@ -915,6 +917,7 @@ export function ClientUcStep({
                     onChange={(e) => scheduleEntryChange({ entranceBreakerA: e.target.value })}
                     onBlur={() => void autosave.flush()}
                     aria-invalid={Boolean(breakerFormatError)}
+                    aria-describedby={breakerFormatError ? "field-entrance_breaker_a-error" : undefined}
                     className={cn(
                       "mt-1 min-h-11 font-mono",
                       breakerFormatError && "border-[var(--danger)] focus-visible:ring-[var(--danger)]",
@@ -1023,64 +1026,72 @@ export function ClientUcStep({
 
               {/* Fotos do Padrão de Entrada e Disjuntor Geral */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-2">
-                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5">
                   <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
-                      <Camera className="h-3.5 w-3.5 text-[var(--amber-500)]" />
+                    <p id="entrance-photo-title" className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
+                      <Camera className="h-3.5 w-3.5 text-[var(--amber-500)]" aria-hidden="true" />
                       Foto do padrão de entrada
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
+                    <p id="entrance-photo-help" className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
                       {entrancePhotoUrl ? "Foto vinculada ao projeto." : "JPG, PNG ou WEBP."}
                     </p>
                   </div>
                   <label
                     htmlFor="field-entrance_photo"
-                    className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
+                    className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-[var(--focus-ring)] focus-within:shadow-[var(--focus-halo)]"
                   >
                     {uploadingPhoto === "entrance_photo" ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                     ) : entrancePhotoUrl ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success-text)]" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success-text)]" aria-hidden="true" />
                     ) : (
-                      <Upload className="h-3.5 w-3.5" />
+                      <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
-                    {entrancePhotoUrl ? "Substituir" : "Enviar foto"}
+                    <span>
+                      {entrancePhotoUrl ? "Substituir" : "Enviar foto"}
+                      <span className="sr-only"> — Foto do padrão de entrada</span>
+                    </span>
                     <input
                       id="field-entrance_photo"
                       type="file"
                       accept=".jpg,.jpeg,.png,.webp"
+                      aria-describedby="entrance-photo-help"
                       className="sr-only"
                       onChange={(e) => handlePhotoUpload("entrance_photo", e.target.files?.[0] ?? null)}
                     />
                   </label>
                 </div>
 
-                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5">
                   <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
-                      <Camera className="h-3.5 w-3.5 text-[var(--amber-500)]" />
+                    <p id="breaker-photo-title" className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
+                      <Camera className="h-3.5 w-3.5 text-[var(--amber-500)]" aria-hidden="true" />
                       Foto do disjuntor geral
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
+                    <p id="breaker-photo-help" className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
                       {breakerPhotoUrl ? "Foto vinculada ao projeto." : "Evidência da corrente nominal (A)."}
                     </p>
                   </div>
                   <label
                     htmlFor="field-breaker_photo"
-                    className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
+                    className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-[var(--focus-ring)] focus-within:shadow-[var(--focus-halo)]"
                   >
                     {uploadingPhoto === "breaker_photo" ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                     ) : breakerPhotoUrl ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success-text)]" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success-text)]" aria-hidden="true" />
                     ) : (
-                      <Upload className="h-3.5 w-3.5" />
+                      <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
-                    {breakerPhotoUrl ? "Substituir" : "Enviar foto"}
+                    <span>
+                      {breakerPhotoUrl ? "Substituir" : "Enviar foto"}
+                      <span className="sr-only"> — Foto do disjuntor geral</span>
+                    </span>
                     <input
                       id="field-breaker_photo"
                       type="file"
                       accept=".jpg,.jpeg,.png,.webp"
+                      aria-describedby="breaker-photo-help"
                       className="sr-only"
                       onChange={(e) => handlePhotoUpload("breaker_photo", e.target.files?.[0] ?? null)}
                     />
@@ -1102,24 +1113,23 @@ export function ClientUcStep({
             id="btn-step1-save-draft"
             type="button"
             variant="outline"
-            disabled={saving}
+            loading={saving}
             onClick={() => handleSave(false)}
             className="min-h-11"
           >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            {!saving && <Save className="h-4 w-4" aria-hidden="true" />}
             Salvar rascunho
           </Button>
           <Button
             id="btn-step1-continue"
             type="button"
             variant="navy"
-            disabled={saving}
+            loading={saving}
             onClick={() => handleSave(true)}
             className="min-h-11"
           >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             Salvar e Continuar
-            <ArrowRight className="h-4 w-4 text-[var(--amber-500)]" />
+            <ArrowRight className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
           </Button>
         </div>
       </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpCenter } from "@/components/HelpCenter";
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { SolarHistory } from "@/components/sizing/SolarHistory";
@@ -571,6 +572,7 @@ function ProjectDetailContent() {
                 {project.code}
               </Badge>
               <Badge variant="outline">{project.connection_type}</Badge>
+              <HelpCenter />
               <span className="text-xs text-[var(--ink-muted)]">
                 Criado em {formatDateBR(project.created_at)}
               </span>
@@ -581,10 +583,11 @@ function ProjectDetailContent() {
             <button
               type="button"
               onClick={() => handleSelectEtapa("cliente_uc")}
-              className="app-focus flex max-w-full cursor-pointer items-center gap-1.5 rounded-[var(--radius-stamp)] text-left text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] hover:underline sm:text-sm"
+              aria-label={`Editar dados de Cliente e UC: ${project.installation_address}${project.client_document ? ` · ${project.client_document}` : ""}`}
+              className="app-focus flex min-h-11 max-w-full cursor-pointer items-center gap-1.5 rounded-[var(--radius-stamp)] py-1.5 text-left text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] hover:underline sm:text-sm"
             >
               <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--ink-subtle)]" aria-hidden="true" />
-              <span className="truncate">
+              <span className="min-w-0 break-words sm:truncate">
                 {project.installation_address}
                 {project.client_document ? (
                   <>
@@ -597,9 +600,12 @@ function ProjectDetailContent() {
           </div>
 
           <div className="w-full shrink-0 space-y-1.5 sm:w-72">
-            <span className="block text-xs font-semibold text-[var(--ink-muted)]">
+            <label
+              htmlFor="project-header-utility-search"
+              className="block text-xs font-semibold text-[var(--ink-muted)]"
+            >
               Concessionária
-            </span>
+            </label>
             <UtilitySearchCombobox
               id="project-header-utility-search"
               value={project.utility_company}
@@ -770,20 +776,22 @@ function ProjectDetailContent() {
               <Button
                 type="button"
                 variant="outline"
+                className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-center"
                 onClick={() => handleSelectEtapa("cliente_uc")}
               >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
                 Voltar (Cliente e UC)
               </Button>
               <Button
                 id="btn-step2-continue"
                 type="button"
                 variant="navy"
+                className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-center"
                 loading={advancingStep}
                 onClick={() => handleContinueFromStep("equipamentos")}
               >
                 Continuar para RT e ART/TRT
-                <ArrowRight className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[var(--amber-500)]" aria-hidden="true" />
               </Button>
             </div>
           </div>
@@ -811,20 +819,22 @@ function ProjectDetailContent() {
                 <Button
                   type="button"
                   variant="outline"
+                  className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-center"
                   onClick={() => handleSelectEtapa("equipamentos")}
                 >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
                   Voltar (Equipamentos)
                 </Button>
                 <Button
                   id="btn-step3-continue"
                   type="button"
                   variant="navy"
+                  className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-center"
                   loading={advancingStep}
                   onClick={() => handleContinueFromStep("rt_art")}
                 >
                   Continuar para Documentos da concessionária
-                  <ArrowRight className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[var(--amber-500)]" aria-hidden="true" />
                 </Button>
               </div>
             </div>
@@ -838,15 +848,35 @@ function ProjectDetailContent() {
               role="tablist"
               aria-label="Seções de documentos da concessionária"
               className="surface-sheet inline-flex w-full flex-wrap gap-1.5 p-1.5 sm:w-auto"
+              onKeyDown={(e) => {
+                if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+                const tabs = Array.from(
+                  e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+                );
+                const idx = tabs.indexOf(e.target as HTMLButtonElement);
+                if (idx < 0 || tabs.length === 0) return;
+                e.preventDefault();
+                const nextIdx =
+                  e.key === "Home"
+                    ? 0
+                    : e.key === "End"
+                      ? tabs.length - 1
+                      : (idx + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+                const nextTab = tabs[nextIdx];
+                setEtapa4View(nextTab.id === "tab-etapa4-avancado" ? "avancado" : "documentos");
+                nextTab.focus();
+              }}
             >
               <button
                 id="tab-etapa4-documentos"
                 role="tab"
                 type="button"
+                tabIndex={etapa4View === "documentos" ? 0 : -1}
                 aria-selected={etapa4View === "documentos"}
+                aria-controls="panel-etapa4-documentos"
                 onClick={() => setEtapa4View("documentos")}
                 className={cn(
-                  "app-focus inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 text-xs font-semibold transition-colors duration-[var(--duration-quick)] sm:flex-none",
+                  "app-focus inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 py-2 text-center text-xs font-semibold transition-colors duration-[var(--duration-quick)] sm:flex-none",
                   etapa4View === "documentos"
                     ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
                     : "text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]",
@@ -854,7 +884,7 @@ function ProjectDetailContent() {
               >
                 <FileCheck2
                   className={cn(
-                    "h-4 w-4",
+                    "h-4 w-4 shrink-0",
                     etapa4View === "documentos"
                       ? "text-[var(--amber-400)]"
                       : "text-[var(--ink-muted)]",
@@ -867,10 +897,12 @@ function ProjectDetailContent() {
                 id="tab-etapa4-avancado"
                 role="tab"
                 type="button"
+                tabIndex={etapa4View === "avancado" ? 0 : -1}
                 aria-selected={etapa4View === "avancado"}
+                aria-controls="panel-etapa4-avancado"
                 onClick={() => setEtapa4View("avancado")}
                 className={cn(
-                  "app-focus inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 text-xs font-semibold transition-colors duration-[var(--duration-quick)] sm:flex-none",
+                  "app-focus inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 py-2 text-center text-xs font-semibold transition-colors duration-[var(--duration-quick)] sm:flex-none",
                   etapa4View === "avancado"
                     ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
                     : "text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]",
@@ -878,7 +910,7 @@ function ProjectDetailContent() {
               >
                 <FolderCog
                   className={cn(
-                    "h-4 w-4",
+                    "h-4 w-4 shrink-0",
                     etapa4View === "avancado"
                       ? "text-[var(--amber-400)]"
                       : "text-[var(--ink-muted)]",
@@ -890,38 +922,42 @@ function ProjectDetailContent() {
             </div>
 
             {etapa4View === "documentos" ? (
-              <UtilityDocumentsStep
-                key={`${project.id}-${flow.manifesto.identidade.id}-${reloadNonce}`}
-                project={project}
-                flow={flow}
-                focusSubetapa={focusSubetapa}
-                focusField={focusField}
-                coordinator={coordinator}
-                onReloadProject={reloadProjectAndFlow}
-                onNavigateEtapa={(step, field) => handleSelectEtapa(step, null, field)}
-                onFlowUpdated={(nextFlow) => {
-                  setFlow(nextFlow);
-                  if (nextFlow.etapa_atual !== activeEtapa) {
-                    setActiveEtapa(nextFlow.etapa_atual);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }
-                }}
-                onProjectUpdated={() => {
-                  refreshSavedProject();
-                }}
-              />
+              <div id="panel-etapa4-documentos" role="tabpanel" aria-labelledby="tab-etapa4-documentos">
+                <UtilityDocumentsStep
+                  key={`${project.id}-${flow.manifesto.identidade.id}-${reloadNonce}`}
+                  project={project}
+                  flow={flow}
+                  focusSubetapa={focusSubetapa}
+                  focusField={focusField}
+                  coordinator={coordinator}
+                  onReloadProject={reloadProjectAndFlow}
+                  onNavigateEtapa={(step, field) => handleSelectEtapa(step, null, field)}
+                  onFlowUpdated={(nextFlow) => {
+                    setFlow(nextFlow);
+                    if (nextFlow.etapa_atual !== activeEtapa) {
+                      setActiveEtapa(nextFlow.etapa_atual);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }
+                  }}
+                  onProjectUpdated={() => {
+                    refreshSavedProject();
+                  }}
+                />
+              </div>
             ) : (
-              <HomologationDossierTab
-                key={`${project.id}-${project.utility_company}-${reloadNonce}`}
-                project={project}
-                onNavigateEtapa={(step, subetapa, field) =>
-                  handleSelectEtapa(step, subetapa ?? null, field ?? null)
-                }
-                onConfigUpdated={() => {
-                  void refreshFlow(project.id);
-                  refreshSavedProject();
-                }}
-              />
+              <div id="panel-etapa4-avancado" role="tabpanel" aria-labelledby="tab-etapa4-avancado">
+                <HomologationDossierTab
+                  key={`${project.id}-${project.utility_company}-${reloadNonce}`}
+                  project={project}
+                  onNavigateEtapa={(step, subetapa, field) =>
+                    handleSelectEtapa(step, subetapa ?? null, field ?? null)
+                  }
+                  onConfigUpdated={() => {
+                    void refreshFlow(project.id);
+                    refreshSavedProject();
+                  }}
+                />
+              </div>
             )}
           </div>
         )}
@@ -947,20 +983,22 @@ function ProjectDetailContent() {
                 <Button
                   type="button"
                   variant="outline"
+                  className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-center"
                   onClick={() => handleSelectEtapa("documentos_concessionaria")}
                 >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
                   Voltar (Documentos da concessionária)
                 </Button>
                 <Button
                   id="btn-step5-continue"
                   type="button"
                   variant="navy"
+                  className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-center"
                   loading={advancingStep}
                   onClick={() => handleContinueFromStep("diagramas")}
                 >
                   Continuar para Revisão final
-                  <ArrowRight className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[var(--amber-500)]" aria-hidden="true" />
                 </Button>
               </div>
             }
