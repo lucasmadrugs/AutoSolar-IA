@@ -105,7 +105,7 @@ function BetaChallenge({
           }
         }}
       />
-      <div ref={host} className="min-w-0" aria-label="Verificação anti-bot" />
+      <div ref={host} className="flex min-w-0 justify-center" aria-label="Verificação anti-bot" />
     </>
   );
 }
