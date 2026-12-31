@@ -2017,6 +2017,7 @@ def _build_all_dossier_artifacts(
     *,
     include_dxf: bool = True,
     include_zip_extras: bool = True,
+    can_export_editables: bool,
     font_config: Any = None,
 ) -> tuple[HomologationDossierResponse, dict[str, bytes]]:
     """Constrói os arquivos padronizados do dossiê de homologação compartilhando FontConfiguration e liberando memória intermediária."""
@@ -2058,6 +2059,7 @@ def _build_all_dossier_artifacts(
                 dossier,
                 eng_cpfl,
                 coords_cpfl,
+                can_export_editables=can_export_editables,
                 mod_doc=mod_doc,
                 inv_doc=inv_doc,
                 font_config=fc,
@@ -2233,6 +2235,7 @@ def generate_homologation_zip(
         config_override,
         include_dxf=include_dxf,
         include_zip_extras=True,
+        can_export_editables=include_dxf,
     )
     if export_mode != "pronto":
         if is_ess(project.utility_company) and "00_Pendencias.txt" in files:
@@ -2310,6 +2313,7 @@ def generate_unified_dossier_pdf(
     config_override: HomologationConfigInput | None = None,
     *,
     export_mode: str = "estudo",
+    can_export_editables: bool = False,
 ) -> tuple[bytes, str]:
     """Mescla os PDFs do dossiê em um único PDF com capa institucional, declaração de escopo/modelos e índice paginado."""
     from app.services.dossier_manifest import reject_unsaved_export
@@ -2326,6 +2330,7 @@ def generate_unified_dossier_pdf(
         config_override,
         include_dxf=False,
         include_zip_extras=False,
+        can_export_editables=can_export_editables,
         font_config=fc,
     )
     # O fluxo inicial avalia a versão salva. O ZIP também confere o manifesto,

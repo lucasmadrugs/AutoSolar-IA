@@ -1913,6 +1913,35 @@ def test_editables_outside_free_energisa_zip_and_official_sheet(env):
                 assert SHEET not in zf.read("00_Pendencias.txt").decode("utf-8", errors="ignore")
 
 
+def _assert_cpfl_notice(text: str, *, free: bool) -> None:
+    normalized = " ".join(text.lower().split())
+    assert "espelho não substitui" in normalized
+    assert ("pacote grátis não inclui" in normalized) is free
+    assert "os anexos são preenchidos aqui" not in normalized
+
+
+def _assert_cpfl_pdf_notice(content: bytes, *, free: bool) -> None:
+    pages = PdfReader(io.BytesIO(content)).pages
+    _assert_cpfl_notice(" ".join(page.extract_text() for page in pages), free=free)
+
+
+def _assert_cpfl_responses(client: TestClient, url: str, *, free: bool) -> None:
+    flow = client.get(f"{url}/guided-flow")
+    assert flow.status_code == 200
+    _assert_cpfl_notice(flow.json()["cpfl_portal"]["aviso"], free=free)
+    if not free:
+        mirror = client.post(f"{url}/homologation/document/cpfl_portal_mirror", json={})
+        assert mirror.status_code == 200
+        _assert_cpfl_pdf_notice(mirror.content, free=False)
+    unified = client.post(
+        f"{url}/homologation/dossier/unified-pdf?export_mode=estudo",
+        headers={"X-Declaracao": "revisao-tecnica-v1"},
+        json={},
+    )
+    assert unified.status_code == 200
+    _assert_cpfl_pdf_notice(unified.content, free=free)
+
+
 def test_editables_outside_free_cpfl_zip_and_anexos(env):
     """Decisão 29/12: CPFL grátis bloqueia Anexos E/F/G.1/G.2 sem consumir slot; ZIP omite editáveis com aviso honesto; com concessão libera e registra."""
 
@@ -1975,12 +2004,8 @@ def test_editables_outside_free_cpfl_zip_and_anexos(env):
         )
         assert mirror.status_code == 200 and mirror.content.startswith(b"%PDF-"), mirror.text
 
-        def mirror_text(content: bytes) -> str:
-            pages = PdfReader(io.BytesIO(content)).pages
-            return " ".join(" ".join(page.extract_text() for page in pages).split())
-
-        notice = mirror_text(mirror.content).lower()
-        assert "pacote grátis não inclui" in notice and "os anexos são preenchidos aqui" not in notice
+        _assert_cpfl_pdf_notice(mirror.content, free=True)
+        _assert_cpfl_responses(c, f"/api/v1/projects/{pid}", free=True)
         preview = c.get(f"/api/v1/projects/{pid}/homologation")
         assert preview.status_code == 200
         dossier = preview.json()
@@ -2018,7 +2043,7 @@ def test_editables_outside_free_cpfl_zip_and_anexos(env):
             assert "Anexos oficiais E (.docx), F (.xlsx) e G.1/G.2 (.xlsx/.docx)" in pendencias
             assert "não compõe dossiê completo" in pendencias
 
-            assert "pacote grátis não inclui" in mirror_text(zf.read("08_Espelho_Portal_Servico60_CPFL.pdf")).lower()
+            _assert_cpfl_pdf_notice(zf.read("08_Espelho_Portal_Servico60_CPFL.pdf"), free=True)
             assert "Anexo G aplicável, ausente do pacote grátis" in pendencias
 
         # 4. Admin concede grant_dxf_access -> E/F/G.1 liberados e registrados + ZIP com .dxf/.docx/.xlsx.
@@ -2056,6 +2081,7 @@ def test_editables_outside_free_cpfl_zip_and_anexos(env):
         )
         assert zip_paid.status_code == 200, zip_paid.text
         with zipfile.ZipFile(io.BytesIO(zip_paid.content)) as zf:
+            _assert_cpfl_pdf_notice(zf.read("08_Espelho_Portal_Servico60_CPFL.pdf"), free=False)
             paid_names = set(zf.namelist())
             assert {
                 "03_Diagrama_Unifilar.dxf",
@@ -2063,6 +2089,8 @@ def test_editables_outside_free_cpfl_zip_and_anexos(env):
                 "Formul_rio_Anexo_F_-_GED_15303.xlsx",
                 "Anexo_G.1_-_Formulário_de_Cadastro_de_Beneficiárias_participantes_do_SCEE.xlsx",
             } <= paid_names, paid_names
+
+        _assert_cpfl_responses(c, f"/api/v1/projects/{pid}", free=False)
 
         # 5. Revogar grant volta a bloquear cpfl_anexo_f.
         rev = admin_c.post(
@@ -2135,6 +2163,7 @@ def test_second_account_cannot_repeat_free_zip_and_paid_right_is_project_scoped(
         with zipfile.ZipFile(io.BytesIO(paid.content)) as zf:
             assert b"SECTION" in zf.read("03_Diagrama_Unifilar.dxf")
             if utility == "CPFL Paulista":
+                _assert_cpfl_pdf_notice(zf.read("08_Espelho_Portal_Servico60_CPFL.pdf"), free=False)
                 assert zf.read("Formul_rio__Anexo_E_-_GED_15303.docx").startswith(b"PK")
                 assert zf.read("Formul_rio_Anexo_F_-_GED_15303.xlsx").startswith(b"PK")
             else:
@@ -2150,3 +2179,5 @@ def test_second_account_cannot_repeat_free_zip_and_paid_right_is_project_scoped(
             assert db.scalars(select(ExtractionLedgerEvent.entitlement_source).where(
                 ExtractionLedgerEvent.project_id == project["id"]
             )).all() == ["paid_project", "paid_project"]
+        if utility == "CPFL Paulista":
+            _assert_cpfl_responses(second, url, free=False)

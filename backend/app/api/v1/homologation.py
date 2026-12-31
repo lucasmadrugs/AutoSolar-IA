@@ -891,6 +891,7 @@ def download_individual_homologation_pdf(
                 filename, pdf_bytes = cpfl_forms.generate_package_files(
                     project, _merge_config(project, payload), profile, dossier.sigla_distribuidora,
                     dossier, eng_cpfl, coords_cpfl, mod_doc=mod_doc, inv_doc=inv_doc, key=doc_key,
+                    can_export_editables=preflight.allow_dxf,
                 )
                 if filename.lower().endswith(".docx"):
                     media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -1214,7 +1215,8 @@ def download_homologation_unified_pdf(
         with metered_operation(db, ctx, "pdf"):
             _check_export(db, project, profile, export_mode, payload)
             pdf_bytes, pdf_name = generate_unified_dossier_pdf(
-                db, project, profile, config_override=payload, export_mode=export_mode
+                db, project, profile, config_override=payload, export_mode=export_mode,
+                can_export_editables=preflight.allow_dxf,
             )
     except HTTPException:
         raise
