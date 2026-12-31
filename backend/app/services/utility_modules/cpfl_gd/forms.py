@@ -443,6 +443,7 @@ def generate_package_files(
     inv_doc: Any = None,
     *,
     key: str | None = None,
+    can_export_editables: bool = False,
     font_config: Any = None,
 ) -> dict[str, bytes] | tuple[str, bytes]:
     """Gera os arquivos oficiais CPFL SP (E, F, G.1 ou G.2 condicional, e PDF espelho Serviço 60)."""
@@ -472,7 +473,10 @@ def generate_package_files(
     if key in (None, "cpfl_anexo_g2") and "cpfl_anexo_g2" in applicable:
         result[FILES["anexo_g2"]] = fill_anexo_g2(project, cfg)
     if key in (None, "cpfl_portal_mirror"):
-        sheet = build_cpfl_portal_sheet(project, profile, dossier, eng, coords_bundle or {}, extra)
+        sheet = build_cpfl_portal_sheet(
+            project, profile, dossier, eng, coords_bundle or {}, extra,
+            can_export_editables=can_export_editables,
+        )
         result[PORTAL_MIRROR_PDF] = render_portal_mirror_pdf(sheet, project, font_config=font_config)
 
     if key:

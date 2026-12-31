@@ -377,7 +377,7 @@ export function ClientSiteTab({
             </p>
           </div>
           <Button variant="outline" type="button" onClick={() => setShowUpload(!showUpload)}>
-            <Upload />
+            <Upload aria-hidden="true" />
             Conferir fatura
           </Button>
         </div>
@@ -499,7 +499,7 @@ export function ClientSiteTab({
             address={address}
           />
           <Button variant="outline" type="button" disabled={working} onClick={() => save()}>
-            <Save />
+            <Save aria-hidden="true" />
             Salvar dados
           </Button>
         </div>
@@ -512,7 +512,7 @@ export function ClientSiteTab({
       <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 font-sans text-lg font-bold">
-            <MapPinned size={19} className="text-[var(--amber-700)]" />
+            <MapPinned size={19} className="text-[var(--amber-700)]" aria-hidden="true" />
             Mapa da instalação
           </h2>
           <select

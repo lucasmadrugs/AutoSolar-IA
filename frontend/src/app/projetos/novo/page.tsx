@@ -116,7 +116,7 @@ const STEPS: { id: 1 | 2; title: string; subtitle: string }[] = [
 
 export default function NewProjectWizardPage() {
   return (
-    <React.Suspense fallback={<Loader2 aria-label="Abrindo novo projeto" className="mx-auto my-8 size-6 animate-spin text-[var(--amber-600)]" />}>
+    <React.Suspense fallback={<Loader2 role="img" aria-label="Abrindo novo projeto" className="mx-auto my-8 size-6 animate-spin text-[var(--amber-600)]" />}>
       <WizardRoute />
     </React.Suspense>
   );
@@ -637,7 +637,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--navy-950)] text-[var(--amber-600)]">
-                    <MapPin className="h-4 w-4" />
+                    <MapPin className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <div>
                     <CardTitle className="text-base">Dados do Cliente</CardTitle>
@@ -648,7 +648,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                 </div>
                 {extractionResult && (
                   <Badge variant="emerald" className="hidden sm:inline-flex">
-                    <CheckCircle2 className="h-3 w-3" />
+                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                     Fatura anexada
                   </Badge>
                 )}
@@ -742,7 +742,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                       onClick={() => setNormasDrawerOpen(true)}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] hover:bg-[var(--amber-bg)] transition-colors cursor-pointer"
                     >
-                      <Scale className="h-3 w-3 text-[var(--amber-700)]" />
+                      <Scale className="h-3 w-3 text-[var(--amber-700)]" aria-hidden="true" />
                       Ver exigências e modelos da {selectedUtilityMeta?.short_name || utilityCompany}
                     </button>
                   </div>
@@ -810,9 +810,9 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                 >
                   <span>CPF/CNPJ, contatos e observações (opcional)</span>
                   {showOptionalClient ? (
-                    <ChevronUp className="h-4 w-4" />
+                    <ChevronUp className="h-4 w-4" aria-hidden="true" />
                   ) : (
-                    <ChevronDown className="h-4 w-4" />
+                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
                   )}
                 </button>
 
@@ -868,7 +868,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--navy-950)] text-[var(--amber-600)]">
-                    <FileText className="h-4 w-4" />
+                    <FileText className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <div>
                     <CardTitle className="text-base">Fatura e Consumo</CardTitle>
@@ -935,9 +935,9 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                   >
                     <span>Detalhar mês a mês (12 meses)</span>
                     {showDetailedMonths ? (
-                      <ChevronUp className="h-4 w-4 text-[var(--ink-muted)]" />
+                      <ChevronUp className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden="true" />
                     ) : (
-                      <ChevronDown className="h-4 w-4 text-[var(--ink-muted)]" />
+                      <ChevronDown className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden="true" />
                     )}
                   </button>
                 </div>
@@ -977,7 +977,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
               }}
             >
               Continuar para Equipamentos
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
         </div>
@@ -991,7 +991,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
               <CardHeader className="pb-3">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--navy-950)] text-[var(--amber-600)]">
-                    <Cpu className="h-4 w-4" />
+                    <Cpu className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <div>
                     <CardTitle className="text-base">Escolha dos Equipamentos</CardTitle>
@@ -1020,7 +1020,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                       onClick={() => { setEquipmentMode(mode); setFormError(null); }}
                       className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center text-[11px] font-bold text-[var(--ink-muted)] transition hover:bg-[var(--surface-subtle)] aria-pressed:bg-[var(--navy-950)] aria-pressed:text-[var(--surface)] sm:flex-row sm:gap-2 sm:text-xs"
                     >
-                      <Icon className="size-4 shrink-0 text-[var(--amber-600)]" />
+                      <Icon className="size-4 shrink-0 text-[var(--amber-600)]" aria-hidden="true" />
                       {label}
                     </button>
                   ))}
@@ -1073,7 +1073,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                             "h-3.5 w-3.5",
                             popularOnly && "fill-[var(--amber-500)] text-[var(--amber-600)]",
                           )}
-                        />
+                        aria-hidden="true" />
                         Mais Usados BR
                       </button>
                       {user?.platform_permissions?.includes("global_catalog:sync") && (
@@ -1087,9 +1087,9 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                           className="h-8 text-xs"
                         >
                           {syncingSuppliers ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--amber-600)]" />
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--amber-600)]" aria-hidden="true" />
                           ) : (
-                            <RefreshCw className="h-3.5 w-3.5 text-[var(--amber-600)]" />
+                            <RefreshCw className="h-3.5 w-3.5 text-[var(--amber-600)]" aria-hidden="true" />
                           )}
                           Sincronizar Fornecedores
                         </Button>
@@ -1117,7 +1117,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                             }
                             className="inline-flex items-center gap-1 text-xs font-bold text-[var(--ink)] hover:text-[var(--amber-700)] cursor-pointer"
                           >
-                            <Eye className="h-3.5 w-3.5 text-[var(--amber-600)]" />
+                            <Eye className="h-3.5 w-3.5 text-[var(--amber-600)]" aria-hidden="true" />
                             Averiguar Datasheet
                           </button>
                         )}
@@ -1161,7 +1161,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                             }
                             className="inline-flex items-center gap-1 text-xs font-bold text-[var(--ink)] hover:text-[var(--amber-700)] cursor-pointer"
                           >
-                            <Eye className="h-3.5 w-3.5 text-[var(--amber-600)]" />
+                            <Eye className="h-3.5 w-3.5 text-[var(--amber-600)]" aria-hidden="true" />
                             Averiguar Datasheet
                           </button>
                         )}
@@ -1240,6 +1240,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                             variant="outline"
                             size="icon"
                             className="h-9 w-9"
+                            aria-label="Diminuir quantidade de módulos"
                             onClick={() =>
                               setCompleteOverrides({
                                 ...completeOverrides,
@@ -1252,7 +1253,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                               })
                             }
                           >
-                            <Minus className="h-3.5 w-3.5" />
+                            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                           </Button>
                           <Input
                             type="number"
@@ -1273,6 +1274,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                             variant="outline"
                             size="icon"
                             className="h-9 w-9"
+                            aria-label="Aumentar quantidade de módulos"
                             onClick={() =>
                               setCompleteOverrides({
                                 ...completeOverrides,
@@ -1283,7 +1285,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                               })
                             }
                           >
-                            <Plus className="h-3.5 w-3.5" />
+                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                           </Button>
                         </div>
                       </div>
@@ -1311,7 +1313,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                 )}
 
                 <div className="flex items-center gap-2 rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)]/60 px-3.5 py-2.5 text-xs text-[var(--success-text)]">
-                  <FileCheck2 className="h-4 w-4 shrink-0 text-[var(--success-text)]" />
+                  <FileCheck2 className="h-4 w-4 shrink-0 text-[var(--success-text)]" aria-hidden="true" />
                   <span>
                     O dossiê inclui as fichas disponíveis. Confira os registros INMETRO aplicáveis.
                   </span>
@@ -1321,7 +1323,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
 
             <div className="flex items-center justify-between gap-3">
               <Button type="button" variant="outline" disabled={saving} onClick={() => setStep(1)}>
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Voltar para Dados e Fatura
               </Button>
             </div>

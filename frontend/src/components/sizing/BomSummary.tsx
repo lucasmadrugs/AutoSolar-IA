@@ -88,7 +88,7 @@ export function BomSummary({ s }: { s: QuickSizingResponse }) {
       </div>
       <details className="group rounded-xl border border-[var(--border)]">
         <summary className="flex cursor-pointer items-center gap-2 p-3 text-xs font-bold">
-          <Wallet className="size-4 shrink-0 text-[var(--amber-600)]" />
+          <Wallet className="size-4 shrink-0 text-[var(--amber-600)]" aria-hidden="true" />
           <div className="flex flex-1 flex-wrap items-center gap-x-4 gap-y-1">
             Impacto no custo
             <span className="font-medium text-[var(--ink-muted)]">
@@ -104,7 +104,7 @@ export function BomSummary({ s }: { s: QuickSizingResponse }) {
               {!noPrices ? money(t.final) : "Não precificado"}
             </span>
           </div>
-          <ChevronDown className="size-4 shrink-0 group-open:rotate-180" />
+          <ChevronDown className="size-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
         </summary>
         <div className="grid gap-x-8 gap-y-2 border-t border-[var(--border)] p-3 text-xs sm:grid-cols-2">
           {Object.entries(t.categories).map(([name, value]) => {
@@ -137,14 +137,14 @@ export function BomSummary({ s }: { s: QuickSizingResponse }) {
       >
         <summary className="flex cursor-pointer items-center gap-2 font-semibold">
           {alerts.length ? (
-            <AlertTriangle className="size-4 shrink-0" />
+            <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
           ) : (
-            <CircleCheck className="size-4" />
+            <CircleCheck className="size-4" aria-hidden="true" />
           )}
           {critical.length}{" "}
           {critical.length === 1 ? "erro crítico" : "erros críticos"} ·{" "}
           {warnings.length} avisos normativos
-          <ChevronDown className="ml-auto size-4 shrink-0 group-open:rotate-180" />
+          <ChevronDown className="ml-auto size-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
         </summary>
         {[...critical, ...warnings].map((a) => (
           <p

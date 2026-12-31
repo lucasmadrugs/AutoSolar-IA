@@ -1968,6 +1968,14 @@ def generate_unifilar_pdf(
     return dxf_bytes, pdf_bytes
 
 
+CPFL_FREE_NOTE = (
+    "Atenção CPFL (pacote grátis): os Anexos oficiais E (.docx), F (.xlsx) e G.1/G.2 (.xlsx/.docx) "
+    "só existem em formato editável (sem equivalente PDF oficial nesta versão) e ficam reservados "
+    "a projetos pagos ou com concessão do administrador. O pacote grátis CPFL entrega o Espelho do Serviço 60 "
+    "e os documentos técnicos em PDF e não compõe dossiê completo para protocolo sem os anexos editáveis."
+)
+
+
 EDITABLE_EXPORT_EXTENSIONS: tuple[str, ...] = (
     ".dxf",
     ".svg",
@@ -1985,6 +1993,21 @@ def _is_editable_export_file(filename: str) -> bool:
     return filename.lower().endswith(EDITABLE_EXPORT_EXTENSIONS)
 
 
+def limit_pdf_only_dossier(dossier: HomologationDossierResponse) -> None:
+    """A prévia da API deve anunciar apenas os arquivos disponíveis neste pacote."""
+    from app.services.utility_modules.cpfl_gd.profiles import is_sp_automatic
+
+    dossier.package_files = [
+        item for item in dossier.package_files if not _is_editable_export_file(item.filename)
+    ]
+    if is_sp_automatic(dossier.sigla_distribuidora):
+        dossier.entregaveis = {
+            key: value for key, value in dossier.entregaveis.items()
+            if key not in {"anexo_e", "anexo_f", "anexo_g1", "anexo_g2"}
+        }
+        dossier.alertas_normativos.append(CPFL_FREE_NOTE)
+
+
 @reuse_verified_pdf()
 def _build_all_dossier_artifacts(
     db: Session,
@@ -1994,6 +2017,7 @@ def _build_all_dossier_artifacts(
     *,
     include_dxf: bool = True,
     include_zip_extras: bool = True,
+    can_export_editables: bool,
     font_config: Any = None,
 ) -> tuple[HomologationDossierResponse, dict[str, bytes]]:
     """Constrói os arquivos padronizados do dossiê de homologação compartilhando FontConfiguration e liberando memória intermediária."""
@@ -2035,6 +2059,7 @@ def _build_all_dossier_artifacts(
                 dossier,
                 eng_cpfl,
                 coords_cpfl,
+                can_export_editables=can_export_editables,
                 mod_doc=mod_doc,
                 inv_doc=inv_doc,
                 font_config=fc,
@@ -2118,12 +2143,6 @@ def _build_all_dossier_artifacts(
         "Pacote grátis somente em PDF: diagramas .DXF, planilhas Excel (.XLSX/.XLSM), "
         "documentos Word (.DOCX) e CSV editáveis ficam disponíveis em projetos pagos ou com concessão do administrador."
     )
-    cpfl_free_note = (
-        "Atenção CPFL (pacote grátis): os Anexos oficiais E (.docx), F (.xlsx) e G.1/G.2 (.xlsx/.docx) "
-        "só existem em formato editável (sem equivalente PDF oficial nesta versão) e ficam reservados "
-        "a projetos pagos ou com concessão do administrador. O pacote grátis CPFL entrega o Espelho do Serviço 60 "
-        "e os documentos técnicos em PDF e não compõe dossiê completo para protocolo sem os anexos editáveis."
-    )
     if dossier.official_forms:
         if include_zip_extras:
             listed_official = [
@@ -2157,7 +2176,7 @@ def _build_all_dossier_artifacts(
                 *dossier.alertas_normativos,
             ]
             if not include_dxf:
-                lines.append(cpfl_free_note)
+                lines.append(CPFL_FREE_NOTE)
                 lines.append(pdf_only_note)
             files["00_Pendencias.txt"] = "\n".join(lines).encode()
         return dossier, files
@@ -2216,6 +2235,7 @@ def generate_homologation_zip(
         config_override,
         include_dxf=include_dxf,
         include_zip_extras=True,
+        can_export_editables=include_dxf,
     )
     if export_mode != "pronto":
         if is_ess(project.utility_company) and "00_Pendencias.txt" in files:
@@ -2293,6 +2313,7 @@ def generate_unified_dossier_pdf(
     config_override: HomologationConfigInput | None = None,
     *,
     export_mode: str = "estudo",
+    can_export_editables: bool = False,
 ) -> tuple[bytes, str]:
     """Mescla os PDFs do dossiê em um único PDF com capa institucional, declaração de escopo/modelos e índice paginado."""
     from app.services.dossier_manifest import reject_unsaved_export
@@ -2309,6 +2330,7 @@ def generate_unified_dossier_pdf(
         config_override,
         include_dxf=False,
         include_zip_extras=False,
+        can_export_editables=can_export_editables,
         font_config=fc,
     )
     # O fluxo inicial avalia a versão salva. O ZIP também confere o manifesto,

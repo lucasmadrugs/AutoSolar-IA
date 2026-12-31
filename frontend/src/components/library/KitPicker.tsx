@@ -60,7 +60,7 @@ export function KitPicker({
   if (!kits.length)
     return (
       <div className="rounded-xl border border-dashed border-[var(--line)] px-4 py-6 text-center">
-        <Boxes className="mx-auto mb-2 size-6 text-[var(--ink-muted)]" />
+        <Boxes className="mx-auto mb-2 size-6 text-[var(--ink-muted)]" aria-hidden="true" />
         <p className="text-sm font-bold">Sua empresa ainda não tem kits</p>
         <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-[var(--ink-muted)]">
           {inProject
@@ -106,7 +106,7 @@ export function KitPicker({
       </div>
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
-          <Search className="absolute left-3 top-3 size-4 text-[var(--ink-muted)]" />
+          <Search className="absolute left-3 top-3 size-4 text-[var(--ink-muted)]" aria-hidden="true" />
           <Input
             type="search"
             aria-label="Buscar kits"
@@ -123,7 +123,7 @@ export function KitPicker({
           onClick={() => setFilters(!filters)}
           className="h-10 px-3 text-xs"
         >
-          <SlidersHorizontal className="size-4" />
+          <SlidersHorizontal className="size-4" aria-hidden="true" />
           Filtros
         </Button>
       </div>
@@ -183,7 +183,7 @@ export function KitPicker({
             onClick={() => setOrder(key)}
             className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-2 font-semibold hover:bg-[var(--surface-subtle)] aria-pressed:bg-[var(--navy-950)] aria-pressed:text-[var(--surface)]"
           >
-            {key === "stars" && <Star className="size-3.5 text-[var(--amber-600)]" />}
+            {key === "stars" && <Star className="size-3.5 text-[var(--amber-600)]" aria-hidden="true" />}
             {title}
           </button>
         ))}
@@ -221,7 +221,7 @@ export function KitPicker({
                   {formatKwpBR(s.kwp)} kWp
                 </strong>
                 {item.favorito && (
-                  <Star
+                  <Star role="img"
                     aria-label="Favorito"
                     className="size-4 shrink-0 fill-[var(--amber-500)] text-[var(--amber-600)]"
                   />
@@ -231,7 +231,7 @@ export function KitPicker({
                     Potência mais próxima
                   </span>
                 )}
-                <ArrowRight className="ml-auto size-4 shrink-0 text-[var(--ink-muted)]" />
+                <ArrowRight className="ml-auto size-4 shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
               </span>
               <strong className="block text-sm text-[var(--ink)]">
                 {item.nome}

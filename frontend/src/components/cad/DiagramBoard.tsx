@@ -141,8 +141,8 @@ function RegionList({ model, select, insert, busy }: {
             <button key={z.zone_id} type="button" onClick={() => select(z.zone_id)}
               className="app-focus flex min-h-11 w-full cursor-pointer items-center gap-2 border-b border-[var(--border)] px-1 py-2.5 text-left text-xs font-semibold hover:text-[var(--amber-700)] sm:min-h-9">
               <span className="min-w-0 flex-1 break-words">{z.label}</span>
-              {model.overrides_ativos[z.zone_id] && <Check aria-label="Personalizado" size={14} className="text-[var(--success)]" />}
-              {z.locked_by_norm && <LockKeyhole size={13} aria-label="Conteúdo normativo" className="text-[var(--amber-700)]" />}
+              {model.overrides_ativos[z.zone_id] && <Check role="img" aria-label="Personalizado" size={14} className="text-[var(--success)]" />}
+              {z.locked_by_norm && <LockKeyhole role="img" size={13} aria-label="Conteúdo normativo" className="text-[var(--amber-700)]" />}
               <ChevronRight size={14} aria-hidden="true" className="text-[var(--ink-subtle)]" />
             </button>
           ))}

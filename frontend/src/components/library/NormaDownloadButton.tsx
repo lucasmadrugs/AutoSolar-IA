@@ -31,7 +31,7 @@ export function NormaDownloadButton({ doc, children, ...props }: Props) {
   return (
     <>
       <Button type="button" size="sm" {...props} onClick={download} disabled={pending}>
-        {pending ? <Loader2 className="animate-spin" /> : <Download />}
+        {pending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
         {children}
       </Button>
       {error && <span role="alert" className="basis-full text-xs text-[var(--danger-text)]">{error}</span>}

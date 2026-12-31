@@ -172,7 +172,7 @@ def evaluate_findings(project, code: str, cfg: dict, site, extra_fields: dict, e
     return _evaluate_findings(project, code, cfg, site, extra_fields, entry, checks)
 
 
-def _base_manifest():
+def _base_manifest(code: str):
     from .manifest import (
         EscopoDeclarado,
         ForaDeEscopoItem,
@@ -185,6 +185,7 @@ def _base_manifest():
         ValidacaoManifesto,
     )
 
+    slug = next(slug for slug, sigla in BY_SLUG.items() if sigla == code)
     return ManifestoModulo(
         identidade=IdentidadeManifesto(
             id=ID,
@@ -197,7 +198,7 @@ def _base_manifest():
                     revisao="v13.0",
                     vigencia="22/12/2025 (PDF integral pendente de upload manual — WAF Cloudflare)",
                     vigencia_confirmada=False,
-                    evidencia="specs/unifilar/cpfl-paulista.json · SHA-256 f73816e2...3c21f",
+                    evidencia=f"specs/unifilar/{slug}.json · SHA-256 f73816e2...3c21f",
                 ),
                 NormaReferencia(
                     codigo="DIST-13-2026-RE-NOR (GED 13)",
@@ -205,7 +206,7 @@ def _base_manifest():
                     revisao="v46.0",
                     vigencia="19/03/2026 (tabelas A1–C11 conferidas nos recortes locais v44.0 de 04/08/2025)",
                     vigencia_confirmada=False,
-                    evidencia="specs/unifilar/cpfl-paulista.json · SHA-256 f3f9516e...8d17a",
+                    evidencia=f"specs/unifilar/{slug}.json · SHA-256 f3f9516e...8d17a",
                     divergencia="Recortes locais em disco pertencem à v44.0; fontes públicas de 2026 confirmam v46.0 com mesmas faixas A1–C11.",
                 ),
                 NormaReferencia(
@@ -217,7 +218,7 @@ def _base_manifest():
                     evidencia="docs/auditoria_unifilar/01_padroes_4_grandes_concessionarias.md",
                 ),
             ],
-            fontes=list(MANIFEST["fontes"]),
+            fontes=[source.replace("cpfl-paulista.json", f"{slug}.json") for source in MANIFEST["fontes"]],
             status_modulo="ativo_sp",
             promessa_honesta=(
                 "Módulo CPFL SP (Paulista, Piratininga e Santa Cruz) com modelos oficiais versionados "
@@ -303,6 +304,8 @@ def _base_manifest():
             regras_graficas=[
                 "Ordem no padrão BT: Medidor bidirecional → Disjuntor geral (GED 13 §6.12 e Desenho 14).",
                 "DPS de entrada Tipo II (175 V ou 275 V em 127/220 V; 275 V em 220/380 V), In ≥ 5 kA, Imáx ≥ 12 kA, Up ≤ 1,5 kV.",
+                "Potência instalada exibida = min(Σ módulos, Σ inversores), idêntica à ART/TRT."
+                if is_rge_study(code) else
                 "Potência instalada exibida = min(Σ módulos, Σ inversores), idêntica ao Anexo E, Anexo F e ART/TRT.",
                 "Em medição coletiva/agrupada, representar todos os medidores existentes no local.",
             ],
@@ -329,7 +332,7 @@ def _base_manifest():
 
 def manifest_for_code(code: str):
     """Retorna o manifesto especializado para CPFL Paulista/Piratininga/Santa Cruz ou RGE Sul (estudo)."""
-    return configure_manifest(_base_manifest(), code)
+    return configure_manifest(_base_manifest(code), code)
 
 
 def get_manifest():

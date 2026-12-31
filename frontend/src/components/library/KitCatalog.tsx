@@ -69,17 +69,17 @@ export function KitDetails({ kit }: { kit: SolarKit }) {
         )}
       </div>
       <div className="flex gap-2">
-        <Grid2x2 className="mt-0.5 size-4 shrink-0 text-[var(--amber-700)]" />
+        <Grid2x2 className="mt-0.5 size-4 shrink-0 text-[var(--amber-700)]" aria-hidden="true" />
         {s.modulos} × {s.modulo}
       </div>
       {s.inversores.map((inv, i) => (
         <div key={i} className="flex gap-2">
-          <Cpu className="mt-0.5 size-4 shrink-0" />
+          <Cpu className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           {inv.quantidade} × {inv.modelo}
         </div>
       ))}
       <div className="flex gap-2">
-        <House className="mt-0.5 size-4 shrink-0" />
+        <House className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         {s.estrutura}
       </div>
       <p>
@@ -192,7 +192,7 @@ export function KitCatalog({
       >
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-2 text-base font-bold">
-            <Boxes className="size-5 shrink-0 text-[var(--amber-700)]" />
+            <Boxes className="size-5 shrink-0 text-[var(--amber-700)]" aria-hidden="true" />
             {draft ? "Configurações salvas" : "Catálogo de kits"}
           </h2>
           <p className="mt-1 text-xs text-[var(--ink-muted)]">
@@ -209,7 +209,7 @@ export function KitCatalog({
             disabled={busy}
             onClick={close}
           >
-            <X />
+            <X aria-hidden="true" />
           </Button>
         )}
         {canEdit && !action && !draft && (
@@ -219,7 +219,7 @@ export function KitCatalog({
             disabled={!kits || busy}
             onClick={() => select({ mode: "create" })}
           >
-            <Plus />
+            <Plus aria-hidden="true" />
             Novo kit
           </Button>
         )}
@@ -266,12 +266,12 @@ export function KitCatalog({
               role="status"
               className="flex items-center gap-2 rounded-lg bg-[var(--success-bg)] p-3 text-sm text-[var(--success-text)]"
             >
-              <CheckCircle2 className="size-4" />
+              <CheckCircle2 className="size-4" aria-hidden="true" />
               {notice}
             </p>
           )}
           {!kits && !error && (
-            <Loader2
+            <Loader2 role="img"
               aria-label="Carregando kits"
               className="mx-auto my-8 size-6 animate-spin text-[var(--amber-700)]"
             />
@@ -476,7 +476,7 @@ export function KitCatalog({
                     }
                     variant={deleting ? "destructive" : "default"}
                   >
-                    {busy && <Loader2 className="animate-spin" />}
+                    {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
                     {deleting
                       ? "Excluir definitivamente"
                       : using
@@ -500,7 +500,7 @@ export function KitCatalog({
                     disabled={!canEdit || busy || draft.blocked}
                     onClick={() => select({ mode: "create" })}
                   >
-                    <Plus />
+                    <Plus aria-hidden="true" />
                     Salvar como kit
                   </Button>
                 </div>
@@ -530,7 +530,7 @@ export function KitCatalog({
               <>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="relative min-w-0 flex-1 basis-52">
-                    <Search className="absolute left-3 top-3 size-4 text-[var(--ink-muted)]" />
+                    <Search className="absolute left-3 top-3 size-4 text-[var(--ink-muted)]" aria-hidden="true" />
                     <Input
                       aria-label="Buscar kits"
                       value={search}
@@ -550,13 +550,13 @@ export function KitCatalog({
                       className={
                         favorites ? "fill-[var(--amber-500)] text-[var(--amber-500)]" : ""
                       }
-                    />
+                    aria-hidden="true" />
                     Favoritos
                   </Button>
                 </div>
                 {!matches.length ? (
                   <div className="rounded-xl border border-dashed border-[var(--line)] p-6 text-center">
-                    <Boxes className="mx-auto mb-2 size-7 text-[var(--ink-muted)]" />
+                    <Boxes className="mx-auto mb-2 size-7 text-[var(--ink-muted)]" aria-hidden="true" />
                     <h3 className="font-semibold">
                       {kits.length
                         ? "Nenhum kit encontrado"
@@ -616,7 +616,7 @@ export function KitCatalog({
                                   ? "fill-[var(--amber-500)] text-[var(--amber-600)]"
                                   : ""
                               }
-                            />
+                            aria-hidden="true" />
                           </Button>
                         </div>
                         <KitDetails kit={item} />
@@ -633,7 +633,7 @@ export function KitCatalog({
                             aria-label={`Editar · ${item.nome}`}
                             title="Editar kit"
                           >
-                            <Pencil />
+                            <Pencil aria-hidden="true" />
                           </Button>
                           <Button
                             variant="ghost"
@@ -645,7 +645,7 @@ export function KitCatalog({
                             aria-label={`Excluir · ${item.nome}`}
                             title="Excluir kit"
                           >
-                            <Trash2 />
+                            <Trash2 aria-hidden="true" />
                           </Button>
                           <Button
                             variant="navy"
@@ -654,7 +654,7 @@ export function KitCatalog({
                             disabled={busy}
                             onClick={() => select({ mode: "use", kit: item })}
                           >
-                            Usar kit <ArrowRight className="text-[var(--amber-500)]" />
+                            Usar kit <ArrowRight className="text-[var(--amber-500)]" aria-hidden="true" />
                           </Button>
                         </div>
                       </article>
@@ -695,7 +695,7 @@ export function SavedConfigurations(props: Draft) {
         disabled={props.pending}
         onClick={() => setOpen(true)}
       >
-        <Boxes />
+        <Boxes aria-hidden="true" />
         Kits e configurações salvas
       </Button>
       {open && (

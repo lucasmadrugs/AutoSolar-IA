@@ -177,7 +177,7 @@ function PoliticaDeDadosContent() {
           <AutoSolarLogo variant="light" className="h-8 w-auto" />
           <Button asChild variant="outline" size="sm">
             <Link href="/login">
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               Voltar ao Login
             </Link>
           </Button>
@@ -219,16 +219,16 @@ function PoliticaDeDadosContent() {
       >
         <TabsList className="h-auto min-h-11 w-full flex-wrap justify-start gap-1">
           <TabsTrigger id="tab-politica-lgpd" value="lgpd">
-            <ShieldCheck className="h-4 w-4" />
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             Privacidade e LGPD
           </TabsTrigger>
           <TabsTrigger id="tab-politica-conformidade" value="conformidade">
-            <Scale className="h-4 w-4" />
+            <Scale className="h-4 w-4" aria-hidden="true" />
             Normas e documentos
           </TabsTrigger>
           {user && (
             <TabsTrigger id="tab-politica-auditoria" value="auditoria">
-              <History className="h-4 w-4" />
+              <History className="h-4 w-4" aria-hidden="true" />
               Auditoria da Conta
             </TabsTrigger>
           )}
@@ -248,7 +248,7 @@ function PoliticaDeDadosContent() {
             <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--navy-950)] text-[var(--amber-500)]">
-                  <FileCheck2 className="h-5 w-5" />
+                  <FileCheck2 className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <div>
                   <h2 className="text-sm font-bold text-[var(--ink)]">
@@ -273,7 +273,7 @@ function PoliticaDeDadosContent() {
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--navy-950)] text-[var(--amber-500)]">
-                        <Icon className="h-4 w-4" />
+                        <Icon className="h-4 w-4" aria-hidden="true" />
                       </div>
                       <Badge variant={sec.badgeVariant}>{sec.badge}</Badge>
                     </div>
@@ -285,7 +285,7 @@ function PoliticaDeDadosContent() {
                     <ul className="space-y-2 text-xs leading-relaxed text-[var(--ink)]">
                       {sec.bullets.map((bullet, idx) => (
                         <li key={idx} className="flex items-start gap-2">
-                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success)]" />
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success)]" aria-hidden="true" />
                           <span>{bullet}</span>
                         </li>
                       ))}
@@ -305,7 +305,7 @@ function PoliticaDeDadosContent() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <CardTitle className="flex items-center gap-2 text-base">
-                      <History className="h-4 w-4 text-[var(--amber-600)]" />
+                      <History className="h-4 w-4 text-[var(--amber-600)]" aria-hidden="true" />
                       Registro de Auditoria da sua Conta ({user.nome_empresa})
                     </CardTitle>
                     <CardDescription>
@@ -321,7 +321,7 @@ function PoliticaDeDadosContent() {
               <CardContent>
                 {loadingLogs ? (
                   <div className="flex items-center justify-center py-8 text-xs text-[var(--ink-muted)] gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-600)]" />
+                    <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-600)]" aria-hidden="true" />
                     Carregando histórico de auditoria...
                   </div>
                 ) : resolvedLogs.length === 0 ? (
@@ -351,7 +351,7 @@ function PoliticaDeDadosContent() {
                             <td className="py-2.5 px-3 font-mono text-[var(--ink-muted)]">{log.ip}</td>
                             <td className="py-2.5 pl-3 text-right font-mono text-[var(--ink-muted)] whitespace-nowrap">
                               <span className="inline-flex items-center gap-1">
-                                <Clock className="h-3 w-3" />
+                                <Clock className="h-3 w-3" aria-hidden="true" />
                                 {formatAuditDate(log.timestamp)}
                               </span>
                             </td>
@@ -375,7 +375,7 @@ export default function PoliticaDeDadosPage() {
     <Suspense
       fallback={
         <div className="flex items-center justify-center py-20 text-sm text-[var(--ink-muted)] gap-2">
-          <Loader2 className="h-5 w-5 animate-spin text-[var(--amber-600)]" />
+          <Loader2 className="h-5 w-5 animate-spin text-[var(--amber-600)]" aria-hidden="true" />
           Carregando Política de Privacidade e Conformidade...
         </div>
       }

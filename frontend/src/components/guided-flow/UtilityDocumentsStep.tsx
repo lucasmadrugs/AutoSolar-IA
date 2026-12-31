@@ -1498,7 +1498,7 @@ export function UtilityDocumentsStep({
           onClick={() => onNavigateEtapa("rt_art")}
           className="min-h-11"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Voltar (RT e ART/TRT)
         </Button>
 
@@ -1511,7 +1511,7 @@ export function UtilityDocumentsStep({
             onClick={() => persistAll(false)}
             className="min-h-11"
           >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}
             Salvar alterações
           </Button>
           <Button
@@ -1523,7 +1523,7 @@ export function UtilityDocumentsStep({
             className="min-h-11"
           >
             Salvar e Continuar para Diagramas
-            <ArrowRight className="h-4 w-4 text-[var(--amber-500)]" />
+            <ArrowRight className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
           </Button>
         </div>
       </div>

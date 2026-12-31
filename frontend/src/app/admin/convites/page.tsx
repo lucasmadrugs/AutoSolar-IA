@@ -42,7 +42,7 @@ function OneTimeCode({ issued, close }: { issued: Issued; close: () => void }) {
   return (
     <section className="surface-sheet space-y-3 p-5">
       <h2 className="flex items-center gap-2 font-bold">
-        <TicketCheck /> Convite gerado
+        <TicketCheck aria-hidden="true" /> Convite gerado
       </h2>
       <p>
         Copie agora. O código só aparece nesta tela e vale até {date(issued.expires_at)}. Nenhuma mensagem foi
@@ -61,7 +61,7 @@ function OneTimeCode({ issued, close }: { issued: Issued; close: () => void }) {
             className="min-w-0 flex-1 basis-56 font-mono text-xs"
           />
           <Button type="button" variant="outline" onClick={() => copy(value)}>
-            <Copy />
+            <Copy aria-hidden="true" />
             Copiar {label.toLowerCase()}
           </Button>
         </div>

@@ -85,7 +85,7 @@ export function BomNav({
           >
             <Icon
               className={`size-4 shrink-0 ${section === i + 1 ? "text-[var(--amber-600)]" : ""}`}
-            />
+            aria-hidden="true" />
             {i + 1}. {title}
           </button>
         );
@@ -387,7 +387,7 @@ export function BomEditor(
     <div className="space-y-4" id="bom-section">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Icon className="size-4 shrink-0 text-[var(--amber-600)]" />
+          <Icon className="size-4 shrink-0 text-[var(--amber-600)]" aria-hidden="true" />
           <h3 className="text-sm font-bold text-[var(--ink)]">
             {sections[section - 1]}
           </h3>
@@ -598,7 +598,7 @@ export function BomEditor(
           className="flex cursor-pointer items-center gap-1.5 text-left font-semibold text-[var(--ink)] hover:underline"
           onClick={reset}
         >
-          <RotateCcw className="size-3.5 shrink-0" />
+          <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
           Restaurar recomendação normativa
         </button>
       </div>
@@ -733,7 +733,7 @@ function Materials({
                       })
                     }
                   >
-                    <Trash2 className="size-4" />
+                    <Trash2 className="size-4" aria-hidden="true" />
                   </button>
                 ) : (
                   section > 2 &&
