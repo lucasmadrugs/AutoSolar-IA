@@ -697,17 +697,17 @@ export default function TechnicalProfilePage() {
                 <CardContent className="space-y-4 p-5">
                   <div
                     data-document-paper="true"
-                    className="document-paper space-y-3 rounded-[var(--radius-control)] border border-[var(--line)] p-4"
+                    className="document-paper space-y-3 rounded-none border border-[#111111] bg-[#FFFFFF] p-4 font-sans text-[#111111]"
                   >
-                    <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+                    <div className="flex items-center justify-between gap-3 border-b border-[#111111] pb-3">
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-bold uppercase tracking-wide text-[var(--ink)]">
+                        <p className="truncate text-xs font-bold uppercase tracking-wide text-[#111111]">
                           {form.company_name || "Razão Social da Integradora"}
                         </p>
-                        <p className="mt-0.5 font-mono text-[11px] text-[var(--ink-muted)]">
+                        <p className="mt-0.5 font-mono text-[11px] text-[#333333]">
                           CNPJ: {form.cnpj || "00.000.000/0000-00"}
                         </p>
-                        <p className="truncate font-mono text-[11px] text-[var(--ink-muted)]">
+                        <p className="truncate font-mono text-[11px] text-[#333333]">
                           {form.phone || "(00) 00000-0000"}
                         </p>
                       </div>
@@ -719,39 +719,35 @@ export default function TechnicalProfilePage() {
                           className="h-10 max-w-[96px] shrink-0 object-contain"
                         />
                       ) : (
-                        <div className="flex h-10 w-20 shrink-0 items-center justify-center rounded-[var(--radius-stamp)] border border-dashed border-[var(--line)] bg-[var(--surface-subtle)] text-[10.5px] font-semibold text-[var(--ink-subtle)]">
-                          LOGO
-                        </div>
+                        <span className="shrink-0 text-[10px] font-medium text-[#555555]">
+                          Sem logotipo
+                        </span>
                       )}
                     </div>
 
-                    <p className="text-[11px] leading-snug text-[var(--ink-muted)]">
+                    <p className="text-[11px] leading-snug text-[#333333]">
                       {form.address || "Endereço comercial da integradora"}
                     </p>
 
-                    <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)]/70 p-3 text-center">
+                    <div className="border-t border-[#CCCCCC] pt-3 text-center">
                       <div className="mx-auto flex h-14 items-center justify-center">
-                        {resolvedSignature ? (
+                        {resolvedSignature && (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={resolvedSignature}
                             alt="Assinatura preview"
                             className="max-h-12 max-w-[180px] object-contain"
                           />
-                        ) : (
-                          <span className="text-[11px] italic text-[var(--ink-subtle)]">
-                            Assinatura digitalizada (PNG)
-                          </span>
                         )}
                       </div>
-                      <div className="mt-1 border-t border-[var(--line)] pt-1.5">
-                        <p className="text-xs font-bold text-[var(--ink)]">
+                      <div className="mt-1 border-t border-[#111111] pt-1.5">
+                        <p className="text-xs font-bold text-[#111111]">
                           {form.engineer_name || "Nome do Responsável Técnico"}
                         </p>
-                        <p className="text-[11px] text-[var(--ink-muted)]">
+                        <p className="text-[11px] text-[#333333]">
                           {form.professional_title}
                         </p>
-                        <p className="mt-0.5 font-mono text-[11px] text-[var(--ink-muted)]">
+                        <p className="mt-0.5 font-mono text-[11px] text-[#333333]">
                           {form.registration_number || "CREA / CFT"}
                           {form.rnp ? ` · RNP ${form.rnp}` : ""}
                         </p>
