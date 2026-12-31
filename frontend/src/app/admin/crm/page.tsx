@@ -61,7 +61,7 @@ export default function CrmPage() {
           <div className="flex flex-wrap items-center gap-2 font-semibold">
             {c.name}
             {c.linked && (
-              <Link2 className="size-4 shrink-0 text-[var(--success-text)]" aria-label="Empresa vinculada" />
+              <Link2 role="img" className="size-4 shrink-0 text-[var(--success-text)]" aria-label="Empresa vinculada" />
             )}
             {(c.fraud_alerts_count ?? 0) > 0 && (
               <span className="inline-flex items-center rounded-[var(--radius-stamp)] border border-[var(--warning-border)] bg-[var(--warning-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--warning-text)]">
@@ -85,7 +85,7 @@ export default function CrmPage() {
                   : "text-[var(--ink-muted)]")
             }
           >
-            <CalendarDays className="size-3.5" />
+            <CalendarDays className="size-3.5" aria-hidden="true" />
             {dueLabel(c.due_on, data!.today)}
           </p>
           <p className="mt-1">{c.next_action || "Sem próxima ação"}</p>
@@ -106,7 +106,7 @@ export default function CrmPage() {
           </p>
         </div>
         <Button disabled={!data || loading} onClick={() => setSelected("new")}>
-          <Plus className="size-4" />
+          <Plus className="size-4" aria-hidden="true" />
           Nova integradora
         </Button>
       </header>
@@ -127,7 +127,7 @@ export default function CrmPage() {
             onChange={(e) => setTerm(e.target.value)}
           />
           <Button aria-label="Buscar" size="icon" variant="navy">
-            <Search className="size-4" />
+            <Search className="size-4" aria-hidden="true" />
           </Button>
         </div>
         <select
@@ -173,7 +173,7 @@ export default function CrmPage() {
             aria-pressed={mode === "board"}
             onClick={() => setMode("board")}
           >
-            <Columns3 className="size-4" />
+            <Columns3 className="size-4" aria-hidden="true" />
             Funil
           </Button>
           <Button
@@ -182,7 +182,7 @@ export default function CrmPage() {
             aria-pressed={mode === "list"}
             onClick={() => setMode("list")}
           >
-            <List className="size-4" />
+            <List className="size-4" aria-hidden="true" />
             Próximas ações
           </Button>
         </div>

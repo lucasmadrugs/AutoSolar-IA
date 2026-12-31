@@ -44,7 +44,7 @@ export function CompanyItems(props: Actions & { global?: boolean; navigate: (n: 
         </div>
         {canEdit && (
           <Button onClick={() => edit(null)} disabled={busy || !!dirty}>
-            <Plus />
+            <Plus aria-hidden="true" />
             Novo item
           </Button>
         )}
@@ -95,7 +95,7 @@ export function CompanyItems(props: Actions & { global?: boolean; navigate: (n: 
               setPage(0);
             }}
           >
-            <Archive />
+            <Archive aria-hidden="true" />
             Arquivados
           </Button>
         )}
@@ -160,7 +160,7 @@ export function CompanyItems(props: Actions & { global?: boolean; navigate: (n: 
               <div className="col-span-2 min-w-0 space-y-1 [overflow-wrap:anywhere] md:col-span-1">
                 <p className="font-semibold">
                   {i.favorito && (
-                    <Star className="mr-1 inline size-4 fill-[var(--amber-500)]" aria-label="Favorito" />
+                    <Star role="img" className="mr-1 inline size-4 fill-[var(--amber-500)]" aria-label="Favorito" />
                   )}
                   {i.fabricante} {i.modelo}
                 </p>
@@ -195,7 +195,7 @@ export function CompanyItems(props: Actions & { global?: boolean; navigate: (n: 
                           )
                         }
                       >
-                        <Plus />
+                        <Plus aria-hidden="true" />
                         Adicionar à empresa
                       </Button>
                     )
@@ -224,7 +224,7 @@ export function CompanyItems(props: Actions & { global?: boolean; navigate: (n: 
                         disabled={busy || !!dirty}
                         onClick={() => edit(i)}
                       >
-                        <Pencil />
+                        <Pencil aria-hidden="true" />
                       </Button>
                       <Button
                         variant="ghost"
@@ -239,7 +239,7 @@ export function CompanyItems(props: Actions & { global?: boolean; navigate: (n: 
                           )
                         }
                       >
-                        {archived ? <RotateCcw /> : <Archive />}
+                        {archived ? <RotateCcw aria-hidden="true" /> : <Archive aria-hidden="true" />}
                       </Button>
                       <Button
                         variant="ghost"
@@ -249,7 +249,7 @@ export function CompanyItems(props: Actions & { global?: boolean; navigate: (n: 
                         disabled={busy || !!dirty}
                         onClick={() => remove(i)}
                       >
-                        <Trash2 />
+                        <Trash2 aria-hidden="true" />
                       </Button>
                     </div>
                   )}

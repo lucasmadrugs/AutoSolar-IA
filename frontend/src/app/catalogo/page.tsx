@@ -91,7 +91,7 @@ export default function CatalogPage() {
             variant={section === index ? "navy" : "ghost"}
             onClick={() => navigate(index)}
           >
-            <Icon />
+            <Icon aria-hidden="true" />
             {label}
           </Button>
         ))}
