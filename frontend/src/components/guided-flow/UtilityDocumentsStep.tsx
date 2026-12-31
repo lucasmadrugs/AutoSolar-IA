@@ -714,19 +714,19 @@ export function UtilityDocumentsStep({
                 Unidades Consumidoras Beneficiárias (Rateio de Créditos)
               </p>
               {isNeoUtility ? (
-                <p className="text-[11px] text-[var(--ink-muted)]">
+                <p className="text-[11px] text-[var(--ink-muted)]" role="status" aria-live="polite">
                   Portal GD · {1 + creditAllocations.length} UC(s) incluindo a geradora. Informe somente as beneficiárias abaixo: todas devem ter o <strong>mesmo CPF/CNPJ</strong> do titular, nome, endereço e somar <strong>exatamente 100%</strong> (não há resíduo na geradora). Soma atual:{" "}
                   <strong className="font-mono text-[var(--ink)]">
                     {allocationSum.toFixed(1)}%
                   </strong>
                 </p>
               ) : flow.cpfl_portal ? (
-                <p className="text-[11px] text-[var(--ink-muted)]" role="status">
+                <p className="text-[11px] text-[var(--ink-muted)]" role="status" aria-live="polite">
                   {creditChangeRequested ? "G.2 · até 20 UCs e 4 casas decimais" : "G.1 · até 88 UCs e 2 casas decimais"}.
                   {" "}A soma deve ser 100%. Total informado {allocationSum.toFixed(creditChangeRequested ? 4 : 2).replace(".", ",")}%.
                 </p>
               ) : (
-                <p className="text-[11px] text-[var(--ink-muted)]">
+                <p className="text-[11px] text-[var(--ink-muted)]" role="status" aria-live="polite">
                   Soma atual:{" "}
                   <strong className="font-mono text-[var(--ink)]">
                     {allocationSum.toFixed(1)}%
@@ -767,13 +767,13 @@ export function UtilityDocumentsStep({
                 })
               }
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Adicionar beneficiária
             </Button>
           </div>
 
           {allocationInlineError && (
-            <p role="alert" className="text-xs font-semibold text-[var(--danger-text)]">
+            <p id="beneficiaries-allocation-error" role="alert" className="text-xs font-semibold text-[var(--danger-text)]">
               {allocationInlineError}
             </p>
           )}
@@ -789,7 +789,7 @@ export function UtilityDocumentsStep({
                     <div className="sm:col-span-12">
                       <Input
                         inputMode="numeric"
-                        aria-invalid={Boolean(documentErrors[idx])}
+                        aria-invalid={Boolean(documentErrors[idx]) || undefined}
                         aria-describedby={documentErrors[idx] ? `beneficiary-error-${idx}` : undefined}
                         aria-label={`CPF ou CNPJ da beneficiária ${idx + 1}`}
                         placeholder="CPF ou CNPJ da beneficiária"
@@ -809,6 +809,7 @@ export function UtilityDocumentsStep({
                     </div>
                   )}
                   <Input
+                    aria-label={`Número da UC beneficiária ${idx + 1}`}
                     placeholder="Nº UC beneficiária"
                     value={row.uc_number}
                     onChange={(e) => {
@@ -819,6 +820,7 @@ export function UtilityDocumentsStep({
                     className="sm:col-span-3 min-h-10 font-mono text-xs bg-[var(--surface)]"
                   />
                   <Input
+                    aria-label={`Titular da beneficiária ${idx + 1}`}
                     placeholder="Titular"
                     value={row.holder_name}
                     onChange={(e) => {
@@ -829,6 +831,7 @@ export function UtilityDocumentsStep({
                     className="sm:col-span-3 min-h-10 text-xs bg-[var(--surface)]"
                   />
                   <Input
+                    aria-label={`Endereço da beneficiária ${idx + 1}`}
                     placeholder="Endereço"
                     value={row.address}
                     onChange={(e) => {
@@ -841,6 +844,9 @@ export function UtilityDocumentsStep({
                   <Input
                     id={idx === 0 ? "field-credit_allocations" : undefined}
                     type="number"
+                    aria-label={`Percentual de rateio da beneficiária ${idx + 1}`}
+                    aria-invalid={Boolean(allocationInlineError) || undefined}
+                    aria-describedby={allocationInlineError ? "beneficiaries-allocation-error" : undefined}
                     step={flow.cpfl_portal ? (creditChangeRequested ? 0.0001 : 0.01) : 0.1}
                     min={0}
                     max={100}
@@ -861,9 +867,9 @@ export function UtilityDocumentsStep({
                     onClick={() =>
                       setCreditAllocations((prev) => prev.filter((_, i) => i !== idx))
                     }
-                    className="sm:col-span-1 min-h-10 px-2 text-[var(--danger)] hover:text-[var(--danger-text)]"
+                    className="sm:col-span-1 min-h-11 px-2 text-[var(--danger)] hover:text-[var(--danger-text)] sm:min-h-10"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </Button>
                 </div>
               ))}
@@ -931,10 +937,10 @@ export function UtilityDocumentsStep({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <FileCheck2 className="h-4 w-4 text-[var(--amber-500)]" />
+                <h2 className="flex items-center gap-2 font-sans text-base font-bold leading-snug tracking-[-0.02em] text-[var(--ink)]">
+                  <FileCheck2 className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
                   Documentos da Concessionária — {flow.manifesto.identidade.grupo}
-                </CardTitle>
+                </h2>
                 <Badge variant={modStatus.variant}>{modStatus.label}</Badge>
               </div>
               <CardDescription className="mt-1 text-xs">
@@ -956,7 +962,7 @@ export function UtilityDocumentsStep({
 
         <CardContent className="p-4 space-y-4">
           <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs text-[var(--ink)] flex items-start gap-2">
-            <Info className="h-4 w-4 shrink-0 text-[var(--ink)] mt-0.5" />
+            <Info className="h-4 w-4 shrink-0 text-[var(--ink)] mt-0.5" aria-hidden="true" />
             <span>{flow.manifesto.identidade.promessa_honesta}</span>
           </div>
 
@@ -985,7 +991,26 @@ export function UtilityDocumentsStep({
 
           {!isElektro && (
             <>
-              <div className="flex flex-wrap gap-2 pt-1" role="tablist" aria-label="Subetapas de documentos">
+              <div
+                className="flex flex-wrap gap-2 pt-1"
+                role="tablist"
+                aria-label="Subetapas de documentos"
+                onKeyDown={(e) => {
+                  const idx = applicableSubsteps.findIndex((s) => s.id === activeSub?.id);
+                  if (idx < 0) return;
+                  let nextIdx = -1;
+                  if (e.key === "ArrowRight") nextIdx = (idx + 1) % applicableSubsteps.length;
+                  else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + applicableSubsteps.length) % applicableSubsteps.length;
+                  else if (e.key === "Home") nextIdx = 0;
+                  else if (e.key === "End") nextIdx = applicableSubsteps.length - 1;
+                  if (nextIdx >= 0) {
+                    e.preventDefault();
+                    const next = applicableSubsteps[nextIdx];
+                    handleSelectSubstep(next.id);
+                    document.getElementById(`substep-tab-${next.id}`)?.focus();
+                  }
+                }}
+              >
                 {applicableSubsteps.map((sub) => {
                   const selected = activeSub?.id === sub.id;
                   return (
@@ -994,11 +1019,12 @@ export function UtilityDocumentsStep({
                       id={`substep-tab-${sub.id}`}
                       role="tab"
                       type="button"
+                      tabIndex={selected ? 0 : -1}
                       aria-selected={selected}
+                      aria-controls={`substep-panel-${sub.id}`}
                       onClick={() => handleSelectSubstep(sub.id)}
                       className={cn(
-                        "min-h-11 rounded-lg border px-3.5 py-2 text-left text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
-                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-500)]",
+                        "app-focus min-h-11 rounded-lg border px-3.5 py-2 text-left text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
                         selected
                           ? "border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
                           : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--amber-500)]",
@@ -1077,7 +1103,12 @@ export function UtilityDocumentsStep({
 
       {/* DEMAIS CONCESSIONÁRIAS (Energisa, CPFL, Neo estudo): subetapa ativa do manifesto */}
       {!isElektro && activeSub && (
-        <Card className="border-[var(--border)] shadow-xs">
+        <Card
+          id={`substep-panel-${activeSub.id}`}
+          role="tabpanel"
+          aria-labelledby={`substep-tab-${activeSub.id}`}
+          className="border-[var(--border)] shadow-xs"
+        >
           <CardHeader className="border-b border-[var(--border)] pb-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
@@ -1115,7 +1146,7 @@ export function UtilityDocumentsStep({
                           <Label htmlFor={fieldId} className="text-xs font-bold text-[var(--ink)]">
                             {campo.rotulo}
                           </Label>
-                          <div className="flex items-center gap-1">
+                          <div className="flex flex-wrap items-center gap-1">
                             <span className="rounded bg-[var(--surface)] border border-[var(--border)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ink-muted)]">
                               {ORIGIN_LABELS[campo.origem] || campo.origem}
                             </span>
@@ -1130,7 +1161,7 @@ export function UtilityDocumentsStep({
                                     onNavigateEtapa(campo.etapa_origem, campo.id);
                                   }
                                 }}
-                                className="text-[10px] font-bold text-[var(--amber-700)] hover:underline cursor-pointer"
+                                className="app-focus inline-flex min-h-11 items-center rounded px-1.5 text-[10px] font-bold text-[var(--amber-700)] hover:underline cursor-pointer sm:min-h-9"
                               >
                                 Editar na origem →
                               </button>
@@ -1152,6 +1183,8 @@ export function UtilityDocumentsStep({
                           <Select
                             id={`field-${campo.id}`}
                             value={String(currentVal ?? "")}
+                            aria-invalid={Boolean(err) || undefined}
+                            aria-describedby={err ? `error-${campo.id}` : undefined}
                             onChange={(e) =>
                               setModuleFields((prev) => ({ ...prev, [campo.id]: e.target.value }))
                             }
@@ -1166,26 +1199,30 @@ export function UtilityDocumentsStep({
                             ))}
                           </Select>
                         ) : campo.tipo === "boolean" ? (
-                          <label className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] cursor-pointer">
+                          <div className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)]">
                             <input
                               id={`field-${campo.id}`}
                               type="checkbox"
                               checked={Boolean(currentVal)}
+                              aria-invalid={Boolean(err) || undefined}
+                              aria-describedby={err ? `error-${campo.id}` : undefined}
                               onChange={(e) =>
                                 setModuleFields((prev) => ({
                                   ...prev,
                                   [campo.id]: e.target.checked,
                                 }))
                               }
-                              className="h-4 w-4 accent-[var(--navy-950)]"
+                              className="app-focus h-4 w-4 accent-[var(--navy-950)]"
                             />
-                            <span>Confirmado</span>
-                          </label>
+                            <span aria-hidden="true">Confirmado</span>
+                          </div>
                         ) : campo.tipo === "textarea" ? (
                           <Textarea
                             id={`field-${campo.id}`}
                             rows={2}
                             value={String(currentVal ?? "")}
+                            aria-invalid={Boolean(err) || undefined}
+                            aria-describedby={err ? `error-${campo.id}` : undefined}
                             onChange={(e) =>
                               setModuleFields((prev) => ({ ...prev, [campo.id]: e.target.value }))
                             }
@@ -1200,7 +1237,8 @@ export function UtilityDocumentsStep({
                               setModuleFields((prev) => ({ ...prev, [campo.id]: e.target.value }))
                             }
                             onBlur={() => void docAutosave.flush()}
-                            aria-invalid={Boolean(err)} aria-describedby={err ? `error-${campo.id}` : undefined}
+                            aria-invalid={Boolean(err) || undefined}
+                            aria-describedby={err ? `error-${campo.id}` : undefined}
                             className={cn(
                               "min-h-11 bg-[var(--surface)] text-xs font-mono",
                               err && "border-[var(--danger)] focus-visible:ring-[var(--danger)]",
@@ -1245,7 +1283,7 @@ export function UtilityDocumentsStep({
                             <p
                               id={`doc-checklist-item-${documento.id}`}
                               tabIndex={-1}
-                              className="scroll-mt-48 rounded text-sm font-bold text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-500)] lg:scroll-mt-44"
+                              className="scroll-mt-48 rounded text-sm font-bold text-[var(--ink)] focus:outline-[3px] focus:outline-offset-2 focus:outline-[var(--focus-ring)] lg:scroll-mt-44"
                             >
                               {documento.nome_oficial}
                             </p>
@@ -1299,9 +1337,9 @@ export function UtilityDocumentsStep({
                             className="min-h-11 shrink-0 text-xs"
                           >
                             {downloadingDoc === documento.id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                             ) : (
-                              <Download className="h-3.5 w-3.5 text-[var(--amber-700)]" />
+                              <Download className="h-3.5 w-3.5 text-[var(--amber-700)]" aria-hidden="true" />
                             )}
                             {documento.status_template === "oficial_preenchido"
                               ? "Baixar prévia"
@@ -1345,7 +1383,7 @@ export function UtilityDocumentsStep({
                           variant="outline"
                           type="button"
                           onClick={() => onNavigateEtapa("rt_art")}
-                          className="scroll-mt-48 lg:scroll-mt-44"
+                          className="min-h-11 scroll-mt-48 lg:scroll-mt-44"
                         >
                           {up.enviado ? "Conferir ART/TRT" : "Anexar ART/TRT do conselho"}
                         </Button>
@@ -1361,7 +1399,7 @@ export function UtilityDocumentsStep({
                             <p
                               id={`doc-checklist-upload-${up.doc_kind}`}
                               tabIndex={-1}
-                              className="scroll-mt-48 rounded text-xs font-bold text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-500)] lg:scroll-mt-44"
+                              className="scroll-mt-48 rounded text-xs font-bold text-[var(--ink)] focus:outline-[3px] focus:outline-offset-2 focus:outline-[var(--focus-ring)] lg:scroll-mt-44"
                             >
                               {up.rotulo}
                             </p>
@@ -1384,7 +1422,7 @@ export function UtilityDocumentsStep({
                           <p
                             id={`doc-checklist-upload-${up.doc_kind}`}
                             tabIndex={-1}
-                            className="scroll-mt-48 rounded text-xs font-bold text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-500)] lg:scroll-mt-44"
+                            className="scroll-mt-48 rounded text-xs font-bold text-[var(--ink)] focus:outline-[3px] focus:outline-offset-2 focus:outline-[var(--focus-ring)] lg:scroll-mt-44"
                           >
                             {up.rotulo}
                           </p>
@@ -1396,16 +1434,19 @@ export function UtilityDocumentsStep({
                         </div>
                         <label
                           htmlFor={`field-${up.doc_kind}`}
-                          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
+                          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-[var(--focus-ring)] cursor-pointer"
                         >
                           {uploadingKind === up.doc_kind ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                           ) : up.enviado ? (
-                            <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success-text)]" />
+                            <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success-text)]" aria-hidden="true" />
                           ) : (
-                            <Upload className="h-3.5 w-3.5" />
+                            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                           )}
-                          {up.enviado ? "Substituir" : "Anexar"}
+                          <span>
+                            {up.enviado ? "Substituir" : "Anexar"}
+                            <span className="sr-only"> {up.rotulo}</span>
+                          </span>
                           <input
                             id={`field-${up.doc_kind}`}
                             type="file"
@@ -1436,10 +1477,11 @@ export function UtilityDocumentsStep({
                     href={flow.manifesto.protocolo.portal_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 pt-1 text-xs font-bold text-[var(--ink)] hover:text-[var(--amber-700)]"
+                    className="app-focus inline-flex min-h-11 items-center gap-1 rounded px-1 pt-1 text-xs font-bold text-[var(--ink)] hover:text-[var(--amber-700)] sm:min-h-9"
                   >
-                    <ExternalLink className="h-3.5 w-3.5" />
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     Abrir portal da distribuidora
+                    <span className="sr-only"> (abre em nova aba)</span>
                   </a>
                 )}
               </div>

@@ -124,15 +124,17 @@ export function SirgasCoordinatePicker({
     <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="flex items-center gap-1.5 text-sm font-bold text-[var(--ink)]">
-            <Compass className="h-4 w-4 text-[var(--amber-500)]" />
+          <h4 className="flex items-center gap-1.5 text-sm font-bold text-[var(--ink)]">
+            <Compass className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
             Localização SIRGAS 2000 (Fonte única do projeto)
-          </h3>
+          </h4>
           <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
             Endereço da fatura: <strong className="text-[var(--ink)]">{installationAddress || "—"}</strong>
           </p>
         </div>
         <span
+          role="status"
+          aria-live="polite"
           className={cn(
             "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold",
             confirmada && hasValidPair
@@ -142,12 +144,12 @@ export function SirgasCoordinatePicker({
         >
           {confirmada && hasValidPair ? (
             <>
-              <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success-text)]" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success-text)]" aria-hidden="true" />
               Pino confirmado
             </>
           ) : (
             <>
-              <MapPin className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+              <MapPin className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
               Aguardando confirmação do pino
             </>
           )}
@@ -159,8 +161,7 @@ export function SirgasCoordinatePicker({
         <div className="lg:col-span-5">
           <div className="relative overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--surface)]">
             <svg
-              role="application"
-              aria-label="Grade interativa para posicionar pino SIRGAS 2000"
+              aria-hidden="true"
               viewBox="0 0 320 190"
               onClick={handleMapClick}
               className="h-48 w-full cursor-crosshair select-none"
@@ -193,8 +194,8 @@ export function SirgasCoordinatePicker({
               </text>
             </svg>
           </div>
-          <p className="mt-1.5 text-[11px] text-[var(--ink-muted)]">
-            Esta coordenada alimenta automaticamente memorial, espelho para emissão, anexos e conversões GMS/UTM.
+          <p id="sirgas-coords-help" className="mt-1.5 text-[11px] text-[var(--ink-muted)]">
+            Esta coordenada alimenta automaticamente memorial, espelho para emissão, anexos e conversões GMS/UTM. Use os campos de latitude e longitude para entrada precisa pelo teclado.
           </p>
         </div>
 
@@ -216,10 +217,15 @@ export function SirgasCoordinatePicker({
                     preview,
                   })
                 }
-                aria-invalid={Boolean(inlineFormatError)}
+                aria-invalid={Boolean(inlineFormatError || displayedServerError)}
+                aria-describedby={
+                  inlineFormatError || displayedServerError
+                    ? "sirgas-coords-error sirgas-coords-help"
+                    : "sirgas-coords-help"
+                }
                 className={cn(
                   "mt-1 min-h-11 font-mono text-sm bg-[var(--surface)]",
-                  inlineFormatError && "border-[var(--danger)] focus-visible:ring-[var(--danger)]",
+                  (inlineFormatError || displayedServerError) && "border-[var(--danger)] focus-visible:ring-[var(--danger)]",
                 )}
               />
             </div>
@@ -240,23 +246,28 @@ export function SirgasCoordinatePicker({
                     preview,
                   })
                 }
-                aria-invalid={Boolean(inlineFormatError)}
+                aria-invalid={Boolean(inlineFormatError || displayedServerError)}
+                aria-describedby={
+                  inlineFormatError || displayedServerError
+                    ? "sirgas-coords-error sirgas-coords-help"
+                    : "sirgas-coords-help"
+                }
                 className={cn(
                   "mt-1 min-h-11 font-mono text-sm bg-[var(--surface)]",
-                  inlineFormatError && "border-[var(--danger)] focus-visible:ring-[var(--danger)]",
+                  (inlineFormatError || displayedServerError) && "border-[var(--danger)] focus-visible:ring-[var(--danger)]",
                 )}
               />
             </div>
           </div>
 
           {(inlineFormatError || displayedServerError) && (
-            <p role="alert" className="text-xs font-semibold text-[var(--danger-text)]">
+            <p id="sirgas-coords-error" role="alert" className="text-xs font-semibold text-[var(--danger-text)]">
               {inlineFormatError || displayedServerError}
             </p>
           )}
 
           {/* Saídas automáticas Decimal / GMS / UTM */}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div role="status" aria-live="polite" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Decimal</p>
               <p className="mt-0.5 font-mono text-xs font-semibold text-[var(--ink)] tabular-nums">
@@ -278,7 +289,7 @@ export function SirgasCoordinatePicker({
               <p className="mt-0.5 font-mono text-[11px] font-semibold text-[var(--ink)] tabular-nums">
                 {converting ? (
                   <span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
-                    <Loader2 className="h-3 w-3 animate-spin" /> Calculando…
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> Calculando…
                   </span>
                 ) : preview?.utm ? (
                   `F${preview.utm.fuso}${preview.utm.hemisferio} · E ${Math.round(preview.utm.easting)} · N ${Math.round(preview.utm.northing)}`
@@ -294,6 +305,7 @@ export function SirgasCoordinatePicker({
               id="btn-confirm-sirgas-pin"
               type="button"
               size="sm"
+              aria-pressed={Boolean(confirmada && hasValidPair)}
               variant={confirmada && hasValidPair ? "outline" : "navy"}
               disabled={!hasValidPair || converting}
               onClick={() =>
@@ -304,9 +316,9 @@ export function SirgasCoordinatePicker({
                   preview,
                 })
               }
-              className="min-h-11"
+              className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-center"
             >
-              <Crosshair className="h-4 w-4 text-[var(--amber-500)]" />
+              <Crosshair className="h-4 w-4 shrink-0 text-[var(--amber-500)]" aria-hidden="true" />
               {confirmada && hasValidPair
                 ? "Localização SIRGAS 2000 confirmada"
                 : "Confirmar pino SIRGAS 2000"}

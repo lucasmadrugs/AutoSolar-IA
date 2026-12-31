@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Gift, ShieldCheck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,15 @@ export function ProjectEntitlementBanner({
 }) {
   const [designating, setDesignating] = useState(false);
   const [designateError, setDesignateError] = useState("");
+  const statusRef = useRef<HTMLDivElement | null>(null);
+  const shouldFocusStatusRef = useRef(false);
+
+  useEffect(() => {
+    if (shouldFocusStatusRef.current && entitlement?.is_designated_project) {
+      shouldFocusStatusRef.current = false;
+      statusRef.current?.focus();
+    }
+  }, [entitlement?.is_designated_project]);
 
   if (!entitlement) return null;
 
@@ -49,8 +58,10 @@ export function ProjectEntitlementBanner({
     setDesignateError("");
     try {
       const res = await designateFreeProject(projectId);
+      shouldFocusStatusRef.current = Boolean(res.entitlement.is_designated_project);
       onEntitlementUpdated(res.entitlement);
     } catch (err) {
+      shouldFocusStatusRef.current = false;
       setDesignateError(
         err instanceof Error ? err.message : "Não foi possível indicar este projeto como grátis.",
       );
@@ -100,12 +111,12 @@ export function ProjectEntitlementBanner({
             entitlement.blocked_code?.startsWith("CNPJ_") ? (
               <Link
                 href="/perfil"
-                className="app-focus inline-flex min-h-9 items-center rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
+                className="app-focus inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-subtle)] sm:min-h-9"
               >
                 Abrir perfil da empresa
               </Link>
             ) : entitlement.blocked_code === "IDENTITY_INCOMPLETE" ? (
-              <Button type="button" size="sm" variant="outline" onClick={onGoToClientStep}>
+              <Button type="button" size="sm" variant="outline" className="min-h-11 sm:min-h-9" onClick={onGoToClientStep}>
                 Ir para Cliente e UC
               </Button>
             ) : undefined
@@ -114,14 +125,20 @@ export function ProjectEntitlementBanner({
       )}
 
       {isTechStep && entitlement.can_designate_here && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-chrome-sm)] border border-[var(--amber-500)]/35 bg-[var(--amber-bg)]/60 px-4 py-2.5 text-xs text-[var(--ink)]">
-          <div className="flex items-center gap-2">
+        <div
+          ref={statusRef}
+          tabIndex={-1}
+          role="status"
+          aria-live="polite"
+          className="app-focus flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-chrome-sm)] border border-[var(--amber-500)]/35 bg-[var(--amber-bg)]/60 px-4 py-2.5 text-xs text-[var(--ink)]"
+        >
+          <div className="flex min-w-0 items-center gap-2">
             {entitlement.is_designated_project ? (
               <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--amber-700)]" aria-hidden="true" />
             ) : (
               <Gift className="h-4 w-4 shrink-0 text-[var(--amber-700)]" aria-hidden="true" />
             )}
-            <span>
+            <span className="min-w-0">
               {entitlement.is_designated_project
                 ? "Este projeto está indicado como seu projeto grátis (diagramas e documentos em PDF; DXF, Excel do memorial e arquivos editáveis nos projetos pagos ou concessão do suporte). Você ainda pode trocar antes de baixar o primeiro PDF."
                 : entitlement.designated_project_id
@@ -134,6 +151,7 @@ export function ProjectEntitlementBanner({
               type="button"
               size="sm"
               variant="outline"
+              className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-center sm:min-h-9 sm:py-1.5"
               loading={designating}
               onClick={() => void handleDesignate()}
             >

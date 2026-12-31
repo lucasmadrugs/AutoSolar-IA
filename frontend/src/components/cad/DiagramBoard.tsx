@@ -53,8 +53,8 @@ function Inspector({ zone, edit, update, back }: {
 
   return (
     <div className="space-y-4 p-4">
-      <button type="button" onClick={back} className="flex cursor-pointer items-center gap-1 text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)]">
-        <ArrowLeft size={14} /> Todas as regiões
+      <button type="button" onClick={back} className="app-focus flex min-h-9 cursor-pointer items-center gap-1 rounded px-2 text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)]">
+        <ArrowLeft size={14} aria-hidden="true" /> Todas as regiões
       </button>
       <div>
         <h3 className="text-sm font-extrabold">{zone.label}</h3>
@@ -64,13 +64,14 @@ function Inspector({ zone, edit, update, back }: {
       </div>
       {zone.locked_by_norm && (
         <div className="space-y-2 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3 text-xs leading-relaxed text-[var(--warning-text)]">
-          <strong className="flex items-center gap-1"><LockKeyhole size={14} /> Conteúdo normativo</strong>
+          <strong className="flex items-center gap-1"><LockKeyhole size={14} aria-hidden="true" /> Conteúdo normativo</strong>
           A alteração pode invalidar a documentação. Confirme o texto com o responsável técnico antes do protocolo.
           {locked && <Button type="button" size="sm" variant="outline" className="mt-2 w-full"
             onClick={() => setUnlocked(true)}>Estou ciente, desbloquear</Button>}
         </div>
       )}
       <fieldset disabled={locked} className="space-y-3">
+        <legend className="sr-only">Campos da região {zone.label}</legend>
         {zone.fields_schema.map(field => {
           const value = edit?.values?.[field.key] ?? zone.values[field.key];
           const required = zone.required_fields.includes(field.key);
@@ -82,7 +83,7 @@ function Inspector({ zone, edit, update, back }: {
                   {field.options.map(option => <option key={option} value={option}>{option.replaceAll("_", " ")}</option>)}
                 </Select>
               ) : zone.values[field.key].length > 48 ? (
-                <textarea className="block min-h-20 w-full rounded-lg border p-2 text-xs leading-relaxed font-normal text-[var(--ink)]"
+                <textarea className="app-focus block min-h-20 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-xs leading-relaxed font-normal text-[var(--ink)]"
                   maxLength={field.max_length} value={value} required={required}
                   onChange={e => change(field.key, e.target.value.replace(/[\r\n]+/g, " "))} />
               ) : (
@@ -96,11 +97,11 @@ function Inspector({ zone, edit, update, back }: {
       </fieldset>
       <div className="flex flex-wrap gap-2">
         {edit && <Button type="button" size="sm" variant="outline" onClick={() => update()}>
-          <RotateCcw /> Restaurar região
+          <RotateCcw aria-hidden="true" /> Restaurar região
         </Button>}
         {zone.removable && <Button type="button" size="sm" variant="ghost" className="text-[var(--danger-text)]"
           onClick={() => { update(edit?.ativo ? undefined : { ativo: false }); back(); }}>
-          <Trash2 /> Remover
+          <Trash2 aria-hidden="true" /> Remover
         </Button>}
       </div>
     </div>
@@ -119,16 +120,16 @@ function RegionList({ model, select, insert, busy }: {
   const slots = model.insert_slots.filter(slot => matches(slot.label));
   return (
     <div className="p-4">
-      <h3 className="flex items-center gap-2 text-sm font-bold"><Layers size={16} /> Regiões da prancha</h3>
+      <h3 className="flex items-center gap-2 text-sm font-bold"><Layers size={16} aria-hidden="true" /> Regiões da prancha</h3>
       <div className="relative mt-3">
-        <Search className="absolute top-2.5 left-3 size-4 text-[var(--ink-subtle)]" />
+        <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-[var(--ink-subtle)]" aria-hidden="true" />
         <Input aria-label="Buscar região" placeholder="Buscar região ou bloco" value={filter}
           className="h-9 pl-9 text-xs" onChange={e => setFilter(e.target.value)} />
       </div>
       {!!slots.length && (
         <div className="mt-4 flex flex-wrap gap-1.5">
           {slots.map(slot => <button key={slot.slot_id} type="button" disabled={busy} onClick={() => insert(slot.zone_type)}
-            className="cursor-pointer rounded-md border border-[var(--success-border)] bg-[var(--success-bg)] px-2 py-1.5 text-xs font-semibold text-[var(--success-text)] hover:border-[var(--success)] disabled:opacity-50">
+            className="app-focus min-h-9 cursor-pointer rounded-md border border-[var(--success-border)] bg-[var(--success-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--success-text)] hover:border-[var(--success)] disabled:opacity-50">
             {slot.label}
           </button>)}
         </div>
@@ -138,16 +139,16 @@ function RegionList({ model, select, insert, busy }: {
           <h4 className="mb-1 text-[10px] font-bold tracking-widest text-[var(--ink-muted)] uppercase">{group.replaceAll("_", " ")}</h4>
           {zones.filter(z => z.group === group).map(z => (
             <button key={z.zone_id} type="button" onClick={() => select(z.zone_id)}
-              className="flex w-full cursor-pointer items-center gap-2 border-b border-[var(--border)] py-2.5 text-left text-xs font-semibold hover:text-[var(--amber-700)]">
+              className="app-focus flex min-h-11 w-full cursor-pointer items-center gap-2 border-b border-[var(--border)] px-1 py-2.5 text-left text-xs font-semibold hover:text-[var(--amber-700)] sm:min-h-9">
               <span className="min-w-0 flex-1 break-words">{z.label}</span>
               {model.overrides_ativos[z.zone_id] && <Check aria-label="Personalizado" size={14} className="text-[var(--success)]" />}
-              {z.locked_by_norm && <LockKeyhole size={13} className="text-[var(--amber-700)]" />}
-              <ChevronRight size={14} className="text-[var(--ink-subtle)]" />
+              {z.locked_by_norm && <LockKeyhole size={13} aria-label="Conteúdo normativo" className="text-[var(--amber-700)]" />}
+              <ChevronRight size={14} aria-hidden="true" className="text-[var(--ink-subtle)]" />
             </button>
           ))}
         </div>
       ))}
-      {!slots.length && !zones.length && <p className="mt-4 text-xs">Nenhuma região encontrada.</p>}
+      {!slots.length && !zones.length && <p className="mt-4 text-xs" role="status">Nenhuma região encontrada.</p>}
     </div>
   );
 }
@@ -162,6 +163,8 @@ export function DiagramBoard({
   onReloadProject,
 }: BoardProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const panelContainerRef = useRef<HTMLDivElement>(null);
+  const prevSelectedRef = useRef("");
   const [initial, setInitial] = useState<EditorManifest>();
   const [history, setHistory] = useState<DiagramEdits[]>([]);
   const [index, setIndex] = useState(0);
@@ -177,6 +180,17 @@ export function DiagramBoard({
   const model = dirty ? rendered?.model ?? initial : initial;
   const pending = dirty && rendered?.edits !== edits;
   const zone = model?.zones.find(z => z.zone_id === selected);
+
+  useEffect(() => {
+    if (prevSelectedRef.current === selected) return;
+    prevSelectedRef.current = selected;
+    const container = panelContainerRef.current;
+    if (!container) return;
+    window.requestAnimationFrame(() => {
+      const target = container.querySelector<HTMLElement>(selected ? "button" : "input, button");
+      target?.focus();
+    });
+  }, [selected]);
 
   const diagramAutosave = useSectionAutosave<Record<string, unknown>>({
     coordinator,
@@ -347,21 +361,21 @@ export function DiagramBoard({
   }
 
   return (
-    <dialog ref={dialog} aria-label="Editar Diagrama" onCancel={e => { e.preventDefault(); close(); }}
+    <dialog ref={dialog} aria-labelledby="diagram-board-title" onCancel={e => { e.preventDefault(); close(); }}
       className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none bg-[var(--surface)] p-0 text-[var(--ink)] backdrop:bg-[var(--chrome-dark)]/60 open:flex open:flex-col">
       <header className="flex flex-wrap items-center justify-between gap-2 bg-[var(--chrome-dark)] px-4 py-3 text-[var(--on-dark)]">
         <div className="flex min-w-0 items-center gap-3">
-          <PencilRuler className="shrink-0 text-[var(--amber-400)]" />
+          <PencilRuler className="shrink-0 text-[var(--amber-400)]" aria-hidden="true" />
           <div className="min-w-0">
-            <h2 className="text-sm font-bold">Editar Diagrama</h2>
+            <h2 id="diagram-board-title" className="text-sm font-bold">Editar Diagrama</h2>
             <p className="truncate font-mono text-[11px] text-[var(--on-dark)]/75">{filename}</p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {initial && (initial.revisao > 1 ? (
             <select aria-label="Restaurar revisão" value="" disabled={saving || restoring || pending}
               onChange={e => restore(Number(e.target.value))}
-              className="max-w-36 rounded-md bg-[var(--chrome-dark-elevated)] px-2 py-1.5 text-xs text-[var(--on-dark)]">
+              className="app-focus-dark min-h-9 max-w-36 rounded-md bg-[var(--chrome-dark-elevated)] px-2 py-1.5 text-xs text-[var(--on-dark)]">
               <option value="" disabled>R{initial.revisao}{dirty ? " · Rascunho" : " · Histórico"}</option>
               {Array.from({ length: initial.revisao-1 }, (_, i) => initial.revisao-i-1).map(revision => (
                 <option key={revision} value={revision}>Restaurar R{revision}</option>
@@ -369,28 +383,28 @@ export function DiagramBoard({
             </select>
           ) : <span className="text-xs text-[var(--on-dark)]/75">R{initial.revisao}{dirty && " · Rascunho"}</span>)}
           <Button type="button" size="sm" disabled={!dirty || pending || saving || restoring} onClick={save}>
-            {saving ? <Loader2 className="animate-spin" /> : <Save />} Salvar revisão
+            {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Save aria-hidden="true" />} Salvar revisão
           </Button>
-          <Button type="button" size="icon" variant="ghost" className="text-[var(--on-dark)] hover:bg-[var(--on-dark)]/10"
-            aria-label="Fechar editor" disabled={saving} onClick={close}><X /></Button>
+          <Button type="button" size="icon" variant="ghost" className="app-focus-dark text-[var(--on-dark)] hover:bg-[var(--on-dark)]/10"
+            aria-label="Fechar editor" disabled={saving} onClick={close}><X aria-hidden="true" /></Button>
         </div>
       </header>
       {error && <div role="alert" className="bg-[var(--danger-bg)] px-4 py-2 text-xs text-[var(--danger-text)]">{error}</div>}
-      {!model ? !error && <div className="m-auto flex items-center gap-2 text-sm"><Loader2 className="animate-spin" /> Carregando prancha…</div> : (
+      {!model ? !error && <div role="status" aria-live="polite" className="m-auto flex items-center gap-2 text-sm"><Loader2 className="animate-spin" aria-hidden="true" /> Carregando prancha…</div> : (
         <div inert={restoring || saving} className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(0,38%)] lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-1">
           <section className="flex min-h-0 min-w-0 flex-col">
             <div className="flex flex-wrap items-center gap-1 border-b p-1.5 sm:px-3">
-              <Button type="button" variant="ghost" size="icon" title="Desfazer" disabled={saving || !index}
-                onClick={() => undoRedo(-1)}><Undo2 /></Button>
-              <Button type="button" variant="ghost" size="icon" title="Refazer" disabled={saving || index === history.length-1}
-                onClick={() => undoRedo(1)}><Redo2 /></Button>
-              <Button type="button" variant="ghost" size="sm" title="Restaurar modelo" disabled={saving || !Object.keys(edits).length}
+              <Button type="button" variant="ghost" size="icon" aria-label="Desfazer" title="Desfazer" disabled={saving || !index}
+                onClick={() => undoRedo(-1)}><Undo2 aria-hidden="true" /></Button>
+              <Button type="button" variant="ghost" size="icon" aria-label="Refazer" title="Refazer" disabled={saving || index === history.length-1}
+                onClick={() => undoRedo(1)}><Redo2 aria-hidden="true" /></Button>
+              <Button type="button" variant="ghost" size="sm" aria-label="Restaurar modelo" title="Restaurar modelo" disabled={saving || !Object.keys(edits).length}
                 onClick={() => { setSelected(""); change({}); }}>
-                <RotateCcw /><span className="hidden sm:inline">Restaurar modelo</span>
+                <RotateCcw aria-hidden="true" /><span className="hidden sm:inline">Restaurar modelo</span>
               </Button>
-              <Button type="button" variant="ghost" size="sm" aria-pressed={showSlots} title="Pontos de inserção"
+              <Button type="button" variant="ghost" size="sm" aria-label="Pontos de inserção" aria-pressed={showSlots} title="Pontos de inserção"
                 className={showSlots ? "bg-[var(--success-bg)] text-[var(--success-text)]" : ""} onClick={() => setShowSlots(!showSlots)}>
-                {showSlots ? <Eye /> : <EyeOff />} <span className="hidden sm:inline">Inserções</span>
+                {showSlots ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />} <span className="hidden sm:inline">Inserções</span>
               </Button>
               {model.preview_watermark_applied && <PreviewWatermarkOverlay className="ml-auto" />}
             </div>
@@ -400,9 +414,9 @@ export function DiagramBoard({
                 {showSlots && model.insert_slots.map(slot => (
                   <button type="button" key={slot.slot_id} title={slot.label} aria-label={slot.label}
                     disabled={pending || saving} onClick={() => insert(slot.zone_type)}
-                    className="group absolute flex size-5 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--success)] bg-[var(--success-bg)] text-[var(--success-text)] shadow-sm hover:bg-[var(--success-text)] hover:text-[var(--on-solid)] focus-visible:ring-2 disabled:opacity-50"
+                    className="app-focus group absolute flex size-7 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--success)] bg-[var(--success-bg)] text-[var(--success-text)] shadow-sm hover:bg-[var(--success-text)] hover:text-[var(--on-solid)] disabled:opacity-50"
                     style={{ left: `${slot.anchor.x * 100}%`, top: `${slot.anchor.y * 100}%`, zIndex: model.zones.length + 1 }}>
-                    <Plus size={14} />
+                    <Plus size={14} aria-hidden="true" />
                     <span className="pointer-events-none absolute bottom-full mb-1 hidden w-max rounded bg-[var(--chrome-dark)] px-2 py-1 text-xs text-[var(--on-dark)] group-hover:block group-focus-visible:block">
                       {slot.label}
                     </span>
@@ -410,21 +424,21 @@ export function DiagramBoard({
                 ))}
               </DiagramViewport>
             </div>
-            <footer className="flex items-center justify-between gap-2 border-t px-4 py-2 text-[11px] text-[var(--ink-muted)]" aria-live="polite">
+            <footer className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2 text-[11px] text-[var(--ink-muted)]" aria-live="polite">
               <span>{model.canvas.formato} · {model.canvas.width_mm} × {model.canvas.height_mm} mm · {model.canvas.entity_count} entidades</span>
-              {pending && !error ? <span className="flex items-center gap-1"><Loader2 size={13} className="animate-spin" /> Atualizando…</span>
+              {pending && !error ? <span className="flex items-center gap-1"><Loader2 size={13} className="animate-spin" aria-hidden="true" /> Atualizando…</span>
                 : <span>{origins[model.origem_layout]}</span>}
             </footer>
           </section>
           <aside className="flex min-h-0 flex-col border-l bg-[var(--surface)]">
-            <div key={zone?.zone_id} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div ref={panelContainerRef} key={zone?.zone_id} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
               {zone ? <Inspector zone={zone} edit={edits[selected]} update={edit => update(selected, edit)} back={() => setSelected("")} />
                 : <RegionList model={model} select={setSelected} insert={insert} busy={pending || saving} />}
             </div>
             {!!model.alertas_normativos.length && (
               <details className="max-h-[38%] overflow-y-auto border-t border-[var(--warning-border)] bg-[var(--warning-bg)] text-xs text-[var(--warning-text)]">
-                <summary className="cursor-pointer px-4 py-3 font-bold">
-                  <AlertTriangle size={14} className="mr-1 inline" /> Avisos técnicos ({model.alertas_normativos.length})
+                <summary className="app-focus min-h-11 cursor-pointer px-4 py-3 font-bold">
+                  <AlertTriangle size={14} className="mr-1 inline" aria-hidden="true" /> Avisos técnicos ({model.alertas_normativos.length})
                 </summary>
                 <ul className="list-disc space-y-2 px-7 pb-3">
                   {model.alertas_normativos.map((alert, i) => <li key={i}>{alert}</li>)}

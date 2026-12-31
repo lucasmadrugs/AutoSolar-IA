@@ -53,17 +53,18 @@ export function ProjectAutosaveStatus({
           <AlertTriangle className="h-3.5 w-3.5 text-[var(--danger-icon)]" aria-hidden="true" />
         )}
         <span>{label}</span>
+        {errorMessage && <span className="sr-only"> — {errorMessage}</span>}
         <span className="font-mono text-[10px] opacity-75">v{versao}</span>
       </span>
 
       {phase === "offline_retrying" && onRetry && (
-        <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={onRetry}>
+        <Button type="button" variant="outline" size="sm" className="min-h-11 px-2.5 text-xs sm:min-h-9" onClick={onRetry}>
           <RefreshCw className="h-3 w-3" aria-hidden="true" />
           Tentar agora
         </Button>
       )}
       {phase === "conflict" && onOpenConflict && (
-        <Button type="button" variant="outline" size="sm" className="h-7 border-[var(--danger-border)] px-2 text-xs text-[var(--danger-text)] hover:bg-[var(--danger-bg)]" onClick={onOpenConflict}>
+        <Button type="button" variant="outline" size="sm" className="min-h-11 border-[var(--danger-border)] px-2.5 text-xs text-[var(--danger-text)] hover:bg-[var(--danger-bg)] sm:min-h-9" onClick={onOpenConflict}>
           Resolver conflito
         </Button>
       )}

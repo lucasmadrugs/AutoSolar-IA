@@ -86,6 +86,8 @@ function DynamicFieldControl({
         <Select
           id={`field-${campo.id}`}
           value={String(value ?? "")}
+          aria-invalid={Boolean(error) || undefined}
+          aria-describedby={error ? `error-${campo.id}` : undefined}
           onChange={(e) => onChange(e.target.value)}
           className="min-h-11 bg-[var(--surface)] text-xs"
         >
@@ -97,21 +99,25 @@ function DynamicFieldControl({
           ))}
         </Select>
       ) : campo.tipo === "boolean" ? (
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)]">
+        <div className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)]">
           <input
             id={`field-${campo.id}`}
             type="checkbox"
             checked={Boolean(value)}
+            aria-invalid={Boolean(error) || undefined}
+            aria-describedby={error ? `error-${campo.id}` : undefined}
             onChange={(e) => onChange(e.target.checked)}
-            className="h-4 w-4 accent-[var(--navy-950)]"
+            className="app-focus h-4 w-4 accent-[var(--navy-950)]"
           />
-          <span>Confirmado</span>
-        </label>
+          <span aria-hidden="true">Confirmado</span>
+        </div>
       ) : campo.tipo === "textarea" ? (
         <Textarea
           id={`field-${campo.id}`}
           rows={2}
           value={String(value ?? "")}
+          aria-invalid={Boolean(error) || undefined}
+          aria-describedby={error ? `error-${campo.id}` : undefined}
           onChange={(e) => onChange(e.target.value)}
           className="bg-[var(--surface)] text-xs"
         />
@@ -120,7 +126,7 @@ function DynamicFieldControl({
           id={`field-${campo.id}`}
           value={String(value ?? "")}
           onChange={(e) => onChange(e.target.value)}
-          aria-invalid={Boolean(error)}
+          aria-invalid={Boolean(error) || undefined}
           aria-describedby={error ? `error-${campo.id}` : undefined}
           className={cn(
             "min-h-11 bg-[var(--surface)] font-mono text-xs",
@@ -143,7 +149,8 @@ function focusFieldElement(id: string) {
     (id === "credit_allocations"
       ? document.getElementById("btn-add-beneficiary") ?? document.getElementById("field-remote_self_consumption")
       : null);
-  el?.scrollIntoView({ behavior: "smooth", block: "center" });
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
   el?.focus();
 }
 
@@ -318,7 +325,7 @@ export function NeoElektroBlocks({
                       </div>
                       <label
                         htmlFor={`field-${up.doc_kind}`}
-                        className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)]"
+                        className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-[var(--focus-ring)] sm:min-h-10"
                       >
                         {uploadingKind === up.doc_kind ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -327,7 +334,10 @@ export function NeoElektroBlocks({
                         ) : (
                           <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                         )}
-                        {up.enviado ? "Substituir" : "Anexar"}
+                        <span>
+                          {up.enviado ? "Substituir" : "Anexar"}
+                          <span className="sr-only"> {up.rotulo}</span>
+                        </span>
                         <input
                           id={`field-${up.doc_kind}`}
                           disabled={saving || Boolean(uploadingKind)}
@@ -422,7 +432,7 @@ export function NeoElektroBlocks({
                 </p>
               )}
               <details className="text-[11px] text-[var(--ink-muted)]">
-                <summary className="cursor-pointer font-semibold">Detalhes técnicos · SHA-256 completo e anexos</summary>
+                <summary className="app-focus inline-flex min-h-11 cursor-pointer items-center rounded py-1 font-semibold sm:min-h-9">Detalhes técnicos · SHA-256 completo e anexos</summary>
                 <p className="mt-1 break-all font-mono">{neoReview.digest}</p>
                 {Object.entries(neoReview.documents).map(([name, hash]) => (
                   <p className="my-1 break-all font-mono" key={name}>
@@ -435,7 +445,7 @@ export function NeoElektroBlocks({
                   type="button"
                   variant="navy"
                   size="sm"
-                  className="min-h-10 text-xs"
+                  className="min-h-11 text-xs sm:min-h-10"
                   aria-describedby={reviewReason ? "neo-review-reason" : undefined}
                   disabled={Boolean(reviewReason)}
                   onClick={onConfirmReview}
@@ -511,13 +521,18 @@ export function NeoElektroBlocks({
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="min-h-9 shrink-0 self-start bg-[var(--surface)] text-xs"
+                      aria-label={`Corrigir: ${item.titulo}`}
+                      className="min-h-11 shrink-0 self-start bg-[var(--surface)] text-xs sm:min-h-9"
                       onClick={() => {
                         if (item.etapa_destino === "documentos_concessionaria") {
                           if (item.campo_destino) {
                             focusFieldElement(item.campo_destino);
                           } else {
-                            document.getElementById("bloco-2-conferir-documentos")?.scrollIntoView({ behavior: "smooth" });
+                            const target = document.getElementById("bloco-2-conferir-documentos");
+                            const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                            target?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
+                            target?.setAttribute("tabindex", "-1");
+                            target?.focus({ preventScroll: true });
                           }
                         } else if (item.etapa_destino !== "revisao_final") {
                           onNavigateEtapa(item.etapa_destino, item.campo_destino ?? undefined);
