@@ -54,6 +54,7 @@ from app.services.homologation_service import (
     generate_technical_memorial_pdf,
     generate_unified_dossier_pdf,
     generate_warning_plaque_pdf,
+    limit_pdf_only_dossier,
 )
 from app.services.storage_service import delete_private_file, save_uploaded_file
 
@@ -288,11 +289,17 @@ def _maybe_degrade_homologation_preview(
     db: Session, project: Project, ctx: CurrentIntegradorContext, dossier: HomologationDossierResponse
 ) -> HomologationDossierResponse:
     from app.models.integrador import Integrador
-    from app.services.entitlement_service import degrade_homologation_for_preview, should_watermark_project_preview
+    from app.services.entitlement_service import (
+        degrade_homologation_for_preview,
+        get_project_entitlement_status,
+        should_watermark_project_preview,
+    )
 
     integrador = db.get(Integrador, ctx.integrador_id)
     if integrador is None or should_watermark_project_preview(db, project=project, integrador=integrador):
         degrade_homologation_for_preview(dossier)
+    elif not get_project_entitlement_status(db, project=project, integrador=integrador)["can_extract_dxf"]:
+        limit_pdf_only_dossier(dossier)
     return dossier
 
 
@@ -884,6 +891,7 @@ def download_individual_homologation_pdf(
                 filename, pdf_bytes = cpfl_forms.generate_package_files(
                     project, _merge_config(project, payload), profile, dossier.sigla_distribuidora,
                     dossier, eng_cpfl, coords_cpfl, mod_doc=mod_doc, inv_doc=inv_doc, key=doc_key,
+                    can_export_editables=preflight.allow_dxf,
                 )
                 if filename.lower().endswith(".docx"):
                     media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -1207,7 +1215,8 @@ def download_homologation_unified_pdf(
         with metered_operation(db, ctx, "pdf"):
             _check_export(db, project, profile, export_mode, payload)
             pdf_bytes, pdf_name = generate_unified_dossier_pdf(
-                db, project, profile, config_override=payload, export_mode=export_mode
+                db, project, profile, config_override=payload, export_mode=export_mode,
+                can_export_editables=preflight.allow_dxf,
             )
     except HTTPException:
         raise
