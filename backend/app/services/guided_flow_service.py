@@ -559,7 +559,7 @@ def build_guided_flow_response(
             continue  # A revisão ESS exibe somente os itens aplicáveis e o hash conferido.
         if doc_kind in neo.UPLOADS and manifest.identidade.id != neo.GROUP:
             continue
-        if doc_kind in CPFL_UPLOADS and not manifest.identidade.id.startswith("cpfl/"):
+        if doc_kind in CPFL_UPLOADS and manifest.identidade.id != cpfl.ID:
             continue
         aplicavel = True
         motivo_nao_aplicavel: str | None = None
