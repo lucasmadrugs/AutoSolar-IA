@@ -36,8 +36,6 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let mounted = true;
-    setLoading(true);
-    setError(null);
     getDashboardSummary()
       .then((data) => {
         if (mounted) setSummary(data);
@@ -135,7 +133,11 @@ export default function DashboardPage() {
           title="Não foi possível carregar os indicadores"
           description={error}
           action={
-            <Button type="button" variant="outline" onClick={() => setReloadKey((k) => k + 1)}>
+            <Button type="button" variant="outline" onClick={() => {
+                setLoading(true);
+                setError(null);
+                setReloadKey((k) => k + 1);
+              }}>
               Tentar novamente
             </Button>
           }
