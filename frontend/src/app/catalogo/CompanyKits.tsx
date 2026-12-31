@@ -205,7 +205,7 @@ function KitForm({ kit, duplicate, close, run, busy, error, data }: Actions & Ed
                       aria-label={"Remover " + x?.modelo}
                       onClick={() => setParts(parts.filter((p) => part !== p))}
                     >
-                      <Trash2 />
+                      <Trash2 aria-hidden="true" />
                     </Button>
                   </div>
                 );
@@ -274,14 +274,14 @@ export function CompanyKits(props: Actions & { navigate: (n: number) => void }) 
         />
         {data.can_edit && (
           <Button disabled={busy || !ready} onClick={() => edit({})}>
-            <Plus />
+            <Plus aria-hidden="true" />
             Montar kit
           </Button>
         )}
       </div>
       {(!data.kits.length || !ready) && (
         <div className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface)] px-5 py-10 text-center">
-          <Boxes className="mx-auto mb-4 size-10 text-[var(--amber-700)]" />
+          <Boxes className="mx-auto mb-4 size-10 text-[var(--amber-700)]" aria-hidden="true" />
           <h3 className="font-bold">
             {ready ? "Monte seu primeiro kit" : "Comece pelo módulo e pelo inversor"}
           </h3>
@@ -317,7 +317,7 @@ export function CompanyKits(props: Actions & { navigate: (n: number) => void }) 
                   void run(() => kitApi.edit(k, { favorito: !k.favorito }), "Favoritos atualizados.")
                 }
               >
-                <Star className={k.favorito ? "fill-[var(--amber-500)]" : ""} />
+                <Star className={k.favorito ? "fill-[var(--amber-500)]" : ""} aria-hidden="true" />
               </Button>
             </div>
             {k.descricao && <p>{k.descricao}</p>}
@@ -337,7 +337,7 @@ export function CompanyKits(props: Actions & { navigate: (n: number) => void }) 
               {data.can_edit && (
                 <>
                   <Button variant="ghost" size="sm" disabled={busy} onClick={() => edit({ kit: k })}>
-                    <Pencil />
+                    <Pencil aria-hidden="true" />
                     Editar
                   </Button>
                   <Button
@@ -346,7 +346,7 @@ export function CompanyKits(props: Actions & { navigate: (n: number) => void }) 
                     disabled={busy}
                     onClick={() => edit({ kit: k, duplicate: true })}
                   >
-                    <Copy />
+                    <Copy aria-hidden="true" />
                     Duplicar
                   </Button>
                   <Button
@@ -356,14 +356,14 @@ export function CompanyKits(props: Actions & { navigate: (n: number) => void }) 
                     disabled={busy}
                     onClick={() => remove(k)}
                   >
-                    <Trash2 />
+                    <Trash2 aria-hidden="true" />
                   </Button>
                 </>
               )}
               <Button asChild variant="navy" size="sm" className="ml-auto">
                 <Link href={"/projetos/novo?kit=" + k.id}>
                   Novo projeto
-                  <ArrowRight />
+                  <ArrowRight aria-hidden="true" />
                 </Link>
               </Button>
             </div>

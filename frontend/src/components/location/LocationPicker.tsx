@@ -256,7 +256,7 @@ export function LocationPicker({
     <section className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-bold text-[var(--ink)]">
-          <MapPin size={17} className="text-[var(--amber-700)]" />
+          <MapPin size={17} className="text-[var(--amber-700)]" aria-hidden="true" />
           {label}
         </h3>
         <span
@@ -294,7 +294,7 @@ export function LocationPicker({
               aria-label="Buscar endereço no mapa"
               onClick={search}
             >
-              <Search size={16} />
+              <Search size={16} aria-hidden="true" />
             </Button>
           </div>
           {results && !selected && !point && (
@@ -328,7 +328,7 @@ export function LocationPicker({
         <div className="min-w-0 space-y-3 text-[var(--ink)]">
           <div className="text-xs leading-relaxed">
             <div className="mb-1 flex items-center gap-1.5 font-bold text-[var(--ink)]">
-              <ShieldCheck size={16} className="text-[var(--success-text)]" />
+              <ShieldCheck size={16} className="text-[var(--success-text)]" aria-hidden="true" />
               SIRGAS 2000 · EPSG 4674
             </div>
             {point && (
@@ -375,7 +375,7 @@ export function LocationPicker({
             onClick={locate}
             className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)] hover:underline"
           >
-            <LocateFixed size={15} />
+            <LocateFixed size={15} aria-hidden="true" />
             Usar GPS no local
           </button>
           {gps && <p className="text-xs">{gps}</p>}
@@ -420,7 +420,7 @@ export function LocationPicker({
                 if (point) onConfirm({ ...point, confirm: true, justification: reason });
               }}
             >
-              <Check size={16} />
+              <Check size={16} aria-hidden="true" />
               {wizard ? "Confirmar ponto" : "Confirmar ponto e salvar"}
             </Button>
           )}

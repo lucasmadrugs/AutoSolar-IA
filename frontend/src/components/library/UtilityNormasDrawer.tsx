@@ -161,7 +161,7 @@ export function UtilityNormasDrawer({
               {r && (
                 <div className="rounded-xl border border-[var(--amber-border)] bg-[var(--surface)] p-4 space-y-3">
                   <div className="flex items-center gap-2">
-                    <ShieldCheck className="h-4 w-4 text-[var(--amber-700)]" />
+                    <ShieldCheck className="h-4 w-4 text-[var(--amber-700)]" aria-hidden="true" />
                     <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink)]">
                       Requisitos de Projeto &amp; Protocolo
                     </h3>
@@ -198,7 +198,7 @@ export function UtilityNormasDrawer({
                     )}
                     {r.atencao_inversao_fluxo && (
                       <span className="inline-flex items-center gap-1 rounded-md border border-[var(--amber-border)] bg-[var(--amber-bg)] px-2 py-0.5 font-bold text-[var(--warning-text)]">
-                        <AlertTriangle className="h-3 w-3 text-[var(--amber-700)]" />
+                        <AlertTriangle className="h-3 w-3 text-[var(--amber-700)]" aria-hidden="true" />
                         Inversão de Fluxo
                       </span>
                     )}

@@ -208,7 +208,7 @@ export function UtilityDeliveryChecklistSidebar({
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#F5A114]">
-              <ClipboardCheck className="h-3.5 w-3.5 shrink-0" />
+              <ClipboardCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Checklist de Entregas
             </div>
             <h2 className="mt-1 font-display text-base font-extrabold leading-snug text-white truncate">
@@ -227,9 +227,10 @@ export function UtilityDeliveryChecklistSidebar({
               onClick={handleRefresh}
               disabled={loading}
               title="Revalidar checklist de entregas"
+              aria-label="Revalidar checklist de entregas"
               className="rounded-lg bg-white/10 p-1.5 text-slate-200 hover:bg-white/20 transition-colors cursor-pointer disabled:opacity-50"
             >
-              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} aria-hidden="true" />
             </button>
             {isMobileDrawer ? (
               <button
@@ -240,7 +241,7 @@ export function UtilityDeliveryChecklistSidebar({
                 aria-label="Fechar checklist"
                 className="rounded-lg bg-white/10 p-1.5 text-slate-200 hover:bg-[#F5A114] hover:text-[#11182B] transition-colors cursor-pointer"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             ) : (
               <button
@@ -251,7 +252,7 @@ export function UtilityDeliveryChecklistSidebar({
                 aria-label="Recolher coluna do checklist"
                 className="rounded-lg bg-white/10 p-1.5 text-slate-200 hover:bg-[#F5A114] hover:text-[#11182B] transition-colors cursor-pointer"
               >
-                <PanelRightClose className="h-4 w-4" />
+                <PanelRightClose className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -283,7 +284,7 @@ export function UtilityDeliveryChecklistSidebar({
 
             <div className="flex flex-wrap items-center justify-between gap-1 pt-1 text-[11px] text-slate-300">
               <span className="inline-flex items-center gap-1">
-                <Clock className="h-3 w-3 text-[#F5A114]" />
+                <Clock className="h-3 w-3 text-[#F5A114]" aria-hidden="true" />
                 Orç. {checklist.budget_deadline_days}d · Vistoria{" "}
                 {checklist.inspection_deadline_days}d úteis
               </span>
@@ -295,7 +296,7 @@ export function UtilityDeliveryChecklistSidebar({
                   className="inline-flex items-center gap-0.5 font-semibold text-[#F5A114] hover:underline"
                 >
                   Portal GD
-                  <ExternalLink className="h-3 w-3" />
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
                 </a>
               )}
             </div>
@@ -307,7 +308,7 @@ export function UtilityDeliveryChecklistSidebar({
       <div className="shrink-0 border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 space-y-2.5">
         {checklist?.requires_visible_ac_disconnect && (
           <div className="flex items-start gap-2 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-2.5 text-[11px] text-[#92400E]">
-            <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D97706]" />
+            <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D97706]" aria-hidden="true" />
             <span>
               <strong>Exigência {checklist.utility_key}:</strong> prever Seccionadora Visível CA
               (DSV) com bloqueio LOTO no diagrama.
@@ -344,7 +345,7 @@ export function UtilityDeliveryChecklistSidebar({
       <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2.5">
         {loading && !checklist ? (
           <div className="flex items-center justify-center gap-2 py-12 text-xs text-[#64748B]">
-            <Loader2 className="h-4 w-4 animate-spin text-[#F5A114]" />
+            <Loader2 className="h-4 w-4 animate-spin text-[#F5A114]" aria-hidden="true" />
             Carregando exigências da concessionária...
           </div>
         ) : visibleItems.length === 0 ? (
@@ -381,16 +382,21 @@ export function UtilityDeliveryChecklistSidebar({
                         ? "Desmarcar confirmação manual"
                         : "Marcar item como entregue / conferido"
                     }
+                    aria-label={
+                      isArt ? "Conferir ART/TRT" : isMap ? "Abrir localização" : item.manual_checked
+                        ? "Desmarcar confirmação manual"
+                        : "Marcar item como entregue / conferido"
+                    }
                     className="mt-0.5 shrink-0 cursor-pointer disabled:opacity-50"
                   >
                     {isBusy ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-[#F5A114]" />
+                      <Loader2 className="h-4 w-4 animate-spin text-[#F5A114]" aria-hidden="true" />
                     ) : item.completed ? (
-                      <CheckCircle2 className="h-4 w-4 text-[#10B981]" />
+                      <CheckCircle2 className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
                     ) : item.auto_status === "warning" ? (
-                      <AlertTriangle className="h-4 w-4 text-[#D97706]" />
+                      <AlertTriangle className="h-4 w-4 text-[#D97706]" aria-hidden="true" />
                     ) : (
-                      <Circle className="h-4 w-4 text-[#94A3B8] hover:text-[#11182B]" />
+                      <Circle className="h-4 w-4 text-[#94A3B8] hover:text-[#11182B]" aria-hidden="true" />
                     )}
                   </button>
 
@@ -436,7 +442,7 @@ export function UtilityDeliveryChecklistSidebar({
                             className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#11182B] hover:text-[#D98B08]"
                           >
                             {ACTION_TAB_LABELS[item.action_tab]}
-                            <ArrowUpRight className="h-3 w-3" />
+                            <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
                           </Link>
                         ) : (
                           <button
@@ -449,7 +455,7 @@ export function UtilityDeliveryChecklistSidebar({
                             className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#11182B] hover:text-[#D98B08] cursor-pointer"
                           >
                             {isMap ? "Cliente e UC" : ACTION_TAB_LABELS[item.action_tab]}
-                            <ArrowUpRight className="h-3 w-3" />
+                            <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
                           </button>
                         ))}
                     </div>
@@ -495,11 +501,12 @@ export function UtilityDeliveryChecklistSidebar({
               variant="navy"
               className="h-8 shrink-0 px-2.5"
               disabled={savingProtocol}
+              aria-label="Salvar número do protocolo"
             >
               {savingProtocol ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
               ) : (
-                <Save className="h-3.5 w-3.5" />
+                <Save className="h-3.5 w-3.5" aria-hidden="true" />
               )}
             </Button>
           </div>
@@ -529,9 +536,9 @@ export function UtilityDeliveryChecklistSidebar({
           className="absolute -left-3.5 top-1/2 z-40 flex h-9 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-[#CBD5E1] bg-white text-[#11182B] shadow-md hover:border-[#F5A114] hover:bg-[#FFFBEB] transition-colors cursor-pointer"
         >
           {isOpen ? (
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
           ) : (
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           )}
         </button>
 
@@ -548,11 +555,11 @@ export function UtilityDeliveryChecklistSidebar({
           >
             <div className="flex flex-col items-center gap-3">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#11182B] text-[#F5A114] shadow-xs">
-                <PanelRightOpen className="h-4 w-4" />
+                <PanelRightOpen className="h-4 w-4" aria-hidden="true" />
               </span>
 
               <div className="flex flex-col items-center gap-1">
-                <ClipboardCheck className="h-4 w-4 text-[#11182B]" />
+                <ClipboardCheck className="h-4 w-4 text-[#11182B]" aria-hidden="true" />
                 <span className="font-mono text-[10px] font-extrabold text-[#047857]">
                   {progressPercent}%
                 </span>

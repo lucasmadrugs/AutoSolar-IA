@@ -682,7 +682,7 @@ export function ClientUcStep({
       <Card className="border-[var(--border)] shadow-xs">
         <CardHeader className="border-b border-[var(--border)] pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
-            <User className="h-4 w-4 text-[var(--amber-500)]" />
+            <User className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
             1. Titular, Fatura e Endereço da UC
           </CardTitle>
           <CardDescription className="text-xs">

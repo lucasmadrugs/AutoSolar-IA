@@ -1276,9 +1276,9 @@ export function CompleteSizingTab({
                 </Button>
                 <Button type="submit" size="sm" disabled={creatingCustom}>
                   {creatingCustom ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                   ) : (
-                    <Save className="h-3.5 w-3.5" />
+                    <Save className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
                   Salvar e Selecionar
                 </Button>
@@ -1772,7 +1772,7 @@ export function CompleteSizingTab({
           {/* Rodapé discreto de fornecedores */}
           {suppliers.length > 0 && (
             <div className="flex items-center gap-2 pt-1 text-[11px] text-[var(--ink-muted)]">
-              <Building2 className="h-3.5 w-3.5 shrink-0 text-[var(--ink-subtle)]" />
+              <Building2 className="h-3.5 w-3.5 shrink-0 text-[var(--ink-subtle)]" aria-hidden="true" />
               <span className="min-w-0">
                 Catálogo sincronizado com {suppliers.length} grandes
                 distribuidores do Brasil ({officialPdfCount} datasheets oficiais
