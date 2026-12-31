@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpCenter } from "@/components/HelpCenter";
 import { acceptCandidate, replaceInvoice, type InvoiceForm } from "@/lib/invoiceForm";
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -544,9 +545,12 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
       {/* Cabeçalho limpo + Stepper de 2 etapas */}
       <div className="space-y-4">
         <div>
-          <h1 className="font-sans text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ink)]">
-            Novo Projeto
-          </h1>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="font-sans text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ink)]">
+              Novo Projeto
+            </h1>
+            <HelpCenter />
+          </div>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">
             Preencha os dados do cliente e a fatura, depois escolha os equipamentos para gerar o
             projeto.

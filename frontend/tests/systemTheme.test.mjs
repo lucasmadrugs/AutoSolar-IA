@@ -80,20 +80,24 @@ test("preferência de tema é compartilhada com a landing com retrocompatibilida
   assert.match(landingToggle, /syncThemePreference|SYSTEM_THEME_KEY/);
 });
 
-test("resolução de preferência: escolha salva vence OS; sistema acompanha prefers-color-scheme", async () => {
+test("resolução de preferência: padrão claro sem escolha; escolha salva vence; Sistema explícito acompanha o dispositivo", async () => {
   const { resolveThemePreference, resolveSystemTheme } = await import("../src/lib/theme.ts");
 
   assert.equal(resolveThemePreference("dark", null), "dark");
   assert.equal(resolveThemePreference("light", "dark"), "light");
   assert.equal(resolveThemePreference(null, "dark"), "dark");
   assert.equal(resolveThemePreference(null, "light"), "light");
-  assert.equal(resolveThemePreference("invalid", "invalid"), "system");
+  assert.equal(resolveThemePreference("invalid", "invalid"), "light");
+  assert.equal(resolveThemePreference(null, null), "light");
+  assert.equal(resolveThemePreference("system", null), "system");
 
   assert.equal(resolveSystemTheme("dark", null, false), "dark");
   assert.equal(resolveSystemTheme("light", "dark", true), "light");
   assert.equal(resolveSystemTheme(null, "dark", false), "dark");
-  assert.equal(resolveSystemTheme(null, null, true), "dark");
+  assert.equal(resolveSystemTheme(null, null, true), "light", "primeira visita clara mesmo com OS escuro");
   assert.equal(resolveSystemTheme(null, null, false), "light");
+  assert.equal(resolveSystemTheme("system", null, true), "dark");
+  assert.equal(resolveSystemTheme("system", null, false), "light");
 });
 
 test("layout raiz previne flash antes da hidratação e declara colorScheme light dark", () => {
@@ -140,14 +144,12 @@ test("documento, prancha, PDF e carimbo permanecem isolados em papel claro no mo
   }
 });
 
-test("tokens.css cobre light, dark explícito e prefers-color-scheme sem override sobre light", () => {
-  assert.match(tokensCss, /color-scheme:\s*light dark;/);
+test("tokens.css: padrão claro, dark só por data-theme explícito, sem media automática", () => {
+  assert.match(tokensCss, /color-scheme:\s*light;/);
   assert.match(tokensCss, /html\[data-theme="light"\]\s*\{[^}]*color-scheme:\s*light;/);
   assert.match(tokensCss, /html\[data-theme="dark"\]\s*\{[^}]*color-scheme:\s*dark;/);
-  assert.match(
-    tokensCss,
-    /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*html:not\(\[data-theme="light"\]\)/,
-  );
+  assert.doesNotMatch(tokensCss, /@media\s*\(prefers-color-scheme:\s*dark\)/);
+  assert.doesNotMatch(globalsCss, /@media\s*\(prefers-color-scheme:\s*dark\)/);
   assert.match(globalsCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
 });
 
@@ -358,26 +360,50 @@ test("contraste de foco usa os tokens reais de button, checkbox, radio, tabs, gl
   );
 });
 
-test("blocos escuros duplicados em tokens.css (data-theme e prefers-color-scheme) têm declarações idênticas", () => {
-  const parseDeclarations = (block) => {
-    const stripped = block.replace(/\/\*[\s\S]*?\*\//g, "");
-    const declarations = {};
-    for (const match of stripped.matchAll(/([a-z-]+)\s*:\s*([^;]+);/gi)) {
-      declarations[match[1].toLowerCase()] = match[2].replace(/\s+/g, " ").trim();
-    }
-    return declarations;
-  };
-
+test("bloco escuro explícito de tokens.css continua completo", () => {
   const attrBlock = extractBlock(tokensCss, 'html[data-theme="dark"]');
-  const mediaOuter = extractBlock(tokensCss, "@media (prefers-color-scheme: dark)");
-  const mediaBlock = extractBlock(mediaOuter, 'html:not([data-theme="light"])');
+  const decls = attrBlock.match(/--[a-z0-9-]+\s*:/gi) ?? [];
+  assert.ok(decls.length > 40, `Esperadas mais de 40 declarações escuras, encontradas ${decls.length}`);
+});
 
-  const darkAttrDecls = parseDeclarations(attrBlock);
-  const darkMediaDecls = parseDeclarations(mediaBlock);
+test("prévias de diagrama da landing são papel claro nos dois modos (hero, seção DXF e demo)", () => {
+  const landingCss = read("../src/components/landing/landing.module.css");
+  const blueprint = extractBlock(landingCss, ".blueprint");
+  assert.match(blueprint, /color-scheme:\s*only light;/);
+  assert.match(blueprint, /background:\s*#fffdf9;/i);
+  assert.match(blueprint, /color:\s*#11182b;/i);
+  assert.doesNotMatch(blueprint, /var\(--surface-subtle\)/, "tinta não pode vir de token que escurece no dark");
+  for (const file of [
+    "../src/components/landing/ProjectPreview.tsx",
+    "../src/components/landing/Workflow.tsx",
+    "../src/components/landing/ProjectDemo.tsx",
+  ]) {
+    const source = read(file);
+    assert.match(source, /document-paper/, `${file} precisa isolar o papel do diagrama`);
+    assert.match(source, /data-document-paper="true"/, `${file} precisa expor data-document-paper`);
+  }
+  const workflow = read("../src/components/landing/Workflow.tsx");
+  assert.match(workflow, /Diagrama unifilar AutoCAD \.DXF/);
+});
 
-  assert.ok(
-    Object.keys(darkAttrDecls).length > 40,
-    `Esperadas mais de 40 declarações escuras, encontradas ${Object.keys(darkAttrDecls).length}`,
-  );
-  assert.deepEqual(darkAttrDecls, darkMediaDecls);
+test("captcha anti-bot é centralizado sem perder o tamanho compacto no mobile", () => {
+  const challenge = read("../src/components/auth/BetaChallenge.tsx");
+  assert.match(challenge, /className="flex min-w-0 justify-center"/);
+  assert.match(challenge, /clientWidth < 304 \? "compact" : "normal"/);
+  assert.match(challenge, /aria-label="Verificação anti-bot"/);
+});
+
+test("barras de rolagem seguem o tema no Firefox e no WebKit, lateral escura incluída", () => {
+  assert.match(globalsCss, /scrollbar-width:\s*thin;/);
+  assert.match(globalsCss, /scrollbar-color:\s*var\(--scrollbar-thumb\) var\(--scrollbar-track\);/);
+  assert.match(globalsCss, /\*::-webkit-scrollbar\s*\{[^}]*width:\s*10px;/);
+  assert.match(globalsCss, /\*::-webkit-scrollbar-thumb:hover/);
+  assert.match(globalsCss, /html\[data-theme="dark"\]\s*\{[^}]*--scrollbar-thumb:/);
+  assert.match(globalsCss, /\.app-scrollbar-dark\s*\{[^}]*--scrollbar-thumb:/);
+  for (const file of [
+    "../src/components/layout/AppSidebar.tsx",
+    "../src/components/admin/AdminShell.tsx",
+  ]) {
+    assert.match(read(file), /app-scrollbar-dark/, `${file} precisa da scrollbar do chrome escuro`);
+  }
 });

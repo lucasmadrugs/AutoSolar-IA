@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpCenter } from "@/components/HelpCenter";
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { SolarHistory } from "@/components/sizing/SolarHistory";
@@ -571,6 +572,7 @@ function ProjectDetailContent() {
                 {project.code}
               </Badge>
               <Badge variant="outline">{project.connection_type}</Badge>
+              <HelpCenter />
               <span className="text-xs text-[var(--ink-muted)]">
                 Criado em {formatDateBR(project.created_at)}
               </span>
