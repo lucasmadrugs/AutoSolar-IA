@@ -1240,6 +1240,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                             variant="outline"
                             size="icon"
                             className="h-9 w-9"
+                            aria-label="Diminuir quantidade de módulos"
                             onClick={() =>
                               setCompleteOverrides({
                                 ...completeOverrides,
@@ -1252,7 +1253,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                               })
                             }
                           >
-                            <Minus className="h-3.5 w-3.5" />
+                            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                           </Button>
                           <Input
                             type="number"
@@ -1273,6 +1274,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                             variant="outline"
                             size="icon"
                             className="h-9 w-9"
+                            aria-label="Aumentar quantidade de módulos"
                             onClick={() =>
                               setCompleteOverrides({
                                 ...completeOverrides,
@@ -1283,7 +1285,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                               })
                             }
                           >
-                            <Plus className="h-3.5 w-3.5" />
+                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                           </Button>
                         </div>
                       </div>
