@@ -32,15 +32,22 @@ export default function DashboardPage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let mounted = true;
+    setLoading(true);
+    setError(null);
     getDashboardSummary()
       .then((data) => {
         if (mounted) setSummary(data);
       })
-      .catch((err) => {
-        if (mounted) setError(err instanceof Error ? err.message : "Erro ao carregar dashboard.");
+      .catch(() => {
+        // Mensagem fixa em PT: detalhe interno do erro não vai para a tela.
+        if (mounted)
+          setError(
+            "Não foi possível carregar os indicadores agora. Verifique sua conexão e tente novamente.",
+          );
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -48,7 +55,7 @@ export default function DashboardPage() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [reloadKey]);
 
   return (
     <div className="space-y-6">
@@ -127,6 +134,11 @@ export default function DashboardPage() {
           severityLabel="Erro ao carregar"
           title="Não foi possível carregar os indicadores"
           description={error}
+          action={
+            <Button type="button" variant="outline" onClick={() => setReloadKey((k) => k + 1)}>
+              Tentar novamente
+            </Button>
+          }
         />
       )}
 
@@ -152,7 +164,7 @@ export default function DashboardPage() {
             ))}
           </div>
         </SkeletonGroup>
-      ) : (
+      ) : error ? null : (
         <>
           {/* Faixa de indicadores como prancha com linha de régua */}
           <Card aria-label="Resumo operacional">
