@@ -69,7 +69,7 @@ const stages = [
   {
     label: "Unifilar .DXF", Icon: Waypoints,
     title: "Verifique a conexão com a rede",
-    text: "Siga o circuito do arranjo até a rede. Edite as camadas, a simbologia e o carimbo do .DXF no AutoCAD ou LibreCAD.",
+    text: "Siga o circuito do arranjo até a rede. O arquivo .DXF editável exige projeto pago ou concessão.",
     visual: <DiagramSheet />,
   },
   {

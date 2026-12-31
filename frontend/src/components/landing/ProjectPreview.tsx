@@ -1,10 +1,10 @@
 import { Expand, FolderClosed } from "lucide-react";
 import { DemoButton, DemoPipeline } from "./ProjectDemo";
-import { Diagram } from "./Diagram";
+import { arrayPower, Diagram } from "./Diagram";
 import s from "./landing.module.css";
 
 const metrics = [
-  { label: "Potência", value: "10,54 kWp" },
+  { label: "Potência", value: arrayPower },
   { label: "Inversor", value: "10,0 kW" },
   { label: "Disjuntor", value: "40 A" },
   { label: "Cabo CA", value: "10 mm²" },
