@@ -29,9 +29,9 @@ export function ProjectOtherTabBanner({ notice, onReload }: ProjectOtherTabBanne
       role="alert"
       className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 py-3 text-sm text-[var(--warning-text)]"
     >
-      <div className="flex items-start gap-2.5">
+      <div className="flex min-w-0 items-start gap-2.5">
         <Layers className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning-icon)]" aria-hidden="true" />
-        <div>
+        <div className="min-w-0">
           <p className="font-semibold">
             Este projeto foi alterado em outra aba (versão {notice.versao} · {sectionLabel}).
           </p>
@@ -45,6 +45,7 @@ export function ProjectOtherTabBanner({ notice, onReload }: ProjectOtherTabBanne
         type="button"
         variant="navy"
         size="sm"
+        className="min-h-11 sm:min-h-9"
         onClick={onReload}
       >
         <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />

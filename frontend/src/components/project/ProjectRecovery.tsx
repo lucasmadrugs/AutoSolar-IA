@@ -25,11 +25,12 @@ export function ProjectRecovery({ error, retry, onBack }: RecoveryProps) {
     window.performance?.mark?.(`autosolar:${scope}:${code}`);
   }, [scope, code]);
 
+  const Heading = onBack ? "h2" : "h1";
   return (
     <section role="alert" className="surface-sheet mx-auto max-w-2xl space-y-4 p-6 text-sm text-[var(--ink)]">
-      <h2 className="text-lg font-bold">
+      <Heading className="text-lg font-bold">
         {onBack ? "Não foi possível abrir a etapa RT" : "Não foi possível abrir o projeto"}
-      </h2>
+      </Heading>
       <p>Os dados salvos do projeto não foram apagados.</p>
       <p>
         {code === "CHUNK_LOAD"
@@ -39,17 +40,17 @@ export function ProjectRecovery({ error, retry, onBack }: RecoveryProps) {
       <div className="flex flex-wrap items-center gap-4">
         <button
           type="button"
-          className="app-focus rounded-lg bg-[var(--navy-950)] px-4 py-3 font-semibold text-white"
+          className="app-focus min-h-11 rounded-lg bg-[var(--navy-950)] px-4 py-3 font-semibold text-white"
           onClick={retry}
         >
           Tentar novamente
         </button>
         {onBack ? (
-          <button type="button" className="app-focus underline" onClick={onBack}>
+          <button type="button" className="app-focus inline-flex min-h-11 items-center px-2 underline" onClick={onBack}>
             Voltar para Equipamentos
           </button>
         ) : (
-          <a className="app-focus underline" href="?tab=visao_geral">
+          <a className="app-focus inline-flex min-h-11 items-center px-2 underline" href="?tab=visao_geral">
             Voltar à visão geral
           </a>
         )}

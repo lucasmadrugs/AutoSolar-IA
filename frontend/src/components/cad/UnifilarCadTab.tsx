@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   BookOpen,
@@ -107,6 +107,7 @@ export function UnifilarCadTab({
   const [librarySearch, setLibrarySearch] = useState<string>("");
   const [libraryData, setLibraryData] = useState<DiagramLibraryResponse | null>(null);
   const [libraryLoading, setLibraryLoading] = useState<boolean>(false);
+  const editTriggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -241,6 +242,17 @@ export function UnifilarCadTab({
     }
   }
 
+  const inspectorTabs: Array<{ id: "rules" | "layers" | "library"; label: string; icon: typeof ShieldAlert }> = [
+    { id: "rules", label: "1. Regras & Carimbo", icon: ShieldAlert },
+    { id: "layers", label: "2. Camadas .DXF & Strings", icon: Layers },
+    { id: "library", label: "3. Biblioteca de Modelos", icon: BookOpen },
+  ];
+
+  function closeEditor() {
+    setEditing(false);
+    window.requestAnimationFrame(() => editTriggerRef.current?.focus());
+  }
+
   return (
     <div className="space-y-5">
       {feedback && (
@@ -255,9 +267,9 @@ export function UnifilarCadTab({
           )}
         >
           {feedback.type === "success" ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success-text)]" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success-text)]" aria-hidden="true" />
           ) : (
-            <AlertCircle className="h-4 w-4 shrink-0 text-[var(--danger)]" />
+            <AlertCircle className="h-4 w-4 shrink-0 text-[var(--danger)]" aria-hidden="true" />
           )}
           <span>{feedback.text}</span>
         </div>
@@ -269,7 +281,7 @@ export function UnifilarCadTab({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3 min-w-0">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--chrome-dark)] text-[var(--amber-400)]">
-                <FileCode2 className="h-5 w-5" />
+                <FileCode2 className="h-5 w-5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -282,8 +294,8 @@ export function UnifilarCadTab({
                     </Badge>
                   )}
                   {loading && (
-                    <Badge variant="amber" className="text-[10px]">
-                      <Loader2 className="h-3 w-3 animate-spin" />
+                    <Badge role="status" aria-live="polite" variant="amber" className="text-[10px]">
+                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
                       Renderizando...
                     </Badge>
                   )}
@@ -312,12 +324,12 @@ export function UnifilarCadTab({
               >
                 {downloadingPdf ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                     Gerando PDF...
                   </>
                 ) : (
                   <>
-                    <Download className="h-3.5 w-3.5" />
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     Baixar PDF
                   </>
                 )}
@@ -332,9 +344,9 @@ export function UnifilarCadTab({
                 onClick={handleDownloadSvg}
               >
                 {downloadingSvg ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                 ) : (
-                  <ImageIcon className="h-3.5 w-3.5" />
+                  <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
                 Baixar SVG
               </Button>
@@ -349,12 +361,12 @@ export function UnifilarCadTab({
               >
                 {downloadingDxf ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                     Gerando .DXF...
                   </>
                 ) : (
                   <>
-                    <Download className="h-3.5 w-3.5" />
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     Baixar .DXF (AutoCAD)
                   </>
                 )}
@@ -367,9 +379,10 @@ export function UnifilarCadTab({
             <button
               id="btn-cad-mode-simplified"
               type="button"
+              aria-pressed={mode === "simplified"}
               onClick={() => setMode("simplified")}
               className={cn(
-                "rounded-xl border p-3 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
+                "app-focus rounded-xl border p-3 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
                 mode === "simplified"
                   ? "border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
                   : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--amber-500)] hover:bg-[var(--surface)]",
@@ -391,9 +404,10 @@ export function UnifilarCadTab({
             <button
               id="btn-cad-mode-complete"
               type="button"
+              aria-pressed={mode === "complete"}
               onClick={() => setMode("complete")}
               className={cn(
-                "rounded-xl border p-3 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
+                "app-focus rounded-xl border p-3 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
                 mode === "complete"
                   ? "border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
                   : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--amber-500)] hover:bg-[var(--surface)]",
@@ -415,9 +429,10 @@ export function UnifilarCadTab({
             <button
               id="btn-cad-mode-multifilar"
               type="button"
+              aria-pressed={mode === "multifilar"}
               onClick={() => setMode("multifilar")}
               className={cn(
-                "rounded-xl border p-3 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
+                "app-focus rounded-xl border p-3 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
                 mode === "multifilar"
                   ? "border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
                   : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--amber-500)] hover:bg-[var(--surface)]",
@@ -425,7 +440,7 @@ export function UnifilarCadTab({
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1 text-xs font-extrabold">
-                  <GitBranch className="h-3.5 w-3.5 text-[var(--amber-400)]" />
+                  <GitBranch className="h-3.5 w-3.5 text-[var(--amber-400)]" aria-hidden="true" />
                   3 · Multifilar
                 </span>
                 {mode === "multifilar" ? (
@@ -487,15 +502,17 @@ export function UnifilarCadTab({
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs">Proteção CC externa do modelo base</Label>
+              <Label htmlFor="btn-cad-toggle-stringbox" className="text-xs">Proteção CC externa do modelo base</Label>
               <button
                 id="btn-cad-toggle-stringbox"
                 type="button"
+                aria-pressed={includeStringBox}
+                aria-describedby={bom ? "cad-stringbox-reason" : undefined}
                 disabled={mode === "simplified" || !!bom}
                 title={bom ? "Definido na aba Equipamentos" : undefined}
                 onClick={() => setIncludeStringBox((v) => !v)}
                 className={cn(
-                  "h-9 w-full rounded-lg border px-3 text-xs font-semibold text-left flex items-center justify-between transition-colors cursor-pointer disabled:opacity-50",
+                  "app-focus min-h-11 w-full rounded-lg border px-3 text-xs font-semibold text-left flex items-center justify-between transition-colors cursor-pointer disabled:opacity-50 sm:min-h-9",
                   includeStringBox
                     ? "border-[var(--success)] bg-[var(--success-bg)] text-[var(--success-text)]"
                     : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)]",
@@ -506,6 +523,11 @@ export function UnifilarCadTab({
                   {includeStringBox ? "SIM" : "NÃO"}
                 </span>
               </button>
+              {bom && (
+                <span id="cad-stringbox-reason" className="sr-only">
+                  Definido automaticamente na aba Equipamentos.
+                </span>
+              )}
             </div>
           </div>
         </CardContent>
@@ -513,7 +535,7 @@ export function UnifilarCadTab({
 
       {preview?.usa_base_universal && preview.motivo_base_universal && (
         <div className="flex items-start gap-2 rounded-lg border border-[var(--warning-border,#d97706)] bg-[var(--warning-bg,#fffbeb)] px-3 py-2 text-xs text-[var(--ink)]">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
             <strong>Base universal de estudo.</strong> {preview.motivo_base_universal}
           </span>
@@ -540,17 +562,17 @@ export function UnifilarCadTab({
           <div className="flex flex-wrap items-center gap-1">
             {preview?.preview_watermark_applied && <PreviewWatermarkOverlay className="mr-2" />}
             {preview?.personalizado && <span className="mr-2 text-xs text-[var(--success-border)]">Personalizado · R{preview.revisao}</span>}
-            <Button type="button" size="sm" id="btn-edit-diagram" className="mr-2"
+            <Button ref={editTriggerRef} type="button" size="sm" id="btn-edit-diagram" className="mr-2"
               disabled={!preview || loading || project.anonimizado_lgpd}
               onClick={() => setEditing(true)}>
-              <PencilRuler /> Editar Diagrama
+              <PencilRuler aria-hidden="true" /> Editar Diagrama
             </Button>
           </div>
         </div>
         <div id="cad-svg-canvas" className="h-[clamp(360px,68dvh,720px)]">
           {loading || !preview ? (
-            <div className="flex h-full items-center justify-center gap-2 text-sm text-[var(--ink-muted)]">
-              {fetching && <Loader2 className="size-5 animate-spin" />}
+            <div role="status" aria-live="polite" className="flex h-full items-center justify-center gap-2 text-sm text-[var(--ink-muted)]">
+              {fetching && <Loader2 className="size-5 animate-spin" aria-hidden="true" />}
               {fetching ? "Renderizando prancha CAD…" : "Prévia indisponível para esta prancha."}
             </div>
           ) : (
@@ -568,9 +590,9 @@ export function UnifilarCadTab({
           options={options}
           coordinator={coordinator}
           onReloadProject={onReloadProject}
-          onClose={() => setEditing(false)}
+          onClose={closeEditor}
           onSaved={(revision) => {
-            setEditing(false);
+            closeEditor();
             setLoading(true);
             setRefresh((value) => value + 1);
             setFeedback({ type: "success", text: `Revisão ${revision} salva. A prévia e os downloads usam esta versão.` });
@@ -579,58 +601,64 @@ export function UnifilarCadTab({
       )}
 
       {/* 3. Inspetor Técnico em 3 Sub-Abas Limpas */}
-      <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-1">
-        <button
-          id="subtab-cad-rules"
-          type="button"
-          onClick={() => setActiveInspector("rules")}
-          className={cn(
-            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
-            activeInspector === "rules"
-              ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
-              : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
-          )}
-        >
-          <ShieldAlert className={cn("h-3.5 w-3.5", activeInspector === "rules" && "text-[var(--amber-400)]")} />
-          1. Regras &amp; Carimbo
-        </button>
-        <button
-          id="subtab-cad-layers"
-          type="button"
-          onClick={() => setActiveInspector("layers")}
-          className={cn(
-            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
-            activeInspector === "layers"
-              ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
-              : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
-          )}
-        >
-          <Layers className={cn("h-3.5 w-3.5", activeInspector === "layers" && "text-[var(--amber-400)]")} />
-          2. Camadas .DXF &amp; Strings
-        </button>
-        <button
-          id="subtab-cad-library"
-          type="button"
-          onClick={() => setActiveInspector("library")}
-          className={cn(
-            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer",
-            activeInspector === "library"
-              ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
-              : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
-          )}
-        >
-          <BookOpen className={cn("h-3.5 w-3.5", activeInspector === "library" && "text-[var(--amber-400)]")} />
-          3. Biblioteca de Modelos
-        </button>
+      <div
+        role="tablist"
+        aria-label="Inspetor técnico do diagrama"
+        className="flex flex-wrap items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-1 sm:inline-flex"
+        onKeyDown={(e) => {
+          const idx = inspectorTabs.findIndex((t) => t.id === activeInspector);
+          let nextIdx = -1;
+          if (e.key === "ArrowRight") nextIdx = (idx + 1) % inspectorTabs.length;
+          else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + inspectorTabs.length) % inspectorTabs.length;
+          else if (e.key === "Home") nextIdx = 0;
+          else if (e.key === "End") nextIdx = inspectorTabs.length - 1;
+          if (nextIdx >= 0) {
+            e.preventDefault();
+            const next = inspectorTabs[nextIdx];
+            setActiveInspector(next.id);
+            document.getElementById(`subtab-cad-${next.id}`)?.focus();
+          }
+        }}
+      >
+        {inspectorTabs.map((tab) => {
+          const Icon = tab.icon;
+          const selected = activeInspector === tab.id;
+          return (
+            <button
+              key={tab.id}
+              id={`subtab-cad-${tab.id}`}
+              role="tab"
+              type="button"
+              tabIndex={selected ? 0 : -1}
+              aria-selected={selected}
+              aria-controls={`tabpanel-cad-${tab.id}`}
+              onClick={() => setActiveInspector(tab.id)}
+              className={cn(
+                "app-focus inline-flex min-h-11 items-center gap-1.5 whitespace-normal rounded-lg px-3 py-1.5 text-left text-xs font-bold transition-colors duration-[var(--duration-quick)] cursor-pointer sm:min-h-9",
+                selected
+                  ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
+                  : "text-[var(--ink-muted)] hover:text-[var(--ink)]",
+              )}
+            >
+              <Icon className={cn("h-3.5 w-3.5 shrink-0", selected && "text-[var(--amber-400)]")} aria-hidden="true" />
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* INSPETOR 1: REGRAS DA CONCESSIONÁRIA & CARIMBO */}
       {activeInspector === "rules" && preview && (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div
+          id="tabpanel-cad-rules"
+          role="tabpanel"
+          aria-labelledby="subtab-cad-rules"
+          className="grid grid-cols-1 gap-5 md:grid-cols-2"
+        >
           <Card className="border-[var(--border)]">
             <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="flex items-center gap-2 text-base">
-                <ShieldAlert className="h-4 w-4 text-[var(--amber-500)]" />
+                <ShieldAlert className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
                 Regras Aplicadas — {preview.utility_display_name}
               </CardTitle>
               <CardDescription className="text-xs">
@@ -677,11 +705,16 @@ export function UnifilarCadTab({
 
       {/* INSPETOR 2: CAMADAS .DXF & STRINGS CC */}
       {activeInspector === "layers" && preview && (
-        <div className="space-y-5">
+        <div
+          id="tabpanel-cad-layers"
+          role="tabpanel"
+          aria-labelledby="subtab-cad-layers"
+          className="space-y-5"
+        >
           <Card className="border-[var(--border)]">
             <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="flex items-center gap-2 text-base">
-                <Layers className="h-4 w-4 text-[var(--amber-500)]" />
+                <Layers className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
                 Camadas (Layers) do Arquivo .DXF
               </CardTitle>
               <CardDescription className="text-xs">
@@ -696,6 +729,7 @@ export function UnifilarCadTab({
                     className="flex items-start gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5"
                   >
                     <span
+                      aria-hidden="true"
                       className="mt-1 h-3 w-3 shrink-0 rounded-full border border-black/15"
                       style={{ backgroundColor: layer.color_hex }}
                     />
@@ -717,23 +751,29 @@ export function UnifilarCadTab({
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-4 sm:p-5">
-                <div className="overflow-x-auto">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Tabela de divisão de strings CC por MPPT"
+                  className="app-focus overflow-x-auto rounded"
+                >
                   <table className="w-full text-left border-collapse text-xs">
+                    <caption className="sr-only">Divisão de strings CC por MPPT conforme NBR 16690</caption>
                     <thead>
                       <tr className="border-b border-[var(--border)] text-[10px] font-bold uppercase text-[var(--ink-muted)]">
-                        <th className="py-2 pr-2">String / MPPT</th>
-                        <th className="py-2 px-2 text-center">Série</th>
-                        <th className="py-2 px-2 text-right">Vmpp / Voc</th>
-                        <th className="py-2 px-2 text-right">Imp</th>
-                        <th className="py-2 pl-2">Cabo CC / Proteção</th>
+                        <th scope="col" className="py-2 pr-2">String / MPPT</th>
+                        <th scope="col" className="py-2 px-2 text-center">Série</th>
+                        <th scope="col" className="py-2 px-2 text-right">Vmpp / Voc</th>
+                        <th scope="col" className="py-2 px-2 text-right">Imp</th>
+                        <th scope="col" className="py-2 pl-2">Cabo CC / Proteção</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border)] font-mono tabular-nums">
                       {preview.strings.map((st) => (
                         <tr key={st.string_index}>
-                          <td className="py-2.5 pr-2 font-bold text-[var(--ink)]">
+                          <th scope="row" className="py-2.5 pr-2 font-bold text-[var(--ink)]">
                             STR {st.string_index} → MPPT {st.mppt_index}
-                          </td>
+                          </th>
                           <td className="py-2.5 px-2 text-center">{st.modules_in_series} mód.</td>
                           <td className="py-2.5 px-2 text-right">
                             {st.estimated_vmpp_v}V / {st.estimated_voc_v}V
@@ -755,8 +795,13 @@ export function UnifilarCadTab({
 
       {/* INSPETOR 3: BIBLIOTECA DE MODELOS ABNT + CONCESSIONÁRIAS */}
       {activeInspector === "library" && (
-        <Card id="diagram-models-library-card" className="border-[var(--border)]">
-          <CardHeader className="pb-3 border-b border-[var(--border)]">
+        <Card
+          id="tabpanel-cad-library"
+          role="tabpanel"
+          aria-labelledby="subtab-cad-library"
+          className="border-[var(--border)]"
+        >
+          <CardHeader id="diagram-models-library-card" className="pb-3 border-b border-[var(--border)]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -782,9 +827,10 @@ export function UnifilarCadTab({
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
+                  aria-pressed={libraryScope === "current"}
                   onClick={() => setLibraryScope("current")}
                   className={cn(
-                    "rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors cursor-pointer",
+                    "app-focus min-h-11 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors cursor-pointer sm:min-h-9",
                     libraryScope === "current"
                       ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
                       : "bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink)]",
@@ -795,9 +841,10 @@ export function UnifilarCadTab({
                 <button
                   id="btn-library-scope-all"
                   type="button"
+                  aria-pressed={libraryScope === "all"}
                   onClick={() => setLibraryScope("all")}
                   className={cn(
-                    "rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors cursor-pointer",
+                    "app-focus min-h-11 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors cursor-pointer sm:min-h-9",
                     libraryScope === "all"
                       ? "border border-[var(--active-border)] bg-[var(--active-bg)] text-[var(--active-fg)]"
                       : "bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink)]",
@@ -809,9 +856,10 @@ export function UnifilarCadTab({
 
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative min-w-[200px] flex-1 sm:flex-initial">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)]" />
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)]" aria-hidden="true" />
                   <Input
                     id="diagram-library-search-input"
+                    aria-label="Buscar modelo, norma ou distribuidora"
                     value={librarySearch}
                     onChange={(e) => {
                       setLibrarySearch(e.target.value);
@@ -820,15 +868,16 @@ export function UnifilarCadTab({
                       }
                     }}
                     placeholder="Buscar modelo, norma ou distribuidora..."
-                    className="h-8 pl-8 text-xs"
+                    className="min-h-11 pl-8 text-xs sm:min-h-10"
                   />
                 </div>
 
                 <Select
                   id="diagram-library-type-filter"
+                  aria-label="Filtrar modelos por tipo de diagrama"
                   value={libraryTypeFilter}
                   onChange={(e) => setLibraryTypeFilter(e.target.value as UnifilarMode | "ALL")}
-                  className="h-8 w-auto min-w-[140px] text-xs"
+                  className="min-h-11 w-auto min-w-[140px] text-xs sm:min-h-10"
                 >
                   <option value="ALL">Todos os Tipos</option>
                   <option value="simplified">Unifilar Simplificado</option>
@@ -840,8 +889,8 @@ export function UnifilarCadTab({
 
             {/* Cards dos Modelos */}
             {libraryLoading && !libraryData ? (
-              <div className="flex items-center justify-center gap-2 py-8 text-xs text-[var(--ink-muted)]">
-                <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-500)]" />
+              <div role="status" aria-live="polite" className="flex items-center justify-center gap-2 py-8 text-xs text-[var(--ink-muted)]">
+                <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-500)]" aria-hidden="true" />
                 Carregando biblioteca de modelos...
               </div>
             ) : (
@@ -898,10 +947,10 @@ export function UnifilarCadTab({
                           type="button"
                           size="sm"
                           variant={isActive ? "navy" : "outline"}
-                          className="w-full h-8 text-xs"
+                          className="min-h-11 w-full text-xs sm:min-h-9"
                           onClick={() => handleApplyLibraryModel(mdl)}
                         >
-                          <Sparkles className="h-3.5 w-3.5 text-[var(--amber-500)]" />
+                          <Sparkles className="h-3.5 w-3.5 text-[var(--amber-500)]" aria-hidden="true" />
                           {isActive ? "Modelo Ativo no CAD" : "Aplicar Modelo no CAD"}
                         </Button>
                       </div>

@@ -141,7 +141,7 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
             disabled={disabled}
             onClick={() => navigate("visao_geral")}
           >
-            <House />
+            <House aria-hidden="true" />
           </Button>
           <Button
             type="button"
@@ -150,11 +150,11 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
             title="Proposta Comercial"
             aria-label="Proposta Comercial"
             aria-current={active === "proposta" ? "page" : undefined}
-            className="px-2 text-xs"
+            className="min-h-11 px-2 text-xs sm:min-h-9"
             disabled={disabled}
             onClick={() => navigate("proposta")}
           >
-            <FileText />
+            <FileText aria-hidden="true" />
             <span className="hidden sm:inline">Proposta Comercial</span>
           </Button>
           {next && (
@@ -163,11 +163,11 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
               type="button"
               size="sm"
               disabled={disabled}
-              className="h-auto min-h-9 min-w-0 flex-1 whitespace-normal px-2 text-xs sm:flex-none"
+              className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal px-2 text-xs sm:min-h-9 sm:flex-none"
               onClick={() => navigate(next.id, action?.subetapa_destino, action?.campo_destino)}
             >
               Continuar: {next.titulo}
-              <ArrowRight />
+              <ArrowRight aria-hidden="true" />
             </Button>
           )}
         </div>
@@ -217,7 +217,7 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
               aria-label={`${s.numero}. ${s.titulo} · ${state}${pendentes ? ` · ${pendentes} pendência${pendentes > 1 ? "s" : ""}` : ""}`}
               title={`${s.titulo} · ${state}${pendentes ? ` · ${pendentes} pendência${pendentes > 1 ? "s" : ""}` : ""}`}
               className={cn(
-                "app-focus flex min-h-10 shrink-0 grow items-center justify-center gap-1.5 rounded-md px-2 text-xs font-semibold enabled:cursor-pointer",
+                "app-focus flex min-h-11 shrink-0 grow items-center justify-center gap-1.5 rounded-md px-2 text-xs font-semibold enabled:cursor-pointer sm:min-h-10",
                 current
                   ? "bg-[var(--active-bg)] text-[var(--active-fg)] ring-1 ring-[var(--active-border)]"
                   : locked
@@ -226,11 +226,12 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
               )}
             >
               {locked ? (
-                <LockKeyhole size={14} />
+                <LockKeyhole size={14} aria-hidden="true" />
               ) : complete ? (
-                <CheckCircle2 size={16} className={current ? "text-[var(--active-fg)]" : "text-[var(--success-text)]"} />
+                <CheckCircle2 size={16} aria-hidden="true" className={current ? "text-[var(--active-fg)]" : "text-[var(--success-text)]"} />
               ) : (
                 <span
+                  aria-hidden="true"
                   className={cn(
                     "grid size-5 place-items-center rounded-full border text-[11px]",
                     current && "border-[var(--amber-400)] text-[var(--amber-400)]",
@@ -269,7 +270,7 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
         />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-3 px-4 py-1 text-xs text-[var(--ink-muted)]">
-        <span>
+        <span role="status" aria-live="polite">
           {done} de {steps.length} concluídas · {flow.honest_status?.rotulo ?? flow.rotulo_estado_fluxo}
         </span>
         {jump &&
@@ -278,7 +279,7 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
             <button
               type="button"
               disabled={disabled}
-              className="app-focus min-h-7 cursor-pointer text-left font-semibold text-[var(--link)] underline"
+              className="app-focus inline-flex min-h-11 cursor-pointer items-center rounded px-1 text-left font-semibold text-[var(--link)] underline sm:min-h-9"
               onClick={() => navigate(jump.etapa_destino, jump.subetapa_destino, jump.campo_destino)}
             >
               Ir para: {steps.find((step) => step.id === jump.etapa_destino)?.titulo ?? jump.titulo}
@@ -297,7 +298,7 @@ export function GuidedFlowStepper({ flow, active, navigate, disabled, saveStatus
                 <button
                   type="button"
                   disabled={disabled}
-                  className="app-focus cursor-pointer text-left text-[var(--link)] underline disabled:cursor-default"
+                  className="app-focus inline-flex min-h-9 cursor-pointer items-center rounded py-0.5 text-left text-[var(--link)] underline disabled:cursor-default sm:min-h-7"
                   onClick={() =>
                     navigate(pendencia.etapa_destino, pendencia.subetapa_destino, pendencia.campo_destino)
                   }

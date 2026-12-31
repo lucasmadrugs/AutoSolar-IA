@@ -9,6 +9,7 @@ import type { FreeProjectConfirmationDetail } from "@/lib/types";
 
 export function ExtractionEntitlementDialog({ projectCode }: { projectCode: string }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
   const resolverRef = useRef<((confirmed: boolean) => void) | null>(null);
   const [promptDetail, setPromptDetail] = useState<FreeProjectConfirmationDetail | null>(null);
 
@@ -16,8 +17,13 @@ export function ExtractionEntitlementDialog({ projectCode }: { projectCode: stri
     const resolve = resolverRef.current;
     resolverRef.current = null;
     dialogRef.current?.close();
+    const trigger = triggerRef.current;
+    triggerRef.current = null;
     setPromptDetail(null);
     resolve?.(confirmed);
+    if (trigger && trigger.isConnected) {
+      trigger.focus();
+    }
   }, []);
 
   useEffect(() => {
@@ -28,6 +34,8 @@ export function ExtractionEntitlementDialog({ projectCode }: { projectCode: stri
             resolverRef.current(false);
           }
           resolverRef.current = resolve;
+          triggerRef.current =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null;
           setPromptDetail(detail);
         }),
     );
@@ -44,9 +52,17 @@ export function ExtractionEntitlementDialog({ projectCode }: { projectCode: stri
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (promptDetail && !dialog.open) {
+      if (!triggerRef.current && document.activeElement instanceof HTMLElement) {
+        triggerRef.current = document.activeElement;
+      }
       dialog.showModal();
     } else if (!promptDetail && dialog.open) {
       dialog.close();
+      const trigger = triggerRef.current;
+      triggerRef.current = null;
+      if (trigger && trigger.isConnected) {
+        trigger.focus();
+      }
     }
   }, [promptDetail]);
 
@@ -59,7 +75,7 @@ export function ExtractionEntitlementDialog({ projectCode }: { projectCode: stri
         event.preventDefault();
         settle(false);
       }}
-      className="surface-glass-dialog m-auto w-[min(92vw,32rem)] rounded-[var(--radius-chrome-md)] p-0 text-[var(--ink)]"
+      className="surface-glass-dialog m-auto max-h-[92dvh] w-[min(92vw,32rem)] overflow-y-auto rounded-[var(--radius-chrome-md)] p-0 text-[var(--ink)]"
     >
       {promptDetail && (
         <div className="space-y-4 p-6">

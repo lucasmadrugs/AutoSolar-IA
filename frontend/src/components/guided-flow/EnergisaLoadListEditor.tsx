@@ -45,7 +45,7 @@ export function EnergisaLoadListEditor({ loads, onChange }: EnergisaLoadListEdit
             Preencha apenas com levantamento real da instalação — nunca inferimos cargas a partir da fatura.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5" role="status" aria-live="polite">
           <Badge variant="default" className="font-mono">
             Instalada: {totalKw.toFixed(2)} kW
           </Badge>
@@ -63,7 +63,7 @@ export function EnergisaLoadListEditor({ loads, onChange }: EnergisaLoadListEdit
           disabled={loads.length >= 20}
           onClick={() => onChange([...loads, {}])}
         >
-          <Plus className="h-3.5 w-3.5" aria-hidden />
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           Adicionar carga
         </Button>
       </div>
@@ -80,7 +80,7 @@ export function EnergisaLoadListEditor({ loads, onChange }: EnergisaLoadListEdit
             return (
               <div
                 key={idx}
-                className="grid items-end gap-2 rounded border border-[var(--border)] bg-[var(--surface)] p-2.5 sm:grid-cols-[2fr_0.7fr_1fr_0.9fr_auto]"
+                className="grid items-end gap-2 rounded border border-[var(--border)] bg-[var(--surface)] p-2.5 md:grid-cols-[2fr_0.7fr_1fr_0.9fr_auto]"
               >
                 <div>
                   <Label htmlFor={`load-${idx}-1`} className="text-[11px]">Equipamento</Label>
@@ -129,12 +129,18 @@ export function EnergisaLoadListEditor({ loads, onChange }: EnergisaLoadListEdit
                     min={0}
                     max={1}
                     aria-invalid={invalidFactor || undefined}
+                    aria-describedby={invalidFactor ? `load-${idx}-4-error` : undefined}
                     value={row.factor ?? ""}
                     onChange={(e) =>
                       updateRow(idx, { factor: e.target.value === "" ? undefined : e.target.valueAsNumber })
                     }
                     className="mt-1 min-h-10 font-mono"
                   />
+                  {invalidFactor && (
+                    <p id={`load-${idx}-4-error`} role="alert" className="mt-1 text-[11px] font-medium text-[var(--danger-text)]">
+                      Informe um valor entre 0 e 1.
+                    </p>
+                  )}
                 </div>
                 <Button
                   type="button"
@@ -144,7 +150,7 @@ export function EnergisaLoadListEditor({ loads, onChange }: EnergisaLoadListEdit
                   onClick={() => onChange(loads.filter((_, i) => i !== idx))}
                   className="min-h-10 text-[var(--danger-text)]"
                 >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
               </div>
             );

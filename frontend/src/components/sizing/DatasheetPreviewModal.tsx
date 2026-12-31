@@ -90,7 +90,7 @@ function DatasheetFrame({ href, title }: { href: string; title: string }) {
 
   if (!src) {
     return (
-      <p role="status" className="p-5 text-sm text-[var(--ink-muted)]">
+      <p role={src === null ? "alert" : "status"} className="p-5 text-sm text-[var(--ink-muted)]">
         {src === null ? "Não foi possível exibir o PDF." : "Carregando PDF…"}
       </p>
     );
@@ -101,7 +101,7 @@ function DatasheetFrame({ href, title }: { href: string; title: string }) {
       title={`Prévia PDF - ${title}`}
       src={src}
       data-document-paper="true"
-      className="document-paper h-[60vh] min-h-[380px] w-full border-0"
+      className="document-paper h-[60vh] min-h-[220px] w-full border-0 sm:min-h-[380px]"
     />
   );
 }
@@ -126,22 +126,20 @@ export function DatasheetPreviewModal({
     setTabOverride({ key: targetKey, doc });
   };
 
-  if (!target) return null;
-
-  const datasheetHref = resolveAssetUrl(target.datasheetUrl);
-  const inmetroHref = resolveAssetUrl(target.inmetroUrl);
+  const datasheetHref = target ? resolveAssetUrl(target.datasheetUrl) : null;
+  const inmetroHref = target ? resolveAssetUrl(target.inmetroUrl) : null;
   const currentHref =
     activeDoc === "inmetro" ? inmetroHref || datasheetHref : datasheetHref || inmetroHref;
 
   const sourceLabel =
-    target.sourceType === "official_pdf"
+    target?.sourceType === "official_pdf"
       ? "Datasheet Oficial do Fabricante"
-      : target.sourceType === "custom_upload"
+      : target?.sourceType === "custom_upload"
         ? "Datasheet da Integradora"
         : "Ficha Técnica Padronizada";
 
-  const specs = target.specs || {};
-  const isModule = target.category === "module";
+  const specs = target?.specs || {};
+  const isModule = target?.category === "module";
 
   return (
     <Dialog
@@ -150,9 +148,10 @@ export function DatasheetPreviewModal({
         if (!nextOpen) onClose();
       }}
       labelledBy="datasheet-preview-modal-title"
-      className="w-[min(1024px,95vw)] overflow-hidden p-0"
+      className="w-[min(1024px,95vw)] overflow-y-auto p-0"
     >
-      <div id="datasheet-preview-modal" className="flex max-h-[92dvh] flex-col overflow-hidden">
+      {target && (
+      <div id="datasheet-preview-modal" className="flex max-h-[92dvh] flex-col overflow-y-auto">
         {/* Cabeçalho */}
         <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-[var(--amber-500)] bg-[var(--chrome-dark)] px-5 py-4 text-[var(--on-dark)]">
           <div className="min-w-0 space-y-1">
@@ -180,7 +179,7 @@ export function DatasheetPreviewModal({
             </div>
             <h2
               id="datasheet-preview-modal-title"
-              className="truncate font-sans text-lg font-bold tracking-[-0.02em] text-[var(--on-dark)]"
+              className="break-words font-sans text-lg font-bold tracking-[-0.02em] text-[var(--on-dark)]"
             >
               {target.title}
             </h2>
@@ -230,10 +229,11 @@ export function DatasheetPreviewModal({
             <button
               id="btn-modal-tab-datasheet"
               type="button"
+              aria-pressed={activeDoc === "datasheet"}
               disabled={!datasheetHref}
               onClick={() => setActiveDoc("datasheet")}
               className={cn(
-                "app-focus inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border px-3 text-xs font-semibold transition-colors",
+                "app-focus inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border px-3 text-xs font-semibold transition-colors",
                 activeDoc === "datasheet"
                   ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
                   : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]",
@@ -246,10 +246,11 @@ export function DatasheetPreviewModal({
             <button
               id="btn-modal-tab-inmetro"
               type="button"
+              aria-pressed={activeDoc === "inmetro"}
               disabled={!inmetroHref}
               onClick={() => setActiveDoc("inmetro")}
               className={cn(
-                "app-focus inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border px-3 text-xs font-semibold transition-colors",
+                "app-focus inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border px-3 text-xs font-semibold transition-colors",
                 activeDoc === "inmetro"
                   ? "border-[var(--success)] bg-[var(--success)] text-[var(--surface)]"
                   : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]",
@@ -349,19 +350,20 @@ export function DatasheetPreviewModal({
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {currentHref && (
               <>
-                <Button asChild variant="outline" size="sm" className="min-h-10">
+                <Button asChild variant="outline" size="sm" className="min-h-11">
                   <a href={currentHref} download>
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     Baixar PDF
                   </a>
                 </Button>
-                <Button asChild variant="navy" size="sm" className="min-h-10">
+                <Button asChild variant="navy" size="sm" className="min-h-11">
                   <a href={currentHref} target="_blank" rel="noopener noreferrer">
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     Abrir em Nova Aba
+                    <span className="sr-only"> (abre em nova aba)</span>
                   </a>
                 </Button>
               </>
@@ -369,6 +371,7 @@ export function DatasheetPreviewModal({
           </div>
         </div>
       </div>
+      )}
     </Dialog>
   );
 }

@@ -159,10 +159,10 @@ export function EnergisaGuidedFormsPanel({
               }}
               className="max-w-sm"
             />
-            {importing && <span className="text-xs text-[var(--ink-muted)]">Lendo fatura…</span>}
+            {importing && <span role="status" className="text-xs text-[var(--ink-muted)]">Lendo fatura…</span>}
             {!importing && (
               <span className="inline-flex items-center gap-1 text-[11px] text-[var(--ink-muted)]">
-                <Upload className="h-3.5 w-3.5" aria-hidden /> PDF, JPG ou PNG
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" /> PDF, JPG ou PNG
               </span>
             )}
           </div>
