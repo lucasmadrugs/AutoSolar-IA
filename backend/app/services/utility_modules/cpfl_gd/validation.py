@@ -341,7 +341,7 @@ def evaluate_findings(
             "norma_ref": "GED 15303 v13.0 / GED 13 §6.3",
             "severidade": "pendencia",
             "etapa_destino": "documentos_concessionaria",
-            "subetapa_destino": "cpfl_anexo_e",
+            "subetapa_destino": "cpfl_rge_estudo",
             "campo_destino": None,
         })
         return findings
