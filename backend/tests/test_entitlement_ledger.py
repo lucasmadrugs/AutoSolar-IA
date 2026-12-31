@@ -378,12 +378,19 @@ def test_blocker2_burned_raster_preview_on_cad_and_editor_save_true_and_degraded
         assert "<svg" in prev_after.json()["svg_preview"].lower()
 
 
-def test_blocker3_commercial_proposal_pdf_free_without_consuming_or_snapshot(env):
+def test_blocker3_commercial_proposal_pdf_free_without_consuming_or_snapshot(env, tmp_path, monkeypatch):
     """Bloqueio 3: proposta comercial (pré-venda) é livre, não consome projeto grátis e não cria snapshot."""
     with TestClient(app) as c:
         u = _register(c, empresa="PreVenda Solar", email=f"{uuid4().hex[:8]}@pre.example", cnpj="")
         p = _create_project(c, uc_number="", client_document="", client_name="Lead Sem UC")
 
+        from _proposal_fixture import install_kit, TERMS
+        from _project_version import url_version_headers
+
+        _set_profile(env, u["integrador_id"])
+        install_kit(env, p["id"], tmp_path, monkeypatch)
+        config_url = f"/api/v1/projects/{p['id']}/proposal/config"
+        assert c.put(config_url, headers=url_version_headers(c, config_url), json=TERMS).status_code == 200
         r_post = c.post(f"/api/v1/projects/{p['id']}/proposal/pdf", json={})
         assert r_post.status_code == 200 and r_post.content.startswith(b"%PDF-"), r_post.text
         r_get = c.get(f"/api/v1/projects/{p['id']}/proposal/pdf")

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
@@ -15,6 +16,7 @@ from app.schemas.proposal import (
     ProposalAnalysisResponse,
     ProposalBrandingConfig,
     ProposalConfigInput,
+    ProposalTerms,
 )
 from app.schemas.sizing import QuickSizingRequest, QuickSizingResponse
 from app.services.concessionarias_rules import get_concessionaria_rule
@@ -135,7 +137,7 @@ def monthly_financials(projects: list[Project], today: date) -> list[MonthlyFina
 
 def _format_years_months(years_decimal: float | None) -> str:
     if years_decimal is None or not math.isfinite(years_decimal) or years_decimal <= 0:
-        return "> 25 anos"
+        return "Não atingido em 25 anos"
     total_months = max(1, round(years_decimal * 12))
     yrs = total_months // 12
     mos = total_months % 12
@@ -183,58 +185,15 @@ def _build_equipment_scope(project: Project) -> list[EquipmentScopeItem]:
         return [EquipmentScopeItem(category=x["categoria"],brand=x["fabricante"],model=x["modelo"],
                     quantity=f"{x['quantidade']:g} {x['unidade']}", warranty="Conforme ficha")
                 for x in bom["items"] if x["incluir_na_proposta"]]
-    module_model = str(sizing.get("module_model") or f"Módulo Monocristalino N-Type {project.module_power_wp}Wp")
-    module_brand = str(sizing.get("module_brand") or (module_model.split(" ")[0] if module_model else "Tier 1"))
-    inverter_brand = str(sizing.get("inverter_brand") or project.inverter_model.split(" ")[0] or "Inversor On-Grid")
-    inv_qty = int(sizing.get("inverter_quantity") or 1)
-    inv_type = str(sizing.get("inverter_type") or "string")
-    inv_category = (
-        "Microinversor MLPE"
-        if inv_type == "micro"
-        else ("Inversor Híbrido" if inv_type == "hybrid" else "Inversor On-Grid")
-    )
-    structure_type = str(sizing.get("structure_type") or "Telhado Cerâmico")
-    breaker_spec = str(sizing.get("breaker_specification") or f"Disjuntor DIN {project.breaker_rating_a}A Curva C")
-    ac_cable_spec = str(sizing.get("ac_cable_specification") or f"Cabo Cobre {project.ac_cable_section_mm2:g} mm²")
-    dc_cable_spec = str(sizing.get("dc_cable_specification") or f"Cabo Solar {project.dc_cable_section_mm2:g} mm² 1,8 kV")
-    dps_spec = str(sizing.get("dps_specification") or "DPS Classe II CA/CC")
-
     return [
         EquipmentScopeItem(
-            category="Módulos Fotovoltaicos",
-            brand=module_brand,
-            model=module_model,
-            quantity=f"{project.module_count} un.",
-            warranty="12 anos produto / 25–30 anos geração linear",
-        ),
-        EquipmentScopeItem(
-            category=inv_category,
-            brand=inverter_brand,
-            model=project.inverter_model,
-            quantity=f"{inv_qty} un.",
-            warranty="12–15 anos (Micro)" if inv_type == "micro" else "10 anos contra defeitos de fabricação",
-        ),
-        EquipmentScopeItem(
-            category="Estrutura de Fixação",
-            brand=structure_type,
-            model=f"Estrutura em alumínio anodizado 6005-T5 p/ {structure_type} com grampos e vedação EPDM",
-            quantity=f"Kit p/ {project.module_count} mód.",
-            warranty="12 anos contra corrosão estrutural",
-        ),
-        EquipmentScopeItem(
-            category="Proteções & Cabeamento",
-            brand="NBR 5410 / NBR 16690",
-            model=f"{breaker_spec}; {dps_spec}; {ac_cable_spec}; {dc_cable_spec}",
-            quantity="1 kit completo",
-            warranty="5 anos componentes elétricos",
-        ),
-        EquipmentScopeItem(
-            category="Engenharia & Homologação",
-            brand="Chave na Mão",
-            model=f"Projeto elétrico, ART/TRT, homologação na {project.utility_company}, instalação e comissionamento",
-            quantity="1 serviço",
-            warranty="1 ano garantia de instalação",
-        ),
+            category=label, brand=sizing.get(key + "_brand") or "", model=model or "",
+            quantity=f"{quantity} un." if quantity else "", warranty="Verificar ficha do fabricante",
+        )
+        for key, label, model, quantity in (
+            ("module", "Módulos", sizing.get("module_model"), project.module_count),
+            ("inverter", "Inversores", project.inverter_model, sizing.get("inverter_quantity")),
+        )
     ]
 
 
@@ -303,6 +262,8 @@ def build_commercial_proposal_analysis(
     project: Project,
     config_override: ProposalConfigInput | None = None,
     profile: TechnicalProfile | None = None,
+    *,
+    generation_reduction_pct: int = 0,
 ) -> ProposalAnalysisResponse:
     """
     Motor Financeiro Solar Determinístico (Brasil — Lei 14.300/2022, REN 1000, CIP,
@@ -337,6 +298,7 @@ def build_commercial_proposal_analysis(
     values = bom["values"] if bom else {}
     plane = monthly_plane(solar, values)
     other_yield = (1 + values.get("gain", 0) / 100) * (1 - values.get("shade", 0) / 100)
+    other_yield *= 1 - generation_reduction_pct / 100
     zero_export = values.get("zero", False)
     partial = bool(bom and (bom["totals"]["unpriced"] or not bom["totals"]["final"]))
     performance_ratio = round(1.0 - (cfg.system_losses_pct / 100.0), 4)
@@ -518,7 +480,6 @@ def build_commercial_proposal_analysis(
 
     irr_annual_pct = _compute_irr_annual_pct(irr_series)
     npv_brl = round(cum_discounted, 2)
-    simple_payback_final = simple_payback_years if simple_payback_years is not None else 25.0
 
     # Opções de financiamento solar (36x, 48x, 60x, 72x — Tabela Price)
     monthly_rate = cfg.financing_monthly_rate_pct / 100.0
@@ -528,7 +489,7 @@ def build_commercial_proposal_analysis(
         financing_options.append(
             FinancingOption(
                 months=months,
-                monthly_rate_pct=round(cfg.financing_monthly_rate_pct, 2),
+                monthly_rate_pct=cfg.financing_monthly_rate_pct,
                 installment_brl=installment,
                 total_paid_brl=round(installment * months, 2),
                 monthly_net_delta_brl=round(avg_monthly_savings - installment, 2),
@@ -540,23 +501,25 @@ def build_commercial_proposal_analysis(
     trees_25y = max(1, round(co2_25y_tons * 7.2))
 
     valid_until = now + timedelta(days=cfg.validity_days)
-    kwp_br = f"{project.system_power_kwp:.2f}".replace(".", ",")
-    proposal_title = (
-        cfg.proposal_title.strip()
-        if cfg.proposal_title and cfg.proposal_title.strip()
-        else f"Sistema Fotovoltaico Conectado à Rede — {kwp_br} kWp"
-    )
-    commercial_notes = (
-        cfg.commercial_notes.strip()
-        if cfg.commercial_notes and cfg.commercial_notes.strip()
-        else (
-            "Proposta chave na mão incluindo fornecimento completo dos equipamentos, projeto elétrico "
-            f"assinado por profissional habilitado, ART/TRT, homologação junto à {project.utility_company}, "
-            "instalação e comissionamento. Valores sujeitos à vistoria técnica do telhado e do padrão de entrada."
+    proposal_title = (cfg.proposal_title or "").strip()
+    # O título automático antigo congelava a potência mesmo depois de trocar o kit.
+    if not proposal_title or re.fullmatch(r"Sistema Fotovoltaico Conectado à Rede — \d+,\d{2} kWp", proposal_title):
+        proposal_title = "Sistema fotovoltaico conectado à rede"
+    commercial_notes = (cfg.commercial_notes or "").strip()
+    changed = config_override.model_fields_set if config_override else set()
+    if "final_price_brl" in changed or "margin_percent" in changed:
+        price_entered = "final_price_brl" in changed and bool(
+            cfg.final_price_brl and cfg.final_price_brl == final_price_brl
         )
-    )
+    else:
+        price_entered = saved_cfg.get("price_entered") is True and saved_cfg.get("final_price_brl") == final_price_brl
 
     return ProposalAnalysisResponse(
+        **cfg.model_dump(include=set(ProposalTerms.model_fields)),
+        price_entered=price_entered and not bom,
+        degradation_pct=degradation_rate * 100,
+        maintenance_pct=om_annual_rate * 100,
+        maintenance_adjustment_pct=cip_inflation * 100,
         project_id=project.id,
         project_code=project.code,
         proposal_title=proposal_title,
@@ -569,22 +532,22 @@ def build_commercial_proposal_analysis(
         irradiation_source="NASA POWER" if solar["source"] == "nasa" else "Estimativa regional",
         zero_export=zero_export,
         partial_budget=partial,
-        system_losses_pct=round(cfg.system_losses_pct, 1),
+        system_losses_pct=cfg.system_losses_pct,
         performance_ratio=performance_ratio,
         base_cost_brl=base_cost_brl,
         margin_percent=margin_percent,
         final_price_brl=final_price_brl,
         price_per_wp_brl=price_per_wp_brl,
-        cash_discount_percent=round(cfg.cash_discount_percent, 1),
+        cash_discount_percent=cfg.cash_discount_percent,
         cash_price_brl=cash_price_brl,
         validity_days=cfg.validity_days,
         base_year=base_year,
         fio_b_share_pct=round(fio_b_share * 100.0, 0),
         fio_b_year1_transition_pct=0 if zero_export else round(get_fio_b_transition_factor(base_year) * 100.0, 0),
-        simultaneity_pct=round(cfg.simultaneity_pct, 0),
+        simultaneity_pct=cfg.simultaneity_pct,
         availability_cost_kwh=availability_kwh,
         cip_monthly_brl=round(cfg.cip_monthly_brl, 2),
-        energy_inflation_annual_pct=round(cfg.energy_inflation_annual_pct, 1),
+        energy_inflation_annual_pct=cfg.energy_inflation_annual_pct,
         discount_rate_annual_pct=round(cfg.discount_rate_annual_pct, 1),
         avg_monthly_consumption_kwh=avg_cons_kwh,
         avg_monthly_generation_kwh=avg_gen_kwh,
@@ -596,7 +559,7 @@ def build_commercial_proposal_analysis(
         annual_savings_year1_brl=annual_savings_y1,
         total_25y_savings_brl=round(total_25y_savings, 2),
         net_profit_25y_brl=None if partial else round(cum_simple, 2),
-        simple_payback_years=None if partial else simple_payback_final,
+        simple_payback_years=None if partial else simple_payback_years,
         simple_payback_label="Pendente" if partial else _format_years_months(simple_payback_years),
         discounted_payback_years=None if partial else discounted_payback_years,
         discounted_payback_label="Pendente" if partial else _format_years_months(discounted_payback_years),

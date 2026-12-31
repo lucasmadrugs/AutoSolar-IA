@@ -4,7 +4,6 @@ import React, { useRef } from "react";
 import Link from "next/link";
 import {
   BookmarkCheck,
-  Check,
   FileSpreadsheet,
   FileText,
   Image as ImageIcon,
@@ -22,10 +21,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { resolveAssetUrl } from "@/lib/api";
-import { formatCurrencyBRL, formatNumberBR } from "@/lib/formatters";
 import type {
   ProposalBrandingConfig,
-  ProposalDesignTemplate,
   ProposalDetailMode,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -39,94 +36,7 @@ export const DEFAULT_PROPOSAL_BRANDING: ProposalBrandingConfig = {
   show_company_logo: true,
 };
 
-export const COLOR_PALETTE_PRESETS: Array<{
-  name: string;
-  primary_color: string;
-  accent_color: string;
-  highlight_color: string;
-}> = [
-  {
-    name: "Solar Tech",
-    primary_color: "#11182B",
-    accent_color: "#F5A114",
-    highlight_color: "#10B981",
-  },
-  {
-    name: "Azul Corporativo",
-    primary_color: "#1E3A8A",
-    accent_color: "#0EA5E9",
-    highlight_color: "#059669",
-  },
-  {
-    name: "Verde Sustentável",
-    primary_color: "#14532D",
-    accent_color: "#FACC15",
-    highlight_color: "#16A34A",
-  },
-  {
-    name: "Terracota Solar",
-    primary_color: "#7C2D12",
-    accent_color: "#F59E0B",
-    highlight_color: "#059669",
-  },
-  {
-    name: "Grafite Engenharia",
-    primary_color: "#334155",
-    accent_color: "#EA580C",
-    highlight_color: "#0D9488",
-  },
-  {
-    name: "Vinho Executivo",
-    primary_color: "#4C1D3D",
-    accent_color: "#EAB308",
-    highlight_color: "#10B981",
-  },
-];
-
-export const DESIGN_TEMPLATE_LABELS: Record<ProposalDesignTemplate, string> = {
-  solar_tech: "Solar Tech",
-  executive_clean: "Executivo Clean",
-  bold_energy: "Energia Bold",
-  technical_classic: "Clássico Engenharia",
-};
-
-const DESIGN_TEMPLATES: Array<{
-  id: ProposalDesignTemplate;
-  name: string;
-  subtitle: string;
-}> = [
-  {
-    id: "solar_tech",
-    name: "Solar Tech",
-    subtitle: "Hero escuro + barra lateral",
-  },
-  {
-    id: "executive_clean",
-    name: "Executivo Clean",
-    subtitle: "Capa branca editorial limpa",
-  },
-  {
-    id: "bold_energy",
-    name: "Energia Bold",
-    subtitle: "Capa cheia de alto impacto",
-  },
-  {
-    id: "technical_classic",
-    name: "Clássico Engenharia",
-    subtitle: "Moldura ABNT & quadros técnicos",
-  },
-];
-
 const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
-
-function isLightHex(hex: string): boolean {
-  if (!HEX_RE.test(hex)) return false;
-  const r = Number.parseInt(hex.slice(1, 3), 16) / 255;
-  const g = Number.parseInt(hex.slice(3, 5), 16) / 255;
-  const b = Number.parseInt(hex.slice(5, 7), 16) / 255;
-  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return lum > 0.56;
-}
 
 export interface ProposalPreviewSummary {
   companyName: string;
@@ -166,9 +76,7 @@ export function ProposalBrandingPanel({
 }: ProposalBrandingPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const primary = HEX_RE.test(branding.primary_color) ? branding.primary_color : "#11182B";
   const accent = HEX_RE.test(branding.accent_color) ? branding.accent_color : "#F5A114";
-  const highlight = HEX_RE.test(branding.highlight_color) ? branding.highlight_color : "#10B981";
   const resolvedLogo = resolveAssetUrl(logoUrl);
 
   function updateField<K extends keyof ProposalBrandingConfig>(
@@ -211,7 +119,7 @@ export function ProposalBrandingPanel({
                 </Badge>
               </div>
               <CardDescription>
-                Defina o formato padrão, o design, a paleta de cores e o logotipo aplicados automaticamente em todas as suas propostas comerciais em PDF.
+                Defina o formato, a cor de destaque e o logotipo. O PDF sempre usa papel claro.
               </CardDescription>
             </div>
           </div>
@@ -263,15 +171,15 @@ export function ProposalBrandingPanel({
                     {
                       id: "simple" as ProposalDetailMode,
                       title: "Proposta Simples (Executiva)",
-                      pages: "2 páginas A4",
-                      desc: "Direto ao fechamento (ideal p/ WhatsApp): KPIs, gráfico geração, escopo + garantias, pagamento, base legal e aceite.",
+                      pages: "5 páginas A4",
+                      desc: "Resumo, geração, sistema, condições e aceite.",
                       icon: FileText,
                     },
                     {
                       id: "detailed" as ProposalDetailMode,
                       title: "Proposta Detalhada (Completa)",
-                      pages: "5 páginas A4",
-                      desc: "Estudo completo de engenharia e viabilidade 25 anos: capa exclusiva, GD II Fio B, NBR 5410/16690, TIR/VPL, fluxo 25a e aceite.",
+                      pages: "6 páginas A4",
+                      desc: "Inclui uma página de desempenho e o gráfico do saldo estimado em 25 anos.",
                       icon: FileSpreadsheet,
                     },
                   ] as const
@@ -314,263 +222,22 @@ export function ProposalBrandingPanel({
               </div>
             </div>
 
-            {/* 2. Tipo de Design (4 templates) */}
             <div className="space-y-2">
-              <Label className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
-                2. Tipo de Design (Layout Visual do PDF)
-              </Label>
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                {DESIGN_TEMPLATES.map((tpl) => {
-                  const active = branding.design_template === tpl.id;
-                  return (
-                    <button
-                      key={tpl.id}
-                      id={`btn-design-template-${tpl.id}`}
-                      type="button"
-                      onClick={() => updateField("design_template", tpl.id)}
-                      className={cn(
-                        "group relative flex flex-col rounded-xl border p-2.5 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
-                        active
-                          ? "border-[var(--navy-950)] bg-[var(--surface-subtle)] ring-2 ring-[var(--amber-500)]/40"
-                          : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--ink-muted)]",
-                      )}
-                    >
-                      {active && (
-                        <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--navy-950)] text-[var(--amber-600)]">
-                          <Check className="h-2.5 w-2.5" />
-                        </span>
-                      )}
-
-                      {/* Miniatura dinâmica do template */}
-                      <div className="mb-2 h-14 w-full overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-subtle)]">
-                        {tpl.id === "solar_tech" && (
-                          <div className="flex h-full flex-col">
-                            <div
-                              className="relative h-7 w-full border-b-2"
-                              style={{ backgroundColor: primary, borderBottomColor: accent }}
-                            >
-                              <div
-                                className="absolute inset-y-0 left-0 w-1.5"
-                                style={{ backgroundColor: accent }}
-                              />
-                            </div>
-                            <div className="mx-2 -mt-2 h-3 rounded-sm bg-[var(--surface)] border border-[var(--border)]" />
-                            <div className="mx-2 mt-1.5 flex gap-1">
-                              <div className="h-2.5 flex-1 rounded-xs bg-[var(--surface)] border border-[var(--border)]" />
-                              <div
-                                className="h-2.5 flex-1 rounded-xs"
-                                style={{ backgroundColor: `${highlight}33` }}
-                              />
-                            </div>
-                          </div>
-                        )}
-                        {tpl.id === "executive_clean" && (
-                          <div className="flex h-full flex-col bg-[var(--surface)]">
-                            <div className="flex h-1.5 w-full">
-                              <div className="w-3/4" style={{ backgroundColor: primary }} />
-                              <div className="w-1/4" style={{ backgroundColor: accent }} />
-                            </div>
-                            <div className="px-2 pt-2">
-                              <div
-                                className="h-1.5 w-3/4 rounded-full"
-                                style={{ backgroundColor: primary }}
-                              />
-                              <div
-                                className="mt-1.5 h-0.5 w-full"
-                                style={{ backgroundColor: accent }}
-                              />
-                              <div className="mt-2 flex gap-1">
-                                <div
-                                  className="h-3.5 flex-1 rounded-xs border-t-2 bg-[var(--surface-subtle)]"
-                                  style={{ borderTopColor: primary }}
-                                />
-                                <div
-                                  className="h-3.5 flex-1 rounded-xs border-t-2"
-                                  style={{
-                                    borderTopColor: highlight,
-                                    backgroundColor: `${highlight}1F`,
-                                  }}
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                        {tpl.id === "bold_energy" && (
-                          <div
-                            className="flex h-full flex-col justify-between p-1.5"
-                            style={{ backgroundColor: primary }}
-                          >
-                            <div
-                              className="h-1 w-full rounded-full"
-                              style={{ backgroundColor: accent }}
-                            />
-                            <div
-                              className="h-3 w-full rounded-xs bg-[var(--surface)] border-l-2"
-                              style={{ borderLeftColor: accent }}
-                            />
-                            <div className="flex gap-1">
-                              <div className="h-2.5 flex-1 rounded-xs bg-[var(--surface)]/95" />
-                              <div
-                                className="h-2.5 flex-1 rounded-xs"
-                                style={{ backgroundColor: highlight }}
-                              />
-                            </div>
-                          </div>
-                        )}
-                        {tpl.id === "technical_classic" && (
-                          <div className="h-full bg-[var(--surface)] p-1">
-                            <div
-                              className="flex h-full flex-col justify-between border p-1"
-                              style={{ borderColor: primary }}
-                            >
-                              <div
-                                className="h-4 border-b"
-                                style={{
-                                  backgroundColor: `${primary}18`,
-                                  borderBottomColor: primary,
-                                }}
-                              />
-                              <div className="grid grid-cols-3 gap-0.5">
-                                <div className="h-3 border border-[var(--line)]" />
-                                <div className="h-3 border border-[var(--line)]" />
-                                <div
-                                  className="h-3 border"
-                                  style={{
-                                    borderColor: highlight,
-                                    backgroundColor: `${highlight}22`,
-                                  }}
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      <span className="text-xs font-bold text-[var(--ink)]">{tpl.name}</span>
-                      <span className="mt-0.5 text-[10px] leading-tight text-[var(--ink-muted)]">
-                        {tpl.subtitle}
-                      </span>
-                    </button>
-                  );
-                })}
+              <Label htmlFor="color-accent_color">2. Cor de destaque da proposta</Label>
+              <div className="flex items-center gap-2">
+                <input type="color" aria-label="Escolher cor de destaque" value={accent}
+                  className="size-11 shrink-0 cursor-pointer"
+                  onChange={e => updateField("accent_color", e.target.value.toUpperCase())} />
+                <Input id="color-accent_color" value={branding.accent_color} maxLength={7}
+                  onChange={e => handleColorTextChange("accent_color", e.target.value)} />
               </div>
+              <p className="text-xs text-[var(--ink-muted)]">Tons claros são escurecidos nos gráficos e textos para facilitar a leitura.</p>
             </div>
 
-            {/* 3. Cores da Proposta + Paletas 1-Clique */}
-            <div className="space-y-2.5">
-              <Label className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
-                3. Paleta de Cores do Documento e Gráficos
-              </Label>
-
-              {/* Paletas prontas */}
-              <div className="flex flex-wrap gap-1.5">
-                {COLOR_PALETTE_PRESETS.map((preset) => {
-                  const isCurrent =
-                    primary.toUpperCase() === preset.primary_color &&
-                    accent.toUpperCase() === preset.accent_color &&
-                    highlight.toUpperCase() === preset.highlight_color;
-                  return (
-                    <button
-                      key={preset.name}
-                      type="button"
-                      onClick={() =>
-                        onChange({
-                          ...branding,
-                          primary_color: preset.primary_color,
-                          accent_color: preset.accent_color,
-                          highlight_color: preset.highlight_color,
-                        })
-                      }
-                      className={cn(
-                        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
-                        isCurrent
-                          ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
-                          : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink-muted)]",
-                      )}
-                    >
-                      <span className="flex items-center -space-x-1">
-                        <span
-                          className="h-3 w-3 rounded-full border border-[var(--surface)]/70"
-                          style={{ backgroundColor: preset.primary_color }}
-                        />
-                        <span
-                          className="h-3 w-3 rounded-full border border-[var(--surface)]/70"
-                          style={{ backgroundColor: preset.accent_color }}
-                        />
-                        <span
-                          className="h-3 w-3 rounded-full border border-[var(--surface)]/70"
-                          style={{ backgroundColor: preset.highlight_color }}
-                        />
-                      </span>
-                      {preset.name}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* 3 Seletores livres (color picker + hex) */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                {(
-                  [
-                    {
-                      key: "primary_color" as const,
-                      label: "Cor Principal",
-                      hint: "Capa, títulos e tabelas",
-                      value: branding.primary_color,
-                      safe: primary,
-                    },
-                    {
-                      key: "accent_color" as const,
-                      label: "Cor de Destaque",
-                      hint: "Faixas e barras de geração",
-                      value: branding.accent_color,
-                      safe: accent,
-                    },
-                    {
-                      key: "highlight_color" as const,
-                      label: "Cor Financeira",
-                      hint: "Economia, lucro e garantias",
-                      value: branding.highlight_color,
-                      safe: highlight,
-                    },
-                  ] as const
-                ).map((c) => (
-                  <div
-                    key={c.key}
-                    className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5 space-y-2"
-                  >
-                    <div className="space-y-0.5">
-                      <Label htmlFor={`color-${c.key}`} className="block text-xs font-bold text-[var(--ink)]">
-                        {c.label}
-                      </Label>
-                      <span className="block text-[10px] leading-tight text-[var(--ink-muted)]">{c.hint}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <input
-                        id={`color-picker-${c.key}`}
-                        type="color"
-                        value={c.safe}
-                        onChange={(e) => updateField(c.key, e.target.value.toUpperCase())}
-                        className="h-8 w-10 shrink-0 cursor-pointer rounded border border-[var(--line)] bg-[var(--surface)] p-0.5"
-                        aria-label={c.label}
-                      />
-                      <Input
-                        id={`color-${c.key}`}
-                        value={c.value}
-                        onChange={(e) => handleColorTextChange(c.key, e.target.value)}
-                        maxLength={7}
-                        className="h-8 font-mono text-xs uppercase bg-[var(--surface)]"
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* 4. Logotipo da Integradora */}
+            {/* 3. Logotipo da Integradora */}
             <div className="space-y-2">
               <Label className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
-                4. Logotipo da Empresa na Proposta
+                3. Logotipo da Empresa na Proposta
               </Label>
               <div className="flex flex-col gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
@@ -664,10 +331,7 @@ export function ProposalLiveCoverPreview({
   previewSummary,
   hideHeader = false,
 }: ProposalLiveCoverPreviewProps) {
-  const primary = HEX_RE.test(branding.primary_color) ? branding.primary_color : "#11182B";
   const accent = HEX_RE.test(branding.accent_color) ? branding.accent_color : "#F5A114";
-  const highlight = HEX_RE.test(branding.highlight_color) ? branding.highlight_color : "#10B981";
-  const primaryText = isLightHex(primary) ? "#11182B" : "#FFFFFF";
   const resolvedLogo = resolveAssetUrl(logoUrl);
 
   return (
@@ -679,243 +343,44 @@ export function ProposalLiveCoverPreview({
               Prévia Ao Vivo da Capa / Cabeçalho PDF
             </Label>
             <Badge variant="outline" className="text-[10px]">
-              {branding.proposal_type === "simple" ? "Simples · 2 págs A4" : "Detalhada · 5 págs A4"}
+              {branding.proposal_type === "simple" ? "Simples · 5 págs A4" : "Detalhada · 6 págs A4"}
             </Badge>
           </div>
         )}
 
-        {/* Mini-Folha A4 Interativa */}
-        <div
-          id="proposal-live-cover-preview"
-          data-document-paper="true"
-          className="document-paper overflow-hidden rounded-xl border border-[var(--line)] shadow-sm transition-all"
-          style={{
-            backgroundColor:
-              branding.design_template === "bold_energy"
-                ? primary
-                : branding.design_template === "executive_clean" ||
-                    branding.design_template === "technical_classic"
-                  ? "#FFFFFF"
-                  : "#F8FAFC",
-            padding: branding.design_template === "technical_classic" ? "10px" : "0px",
-          }}
-        >
-          <div
-            className="overflow-hidden"
-            style={{
-              border:
-                branding.design_template === "technical_classic" ? `2px solid ${primary}` : "none",
-            }}
-          >
-            {/* Faixa superior Executivo Clean */}
-            {branding.design_template === "executive_clean" && (
-              <div className="flex h-2 w-full">
-                <div className="w-3/4" style={{ backgroundColor: primary }} />
-                <div className="w-1/4" style={{ backgroundColor: accent }} />
-              </div>
-            )}
-
-            {/* Hero / Banner Superior */}
-            <div
-              className="relative px-4 py-4"
-              style={{
-                backgroundColor:
-                  branding.design_template === "executive_clean"
-                    ? "#FFFFFF"
-                    : branding.design_template === "technical_classic"
-                      ? `${primary}14`
-                      : primary,
-                color:
-                  branding.design_template === "executive_clean" ||
-                  branding.design_template === "technical_classic"
-                    ? primary
-                    : primaryText,
-                borderBottom:
-                  branding.design_template === "bold_energy"
-                    ? "none"
-                    : `3px solid ${branding.design_template === "technical_classic" ? primary : accent}`,
-                borderTop:
-                  branding.design_template === "bold_energy" ? `4px solid ${accent}` : "none",
-              }}
-            >
-              {branding.design_template === "solar_tech" && (
-                <div
-                  className="absolute inset-y-0 left-0 w-1.5"
-                  style={{ backgroundColor: accent }}
-                />
-              )}
-
-              <div className="flex items-center justify-between gap-2">
-                {resolvedLogo && branding.show_company_logo ? (
-                  <div className="flex h-8 max-w-[115px] items-center rounded bg-white px-2 py-1 shadow-xs">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={resolvedLogo}
-                      alt="Logo Preview"
-                      className="max-h-6 max-w-full object-contain"
-                    />
-                  </div>
-                ) : (
-                  <span
-                    className="rounded px-2 py-0.5 text-[10px] font-extrabold tracking-wide"
-                    style={{
-                      border: `1px solid ${accent}`,
-                      color:
-                        branding.design_template === "executive_clean" ||
-                        branding.design_template === "technical_classic"
-                          ? primary
-                          : accent,
-                    }}
-                  >
-                    {(previewSummary?.companyName || "Sua Integradora Solar").slice(0, 22)}
-                  </span>
-                )}
-                <span
-                  className="font-mono text-[10px] font-bold"
-                  style={{
-                    color:
-                      branding.design_template === "executive_clean" ||
-                      branding.design_template === "technical_classic"
-                        ? primary
-                        : accent,
-                  }}
-                >
-                  {previewSummary?.projectCode || "AS-2026-0001"}
-                </span>
-              </div>
-
-              <p
-                className="mt-3 text-[9px] font-bold uppercase tracking-wider"
-                style={{
-                  color:
-                    branding.design_template === "executive_clean"
-                      ? "#475569"
-                      : branding.design_template === "technical_classic"
-                        ? primary
-                        : accent,
-                }}
-              >
-                {branding.proposal_type === "simple"
-                  ? "Proposta Comercial Executiva"
-                  : "Proposta Comercial & Viabilidade Solar"}
-              </p>
-              <h4 className="mt-0.5 text-sm font-extrabold leading-snug">
-                Sistema Fotovoltaico — {formatNumberBR(previewSummary?.systemPowerKwp ?? 5.55, 2)} kWp
-              </h4>
-              <p className="mt-1 text-[10px] opacity-80">
-                {previewSummary?.clientName || "Cliente Exemplo"} ·{" "}
-                {previewSummary?.utilityCompany || "CPFL"}
-              </p>
-            </div>
-
-            {/* Corpo da Mini-Prévia */}
-            <div className="space-y-2.5 p-3.5">
-              <div className="grid grid-cols-3 gap-2">
-                <div
-                  className="rounded-lg border bg-white p-2"
-                  style={{
-                    borderColor: "#E2E8F0",
-                    borderTopWidth: branding.design_template === "executive_clean" ? "2.5px" : "1px",
-                    borderTopColor:
-                      branding.design_template === "executive_clean" ? primary : "#E2E8F0",
-                  }}
-                >
-                  <span className="block text-[8px] font-bold uppercase text-[#64748B]">
-                    Investimento
-                  </span>
-                  <span className="mt-0.5 block font-mono text-[11px] font-extrabold text-[#0F172A]">
-                    {formatCurrencyBRL(previewSummary?.finalPriceBrl ?? 16200)}
-                  </span>
-                </div>
-                <div
-                  className="rounded-lg border p-2"
-                  style={{
-                    backgroundColor:
-                      branding.design_template === "bold_energy" ? "#FFFFFF" : `${accent}18`,
-                    borderColor:
-                      branding.design_template === "bold_energy" ? "transparent" : `${accent}66`,
-                  }}
-                >
-                  <span className="block text-[8px] font-bold uppercase text-[#475569]">
-                    Payback
-                  </span>
-                  <span className="mt-0.5 block font-mono text-[10px] font-extrabold text-[#0F172A]">
-                    {previewSummary?.simplePaybackLabel || "2 anos e 7m"}
-                  </span>
-                </div>
-                <div
-                  className="rounded-lg border p-2"
-                  style={{
-                    backgroundColor:
-                      branding.design_template === "bold_energy" ? highlight : `${highlight}18`,
-                    borderColor: `${highlight}66`,
-                  }}
-                >
-                  <span
-                    className="block text-[8px] font-bold uppercase"
-                    style={{
-                      color:
-                        branding.design_template === "bold_energy"
-                          ? isLightHex(highlight)
-                            ? "#0F172A"
-                            : "#FFFFFF"
-                          : highlight,
-                    }}
-                  >
-                    Economia 1º Ano
-                  </span>
-                  <span
-                    className="mt-0.5 block font-mono text-[11px] font-extrabold"
-                    style={{
-                      color:
-                        branding.design_template === "bold_energy"
-                          ? isLightHex(highlight)
-                            ? "#0F172A"
-                            : "#FFFFFF"
-                          : highlight,
-                    }}
-                  >
-                    {formatCurrencyBRL(previewSummary?.annualSavingsBrl ?? 6100)}
-                  </span>
-                </div>
-              </div>
-
-              {/* Mini barras ilustrativas do gráfico com as cores escolhidas */}
-              <div className="rounded-lg border border-[#E2E8F0] bg-white p-2.5">
-                <div className="mb-1.5 flex items-center justify-between text-[9px] text-[#64748B]">
-                  <span className="font-semibold text-[#334155]">Gráfico Consumo vs. Geração</span>
-                  <span className="font-mono font-bold" style={{ color: highlight }}>
-                    -{formatNumberBR(previewSummary?.billReductionPct ?? 84.5, 1)}% fatura
-                  </span>
-                </div>
-                <div className="flex h-9 items-end gap-1.5">
-                  {[68, 72, 65, 58, 52, 56, 64, 74].map((v, i) => (
-                    <div key={i} className="flex flex-1 items-end gap-0.5 h-full">
-                      <div
-                        className="flex-1 rounded-t-xs"
-                        style={{ height: `${v}%`, backgroundColor: primary }}
-                      />
-                      <div
-                        className="flex-1 rounded-t-xs"
-                        style={{
-                          height: `${Math.min(100, v + 12)}%`,
-                          backgroundColor: accent,
-                        }}
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
-
+      <div id="proposal-live-cover-preview" className="document-paper space-y-6 rounded-lg border p-6 shadow-sm" data-document-paper="true">
+        <div className="flex items-center justify-between gap-2 border-t-4 pt-3" style={{ borderColor: accent }}>
+          <strong className="break-words">{previewSummary?.companyName || "Sua integradora"}</strong>
+          {branding.show_company_logo && resolvedLogo && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={resolvedLogo} alt="" className="max-h-10 max-w-24 object-contain" />
+          )}
+        </div>
+        <div>
+          <p className="text-xs uppercase tracking-wide">Energia solar fotovoltaica</p>
+          <p className="text-2xl font-bold">Proposta comercial</p>
+        </div>
+        <svg viewBox="0 0 320 95" aria-hidden="true" className="w-full">
+          <rect width="320" height="95" fill={accent} opacity=".09"/>
+          <g stroke={accent} strokeWidth="1.5" fill="none">
+            <path d="M220 39a26 26 0 1 1 52 0M205 39H300" />
+            <g transform="translate(48 32) skewX(-30)">
+              {Array.from({ length: 21 }, (_, i) => <rect key={i} x={i % 7 * 28} y={Math.floor(i / 7) * 16} width="26" height="14" />)}
+            </g>
+          </g>
+        </svg>
+        <div>
+          <p className="text-xs uppercase">Preparada para</p>
+          <p className="text-lg font-bold">{previewSummary?.clientName || "Cliente de exemplo"}</p>
+        </div>
+        <p className="border-t pt-4 text-xs">Prévia de identidade visual · dados ilustrativos</p>
+      </div>
       {/* Link discreto para a aba central de Conformidade Legal */}
       <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#475569]">
         <span className="inline-flex items-center gap-1.5 font-medium">
           <Scale className="h-3.5 w-3.5 shrink-0 text-[#F59E0B]" />
-          Normas legais e técnicas incluídas automaticamente no PDF.
+          Consulte as referências legais e técnicas.
         </span>
         <Link
           href="/politica-de-dados?secao=conformidade"

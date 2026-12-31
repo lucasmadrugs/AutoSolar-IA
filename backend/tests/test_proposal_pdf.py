@@ -1,20 +1,32 @@
 from __future__ import annotations
 
 import io
+import subprocess
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 from pypdf import PdfReader
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
+from _project_version import url_version_headers
+from _proposal_fixture import TERMS, example_data, install_kit
 from app.core.config import settings
 from app.core.database import Base, get_db
 from app.main import app
-from app.services.financial_engine import detect_solar_location, get_fio_b_transition_factor
+from app.models.project import Project
+from app.models.technical_profile import TechnicalProfile
+from app.services.financial_engine import (
+    build_commercial_proposal_analysis,
+    detect_solar_location,
+    get_fio_b_transition_factor,
+)
 from app.services.invoice_extractor import generate_sample_invoice_pdf
-from _project_version import url_version_headers
+from app.services.irradiation import DAYS_IN_MONTH, KEY
+from app.services.pdf_service import _fmt_num, generate_commercial_proposal_pdf
+from app.services.proposal_review import review_proposal
 
 
 def _make_transparent_png() -> bytes:
@@ -51,7 +63,7 @@ def test_location_hsp_and_lei_14300_rules():
     assert get_fio_b_transition_factor(2029) == 1.00
 
 
-def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path):
+def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path, monkeypatch):
     test_db_path = tmp_path / "test_proposal.db"
     test_engine = create_engine(
         f"sqlite:///{test_db_path.as_posix()}",
@@ -158,7 +170,7 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
             assert prop["system_losses_pct"] == 22.0
             assert len(prop["monthly_comparison"]) == 12
             assert len(prop["cash_flow_25y"]) == 25
-            assert len(prop["equipment_scope"]) == 5
+            assert all("Tier 1" not in item["brand"] for item in prop["equipment_scope"])
             assert len(prop["financing_options"]) == 4
             assert prop["avg_monthly_savings_brl"] > 350.0
             assert prop["annual_savings_year1_brl"] > 4200.0
@@ -191,15 +203,32 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
             assert card["project_price_is_estimate"] is False
             assert card["project_price_brl"] == cfg_body["final_price_brl"]
 
+            url = f"/api/v1/projects/{pid}/proposal"
+            # Uma simulação financeira e um preço por margem não conferem procedência ao kit.
+            for denied in [client.get(url + "/pdf"), client.post(url + "/pdf", json=TERMS)]:
+                assert denied.status_code == 422
+                assert "módulo" in denied.text and "inversor" in denied.text and "catálogo" in denied.text
+            install_kit(test_engine, pid, tmp_path, monkeypatch)
+            pending = client.get(url + "/pdf")
+            assert pending.status_code == 422
+            assert "preço final" in pending.text and "modalidade" in pending.text
+            assert "consultor" in pending.text and "garantia" in pending.text
+            saved = client.put(url + "/config", headers=url_version_headers(client, url + "/config"), json=TERMS)
+            assert saved.status_code == 200
+            for bad in ["Retorno garantido", "dividendos", "LUCRO certo", "Melhor que o CDI", "aprovação garantida"]:
+                denied = client.post(url + "/pdf", json={"commercial_notes": bad})
+                assert denied.status_code == 422 and "observações" in denied.text
+            assert client.post(url + "/pdf", json={"offer_cash": False}).status_code == 422
+            assert client.post(url + "/pdf", json={"sales_consultant": "   "}).status_code == 422
             # 5. Gera PDF A4 da Proposta Comercial e valida páginas e conteúdo textual
             pdf_res = client.post(f"/api/v1/projects/{pid}/proposal/pdf")
-            assert pdf_res.status_code == 200
+            assert pdf_res.status_code == 200, pdf_res.text[:500]
             assert pdf_res.headers["content-type"] == "application/pdf"
             assert pdf_res.content.startswith(b"%PDF-")
             assert len(pdf_res.content) > 20_000
 
             reader = PdfReader(io.BytesIO(pdf_res.content))
-            assert len(reader.pages) == 5, f"Esperado 5 páginas A4 limpas, obtido {len(reader.pages)}"
+            assert len(reader.pages) == 6, f"Esperado 6 páginas A4 limpas, obtido {len(reader.pages)}"
 
             full_text = "\n".join(page.extract_text() or "" for page in reader.pages)
             assert "CARLOS EDUARDO MENDES FERREIRA" in full_text
@@ -211,6 +240,29 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
             assert "13.709/2018" in full_text
             assert "INMETRO" in full_text
             assert "TERMO DE ACEITE" in full_text.upper()
+
+            pages = [" ".join(page.extract_text().split()) for page in reader.pages]
+            analysis = saved.json()
+            assert reader.metadata.title == f"Proposta comercial | {project['code']}"
+            assert len(pdf_res.content) < 600_000
+            for i, text in enumerate(pages, 1):
+                assert project["code"] in text and analysis["valid_until_br"] in text
+                assert f"Página {i} de 6" in text and len(text) > 150
+                if "payback" in text.lower() or "25 anos" in text:
+                    assert all(x in text for x in ("HSP", "PR", "Fio B", "Tarifa", "Degradação", "Reajuste"))
+            assert "Iara Exemplo" in pages[0] and "Campinas" in pages[0]
+            assert "payback" not in pages[0].lower()
+            assert "6,60 kWp" in pages[1] and "24.750,00" in pages[1]
+            assert f"{analysis['avg_monthly_savings_brl']:.2f}".replace(".", ",") in pages[1]
+            assert analysis["simple_payback_label"] in pages[1]
+            assert all(x in pages[2] for x in ("LX-550", "CX-6000", "550 Wp", "6 kW", "30,00 m²", "324 kg", "8 anos", "12 anos"))
+            assert "Estimativa regional" in pages[3] and "NASA" not in full_text
+            assert "Conservador" in pages[3] and "24.007,50" in pages[4]
+            assert "Autorização de vistoria" in pages[5]
+            assert "aprovação é da concessionária" in pages[5]
+            assert not any(term in full_text.lower() for term in (
+                "autosolar", "dividendos", "lucro certo", "garantido", "financiamento", "cartão", "árvores", "tier 1",
+            ))
 
             # 6. Salva identidade visual padrão da integradora no Perfil Técnico e valida herança automática
             brand_res = client.put(
@@ -228,7 +280,7 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
             assert brand_res.json()["proposal_branding"]["design_template"] == "bold_energy"
             assert brand_res.json()["proposal_branding"]["proposal_type"] == "simple"
 
-            # 7. Gera Proposta Simples (2 páginas exatas) com cores e design customizados + conformidade legal
+            # 7. Gera Proposta Simples (5 páginas exatas) com cores e design customizados + conformidade legal
             simple_pdf_res = client.post(
                 f"/api/v1/projects/{pid}/proposal/pdf",
                 json={
@@ -240,10 +292,10 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
                     "show_company_logo": True,
                 },
             )
-            assert simple_pdf_res.status_code == 200
+            assert simple_pdf_res.status_code == 200, simple_pdf_res.text[:500]
             assert simple_pdf_res.headers["X-Proposal-Filename"].startswith("Proposta_Simples_")
             simple_reader = PdfReader(io.BytesIO(simple_pdf_res.content))
-            assert len(simple_reader.pages) == 2, f"Esperado 2 páginas na Proposta Simples, obtido {len(simple_reader.pages)}"
+            assert len(simple_reader.pages) == 5, f"Esperado 5 páginas na Proposta Simples, obtido {len(simple_reader.pages)}"
             simple_text = "\n".join(page.extract_text() or "" for page in simple_reader.pages)
             assert "8.078/1990" in simple_text
             assert "14.300/2022" in simple_text
@@ -251,7 +303,7 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
             assert "13.709/2018" in simple_text
             assert "TERMO DE ACEITE" in simple_text.upper()
 
-            # 8. Valida demais templates de design (executive_clean e technical_classic) em modo detalhado (5 págs)
+            # 8. Valida demais templates de design (executive_clean e technical_classic) em modo detalhado (6 págs)
             for tpl, p_hex, a_hex, h_hex in (
                 ("executive_clean", "#1E3A8A", "#0EA5E9", "#059669"),
                 ("technical_classic", "#334155", "#EA580C", "#0D9488"),
@@ -269,9 +321,146 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path)
                 )
                 assert tpl_res.status_code == 200
                 tpl_reader = PdfReader(io.BytesIO(tpl_res.content))
-                assert len(tpl_reader.pages) == 5, f"Template {tpl} detalhado gerou {len(tpl_reader.pages)} páginas"
+                assert len(tpl_reader.pages) == 6, f"Template {tpl} detalhado gerou {len(tpl_reader.pages)} páginas"
     finally:
         app.dependency_overrides.clear()
         settings.upload_dir = original_upload_dir
         settings.private_storage_dir = original_private_dir
         test_engine.dispose()
+
+
+@pytest.fixture
+def commercial_case(tmp_path, monkeypatch):
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    try:
+        with Session(engine) as db:
+            p = Project(
+                client_name="Exemplo", code="DEMO", utility_company="CPFL Paulista", connection_type="Bifásico",
+                integrador_id="DEMO", installation_address="Campinas - SP",
+            )
+            db.add(p)
+            db.commit()
+            install_kit(engine, p.id, tmp_path, monkeypatch)
+            db.refresh(p)
+            example_data(p)
+            profile = TechnicalProfile(
+                company_name="Aurora Engenharia | Empresa fictícia", phone="(00) 00000-0000",
+                proposal_branding={"accent_color": "#087C73"},
+            )
+            yield db, p, profile
+    finally:
+        engine.dispose()
+
+
+def _render_case(db, project, profile):
+    analysis = build_commercial_proposal_analysis(project, profile=profile)
+    kit = review_proposal(db, project, profile, analysis)
+    assert not analysis.export_issues
+    conservative = None
+    if analysis.downside_pct:
+        conservative = build_commercial_proposal_analysis(
+            project, profile=profile, generation_reduction_pct=analysis.downside_pct,
+        )
+    return generate_commercial_proposal_pdf(project, profile, analysis, kit, conservative)
+
+
+@pytest.mark.parametrize("mode, count", [("simple", 5), ("detailed", 6)])
+def test_fictional_offer_text_numbers_and_light_paper(commercial_case, tmp_path, mode, count):
+    db, project, profile = commercial_case
+    project.proposal_config = dict(project.proposal_config, proposal_type=mode)
+    pdf = _render_case(db, project, profile)
+    path = tmp_path / f"proposta-{mode}.pdf"
+    path.write_bytes(pdf)
+    reader = PdfReader(io.BytesIO(pdf))
+    assert len(reader.pages) == count
+    text = " ".join(" ".join(page.extract_text().split()) for page in reader.pages)
+    assert "DADOS FICTÍCIOS" in text and "DEMO-026" in text and "Marina Exemplo" in text
+    assert "NASA POWER" in text and "série fictícia" in text
+    assert "48 parcelas" in text and "36 parcelas" not in text and "Cartão" not in text
+    assert "24.007,50" in text and "24.750,00" in text
+    # Cálculo independente a partir do kit, PR e das doze leituras fictícias.
+    hsp = project.homologation_config[KEY]["data"]["monthly"]
+    generation = [12 * 550 / 1000 * .80 * h * d for h, d in zip(hsp, DAYS_IN_MONTH, strict=True)]
+    assert _fmt_num(round(sum(generation)), 0) + " kWh/ano" in text
+    assert _fmt_num(sum(generation) / 12, 1) + " kWh/mês" in text
+    assert "80%" in text and "35%" in text and "0,98/kWh" in text
+    assert all(abs(float(page.mediabox.width) - 595.28) < .1 and
+               abs(float(page.mediabox.height) - 841.89) < .1 for page in reader.pages)
+    subprocess.run(["pdftoppm", "-scale-to", "480", "-png", str(path), str(tmp_path / "folha")], check=True)
+    pages = sorted(tmp_path.glob("folha-*.png"))
+    assert len(pages) == count
+    for png in pages:
+        with Image.open(png) as page:
+            pixels = page.convert("L")
+            assert sum(pixels.histogram()[220:]) > .80 * page.width * page.height
+            assert pixels.getpixel((1, 1)) == 255
+
+
+def test_only_catalog_model_and_matching_power_can_be_offered(commercial_case, tmp_path):
+    db, project, profile = commercial_case
+    def issues():
+        a = build_commercial_proposal_analysis(project, profile=profile)
+        review_proposal(db, project, profile, a)
+        return " ".join(a.export_issues)
+    assert not issues()
+    project.sizing_details["module_brand"] = ""
+    assert "fabricante" in issues()
+    project.sizing_details["module_brand"] = "Lume Demo"
+    project.sizing_details["module_model"] += " PLUS"
+    assert "modelo exato" in issues()
+    project.sizing_details["module_model"] = project.sizing_details["module_model"].removesuffix(" PLUS")
+    project.module_count += 1
+    assert "Potência" in issues()
+    project.module_count -= 1
+    profile.phone = ""
+    assert "telefone" in issues()
+    profile.phone = "(00) 00000-0000"
+    project.grid_voltage = ""
+    assert "tensão" in issues()
+    project.grid_voltage = "127/220"
+    assert not issues()
+    (tmp_path / "catalogo-ficticio" / "official_module.pdf").write_bytes(b"%PDF-alterado")
+    assert "módulo" in issues()
+
+
+def test_complete_budget_grid_zero_price_and_exclusions(commercial_case):
+    db, project, profile = commercial_case
+    from app.schemas.bom import FIELDS
+    s = project.sizing_details
+    rows = [
+        dict(
+            chave=f"{role}:{s['selected_' + role + '_doc_id']}", categoria="Geração",
+            subcategoria=role, descricao=s[role + "_model"], modelo=s[role + "_model"],
+            fabricante="Lume Demo", quantidade=qty, unidade="un", especificacoes_json={power: value},
+            incluir_na_proposta=True,
+        )
+        for role, qty, power, value in [("module", 12, "power_wp", 550), ("inverter", 1, "power_kw", 6)]
+    ]
+    rows.append(dict(subcategoria="freight", descricao="Frete", incluir_na_proposta=False))
+    values = {k: field["default"] for k, field in FIELDS.items()}
+    values.update(roof="Carport", zero=True, pr=80, simultaneity=35)
+    s["bom"] = dict(
+        items=rows, values=values, config={}, totals=dict(cost=900, final=1000, unpriced=0),
+    )
+    project.proposal_config.update(offer_cash=False, finance_months=None, card_terms="Duas parcelas sem juros")
+    pdf = _render_case(db, project, profile)
+    text = " ".join(" ".join(page.extract_text().split()) for page in PdfReader(io.BytesIO(pdf)).pages)
+    assert all(t in text for t in ("Carport", "Exclusões", "Frete", "1.000,00", "Grid Zero", "Duas parcelas"))
+    assert all(t not in text for t in ("24.750,00", "CRESESB", "GD II", "À vista", "Financiamento"))
+
+
+def test_legacy_cover_and_unrecovered_investment(commercial_case):
+    db, project, profile = commercial_case
+    project.proposal_config.update(
+        proposal_title="Sistema Fotovoltaico Conectado à Rede — 3,55 kWp",
+        final_price_brl=5000000, offer_cash=True, finance_months=None,
+        downside_pct=None, commercial_notes="", cash_discount_percent=0,
+    )
+    a = build_commercial_proposal_analysis(project, profile=profile)
+    assert "3,55 kWp" not in a.proposal_title
+    assert a.simple_payback_years is None
+    pdf = _render_case(db, project, profile)
+    text = " ".join(" ".join(page.extract_text().split()) for page in PdfReader(io.BytesIO(pdf)).pages)
+    assert "Não atingido em 25 anos" in text
+    assert "3,55 kWp" not in text and "Conservador" not in text and "Observações comerciais" not in text

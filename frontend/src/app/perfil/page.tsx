@@ -774,12 +774,12 @@ export default function TechnicalProfilePage() {
                     <Badge variant="outline" className="text-[10.5px]">
                       {(form.proposal_branding || DEFAULT_PROPOSAL_BRANDING).proposal_type ===
                       "simple"
-                        ? "Simples · 2 págs"
-                        : "Detalhada · 5 págs"}
+                        ? "Simples · 5 págs"
+                        : "Detalhada · 6 págs"}
                     </Badge>
                   </div>
                   <CardDescription className="text-xs">
-                    Atualiza em tempo real conforme o design, cores e logotipo escolhidos.
+                    Confira a cor de destaque e o logotipo em papel claro.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="pt-0">

@@ -10,7 +10,6 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
-  Leaf,
   Loader2,
   MapPin,
   Palette,
@@ -27,11 +26,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
+import { ProposalTermsFields, readTerms } from "./ProposalTermsFields";
 import { Textarea } from "@/components/ui/textarea";
 import {
   DEFAULT_PROPOSAL_BRANDING,
-  DESIGN_TEMPLATE_LABELS,
 } from "@/components/proposal/ProposalBrandingPanel";
 import {
   useSectionAutosave,
@@ -92,8 +90,10 @@ export function CommercialProposalTab({
   const [marginPct, setMarginPct] = useState<string>("28");
   const [finalPrice, setFinalPrice] = useState<string>("");
   const bom=project.sizing_details.bom
-  const [pricingDriver, setPricingDriver] = useState<"margin" | "price">("margin");
-  const [cashDiscount, setCashDiscount] = useState<string>("5");
+  const [pricingDriver, setPricingDriver] = useState<"saved" | "margin" | "price">("saved");
+  const [terms, setTerms] = useState(() => readTerms({}));
+  const [cashDiscount, setCashDiscount] = useState<string>("0");
+  const [previewFailed, setPreviewFailed] = useState(false);
   const [validityDays, setValidityDays] = useState<string>("15");
   const [cipMonthly, setCipMonthly] = useState<string>("28.5");
   const [energyInflation, setEnergyInflation] = useState<string>("8");
@@ -110,6 +110,7 @@ export function CommercialProposalTab({
 
   function snapshotConfigValues(data: ProposalAnalysis): Record<string, unknown> {
     return {
+      ...readTerms(data),
       base_cost_brl: data.base_cost_brl,
       margin_percent: data.margin_percent,
       final_price_brl: data.final_price_brl,
@@ -135,6 +136,8 @@ export function CommercialProposalTab({
         if (!mounted) return;
         setAnalysis(data);
         setProfile(prof);
+        setTerms(readTerms(data));
+        setPricingDriver("saved");
         setBaseCost(String(data.base_cost_brl));
         setMarginPct(String(data.margin_percent));
         setFinalPrice(String(data.final_price_brl));
@@ -173,16 +176,16 @@ export function CommercialProposalTab({
     };
   }, [project.id]);
 
-  function buildPayload(driverOverride?: "margin" | "price"): ProposalConfigInput {
-    const activeDriver = driverOverride ?? pricingDriver;
+  function buildPayload(): ProposalConfigInput {
     const num = (val: string, fallback: number) => {
       const parsed = Number(val.replace(",", "."));
       return Number.isFinite(parsed) ? parsed : fallback;
     };
 
     const payload: ProposalConfigInput = {
-      base_cost_brl: Math.max(1000, num(baseCost, analysis?.base_cost_brl ?? 12000)),
-      cash_discount_percent: Math.min(30, Math.max(0, num(cashDiscount, 5))),
+      ...terms,
+      base_cost_brl: num(baseCost, 0),
+      cash_discount_percent: Math.min(30, Math.max(0, num(cashDiscount, 0))),
       validity_days: Math.min(90, Math.max(1, Math.round(num(validityDays, 15)))),
       cip_monthly_brl: Math.max(0, num(cipMonthly, 28.5)),
       energy_inflation_annual_pct: Math.min(25, Math.max(0, num(energyInflation, 8))),
@@ -190,14 +193,14 @@ export function CommercialProposalTab({
       simultaneity_pct: Math.min(85, Math.max(5, num(simultaneity, 30))),
       system_losses_pct: Math.min(35, Math.max(12, num(systemLosses, 19))),
       financing_monthly_rate_pct: Math.min(5, Math.max(0.2, num(financingRate, 1.49))),
-      proposal_title: proposalTitle || undefined,
-      commercial_notes: commercialNotes || undefined,
+      proposal_title: proposalTitle,
+      commercial_notes: commercialNotes,
       proposal_type: branding.proposal_type,
     };
 
-    if (activeDriver === "price") {
-      payload.final_price_brl = Math.max(1000, num(finalPrice, analysis?.final_price_brl ?? 16000));
-    } else {
+    if (pricingDriver === "price") {
+      payload.final_price_brl = num(finalPrice, 0);
+    } else if (pricingDriver === "margin") {
       payload.margin_percent = Math.min(200, Math.max(0, num(marginPct, 28)));
     }
     return payload;
@@ -214,6 +217,8 @@ export function CommercialProposalTab({
         diff[k] = v;
       }
     }
+    // Confirmar o preço calculado também é uma alteração, mesmo sem mudar os centavos.
+    if (current.final_price_brl && !analysis?.price_entered) diff.final_price_brl = current.final_price_brl;
     return diff as ProposalConfigInput;
   }
 
@@ -226,6 +231,7 @@ export function CommercialProposalTab({
         ...opts,
         draftMode: true,
       });
+      setPreviewFailed(false);
       setAnalysis(saved);
       baselineRef.current = snapshotConfigValues(saved);
       onSaved?.();
@@ -256,6 +262,7 @@ export function CommercialProposalTab({
   // Recalcula preview financeiro ao vivo quando o integrador altera margem, preço ou premissas
   useEffect(() => {
     if (!initializedRef.current) return;
+    let stale = false;
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
     debounceRef.current = setTimeout(() => {
@@ -263,6 +270,8 @@ export function CommercialProposalTab({
       const payload = buildPayload();
       previewProjectProposal(project.id, payload)
         .then((next) => {
+          if (stale) return;
+          setPreviewFailed(false);
           setAnalysis(next);
           if (pricingDriver === "margin") {
             setFinalPrice(String(next.final_price_brl));
@@ -271,12 +280,13 @@ export function CommercialProposalTab({
           }
         })
         .catch(() => {
-          // mantém último preview válido
+          if (!stale) setPreviewFailed(true);
         })
-        .finally(() => setPreviewing(false));
+        .finally(() => { if (!stale) setPreviewing(false); });
     }, 220);
 
     return () => {
+      stale = true;
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -293,6 +303,9 @@ export function CommercialProposalTab({
     simultaneity,
     systemLosses,
     financingRate,
+    terms,
+    proposalTitle,
+    commercialNotes,
   ]);
 
   async function handleSaveConfig() {
@@ -310,6 +323,7 @@ export function CommercialProposalTab({
         broadcast: true,
         markSaved: true,
       });
+      setPreviewFailed(false);
       setAnalysis(saved);
       baselineRef.current = snapshotConfigValues(saved);
       onSaved?.();
@@ -386,8 +400,10 @@ export function CommercialProposalTab({
         markSaved: true,
       });
       baselineRef.current = snapshotConfigValues(saved);
-      const res = await downloadProjectProposalPdf(project.id, project.code, payload);
-      const modeDesc = branding.proposal_type === "simple" ? "Simples (2 págs)" : "Detalhada (5 págs)";
+      setAnalysis(saved);
+      if (saved.export_issues?.length) return;
+      const res = await downloadProjectProposalPdf(project.id, project.code);
+      const modeDesc = branding.proposal_type === "simple" ? "Simples (5 págs)" : "Detalhada (6 págs)";
       setFeedback({
         type: "success",
         text: `Proposta ${modeDesc} gerada e baixada com sucesso (${res.filename} · ${(res.size / 1024).toFixed(0)} KB).`,
@@ -517,7 +533,8 @@ export function CommercialProposalTab({
                 id="btn-download-proposal-pdf"
                 type="button"
                 size="sm"
-                disabled={downloading}
+                disabled={saving || downloading || previewing || previewFailed || !!analysis.export_issues?.length}
+                aria-describedby={analysis.export_issues?.length ? "proposal-pending" : undefined}
                 onClick={handleDownloadPdf}
                 className="font-bold"
               >
@@ -530,13 +547,23 @@ export function CommercialProposalTab({
                   <>
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     {branding.proposal_type === "simple"
-                      ? "Baixar Simples (2 págs)"
-                      : "Baixar Detalhada (5 págs)"}
+                      ? "Baixar Simples (5 págs)"
+                      : "Baixar Detalhada (6 págs)"}
                   </>
                 )}
               </Button>
             </div>
           </div>
+
+          {!!analysis.export_issues?.length && (
+            <div id="proposal-pending" role="status" className="rounded-lg border border-[var(--amber-border)] bg-[var(--amber-bg)] p-4 text-sm text-[var(--ink)]">
+              <strong>Simulação disponível. Antes de baixar o PDF, revise estes dados.</strong>
+              <ul className="mt-2 list-disc space-y-1 pl-5">
+                {analysis.export_issues.map(issue => <li key={issue}>{issue}</li>)}
+              </ul>
+            </div>
+          )}
+          {previewFailed && <p role="alert">Não foi possível atualizar a simulação. Confira os valores e tente salvar novamente.</p>}
 
           {/* 4 KPIs de Fechamento sempre visíveis */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
@@ -620,7 +647,7 @@ export function CommercialProposalTab({
               </strong>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="text-[var(--ink-muted)]">Lucro 25a:</span>
+              <span className="text-[var(--ink-muted)]">Saldo estimado em 25 anos</span>
               <strong className="font-sans font-bold text-[var(--ink)] tabular-nums">
                 {analysis.net_profit_25y_brl == null ? "Pendente" : formatCurrencyBRL(analysis.net_profit_25y_brl)}
               </strong>
@@ -722,7 +749,7 @@ export function CommercialProposalTab({
                       setPricingDriver("margin");
                       setBaseCost(e.target.value);
                       const v = Number(e.target.value.replace(",", "."));
-                      if (Number.isFinite(v) && v >= 1000) scheduleProposalDiff({ base_cost_brl: v });
+                      if (Number.isFinite(v) && v >= 1000) scheduleProposalDiff({ base_cost_brl: v, margin_percent: Number(marginPct), final_price_brl: undefined });
                     }}
                     onBlur={() => void proposalAutosave.flush()}
                   />
@@ -742,7 +769,7 @@ export function CommercialProposalTab({
                       setPricingDriver("margin");
                       setMarginPct(e.target.value);
                       const v = Number(e.target.value.replace(",", "."));
-                      if (Number.isFinite(v) && v >= 0 && v <= 200) scheduleProposalDiff({ margin_percent: v });
+                      if (Number.isFinite(v) && v >= 0 && v <= 200) scheduleProposalDiff({ margin_percent: v, final_price_brl: undefined });
                     }}
                     onBlur={() => void proposalAutosave.flush()}
                   />
@@ -756,7 +783,7 @@ export function CommercialProposalTab({
                         onClick={() => {
                           setPricingDriver("margin");
                           setMarginPct(String(preset));
-                          scheduleProposalDiff({ margin_percent: preset });
+                          scheduleProposalDiff({ margin_percent: preset, final_price_brl: undefined });
                         }}
                         className={cn(
                           "app-focus min-h-11 min-w-11 rounded px-2.5 py-1 text-[11px] font-mono font-bold transition-colors cursor-pointer sm:min-h-9 sm:min-w-10",
@@ -791,6 +818,16 @@ export function CommercialProposalTab({
                   <p className="text-[11px] font-sans text-[var(--ink-muted)] tabular-nums">
                     {formatCurrencyBRL(analysis.price_per_wp_brl)}/Wp instalado
                   </p>
+                  {!bom && !analysis.price_entered && (
+                    <button type="button" className="app-focus min-h-11 text-sm font-semibold underline"
+                      disabled={previewing || !(Number(finalPrice) > 0)}
+                      onClick={() => {
+                        setPricingDriver("price");
+                        scheduleProposalDiff({ final_price_brl: Number(finalPrice) });
+                      }}>
+                      Confirmar este preço para a proposta
+                    </button>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">
@@ -986,9 +1023,9 @@ export function CommercialProposalTab({
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
-                      <Label htmlFor="proposal-title-input">Título na Capa da Proposta</Label>
+                      <Label htmlFor="proposal-title-input">Subtítulo da proposta</Label>
                       <Input
-                        id="proposal-title-input"
+                        id="proposal-title-input" maxLength={180}
                         className="bg-[var(--surface)]"
                         value={proposalTitle}
                         onChange={(e) => {
@@ -1001,7 +1038,7 @@ export function CommercialProposalTab({
                     <div className="space-y-1">
                       <Label htmlFor="proposal-notes-input">Observações Comerciais (Aceite)</Label>
                       <Textarea
-                        id="proposal-notes-input"
+                        id="proposal-notes-input" maxLength={240}
                         className="min-h-[60px] text-xs bg-[var(--surface)]"
                         value={commercialNotes}
                         onChange={(e) => {
@@ -1016,6 +1053,11 @@ export function CommercialProposalTab({
               )}
             </CardContent>
           </Card>
+
+          <ProposalTermsFields terms={terms} profile={profile} change={patch => {
+            setTerms(current => ({ ...current, ...patch }));
+            scheduleProposalDiff(patch);
+          }} flush={() => void proposalAutosave.flush()} />
 
           {/* Formato do PDF + Identidade Visual */}
           <Card className="border-[var(--border)] shadow-xs">
@@ -1032,15 +1074,15 @@ export function CommercialProposalTab({
                     {
                       id: "simple" as ProposalDetailMode,
                       title: "Proposta Simples",
-                      pages: "2 páginas A4",
-                      desc: "Direto ao fechamento (ideal p/ WhatsApp): KPIs, geração, escopo, pagamento e aceite.",
+                      pages: "5 páginas A4",
+                      desc: "Resumo, geração, sistema, condições e aceite.",
                       icon: FileText,
                     },
                     {
                       id: "detailed" as ProposalDetailMode,
                       title: "Proposta Detalhada",
-                      pages: "5 páginas A4",
-                      desc: "Estudo completo de engenharia e viabilidade 25 anos: GD II Fio B, TIR/VPL e fluxo 25a.",
+                      pages: "6 páginas A4",
+                      desc: "Inclui uma página de desempenho e o gráfico do saldo estimado em 25 anos.",
                       icon: FileSpreadsheet,
                     },
                   ] as const
@@ -1089,29 +1131,8 @@ export function CommercialProposalTab({
               <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs text-[var(--ink-muted)] sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-wrap items-center gap-2">
                   <Palette className="h-3.5 w-3.5 shrink-0 text-[var(--amber-500)]" aria-hidden="true" />
-                  <span>
-                    Identidade:{" "}
-                    <strong className="text-[var(--ink)]">
-                      {DESIGN_TEMPLATE_LABELS[branding.design_template] || branding.design_template}
-                    </strong>
-                  </span>
-                  <span className="inline-flex items-center -space-x-1" role="img" aria-label="Paleta ativa">
-                    <span
-                      aria-hidden="true"
-                      className="h-3.5 w-3.5 rounded-full border border-[var(--surface)] shadow-xs"
-                      style={{ backgroundColor: branding.primary_color }}
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="h-3.5 w-3.5 rounded-full border border-[var(--surface)] shadow-xs"
-                      style={{ backgroundColor: branding.accent_color }}
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="h-3.5 w-3.5 rounded-full border border-[var(--surface)] shadow-xs"
-                      style={{ backgroundColor: branding.highlight_color }}
-                    />
-                  </span>
+                  <span>Papel claro · Cor de destaque</span>
+                  <span className="size-4 rounded-full border" aria-hidden="true" style={{ backgroundColor: branding.accent_color }} />
                   {profile?.logo_url && branding.show_company_logo && (
                     <Badge variant="emerald" className="text-[10px]">
                       Logo ativa
@@ -1145,10 +1166,10 @@ export function CommercialProposalTab({
                 <div>
                   <CardTitle className="flex items-center gap-2 text-base">
                     <CreditCard className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
-                    Pagamento &amp; Simulação de Financiamento
+                    Simulação de financiamento
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    Comparativo entre parcela mensal e economia estimada ({formatCurrencyBRL(analysis.avg_monthly_savings_brl)}/mês).
+                    Somente o prazo escolhido entra no PDF. Comparativo entre parcela mensal e economia estimada ({formatCurrencyBRL(analysis.avg_monthly_savings_brl)}/mês).
                   </CardDescription>
                 </div>
                 <Badge variant="emerald" className="font-sans text-xs tabular-nums">
@@ -1199,18 +1220,6 @@ export function CommercialProposalTab({
                 </table>
               </div>
 
-              <Separator />
-
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--success-text)]">
-                  <Leaf className="h-4 w-4 text-[var(--success-text)]" aria-hidden="true" />
-                  Impacto ambiental em 25 anos
-                </span>
-                <span className="font-mono font-bold text-[var(--ink)]">
-                  {formatNumberBR(analysis.co2_avoided_25y_tons, 1)} tCO₂ evitadas ·{" "}
-                  {analysis.trees_equivalent_25y} árvores
-                </span>
-              </div>
             </CardContent>
           </Card>)}
         </div>
@@ -1494,7 +1503,7 @@ export function CommercialProposalTab({
             <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="text-base">Escopo Técnico, Equipamentos e Garantias</CardTitle>
               <CardDescription className="text-xs">
-                Itens exibidos diretamente na Proposta Comercial PDF.
+                A simulação usa os dados de Equipamentos. A oferta exige modelos verificados e garantia do fabricante.
               </CardDescription>
             </CardHeader>
             <CardContent className="p-4 sm:p-5">

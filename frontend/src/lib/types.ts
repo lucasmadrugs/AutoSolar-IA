@@ -567,7 +567,20 @@ export interface DashboardSummary {
   monthly_financials: MonthlyFinancialSummary[];
 }
 
-export interface ProposalConfigInput {
+export interface ProposalTerms {
+  sales_consultant: string;
+  included_services: string;
+  exclusions: string;
+  price_adjustment: string;
+  installation_days: number | null;
+  workmanship_months: number | null;
+  offer_cash: boolean;
+  finance_months: number | null;
+  card_terms: string;
+  downside_pct: number | null;
+}
+
+export interface ProposalConfigInput extends Partial<ProposalTerms> {
   base_cost_brl?: number;
   margin_percent?: number;
   final_price_brl?: number;
@@ -627,7 +640,9 @@ export interface EquipmentScopeItem {
   warranty: string;
 }
 
-export interface ProposalAnalysis {
+export interface ProposalAnalysis extends ProposalTerms {
+  export_issues: string[];
+  price_entered: boolean;
   irradiation_detail?: string | null;
   irradiation_source: string;
   zero_export: boolean;

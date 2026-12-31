@@ -288,9 +288,10 @@ def test_applied_bom_documents(users, utility):
     assert result.json()["project_price_brl"] == 1000
     assert a.post(url + "/proposal/preview", json={"margin_percent": 100}).json()["final_price_brl"] == 1000
     proposal = a.get(url + "/proposal/pdf")
-    assert proposal.status_code == 200, proposal.text[:400]
-    text = pdf_text(proposal.content)
-    assert "Carport" in text and "Exclusões" in text and "Frete" in text and "1.000,00" in text
+    # A simulação admite a bateria de referência, a oferta exige modelo validado.
+    assert proposal.status_code == 422
+    assert "Bateria" in proposal.text and "catálogo" in proposal.text
+    assert "preço final" not in proposal.text
     response = a.post(url + "/homologation/dossier/zip", headers={"X-Declaracao": "revisao-tecnica-v1"})
     if utility == "CPFL Paulista":
         # Bateria e medição indireta não podem acionar o pacote genérico no lugar de E/F.
@@ -388,9 +389,8 @@ def test_unpriced_pdf_and_no_fabricated_certificates(users):
     assert result.json()["project_price_is_estimate"]
     assert result.json()["project_price_brl"] == 0
     response = a.get("/api/v1/projects/" + pid + "/proposal/pdf")
-    assert response.status_code == 200, response.text[:500]
-    text = pdf_text(response.content)
-    assert "Não precificado" in text and "Orçamento parcial" in text
+    assert response.status_code == 422
+    assert "Orçamento parcial" in response.text and "preços pendentes" in response.text
 
 
 KITS = "/api/v1/bom/kits"
@@ -625,9 +625,8 @@ def test_partial_quote_and_zero_export(users):
     assert analysis["avg_monthly_savings_brl"] < 200
     assert analysis["fio_b_year1_transition_pct"] == 0
     response = a.post(url + "/proposal/pdf", json={"proposal_type": "simple"})
-    assert response.status_code == 200
-    rendered = pdf_text(response.content)
-    assert "Grid Zero" in rendered and "CRESESB" not in rendered and "Pendente" in rendered
+    assert response.status_code == 422
+    assert "Orçamento parcial" in response.text
     config["values"]["zero"] = False
     assert a.patch(url, headers=url_version_headers(a, url), json={"bom": config}).status_code == 200
     assert a.get(url + "/proposal").json()["avg_monthly_savings_brl"] > 400
