@@ -198,7 +198,7 @@ def build_cpfl_portal_sheet(
         "portal_url": dist.portal_url,
         "g2_email": dist.g2_email,
         "aviso": ("Anexos indisponíveis · " + " ".join(issues) if issues else
-                  "Os anexos são preenchidos aqui com os dados salvos. Confira as pendências e o arquivo antes de assinar. "
+                  "O pacote grátis não inclui os anexos oficiais E, F e G. O espelho não substitui os anexos aplicáveis. "
                   "Estudo sem envio automático ou garantia de aprovação."),
         "g2_vigencia_alerta": G2_CURRENCY_WARNING if (beneficiarias and is_alteration) else None,
         "sections": sections,

@@ -10,12 +10,16 @@ Executar SEMPRE com banco SQLite em memória isolado:
 from __future__ import annotations
 
 import base64
+import io
+import json
+import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from pypdf import PdfReader
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
@@ -1135,10 +1139,24 @@ def test_core_admin_rbac_csrf_nostore_access_window_user_suspend_and_autosave(en
         ]
 
 
+def _assert_pdf_only_archive(zf: zipfile.ZipFile) -> None:
+    """Nestas fixtures sem uploads, só o manifesto e as pendências são metadados."""
+    names = zf.namelist()
+    assert len(names) == len(set(names))
+    manifest = json.loads(zf.read("00_Manifesto_Dossie.json"))
+    assert manifest["apto_para_protocolo"] is False
+    assert {item["filename"] for item in manifest["files"]} == set(names) - {"00_Manifesto_Dossie.json"}
+    pdfs = set(names) - {"00_Manifesto_Dossie.json", "00_Pendencias.txt"}
+    assert "03_Diagrama_Unifilar.pdf" in pdfs
+    for name in pdfs:
+        content = zf.read(name)
+        assert name.lower().endswith(".pdf") and content.startswith(b"%PDF-"), name
+        reader = PdfReader(io.BytesIO(content))
+        assert reader.pages and not reader.attachments, name
+
+
 def test_dxf_rule_free_project_allows_pdf_blocks_dxf_svg_library_and_omits_dxf_in_zip(env):
     """Decisão 29/12: projeto grátis libera PDF; DXF/SVG/Biblioteca exigem projeto pago ou grant_dxf_access; ZIP sem .dxf no grátis."""
-    import io
-    import zipfile
 
     cnpj = _make_valid_cnpj(121)
     cnpj_adm = _make_valid_cnpj(122)
@@ -1188,6 +1206,7 @@ def test_dxf_rule_free_project_allows_pdf_blocks_dxf_svg_library_and_omits_dxf_i
         )
         assert zip_free.status_code == 200, zip_free.text
         with zipfile.ZipFile(io.BytesIO(zip_free.content)) as zf:
+            _assert_pdf_only_archive(zf)
             names = zf.namelist()
             assert "03_Diagrama_Unifilar.pdf" in names
             assert not any(n.lower().endswith(".dxf") for n in names), names
@@ -1684,10 +1703,7 @@ def test_minor_editor_replay_preserves_options_and_matches_saved(env):
 
 def test_editables_outside_free_energisa_zip_and_official_sheet(env):
     """Decisão 29/12: Energisa grátis omite .dxf e Excel do memorial (.xlsx/.xlsm) e recusa official_sheet; com concessão libera e registra."""
-    import io
-    import json
     import shutil
-    import zipfile
     from app.models.equipment_document import EquipmentDocument
     from app.services.utility_modules.energisa_anexos import COMPENSATION, PRINT, SHEET
     from test_energisa_forms import fixture as energisa_fixture
@@ -1741,6 +1757,7 @@ def test_editables_outside_free_energisa_zip_and_official_sheet(env):
         )
         assert zip_free.status_code == 200, zip_free.text
         with zipfile.ZipFile(io.BytesIO(zip_free.content)) as zf:
+            _assert_pdf_only_archive(zf)
             names = zf.namelist()
             for pdf_name in (
                 "01_Formulario_Solicitacao_Acesso.pdf",
@@ -1754,9 +1771,6 @@ def test_editables_outside_free_energisa_zip_and_official_sheet(env):
                 assert pdf_name in names, (pdf_name, names)
             assert "06_Procuracao_Cliente.pdf" not in names, names
             assert "02_Memorial_Generico.xlsx" not in names, names
-            assert not any(n.lower().endswith(editable_exts) for n in names), names
-            manifest = json.loads(zf.read("00_Manifesto_Dossie.json").decode("utf-8"))
-            assert not any(item["filename"].lower().endswith(editable_exts) for item in manifest["files"])
             pendencias = zf.read("00_Pendencias.txt").decode("utf-8", errors="ignore").lower()
             assert "somente em pdf" in pendencias and "excel" in pendencias
 
@@ -1892,6 +1906,7 @@ def test_editables_outside_free_energisa_zip_and_official_sheet(env):
             )
             assert zip_off_free.status_code == 200, zip_off_free.text
             with zipfile.ZipFile(io.BytesIO(zip_off_free.content)) as zf:
+                _assert_pdf_only_archive(zf)
                 off_free_names = zf.namelist()
                 assert {PRINT, COMPENSATION, "03_Diagrama_Unifilar.pdf"} <= set(off_free_names)
                 assert not any(n.lower().endswith(editable_exts) for n in off_free_names), off_free_names
@@ -1900,9 +1915,6 @@ def test_editables_outside_free_energisa_zip_and_official_sheet(env):
 
 def test_editables_outside_free_cpfl_zip_and_anexos(env):
     """Decisão 29/12: CPFL grátis bloqueia Anexos E/F/G.1/G.2 sem consumir slot; ZIP omite editáveis com aviso honesto; com concessão libera e registra."""
-    import io
-    import json
-    import zipfile
 
     editable_exts = (".dxf", ".svg", ".dwg", ".xlsx", ".xlsm", ".xls", ".docx", ".doc", ".csv")
     cnpj = _make_valid_cnpj(221)
@@ -1963,6 +1975,25 @@ def test_editables_outside_free_cpfl_zip_and_anexos(env):
         )
         assert mirror.status_code == 200 and mirror.content.startswith(b"%PDF-"), mirror.text
 
+        def mirror_text(content: bytes) -> str:
+            pages = PdfReader(io.BytesIO(content)).pages
+            return " ".join(" ".join(page.extract_text() for page in pages).split())
+
+        notice = mirror_text(mirror.content).lower()
+        assert "pacote grátis não inclui" in notice and "os anexos são preenchidos aqui" not in notice
+        preview = c.get(f"/api/v1/projects/{pid}/homologation")
+        assert preview.status_code == 200
+        dossier = preview.json()
+        assert dossier["apto_para_protocolo"] is False
+        assert not any(item["filename"].lower().endswith(editable_exts) for item in dossier["package_files"])
+        assert "espelho_servico_60" in dossier["entregaveis"]
+        assert {"anexo_e", "anexo_f", "anexo_g1", "anexo_g2"}.isdisjoint(dossier["entregaveis"])
+        assert any("não compõe dossiê completo" in note for note in dossier["alertas_normativos"])
+
+        for key in ("cpfl_anexo_e", "cpfl_anexo_f", "cpfl_anexo_g1", "cpfl_anexo_g2"):
+            denied = c.post(f"/api/v1/projects/{pid}/homologation/document/{key}", json={})
+            assert denied.status_code == 403 and denied.json()["detail"]["code"] == "DXF_REQUIRES_GRANT"
+
         # 3. ZIP grátis CPFL não contém nenhum editável, traz PDFs e declara honestamente ausência de E/F/G.
         zip_free = c.post(
             f"/api/v1/projects/{pid}/homologation/dossier/zip?export_mode=estudo",
@@ -1971,6 +2002,7 @@ def test_editables_outside_free_cpfl_zip_and_anexos(env):
         )
         assert zip_free.status_code == 200, zip_free.text
         with zipfile.ZipFile(io.BytesIO(zip_free.content)) as zf:
+            _assert_pdf_only_archive(zf)
             names = zf.namelist()
             for pdf_name in (
                 "08_Espelho_Portal_Servico60_CPFL.pdf",
@@ -1982,12 +2014,12 @@ def test_editables_outside_free_cpfl_zip_and_anexos(env):
             ):
                 assert pdf_name in names, (pdf_name, names)
             assert "06_Procuracao_Cliente.pdf" not in names, names
-            assert not any(n.lower().endswith(editable_exts) for n in names), names
-            manifest = json.loads(zf.read("00_Manifesto_Dossie.json").decode("utf-8"))
-            assert not any(item["filename"].lower().endswith(editable_exts) for item in manifest["files"])
             pendencias = zf.read("00_Pendencias.txt").decode("utf-8", errors="ignore")
             assert "Anexos oficiais E (.docx), F (.xlsx) e G.1/G.2 (.xlsx/.docx)" in pendencias
             assert "não compõe dossiê completo" in pendencias
+
+            assert "pacote grátis não inclui" in mirror_text(zf.read("08_Espelho_Portal_Servico60_CPFL.pdf")).lower()
+            assert "Anexo G aplicável, ausente do pacote grátis" in pendencias
 
         # 4. Admin concede grant_dxf_access -> E/F/G.1 liberados e registrados + ZIP com .dxf/.docx/.xlsx.
         grant = admin_c.post(
@@ -1997,6 +2029,11 @@ def test_editables_outside_free_cpfl_zip_and_anexos(env):
         )
         assert grant.status_code == 200, grant.text
         grant_id = grant.json()["event_id"]
+
+        unlocked = c.get(f"/api/v1/projects/{pid}/homologation").json()
+        assert "anexo_e" in unlocked["entregaveis"]
+        assert any(item["filename"].endswith(".docx") for item in unlocked["package_files"])
+        assert not any("não compõe dossiê completo" in note for note in unlocked["alertas_normativos"])
 
         for key in ("cpfl_anexo_e", "cpfl_anexo_f", "cpfl_anexo_g1"):
             ok = c.post(f"/api/v1/projects/{pid}/homologation/document/{key}", json={})
@@ -2037,3 +2074,79 @@ def test_editables_outside_free_cpfl_zip_and_anexos(env):
         reblk = c.post(f"/api/v1/projects/{pid}/homologation/document/cpfl_anexo_f", json={})
         assert reblk.status_code == 403 and reblk.json()["detail"]["code"] == "DXF_REQUIRES_GRANT"
 
+
+
+@pytest.mark.parametrize("utility", ["CPFL Paulista", "Energisa Sul-Sudeste"])
+def test_second_account_cannot_repeat_free_zip_and_paid_right_is_project_scoped(env, utility):
+    """Mesmo CNPJ em outra conta, sem concessão. Pagamento só vale para o projeto indicado."""
+    cnpj = _make_valid_cnpj(231)
+    headers = {"X-Declaracao": "revisao-tecnica-v1"}
+    confirm = {**headers, "X-Confirm-Free-Project": "1"}
+    with TestClient(app) as first, TestClient(app) as second:
+        owner = _register(first, empresa="Matriz", email="matriz@teste.example", cnpj=cnpj)
+        _set_profile(env, owner["integrador_id"], cnpj=cnpj)
+        free = _create_project(first, uc_number="23101")
+        free_url = f"/api/v1/projects/{free['id']}"
+        pdf = first.post(f"{free_url}/cad/unifilar/pdf", headers=confirm, json={})
+        assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF-")
+
+        user = _register(second, empresa="Filial", email="filial@teste.example", cnpj=cnpj)
+        assert owner["integrador_id"] != user["integrador_id"]
+        _set_profile(env, user["integrador_id"], cnpj=cnpj)
+        project = _create_project(second, uc_number="23102", utility_company=utility)
+        url = f"/api/v1/projects/{project['id']}"
+        if utility == "Energisa Sul-Sudeste":
+            saved = second.put(
+                f"{url}/homologation/config",
+                headers={"X-Project-Version": str(project["versao"])},
+                json={
+                    "uc_number": "23102", "grid_voltage": "127/220", "inverter_phases": "L1-L2",
+                    "entrance_breaker_a": 50, "generation_installed": False,
+                    "entrance_environment": "urbano_sem_pda",
+                },
+            )
+            assert saved.status_code == 200
+        archive = f"{url}/homologation/dossier/zip?export_mode=estudo"
+        blocked = second.post(archive, headers=confirm, json={})
+        assert blocked.status_code == 403
+        assert blocked.json()["detail"]["code"] == "FREE_QUOTA_EXHAUSTED"
+
+        # A API de concessões não registra compra. Semeia apenas o evento de pagamento.
+        with Session(env) as db:
+            assert not db.scalar(select(ExtractionLedgerEvent.id).where(
+                ExtractionLedgerEvent.project_id == project["id"]
+            ))
+            db.add(EntitlementLedgerEvent(
+                event_type="paid_project_right", cnpj_hash=hash_entitlement_cnpj(cnpj),
+                integrador_id=user["integrador_id"], project_id=project["id"],
+                reason="Direito pago sintético do projeto de teste",
+            ))
+            db.commit()
+
+        sibling = _create_project(second, uc_number="23103")
+        sibling_status = second.get(f"/api/v1/projects/{sibling['id']}/entitlement").json()
+        assert not sibling_status["has_paid_project_right"] and not sibling_status["can_extract_dxf"]
+        status = second.get(f"{url}/entitlement").json()
+        assert status["has_paid_project_right"] and not status["has_active_dxf_grant"]
+        svg = second.post(f"{url}/cad/unifilar/svg", json={})
+        assert svg.status_code == 200 and b"<svg" in svg.content.lower()
+        paid = second.post(archive, headers=headers, json={})
+        assert paid.status_code == 200
+        with zipfile.ZipFile(io.BytesIO(paid.content)) as zf:
+            assert b"SECTION" in zf.read("03_Diagrama_Unifilar.dxf")
+            if utility == "CPFL Paulista":
+                assert zf.read("Formul_rio__Anexo_E_-_GED_15303.docx").startswith(b"PK")
+                assert zf.read("Formul_rio_Anexo_F_-_GED_15303.xlsx").startswith(b"PK")
+            else:
+                assert zf.read("02_Memorial_Generico.xlsx").startswith(b"PK")
+
+        for suffix in ("dxf", "svg"):
+            denied = first.post(f"{free_url}/cad/unifilar/{suffix}", json={})
+            assert denied.status_code == 403 and denied.json()["detail"]["code"] == "DXF_REQUIRES_GRANT"
+        with Session(env) as db:
+            assert db.scalars(select(EntitlementLedgerEvent.project_id).where(
+                EntitlementLedgerEvent.event_type == "consume_free_project"
+            )).all() == [free["id"]]
+            assert db.scalars(select(ExtractionLedgerEvent.entitlement_source).where(
+                ExtractionLedgerEvent.project_id == project["id"]
+            )).all() == ["paid_project", "paid_project"]

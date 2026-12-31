@@ -54,6 +54,7 @@ from app.services.homologation_service import (
     generate_technical_memorial_pdf,
     generate_unified_dossier_pdf,
     generate_warning_plaque_pdf,
+    limit_pdf_only_dossier,
 )
 from app.services.storage_service import delete_private_file, save_uploaded_file
 
@@ -288,11 +289,17 @@ def _maybe_degrade_homologation_preview(
     db: Session, project: Project, ctx: CurrentIntegradorContext, dossier: HomologationDossierResponse
 ) -> HomologationDossierResponse:
     from app.models.integrador import Integrador
-    from app.services.entitlement_service import degrade_homologation_for_preview, should_watermark_project_preview
+    from app.services.entitlement_service import (
+        degrade_homologation_for_preview,
+        get_project_entitlement_status,
+        should_watermark_project_preview,
+    )
 
     integrador = db.get(Integrador, ctx.integrador_id)
     if integrador is None or should_watermark_project_preview(db, project=project, integrador=integrador):
         degrade_homologation_for_preview(dossier)
+    elif not get_project_entitlement_status(db, project=project, integrador=integrador)["can_extract_dxf"]:
+        limit_pdf_only_dossier(dossier)
     return dossier
 
 
