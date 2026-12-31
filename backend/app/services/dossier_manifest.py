@@ -184,11 +184,24 @@ def build_dossier_manifest(
         except Exception:
             templates = {}
 
-    uncertainties = [
-        {"rule": key, "uncertainty": meta["uncertainty"], "norm_ref": meta["norm_ref"]}
-        for key, meta in NORMATIVE_SOURCES.items()
-        if meta.get("uncertainty")
-    ]
+    from app.services.ess_review import is_ess
+
+    # O catálogo elétrico mistura referências comuns e notas específicas da ESS.
+    # Não atribuir à distribuidora ativa uma tabela ou planilha de outro recorte.
+    ess = is_ess(getattr(project, "utility_company", None))
+    uncertainties = []
+    for key, meta in NORMATIVE_SOURCES.items():
+        if not meta.get("uncertainty"):
+            continue
+        reference, note = meta["norm_ref"], meta["uncertainty"]
+        if not ess:
+            if key in {"ess_table5", "dps"}:
+                continue
+            if key == "grounding":
+                reference = "ABNT NBR 5410"
+            if key == "gpv_fuse_factor":
+                note = "Conferir proteção gPV por MPPT e coordenação com módulo e cabo com o RT."
+        uncertainties.append({"rule": key, "uncertainty": note, "norm_ref": reference})
 
     from app.services.utility_modules.neo_gd import profiles as neo
     code = getattr(dossier, "sigla_distribuidora", None)

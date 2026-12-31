@@ -218,7 +218,7 @@ def api_client(tmp_path: Path):
             "/api/v1/auth/register",
             headers={"X-Declaracao": "privacidade-v1"},
             json={
-                "nome_empresa": "CPFL Validação",
+                "nome_empresa": "Integradora Sintética",
                 "nome_usuario": "Eng. Teste",
                 "email": f"cpfl-val-{uuid4().hex[:6]}@example.org",
                 "password": "SolarPassword123!",
