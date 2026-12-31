@@ -71,9 +71,10 @@
 .tools button { min-height: 44px; font-weight: 600; font-size: 14px; color: var(--ink); }
 .tools button:hover { text-decoration: underline; text-underline-offset: 4px; }
 .tools svg { width: 18px; }
-.sheet > div[role="region"] { overflow: auto; max-height: 318px; max-width: none; }
+.sheet > div[role="region"] { max-width: none; }
 .sheet > div[role="region"]:focus-visible { outline: 3px solid var(--amber-600); outline-offset: 2px; }
-.sheet .zoomed svg { width: max(860px, 175%); max-width: none; }
+.sheet .zoomed { overflow: auto; max-height: 318px; }
+.sheet .zoomed > div { width: max(860px, 175%); max-width: none; }
 
 .content .visual > * { max-width: 100%; }
 .content .visual > svg, .content .visual > dl { max-width: 540px; }
@@ -119,7 +120,7 @@
   .nav svg { width: 15px; }
   .content { padding: 24px 18px; min-height: 500px; }
   .content p { font-size: 14px; }
-  .sheet > div[role="region"] { max-height: 240px; }
+  .sheet .zoomed { max-height: 240px; }
   .tools { font-size: 11px; }
   .content .visual { margin-top: 12px; }
   .visual dl > div { padding-block: 9px; }
