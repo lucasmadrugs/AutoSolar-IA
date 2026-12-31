@@ -12,7 +12,7 @@ import { distribuidoras } from "@/components/landing/distribuidoras";
 import s from "@/components/landing/landing.module.css";
 
 const title = "AutoSolar IA | Engenharia fotovoltaica para integradoras";
-const description = "Da leitura da fatura ao dossiê para a concessionária. Dimensionamento elétrico determinístico, proposta com payback, espelho para emissão da ART/TRT, unifilar .DXF e memorial para integradoras solares. O protocolo é feito pelo integrador.";
+const description = "Dos dados da fatura ao dossiê para revisão do integrador. Dimensionamento elétrico determinístico, proposta com payback estimado, espelho para emissão da ART/TRT, unifilar .DXF e memorial para integradoras solares, no escopo validado de cada concessionária. O protocolo é feito pelo integrador e a aprovação é decisão da distribuidora.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),

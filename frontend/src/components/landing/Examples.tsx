@@ -45,7 +45,7 @@ export function Projection() {
         </g>
       ))}
       <path d="M172 75V39" stroke="var(--ink-muted)" strokeDasharray="3 3" />
-      <text x="12" y="34" fontSize="14" fontWeight="600" fill="var(--ink)">Payback em 4 anos</text>
+      <text x="12" y="34" fontSize="14" fontWeight="600" fill="var(--ink)">Payback estimado — exemplo</text>
     </svg>
   );
 }

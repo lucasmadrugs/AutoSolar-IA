@@ -14,7 +14,7 @@ export function Coverage({ hasSession }: { hasSession: boolean }) {
         <div className={s.coverage}>
           <div>
             <h2><span>{distribuidoras.length}</span> concessionárias mapeadas.</h2>
-            <p>Busque por nome ou UF para consultar a norma e a revisão. O escopo validado do dossiê varia por concessionária. Cabe à distribuidora analisar o projeto e decidir sobre a aprovação.</p>
+            <p>Busque por nome ou UF para consultar a norma e a revisão. Mapeada não significa dossiê validado: o recorte mais completo é o da Energisa, ainda em estudo e validação externa; Neoenergia e CPFL estão em estudo, e a Elektro tem recorte parcial, sem desenho validado para monofásico. Cabe à distribuidora analisar o projeto e decidir sobre a aprovação.</p>
             <UtilitySearch />
             <div className={s.searchNext}>
               <StartButton hasSession={hasSession} />
@@ -24,7 +24,7 @@ export function Coverage({ hasSession }: { hasSession: boolean }) {
           <div className={s.governance}>
             <h3>Seus arquivos, só da sua integradora</h3>
             <p><LockKeyhole aria-hidden /><span>Armazenamento privado e isolamento dos dados por integradora, do CRM aos documentos do cliente.</span></p>
-            <p><Layers aria-hidden />Documentos estruturados conforme a Lei 14.300/2022 e a REN ANEEL 1.000/2021.</p>
+            <p><Layers aria-hidden />Documentos estruturados com referência à Lei 14.300/2022 e à REN ANEEL 1.000/2021, no escopo validado de cada concessionária.</p>
             <p><FileCheck2 aria-hidden />Quem revisa, emite e assina é o responsável técnico.</p>
           </div>
         </div>

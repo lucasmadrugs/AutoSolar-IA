@@ -9,7 +9,7 @@ function buildQuestions(totalConcessionarias: number) {
   return [
   [
     "A inteligência artificial inventa os cálculos elétricos?",
-    "Não. A IA ajuda a ler a fatura. Você confere os dados de entrada e o motor em Python faz os cálculos de forma 100% determinística. Com as mesmas entradas, os resultados se repetem. A memória de cálculo permite conferir corrente, cabos, proteções e queda de tensão.",
+    "Não. No beta fechado, os dados da fatura são conferidos manualmente por você, sem leitura automática por IA externa. O motor em Python faz os cálculos de forma determinística. Com as mesmas entradas, os resultados se repetem. A memória de cálculo permite conferir corrente, cabos, proteções e queda de tensão.",
   ],
   [
     "Os diagramas .DXF abrem no AutoCAD e no LibreCAD?",
@@ -17,7 +17,7 @@ function buildQuestions(totalConcessionarias: number) {
   ],
   [
     "O AutoSolar IA já contempla a minha concessionária?",
-    `A busca por nome ou UF inclui ${totalConcessionarias} concessionárias e permissionárias. Confira o escopo validado para a sua concessionária e a versão vigente da norma local antes de protocolar. A distribuidora decide sobre a aprovação.`,
+    `A busca por nome ou UF inclui ${totalConcessionarias} concessionárias e permissionárias mapeadas para consulta da norma — mapeada não significa dossiê validado. Hoje o recorte mais completo é o da Energisa, ainda em estudo e validação externa; Neoenergia e CPFL estão em estudo, e a Elektro tem recorte parcial, sem desenho validado para monofásico. Confira o escopo validado para a sua concessionária antes de protocolar. A distribuidora decide sobre a aprovação.`,
   ],
   [
     "A plataforma substitui a assinatura do responsável técnico (CREA/CFT)?",
@@ -29,7 +29,7 @@ function buildQuestions(totalConcessionarias: number) {
   ],
   [
     "Preciso instalar algum software pesado ou configurar o AutoCAD?",
-    "Não. A leitura da fatura, os cálculos, a prévia do unifilar e a exportação dos arquivos funcionam no navegador. Você só precisa de um editor CAD se quiser modificar o .DXF após a exportação.",
+    "Não. O registro dos dados, os cálculos, a prévia do unifilar e a exportação dos arquivos funcionam no navegador. Você só precisa de um editor CAD se quiser modificar o .DXF após a exportação.",
   ],
   ];
 }
