@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Maximize2, Minimize2, Minus, Plus } from "lucide-react";
 import type { SheetZone } from "@/lib/types";
 import { limitZoom, overview, sheetRect, validZones, type View } from "@/lib/diagramView";
@@ -35,6 +35,7 @@ type Props = {
 };
 
 export function DiagramViewport({ svg, alt, ratio, zones, selected, onSelect, children }: Props) {
+  const hintId = useId();
   const card = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const exitingByButton = useRef(false);
@@ -46,6 +47,7 @@ export function DiagramViewport({ svg, alt, ratio, zones, selected, onSelect, ch
   const [focus, setFocus] = useState("");
   const [highlight, setHighlight] = useState("");
   const [moving, setMoving] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
   const preferenceValue = useSyncExternalStore(subscribe, autoZoom, () => true);
   const [localChoice, setLocalChoice] = useState<boolean>();
   const automatic = localChoice ?? preferenceValue;
@@ -73,16 +75,19 @@ export function DiagramViewport({ svg, alt, ratio, zones, selected, onSelect, ch
 
   function reset() {
     move(overview);
+    setAnnouncement("Zoom restaurado para 100%.");
   }
 
   function changeZoom(delta: number) {
     const zoom = limitZoom(view.zoom + delta);
     move(zoom === 100 ? overview : { ...view, zoom });
+    setAnnouncement(`Zoom ${zoom}%.`);
   }
 
   function select(zone: SheetZone) {
     setHighlight(zone.zone_id);
     onSelect?.(zone.zone_id);
+    setAnnouncement(`Região selecionada: ${zone.label}.`);
     if (!automatic) return;
     if (box && focus === zone.zone_id) reset();
     else {
@@ -163,15 +168,21 @@ export function DiagramViewport({ svg, alt, ratio, zones, selected, onSelect, ch
   return (
     <div
       ref={card}
+      role={full === "expanded" ? "dialog" : undefined}
+      aria-modal={full === "expanded" ? true : undefined}
+      aria-label={full === "expanded" ? "Prancha do diagrama em tela expandida" : undefined}
       className={cn(
         "flex min-h-0 min-w-0 flex-col bg-[var(--surface)] text-[var(--ink)]",
         full === "expanded" ? "fixed inset-0 z-[100] h-dvh w-screen" : full ? "h-full w-full" : "h-full",
       )}
       onKeyDown={(event) => {
         if (event.key === "Tab" && full) {
-          const targets = event.currentTarget.querySelectorAll<HTMLElement>(
-            "button:not(:disabled),input,[tabindex='0']",
+          const targets = Array.from(
+            event.currentTarget.querySelectorAll<HTMLElement>(
+              'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]',
+            ),
           );
+          if (targets.length === 0) return;
           const first = targets[0],
             last = targets[targets.length - 1];
           if (event.shiftKey ? event.target === first : event.target === last) {
@@ -180,6 +191,14 @@ export function DiagramViewport({ svg, alt, ratio, zones, selected, onSelect, ch
           }
         }
         if (event.ctrlKey || event.metaKey || event.altKey) return;
+        const target = event.target as HTMLElement | null;
+        const tag = target?.tagName;
+        const inputType = target instanceof HTMLInputElement ? target.type : "";
+        const isTextControl =
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          (tag === "INPUT" && !["checkbox", "radio", "button", "submit", "reset", "range", "color", "file"].includes(inputType));
+        if (isTextControl) return;
         if (event.key === "+" || event.key === "=") changeZoom(25);
         else if (event.key === "-") changeZoom(-25);
         else if (event.key === "0") reset();
@@ -191,11 +210,17 @@ export function DiagramViewport({ svg, alt, ratio, zones, selected, onSelect, ch
         event.preventDefault();
       }}
     >
+      <div role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </div>
+      <p id={hintId} className="sr-only">
+        Use mais e menos para alterar o zoom, zero para voltar a 100%, setas para mover quando o zoom for maior que 100% e Escape para sair do foco ou tela cheia.
+      </p>
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 border-b px-2 py-1 text-xs">
         <label className="flex min-h-9 cursor-pointer items-center gap-2 font-semibold">
           <input
             type="checkbox"
-            className="size-4 accent-[var(--navy-800)]"
+            className="app-focus size-4 accent-[var(--navy-800)]"
             checked={automatic}
             onChange={({ target }) => {
               if (!target.checked) move(view);
@@ -217,7 +242,7 @@ export function DiagramViewport({ svg, alt, ratio, zones, selected, onSelect, ch
             aria-label="Diminuir zoom"
             onClick={() => changeZoom(-25)}
           >
-            <Minus size={16} />
+            <Minus size={16} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -235,7 +260,7 @@ export function DiagramViewport({ svg, alt, ratio, zones, selected, onSelect, ch
             aria-label="Aumentar zoom"
             onClick={() => changeZoom(25)}
           >
-            <Plus size={16} />
+            <Plus size={16} aria-hidden="true" />
           </button>
           <button
             ref={toggle}
@@ -246,7 +271,7 @@ export function DiagramViewport({ svg, alt, ratio, zones, selected, onSelect, ch
             aria-pressed={!!full}
             onClick={fullscreen}
           >
-            {full ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+            {full ? <Minimize2 size={17} aria-hidden="true" /> : <Maximize2 size={17} aria-hidden="true" />}
           </button>
         </div>
       </div>
@@ -256,8 +281,9 @@ export function DiagramViewport({ svg, alt, ratio, zones, selected, onSelect, ch
         tabIndex={0}
         role="region"
         aria-label={alt}
+        aria-describedby={hintId}
         className={cn(
-          "relative isolate min-h-0 flex-1 touch-pan-y overflow-clip bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:-outline-offset-2",
+          "relative isolate min-h-0 flex-1 touch-pan-y overflow-clip bg-[var(--surface-subtle)] focus-visible:outline-[3px] focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
           view.zoom > 100 && "touch-none cursor-grab active:cursor-grabbing",
         )}
         style={{
@@ -318,7 +344,7 @@ export function DiagramViewport({ svg, alt, ratio, zones, selected, onSelect, ch
                 aria-pressed={active === z.zone_id}
                 onClick={() => select(z)}
                 className={cn(
-                  "absolute cursor-pointer rounded-[2px] hover:bg-[var(--amber-500)]/15 hover:ring-1 hover:ring-[var(--navy-950)] focus-visible:outline-2 focus-visible:outline-[var(--navy-950)]",
+                  "absolute cursor-pointer rounded-[2px] hover:bg-[var(--amber-500)]/15 hover:ring-1 hover:ring-[var(--navy-950)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--navy-950)] focus-visible:ring-2 focus-visible:ring-white",
                   active === z.zone_id && "bg-[var(--amber-500)]/20 ring-2 ring-[var(--amber-500)]",
                 )}
                 style={{

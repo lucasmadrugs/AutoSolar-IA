@@ -22,16 +22,24 @@ export function ProjectConflictDialog({
   onDuplicateProject,
 }: ProjectConflictDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const el = dialogRef.current;
     if (!el) return;
     if (handler) {
       if (!el.open) {
+        triggerRef.current =
+          document.activeElement instanceof HTMLElement ? document.activeElement : null;
         el.showModal();
       }
     } else if (el.open) {
       el.close();
+      const trigger = triggerRef.current;
+      triggerRef.current = null;
+      if (trigger && trigger.isConnected) {
+        trigger.focus();
+      }
     }
   }, [handler]);
 
@@ -46,9 +54,10 @@ export function ProjectConflictDialog({
       ref={dialogRef}
       id="project-conflict-dialog"
       aria-labelledby="project-conflict-title"
+      aria-describedby="project-conflict-desc"
       onCancel={(e) => e.preventDefault()}
       style={{ overscrollBehavior: "contain" }}
-      className="m-auto w-full max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--ink)] shadow-2xl backdrop:bg-black/60 backdrop:overscroll-contain"
+      className="m-auto max-h-[92dvh] w-[min(672px,94vw)] overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--ink)] shadow-2xl backdrop:bg-black/60 backdrop:overscroll-contain"
     >
       <ProjectConflictDialogContent
         key={contentKey}
@@ -70,6 +79,19 @@ function ProjectConflictDialogContent({
   const [confirmReload, setConfirmReload] = useState(false);
   const [busy, setBusy] = useState<"reapply" | "duplicate" | "reload" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const cancelReloadRef = useRef<HTMLButtonElement | null>(null);
+  const reloadBtnRef = useRef<HTMLButtonElement | null>(null);
+  const wasConfirmingReloadRef = useRef(false);
+
+  useEffect(() => {
+    if (confirmReload) {
+      wasConfirmingReloadRef.current = true;
+      cancelReloadRef.current?.focus();
+    } else if (wasConfirmingReloadRef.current) {
+      wasConfirmingReloadRef.current = false;
+      reloadBtnRef.current?.focus();
+    }
+  }, [confirmReload]);
 
   const { conflict, localSnapshot } = handler;
   const overlapping = conflict.campos_em_conflito || [];
@@ -128,7 +150,7 @@ function ProjectConflictDialogContent({
             <h2 id="project-conflict-title" className="text-lg font-bold text-[var(--ink)]">
               Conflito de edição detectado
             </h2>
-            <p className="mt-1 text-sm text-[var(--ink-muted)]">
+            <p id="project-conflict-desc" className="mt-1 text-sm text-[var(--ink-muted)]">
               <strong>{conflict.updated_by_name}</strong> salvou a versão{" "}
               <span className="font-mono font-semibold">v{conflict.versao_atual}</span>
               {savedTime ? ` às ${savedTime}` : ""} na seção{" "}
@@ -174,7 +196,7 @@ function ProjectConflictDialogContent({
                       {fieldLabelPtBr(fieldKey)}
                     </legend>
                     <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--border)] p-2.5 text-xs has-[:checked]:border-[var(--active-border)] has-[:checked]:bg-[var(--surface-subtle)]">
+                      <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--border)] p-2.5 text-xs focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-[var(--focus-ring)] has-[:checked]:border-[var(--active-border)] has-[:checked]:bg-[var(--surface-subtle)]">
                         <input
                           type="radio"
                           name={`conflict-${fieldKey}`}
@@ -191,7 +213,7 @@ function ProjectConflictDialogContent({
                           </span>
                         </span>
                       </label>
-                      <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--border)] p-2.5 text-xs has-[:checked]:border-[var(--amber-500)] has-[:checked]:bg-[var(--amber-bg)]">
+                      <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--border)] p-2.5 text-xs focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-[var(--focus-ring)] has-[:checked]:border-[var(--amber-500)] has-[:checked]:bg-[var(--amber-bg)]">
                         <input
                           type="radio"
                           name={`conflict-${fieldKey}`}
@@ -223,12 +245,23 @@ function ProjectConflictDialogContent({
         )}
 
         {confirmReload && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-text)]">
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-text)]"
+          >
             <span>
               Descartar suas alterações locais e carregar a versão <strong>v{conflict.versao_atual}</strong>?
             </span>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setConfirmReload(false)} disabled={busy !== null}>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                ref={cancelReloadRef}
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11 sm:min-h-9"
+                onClick={() => setConfirmReload(false)}
+                disabled={busy !== null}
+              >
                 Cancelar
               </Button>
               <Button
@@ -236,6 +269,7 @@ function ProjectConflictDialogContent({
                 type="button"
                 variant="destructive"
                 size="sm"
+                className="min-h-11 sm:min-h-9"
                 loading={busy === "reload"}
                 onClick={handleConfirmReload}
               >
@@ -248,24 +282,27 @@ function ProjectConflictDialogContent({
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4">
           <div className="flex flex-wrap gap-2">
             <Button
+              ref={reloadBtnRef}
               id="btn-conflict-reload"
               type="button"
               variant="outline"
+              className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-center"
               disabled={busy !== null}
               onClick={() => setConfirmReload(true)}
             >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
               Recarregar versão nova
             </Button>
             <Button
               id="btn-conflict-duplicate"
               type="button"
               variant="outline"
+              className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-center"
               loading={busy === "duplicate"}
               disabled={busy !== null && busy !== "duplicate"}
               onClick={handleDuplicate}
             >
-              <Copy className="h-4 w-4" aria-hidden="true" />
+              <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
               Duplicar projeto com minha versão
             </Button>
           </div>
@@ -274,12 +311,13 @@ function ProjectConflictDialogContent({
               id="btn-conflict-reapply"
               type="button"
               variant="navy"
+              className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-center"
               autoFocus
               loading={busy === "reapply"}
               disabled={busy !== null && busy !== "reapply"}
               onClick={handleReapply}
             >
-              <Check className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
+              <Check className="h-4 w-4 shrink-0 text-[var(--amber-500)]" aria-hidden="true" />
               {hasOverlap
                 ? `Aplicar escolhas na v${conflict.versao_atual}`
                 : "Reaplicar minha alteração"}

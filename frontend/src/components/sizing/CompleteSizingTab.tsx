@@ -36,7 +36,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -701,6 +700,8 @@ export function CompleteSizingTab({
       {feedback && (
         <div
           id="complete-sizing-feedback"
+          role={feedback.type === "error" ? "alert" : "status"}
+          aria-live={feedback.type === "error" ? "assertive" : "polite"}
           className={cn(
             "flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-semibold",
             feedback.type === "success"
@@ -710,18 +711,19 @@ export function CompleteSizingTab({
         >
           <div className="flex items-start gap-2">
             {feedback.type === "success" ? (
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--success-text)]" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--success-text)]" aria-hidden="true" />
             ) : (
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--danger)]" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--danger)]" aria-hidden="true" />
             )}
             <span>{feedback.text}</span>
           </div>
           <button
             type="button"
+            aria-label="Fechar aviso"
             onClick={() => setFeedback(null)}
-            className="opacity-60 hover:opacity-100 cursor-pointer"
+            className="app-focus -mr-2 -mt-2 grid min-h-11 min-w-11 shrink-0 cursor-pointer place-items-center rounded-md opacity-75 hover:opacity-100"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       )}
@@ -735,11 +737,14 @@ export function CompleteSizingTab({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <CardTitle className="text-base">
+                <h2 className="font-sans text-base font-bold leading-snug tracking-[-0.02em] text-[var(--ink)]">
                   Kit Fotovoltaico Selecionado
-                </CardTitle>
+                </h2>
                 {calculating && (
-                  <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-500)]" />
+                  <span role="status" className="inline-flex items-center">
+                    <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-500)]" aria-hidden="true" />
+                    <span className="sr-only">Recalculando…</span>
+                  </span>
                 )}
                 {hasUnsavedChanges ? (
                   <Badge variant="amber" className="text-[10px]">
@@ -798,18 +803,19 @@ export function CompleteSizingTab({
                 disabled={saving || calculating || blocked}
                 onClick={handleSaveSizingToProject}
                 className={cn(
-                  "shrink-0 font-bold transition-colors duration-[var(--duration-quick)]",
+                  "h-auto min-h-11 max-w-full shrink-0 whitespace-normal py-2 text-center font-bold transition-colors duration-[var(--duration-quick)] sm:min-h-9",
                   hasUnsavedChanges
                     ? "bg-[var(--amber-500)] text-[var(--ink)] hover:bg-[var(--amber-600)] shadow-xs"
                     : "bg-[var(--navy-950)] text-[var(--surface)] hover:bg-[var(--navy-800)]",
                 )}
               >
                 {saving ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
                 ) : (
                   <Save
+                    aria-hidden="true"
                     className={cn(
-                      "h-3.5 w-3.5",
+                      "h-3.5 w-3.5 shrink-0",
                       !hasUnsavedChanges && "text-[var(--amber-500)]",
                     )}
                   />
@@ -828,7 +834,7 @@ export function CompleteSizingTab({
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
-                    <Grid2x2 className="h-3.5 w-3.5 text-[var(--amber-500)]" />
+                    <Grid2x2 className="h-3.5 w-3.5 text-[var(--amber-500)]" aria-hidden="true" />
                     Módulo ({liveSizing.module_count} un.)
                   </span>
                   <Badge
@@ -851,6 +857,7 @@ export function CompleteSizingTab({
                   type="button"
                   size="sm"
                   variant="outline"
+                  aria-label={`Datasheet PDF do módulo ${liveSizing.module_model}`}
                   disabled={
                     !liveSizing.module_datasheet_url &&
                     !activeModuleDoc?.datasheet_url
@@ -858,9 +865,9 @@ export function CompleteSizingTab({
                   onClick={() =>
                     openSelectedSummaryPreview("module", "datasheet")
                   }
-                  className="h-7 text-[11px] bg-[var(--surface)]"
+                  className="min-h-11 bg-[var(--surface)] text-[11px] sm:min-h-9"
                 >
-                  <Eye className="h-3 w-3 text-[var(--amber-500)]" />
+                  <Eye className="h-3 w-3 text-[var(--amber-500)]" aria-hidden="true" />
                   Datasheet PDF
                 </Button>
                 <Button
@@ -874,9 +881,9 @@ export function CompleteSizingTab({
                   onClick={() =>
                     openSelectedSummaryPreview("module", "inmetro")
                   }
-                  className="h-auto min-h-7 max-w-full whitespace-normal py-1 text-left text-[11px] text-[var(--success-text)]"
+                  className="h-auto min-h-11 max-w-full whitespace-normal py-1 text-left text-[11px] text-[var(--success-text)] sm:min-h-9"
                 >
-                  <ShieldCheck className="h-3 w-3" />
+                  <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
                   {(liveSizing.module_inmetro_url || activeModuleDoc?.inmetro_url)
                     ? inmetroLabel(liveSizing.module_inmetro_url || activeModuleDoc?.inmetro_url)
                     : liveSizing.module_inmetro_registry
@@ -891,7 +898,7 @@ export function CompleteSizingTab({
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
-                    <Cpu className="h-3.5 w-3.5 text-[var(--ink)]" />
+                    <Cpu className="h-3.5 w-3.5 text-[var(--ink)]" aria-hidden="true" />
                     Inversor ({liveSizing.inverter_quantity || 1} un.)
                   </span>
                   <Badge
@@ -917,6 +924,7 @@ export function CompleteSizingTab({
                   type="button"
                   size="sm"
                   variant="outline"
+                  aria-label={`Datasheet PDF do inversor ${liveSizing.inverter_model}`}
                   disabled={
                     !liveSizing.inverter_datasheet_url &&
                     !activeInverterDoc?.datasheet_url
@@ -924,9 +932,9 @@ export function CompleteSizingTab({
                   onClick={() =>
                     openSelectedSummaryPreview("inverter", "datasheet")
                   }
-                  className="h-7 text-[11px] bg-[var(--surface)]"
+                  className="min-h-11 bg-[var(--surface)] text-[11px] sm:min-h-9"
                 >
-                  <Eye className="h-3 w-3 text-[var(--amber-500)]" />
+                  <Eye className="h-3 w-3 text-[var(--amber-500)]" aria-hidden="true" />
                   Datasheet PDF
                 </Button>
                 <Button
@@ -940,9 +948,9 @@ export function CompleteSizingTab({
                   onClick={() =>
                     openSelectedSummaryPreview("inverter", "inmetro")
                   }
-                  className="h-auto min-h-7 max-w-full whitespace-normal py-1 text-left text-[11px] text-[var(--success-text)]"
+                  className="h-auto min-h-11 max-w-full whitespace-normal py-1 text-left text-[11px] text-[var(--success-text)] sm:min-h-9"
                 >
-                  <ShieldCheck className="h-3 w-3" />
+                  <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
                   {isRegistryQuery(liveSizing.inverter_inmetro_url || activeInverterDoc?.inmetro_url)
                     ? "Consulta INMETRO"
                     : bom?.values.inmetro || "INMETRO"}
@@ -961,9 +969,9 @@ export function CompleteSizingTab({
               <button
                 type="button"
                 onClick={() => onNavigateTab("homologacao")}
-                className="inline-flex items-center gap-1 font-bold text-[var(--success-text)] hover:underline cursor-pointer shrink-0"
+                className="app-focus inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded px-2 font-bold text-[var(--success-text)] hover:underline sm:min-h-9"
               >
-                <FileCheck2 className="h-3.5 w-3.5" />
+                <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Ver no Dossiê →
               </button>
             </div>
@@ -990,13 +998,13 @@ export function CompleteSizingTab({
                   size="sm"
                   disabled={syncingSuppliers || calculating}
                   onClick={handleSyncSuppliers}
-                  className="h-8 text-xs whitespace-nowrap"
+                  className="min-h-11 whitespace-nowrap text-xs sm:min-h-9"
                   title={`${officialPdfCount} datasheets oficiais de ${suppliers.length || 10} distribuidores`}
                 >
                   {syncingSuppliers ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--amber-500)]" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--amber-500)]" aria-hidden="true" />
                   ) : (
-                    <RefreshCw className="h-3.5 w-3.5 text-[var(--amber-500)]" />
+                    <RefreshCw className="h-3.5 w-3.5 text-[var(--amber-500)]" aria-hidden="true" />
                   )}
                   Sincronizar
                 </Button>
@@ -1016,9 +1024,9 @@ export function CompleteSizingTab({
                   setPrice("");
                   setShowCustomForm((v) => !v);
                 }}
-                className="h-8 text-xs whitespace-nowrap"
+                className="min-h-11 whitespace-nowrap text-xs sm:min-h-9"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Novo
               </Button>
             </div>
@@ -1027,7 +1035,8 @@ export function CompleteSizingTab({
           {/* Formulário inline opcional para equipamento próprio */}
           {showCustomForm && section <= 2 && (
             <button
-              className="text-left text-xs font-bold text-[var(--success-text)]"
+              type="button"
+              className="app-focus inline-flex min-h-11 items-center rounded px-2 text-left text-xs font-bold text-[var(--success-text)] sm:min-h-9"
               onClick={() => setComponent(!component)}
             >
               {component
@@ -1044,22 +1053,23 @@ export function CompleteSizingTab({
               onSubmit={handleCreateCustomEquipment}
               className="rounded-xl border border-[var(--amber-500)]/50 bg-[var(--amber-bg)]/40 p-4 space-y-3"
             >
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold text-[var(--ink)]">
                   Cadastrar Equipamento Próprio na Biblioteca
                 </p>
                 <button
                   type="button"
                   onClick={() => setShowCustomForm(false)}
-                  className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+                  className="app-focus inline-flex min-h-11 cursor-pointer items-center rounded px-2 text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] sm:min-h-9"
                 >
                   Fechar
                 </button>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="space-y-1">
-                  <Label className="text-[11px]">Categoria *</Label>
+                  <Label htmlFor="custom-eq-category" className="text-[11px]">Categoria *</Label>
                   <Select
+                    id="custom-eq-category"
                     value={customCategory}
                     onChange={(e) => {
                       const nextCat = e.target.value as EquipmentCategory;
@@ -1074,8 +1084,10 @@ export function CompleteSizingTab({
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px]">Fabricante *</Label>
+                  <Label htmlFor="custom-eq-brand" className="text-[11px]">Fabricante *</Label>
                   <Input
+                    id="custom-eq-brand"
+                    required
                     value={customBrand}
                     onChange={(e) => setCustomBrand(e.target.value)}
                     placeholder="Ex: Astronergy / Sungrow"
@@ -1083,8 +1095,10 @@ export function CompleteSizingTab({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px]">Modelo *</Label>
+                  <Label htmlFor="custom-eq-model" className="text-[11px]">Modelo *</Label>
                   <Input
+                    id="custom-eq-model"
+                    required
                     value={customModel}
                     onChange={(e) => setCustomModel(e.target.value)}
                     placeholder="Ex: Modelo 585W"
@@ -1092,12 +1106,13 @@ export function CompleteSizingTab({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px]">
+                  <Label htmlFor="custom-eq-power" className="text-[11px]">
                     {customCategory === "module"
                       ? "Potência (Wp)"
                       : "Potência CA (kW)"}
                   </Label>
                   <Input
+                    id="custom-eq-power"
                     type="number"
                     step="any"
                     required
@@ -1111,12 +1126,13 @@ export function CompleteSizingTab({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px]">
+                  <Label htmlFor="custom-eq-voc" className="text-[11px]">
                     {customCategory === "module"
                       ? "Voc STC (V)"
                       : "Máx. CC (V)"}
                   </Label>
                   <Input
+                    id="custom-eq-voc"
                     type="number"
                     step="any"
                     required
@@ -1176,8 +1192,9 @@ export function CompleteSizingTab({
                 {customCategory === "inverter" && (
                   <>
                     <div className="space-y-1">
-                      <Label className="text-[11px]">Tipo</Label>
+                      <Label htmlFor="custom-eq-inv-type" className="text-[11px]">Tipo</Label>
                       <Select
+                        id="custom-eq-inv-type"
                         value={customInverterType}
                         onChange={(e) =>
                           setCustomInverterType(
@@ -1192,8 +1209,9 @@ export function CompleteSizingTab({
                       </Select>
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11px]">Fase</Label>
+                      <Label htmlFor="custom-eq-phase" className="text-[11px]">Fase</Label>
                       <Select
+                        id="custom-eq-phase"
                         value={customPhase}
                         onChange={(e) => setCustomPhase(e.target.value)}
                       >
@@ -1209,8 +1227,9 @@ export function CompleteSizingTab({
                   </>
                 )}
                 <div className="space-y-1">
-                  <Label className="text-[11px]">Registro INMETRO</Label>
+                  <Label htmlFor="custom-eq-inmetro" className="text-[11px]">Registro INMETRO</Label>
                   <Input
+                    id="custom-eq-inmetro"
                     value={customInmetro}
                     onChange={(e) => setCustomInmetro(e.target.value)}
                     placeholder="Somente registro documentado"
@@ -1220,27 +1239,29 @@ export function CompleteSizingTab({
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <Label className="text-[11px]">Datasheet (PDF)</Label>
+                  <Label htmlFor="custom-eq-datasheet-pdf" className="text-[11px]">Datasheet (PDF)</Label>
                   <input
+                    id="custom-eq-datasheet-pdf"
                     type="file"
                     accept="application/pdf"
                     onChange={(e) =>
                       setCustomDatasheetFile(e.target.files?.[0] || null)
                     }
-                    className="block w-full text-xs text-[var(--ink-muted)] file:mr-2 file:rounded-md file:border-0 file:bg-[var(--navy-950)] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[var(--surface)]"
+                    className="app-focus block min-h-11 w-full rounded-md py-1.5 text-xs text-[var(--ink-muted)] file:mr-2 file:rounded-md file:border-0 file:bg-[var(--navy-950)] file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-[var(--surface)]"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px]">
+                  <Label htmlFor="custom-eq-inmetro-pdf" className="text-[11px]">
                     Cert. INMETRO (PDF opcional)
                   </Label>
                   <input
+                    id="custom-eq-inmetro-pdf"
                     type="file"
                     accept="application/pdf"
                     onChange={(e) =>
                       setCustomInmetroFile(e.target.files?.[0] || null)
                     }
-                    className="block w-full text-xs text-[var(--ink-muted)] file:mr-2 file:rounded-md file:border-0 file:bg-[var(--success)] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[var(--surface)]"
+                    className="app-focus block min-h-11 w-full rounded-md py-1.5 text-xs text-[var(--ink-muted)] file:mr-2 file:rounded-md file:border-0 file:bg-[var(--success)] file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-[var(--surface)]"
                   />
                 </div>
               </div>
@@ -1285,7 +1306,6 @@ export function CompleteSizingTab({
           {problem && <p className="text-sm text-[var(--danger-text)]">{problem}</p>}
           {feedback && (
             <p
-              role="status"
               className={
                 feedback.type === "error"
                   ? "text-xs text-[var(--danger-text)]"
@@ -1300,21 +1320,23 @@ export function CompleteSizingTab({
             <div id="section-select-module" className="space-y-4">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
                 <div className="relative sm:col-span-12 2xl:col-span-5">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-subtle)]" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-subtle)]" aria-hidden="true" />
                   <Input
                     id="search-module-input"
+                    aria-label="Buscar módulo por potência ou fabricante"
                     value={moduleSearch}
                     onChange={(e) => setModuleSearch(e.target.value)}
                     placeholder="Buscar módulo (585W, Jinko, Trina...)"
-                    className="pl-8 h-9 text-xs"
+                    className="pl-8 min-h-11 sm:min-h-9 text-xs"
                   />
                 </div>
                 <div className="sm:col-span-4 2xl:col-span-3">
                   <Select
                     id="filter-module-brand"
+                    aria-label="Filtrar módulos por marca"
                     value={moduleBrand}
                     onChange={(e) => setModuleBrand(e.target.value)}
-                    className="h-9 text-xs"
+                    className="min-h-11 sm:min-h-9 text-xs"
                   >
                     <option value="ALL">Todas as marcas</option>
                     {moduleBrands.map((b) => (
@@ -1329,7 +1351,7 @@ export function CompleteSizingTab({
                     id="filter-supplier-select"
                     value={selectedSupplier}
                     onChange={(e) => setSelectedSupplier(e.target.value)}
-                    className="h-9 text-xs"
+                    className="min-h-11 sm:min-h-9 text-xs"
                     aria-label="Filtrar por distribuidor"
                   >
                     <option value="ALL">Todos distribuidores</option>
@@ -1344,15 +1366,17 @@ export function CompleteSizingTab({
                   <button
                     id="toggle-popular-modules"
                     type="button"
+                    aria-pressed={modulePopularOnly}
                     onClick={() => setModulePopularOnly((v) => !v)}
                     className={cn(
-                      "flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
+                      "app-focus flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-center text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer sm:min-h-9",
                       modulePopularOnly
                         ? "border-[var(--amber-500)] bg-[var(--amber-bg)] text-[var(--warning-text)]"
                         : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--amber-600)]",
                     )}
                   >
                     <Star
+                      aria-hidden="true"
                       className={cn(
                         "h-3 w-3 shrink-0",
                         modulePopularOnly && "fill-[var(--amber-500)] text-[var(--amber-600)]",
@@ -1364,8 +1388,8 @@ export function CompleteSizingTab({
               </div>
 
               {loadingLib ? (
-                <div className="flex items-center justify-center py-10 text-xs text-[var(--ink-muted)] gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-600)]" />
+                <div role="status" className="flex items-center justify-center py-10 text-xs text-[var(--ink-muted)] gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-600)]" aria-hidden="true" />
                   Carregando módulos...
                 </div>
               ) : filteredModules.length === 0 ? (
@@ -1379,13 +1403,13 @@ export function CompleteSizingTab({
                       setModulePopularOnly(false);
                       setSelectedSupplier("ALL");
                     }}
-                    className="font-bold text-[var(--ink)] underline cursor-pointer"
+                    className="app-focus inline-flex min-h-11 items-center px-1 font-bold text-[var(--ink)] underline cursor-pointer sm:min-h-9"
                   >
                     Limpar filtros
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 max-h-[440px] overflow-y-auto pr-1">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 max-h-[60dvh] overflow-y-auto pr-1 sm:max-h-[440px]">
                   {filteredModules.map((doc) => {
                     const isSelected = activeModuleId === doc.id;
                     const specs = doc.specs_json || {};
@@ -1393,17 +1417,8 @@ export function CompleteSizingTab({
                       <div
                         key={doc.id}
                         id={`module-card-${doc.id}`}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => handleSelectModule(doc)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            handleSelectModule(doc);
-                          }
-                        }}
                         className={cn(
-                          "flex flex-col justify-between gap-2.5 rounded-xl border p-3.5 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
+                          "relative flex flex-col justify-between gap-2.5 rounded-xl border p-3.5 text-left transition-colors duration-[var(--duration-quick)]",
                           isSelected
                             ? "border-[var(--navy-950)] bg-[var(--amber-bg)]/70 ring-2 ring-[var(--amber-500)]/60"
                             : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--line)]",
@@ -1434,7 +1449,7 @@ export function CompleteSizingTab({
                             </div>
                             {isSelected && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--navy-950)] px-2 py-0.5 text-[10px] font-bold text-[var(--amber-600)]">
-                                <Check className="h-3 w-3" />
+                                <Check className="h-3 w-3" aria-hidden="true" />
                                 Ativo
                               </span>
                             )}
@@ -1454,38 +1469,40 @@ export function CompleteSizingTab({
                           </p>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2">
-                          <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2">
+                          <div className="relative z-10 flex flex-wrap items-center gap-1.5">
                             {doc.datasheet_url && (
                               <button
                                 type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openEquipmentPreview(doc, "datasheet");
-                                }}
-                                className="inline-flex items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[11px] font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
+                                aria-label={`Datasheet do módulo ${doc.model_name}`}
+                                onClick={() => openEquipmentPreview(doc, "datasheet")}
+                                className="app-focus inline-flex min-h-11 items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer sm:min-h-9"
                               >
-                                <FileText className="h-3 w-3 text-[var(--amber-600)]" />
+                                <FileText className="h-3 w-3 text-[var(--amber-600)]" aria-hidden="true" />
                                 Datasheet
                               </button>
                             )}
                             {doc.inmetro_url && (
                               <button
                                 type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openEquipmentPreview(doc, "inmetro");
-                                }}
-                                className="inline-flex items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[11px] font-semibold text-[var(--success-text)] hover:border-[var(--success)] cursor-pointer"
+                                aria-label={`INMETRO do módulo ${doc.model_name}`}
+                                onClick={() => openEquipmentPreview(doc, "inmetro")}
+                                className="app-focus inline-flex min-h-11 items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--success-text)] hover:border-[var(--success)] cursor-pointer sm:min-h-9"
                               >
-                                <ShieldCheck className="h-3 w-3" />
+                                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                                 INMETRO
                               </button>
                             )}
                           </div>
-                          <span className="text-[11px] font-bold text-[var(--ink)]">
+                          <button
+                            type="button"
+                            aria-pressed={isSelected}
+                            aria-label={`${isSelected ? "Selecionado" : "Escolher"} módulo ${doc.model_name} (${doc.power_label})`}
+                            onClick={() => handleSelectModule(doc)}
+                            className="app-focus inline-flex min-h-11 cursor-pointer items-center rounded-md px-2 text-[11px] font-bold text-[var(--ink)] after:absolute after:inset-0 after:rounded-xl after:content-[''] sm:min-h-9"
+                          >
                             {isSelected ? "Selecionado" : "Escolher →"}
-                          </span>
+                          </button>
                         </div>
                       </div>
                     );
@@ -1499,7 +1516,7 @@ export function CompleteSizingTab({
           {section === 2 && (
             <div id="section-select-inverter" className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar inversores por topologia">
                   {(
                     [
                       { id: "ALL", label: "Todos" },
@@ -1513,9 +1530,10 @@ export function CompleteSizingTab({
                       key={tab.id}
                       id={`btn-inv-type-${tab.id}`}
                       type="button"
+                      aria-pressed={inverterTypeFilter === tab.id}
                       onClick={() => setInverterTypeFilter(tab.id)}
                       className={cn(
-                        "rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
+                        "app-focus min-h-11 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer sm:min-h-9",
                         inverterTypeFilter === tab.id
                           ? "border-[var(--navy-950)] bg-[var(--navy-950)] text-[var(--surface)]"
                           : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:border-[var(--navy-950)]",
@@ -1534,30 +1552,32 @@ export function CompleteSizingTab({
                   onClick={() => {
                     selectDocument(null, 2);
                   }}
-                  className="h-8 text-xs"
+                  className="min-h-11 text-xs sm:min-h-9"
                 >
-                  <RotateCcw className="h-3 w-3" />
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
                   Automático
                 </Button>
               </div>
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
                 <div className="relative sm:col-span-12 2xl:col-span-5">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-subtle)]" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-subtle)]" aria-hidden="true" />
                   <Input
                     id="search-inverter-input"
+                    aria-label="Buscar inversor por fabricante ou modelo"
                     value={inverterSearch}
                     onChange={(e) => setInverterSearch(e.target.value)}
                     placeholder="Buscar inversor (Growatt, Solis, Hoymiles...)"
-                    className="pl-8 h-9 text-xs"
+                    className="pl-8 min-h-11 sm:min-h-9 text-xs"
                   />
                 </div>
                 <div className="sm:col-span-4 2xl:col-span-3">
                   <Select
                     id="filter-inverter-brand"
+                    aria-label="Filtrar inversores por marca"
                     value={inverterBrand}
                     onChange={(e) => setInverterBrand(e.target.value)}
-                    className="h-9 text-xs"
+                    className="min-h-11 sm:min-h-9 text-xs"
                   >
                     <option value="ALL">Todas as marcas</option>
                     {inverterBrands.map((b) => (
@@ -1571,7 +1591,7 @@ export function CompleteSizingTab({
                   <Select
                     value={selectedSupplier}
                     onChange={(e) => setSelectedSupplier(e.target.value)}
-                    className="h-9 text-xs"
+                    className="min-h-11 sm:min-h-9 text-xs"
                     aria-label="Filtrar por distribuidor"
                   >
                     <option value="ALL">Todos distribuidores</option>
@@ -1586,15 +1606,17 @@ export function CompleteSizingTab({
                   <button
                     id="toggle-popular-inverters"
                     type="button"
+                    aria-pressed={inverterPopularOnly}
                     onClick={() => setInverterPopularOnly((v) => !v)}
                     className={cn(
-                      "flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer",
+                      "app-focus flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-center text-xs font-semibold transition-colors duration-[var(--duration-quick)] cursor-pointer sm:min-h-9",
                       inverterPopularOnly
                         ? "border-[var(--amber-500)] bg-[var(--amber-bg)] text-[var(--warning-text)]"
                         : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--amber-600)]",
                     )}
                   >
                     <Star
+                      aria-hidden="true"
                       className={cn(
                         "h-3 w-3 shrink-0",
                         inverterPopularOnly && "fill-[var(--amber-500)] text-[var(--amber-600)]",
@@ -1606,8 +1628,8 @@ export function CompleteSizingTab({
               </div>
 
               {loadingLib ? (
-                <div className="flex items-center justify-center py-10 text-xs text-[var(--ink-muted)] gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-600)]" />
+                <div role="status" className="flex items-center justify-center py-10 text-xs text-[var(--ink-muted)] gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-600)]" aria-hidden="true" />
                   Carregando inversores...
                 </div>
               ) : filteredInverters.length === 0 ? (
@@ -1622,13 +1644,13 @@ export function CompleteSizingTab({
                       setInverterPopularOnly(false);
                       setSelectedSupplier("ALL");
                     }}
-                    className="font-bold text-[var(--ink)] underline cursor-pointer"
+                    className="app-focus inline-flex min-h-11 items-center px-1 font-bold text-[var(--ink)] underline cursor-pointer sm:min-h-9"
                   >
                     Limpar filtros
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 max-h-[440px] overflow-y-auto pr-1">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 max-h-[60dvh] overflow-y-auto pr-1 sm:max-h-[440px]">
                   {filteredInverters.map((doc) => {
                     const isSelected = activeInverterId === doc.id;
                     const specs = doc.specs_json || {};
@@ -1644,17 +1666,8 @@ export function CompleteSizingTab({
                       <div
                         key={doc.id}
                         id={`inverter-card-${doc.id}`}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => handleSelectInverter(doc)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            handleSelectInverter(doc);
-                          }
-                        }}
                         className={cn(
-                          "flex flex-col justify-between gap-2.5 rounded-xl border p-3.5 text-left transition-colors duration-[var(--duration-quick)] cursor-pointer",
+                          "relative flex flex-col justify-between gap-2.5 rounded-xl border p-3.5 text-left transition-colors duration-[var(--duration-quick)]",
                           isSelected
                             ? "border-[var(--navy-950)] bg-[var(--amber-bg)]/70 ring-2 ring-[var(--amber-500)]/60"
                             : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--line)]",
@@ -1688,7 +1701,7 @@ export function CompleteSizingTab({
                             </div>
                             {isSelected && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--navy-950)] px-2 py-0.5 text-[10px] font-bold text-[var(--amber-600)]">
-                                <Check className="h-3 w-3" />
+                                <Check className="h-3 w-3" aria-hidden="true" />
                                 Ativo
                               </span>
                             )}
@@ -1713,38 +1726,40 @@ export function CompleteSizingTab({
                           </p>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2">
-                          <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2">
+                          <div className="relative z-10 flex flex-wrap items-center gap-1.5">
                             {doc.datasheet_url && (
                               <button
                                 type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openEquipmentPreview(doc, "datasheet");
-                                }}
-                                className="inline-flex items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[11px] font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer"
+                                aria-label={`Datasheet do inversor ${doc.model_name}`}
+                                onClick={() => openEquipmentPreview(doc, "datasheet")}
+                                className="app-focus inline-flex min-h-11 items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] hover:border-[var(--amber-600)] cursor-pointer sm:min-h-9"
                               >
-                                <FileText className="h-3 w-3 text-[var(--amber-600)]" />
+                                <FileText className="h-3 w-3 text-[var(--amber-600)]" aria-hidden="true" />
                                 Datasheet
                               </button>
                             )}
                             {doc.inmetro_url && (
                               <button
                                 type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openEquipmentPreview(doc, "inmetro");
-                                }}
-                                className="inline-flex items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[11px] font-semibold text-[var(--success-text)] hover:border-[var(--success)] cursor-pointer"
+                                aria-label={`INMETRO do inversor ${doc.model_name}`}
+                                onClick={() => openEquipmentPreview(doc, "inmetro")}
+                                className="app-focus inline-flex min-h-11 items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--success-text)] hover:border-[var(--success)] cursor-pointer sm:min-h-9"
                               >
-                                <ShieldCheck className="h-3 w-3" />
+                                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                                 INMETRO
                               </button>
                             )}
                           </div>
-                          <span className="text-[11px] font-bold text-[var(--ink)]">
+                          <button
+                            type="button"
+                            aria-pressed={isSelected}
+                            aria-label={`${isSelected ? "Selecionado" : "Escolher"} inversor ${doc.model_name} (${doc.power_label})`}
+                            onClick={() => handleSelectInverter(doc)}
+                            className="app-focus inline-flex min-h-11 cursor-pointer items-center rounded-md px-2 text-[11px] font-bold text-[var(--ink)] after:absolute after:inset-0 after:rounded-xl after:content-[''] sm:min-h-9"
+                          >
                             {isSelected ? "Selecionado" : "Escolher →"}
-                          </span>
+                          </button>
                         </div>
                       </div>
                     );

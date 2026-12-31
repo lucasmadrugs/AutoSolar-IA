@@ -38,7 +38,7 @@ function ChecklistItems({
               type="button"
               onClick={() => onSelect(item)}
               title={`${item.label} — ${meta.label}`}
-              className="app-focus flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-[var(--surface-subtle)]"
+              className="app-focus flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-[var(--surface-subtle)] lg:min-h-9"
             >
               <span
                 aria-hidden="true"
@@ -46,7 +46,7 @@ function ChecklistItems({
               />
               <span
                 className={cn(
-                  "min-w-0 flex-1 truncate",
+                  "min-w-0 flex-1 break-words leading-snug",
                   item.status === "nao_aplicavel"
                     ? "text-[var(--ink-muted)]"
                     : "font-medium text-[var(--ink)]",
@@ -72,17 +72,53 @@ export function DocumentsChecklistSidebar({
   const listId = useId();
   const mobileDialogId = useId();
   const mobileTitleId = useId();
+  const mobileDialogRef = useRef<HTMLDivElement>(null);
   const mobileTriggerRef = useRef<HTMLButtonElement>(null);
   const mobileCloseRef = useRef<HTMLButtonElement>(null);
+  const collapseBtnRef = useRef<HTMLButtonElement>(null);
+  const expandBtnRef = useRef<HTMLButtonElement>(null);
+  const toggleFocusPendingRef = useRef(false);
   const wasMobileOpenRef = useRef(false);
+  const closedBySelectRef = useRef(false);
+
+  useEffect(() => {
+    if (!toggleFocusPendingRef.current) return;
+    toggleFocusPendingRef.current = false;
+    if (expanded) {
+      collapseBtnRef.current?.focus();
+    } else {
+      expandBtnRef.current?.focus();
+    }
+  }, [expanded]);
 
   useEffect(() => {
     if (mobileOpen) {
       wasMobileOpenRef.current = true;
+      closedBySelectRef.current = false;
       mobileCloseRef.current?.focus();
       const onKeyDown = (event: KeyboardEvent) => {
         if (event.key === "Escape") {
+          event.preventDefault();
           setMobileOpen(false);
+          return;
+        }
+        if (event.key === "Tab" && mobileDialogRef.current) {
+          const focusables = Array.from(
+            mobileDialogRef.current.querySelectorAll<HTMLElement>(
+              'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]',
+            ),
+          ).filter((el) => el.getAttribute("aria-hidden") !== "true");
+          if (focusables.length === 0) return;
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          const active = document.activeElement as HTMLElement | null;
+          if (event.shiftKey && (active === first || !mobileDialogRef.current.contains(active))) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && (active === last || !mobileDialogRef.current.contains(active))) {
+            event.preventDefault();
+            first.focus();
+          }
         }
       };
       document.addEventListener("keydown", onKeyDown);
@@ -90,15 +126,24 @@ export function DocumentsChecklistSidebar({
     }
     if (wasMobileOpenRef.current) {
       wasMobileOpenRef.current = false;
-      mobileTriggerRef.current?.focus();
+      if (!closedBySelectRef.current) {
+        mobileTriggerRef.current?.focus();
+      }
+      closedBySelectRef.current = false;
     }
   }, [mobileOpen]);
 
   if (summary.items.length === 0) return null;
 
   function handleMobileSelect(item: DocumentChecklistEntry) {
+    closedBySelectRef.current = true;
     setMobileOpen(false);
     onSelectItem(item);
+  }
+
+  function handleToggleExpanded(next: boolean) {
+    toggleFocusPendingRef.current = true;
+    setExpanded(next);
   }
 
   return (
@@ -125,11 +170,12 @@ export function DocumentsChecklistSidebar({
                 </p>
               </div>
               <button
+                ref={collapseBtnRef}
                 type="button"
                 aria-expanded={true}
                 aria-controls={listId}
                 aria-label="Recolher checklist de documentos"
-                onClick={() => setExpanded(false)}
+                onClick={() => handleToggleExpanded(false)}
                 className="app-focus inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[var(--border)] text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -141,11 +187,12 @@ export function DocumentsChecklistSidebar({
           </div>
         ) : (
           <button
+            ref={expandBtnRef}
             type="button"
             aria-expanded={false}
             aria-controls={expanded ? listId : undefined}
             aria-label={`Expandir checklist de documentos (${summary.counterLabel})`}
-            onClick={() => setExpanded(true)}
+            onClick={() => handleToggleExpanded(true)}
             className="app-focus flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-[var(--radius-sheet)] px-1 py-3 text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
           >
             <ChevronLeft className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden="true" />
@@ -162,7 +209,7 @@ export function DocumentsChecklistSidebar({
         <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2 text-xs">
             <ListChecks className="h-4 w-4 shrink-0 text-[var(--amber-600)]" aria-hidden="true" />
-            <span className="truncate font-semibold text-[var(--ink)]">
+            <span className="truncate font-semibold text-[var(--ink)]" aria-live="polite">
               {summary.counterLabel}
             </span>
           </div>
@@ -172,7 +219,7 @@ export function DocumentsChecklistSidebar({
             aria-expanded={mobileOpen}
             aria-controls={mobileOpen ? mobileDialogId : undefined}
             onClick={() => setMobileOpen(true)}
-            className="app-focus inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--active-border)] bg-[var(--active-bg)] px-3 text-xs font-semibold text-[var(--active-fg)] hover:bg-[var(--active-bg-hover)]"
+            className="app-focus inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--active-border)] bg-[var(--active-bg)] px-3 text-xs font-semibold text-[var(--active-fg)] hover:bg-[var(--active-bg-hover)]"
           >
             Ver checklist
           </button>
@@ -188,6 +235,7 @@ export function DocumentsChecklistSidebar({
             onClick={() => setMobileOpen(false)}
           />
           <div
+            ref={mobileDialogRef}
             id={mobileDialogId}
             role="dialog"
             aria-modal="true"
@@ -199,14 +247,14 @@ export function DocumentsChecklistSidebar({
                 <h2 id={mobileTitleId} className="text-sm font-bold text-[var(--ink)]">
                   Checklist de documentos
                 </h2>
-                <p className="text-xs text-[var(--ink-muted)]">{summary.counterLabel}</p>
+                <p className="text-xs text-[var(--ink-muted)]" aria-live="polite">{summary.counterLabel}</p>
               </div>
               <button
                 ref={mobileCloseRef}
                 type="button"
                 aria-label="Fechar checklist de documentos"
                 onClick={() => setMobileOpen(false)}
-                className="app-focus inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[var(--border)] text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
+                className="app-focus inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[var(--border)] text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
