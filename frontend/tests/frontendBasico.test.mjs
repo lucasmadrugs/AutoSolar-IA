@@ -8,10 +8,10 @@ const manifest = read("../src/app/manifest.ts");
 const catalogo = read("../src/app/catalogo/page.tsx");
 const biblioteca = read("../src/app/biblioteca/page.tsx");
 
-test("theme-color acompanha claro e escuro e manifest usa a identidade", () => {
-  assert.match(layout, /prefers-color-scheme: light.*#f6f2e9/s);
-  assert.match(layout, /prefers-color-scheme: dark.*#11182b/s);
-  assert.match(manifest, /theme_color: "#11182b"/);
+test("theme-color e manifest seguem o padrão claro ao entrar", () => {
+  assert.match(layout, /themeColor: "#f6f2e9"/);
+  assert.doesNotMatch(layout, /prefers-color-scheme: dark.*#11182b/s);
+  assert.match(manifest, /theme_color: "#f6f2e9"/);
   assert.match(manifest, /background_color: "#f6f2e9"/);
   assert.match(manifest, /\/icon\.png/);
   assert.doesNotMatch(manifest, /aprova|homologa/i);

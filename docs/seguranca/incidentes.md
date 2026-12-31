@@ -9,6 +9,20 @@ Quem detectar abre um registro privado com ID, hora UTC e local, sintomas, escop
 3. Se dados pessoais puderem estar envolvidos, ativar imediatamente o relógio abaixo, inclusive em perda de integridade ou disponibilidade. Não esperar o fim da investigação.
 4. Lucas avisa os integradores afetados individualmente pelo canal pactuado quando houver impacto, mudança de conduta ou risco. Dar horário da próxima atualização e cumpri-lo mesmo sem diagnóstico completo. Manter registro do envio. Não divulgar destinatários entre si.
 
+## Sondas e troca manual no Render
+
+| GET | O que mede | Resultado |
+|---|---|---|
+| `/live` | O processo atende HTTP sem abrir sessão ou conexão de banco. | 200 com `{"status":"ok"}` |
+| `/ready` | A operação verifica conexão com o banco e estrutura exigida pelo backend. | 200 com `{"status":"ok"}` ou 503 com `{"status":"unavailable"}` |
+| `/health` | Mantém a mesma verificação de prontidão de `/ready` para os consumidores atuais. | Mesmos códigos e corpos de `/ready` |
+
+As rotas dispensam credenciais, não gravam dados e não detalham o erro. O Next encaminha as três rotas ao FastAPI sem o prefixo `/api`. O pré-voo do PostgreSQL no início do processo continua necessário. Se o serviço nem iniciar, a sonda HTTP também não responderá.
+
+**Lucas ou Xará, após autorização**. Confirme primeiro HTTP 200 em `/live` e `/ready` na versão publicada. No [Render Dashboard](https://dashboard.render.com), abra o Web Service `autosolar-ia` → **Settings → Health Checks → Edit**. Anote o caminho anterior, informe `/live` em **Health Check Path** e clique em **Save Changes**. Para desfazer, restaure o caminho anotado. O Blueprint `render.yaml` declara `/health`. Se o serviço estiver vinculado ao Blueprint, alinhe a configuração antes da próxima sincronização para evitar que ela desfaça a escolha.
+
+O [Render usa a sonda também para liberar tráfego em deploys](https://render.com/docs/health-checks). Com `/live`, uma instância pode receber tráfego mesmo com o banco indisponível. Confira `/ready` separadamente após cada publicação e durante incidentes. Se retornar 503, registre o horário e o ID de correlação, suspenda a liberação operacional e investigue banco e migrations. Não conclua que o sistema está pronto apenas pelo painel verde.
+
 ## Decisões por cenário
 
 Em todos os casos, aplicar a triagem LGPD, anotar responsável e hora de cada ação e só anunciar recuperação depois da validação.

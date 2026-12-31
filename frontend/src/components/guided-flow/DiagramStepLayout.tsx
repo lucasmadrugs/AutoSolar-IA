@@ -34,15 +34,15 @@ export function DiagramNormCards({ manifesto }: DiagramNormCardsProps) {
       <Card>
         <CardContent className="grid grid-cols-1 gap-4 p-4 text-xs md:grid-cols-3 md:divide-x md:divide-[var(--border)]">
           <div>
-            <p className="font-semibold text-[var(--ink-muted)]">
+            <h3 className="font-semibold text-[var(--ink-muted)]">
               Diagramas exigidos ({manifesto.identidade.grupo})
-            </p>
+            </h3>
             <p className="mt-1 font-semibold text-[var(--ink)]">
               {manifesto.diagramas.tipos_exigidos.join(" · ")}
             </p>
           </div>
           <div className="md:pl-4">
-            <p className="font-semibold text-[var(--ink-muted)]">Placa de advertência</p>
+            <h3 className="font-semibold text-[var(--ink-muted)]">Placa de advertência</h3>
             <p className="mt-1 text-[var(--ink)]">
               {manifesto.diagramas.placa_advertencia.dimensoes_mm ? (
                 <span className="font-mono">
@@ -58,7 +58,7 @@ export function DiagramNormCards({ manifesto }: DiagramNormCardsProps) {
             </p>
           </div>
           <div className="md:pl-4">
-            <p className="font-semibold text-[var(--ink-muted)]">Regras gráficas</p>
+            <h3 className="font-semibold text-[var(--ink-muted)]">Regras gráficas</h3>
             <p className="mt-1 text-[var(--ink)]">
               {manifesto.diagramas.regras_graficas[0] ||
                 "Padrão técnico conforme norma da distribuidora."}

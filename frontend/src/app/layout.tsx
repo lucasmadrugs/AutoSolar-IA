@@ -35,10 +35,9 @@ const jetbrainsMono = localFont({
 
 export const viewport: Viewport = {
   colorScheme: "light dark",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f2e9" },
-    { media: "(prefers-color-scheme: dark)", color: "#11182b" },
-  ],
+  // Padrão claro ao entrar: a barra do navegador acompanha o papel quente,
+  // sem seguir o prefers-color-scheme do dispositivo.
+  themeColor: "#f6f2e9",
 };
 
 export const metadata: Metadata = {

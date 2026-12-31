@@ -133,13 +133,48 @@ def test_beta_missing_is_named_and_does_not_write(local_api):
 
 
 def test_liveness_without_database(local_api, monkeypatch):
+    from sqlalchemy.engine import Engine
+    from sqlalchemy.orm import Session
+
+    client, _ = local_api
+    # Bloqueia também um acesso fora da dependência sobrescrita pela fixture.
+    session = Mock(side_effect=AssertionError("Sessão em /live"))
+    connect = Mock(side_effect=AssertionError("Conexão em /live"))
+    monkeypatch.setattr(Session, "__init__", session)
+    monkeypatch.setattr(Engine, "connect", connect)
+    result = client.get("/live")
+    session.assert_not_called()
+    connect.assert_not_called()
+    assert result.status_code == 200
+    assert result.json() == {"status": "ok"}
+    assert "no-store" in result.headers["cache-control"]
+    assert "set-cookie" not in result.headers
+
+
+@pytest.mark.parametrize("path", ["/health", "/ready"])
+def test_probe_read_only_and_sanitized_on_connection_failure(local_api, monkeypatch, path):
+    from sqlalchemy import event
+
     client, engine = local_api
+
+    @event.listens_for(engine, "checkout")
+    def only_reads(connection, *_):
+        connection.execute("PRAGMA query_only = ON")
+
+    healthy = client.get(path)
+    assert healthy.status_code == 200
+    assert healthy.json() == {"status": "ok"}
+    assert "no-store" in healthy.headers["cache-control"]
+
     failed = Mock(side_effect=RuntimeError("detalhe interno"))
     monkeypatch.setattr(engine, "connect", failed)
-    assert client.get("/live").status_code == 200
-    failed.assert_not_called()
-    result = client.get("/health")
-    assert result.status_code == 503 and "detalhe interno" not in result.text
+    result = client.get(path)
+    failed.assert_called()
+    assert result.status_code == 503
+    assert result.json() == {"status": "unavailable"}
+    assert "detalhe interno" not in result.text
+    assert "no-store" in result.headers["cache-control"]
+    assert "set-cookie" not in result.headers
 
 
 def test_boot_never_creates_or_seeds_sqlite(tmp_path, monkeypatch):

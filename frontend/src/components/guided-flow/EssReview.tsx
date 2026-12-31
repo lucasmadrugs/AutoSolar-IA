@@ -168,7 +168,7 @@ export function EssReview({ projectId, report, deadlines, onFlowUpdated, coordin
           ))}
         </ul>
         <details>
-          <summary className="cursor-pointer font-semibold">Prazos de acompanhamento</summary>
+          <summary className="app-focus inline-flex min-h-11 cursor-pointer items-center py-1 font-semibold sm:min-h-9">Prazos de acompanhamento</summary>
           {deadlines.map((d) => (
             <p key={d}>{d}</p>
           ))}
@@ -183,7 +183,7 @@ export function EssReview({ projectId, report, deadlines, onFlowUpdated, coordin
               aria-busy={busy === item.id}
               className="min-w-0 space-y-2 border-t border-[var(--line)] pt-3"
             >
-              <h3 tabIndex={-1} className="font-semibold">
+              <h3 tabIndex={-1} className="rounded font-semibold focus:outline-[3px] focus:outline-offset-2 focus:outline-[var(--focus-ring)]">
                 {item.title} {item.stale && "· Refazer conferência"}
               </h3>
               <p className="text-xs text-[var(--ink-muted)]">{item.level}</p>
@@ -198,7 +198,7 @@ export function EssReview({ projectId, report, deadlines, onFlowUpdated, coordin
                   <input
                     type="file"
                     accept="application/pdf"
-                    className="mt-1 block min-h-11 w-full max-w-full file:min-h-11"
+                    className="app-focus mt-1 block min-h-11 w-full max-w-full rounded file:min-h-11"
                     disabled={!!busy || !!issue?.reload}
                     onChange={(event) => {
                       const file = event.target.files?.[0];
@@ -233,12 +233,17 @@ export function EssReview({ projectId, report, deadlines, onFlowUpdated, coordin
                         <label className="block">
                           Referência do aceite expresso para gov.br (protocolo, sem dados pessoais)
                           <input
-                            className="mt-1 block min-h-11 w-full rounded border p-2"
+                            className="app-focus mt-1 block min-h-11 w-full rounded border border-[var(--border)] bg-[var(--surface)] p-2"
                             disabled={!!busy}
                             value={reference}
                             maxLength={100}
+                            aria-describedby={`ess-govbr-help-${item.id}`}
+                            aria-invalid={reference.length > 0 && reference.trim().length < 3 ? true : undefined}
                             onChange={(e) => setReference(e.target.value)}
                           />
+                          <span id={`ess-govbr-help-${item.id}`} className="mt-1 block text-xs text-[var(--ink-muted)]">
+                            Informe ao menos 3 caracteres para habilitar a confirmação.
+                          </span>
                         </label>
                       )}
                       <Button
@@ -276,7 +281,7 @@ export function EssReview({ projectId, report, deadlines, onFlowUpdated, coordin
               )}
               {busy === item.id && <p role="status">Atualizando conferência…</p>}
               {issue && (
-                <div tabIndex={-1} role="alert" className="text-[var(--danger-text)]">
+                <div tabIndex={-1} role="alert" className="rounded text-[var(--danger-text)] focus:outline-[3px] focus:outline-offset-2 focus:outline-[var(--focus-ring)]">
                   {issue.message}
                   {issue.reload && (
                     <Button

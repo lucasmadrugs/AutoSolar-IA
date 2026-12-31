@@ -59,6 +59,7 @@ export function DossierExportStep({
   const [dossier, setDossier] = useState<HomologationDossier | null>(null);
   const [loading, setLoading] = useState(true);
   const [techReviewConfirmed, setTechReviewConfirmed] = useState(false);
+  const [techReviewError, setTechReviewError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
     null,
@@ -96,12 +97,13 @@ export function DossierExportStep({
       return;
     }
     if (!techReviewConfirmed) {
-      setFeedback({
-        type: "error",
-        text: "Marque a confirmação de revisão técnica pelo RT antes de baixar o pacote.",
-      });
+      const msg = "Marque a confirmação de revisão técnica pelo RT antes de baixar o pacote.";
+      setTechReviewError(msg);
+      setFeedback({ type: "error", text: msg });
+      document.getElementById("chk-dossier-tech-review")?.focus();
       return;
     }
+    setTechReviewError(null);
     setExporting(`${kind}-${mode}`);
     setFeedback(null);
     try {
@@ -190,10 +192,10 @@ export function DossierExportStep({
         <CardHeader className="relative z-10 border-b border-[var(--border)] pb-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1 basis-64">
-              <CardTitle className="flex items-center gap-2 font-sans text-base">
+              <h2 className="flex items-center gap-2 font-sans text-base font-bold leading-snug tracking-[-0.02em] text-[var(--ink)]">
                 <FileArchive className="h-4 w-4 text-[var(--amber-600)]" aria-hidden="true" />
                 Dossiê de Homologação — {flow.utility_company}
-              </CardTitle>
+              </h2>
               <CardDescription className="mt-0.5 text-xs">
                 Folha de conferência declarando norma/revisão, escopo suportado, modelos não oficiais e itens não aplicáveis.
               </CardDescription>
@@ -261,7 +263,12 @@ export function DossierExportStep({
             <Checkbox
               id="chk-dossier-tech-review"
               checked={techReviewConfirmed}
-              onChange={(e) => setTechReviewConfirmed(e.target.checked)}
+              aria-invalid={Boolean(techReviewError) || undefined}
+              aria-describedby={techReviewError ? "dossier-tech-review-error" : undefined}
+              onChange={(e) => {
+                setTechReviewConfirmed(e.target.checked);
+                if (e.target.checked) setTechReviewError(null);
+              }}
               label={
                 <span className="text-xs leading-relaxed text-[var(--ink)]">
                   {flow.ess_review
@@ -270,6 +277,11 @@ export function DossierExportStep({
                 </span>
               }
             />
+            {techReviewError && (
+              <p id="dossier-tech-review-error" role="alert" className="text-xs font-semibold text-[var(--danger-text)]">
+                {techReviewError}
+              </p>
+            )}
 
             <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
               No projeto grátis, o dossiê exporta apenas arquivos em PDF (sem <span className="font-mono">.DXF</span>, Excel do memorial ou formulários editáveis <span className="font-mono">.xlsx/.xlsm/.docx</span>). Na CPFL, os Anexos E/F/G oficiais existem apenas em <span className="font-mono">.docx/.xlsx</span> e exigem projeto pago ou concessão.
@@ -481,6 +493,7 @@ export function DossierExportStep({
                 >
                   <ExternalLink className="h-3.5 w-3.5 text-[var(--amber-700)]" aria-hidden="true" />
                   Acessar portal
+                  <span className="sr-only"> (abre em nova aba)</span>
                 </a>
               </Button>
             )}

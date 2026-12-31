@@ -290,19 +290,19 @@ export function FinalReviewStep({
           ) : (
             Object.entries(grouped).map(([groupTitle, items]) => (
               <div key={groupTitle} className="space-y-2.5">
-                <h3 className="flex items-center gap-2 border-b border-[var(--border)] pb-1.5 text-xs font-semibold text-[var(--ink-muted)]">
+                <h4 className="flex items-center gap-2 border-b border-[var(--border)] pb-1.5 text-xs font-semibold text-[var(--ink-muted)]">
                   <span>{groupTitle}</span>
                   <span className="rounded-[var(--radius-stamp)] border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums text-[var(--ink)]">
                     {items.length}
                   </span>
-                </h3>
+                </h4>
 
-                <div className="space-y-2">
-                  {items.map((item) => {
+                <ul className="space-y-2">
+                  {items.map((item, idx) => {
                     const isSevere = item.severidade === "erro_grave";
                     return (
-                      <div
-                        key={`${item.codigo}-${item.o_que_falta.slice(0, 24)}`}
+                      <li
+                        key={`${item.codigo}-${idx}-${item.o_que_falta.slice(0, 24)}`}
                         className={cn(
                           "flex flex-col gap-3 rounded-[var(--radius-sheet)] border p-3.5 sm:flex-row sm:items-start sm:justify-between",
                           isSevere
@@ -332,10 +332,11 @@ export function FinalReviewStep({
 
                         {item.etapa_destino !== "revisao_final" && (
                           <Button
-                            id={`btn-fix-${item.codigo}`}
+                            id={`btn-fix-${item.codigo}-${idx}`}
                             type="button"
                             size="sm"
                             variant={isSevere ? "navy" : "outline"}
+                            aria-label={`Corrigir: ${item.titulo}`}
                             onClick={() =>
                               onJumpToIssue(
                                 item.etapa_destino,
@@ -349,10 +350,10 @@ export function FinalReviewStep({
                             <ExternalLink className="h-3.5 w-3.5" aria-hidden={true} />
                           </Button>
                         )}
-                      </div>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               </div>
             ))
           )}
@@ -365,6 +366,7 @@ export function FinalReviewStep({
           type="button"
           variant="outline"
           onClick={() => onNavigateEtapa("diagramas")}
+          className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-center"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden={true} />
           Voltar (Diagramas)
@@ -376,6 +378,7 @@ export function FinalReviewStep({
           variant="navy"
           loading={confirming}
           onClick={handleConfirmAndProceed}
+          className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-center"
         >
           {rev.bloqueado_exportacao_estudo
             ? "Ver resumo no Dossiê (exportação bloqueada)"

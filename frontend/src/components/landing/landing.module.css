@@ -267,7 +267,10 @@
 .metrics dt { font: 500 1.85cqw var(--mono); letter-spacing: .03em; color: var(--ink-muted); }
 .metrics svg { position: absolute; width: 3.9cqw; height: 3.9cqw; top: 50%; left: 2.9cqw; transform: translateY(-50%); stroke-width: 1.55; }
 .metrics dd { font: 600 2.76cqw/1.35 var(--mono); letter-spacing: -.035em; margin-top: .3cqw; }
-.blueprint { background: var(--navy-950); border-radius: var(--radius-lg); overflow: hidden; color: var(--surface-subtle); font-family: var(--mono); }
+/* Prancha é documento: papel claro e tinta escura fixos nos dois modos.
+   Antes usava var(--surface-subtle) como tinta, que no dark virava
+   azul-marinho sobre o fundo azul-marinho e o desenho sumia. */
+.blueprint { color-scheme: only light; background: #fffdf9; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; color: #11182b; font-family: var(--mono); }
 .blueprint > svg { width: 100%; height: auto; display: block; }
 .preview .blueprint { position: relative; margin-inline: 1.5cqw; }
 .expand { position: absolute; inset: 0; border-radius: inherit; }

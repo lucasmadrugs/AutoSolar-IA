@@ -72,7 +72,7 @@ const products = [
   {
     name: "Diagrama unifilar AutoCAD .DXF",
     description: "Em projetos pagos ou com concessão, abra o DXF no AutoCAD ou LibreCAD para editar as camadas, a simbologia e o carimbo.",
-    visual: <div className={s.blueprint}><Diagram id="unifilar" /></div>,
+    visual: <div className={`${s.blueprint} document-paper`} data-document-paper="true"><Diagram id="unifilar" /></div>,
   },
   {
     name: "Memorial, ART/TRT e dossiê .ZIP",
