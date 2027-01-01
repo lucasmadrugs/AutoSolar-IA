@@ -1,5 +1,6 @@
 "use client";
 
+import { ManualModuleFields, moduleSpecs } from "./ManualModuleFields";
 import React, { useRef, useState } from "react";
 import {
   AlertCircle,
@@ -56,15 +57,6 @@ export function RegisterEquipmentForm({
   const [selectedSuppliers, setSelectedSuppliers] = useState<string[]>([]);
   const [customSupplier, setCustomSupplier] = useState("");
 
-  // Especificações opcionais de Módulo FV
-  const [voc, setVoc] = useState("");
-  const [vmpp, setVmpp] = useState("");
-  const [isc, setIsc] = useState("");
-  const [imp, setImp] = useState("");
-  const [modEfficiency, setModEfficiency] = useState("");
-  const [technology, setTechnology] = useState("N-Type TOPCon Bifacial");
-  const [areaM2, setAreaM2] = useState("");
-
   // Especificações opcionais de Inversor
   const [inverterType, setInverterType] = useState<"string" | "micro" | "hybrid">("string");
   const [phase, setPhase] = useState("Monofásico/Bifásico 220V");
@@ -100,6 +92,7 @@ export function RegisterEquipmentForm({
       return;
     }
     if (!file.name.toLowerCase().endsWith(".pdf")) {
+      setter(null);
       setErrorMsg(`O arquivo de ${fieldLabel} deve estar no formato PDF (.pdf).`);
       return;
     }
@@ -107,7 +100,7 @@ export function RegisterEquipmentForm({
     setter(file);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMsg(null);
     setCreatedDoc(null);
@@ -123,33 +116,26 @@ export function RegisterEquipmentForm({
       return;
     }
 
+    if (category === "module" && !datasheetFile) {
+      setErrorMsg("Anexe o datasheet PDF do modelo exato.");
+      return;
+    }
+    const form = e.currentTarget;
     const formattedPowerLabel =
       category === "module"
         ? `${Math.round(numericPower)} Wp`
         : `${numericPower.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 2 })} kW`;
 
-    const specsJson: Record<string, unknown> =
-      category === "module"
-        ? {
-            power_wp: Math.round(numericPower),
-            technology: technology.trim() || "Monocristalino",
-            ...(voc ? { voc: Number(voc.replace(",", ".")), voc_v: Number(voc.replace(",", ".")) } : {}),
-            ...(vmpp ? { vmpp: Number(vmpp.replace(",", ".")), vmpp_v: Number(vmpp.replace(",", ".")) } : {}),
-            ...(isc ? { isc: Number(isc.replace(",", ".")), isc_a: Number(isc.replace(",", ".")) } : {}),
-            ...(imp ? { imp: Number(imp.replace(",", ".")), imp_a: Number(imp.replace(",", ".")) } : {}),
-            ...(modEfficiency ? { efficiency_pct: Number(modEfficiency.replace(",", ".")) } : {}),
-            ...(areaM2 ? { area_m2: Number(areaM2.replace(",", ".")) } : {}),
-          }
-        : {
-            power_kw: numericPower,
-            inverter_type: inverterType,
-            phase,
-            voltage_v: phase.includes("380V") ? 380 : 220,
-            mppt_count: Math.max(1, Number(mpptCount) || 2),
-            max_dc_voltage_v: Math.max(60, Number(maxDcVoltage) || 600),
-            ...(maxDcKwp ? { max_dc_kwp: Number(maxDcKwp.replace(",", ".")) } : {}),
-            ...(invEfficiency ? { efficiency_pct: Number(invEfficiency.replace(",", ".")) } : {}),
-          };
+    const inverterSpecs = {
+      power_kw: numericPower,
+      inverter_type: inverterType,
+      phase,
+      voltage_v: phase.includes("380V") ? 380 : 220,
+      mppt_count: Math.max(1, Number(mpptCount) || 2),
+      max_dc_voltage_v: Math.max(60, Number(maxDcVoltage) || 600),
+      ...(maxDcKwp ? { max_dc_kwp: Number(maxDcKwp.replace(",", ".")) } : {}),
+      ...(invEfficiency ? { efficiency_pct: Number(invEfficiency.replace(",", ".")) } : {}),
+    };
 
     const allSuppliers = [...selectedSuppliers];
     if (customSupplier.trim() && !allSuppliers.includes(customSupplier.trim())) {
@@ -164,7 +150,7 @@ export function RegisterEquipmentForm({
         model_name: modelName.trim(),
         power_label: formattedPowerLabel,
         inmetro_registry: inmetroRegistry.trim(),
-        specs_json: specsJson,
+        specs_json: category === "module" ? moduleSpecs(form, numericPower) : inverterSpecs,
         suppliers: allSuppliers,
         datasheet_file: datasheetFile,
         inmetro_file: inmetroFile,
@@ -180,12 +166,7 @@ export function RegisterEquipmentForm({
       setInmetroRegistry("");
       setSelectedSuppliers([]);
       setCustomSupplier("");
-      setVoc("");
-      setVmpp("");
-      setIsc("");
-      setImp("");
-      setModEfficiency("");
-      setAreaM2("");
+      form.reset();
       setMaxDcKwp("");
       setDatasheetFile(null);
       setInmetroFile(null);
@@ -225,7 +206,8 @@ export function RegisterEquipmentForm({
                 Equipamento cadastrado na sua Biblioteca: {createdDoc.brand} {createdDoc.model_name}
               </p>
               <p className="text-xs text-[var(--success-text)]">
-                Já disponível para dimensionamento nos projetos, visualização na aba Datasheets e inclusão automática no Dossiê.
+                Selecione a ficha no dimensionamento para vinculá-la ao projeto.
+                {createdDoc.category === "module" && " INMETRO do módulo não comprovado. Confira a regularidade comercial."}
               </p>
             </div>
           </div>
@@ -252,7 +234,7 @@ export function RegisterEquipmentForm({
       )}
 
       {errorMsg && (
-        <div className="flex items-center gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm font-medium text-[var(--danger-text)]">
+        <div role="alert" className="flex items-center gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm font-medium text-[var(--danger-text)]">
           <AlertCircle className="h-4 w-4 shrink-0 text-[var(--danger)]" aria-hidden="true" />
           <span>{errorMsg}</span>
         </div>
@@ -370,7 +352,7 @@ export function RegisterEquipmentForm({
 
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label htmlFor="reg-eq-model" className="text-xs font-semibold text-[var(--ink)]">
-                    Modelo Completo *
+                    {category === "module" ? "Modelo / código exato *" : "Modelo completo *"}
                   </Label>
                   <Input
                     id="reg-eq-model"
@@ -379,7 +361,7 @@ export function RegisterEquipmentForm({
                     onChange={(e) => setModelName(e.target.value)}
                     placeholder={
                       category === "module"
-                        ? "Ex.: Tiger Neo 585W N-Type Bifacial (JKM585N-72HL4-BDV)"
+                        ? "Ex.: JKM585N-72HL4-BDV"
                         : "Ex.: MIN 5000TL-X (5,0 kW Bifásico 220V)"
                     }
                   />
@@ -404,7 +386,7 @@ export function RegisterEquipmentForm({
           <Card className="border-[var(--border)]">
             <CardHeader className="pb-3">
               <CardTitle className="text-base font-bold text-[var(--ink)]">
-                2. Especificações Técnicas (Opcional)
+                2. Especificações técnicas{category === "inverter" && " (opcional)"}
               </CardTitle>
               <p className="text-xs text-[var(--ink-muted)]">
                 Usadas automaticamente no dimensionamento elétrico de strings, proteções e memorial descritivo.
@@ -412,76 +394,8 @@ export function RegisterEquipmentForm({
             </CardHeader>
             <CardContent>
               {category === "module" ? (
-                <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3">
-                  <div className="space-y-1">
-                    <Label htmlFor="reg-mod-voc" className="text-xs text-[var(--ink-muted)]">Voc (V)</Label>
-                    <Input
-                      id="reg-mod-voc"
-                      value={voc}
-                      onChange={(e) => setVoc(e.target.value)}
-                      placeholder="51.2"
-                      inputMode="decimal"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="reg-mod-vmpp" className="text-xs text-[var(--ink-muted)]">Vmpp (V)</Label>
-                    <Input
-                      id="reg-mod-vmpp"
-                      value={vmpp}
-                      onChange={(e) => setVmpp(e.target.value)}
-                      placeholder="42.8"
-                      inputMode="decimal"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="reg-mod-isc" className="text-xs text-[var(--ink-muted)]">Isc (A)</Label>
-                    <Input
-                      id="reg-mod-isc"
-                      value={isc}
-                      onChange={(e) => setIsc(e.target.value)}
-                      placeholder="14.5"
-                      inputMode="decimal"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="reg-mod-imp" className="text-xs text-[var(--ink-muted)]">Imp (A)</Label>
-                    <Input
-                      id="reg-mod-imp"
-                      value={imp}
-                      onChange={(e) => setImp(e.target.value)}
-                      placeholder="13.6"
-                      inputMode="decimal"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="reg-mod-eff" className="text-xs text-[var(--ink-muted)]">Eficiência (%)</Label>
-                    <Input
-                      id="reg-mod-eff"
-                      value={modEfficiency}
-                      onChange={(e) => setModEfficiency(e.target.value)}
-                      placeholder="22.6"
-                      inputMode="decimal"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="reg-mod-area" className="text-xs text-[var(--ink-muted)]">Área (m²)</Label>
-                    <Input
-                      id="reg-mod-area"
-                      value={areaM2}
-                      onChange={(e) => setAreaM2(e.target.value)}
-                      placeholder="2.58"
-                      inputMode="decimal"
-                    />
-                  </div>
-                  <div className="col-span-2 space-y-1 sm:col-span-3">
-                    <Label htmlFor="reg-mod-tech" className="text-xs text-[var(--ink-muted)]">Tecnologia da Célula</Label>
-                    <Input
-                      id="reg-mod-tech"
-                      value={technology}
-                      onChange={(e) => setTechnology(e.target.value)}
-                      placeholder="N-Type TOPCon Bifacial"
-                    />
-                  </div>
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  <ManualModuleFields />
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3">
@@ -574,7 +488,7 @@ export function RegisterEquipmentForm({
               {/* Upload Datasheet PDF */}
               <div>
                 <Label className="mb-1.5 block text-xs font-semibold text-[var(--ink)]">
-                  Datasheet Técnico (PDF)
+                  {category === "module" ? "Datasheet Técnico (PDF obrigatório)" : "Datasheet Técnico (PDF)"}
                 </Label>
                 <input
                   ref={datasheetInputRef}

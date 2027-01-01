@@ -433,7 +433,6 @@ def test_equipment_documentary_proof_and_inmetro_status(bad_status):
 
 
 def test_api_blocks_hard_violations_but_module_registry_only_warns_in_study(tmp_path):
-    import json
     from uuid import uuid4
     from fastapi.testclient import TestClient
     from legal_fixtures import accepted_documents
@@ -486,11 +485,27 @@ def test_api_blocks_hard_violations_but_module_registry_only_warns_in_study(tmp_
             },
         ).status_code == 200
 
+        # Um registro de módulo inativo continua visível sem impedir o estudo.
+        from _manual_module import sheet, specs
+        files = sheet()
+        bad_mod = c.post(
+            "/api/v1/equipment-library",
+            data={
+                "category": "module",
+                "brand": "Solar Demo",
+                "model_name": "MAN-LX-550",
+                "power_label": "550 Wp",
+                "inmetro_registry": "INAT-001",
+                "specs_json": specs(550, inmetro_status="inativo"),
+            }, files=files,
+        )
+        assert bad_mod.status_code == 201
         proj = c.post(
             "/api/v1/projects",
             headers={"X-Declaracao": "dados-cliente-v1"},
             json={
                 "client_name": "Cliente Val7",
+                "module_doc_id": bad_mod.json()["id"],
                 "client_document": "390.533.447-05",
                 "installation_address": "Av. Washington Luiz, 450 - Presidente Prudente - SP",
                 "utility_company": "Energisa Sul-Sudeste",
@@ -545,19 +560,6 @@ def test_api_blocks_hard_violations_but_module_registry_only_warns_in_study(tmp_
             headers={"X-Declaracao": "revisao-tecnica-v1"},
         ).status_code == 422
 
-        # Um registro de módulo inativo continua visível sem impedir o estudo.
-        bad_mod = c.post(
-            "/api/v1/equipment-library",
-            data={
-                "category": "module",
-                "brand": "Jinko",
-                "model_name": proj["sizing_details"]["module_model"],
-                "power_label": "555 Wp",
-                "inmetro_registry": "INAT-001",
-                "specs_json": json.dumps({"power_wp": 555, "inmetro_status": "inativo"}),
-            },
-        )
-        assert bad_mod.status_code == 201
         c.put(
             f"/api/v1/projects/{pid}/homologation/config", headers=url_version_headers(c, f"/api/v1/projects/{pid}/homologation/config"),
             json={
@@ -575,7 +577,18 @@ def test_api_blocks_hard_violations_but_module_registry_only_warns_in_study(tmp_
             f"/api/v1/projects/{pid}/homologation/dossier/zip?export_mode=estudo",
             headers={"X-Declaracao": "revisao-tecnica-v1"},
         )
-        assert study.status_code == 200
+        assert study.status_code == 200, study.text[:500]
+        from io import BytesIO
+        from zipfile import ZipFile
+        from pypdf import PdfReader
+
+        with ZipFile(BytesIO(study.content)) as package:
+            memorial = PdfReader(BytesIO(package.read("02_Memorial_Descritivo_Tecnico.pdf")))
+            assert "cadastrado pelo integrador" in " ".join(" ".join(
+                page.extract_text() for page in memorial.pages).lower().split())
+            pdf = PdfReader(BytesIO(package.read("05_Datasheets_e_Inmetro.pdf")))
+            assert "Ficha sintetica MAN-LX-550" in " ".join(page.extract_text() for page in pdf.pages)
+            assert package.read("Anexos/modulo_integrador/datasheet.pdf") == files["datasheet_file"][1]
         final = c.get(f"/api/v1/projects/{pid}/guided-flow").json()["revisao_final"]
         assert "inativo" in final["avisos_equipamentos"][0]
         c.close()

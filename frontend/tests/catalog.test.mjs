@@ -111,3 +111,17 @@ test("Novo Projeto preserva equipamentos e avisa quando só o BOM falha", async 
   const page = readFileSync(new URL("../src/app/projetos/novo/page.tsx", import.meta.url), "utf8");
   assert.match(page, /role="alert"[^>]*>\s*\{libraryWarning\}/);
 });
+
+test("cadastro privado pede código, datasheet e dados de placa sem redigitar área", () => {
+  const { RegisterEquipmentForm } = load("../src/components/library/RegisterEquipmentForm.tsx");
+  const html = render(RegisterEquipmentForm, { suppliers: [], customDocs: [] });
+  assert.match(html, /código exato/i);
+  assert.match(html, /Datasheet Técnico \(PDF obrigatório\)/);
+  assert.match(html, /2%/);
+  for (const name of ["length_mm", "width_mm", "thickness_mm", "voc", "isc", "vmpp", "imp",
+                        "alpha_isc", "beta_voc", "gamma_pmax", "weight_kg", "warranty_product_years"]) {
+    assert.ok(html.split("<input").some(tag => tag.split(">")[0].includes('name="' + name + '"') &&
+      tag.split(">")[0].includes("required")), name);
+  }
+  assert.doesNotMatch(html, /reg-mod-area/);
+});

@@ -866,11 +866,12 @@ def test_shared_writes_require_manager_and_audit_without_values(users):
 
     a, b, _, _ = users
     library = "/api/v1/equipment-library"
-    payload = dict(category="module", brand="Teste", model_name="Ficha privada", inmetro_registry="teste")
+    from _manual_module import module, sheet
+    payload = module(inmetro_registry="teste")
     preset = dict(nome="Compartilhado", config={"lines": {"item": {"preco_unitario": 75}}})
     path = "/api/v1/bom/presets"
     me = a.get("/api/v1/auth/me").json()["user"]
-    result = a.post(library, data=payload)
+    result = a.post(library, data=payload, files=sheet())
     assert result.status_code == 201
     doc_id = result.json()["id"]
     url = f"{library}/{doc_id}"
@@ -896,7 +897,9 @@ def test_shared_writes_require_manager_and_audit_without_values(users):
             (AuditLog.entidade_id == doc_id) | (AuditLog.acao == "BOM_PRESET_SALVAR")
         ).all()
         assert {e.acao for e in events} == {"CREATE_CUSTOM_EQUIPMENT", "DELETE_CUSTOM_EQUIPMENT", "BOM_PRESET_SALVAR"}
-        assert all(e.entidade_id and not e.detalhes and e.integrador_id == me["integrador_id"] for e in events)
+        assert all(e.entidade_id and e.integrador_id == me["integrador_id"] for e in events)
+        for e in events:
+            assert set(e.detalhes) == ({"datasheet_sha256"} if e.acao == "CREATE_CUSTOM_EQUIPMENT" else set())
 
 
 def test_legacy_import_validates_role_specs_certificate_and_real_bom(users):
@@ -929,8 +932,8 @@ def test_certified_and_in_use_documents_reject_replacement(users):
     writer.add_blank_page(width=200, height=200)
     writer.write(pdf)
     file = ("teste.pdf", pdf.getvalue(), "application/pdf")
-    doc = a.post("/api/v1/equipment-library", data=dict(category="module", brand="Teste",
-                 model_name="Certificado", inmetro_registry="teste"),
+    from _manual_module import module
+    doc = a.post("/api/v1/equipment-library", data=module(model_name="Certificado-550", inmetro_registry="teste"),
                  files={"inmetro_file": file, "datasheet_file": file}).json()
     key = "module:" + doc["id"]
     linked = a.post(CAT + "/vinculos", json={"chave": key}).json()
@@ -1026,3 +1029,40 @@ def test_captured_kit_excludes_origin_entrance_and_preserves_destination(users):
     result = a.post(f"{KITS}/{kit['id']}/simular", json=dict(versao=1, project_id=destination, precos="kit"))
     values = result.json()["bom"]["values"]
     assert (values["entrance"], values["kva"], values["ratio"]) == ("Transformador isolador", 15, "destino")
+
+
+def test_manual_module_required_and_consistent(users):
+    from _manual_module import module, sheet, specs
+    a, b, _, _ = users
+    path = "/api/v1/equipment-library"
+    for data, files, reason in [
+        (module(), {}, "datasheet"),
+        (module(model_name=" "), sheet(), "código"),
+        (module(model_name="Painel solar 550 Wp"), sheet(), "código"),
+        (module(brand=" "), sheet(), "fabricante"),
+        (module(specs_json="{}"), sheet(), "potência"),
+        (module(specs_json=specs(imp=10)), sheet(), "2%"),
+        (module(specs_json=specs(voc=40)), sheet(), "voc"),
+        (module(specs_json=specs(isc=12)), sheet(), "isc"),
+        (module(specs_json=specs(length_mm=0)), sheet(), "comprimento"),
+        (module(specs_json=specs(beta_voc=None)), sheet(), "voc"),
+        (module(specs_json=specs(alpha_isc=-1)), sheet(), "isc"),
+        (module(specs_json=specs(gamma_pmax=0)), sheet(), "pmax"),
+    ]:
+        result = a.post(path, data=data, files=files)
+        assert result.status_code == 422 and reason in result.text.lower(), result.text
+    bad = a.post(path, data=module(), files={"datasheet_file": ("fake.pdf", b"fake", "application/pdf")})
+    assert bad.status_code in (400, 422)
+    doc = a.post(path, data=module(specs_json=specs(inmetro_status="Ativo")), files=sheet()).json()
+    assert "inmetro_status" not in doc["specs_json"]
+    assert "INMETRO" in doc["specs_json"]["inmetro_warning"]
+    assert b.get(doc["datasheet_url"]).status_code in (403, 404)
+    assert all(x["id"] != doc["id"] for x in b.get(path).json())
+    foreign = b.post("/api/v1/projects", headers={"X-Declaracao": "dados-cliente-v1"}, json={
+        "client_name": "Teste", "installation_address": "Campinas - SP", "utility_company": "CPFL Paulista",
+        "consumption_history": [{"month": "JAN/26", "kwh": 650}], "module_doc_id": doc["id"],
+    })
+    assert foreign.status_code == 422 and "módulo" in foreign.text
+    key = "module:" + doc["id"]
+    assert a.post(CAT + "/vinculos", json={"chave": key}).is_success
+    assert a.post(f"{CAT}/{key}/pdf", files={"file": sheet()["datasheet_file"]}).status_code == 409

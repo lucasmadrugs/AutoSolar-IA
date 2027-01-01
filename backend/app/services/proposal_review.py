@@ -12,7 +12,7 @@ from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.proposal import ProposalAnalysisResponse
 from app.services.engineering_validations import _models_compatible, active_certificate
-from app.services import equipment_library
+from app.services import equipment_library, manual_module
 from app.services.irradiation import project_profile
 from app.services.solar_engine import AVAILABILITY_COST_KWH
 
@@ -28,13 +28,17 @@ class Product:
     registry: str
     area: float | None = None
     weight: float | None = None
+    manual: bool = False
 
 
 def _positive(value):
     return type(value) in (int, float) and math.isfinite(value) and value > 0
 
 
-def review_kit(db: Session, project: Project, issues: list[str], *, check_battery: bool = True) -> list[Product]:
+def review_kit(
+    db: Session, project: Project, issues: list[str], *,
+    check_battery: bool = True, verify_upload: bool = True,
+) -> list[Product]:
     sizing = project.sizing_details or {}
     hom = project.homologation_config or {}
     bom = sizing.get("bom") or {}
@@ -49,8 +53,21 @@ def review_kit(db: Session, project: Project, issues: list[str], *, check_batter
     ):
         key = category + "_doc_id"
         selected = sizing.get("selected_" + key)
-        doc = equipment_library.get_accessible_equipment_doc(db, selected, category=category)
+        doc = equipment_library.get_accessible_equipment_doc(
+            db, selected, category=category, integrador_id=project.integrador_id if category == "module" else None,
+        )
         released = equipment_library.verified_catalog_item(doc) if doc else None
+        manual = bool(doc and doc.integrador_id)
+        if manual:
+            if not manual_module.selected_sheet(doc, project):
+                issues.append("Confira fabricante, código exato, potência e datasheet PDF do módulo cadastrado pelo integrador.")
+                continue
+            if _promise(doc.brand) or _promise(doc.model_name):
+                issues.append("Revise fabricante e código do módulo. Remova promessas ou comparações comerciais.")
+                continue
+            if verify_upload:
+                equipment_library.read_manual_sheet(doc, project.integrador_id)
+            released = {"specs": doc.specs_json}
         brand = sizing.get(category + "_brand")
         if type(qty) is not int or qty < 1:
             issues.append(f"Confira a quantidade de {label} em Equipamentos.")
@@ -105,7 +122,7 @@ def review_kit(db: Session, project: Project, issues: list[str], *, check_batter
                 continue
         registry = doc.inmetro_registry if certified else ""
         products.append(Product(category, doc.brand, doc.model_name, qty, power, warranty,
-                                registry, specs.get("area_m2"), specs.get("weight_kg")))
+                                registry, specs.get("area_m2"), specs.get("weight_kg"), manual))
     return products
 
 
@@ -122,6 +139,7 @@ def _promise(text: str) -> bool:
 
 def review_proposal(
     db: Session, project: Project, profile: TechnicalProfile | None, analysis: ProposalAnalysisResponse,
+    *, verify_upload: bool = True,
 ) -> list[Product]:
     issues = []
     solar = project_profile(project)
@@ -169,7 +187,7 @@ def review_proposal(
             issues.append(f"Revise o campo de {label}. Remova promessas, comparações financeiras ou marca da plataforma.")
     if len(analysis.commercial_notes) > 240:
         issues.append("Reduza as observações comerciais para até 240 caracteres para o PDF.")
-    products = review_kit(db, project, issues)
+    products = review_kit(db, project, issues, verify_upload=verify_upload)
     analysis.export_issues = issues
     analysis.export_warnings = [
         equipment_library.module_registry_warning()

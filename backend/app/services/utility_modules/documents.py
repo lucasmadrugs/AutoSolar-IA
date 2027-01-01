@@ -61,6 +61,9 @@ def memorial_sheet(project, dossier):
         ("Queda CA (%)", calc.ac_voltage_drop_pct),
         ("Assinatura", dossier.status_assinatura),
     ]
+    if dossier.linked_module_doc and dossier.linked_module_doc.integrador_id:
+        from app.services.manual_module import ORIGIN
+        rows.append(("Origem do módulo", ORIGIN))
     for i, row in enumerate(rows, 1):
         for j, value in enumerate(row, 1):
             cell = ws.cell(i, j, value)

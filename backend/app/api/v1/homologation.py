@@ -204,19 +204,6 @@ async def create_equipment_document(
 ) -> EquipmentDocumentResponse:
     """Cadastra equipamento customizado exclusivo do integrador autenticado com upload privado."""
     require_manager(ctx)
-    ds_name, ds_url = await save_equipment_pdf(
-        datasheet_file,
-        db=db,
-        prefix="datasheet",
-        integrador_id=ctx.integrador_id,
-    )
-    inm_name, inm_url = await save_equipment_pdf(
-        inmetro_file,
-        db=db,
-        prefix="inmetro",
-        integrador_id=ctx.integrador_id,
-    )
-
     parsed_specs: dict = {}
     if specs_json and specs_json.strip():
         try:
@@ -226,38 +213,71 @@ async def create_equipment_document(
         except Exception:
             parsed_specs = {}
 
-    parsed_suppliers: list[str] = []
-    if suppliers_json and suppliers_json.strip():
-        try:
-            raw_sup = json.loads(suppliers_json)
-            if isinstance(raw_sup, list):
-                parsed_suppliers = [str(s).strip() for s in raw_sup if str(s).strip()]
-        except Exception:
-            parsed_suppliers = []
-    if not parsed_suppliers:
-        parsed_suppliers = ["Cadastro Próprio da Integradora"]
+    evidence = {} if category == "module" else None
+    if category == "module":
+        from app.services.manual_module import validate_specs
+        from app.services.equipment_library import module_registry_warning
+        from app.services.engineering_validations import INACTIVE_INMETRO_STATUSES
 
-    doc = EquipmentDocument(
-        integrador_id=ctx.integrador_id,
-        category=category,
-        brand=brand.strip(),
-        model_name=model_name.strip(),
-        power_label=power_label.strip(),
-        inmetro_registry=inmetro_registry.strip(),
-        datasheet_filename=ds_name,
-        datasheet_url=ds_url,
-        inmetro_filename=inm_name,
-        inmetro_url=inm_url,
-        specs_json=parsed_specs,
-        suppliers_json=parsed_suppliers,
-        is_popular=False,
-        popularity_rank=500,
-        datasheet_source_type="custom_upload" if ds_url else "reference",
-    )
-    db.add(doc)
-    db.flush()
-    audit(db, ctx, "CREATE_CUSTOM_EQUIPMENT", doc)
-    db.commit()
+        if datasheet_file is None:
+            raise HTTPException(422, "Anexe o datasheet PDF do módulo.")
+        registry_status = str(parsed_specs.get("inmetro_status") or "").strip().casefold()
+        parsed_specs = validate_specs(brand.strip(), model_name.strip(), parsed_specs)
+        if registry_status in INACTIVE_INMETRO_STATUSES:
+            parsed_specs["inmetro_status"] = registry_status
+        parsed_specs["inmetro_warning"] = module_registry_warning(registry_status)
+        power_label = f"{parsed_specs['power_wp']} Wp"
+    if len(inmetro_registry.strip()) > 120:
+        raise HTTPException(422, "Confira o número de registro INMETRO.")
+
+    ds_url = inm_url = None
+    try:
+        ds_name, ds_url = await save_equipment_pdf(
+            datasheet_file, "datasheet", db=db, integrador_id=ctx.integrador_id, evidence=evidence,
+        )
+        inm_name, inm_url = await save_equipment_pdf(
+            inmetro_file, "inmetro", db=db, integrador_id=ctx.integrador_id,
+        )
+        parsed_specs.update(evidence or {})
+
+        parsed_suppliers: list[str] = []
+        if suppliers_json and suppliers_json.strip():
+            try:
+                raw_sup = json.loads(suppliers_json)
+                if isinstance(raw_sup, list):
+                    parsed_suppliers = [str(s).strip() for s in raw_sup if str(s).strip()]
+            except Exception:
+                parsed_suppliers = []
+        if not parsed_suppliers:
+            parsed_suppliers = ["Cadastro Próprio da Integradora"]
+
+        doc = EquipmentDocument(
+            integrador_id=ctx.integrador_id,
+            category=category,
+            brand=brand.strip(),
+            model_name=model_name.strip(),
+            power_label=power_label.strip(),
+            inmetro_registry=inmetro_registry.strip(),
+            datasheet_filename=ds_name,
+            datasheet_url=ds_url,
+            inmetro_filename=inm_name,
+            inmetro_url=inm_url,
+            specs_json=parsed_specs,
+            suppliers_json=parsed_suppliers,
+            is_popular=False,
+            popularity_rank=500,
+            datasheet_source_type="custom_upload" if ds_url else "reference",
+        )
+        db.add(doc)
+        db.flush()
+        audit(db, ctx, "CREATE_CUSTOM_EQUIPMENT", doc, details=evidence)
+        db.commit()
+    except Exception:
+        db.rollback()
+        for url in (ds_url, inm_url):
+            if url:
+                delete_private_file(url)
+        raise
     db.refresh(doc)
     return EquipmentDocumentResponse.model_validate(doc)
 
