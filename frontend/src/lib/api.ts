@@ -10,6 +10,7 @@ import type {
   ConcessionariaNormasSummary,
   ConcessionariasListResponse,
   CoordenadasSirgasPayload,
+  ContractKind,
   CrmUpdate,
   DashboardSummary,
   DiagramLibraryResponse,
@@ -40,6 +41,7 @@ import type {
   NormasDocumentosListResponse,
   NormaStatusVerificacao,
   Project,
+  ProjectListItem,
   ProjectCreateInput,
   ProjectEntitlementStatus,
   KitSite,
@@ -662,7 +664,7 @@ export async function listProjects(params?: {
   search?: string;
   utility?: string;
   etapa?: string;
-}): Promise<Project[]> {
+}): Promise<ProjectListItem[]> {
   const query = new URLSearchParams();
   if (params?.search) query.set("search", params.search);
   if (params?.utility && params.utility !== "ALL") query.set("utility", params.utility);
@@ -671,7 +673,7 @@ export async function listProjects(params?: {
   const res = await apiFetch(`/api/v1/projects${qs ? `?${qs}` : ""}`, {
     cache: "no-store",
   });
-  return handleResponse<Project[]>(res);
+  return handleResponse<ProjectListItem[]>(res);
 }
 
 export async function getProjectCrm(projectId: string): Promise<ProjectCrm> {
@@ -753,6 +755,24 @@ export async function saveProjectProposalConfig(
     body: JSON.stringify(body),
   });
   return handleResponse<ProposalAnalysis>(res);
+}
+
+export async function generateContractPdf(
+  projectId: string, kind: ContractKind, projectVersion: number, removeWarning: boolean,
+): Promise<Blob> {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/proposal/${kind}/pdf`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ project_versao: projectVersion, remove_warning: removeWarning }),
+  });
+  if (!res.ok) {
+    const parsed = await parseExtractionErrorResponse(res, "Erro ao gerar a minuta");
+    throw new ApiResponseError(res.status, parsed.message, parsed.detailObj);
+  }
+  if (res.headers.get("content-type")?.split(";")[0] !== "application/pdf") {
+    throw new Error("Resposta de PDF inválida.");
+  }
+  return res.blob();
 }
 
 export async function downloadProjectProposalPdf(

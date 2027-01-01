@@ -31,6 +31,9 @@ const jetbrainsMono = localFont({
   ],
   variable: "--font-jetbrains",
   display: "swap",
+  // Mono só aparece em rótulos técnicos; sem preload ela não disputa
+  // banda com Inter/Jakarta na primeira pintura da landing.
+  preload: false,
 });
 
 export const viewport: Viewport = {

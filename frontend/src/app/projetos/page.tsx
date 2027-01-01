@@ -26,16 +26,16 @@ import { useToast } from "@/components/ui/toast";
 import { UtilitySearchCombobox } from "@/components/utilities/UtilitySearchCombobox";
 import { deleteProject, listProjects } from "@/lib/api";
 import { formatCurrencyBRL, formatDateBR, formatNumberBR } from "@/lib/formatters";
-import { CRM_STAGES, type Project } from "@/lib/types";
+import { CRM_STAGES, type ProjectListItem } from "@/lib/types";
 
 export default function MyProjectsPage() {
   const { toast } = useToast();
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<ProjectListItem[]>([]);
   const [search, setSearch] = useState("");
   const [utilityFilter, setUtilityFilter] = useState<string>("ALL");
   const [stageFilter, setStageFilter] = useState("");
   const [loading, setLoading] = useState(true);
-  const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
+  const [projectToDelete, setProjectToDelete] = useState<ProjectListItem | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -294,13 +294,13 @@ export default function MyProjectsPage() {
 
                   {/* Ações */}
                   <div className="flex shrink-0 items-center gap-2">
-                    {project.attachments.length > 0 && (
+                    {project.attachment_count > 0 && (
                       <span
-                        title={`${project.attachments.length} anexo(s)`}
+                        title={`${project.attachment_count} anexo(s)`}
                         className="inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)] px-3 text-xs font-semibold text-[var(--ink-muted)] tabular-nums"
                       >
                         <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
-                        {project.attachments.length}
+                        {project.attachment_count}
                       </span>
                     )}
                     <Button asChild variant="navy" size="default">

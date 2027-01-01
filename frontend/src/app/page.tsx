@@ -7,7 +7,12 @@ import { Comparison, Deliverables, Steps } from "@/components/landing/Workflow";
 import { LandingHeader } from "@/components/landing/LandingHeader";
 import { LandingThemeScript } from "@/components/landing/ThemeToggle";
 import { Closing, Coverage, Footer } from "@/components/landing/Institutional";
-import { Faq } from "@/components/landing/Faq";
+import dynamic from "next/dynamic";
+
+// FAQ é cliente e fica abaixo da dobra: chunk separado do JS inicial.
+const Faq = dynamic(() =>
+  import("@/components/landing/Faq").then((m) => m.Faq),
+);
 import { distribuidoras } from "@/components/landing/distribuidoras";
 import s from "@/components/landing/landing.module.css";
 

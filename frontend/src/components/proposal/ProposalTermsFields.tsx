@@ -6,6 +6,7 @@ import type { ProposalTerms, TechnicalProfile } from "@/lib/types";
 
 export function readTerms(source: Partial<ProposalTerms>): ProposalTerms {
   return {
+    contract: source.contract ?? {},
     sales_consultant: source.sales_consultant ?? "",
     included_services: source.included_services ?? "",
     exclusions: source.exclusions ?? "",

@@ -60,7 +60,20 @@ const nextConfig: NextConfig = {
     if (production) {
       headers.push({ key: "Strict-Transport-Security", value: "max-age=31536000" });
     }
-    return [{ source: "/:path*", headers }];
+    return [
+      { source: "/:path*", headers },
+      {
+        // Marca pública sem hash no nome: cache de 1 dia com revalidação
+        // em segundo plano, sem immutable (troca de logo propaga).
+        source: "/brand/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
+    ];
   },
   async redirects() {
     // URLs legadas/adivinhadas das páginas legais (404 em produção até
