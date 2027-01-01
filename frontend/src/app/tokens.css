@@ -23,6 +23,7 @@
   --surface-hover: #ede7d9;
   --border: #e4ddcd;
   --line: #cfc6ae;
+  --control-border: #827b6d;
   --ink: var(--navy-950);
   --ink-muted: #4b5568;
   --ink-subtle: #5d677a;
@@ -184,6 +185,7 @@ html[data-theme="dark"] {
   --surface-hover: #1e2c49;
   --border: #253352;
   --line: #5a6c94;
+  --control-border: #7082a8;
   --ink: #f4f1e8;
   --ink-secondary: #d5dce8;
   --ink-muted: #c0c8d9;
@@ -211,7 +213,7 @@ html[data-theme="dark"] {
   --emerald: #10b981;
   --emerald-text: #6ee7b7;
   --success: #0a7a5c;
-  --success-hover: #0d946f;
+  --success-hover: #08664e;
   --success-bg: #0c2a21;
   --success-border: #257a5f;
   --success-text: #6ee7b7;
