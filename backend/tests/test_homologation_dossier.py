@@ -118,13 +118,15 @@ def test_homologation_memorial_checklist_library_zip_and_unified_pdf(tmp_path: P
             assert any(d["category"] == "inverter" and d["datasheet_url"] for d in initial_docs)
 
             sample_pdf, _ = generate_sample_invoice_pdf("cpfl_residencial")
+            from _manual_module import specs
             created_doc_res = client.post(
                 "/api/v1/equipment-library",
                 data={
                     "category": "module",
                     "brand": "WEG Solar",
-                    "model_name": "WEG 575W N-Type Bifacial",
+                    "model_name": "WEG-FICTICIO-575",
                     "power_label": "575 Wp",
+                    "specs_json": specs(575),
                     "inmetro_registry": "009911/2025 — Portaria INMETRO 140/2022",
                 },
                 files={

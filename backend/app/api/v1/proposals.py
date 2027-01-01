@@ -52,7 +52,7 @@ def get_project_proposal(
     project = get_owned_project_or_403(db, project_id, ctx)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     analysis = build_commercial_proposal_analysis(project, profile=profile)
-    review_proposal(db, project, profile, analysis)
+    review_proposal(db, project, profile, analysis, verify_upload=False)
     analysis.project_versao = int(getattr(project, "versao", 1) or 1)
     return analysis
 
@@ -68,7 +68,7 @@ def preview_project_proposal(
     project = get_owned_project_or_403(db, project_id, ctx)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     analysis = build_commercial_proposal_analysis(project, config_override=payload, profile=profile)
-    review_proposal(db, project, profile, analysis)
+    review_proposal(db, project, profile, analysis, verify_upload=False)
     analysis.project_versao = int(getattr(project, "versao", 1) or 1)
     return analysis
 
@@ -123,7 +123,7 @@ def save_project_proposal_config(
     )
     if replay is not None:
         replayed = build_commercial_proposal_analysis(project, profile=profile)
-        review_proposal(db, project, profile, replayed)
+        review_proposal(db, project, profile, replayed, verify_upload=False)
         replayed.project_versao = int(project.versao)
         set_version_headers(response, project, replayed=True)
         return replayed
@@ -205,7 +205,7 @@ def save_project_proposal_config(
     )
     db.commit()
     db.refresh(project)
-    review_proposal(db, project, profile, analysis)
+    review_proposal(db, project, profile, analysis, verify_upload=False)
     analysis.project_versao = int(project.versao)
     set_version_headers(response, project)
     return analysis

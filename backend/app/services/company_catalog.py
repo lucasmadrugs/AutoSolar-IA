@@ -18,9 +18,9 @@ def require_manager(ctx):
         raise HTTPException(403, "Somente administradores da empresa podem alterar o catálogo.")
 
 
-def audit(db, ctx, action, entity):
+def audit(db, ctx, action, entity, *, details=None):
     record_audit_log(db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, acao=action,
-                     entidade=entity.__tablename__, entidade_id=entity.id, ip=ctx.client_ip, commit=False)
+                     entidade=entity.__tablename__, entidade_id=entity.id, ip=ctx.client_ip, detalhes=details, commit=False)
 
 
 def commit_items(db):
@@ -157,6 +157,8 @@ def require_unlinked(db, tenant, doc):
 
 
 def require_editable_sheet(db, item, doc=None):
+    if doc and doc.category == "module" and (doc.specs_json or {}).get("datasheet_sha256"):
+        raise HTTPException(409, "Datasheet vinculado ao cadastro. Crie uma nova ficha para substituir o módulo.")
     if item.certificacao_ref or (doc and (doc.inmetro_url or doc.inmetro_registry or doc.inmetro_filename)):
         raise HTTPException(409, "Ficha com registro ou certificado. Cadastre uma nova ficha ou edite só o preço.")
     if used(db, item.tenant_id, item.chave):

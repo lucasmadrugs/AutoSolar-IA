@@ -63,7 +63,8 @@ def test_location_hsp_and_lei_14300_rules():
     assert get_fio_b_transition_factor(2029) == 1.00
 
 
-def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path, monkeypatch):
+@pytest.mark.parametrize("manual", [False, True])
+def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path, monkeypatch, manual):
     test_db_path = tmp_path / "test_proposal.db"
     test_engine = create_engine(
         f"sqlite:///{test_db_path.as_posix()}",
@@ -210,6 +211,21 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path,
                 assert "módulo" in denied.text and "inversor" in denied.text and "catálogo" in denied.text
             # A partir da instalação do catálogo fictício o caminho positivo só usa a API.
             ids = install_catalog(test_engine, tmp_path, monkeypatch, module_registry=False)
+            if manual:
+                from _manual_module import module, sheet
+                from hashlib import sha256
+                from app.models.audit_log import AuditLog
+
+                files = sheet()
+                uploaded = client.post("/api/v1/equipment-library", data=module(), files=files)
+                assert uploaded.status_code == 201, uploaded.text
+                doc = uploaded.json()
+                ids["module_doc_id"] = doc["id"]
+                digest = sha256(files["datasheet_file"][1]).hexdigest()
+                with TestingSessionLocal() as db:
+                    log = db.query(AuditLog).filter_by(entidade_id=doc["id"], acao="CREATE_CUSTOM_EQUIPMENT").one()
+                    assert log.usuario_id and log.timestamp and log.integrador_id == doc["integrador_id"]
+                    assert log.detalhes == {"datasheet_sha256": digest}
             created = client.post(
                 "/api/v1/projects", headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
@@ -284,6 +300,29 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path,
             assert not any(term in full_text.lower() for term in (
                 "autosolar", "dividendos", "lucro certo", "garantido", "financiamento", "cartão", "árvores", "tier 1",
             ))
+
+            if manual:
+                from app.services import equipment_library as library
+                assert "cadastrado pelo integrador" in pages[2].lower()
+                with TestingSessionLocal() as db:
+                    p = db.get(Project, pid)
+                    bundle = library.build_datasheets_and_inmetro_bundle_pdf(p, *library.match_project_equipment_docs(db, p))
+                    assert "Ficha sintetica MAN-LX-550" in " ".join(
+                        page.extract_text() for page in PdfReader(io.BytesIO(bundle)).pages)
+                from app.models.equipment_document import EquipmentDocument
+                with TestingSessionLocal() as db:
+                    record = db.get(EquipmentDocument, doc["id"])
+                    record.model_name = ""
+                    db.commit()
+                    denied = client.get(url + "/pdf")
+                    assert denied.status_code == 422 and "código" in denied.text.lower()
+                    record.model_name = doc["model_name"]
+                    db.commit()
+                for raw in (None, files["datasheet_file"][1] + b"changed"):
+                    monkeypatch.setattr(library, "_read_equipment_asset_bytes", lambda _: raw)
+                    denied = client.get(url + "/pdf")
+                    assert denied.status_code == 422 and "datasheet" in denied.text.lower()
+                return
 
             # 6. Salva identidade visual padrão da integradora no Perfil Técnico e valida herança automática
             brand_res = client.put(

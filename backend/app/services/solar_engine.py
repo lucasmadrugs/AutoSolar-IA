@@ -183,6 +183,7 @@ def _parse_first_number(text: str, default: float) -> float:
 
 
 def _module_spec_from_doc(doc: EquipmentDocument, fallback_wp: int) -> dict[str, Any]:
+    from app.services.manual_module import valid_sheet
     verified = verified_catalog_document(doc, require_registry=True)
     s = doc.specs_json or {}
     wp = int(_parse_first_number(str(s.get("power_wp") or doc.power_label), float(fallback_wp)))
@@ -193,7 +194,7 @@ def _module_spec_from_doc(doc: EquipmentDocument, fallback_wp: int) -> dict[str,
     isc = float(s.get("isc") or s.get("isc_a") or round(imp * 1.06, 2))
     return {
         "doc_id": doc.id,
-        "verified_sheet": verified or verified_catalog_document(doc),
+        "verified_sheet": verified or verified_catalog_document(doc) or valid_sheet(doc, doc.integrador_id),
         "brand": doc.brand,
         "model": doc.model_name,
         "power_wp": wp,

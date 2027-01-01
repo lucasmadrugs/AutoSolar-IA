@@ -123,13 +123,15 @@ def test_multitenant_isolation_lgpd_encryption_signed_urls_audit_and_anonymizati
             ext_data = ext_res.json()
             assert ext_data["attachment"]["storage_key"].startswith(f"tenants/{integrador_a_id}/projetos/rascunho/invoice/")
 
+            from _manual_module import specs
             custom_eq = client_a.post(
                 "/api/v1/equipment-library",
                 data={
                     "category": "module",
                     "brand": "SolarExclusivo A",
-                    "model_name": "Exclusivo-A 590W",
+                    "model_name": "Exclusivo-A-590",
                     "power_label": "590 Wp",
+                    "specs_json": specs(590),
                     "inmetro_registry": "009999/2026",
                 },
                 files={"datasheet_file": ("ds_a.pdf", sample_pdf, "application/pdf")},

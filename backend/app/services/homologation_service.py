@@ -46,7 +46,9 @@ from app.services.normas_seed import utility_key_to_slug
 from engine.unifilar import EQUATORIAL_BT, select_layout
 from app.services.cad_service import _compute_strings, _supports_bt_sheet, generate_unifilar_bundle
 from app.services.concessionarias_rules import ConcessionariaCadRule, get_concessionaria_rule
+from app.services import manual_module
 from app.services.equipment_library import (
+    read_manual_sheet,
     build_datasheets_and_inmetro_bundle_pdf,
     equipment_documents_linked,
     equipment_response,
@@ -1383,6 +1385,8 @@ def generate_technical_memorial_pdf(
     reg_num = profile.registration_number if profile and profile.registration_number else "CREA / CFT"
     rnp = profile.rnp if profile and profile.rnp else ""
 
+    linked = dossier.linked_module_doc
+    module_origin = f" · {manual_module.ORIGIN}" if linked and linked.integrador_id else ""
     mod = module_for(project.utility_company)
     forces_icp = bool(mod and getattr(mod, "FORCES_ICP_ART", False))
     show_study = bool(mod and getattr(mod, "SHOW_STUDY_BANNER", False))
@@ -1607,7 +1611,7 @@ def generate_technical_memorial_pdf(
   <h2>8 Certificação INMETRO (Portaria 140/2022)</h2>
   <div class="abnt-block">
     <table class="abnt-kv"><tbody>
-      <tr><th>Módulo fotovoltaico</th><td>{_esc(dossier.linked_module_doc.model_name if dossier.linked_module_doc else calc.module_model)}</td></tr>
+      <tr><th>Módulo fotovoltaico</th><td>{_esc(dossier.linked_module_doc.model_name if dossier.linked_module_doc else calc.module_model)}{module_origin}</td></tr>
       <tr><th>Inversor interativo</th><td>{_esc(dossier.linked_inverter_doc.model_name if dossier.linked_inverter_doc else project.inverter_model)} · INMETRO: <span class="mono">{_esc(inv_ref)}</span></td></tr>
     </tbody></table>
   </div>
@@ -2059,8 +2063,15 @@ def _build_all_dossier_artifacts(
             if not art_pdf:
                 raise HTTPException(422, "O PDF da ART/TRT não está disponível. Refaça a conferência.")
         stage = "05 · Datasheets e INMETRO"
-        datasheets_pdf = (neo_docs.equipment_index(dossier, fc) if neo_ready else
-                          build_datasheets_and_inmetro_bundle_pdf(project, mod_doc, inv_doc))
+        originals = {}
+        if neo_ready:
+            datasheets_pdf = neo_docs.equipment_index(dossier, fc)
+            if manual_module.selected_sheet(mod_doc, project):
+                originals[manual_module.ZIP_PATH] = read_manual_sheet(mod_doc, project.integrador_id)
+        else:
+            datasheets_pdf = build_datasheets_and_inmetro_bundle_pdf(
+                project, mod_doc, inv_doc, originals=originals,
+            )
 
         needs_procuracao = not resolve_applicant_is_holder(project)
         procuracao_pdf: bytes | None = None
@@ -2081,6 +2092,7 @@ def _build_all_dossier_artifacts(
         "03_Diagrama_Unifilar.pdf": unifilar_pdf,
         **({documents.ART: art_pdf} if art_pdf else {}),
         "05_Datasheets_e_Inmetro.pdf": datasheets_pdf,
+        **(originals if include_zip_extras else {}),
         **({"06_Procuracao_Cliente.pdf": procuracao_pdf} if procuracao_pdf is not None else {}),
         "07_Placa_Advertencia_Padrao.pdf": placa_pdf,
     }
