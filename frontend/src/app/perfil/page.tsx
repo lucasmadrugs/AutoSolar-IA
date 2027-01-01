@@ -8,6 +8,7 @@ import {
   BadgeCheck,
   Building2,
   CheckCircle2,
+  DatabaseBackup,
   LayoutDashboard,
   Mail,
   Palette,
@@ -19,6 +20,7 @@ import {
 
 import { MarketingPreference } from "./MarketingPreference";
 import { SecondFactor } from "./SecondFactor";
+import { BackupData } from "./BackupData";
 import { PrivacyRights } from "./PrivacyRights";
 import { BetaWelcome } from "@/components/dashboard/BetaOnboarding";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -48,7 +50,7 @@ import { maskCNPJ, maskPhoneBR } from "@/lib/formatters";
 import { PROFESSIONAL_TITLES, type TechnicalProfileInput } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type ProfileTab = "empresa" | "rt" | "proposta" | "comunicacoes" | "direitos" | "seguranca";
+type ProfileTab = "empresa" | "rt" | "proposta" | "comunicacoes" | "backup" | "direitos" | "seguranca";
 
 const INITIAL_FORM: TechnicalProfileInput = {
   company_name: "",
@@ -267,6 +269,7 @@ export default function TechnicalProfilePage() {
     { id: "proposta", label: "Identidade da Proposta", Icon: Palette },
     { id: "comunicacoes", label: "Comunicações", Icon: Mail },
     { id: "seguranca", label: "Segurança", Icon: ShieldCheck },
+    { id: "backup", label: "Backup e Dados", Icon: DatabaseBackup },
     { id: "direitos", label: "Privacidade e dados", Icon: ShieldCheck },
   ];
 
@@ -457,6 +460,8 @@ export default function TechnicalProfilePage() {
         </SkeletonGroup>
       ) : activeTab === "seguranca" ? (
         user && <SecondFactor key={user.usuario_id} />
+      ) : activeTab === "backup" ? (
+        user && <BackupData key={user.usuario_id} userId={user.usuario_id} />
       ) : activeTab === "direitos" ? (
         user && <PrivacyRights key={user.usuario_id} userId={user.usuario_id} />
       ) : activeTab === "comunicacoes" ? (
