@@ -10,6 +10,7 @@ from app.services.ess_review import build_ess_review, effective_pronto
 from app.services.dossier_crosscheck import CrossCheckReport
 from app.services.engineering_validations import NORMATIVE_SOURCES
 
+from app.services.portal_upload_precheck import precheck_portal_upload
 from app.services.utility_modules.protocol import STUDY_REASON, supports_ready
 
 MANIFEST_VERSION = "dossier_manifest_v1"
@@ -267,6 +268,9 @@ def build_dossier_manifest(
     effective_mode = "estudo" if reasons else export_mode
     return {
         "manifest_version": MANIFEST_VERSION,
+        "portal_upload_precheck": precheck_portal_upload(
+            str(getattr(project, "utility_company", "") or ""), files_index
+        ),
         "ess_review": report,
         "art_trt": review,
         "platform_version": settings.app_version,
