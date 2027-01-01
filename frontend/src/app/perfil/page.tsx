@@ -720,7 +720,7 @@ export default function TechnicalProfilePage() {
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={resolvedLogo}
-                          alt="Logo preview"
+                          alt="Prévia do logotipo da integradora"
                           className="h-10 max-w-[96px] shrink-0 object-contain"
                         />
                       ) : (
@@ -740,7 +740,7 @@ export default function TechnicalProfilePage() {
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={resolvedSignature}
-                            alt="Assinatura preview"
+                            alt="Prévia da assinatura do responsável técnico"
                             className="max-h-12 max-w-[180px] object-contain"
                           />
                         )}

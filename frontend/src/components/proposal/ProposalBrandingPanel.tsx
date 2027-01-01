@@ -108,13 +108,13 @@ export function ProposalBrandingPanel({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--navy-950)] text-[var(--amber-600)]">
-              <Palette className="h-5 w-5" />
+              <Palette className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <CardTitle>Personalização Visual &amp; Formato da Proposta</CardTitle>
                 <Badge variant="amber">
-                  <Sparkles className="h-3 w-3" />
+                  <Sparkles className="h-3 w-3" aria-hidden="true" />
                   Identidade da Integradora
                 </Badge>
               </div>
@@ -132,7 +132,7 @@ export function ProposalBrandingPanel({
               onClick={() => onChange(DEFAULT_PROPOSAL_BRANDING)}
               title="Restaurar paleta padrão Solar Tech"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Padrão
             </Button>
             {onSaveAsCompanyDefault && (
@@ -145,9 +145,9 @@ export function ProposalBrandingPanel({
                 onClick={onSaveAsCompanyDefault}
               >
                 {savingDefault ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                 ) : (
-                  <BookmarkCheck className="h-3.5 w-3.5 text-[var(--success)]" />
+                  <BookmarkCheck className="h-3.5 w-3.5 text-[var(--success)]" aria-hidden="true" />
                 )}
                 Salvar como Padrão da Empresa
               </Button>
@@ -207,7 +207,7 @@ export function ProposalBrandingPanel({
                               active ? "bg-[var(--navy-950)] text-[var(--amber-600)]" : "bg-[var(--surface-subtle)] text-[var(--ink-muted)]",
                             )}
                           >
-                            <Icon className="h-4 w-4" />
+                            <Icon className="h-4 w-4" aria-hidden="true" />
                           </span>
                           <span className="text-sm font-bold text-[var(--ink)]">{item.title}</span>
                         </div>
@@ -250,7 +250,7 @@ export function ProposalBrandingPanel({
                         className="max-h-9 max-w-full object-contain"
                       />
                     ) : (
-                      <ImageIcon className="h-5 w-5 text-[var(--ink-muted)]" />
+                      <ImageIcon className="h-5 w-5 text-[var(--ink-muted)]" aria-hidden="true" />
                     )}
                   </div>
                   <div className="space-y-1">
@@ -290,9 +290,9 @@ export function ProposalBrandingPanel({
                       onClick={() => fileInputRef.current?.click()}
                     >
                       {uploadingLogo ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                       ) : (
-                        <Upload className="h-3.5 w-3.5 text-[var(--amber-600)]" />
+                        <Upload className="h-3.5 w-3.5 text-[var(--amber-600)]" aria-hidden="true" />
                       )}
                       {resolvedLogo ? "Trocar Logo" : "Enviar Logo"}
                     </Button>
@@ -379,7 +379,7 @@ export function ProposalLiveCoverPreview({
       {/* Link discreto para a aba central de Conformidade Legal */}
       <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#475569]">
         <span className="inline-flex items-center gap-1.5 font-medium">
-          <Scale className="h-3.5 w-3.5 shrink-0 text-[#F59E0B]" />
+          <Scale className="h-3.5 w-3.5 shrink-0 text-[#F59E0B]" aria-hidden="true" />
           Consulte as referências legais e técnicas.
         </span>
         <Link
