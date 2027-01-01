@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Literal
 
 from pydantic import BaseModel, Field
+from app.schemas.contract import ContractTerms
 
 ProposalDesignTemplate = Literal[
     "solar_tech",
@@ -51,6 +52,7 @@ class ProposalBrandingConfig(BaseModel):
 class ProposalTerms(BaseModel):
     """Apenas condições declaradas pela empresa. A ausência de oferta não implica venda à vista."""
 
+    contract: ContractTerms = Field(default_factory=ContractTerms)
     sales_consultant: str = Field(default="", max_length=90)
     included_services: str = Field(default="", max_length=280)
     exclusions: str = Field(default="", max_length=220)

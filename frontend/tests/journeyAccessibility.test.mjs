@@ -39,6 +39,7 @@ const cssSourceFiles = [
   "src/components/art/ArtMirrorTab.tsx",
   "src/components/proposal/CommercialProposalTab.tsx",
   "src/components/proposal/ProposalTermsFields.tsx",
+  "src/components/proposal/ContractPanel.tsx",
   "src/components/project/ProjectAutosaveStatus.tsx",
   "src/components/project/ProjectConflictDialog.tsx",
   "src/components/project/ExtractionEntitlementDialog.tsx",
@@ -196,6 +197,10 @@ const mockApiSource = `
   export async function saveProjectProposalConfig(id, body) {
     window.__SAVED_PROPOSAL__ = body;
     return { ...window.__MOCK_PROPOSAL__, ...body };
+  }
+  export async function generateContractPdf(id, kind, version, removeWarning) {
+    window.__CONTRACT_REQUEST__ = { id, kind, version, removeWarning };
+    throw new Error("Informe CNPJ válido da integradora no perfil.");
   }
   export async function downloadProjectProposalPdf() { return { filename: "proposta.pdf", size: 2048 }; }
   export async function convertProjectCoordinates() { return { decimal_lat: -22.9099, decimal_lng: -47.0626, dms_lat: "22°54'35.6''S", dms_lng: "47°03'45.4''W", utm_zone: "23K", utm_easting: 288500, utm_northing: 7464500 }; }
@@ -1136,6 +1141,26 @@ test("acessibilidade da jornada · teclado, armadilha/retorno de foco, axe claro
     await page.locator("#btn-download-proposal-pdf:enabled").waitFor();
     assert.equal(await page.locator("#proposal-pending").count(), 0);
     assert.match(await page.locator("#proposal-warnings").innerText(), /INMETRO do módulo/);
+    const summary = page.locator("#contract-panel > summary");
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    await page.locator("#contract-mode").selectOption("direct");
+    await page.locator("#contract-installments").fill("7");
+    await page.locator("#contract-kind").selectOption("mandate");
+    await page.locator("#contract-mandate_days").fill("45");
+    const remove = page.getByRole("checkbox", { name: /Solicito retirar o aviso/ });
+    assert.equal(await remove.isChecked(), false);
+    await remove.check();
+    await page.locator("#generate-contract").click();
+    await page.locator('#contract-panel [role="alert"]').waitFor();
+    assert.deepEqual(await page.evaluate(() => window.__CONTRACT_REQUEST__),
+      { id: "p1", kind: "mandate", version: 2, removeWarning: true });
+    assert.deepEqual(await page.evaluate(() => window.__SAVED_PROPOSAL__.contract),
+      { mode: "direct", installments: 7, mandate_days: 45 });
+    assert.equal(await remove.isChecked(), false);
+    await page.locator("#contract-mode").selectOption("bank");
+    assert.equal(await page.locator("#contract-installments").count(), 0);
+    assert.equal(await page.locator("#contract-bank").count(), 1);
     await openView("review", "light");
     assert.match(await page.locator("#equipment-warnings").innerText(), /INMETRO do módulo/);
 
@@ -1158,6 +1183,7 @@ test("acessibilidade da jornada · teclado, armadilha/retorno de foco, axe claro
     for (const theme of ["light", "dark"]) {
       for (const view of views) {
         await openView(view, theme, { width: 1280, height: 800 });
+        if (view === "proposal") await page.locator("#contract-panel > summary").click();
         const violations = await runAxe(page);
         const severe = violations.filter((v) => v.impact === "critical" || v.impact === "serious");
         if (severe.length > 0) {
@@ -1174,6 +1200,7 @@ test("acessibilidade da jornada · teclado, armadilha/retorno de foco, axe claro
     // 9. 320px reflow check (zoom 200% equivalent on 640px)
     for (const view of views) {
       await openView(view, "light", { width: 320, height: 568 });
+      if (view === "proposal") await page.locator("#contract-panel > summary").click();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(overflow <= 2, `Overflow horizontal em 320px na view "${view}": +${overflow}px`);
     }

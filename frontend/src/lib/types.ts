@@ -592,7 +592,37 @@ export interface DashboardSummary {
   monthly_financials: MonthlyFinancialSummary[];
 }
 
+export type ContractKind = "contract" | "mandate" | "delivery" | "amendment";
+
+export interface ContractTerms {
+  mode?: "cash" | "direct" | "bank" | "services" | null;
+  representative?: string;
+  authority?: string;
+  client_representative?: string;
+  client_authority?: string;
+  payment_method?: string;
+  first_due?: string;
+  installments?: number | null;
+  bank?: string;
+  service_price_brl?: number | null;
+  suppliers?: string;
+  venue?: string;
+  witness_one?: string;
+  witness_two?: string;
+  battery_warranty_months?: number | null;
+  battery_limits?: string;
+  priority_loads?: string;
+  excluded_loads?: string;
+  battery_location?: string;
+  mandate_days?: number | null;
+  original_revision?: number | null;
+  change?: string;
+  new_price_brl?: number | null;
+  new_days?: number | null;
+}
+
 export interface ProposalTerms {
+  contract: ContractTerms;
   sales_consultant: string;
   included_services: string;
   exclusions: string;

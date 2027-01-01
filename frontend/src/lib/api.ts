@@ -10,6 +10,7 @@ import type {
   ConcessionariaNormasSummary,
   ConcessionariasListResponse,
   CoordenadasSirgasPayload,
+  ContractKind,
   CrmUpdate,
   DashboardSummary,
   DiagramLibraryResponse,
@@ -754,6 +755,24 @@ export async function saveProjectProposalConfig(
     body: JSON.stringify(body),
   });
   return handleResponse<ProposalAnalysis>(res);
+}
+
+export async function generateContractPdf(
+  projectId: string, kind: ContractKind, projectVersion: number, removeWarning: boolean,
+): Promise<Blob> {
+  const res = await apiFetch(`/api/v1/projects/${projectId}/proposal/${kind}/pdf`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ project_versao: projectVersion, remove_warning: removeWarning }),
+  });
+  if (!res.ok) {
+    const parsed = await parseExtractionErrorResponse(res, "Erro ao gerar a minuta");
+    throw new ApiResponseError(res.status, parsed.message, parsed.detailObj);
+  }
+  if (res.headers.get("content-type")?.split(";")[0] !== "application/pdf") {
+    throw new Error("Resposta de PDF inválida.");
+  }
+  return res.blob();
 }
 
 export async function downloadProjectProposalPdf(
