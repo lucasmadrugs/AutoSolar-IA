@@ -26,7 +26,7 @@ def engine(monkeypatch):
         database.init_db()
         root = Path(__file__).resolve().parents[1] / "migrations/sql"
         with engine.begin() as conn:
-            for number in range(4, 17):
+            for number in range(4, 18):
                 scripts = list(root.glob(f"{number:03d}_*.sql"))
                 assert len(scripts) == 1, f"Migração {number:03d} ausente ou duplicada"
                 conn.execute(text(scripts[0].read_text()))
@@ -656,3 +656,13 @@ def test_postgres_mfa_login_export_and_erasure(engine, monkeypatch, tmp_path):
         assert set(db.scalars(text("SELECT kind FROM transactional_emails WHERE subject_id=:uid"),
                               {"uid": user["usuario_id"]})) == {"created", "deleted"}
         assert len(receipts(db, user["usuario_id"])) == 3
+
+
+def test_utility_pauses_tenant_can_read_but_not_change(engine):
+    with engine.connect() as conn:
+        conn.execute(text("INSERT INTO utility_pauses VALUES ('CPFL Paulista') ON CONFLICT DO NOTHING"))
+        conn.exec_driver_sql("SET LOCAL ROLE autosolar_tenant")
+        assert conn.scalar(text("SELECT count(*) FROM utility_pauses WHERE utility_key='CPFL Paulista'")) == 1
+        assert not conn.scalar(text(
+            "SELECT has_table_privilege(current_user, 'public.utility_pauses', 'INSERT,UPDATE,DELETE,TRUNCATE')"
+        ))

@@ -73,6 +73,7 @@ class ModeloNorma(BaseModel):
 
 
 class ConcessionariaSummaryResponse(BaseModel):
+    enabled: bool = True
     sigla: str | None = None
     modelo_norma: ModeloNorma | None = None
     utility_key: str

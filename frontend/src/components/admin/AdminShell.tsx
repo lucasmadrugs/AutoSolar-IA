@@ -329,7 +329,7 @@ export function AdminShellView({ pathname, user, onLogout, children }: AdminShel
             </nav>
             <div className="flex items-center gap-2.5">
               <Badge variant="outline">
-                {["CRM", "Concessões", "Convites", "Usuários"].includes(sectionLabel)
+                {["Visão geral", "CRM", "Concessões", "Convites", "Usuários"].includes(sectionLabel)
                   ? "Uso interno"
                   : "Somente leitura"}
               </Badge>

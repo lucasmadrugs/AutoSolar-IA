@@ -13,6 +13,7 @@ from app.core.auth import (
     get_owned_project_or_403,
 )
 from app.core.database import get_db
+from app.services.utility_availability import require_available
 from app.models.attachment import ProjectAttachment
 from app.schemas.extraction import UploadedFileRef
 from app.schemas.provenance import (
@@ -225,6 +226,7 @@ def apply_invoice_merge_endpoint(
         if promo_id:
             release_reservation_in_project(project, promo_id)
         result = apply_invoice_merge(project, payload, user_id=ctx.usuario_id)
+        require_available(db, project.utility_company)
 
         if att is not None and final_key:
             existing_keys = {a.storage_key for a in project.attachments}

@@ -127,3 +127,8 @@ class NormaConcessionariaRegra(Base):
     )
 
     concessionaria = relationship("Concessionaria", back_populates="regras")
+
+
+class UtilityPause(Base):
+    __tablename__ = "utility_pauses"
+    utility_key: Mapped[str] = mapped_column(String(80), primary_key=True)

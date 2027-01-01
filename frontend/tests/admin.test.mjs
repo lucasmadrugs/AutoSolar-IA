@@ -401,3 +401,13 @@ test("Admin de usuários permite confirmação e não anuncia somente leitura", 
   assert.doesNotMatch(html, /Somente leitura/);
   assert.match(html, /Uso interno/);
 });
+
+test("a visão geral identifica o controle de concessionárias como ação interna", () => {
+  const { UtilityAvailability } = load("../src/components/admin/UtilityAvailability.tsx");
+  const html = renderToStaticMarkup(createElement(AdminShellView, { pathname: "/admin", user: null },
+    createElement(UtilityAvailability)));
+  assert.match(html, /Disponibilidade das concessionárias/);
+  assert.match(html, /todas as empresas/);
+  assert.match(html, /Uso interno/);
+  assert.doesNotMatch(html, /Somente leitura/);
+});

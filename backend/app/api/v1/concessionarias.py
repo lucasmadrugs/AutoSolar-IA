@@ -13,6 +13,7 @@ from app.core.auth import (
     get_owned_project_or_403,
 )
 from app.core.database import get_db
+from app.services.utility_availability import paused_keys, require_available
 from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.cad import SheetFormat, UnifilarPreviewResponse, UnifilarRequest
@@ -74,31 +75,40 @@ def _build_library_reference_project(utility_key: str) -> Project:
 
 @router.get("/concessionarias", response_model=ConcessionariasListResponse)
 def get_all_concessionarias(
+    db: Session = Depends(get_db),
     q: str | None = Query(default=None, description="Pesquisa por nome, sigla, grupo, estado (UF) ou norma técnica"),
     uf: str | None = Query(default=None, description="Filtro por UF (ex: SP, MG, RS, BA)"),
     group: str | None = Query(default=None, description="Filtro por grupo econômico"),
 ) -> ConcessionariasListResponse:
     """Lista e pesquisa todas as concessionárias e principais permissionárias de energia do Brasil (27 UFs)."""
-    return list_concessionarias(q=q, uf=uf, group=group)
+    result = list_concessionarias(q=q, uf=uf, group=group)
+    paused = paused_keys(db)
+    for item in result.items:
+        item.enabled = item.utility_key not in paused
+    return result
 
 
 @router.get("/concessionarias/diagram-library/all", response_model=DiagramLibraryResponse)
 def get_diagram_models_library(
+    db: Session = Depends(get_db),
     utility: str | None = Query(default=None, description="Filtrar modelos por concessionária"),
     diagram_type: str | None = Query(default=None, description="simplified | complete | multifilar"),
     q: str | None = Query(default=None, description="Pesquisa livre na biblioteca de modelos"),
 ) -> DiagramLibraryResponse:
     """Retorna a biblioteca de modelos de Diagramas Unifilares e Multifilares (Modelo Universal ABNT + 66 Concessionárias)."""
-    return list_diagram_library(utility=utility, diagram_type=diagram_type, q=q)
+    require_available(db, utility)
+    return list_diagram_library(utility=utility, diagram_type=diagram_type, q=q, paused=paused_keys(db))
 
 
 @router.get("/concessionarias/diagram-library/modelo-norma")
 def get_library_norm_pdf(
     utility: str,
+    db: Session = Depends(get_db),
     download: bool = False,
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> FileResponse:
     """Caderno global de recortes. Nenhum caminho de arquivo vem da requisição."""
+    require_available(db, utility)
     book = get_norm_book(utility)
     if not book:
         raise HTTPException(404, "Modelo Norma indisponível para esta concessionária.")
@@ -127,6 +137,7 @@ def preview_diagram_library_template(
         should_watermark_library_preview,
     )
 
+    require_available(db, utility)
     if utility != "UNIVERSAL_ABNT" and requires_utility_review(utility):
         raise HTTPException(404, "Distribuidora ausente ou desativada.")
     ref_project = _build_library_reference_project(utility)
@@ -163,6 +174,7 @@ def download_diagram_library_template_dxf(
         record_library_dxf_extraction,
     )
 
+    require_available(db, utility)
     if utility != "UNIVERSAL_ABNT" and requires_utility_review(utility):
         raise HTTPException(404, "Distribuidora ausente ou desativada.")
     integrador = db.get(Integrador, ctx.integrador_id)
@@ -201,8 +213,9 @@ def download_diagram_library_template_dxf(
 
 
 @router.get("/concessionarias/{utility_key}/manifesto")
-def module_manifest(utility_key: str):
+def module_manifest(utility_key: str, db: Session = Depends(get_db)):
     from app.services.utility_modules import manifest_for
+    require_available(db, utility_key)
     name = get_concessionaria_rule(utility_key, preserve_legacy_key=False).utility_key
     module = module_for(name)
     if not module:
@@ -226,8 +239,9 @@ def module_manifest(utility_key: str):
 
 
 @router.get("/concessionarias/{utility_key}", response_model=ConcessionariaDetailResponse)
-def get_concessionaria_detail(utility_key: str) -> ConcessionariaDetailResponse:
+def get_concessionaria_detail(utility_key: str, db: Session = Depends(get_db)) -> ConcessionariaDetailResponse:
     """Retorna norma técnica, modelos de diagramas e lista completa de exigências de entrega da concessionária."""
+    require_available(db, utility_key)
     if requires_utility_review(utility_key):
         raise HTTPException(404, "Distribuidora ausente ou desativada.")
     rule = get_concessionaria_rule(utility_key, preserve_legacy_key=False)

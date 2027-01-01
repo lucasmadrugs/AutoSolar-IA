@@ -352,7 +352,7 @@ def get_owned_project_or_403(
     db: Session,
     project_id: str,
     ctx: CurrentIntegradorContext,
-    *, lock: bool = False,
+    *, lock: bool = False, for_deletion: bool = False,
 ) -> Project:
     """
     Busca um projeto por ID e garante posse do integrador_id autenticado.
@@ -381,6 +381,9 @@ def get_owned_project_or_403(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Acesso negado (Multi-Tenant): este projeto pertence a outro integrador.",
         )
+    if not for_deletion:
+        from app.services.utility_availability import require_available
+        require_available(db, project.utility_company)
     return project
 
 

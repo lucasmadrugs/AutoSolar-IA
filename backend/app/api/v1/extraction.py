@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.services.utility_availability import require_available
 from app.services.audit_service import record_audit_log
 from app.core.auth import CurrentIntegradorContext, get_current_integrador
 from app.schemas.extraction import InvoiceExtractionResponse, UploadedFileRef
@@ -48,6 +49,7 @@ async def extract_invoice_endpoint(
     db.commit()
     extracted, status, method, confidence, warnings, preview = await extract_saved_invoice(db, ctx, saved)
 
+    require_available(db, extracted.utility_company)
     sizing = quick_site_preview(
         QuickSizingRequest(
             installation_address=extracted.installation_address,
