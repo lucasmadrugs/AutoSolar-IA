@@ -41,6 +41,7 @@ import type {
   NormasDocumentosListResponse,
   NormaStatusVerificacao,
   Project,
+  ProjectListItem,
   ProjectCreateInput,
   ProjectEntitlementStatus,
   KitSite,
@@ -663,7 +664,7 @@ export async function listProjects(params?: {
   search?: string;
   utility?: string;
   etapa?: string;
-}): Promise<Project[]> {
+}): Promise<ProjectListItem[]> {
   const query = new URLSearchParams();
   if (params?.search) query.set("search", params.search);
   if (params?.utility && params.utility !== "ALL") query.set("utility", params.utility);
@@ -672,7 +673,7 @@ export async function listProjects(params?: {
   const res = await apiFetch(`/api/v1/projects${qs ? `?${qs}` : ""}`, {
     cache: "no-store",
   });
-  return handleResponse<Project[]>(res);
+  return handleResponse<ProjectListItem[]>(res);
 }
 
 export async function getProjectCrm(projectId: string): Promise<ProjectCrm> {

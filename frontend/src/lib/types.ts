@@ -390,6 +390,28 @@ export interface ProjectCrm extends CrmUpdate {
   etapa_atual: CrmStage;
 }
 
+export type ProjectListItem = Pick<Project,
+  | "id"
+  | "code"
+  | "status"
+  | "client_name"
+  | "client_document"
+  | "installation_address"
+  | "utility_company"
+  | "connection_type"
+  | "crm_etapa"
+  | "data_instalacao"
+  | "system_power_kwp"
+  | "module_count"
+  | "module_power_wp"
+  | "inverter_power_kw"
+  | "inverter_model"
+  | "estimated_monthly_savings_brl"
+  | "project_price_brl"
+  | "project_price_is_estimate"
+  | "created_at"
+> & { attachment_count: number };
+
 export interface Project {
   location: SavedLocation;
   revisao_distribuidora_pendente: boolean;
