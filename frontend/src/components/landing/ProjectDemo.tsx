@@ -32,7 +32,7 @@ const stages = [
   {
     label: "Fatura", Icon: ScanLine,
     title: "Confira os dados da conta de energia",
-    text: "A IA extrai os dados do PDF ou da foto. Confira o consumo, a tarifa e a classe da unidade antes de dimensionar o sistema.",
+    text: "No beta fechado, o integrador digita e confere o consumo, a tarifa e a classe da unidade. Quando disponível, a leitura assistida é manual.",
     visual: <Invoice />,
   },
   {
@@ -74,8 +74,8 @@ const stages = [
   },
   {
     label: "Memorial", Icon: Files,
-    title: "Reúna os arquivos para o protocolo",
-    text: "Confira o memorial e os anexos exigidos pela distribuidora. Exporte o dossiê em .ZIP e acompanhe a próxima etapa do cliente no CRM.",
+    title: "Revise o dossiê antes de protocolar",
+    text: "Após exportar o dossiê em .ZIP, cabe ao integrador revisar o memorial e os anexos exigidos e protocolar o pedido junto à distribuidora.",
     visual: <Dossier />,
   },
 ];

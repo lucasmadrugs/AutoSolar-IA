@@ -8,7 +8,7 @@ import s from "./landing.module.css";
 const comparison = [
   ["Redigitar o consumo da fatura em várias planilhas.", "Reaproveitar os dados da fatura em todo o projeto."],
   ["Desenhar o unifilar do zero ou pagar pelo desenho a cada projeto.", "Revisar os cálculos e o unifilar no modelo validado para a concessionária e a fase do projeto."],
-  ["Montar a proposta e calcular o retorno em arquivos separados.", "Gerar um PDF com economia projetada e prazo de retorno."],
+  ["Montar a proposta e calcular o retorno em arquivos separados.", "Gerar um PDF com a economia estimada projetada e a previsão de retorno."],
   ["Conferir a versão de cada arquivo antes do protocolo.", "Revisar a lista de documentos e exportar o dossiê em .ZIP."],
   ["Buscar em conversas quem já assinou ou pagou.", "Ver o andamento de cada cliente no CRM, do contato à instalação."],
 ];

@@ -31,7 +31,7 @@ export function Invoice() {
 
 export function Projection() {
   return (
-    <svg className={s.chart} role="img" aria-label="Exemplo de fluxo de caixa acumulado com retorno no quarto ano" viewBox="0 0 424 152">
+    <svg className={s.chart} role="img" aria-label="Payback estimado — exemplo de fluxo de caixa acumulado" viewBox="0 0 424 152">
       <g fill="none" stroke="var(--border)">
         <path d="M12 12h400M12 48h400M12 84h400M12 120h400M12 12v108M92 12v108M172 12v108M252 12v108M332 12v108M412 12v108" />
         <path d="M12 84H412" stroke="var(--ink-muted)" strokeDasharray="4 4" />
