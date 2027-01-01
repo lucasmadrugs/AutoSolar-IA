@@ -115,6 +115,42 @@ def test_visual_standard_and_embedded_serif(case, kind, title):
             assert descriptor["/FontFile2"].get_data()
 
 
+@pytest.mark.parametrize("kind", ["contract", "delivery"])
+def test_equipment_table_has_callout_caption_and_source(case, kind):
+    html = _html(case, kind)
+    callout = "conforme a Tabela 1"
+    title = "Tabela 1 — Equipamentos do sistema"
+    source = "Fonte: projeto DEMO-026 e fichas técnicas do catálogo."
+    assert html.count("<table") == html.count("<caption>") == 1
+    assert re.search(rf"<p>[^<]*{callout}\.", html)
+    assert html.index(callout) < html.index(f"<caption>{title}</caption>") < html.index("<thead>")
+    assert html.index("</table>") < html.index(source)
+    assert 'aria-describedby="equipment-source"' in html and 'id="equipment-source"' in html
+    assert html.count('scope="col"') == 4
+    assert re.search(r"\.table-source\s*\{[^}]*font-size: 10pt", html)
+    assert re.search(r"table\s*\{[^}]*border-top:[^}]*border-bottom:", html)
+    assert re.search(r"th\s*\{[^}]*border-bottom:", html)
+    assert not re.search(r"(?:table|th|td)\s*\{[^}]*border(?:-left|-right)?:", html)
+
+    pdf = render_contract(html)
+    pages = _pages(pdf)
+    assert sum(page.count(title) for page in pages) == 1
+    page = next(page for page in pages if title in page)
+    assert page.index(callout) < page.index(title) < page.index("Fabricante e modelo")
+    assert page.index("LX-550") < page.index("CX-6000") < page.index(source)
+
+    # O WeasyPrint transforma unidades CSS em pontos pela matriz da página.
+    source_sizes = []
+
+    def measure_source(text, cm, tm, font, size):
+        if "Fonte:" in text:
+            source_sizes.append(size * abs(cm[3] * tm[3]))
+
+    reader = PdfReader(BytesIO(pdf))
+    reader.pages[pages.index(page)].extract_text(visitor_text=measure_source)
+    assert source_sizes == pytest.approx([10], abs=.01)
+
+
 def test_contract_pdf_real_text_and_paper(case, tmp_path):
     pdf = render_contract(_html(case))
     pages = _pages(pdf)
@@ -152,6 +188,7 @@ def test_selected_terms_and_corporate_signer(case, mode, present, absent):
     p.proposal_config["contract"]["mode"] = mode
     text = " ".join(_pages(render_contract(_html(case))))
     assert all(x in text for x in [*present, p.client_document, "Joana Exemplo", "RG DEMO-991"])
+    assert "conforme a Tabela 1" in text
     assert all(x not in text for x in [*absent, "CPF ", "123.456.789-09"])
 
 
@@ -167,6 +204,8 @@ def test_annexes_separate_and_no_presigned_checks(case, kind, phrases):
     assert "Preço, prazos" not in text and "[X]" not in text and "☑" not in text
     if kind == "delivery":
         assert html.count('<span class="check"></span>') == 6
+    else:
+        assert "<table" not in html and "Tabela 1" not in text
 
 
 def test_missing_data_and_unsafe_text_block_each_export(case):
@@ -234,6 +273,8 @@ def test_battery_only_from_project_and_exact_specs(case):
     text = " ".join(_pages(render_contract(_html(case))))
     for item in ("Sistema híbrido", "LFP-5000", "72 meses", "DoD", "Luzes", "Chuveiro", "2 × 5 kWh", "38.800,00"):
         assert item in text
+    assert text.index("Tabela 1 — Equipamentos do sistema") < text.index("LFP-5000")
+    assert text.index("LFP-5000") < text.index("Fonte: projeto DEMO-026, proposta comercial e fichas técnicas do catálogo.")
     assert "24.007" not in text
     values["backup"] = "Sem EPS"
     html = _html(case)

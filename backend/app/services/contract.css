@@ -41,11 +41,19 @@ p { margin: 0 0 1.5mm; text-align: justify; text-indent: 1.25cm; orphans: 2; wid
 .panel p:last-child { margin-bottom: 0 }
 .panel h3 { margin-top: 0 }
 .chapter { break-before: page; border-top: 2pt solid var(--ink) }
-table { border-collapse: collapse; width: 100%; table-layout: fixed; margin: 2mm 0; font-size: 10pt; line-height: 1.2 }
-th, td { border-bottom: .6pt solid #bac6ce; padding: 1.5mm; text-align: left; vertical-align: top }
-th { background: var(--wash); color: var(--ink) }
+.equipment { break-inside: avoid }
+table {
+  border-collapse: collapse; width: 100%; table-layout: fixed;
+  border-top: .8pt solid var(--ink); border-bottom: .8pt solid var(--ink);
+  font-size: 10pt; line-height: 1.2
+}
+caption { caption-side: top; font-size: 12pt; font-weight: bold; text-align: center; padding-bottom: 1mm }
+th, td { padding: 1mm; text-align: left; vertical-align: top }
+th { border-bottom: .6pt solid var(--ink); background: var(--wash); color: var(--ink) }
+.table-source { font-size: 10pt; line-height: 1.2; text-indent: 0; text-align: left; margin: 1mm 0 2mm }
 tr, section, .item { break-inside: avoid }
 .lines, .change { white-space: pre-line }
 .signatures { display: flex; justify-content: space-between; padding-top: 10mm; font-size: 10pt }
 .signatures div { width: 47%; border-top: .7pt solid #354652; padding-top: 1.5mm }
+.checklist p { margin: 0 }
 .check { display: inline-block; width: 3mm; height: 3mm; border: .8pt solid #354652; margin-right: 2mm }

@@ -17,6 +17,8 @@ from app.services.entitlement_service import format_cnpj
 from app.services.pdf_service import _fmt_brl, _load_upload_as_data_uri, _number, _palette
 
 MODEL = "v1"
+# O contrato e o termo são documentos independentes, cada um com uma única tabela.
+EQUIPMENT_REF = "Tabela 1"
 WARNING = "Minuta gerada a partir dos dados do projeto — revise com seu advogado antes de assinar"
 TITLES = {
     "contract": "Contrato de sistema fotovoltaico",
@@ -46,7 +48,7 @@ def _parties(p, profile, t, data):
       · <span style="white-space:nowrap">{_number(p.system_power_kwp)} kWp.</span></p>"""
 
 
-def _equipment(p, a, data):
+def _equipment(p, a, data, introduction):
     t = a.contract
     rows = ""
     for item in data.products:
@@ -59,16 +61,29 @@ def _equipment(p, a, data):
         capacity = p.sizing_details["bom"]["values"]["kwh"]
         rows += f"""<tr><td>Bateria</td><td>{esc(b['fabricante'])} · {esc(b['modelo'])}</td>
           <td>{b['quantidade']:g} × {_number(capacity)} kWh</td><td>{t.battery_warranty_months} meses</td></tr>"""
-    return f"""<table><thead><tr><th style="width:17%">Equipamento</th><th style="width:39%">Fabricante e modelo</th>
-      <th style="width:22%">Quantidade e porte</th><th>Garantia de fábrica</th></tr></thead><tbody>{rows}</tbody></table>"""
+    # A garantia da bateria vem das condições da proposta, não da ficha do kit.
+    proposal = ", proposta comercial" if data.battery else ""
+    return f"""<div class="equipment">
+      <p>{esc(introduction)}</p>
+      <table aria-describedby="equipment-source">
+        <caption>{EQUIPMENT_REF} — Equipamentos do sistema</caption>
+        <thead><tr><th scope="col" style="width:18%">Equipamento</th>
+          <th scope="col" style="width:35%">Fabricante e modelo</th>
+          <th scope="col" style="width:21%">Quantidade e porte</th>
+          <th scope="col">Garantia de fábrica</th></tr></thead>
+        <tbody>{rows}</tbody>
+      </table>
+      <p class="table-source" id="equipment-source">Fonte: projeto {esc(p.code)}{proposal} e fichas técnicas do catálogo.</p>
+      </div>"""
 
 
 def _scope(p, a, data):
     services = a.contract.mode == "services"
     supply = (
         "O cliente compra o kit diretamente do fornecedor e recebe dele a nota fiscal. "
-        "A integradora cobra apenas os serviços e confere a compatibilidade antes de instalar."
-        if services else "A integradora fornece o kit identificado abaixo e executa a instalação."
+        "A integradora cobra apenas os serviços e verifica a compatibilidade do kit antes da instalação, "
+        f"conforme a {EQUIPMENT_REF}."
+        if services else f"A integradora fornece e instala o kit conforme a {EQUIPMENT_REF}."
     )
     v = (p.sizing_details.get("bom") or {}).get("values", {})
     adjustments = ""
@@ -76,7 +91,7 @@ def _scope(p, a, data):
         adjustments = (f" Inclinação de {_number(v['tilt'])}°, azimute de {_number(v['azimuth'])}°, "
                        f"ganho de {_number(v['gain'])}% e sombra de {_number(v['shade'])}%.")
     source = a.irradiation_detail if a.irradiation_source == "NASA POWER" else a.irradiation_source
-    return f"""<h2>Objeto e limites do fornecimento</h2><p>{supply}</p>{_equipment(p, a, data)}
+    return f"""<h2>Objeto e limites do fornecimento</h2>{_equipment(p, a, data, supply)}
       <p class="lines"><b>Inclui</b> · {esc(a.included_services.strip())}</p>
       <p class="lines"><b>Exclui</b> · {esc(a.exclusions.strip())}</p>
       <p>Salvo inclusão expressa acima, adequação do padrão de entrada, reforço estrutural, obras civis e taxas
@@ -155,12 +170,13 @@ def _execution(p, a, data):
 
 def _closing(p, profile, a):
     t = a.contract
+    table_ref = f'<span style="white-space:nowrap">{EQUIPMENT_REF}</span>'
     seller = "vendedor direto do kit" if t.mode == "services" else "integrador"
     share = ("Não há fornecedores indicados para receber dados."
              if t.suppliers.casefold().strip() == "nenhum"
              else f"Fornecedores autorizados para as tarefas contratadas · {esc(t.suppliers)}.")
     return f"""<div class="chapter"><h2>Proteção das partes e encerramento</h2>
-      <h3>Garantia dos produtos</h3><p>Os prazos de fábrica estão no quadro de equipamentos.
+      <h3>Garantia dos produtos</h3><p>Os prazos de fábrica constam da {table_ref}.
       Para solicitar atendimento, apresente nota fiscal, número de série e descrição da falha ao fabricante
       por meio do {seller}. O início da cobertura segue o certificado de cada produto.</p>
       <h3>Garantia da instalação</h3><p>A integradora responde pela execução por {a.workmanship_months} meses
@@ -178,8 +194,8 @@ def _closing(p, profile, a):
       receberá apenas os dados necessários ao processo. {share} O cliente pode exercer seus direitos
       pelo contato da integradora.</p>
       <h3>Foro e documentos vinculados</h3><p>Foro indicado · {esc(t.venue)}, preservados o foro do consumidor
-      e outras competências legais obrigatórias. As partes devem conferir a proposta {esc(p.code)} e o quadro
-      de equipamentos. A procuração para homologação e o termo de entrega são anexos separados, válidos
+      e outras competências legais obrigatórias. As partes devem conferir a {table_ref} e a proposta {esc(p.code)}.
+      A procuração para homologação e o termo de entrega são anexos separados, válidos
       apenas quando emitidos e assinados.</p></div>"""
 
 
@@ -205,9 +221,11 @@ def _annex(kind, p, a, data):
             if p.sizing_details["bom"]["values"]["backup"] != "Sem EPS":
                 checks.append("Teste das cargas de backup")
         checklist = "".join(f'<p class="item"><span class="check"></span>{item}</p>' for item in checks)
-        return f"""{_equipment(p, a, data)}<h2>Vistoria conjunta</h2>
-          <p>Marquem somente os itens conferidos em campo. Anexem o registro datado com evidências e pendências.</p>
-          {checklist}<div class="panel"><p class="item"><span class="check"></span>Aceite após conferência integral</p>
+        introduction = (f"Confiram os equipamentos conforme a {EQUIPMENT_REF}. Marquem somente os itens verificados "
+                        "em campo e anexem o registro datado com evidências e pendências.")
+        return f"""<h2>Vistoria conjunta</h2>{_equipment(p, a, data, introduction)}
+          <div class="checklist">{checklist}</div>
+          <div class="panel"><p class="item"><span class="check"></span>Aceite após conferência integral</p>
           <p class="item"><span class="check"></span>Com pendências · anexar correções, responsáveis e datas acordadas</p></div>
           <p>Sem escolha expressa não há aceite. A garantia de instalação de {a.workmanship_months} meses começa
           na entrega registrada. Este termo não substitui a autorização da distribuidora nem limita direitos legais.</p>"""

@@ -40,8 +40,10 @@ Contrato, procuração, termo de entrega e aditivo usam papel A4 branco nos dois
 
 O CSS solicita Times New Roman primeiro. No ambiente de geração do exemplo, o WeasyPrint incorporou **Liberation Serif** regular e negrito, como confirma `pdffonts`. A referência é visual e não atesta conformidade integral com a NBR 14724. Essa folha de estilo se aplica apenas às quatro minutas.
 
+O contrato e o termo de entrega são documentos independentes. Em cada um, o texto chama a **Tabela 1 — Equipamentos do sistema** antes dos dados. O título fica acima e a fonte, em 10 pt, abaixo. A tabela usa três linhas horizontais, no topo, sob o cabeçalho e na base, com as laterais abertas. A fonte identifica o projeto e as fichas técnicas do catálogo. Quando há bateria, inclui também a proposta comercial, que informa o prazo de garantia. A procuração e o aditivo não têm tabelas, quadros ou figuras.
+
 ## Exemplo fictício
 
-[PDF pesquisável](evidencias/contrato/contrato-ficticio.pdf) · [Tema claro](evidencias/contrato/light.png) · [Tema escuro](evidencias/contrato/dark.png)
+[Contrato](evidencias/contrato/contrato-ficticio.pdf) · [Termo de entrega](evidencias/contrato/entrega-ficticia.pdf) · [Tema claro](evidencias/contrato/light.png) · [Tema escuro](evidencias/contrato/dark.png)
 
 O exemplo usa dados sintéticos do teste de PDF. As capturas usam o componente real da proposta em Chromium local com respostas simuladas. O teste visual de papel renderiza todas as páginas com Poppler. A extração automática confere os textos e a estrutura marcada do arquivo.
