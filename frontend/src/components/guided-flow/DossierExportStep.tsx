@@ -36,6 +36,7 @@ import {
   downloadHomologationZip,
   getProjectHomologation,
 } from "@/lib/api";
+import type { ProjectAutosaveCoordinator } from "@/hooks/useProjectAutosave";
 import { formatDocumentDisplayName } from "@/lib/documentDisplayNames";
 import type {
   EtapaFluxoId,
@@ -50,6 +51,9 @@ interface DossierExportStepProps {
   flow: GuidedFlowResponse;
   onNavigateEtapa: (etapa: EtapaFluxoId) => void;
   onExportCompleted: () => Promise<void>;
+  coordinator?: ProjectAutosaveCoordinator | null;
+  onProjectUpdated?: (updated: Project) => void;
+  onReloadProject?: () => Promise<void>;
 }
 
 export function DossierExportStep({
@@ -57,6 +61,9 @@ export function DossierExportStep({
   flow,
   onNavigateEtapa,
   onExportCompleted,
+  coordinator = null,
+  onProjectUpdated,
+  onReloadProject,
 }: DossierExportStepProps) {
   const [dossier, setDossier] = useState<HomologationDossier | null>(null);
   const [loading, setLoading] = useState(true);
@@ -440,7 +447,7 @@ export function DossierExportStep({
                   })}
                 </ul>
 
-                {/* Downloads avulsos rápidos e prévia visual resumida */}
+                {/* Downloads avulsos rápidos e editor inline A4 */}
                 <div className="flex flex-wrap gap-2 pt-1">
                   <Button
                     id="btn-open-abnt-preview"
@@ -454,7 +461,7 @@ export function DossierExportStep({
                     className="min-h-11 text-xs"
                   >
                     <Eye className="h-3.5 w-3.5 text-[var(--ink)]" aria-hidden="true" />
-                    Visualizar prévia resumida
+                    Abrir editor de documentos (A4)
                   </Button>
                   {(
                     [
@@ -566,6 +573,10 @@ export function DossierExportStep({
           project={project}
           flow={flow}
           dossier={dossier}
+          coordinator={coordinator}
+          onProjectUpdated={onProjectUpdated}
+          onDossierUpdated={(next) => setDossier(next)}
+          onReloadProject={onReloadProject}
           onDownloadDoc={(docKey) => void handleIndividualDoc(docKey)}
           exporting={exporting}
         />

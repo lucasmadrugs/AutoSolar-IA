@@ -1027,6 +1027,12 @@ function ProjectDetailContent() {
           <DossierExportStep
             project={project}
             flow={flow}
+            coordinator={coordinator}
+            onReloadProject={reloadProjectAndFlow}
+            onProjectUpdated={(updated) => {
+              setProject(updated);
+              void refreshFlow(updated.id);
+            }}
             onNavigateEtapa={handleSelectEtapa}
             onExportCompleted={async () => {
               await refreshFlow(project.id);
@@ -1057,6 +1063,10 @@ function ProjectDetailContent() {
             />
             <CommercialProposalTab
               onSaved={refreshSavedProject}
+              onProjectUpdated={(updated) => {
+                setProject(updated);
+                void refreshFlow(updated.id);
+              }}
               key={`${project.id}-${project.utility_company}-${reloadNonce}`}
               project={project}
               coordinator={coordinator}

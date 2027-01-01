@@ -116,10 +116,18 @@ export function FinalReviewStep({
   const style = READINESS_STYLES[rev.estado_prontidao] || READINESS_STYLES.estudo_com_pendencias;
   const StatusIcon = style.icon;
 
-  // Agrupa pendências por etapa/documento na ordem do fluxo
-  const grouped = rev.pendencias.reduce<Record<string, PendenciaItem[]>>((acc, item) => {
-    if (flow.ess_review?.items.some((i) => item.codigo === i.code)) return acc;
-    if (flow.ess_review?.allocation_errors.length && item.codigo === "CHK_CREDIT_ALLOCATION") return acc;
+  // Separa bloqueios de exportação de avisos/pendências sem bloqueio
+  const visiblePendencias = rev.pendencias.filter((item) => {
+    if (flow.ess_review?.items.some((i) => item.codigo === i.code)) return false;
+    if (flow.ess_review?.allocation_errors.length && item.codigo === "CHK_CREDIT_ALLOCATION") return false;
+    return true;
+  });
+  const blockingPendencias = visiblePendencias.filter((item) => item.severidade === "erro_grave");
+  const warningPendencias = visiblePendencias.filter((item) => item.severidade !== "erro_grave");
+  const extraBlockers = (rev.bloqueios_exportacao ?? []).filter(
+    (msg) => !blockingPendencias.some((p) => p.o_que_falta === msg || p.titulo === msg),
+  );
+  const warningGrouped = warningPendencias.reduce<Record<string, PendenciaItem[]>>((acc, item) => {
     const key = item.grupo_etapa || "Revisão final";
     if (!acc[key]) acc[key] = [];
     acc[key].push(item);
@@ -251,13 +259,6 @@ export function FinalReviewStep({
         />
       )}
 
-      {!!rev.avisos_equipamentos?.length && (
-        <div id="equipment-warnings" role="status" className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-4 text-sm text-[var(--ink)]">
-          <strong>Aviso sem bloqueio de exportação</strong>
-          {rev.avisos_equipamentos.map(warning => <p key={warning}>{warning}</p>)}
-        </div>
-      )}
-
       {flow.ess_review && (
         <EssReview
           key={projectId}
@@ -269,60 +270,156 @@ export function FinalReviewStep({
         />
       )}
 
-      {/* Lista Única de Pendências e Erros Graves Agrupados por Etapa */}
-      <Card>
-        <CardHeader className="border-b border-[var(--border)] pb-3">
-          <CardTitle className="font-sans text-base">
-            Pendências e verificações automáticas
-          </CardTitle>
-          <CardDescription className="text-xs">
-            Use os links diretos para corrigir cada campo.
-          </CardDescription>
-        </CardHeader>
+      {/* Bloqueios de exportação (separados de avisos) */}
+      <section id="final-review-blockers" aria-labelledby="heading-final-review-blockers">
+        <Card>
+          <CardHeader className="border-b border-[var(--border)] pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle id="heading-final-review-blockers" className="font-sans text-base">
+                  Bloqueios de exportação
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Erros graves ou campos obrigatórios que impedem exportar o pacote até correção.
+                </CardDescription>
+              </div>
+              <Badge
+                variant={blockingPendencias.length + extraBlockers.length > 0 ? "destructive" : "emerald"}
+                className="tabular-nums"
+              >
+                {blockingPendencias.length + extraBlockers.length} bloqueio(s)
+              </Badge>
+            </div>
+          </CardHeader>
 
-        <CardContent className="space-y-5 p-5">
-          {rev.pendencias.length === 0 ? (
-            <StatusAlert
-              severity="success"
-              severityLabel="Conferido"
-              title="Nenhuma pendência encontrada na conferência automática"
-              description="Confirme a revisão técnica abaixo para seguir ao Dossiê."
-            />
-          ) : Object.keys(grouped).length === 0 ? (
-            <p className="text-xs text-[var(--ink-muted)]">
-              {flow.ess_review
-                ? "Conclua as conferências da ESS acima."
-                : "Revise os itens pendentes indicados acima antes de seguir ao Dossiê."}
-            </p>
-          ) : (
-            Object.entries(grouped).map(([groupTitle, items]) => (
-              <div key={groupTitle} className="space-y-2.5">
-                <h4 className="flex items-center gap-2 border-b border-[var(--border)] pb-1.5 text-xs font-semibold text-[var(--ink-muted)]">
-                  <span>{groupTitle}</span>
-                  <span className="rounded-[var(--radius-stamp)] border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums text-[var(--ink)]">
-                    {items.length}
-                  </span>
-                </h4>
+          <CardContent className="space-y-3 p-5">
+            {blockingPendencias.length === 0 && extraBlockers.length === 0 ? (
+              <p className="m-0 text-xs font-medium text-[var(--success-text)]">
+                Nenhum bloqueio de exportação aberto.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {blockingPendencias.map((item, idx) => (
+                  <li
+                    key={`${item.codigo}-blk-${idx}-${item.o_que_falta.slice(0, 24)}`}
+                    className="flex flex-col gap-3 rounded-[var(--radius-sheet)] border border-dashed border-[var(--danger)] bg-[var(--danger-bg)] p-3.5 sm:flex-row sm:items-start sm:justify-between"
+                  >
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Stamp status="bloqueado" label="Erro grave · Bloqueia exportação" />
+                        <p className="text-xs font-bold text-[var(--ink)]">{item.titulo}</p>
+                      </div>
+                      <p className="text-xs leading-relaxed text-[var(--ink)]/90">
+                        <strong>O que corrigir:</strong> {item.o_que_falta}
+                      </p>
+                      <p className="text-[11.5px] text-[var(--ink-muted)]">
+                        <strong>Regra / norma:</strong> {item.por_que_exigido} ·{" "}
+                        <span className="font-mono font-semibold text-[var(--ink)]">
+                          {item.norma_ref}
+                        </span>
+                      </p>
+                    </div>
+                    {item.etapa_destino !== "revisao_final" && (
+                      <Button
+                        id={`btn-fix-${item.codigo}-${idx}`}
+                        type="button"
+                        size="sm"
+                        variant="navy"
+                        aria-label={`Corrigir: ${item.titulo}`}
+                        onClick={() =>
+                          onJumpToIssue(
+                            item.etapa_destino,
+                            item.subetapa_destino,
+                            item.campo_destino,
+                          )
+                        }
+                        className="min-h-11 shrink-0 self-start text-xs"
+                      >
+                        Corrigir
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden={true} />
+                      </Button>
+                    )}
+                  </li>
+                ))}
+                {extraBlockers.map((msg, idx) => (
+                  <li
+                    key={`extra-blk-${idx}`}
+                    className="rounded-[var(--radius-sheet)] border border-dashed border-[var(--danger)] bg-[var(--danger-bg)] p-3.5 text-xs text-[var(--danger-text)]"
+                  >
+                    <Stamp status="bloqueado" label="Bloqueia exportação" />{" "}
+                    <span className="ml-1 font-medium">{msg}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </section>
 
-                <ul className="space-y-2">
-                  {items.map((item, idx) => {
-                    const isSevere = item.severidade === "erro_grave";
-                    return (
+      {/* Avisos e pendências sem bloqueio (separados de bloqueios) */}
+      <section id="final-review-warnings" aria-labelledby="heading-final-review-warnings">
+        <Card>
+          <CardHeader className="border-b border-[var(--border)] pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle id="heading-final-review-warnings" className="font-sans text-base">
+                  Avisos sem bloqueio de exportação
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Verificações informativas (ex.: INMETRO do módulo) e pendências não bloqueantes.
+                </CardDescription>
+              </div>
+              <Badge
+                variant={(rev.avisos_equipamentos?.length ?? 0) + warningPendencias.length > 0 ? "amber" : "emerald"}
+                className="tabular-nums"
+              >
+                {(rev.avisos_equipamentos?.length ?? 0) + warningPendencias.length} aviso(s)
+              </Badge>
+            </div>
+          </CardHeader>
+
+          <CardContent className="space-y-5 p-5">
+            {!!rev.avisos_equipamentos?.length && (
+              <div
+                id="equipment-warnings"
+                role="status"
+                className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-4 text-sm text-[var(--ink)]"
+              >
+                <strong>Aviso sem bloqueio de exportação</strong>
+                {rev.avisos_equipamentos.map((warning) => (
+                  <p key={warning} className="mt-1 text-xs leading-relaxed">
+                    {warning}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {warningPendencias.length === 0 && !rev.avisos_equipamentos?.length ? (
+              <StatusAlert
+                severity="success"
+                severityLabel="Conferido"
+                title="Nenhum aviso ou pendência aberta na conferência automática"
+                description="Confirme a revisão técnica abaixo para seguir ao Dossiê."
+              />
+            ) : (
+              Object.entries(warningGrouped).map(([groupTitle, items]) => (
+                <div key={groupTitle} className="space-y-2.5">
+                  <h4 className="flex items-center gap-2 border-b border-[var(--border)] pb-1.5 text-xs font-semibold text-[var(--ink-muted)]">
+                    <span>{groupTitle}</span>
+                    <span className="rounded-[var(--radius-stamp)] border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums text-[var(--ink)]">
+                      {items.length}
+                    </span>
+                  </h4>
+
+                  <ul className="space-y-2">
+                    {items.map((item, idx) => (
                       <li
                         key={`${item.codigo}-${idx}-${item.o_que_falta.slice(0, 24)}`}
-                        className={cn(
-                          "flex flex-col gap-3 rounded-[var(--radius-sheet)] border p-3.5 sm:flex-row sm:items-start sm:justify-between",
-                          isSevere
-                            ? "border-[var(--danger)] border-dashed bg-[var(--danger-bg)]"
-                            : "border-[var(--warning-border)] bg-[var(--surface-subtle)]/55",
-                        )}
+                        className="flex flex-col gap-3 rounded-[var(--radius-sheet)] border border-[var(--warning-border)] bg-[var(--surface-subtle)]/55 p-3.5 sm:flex-row sm:items-start sm:justify-between"
                       >
                         <div className="min-w-0 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2">
-                            <Stamp
-                              status={isSevere ? "bloqueado" : "pendencia"}
-                              label={isSevere ? "Erro grave · Bloqueia exportação" : "Aviso · Pendência"}
-                            />
+                            <Stamp status="pendencia" label="Aviso · Sem bloqueio" />
                             <p className="text-xs font-bold text-[var(--ink)]">{item.titulo}</p>
                           </div>
 
@@ -342,7 +439,7 @@ export function FinalReviewStep({
                             id={`btn-fix-${item.codigo}-${idx}`}
                             type="button"
                             size="sm"
-                            variant={isSevere ? "navy" : "outline"}
+                            variant="outline"
                             aria-label={`Corrigir: ${item.titulo}`}
                             onClick={() =>
                               onJumpToIssue(
@@ -358,14 +455,14 @@ export function FinalReviewStep({
                           </Button>
                         )}
                       </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
+                    ))}
+                  </ul>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      </section>
 
       {/* Navegação da Etapa 6 */}
       <div className="surface-sheet flex flex-wrap items-center justify-between gap-3 p-4">
