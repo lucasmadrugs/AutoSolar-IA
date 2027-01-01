@@ -9,6 +9,8 @@ Plataforma SaaS completa projetada para integradores de energia solar no Brasil,
 - **Publicar com URL HTTPS Permanente no Render.com (Grátis):** [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/lucasmadrugs/AutoSolar-IA)
   - Usa o [`Dockerfile`](Dockerfile) unificado + [`render.yaml`](render.yaml) para publicar frontend e backend na mesma URL pública.
 
+Para testar a jornada sem dados reais, use o [seed local de homologação](docs/seed-homologacao.md).
+
 ## Stack Tecnológica
 
 - **Frontend (`/frontend`):** Next.js 16 (App Router), TypeScript, Tailwind CSS, Shadcn/UI e Lucide Icons.
