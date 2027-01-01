@@ -103,7 +103,6 @@ def export_manifest(manifest):
             key = name.split("/")[1] if name.startswith("Anexos/") else name
             documents[key] = item["sha256"]
         return {
-            "portal_upload_precheck": manifest.get("portal_upload_precheck"),
             "review": templates.get("review"),
             "rules": templates.get("version"),
             "sources": {key: source["sha256"] for key, source in (templates.get("sources") or {}).items()},
@@ -151,7 +150,6 @@ def export_manifest(manifest):
         "ess_review": manifest.get("ess_review"),
         "blockers": manifest.get("blockers"),
         "crosscheck": manifest.get("crosscheck"),
-        "portal_upload_precheck": manifest.get("portal_upload_precheck"),
         "approval": {
             "approved_by": "Revisão interna de estudo",
             "declaration": (manifest.get("approval") or {}).get("declaration") or "",
