@@ -27,6 +27,12 @@ def _emit(event: str, **fields) -> None:
     _log.info(json.dumps({"event": event, "correlation_id": _correlation.get(), **fields}))
 
 
+def internal_failure(exc: Exception) -> None:
+    # Nunca serializar mensagem, argumentos, corpo da requisição ou traceback.
+    cause = exc.__cause__ or exc
+    _emit("internal_error", exception_type=type(cause).__name__)
+
+
 def alert(reason: str) -> None:
     """Ponto de integração do monitor. Aceita apenas códigos internos constantes."""
     _emit("operations_alert", reason=reason)

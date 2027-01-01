@@ -1,13 +1,16 @@
+import json
+import logging
 import runpy
 from pathlib import Path
 
 import pytest
 from app.core.config import Settings
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 
 @pytest.mark.parametrize("production", [False, True])
-def test_security_headers_and_schema(monkeypatch, production, tmp_path):
+def test_security_headers_and_schema(monkeypatch, production, tmp_path, caplog):
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
     from app.core import database
@@ -26,14 +29,43 @@ def test_security_headers_and_schema(monkeypatch, production, tmp_path):
     def fail():
         raise RuntimeError("Falha simulada")
 
+    @app.get("/test-explicit-error")
+    def explicit():
+        raise HTTPException(500, detail="Falha simulada", headers={"X-Internal": "privado"})
+
+    @app.get("/test-domain-error")
+    def domain():
+        raise HTTPException(429, detail="Aguarde.", headers={"Retry-After": "10"})
+
+    monkeypatch.setattr(logging.getLogger("autosolar.operations"), "propagate", True)
+    caplog.set_level("INFO", logger="autosolar.operations")
     client = TestClient(app, raise_server_exceptions=False)
-    cases = {"/health": 200, "/api/absent": 404, "/test-error": 500}
+    domain_response = client.get("/test-domain-error")
+    assert domain_response.json() == {"detail": "Aguarde."}
+    assert domain_response.headers["retry-after"] == "10"
+    cases = {"/health": 200, "/api/absent": 404, "/test-error": 500, "/test-explicit-error": 500}
     cases.update(
         dict.fromkeys(("/docs", "/redoc", "/openapi.json"), 404 if production else 200)
     )
     for path, expected in cases.items():
         response = client.get(path)
         assert response.status_code == expected
+        if expected == 500:
+            assert response.json() == {
+                "code": "internal_error",
+                "detail": "Não foi possível concluir a solicitação. Tente novamente.",
+            }
+            assert response.headers["X-Correlation-ID"]
+            diagnostics = [json.loads(r.getMessage()) for r in caplog.records if r.name == "autosolar.operations"]
+            assert any(
+                event.get("event") == "internal_error"
+                and event["correlation_id"] == response.headers["X-Correlation-ID"]
+                and event["exception_type"] == ("RuntimeError" if path == "/test-error" else "HTTPException")
+                for event in diagnostics
+            )
+            assert "Falha simulada" not in str(diagnostics)
+            assert "X-Internal" not in response.headers
+            assert response.headers["cache-control"] == "no-store"
         headers = response.headers
         assert headers["x-content-type-options"] == "nosniff"
         assert headers["x-frame-options"] == "DENY"
