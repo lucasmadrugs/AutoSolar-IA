@@ -3,7 +3,13 @@ import { FileCheck2, Layers, LockKeyhole } from "lucide-react";
 import { AutoSolarLogo } from "@/components/brand/AutoSolarLogo";
 import { acesso, contato, ctaPrincipal, landingConfig, navegacao } from "./landingConfig";
 import { distribuidoras } from "./distribuidoras";
-import { UtilitySearch } from "./UtilitySearch";
+import dynamic from "next/dynamic";
+
+// Abaixo da dobra e com o catálogo de concessionárias: chunk separado,
+// fora do JS inicial da hero. SSR mantido (HTML completo, Genie intacto).
+const UtilitySearch = dynamic(() =>
+  import("./UtilitySearch").then((m) => m.UtilitySearch),
+);
 import { StartButton } from "./Hero";
 import s from "./landing.module.css";
 
@@ -62,7 +68,7 @@ export function Footer({ hasSession }: { hasSession: boolean }) {
       <div className={`${s.container} ${s.footer}`}>
         <div>
           <a className={s.brand} href="#inicio" aria-label="AutoSolar IA, voltar ao início">
-            <AutoSolarLogo variant="dark" />
+            <AutoSolarLogo variant="dark" loading="lazy" />
           </a>
           <p>{landingConfig.descricao}</p>
           <p>{landingConfig.razaoSocial}</p>

@@ -158,6 +158,10 @@ test("contraste WCAG AA calculado diretamente de tokens.css nos modos claro e es
   const darkVars = parseVars(extractBlock(tokensCss, 'html[data-theme="dark"]'), lightVars);
 
   const textPairs = [
+    ["--on-solid", "--success-hover", "botão de sucesso em hover"],
+    ["--on-solid", "--danger-hover", "botão destrutivo em hover"],
+    ["--active-fg", "--active-bg-hover", "botão ativo em hover"],
+    ["--on-amber", "--amber-600", "botão âmbar em hover"],
     ["--ink", "--surface", "texto principal sobre cartão"],
     ["--ink", "--surface-subtle", "texto principal sobre fundo sutil"],
     ["--ink-secondary", "--surface", "texto secundário sobre cartão"],
@@ -184,16 +188,15 @@ test("contraste WCAG AA calculado diretamente de tokens.css nos modos claro e es
   ];
 
   const uiPairsCommon = [
+    ["--control-border", "--surface", "borda de campo sobre cartão"],
+    ["--control-border", "--surface-subtle", "borda de campo sobre fundo sutil"],
+    ["--control-border", "--surface-elevated", "borda de campo sobre painel"],
+    ["--danger-icon", "--danger-bg", "borda de campo inválido"],
     ["--amber-400", "--chrome-dark", "ícone/anel âmbar sobre chrome escuro"],
     ["--control-checked-bg", "--surface", "checkbox/radio marcado sobre cartão"],
     ["--success-icon", "--surface", "ícone sucesso sobre cartão"],
     ["--warning-icon", "--surface", "ícone aviso sobre cartão"],
     ["--danger-icon", "--surface", "ícone erro sobre cartão"],
-  ];
-
-  const darkUiExtra = [
-    ["--line", "--surface", "borda de input sobre cartão"],
-    ["--line", "--surface-subtle", "borda de controle sobre fundo sutil"],
   ];
 
   for (const [mode, vars] of [
@@ -209,11 +212,7 @@ test("contraste WCAG AA calculado diretamente de tokens.css nos modos claro e es
         `[${mode}] ${label} (${fgName} ${fg} sobre ${bgName} ${bg}): ${ratio.toFixed(2)}:1 < 4.5:1`,
       );
     }
-    const modeUiPairs = [
-      ...uiPairsCommon,
-      ...(mode === "escuro" ? darkUiExtra : []),
-    ];
-    for (const [fgName, bgName, label] of modeUiPairs) {
+    for (const [fgName, bgName, label] of uiPairsCommon) {
       const fg = resolveHex(vars, fgName);
       const bg = resolveHex(vars, bgName);
       const ratio = contrast(fg, bg);
@@ -405,5 +404,13 @@ test("barras de rolagem seguem o tema no Firefox e no WebKit, lateral escura inc
     "../src/components/admin/AdminShell.tsx",
   ]) {
     assert.match(read(file), /app-scrollbar-dark/, `${file} precisa da scrollbar do chrome escuro`);
+  }
+});
+
+test("campos usam as bordas auditadas nos estados normal e inválido", () => {
+  for (const field of ["input", "select", "textarea"]) {
+    const source = read(`../src/components/ui/${field}.tsx`);
+    assert.ok(source.includes(" border-[var(--control-border)] "), field);
+    assert.ok(source.includes("aria-[invalid=true]:border-[var(--danger-icon)]"), field);
   }
 });
