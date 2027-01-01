@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import copy
 import uuid
 from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
+from pydantic import ValidationError
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session, contains_eager, joinedload, selectinload
 
@@ -28,6 +28,7 @@ from app.schemas.project import (
     DashboardSummaryResponse,
     ProjectAttachmentResponse,
     ProjectCreate,
+    ProjectDuplicate,
     ProjectCard,
     ProjectListItem,
     ProjectResponse,
@@ -1176,32 +1177,51 @@ def duplicate_project(
     response: Response,
     db: DB,
     ctx: Tenant,
+    payload: ProjectDuplicate | None = None,
+    x_declaracao: Literal["dados-cliente-v1"] | None = Header(default=None),
 ) -> ProjectResponse:
-    """
-    Cria uma cópia independente do projeto (versao=1) sem compartilhar chaves de arquivo privado,
-    permitindo salvar rascunhos conflitantes sem perder dados de nenhuma versão.
-    O livro de concessões e a foto de identidade são vinculados por project_id; portanto,
-    a cópia nunca herda o direito de extração nem o consumo do projeto original.
-    """
+    """Um novo cliente e um rascunho independente. Sem corpo, atende ao fluxo de conflito."""
+    from app.services.quota_service import enforce_project_quota
+
     source = get_owned_project_or_403(db, project_id, ctx)
-    if source.anonimizado_lgpd:
-        raise HTTPException(status_code=422, detail="Não é possível duplicar um projeto anonimizado.")
+    if source.anonimizado_lgpd or (source.cliente and source.cliente.anonimizado_lgpd):
+        raise HTTPException(422, "Não é possível duplicar um cadastro anonimizado.")
+    if payload and not x_declaracao:
+        raise HTTPException(422, "Confirme a declaração sobre os dados do novo cliente.")
+    mode = payload.mode if payload else "project"
+    name = payload.client_name if payload else ""
+    consumption = payload.average_consumption_kwh if payload else None
+    if mode == "client" and consumption is None:
+        raise HTTPException(422, "Informe o consumo médio do novo cliente.")
+    enforce_project_quota(db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=ctx.plano)
 
-    hom_copy = copy.deepcopy(dict(source.homologation_config or {}))
-    for transient_key in ("entrance_photo_url", "breaker_photo_url", "neo_photos", "photo_history", "pending_draft_promotions"):
-        hom_copy.pop(transient_key, None)
-    if isinstance(hom_copy.get("guided_flow"), dict):
-        gf_copy = dict(hom_copy["guided_flow"])
-        for gf_strip in ("generated_fingerprints", "uploads", "art_history", "attachment_history", "pending_purges"):
-            gf_copy.pop(gf_strip, None)
-        hom_copy["guided_flow"] = gf_copy
-
-    art_copy = copy.deepcopy(dict(source.art_config or {}))
-    art_copy.pop("review", None)
-
+    # Reconstrói o estudo a partir de parâmetros explícitos. JSONs da origem podem
+    # conter identidade, arquivos assinados, aceite, coordenadas e dados da fatura.
+    equipment = {}
+    if mode == "project":
+        previous = source.sizing_details or {}
+        equipment = {
+            "module_power_wp": source.module_power_wp,
+            "module_count_override": source.module_count or None,
+            "module_doc_id": previous.get("selected_module_doc_id"),
+            "inverter_doc_id": previous.get("selected_inverter_doc_id"),
+            "inverter_quantity": previous.get("inverter_quantity"),
+        }
+    try:
+        request = QuickSizingRequest(
+            utility_company=source.utility_company,
+            connection_type=source.connection_type,
+            tariff_brl_kwh=source.tariff_brl_kwh,
+            average_consumption_kwh=consumption or 0,
+            **equipment,
+        )
+    except ValidationError as exc:
+        raise HTTPException(422, "Revise os dados elétricos do projeto de origem.") from exc
+    sizing = calculate_quick_sizing(request, db=db, integrador_id=ctx.integrador_id)
+    cliente = Cliente(integrador_id=ctx.integrador_id, nome=name)
     clone = Project(
         integrador_id=ctx.integrador_id,
-        cliente_id=source.cliente_id,
+        cliente=cliente,
         technical_profile_id=source.technical_profile_id,
         code=_generate_project_code(db),
         status="rascunho",
@@ -1209,38 +1229,27 @@ def duplicate_project(
         updated_by=ctx.usuario_id,
         last_saved_section="duplicacao",
         last_saved_fields=[],
-        draft_etapa=source.draft_etapa,
-        draft_subetapa=source.draft_subetapa,
-        client_name=source.client_name,
-        client_document=source.client_document,
-        installation_address=source.installation_address,
+        client_name=name,
         utility_company=source.utility_company,
         connection_type=source.connection_type,
-        uc_number=source.uc_number,
         consumer_class=source.consumer_class,
         subgroup=source.subgroup,
         grid_voltage=source.grid_voltage,
         tariff_brl_kwh=source.tariff_brl_kwh,
-        consumption_history=copy.deepcopy(source.consumption_history or []),
-        average_consumption_kwh=source.average_consumption_kwh,
-        module_power_wp=source.module_power_wp,
-        system_power_kwp=source.system_power_kwp,
-        module_count=source.module_count,
-        inverter_model=source.inverter_model,
-        inverter_power_kw=source.inverter_power_kw,
-        breaker_rating_a=source.breaker_rating_a,
-        ac_cable_section_mm2=source.ac_cable_section_mm2,
-        dc_cable_section_mm2=source.dc_cable_section_mm2,
-        estimated_monthly_generation_kwh=source.estimated_monthly_generation_kwh,
-        estimated_monthly_savings_brl=source.estimated_monthly_savings_brl,
-        estimated_annual_savings_brl=source.estimated_annual_savings_brl,
-        sizing_details=copy.deepcopy(source.sizing_details or {}),
-        canonical_data=copy.deepcopy(source.canonical_data or {}),
-        engineering_result=copy.deepcopy(source.engineering_result or {}),
-        proposal_config=copy.deepcopy(source.proposal_config or {}),
-        art_config=art_copy,
-        homologation_config=hom_copy,
-        notes=source.notes,
+        consumption_history=[{"month": "Estimativa", "kwh": consumption, "origin": "estimado"}] if consumption else [],
+        average_consumption_kwh=sizing.average_consumption_kwh,
+        module_power_wp=sizing.module_power_wp,
+        system_power_kwp=sizing.system_power_kwp,
+        module_count=sizing.module_count,
+        inverter_model=sizing.inverter_model,
+        inverter_power_kw=sizing.inverter_power_kw,
+        breaker_rating_a=sizing.breaker_rating_a,
+        ac_cable_section_mm2=sizing.ac_cable_section_mm2,
+        dc_cable_section_mm2=sizing.dc_cable_section_mm2,
+        estimated_monthly_generation_kwh=sizing.estimated_monthly_generation_kwh,
+        estimated_monthly_savings_brl=sizing.estimated_monthly_savings_brl,
+        estimated_annual_savings_brl=sizing.estimated_annual_savings_brl,
+        sizing_details=sizing.model_dump(),
     )
     db.add(clone)
     db.flush()
@@ -1254,7 +1263,7 @@ def duplicate_project(
         entidade="projeto",
         entidade_id=clone.id,
         ip=ctx.client_ip,
-        detalhes={"source_project_id": source.id, "clone_code": clone.code},
+        detalhes={"source_project_id": source.id, "clone_code": clone.code, "mode": mode, "declaracao": x_declaracao},
     )
     db.commit()
     set_version_headers(response, clone)

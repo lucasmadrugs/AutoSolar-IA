@@ -255,3 +255,92 @@ def test_project_lists_filter_by_stage_with_existing_filters(client):
         assert result[0]["data_instalacao"] == "2027-01-03"
         assert result[0]["status"] == "dimensionado"
         assert client.get(path, params={**params, "search": fresh["code"]}).json() == []
+
+
+@pytest.mark.parametrize("mode", ["project", "client"])
+def test_duplicate_new_client_draft_without_identity_or_signed_documents(client, mode):
+    from app.models.project import Project
+
+    register(client, "A")
+    original = create_project(client, "Origem privada")
+    pid = original["id"]
+    url = f"/api/v1/projects/{pid}"
+    with Session(database.engine) as db:
+        source = db.get(Project, pid)
+        source.client_document = "DOCUMENTO-ORIGINAL"
+        source.uc_number = "UC-ORIGINAL"
+        source.cliente.set_sensitive_data(email="origem@example.org", telefone="999999999")
+        source.canonical_data = {"private": "ASSINADO"}
+        source.engineering_result = {"private": "ASSINADO"}
+        source.art_config = {"protocol_number": "ASSINADO"}
+        source.homologation_config = {"guided_flow": {"uploads": {"art": "ASSINADO"}}, "extra": "ASSINADO"}
+        source.proposal_config = {"assinatura": "ASSINADO"}
+        source.sizing_details = {**source.sizing_details, "unknown": "ASSINADO"}
+        source.notes = "ASSINADO"
+        db.add(ProjetoAcompanhamento(tenant_id=source.integrador_id, projeto_id=pid, concluido=True))
+        db.commit()
+    payload = {"mode": mode, "client_name": "Novo cadastro", "average_consumption_kwh": 255}
+    headers = {"X-Declaracao": "dados-cliente-v1"}
+    assert client.post(url + "/duplicate", json=payload).status_code == 422
+    response = client.post(url + "/duplicate", json=payload, headers=headers)
+    assert response.status_code == 201, response.text
+    draft = response.json()
+    assert draft["status"] == "rascunho" and draft["versao"] == 1
+    assert draft["cliente_id"] and draft["cliente_id"] != original["cliente_id"]
+    assert draft["client_name"] == "Novo cadastro"
+    assert draft["utility_company"] == original["utility_company"]
+    if mode == "project":
+        assert draft["module_count"] == original["module_count"]
+    assert draft["average_consumption_kwh"] == 255
+    assert draft["attachments"] == [] and draft["crm_etapa"] == "Dimensionado"
+    assert not draft["client_document"] and not draft["installation_address"]
+    assert not draft["client_email"] and not draft["client_phone"]
+    for marker in ("Origem privada", "ASSINADO", "UC-ORIGINAL", "DOCUMENTO-ORIGINAL", "Rua do Sol"):
+        assert marker not in response.text
+    with Session(database.engine) as db:
+        clone = db.get(Project, draft["id"])
+        assert not clone.uc_number and not clone.canonical_data and not clone.engineering_result
+        assert not clone.cliente.cpf_cnpj_hash and not clone.cliente.endereco_completo
+        assert not clone.acompanhamento
+    filters = {"search": "Novo cadastro", "utility": "CPFL Paulista", "etapa": "Dimensionado"}
+    assert [p["id"] for p in client.get("/api/v1/projects", params=filters).json()] == [draft["id"]]
+    new_url = f"/api/v1/projects/{draft['id']}"
+    assert client.get(new_url + "/guided-flow").status_code == 200
+    updated = client.patch(new_url, headers={"X-Project-Version": "1"}, json={"client_phone": "123456789"})
+    assert updated.status_code == 200
+    assert client.get(url).json()["client_phone"] == "999999999"
+    register(client, "B")
+    assert client.get("/api/v1/projects", params=filters).json() == []
+    assert client.get(new_url).status_code in (403, 404)
+    assert client.post(url + "/duplicate", json=payload, headers=headers).status_code in (403, 404)
+
+
+def test_duplicate_rejects_injected_identity_and_missing_client_consumption(client):
+    register(client, "A")
+    source = create_project(client)
+    url = f"/api/v1/projects/{source['id']}/duplicate"
+    assert client.post(url, headers={"X-Declaracao": "dados-cliente-v1"}, json={"mode": "client", "client_name": "Novo"}).status_code == 422
+    assert client.post(url, headers={"X-Declaracao": "dados-cliente-v1"}, json={"mode": "project", "client_name": "Novo", "cliente_id": source["cliente_id"]}).status_code == 422
+    assert len(client.get("/api/v1/projects").json()) == 1
+
+
+def test_duplicate_quota_and_anonymization_before_creating_client(client, monkeypatch):
+    from dataclasses import replace
+
+    from app.models.cliente import Cliente
+    from app.models.project import Project
+    from app.services import quota_service
+
+    register(client, "A")
+    pid = create_project(client)["id"]
+    url = f"/api/v1/projects/{pid}/duplicate"
+    limit = replace(quota_service.get_plan_quota(None), max_projects=1)
+    monkeypatch.setattr(quota_service, "get_plan_quota", lambda plano: limit)
+    assert client.post(url).status_code == 429
+    with Session(database.engine) as db:
+        db.get(Project, pid).anonimizado_lgpd = True
+        db.commit()
+    assert client.post(url).status_code == 422
+    with Session(database.engine) as db:
+        assert db.scalar(select(func.count(Cliente.id))) == 1
+        assert db.scalar(select(func.count(Project.id))) == 1
