@@ -9,12 +9,14 @@ import {
   ClipboardCheck,
   Download,
   ExternalLink,
+  Eye,
   FileArchive,
   FileText,
   Loader2,
   ShieldCheck,
 } from "lucide-react";
 
+import { AbntDocumentPreviewModal, type AbntPreviewDocId } from "@/components/homologation/AbntDocumentPreviewModal";
 import { Stamp } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -58,6 +60,8 @@ export function DossierExportStep({
 }: DossierExportStepProps) {
   const [dossier, setDossier] = useState<HomologationDossier | null>(null);
   const [loading, setLoading] = useState(true);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState<AbntPreviewDocId>("cover");
   const [techReviewConfirmed, setTechReviewConfirmed] = useState(false);
   const [techReviewError, setTechReviewError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
@@ -436,8 +440,22 @@ export function DossierExportStep({
                   })}
                 </ul>
 
-                {/* Downloads avulsos rápidos */}
+                {/* Downloads avulsos rápidos e prévia visual resumida */}
                 <div className="flex flex-wrap gap-2 pt-1">
+                  <Button
+                    id="btn-open-abnt-preview"
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setPreviewDoc("cover");
+                      setPreviewOpen(true);
+                    }}
+                    className="min-h-11 text-xs"
+                  >
+                    <Eye className="h-3.5 w-3.5 text-[var(--ink)]" aria-hidden="true" />
+                    Visualizar prévia resumida
+                  </Button>
                   {(
                     [
                       ["access_form", "Formulário (PDF)"],
@@ -539,6 +557,19 @@ export function DossierExportStep({
           Etapa 7 de 7 · Dossiê
         </span>
       </div>
+
+      {dossier && (
+        <AbntDocumentPreviewModal
+          open={previewOpen}
+          onOpenChange={setPreviewOpen}
+          initialDoc={previewDoc}
+          project={project}
+          flow={flow}
+          dossier={dossier}
+          onDownloadDoc={(docKey) => void handleIndividualDoc(docKey)}
+          exporting={exporting}
+        />
+      )}
     </div>
   );
 }
