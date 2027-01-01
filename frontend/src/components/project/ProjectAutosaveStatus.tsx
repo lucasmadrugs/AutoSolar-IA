@@ -11,6 +11,7 @@ interface ProjectAutosaveStatusProps {
   lastSavedAt: Date | null;
   errorMessage?: string | null;
   versao: number;
+  statusId?: string;
   onRetry?: () => void;
   onOpenConflict?: () => void;
 }
@@ -20,6 +21,7 @@ export function ProjectAutosaveStatus({
   lastSavedAt,
   errorMessage,
   versao,
+  statusId = "project-autosave-status",
   onRetry,
   onOpenConflict,
 }: ProjectAutosaveStatusProps) {
@@ -29,7 +31,7 @@ export function ProjectAutosaveStatus({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span
-        id="project-autosave-status"
+        id={statusId}
         role={isAlert ? "alert" : "status"}
         aria-live={isAlert ? "assertive" : "polite"}
         aria-atomic="true"
@@ -54,7 +56,7 @@ export function ProjectAutosaveStatus({
         )}
         <span>{label}</span>
         {errorMessage && <span className="sr-only"> — {errorMessage}</span>}
-        <span className="font-mono text-[10px] opacity-75">v{versao}</span>
+        <span className="font-mono text-[10px]">v{versao}</span>
       </span>
 
       {phase === "offline_retrying" && onRetry && (

@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   CreditCard,
   Download,
+  FilePenLine,
   FileSpreadsheet,
   FileText,
   Loader2,
@@ -26,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ProposalDocumentEditor } from "./ProposalDocumentEditor";
 import { ProposalTermsFields, readTerms } from "./ProposalTermsFields";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -41,11 +43,13 @@ import {
   getTechnicalProfile,
   previewProjectProposal,
   saveProjectProposalConfig,
+  updateProject,
 } from "@/lib/api";
 import { formatCurrencyBRL, formatNumberBR } from "@/lib/formatters";
-import { isVersionConflictError } from "@/lib/projectAutosave";
+import { isVersionConflictError, type AutosavePhase } from "@/lib/projectAutosave";
 import type {
   Project,
+  ProjectUpdateInput,
   ProposalAnalysis,
   ProposalBrandingConfig,
   ProposalConfigInput,
@@ -57,6 +61,7 @@ import { cn } from "@/lib/utils";
 interface CommercialProposalTabProps {
   project: Project;
   onSaved?: () => void;
+  onProjectUpdated?: (updated: Project) => void;
   coordinator?: ProjectAutosaveCoordinator | null;
   onReloadProject?: () => Promise<void>;
 }
@@ -67,6 +72,7 @@ const MILESTONE_YEARS = new Set([1, 2, 3, 4, 5, 10, 15, 20, 25]);
 export function CommercialProposalTab({
   project,
   onSaved,
+  onProjectUpdated,
   coordinator = null,
   onReloadProject,
 }: CommercialProposalTabProps) {
@@ -80,7 +86,55 @@ export function CommercialProposalTab({
     null,
   );
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [activeSection, setActiveSection] = useState<"config" | "analysis">("config");
+  const [activeSection, setActiveSection] = useState<"config" | "analysis" | "editor">("config");
+
+  const [clientName, setClientName] = useState<string>(project.client_name ?? "");
+  const [installationAddress, setInstallationAddress] = useState<string>(
+    project.installation_address ?? "",
+  );
+  const [prevProjectSyncKey, setPrevProjectSyncKey] = useState(
+    `${project.id}:${project.versao ?? 1}:${project.client_name}:${project.installation_address}`,
+  );
+  const [clientDirty, setClientDirty] = useState(false);
+  const clientBaselineRef = useRef({
+    client_name: project.client_name ?? "",
+    installation_address: project.installation_address ?? "",
+  });
+  const [localPhase, setLocalPhase] = useState<AutosavePhase>("idle");
+  const [localLastSavedAt, setLocalLastSavedAt] = useState<Date | null>(
+    project.updated_at ? new Date(project.updated_at) : null,
+  );
+  const [localErrorMessage, setLocalErrorMessage] = useState<string | null>(null);
+  const [localVersao, setLocalVersao] = useState<number>(project.versao ?? 1);
+  const localVersaoRef = useRef<number>(project.versao ?? 1);
+  const localProposalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const localClientTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clientDraftRef = useRef({
+    client_name: project.client_name ?? "",
+    installation_address: project.installation_address ?? "",
+  });
+
+  const nextProjectSyncKey = `${project.id}:${project.versao ?? 1}:${project.client_name}:${project.installation_address}`;
+  if (nextProjectSyncKey !== prevProjectSyncKey) {
+    setPrevProjectSyncKey(nextProjectSyncKey);
+    if (!clientDirty) {
+      setClientName(project.client_name ?? "");
+      setInstallationAddress(project.installation_address ?? "");
+      setLocalVersao(project.versao ?? 1);
+    }
+  }
+
+  useEffect(() => {
+    if (!clientDirty) {
+      const nextClient = {
+        client_name: project.client_name ?? "",
+        installation_address: project.installation_address ?? "",
+      };
+      clientDraftRef.current = nextClient;
+      clientBaselineRef.current = nextClient;
+      localVersaoRef.current = project.versao ?? 1;
+    }
+  }, [project.id, project.versao, project.client_name, project.installation_address, clientDirty]);
 
   // Identidade visual ativa (herdada do Meu Perfil Técnico) + formato da proposta (Simples vs Detalhada)
   const [branding, setBranding] = useState<ProposalBrandingConfig>(DEFAULT_PROPOSAL_BRANDING);
@@ -249,14 +303,232 @@ export function CommercialProposalTab({
     },
   });
 
-  function scheduleProposalDiff(overrides?: Partial<ProposalConfigInput>) {
-    if (!initializedRef.current || !coordinator) return;
-    const diff = buildDiffPayload(overrides);
-    if (Object.keys(diff).length > 0) {
-      proposalAutosave.scheduleSave(diff as Record<string, unknown>);
-    } else {
-      proposalAutosave.cancelPending();
+  const projectClientAutosave = useSectionAutosave<Record<string, unknown>>({
+    coordinator,
+    sectionId: "proposta_cliente",
+    debounceMs: 700,
+    draftEtapa: "proposta",
+    saveFn: async (diff, opts) => {
+      const saved = await updateProject(project.id, diff as ProjectUpdateInput, {
+        ...opts,
+        draftMode: true,
+        draftEtapa: "proposta",
+      });
+      clientBaselineRef.current = {
+        client_name: saved.client_name ?? clientDraftRef.current.client_name,
+        installation_address:
+          saved.installation_address ?? clientDraftRef.current.installation_address,
+      };
+      setClientDirty(false);
+      const nextVersao = saved.versao ?? localVersaoRef.current;
+      localVersaoRef.current = nextVersao;
+      setLocalVersao(nextVersao);
+      onProjectUpdated?.(saved);
+      onSaved?.();
+      return saved.versao;
+    },
+    onReloadSection: async () => {
+      setClientDirty(false);
+      if (onReloadProject) await onReloadProject();
+    },
+    onApplyToDuplicate: async (dupId, snapshot) => {
+      await updateProject(dupId, snapshot as ProjectUpdateInput, {
+        versaoBase: 1,
+        draftMode: true,
+        draftEtapa: "proposta",
+      });
+    },
+  });
+
+  useEffect(() => {
+    const pTimer = localProposalTimerRef;
+    const cTimer = localClientTimerRef;
+    return () => {
+      if (pTimer.current) clearTimeout(pTimer.current);
+      if (cTimer.current) clearTimeout(cTimer.current);
+    };
+  }, []);
+
+  async function flushLocalClientSave(): Promise<boolean> {
+    if (localClientTimerRef.current) {
+      clearTimeout(localClientTimerRef.current);
+      localClientTimerRef.current = null;
     }
+    const diff: ProjectUpdateInput = {};
+    const cur = clientDraftRef.current;
+    const base = clientBaselineRef.current;
+    if (cur.client_name.trim() !== base.client_name.trim()) diff.client_name = cur.client_name.trim();
+    if (cur.installation_address.trim() !== base.installation_address.trim()) {
+      diff.installation_address = cur.installation_address.trim();
+    }
+    if (Object.keys(diff).length === 0) return true;
+    setLocalPhase("saving");
+    setLocalErrorMessage(null);
+    try {
+      const saved = await updateProject(project.id, diff, {
+        versaoBase: localVersaoRef.current,
+        draftMode: true,
+        draftEtapa: "proposta",
+      });
+      clientBaselineRef.current = {
+        client_name: saved.client_name ?? cur.client_name,
+        installation_address: saved.installation_address ?? cur.installation_address,
+      };
+      setClientDirty(false);
+      const nextVersao = saved.versao ?? localVersaoRef.current;
+      localVersaoRef.current = nextVersao;
+      setLocalVersao(nextVersao);
+      setLocalPhase("saved");
+      setLocalLastSavedAt(new Date());
+      onProjectUpdated?.(saved);
+      onSaved?.();
+      return true;
+    } catch (err) {
+      setLocalPhase("error");
+      setLocalErrorMessage(err instanceof Error ? err.message : "Erro ao salvar dados do cliente.");
+      return false;
+    }
+  }
+
+  async function flushLocalProposalSave(): Promise<boolean> {
+    if (localProposalTimerRef.current) {
+      clearTimeout(localProposalTimerRef.current);
+      localProposalTimerRef.current = null;
+    }
+    if (!initializedRef.current) return true;
+    const diff = buildDiffPayload();
+    if (Object.keys(diff).length === 0) return true;
+    setLocalPhase("saving");
+    setLocalErrorMessage(null);
+    try {
+      const saved = await saveProjectProposalConfig(project.id, diff, {
+        versaoBase: localVersaoRef.current,
+        draftMode: true,
+        draftEtapa: "proposta",
+      });
+      setPreviewFailed(false);
+      setAnalysis(saved);
+      baselineRef.current = snapshotConfigValues(saved);
+      const nextVersao = saved.project_versao ?? localVersaoRef.current;
+      localVersaoRef.current = nextVersao;
+      setLocalVersao(nextVersao);
+      setLocalPhase("saved");
+      setLocalLastSavedAt(new Date());
+      onSaved?.();
+      return true;
+    } catch (err) {
+      setLocalPhase("error");
+      setLocalErrorMessage(err instanceof Error ? err.message : "Erro ao salvar proposta.");
+      return false;
+    }
+  }
+
+  function scheduleProposalDiff(overrides?: Partial<ProposalConfigInput>) {
+    if (!initializedRef.current) return;
+    const diff = buildDiffPayload(overrides);
+    if (coordinator) {
+      if (Object.keys(diff).length > 0) {
+        proposalAutosave.scheduleSave(diff as Record<string, unknown>);
+      } else {
+        proposalAutosave.cancelPending();
+      }
+      return;
+    }
+    if (Object.keys(diff).length > 0) {
+      setLocalPhase("dirty");
+      if (localProposalTimerRef.current) clearTimeout(localProposalTimerRef.current);
+      localProposalTimerRef.current = setTimeout(() => {
+        void flushLocalProposalSave();
+      }, 700);
+    }
+  }
+
+  function handleProjectClientFieldChange(
+    field: "client_name" | "installation_address",
+    value: string,
+  ) {
+    const next = { ...clientDraftRef.current, [field]: value };
+    clientDraftRef.current = next;
+    setClientDirty(true);
+    if (field === "client_name") setClientName(value);
+    else setInstallationAddress(value);
+
+    const diff: ProjectUpdateInput = {};
+    const base = clientBaselineRef.current;
+    if (next.client_name.trim() !== base.client_name.trim()) diff.client_name = next.client_name.trim();
+    if (next.installation_address.trim() !== base.installation_address.trim()) {
+      diff.installation_address = next.installation_address.trim();
+    }
+    if (Object.keys(diff).length === 0) {
+      setClientDirty(false);
+      if (coordinator) projectClientAutosave.cancelPending();
+      return;
+    }
+    if (coordinator) {
+      projectClientAutosave.scheduleSave(diff as Record<string, unknown>);
+    } else {
+      setLocalPhase("dirty");
+      if (localClientTimerRef.current) clearTimeout(localClientTimerRef.current);
+      localClientTimerRef.current = setTimeout(() => {
+        void flushLocalClientSave();
+      }, 700);
+    }
+  }
+
+  function handleProposalEditorChange(patch: Partial<import("@/lib/documentEditorRules").ProposalEditorDraft>) {
+    const overrides: Partial<ProposalConfigInput> = {};
+    if (patch.proposal_title !== undefined) {
+      setProposalTitle(patch.proposal_title);
+      overrides.proposal_title = patch.proposal_title;
+    }
+    if (patch.commercial_notes !== undefined) {
+      setCommercialNotes(patch.commercial_notes);
+      overrides.commercial_notes = patch.commercial_notes;
+    }
+    if (patch.validity_days !== undefined) {
+      setValidityDays(patch.validity_days ? String(patch.validity_days) : "");
+      if (patch.validity_days) overrides.validity_days = patch.validity_days;
+    }
+    const termPatch: Partial<import("@/lib/types").ProposalTerms> = {};
+    if (patch.sales_consultant !== undefined) {
+      termPatch.sales_consultant = patch.sales_consultant;
+      overrides.sales_consultant = patch.sales_consultant;
+    }
+    if (patch.included_services !== undefined) {
+      termPatch.included_services = patch.included_services;
+      overrides.included_services = patch.included_services;
+    }
+    if (patch.exclusions !== undefined) {
+      termPatch.exclusions = patch.exclusions;
+      overrides.exclusions = patch.exclusions;
+    }
+    if (patch.price_adjustment !== undefined) {
+      termPatch.price_adjustment = patch.price_adjustment;
+      overrides.price_adjustment = patch.price_adjustment;
+    }
+    if (patch.installation_days !== undefined) {
+      termPatch.installation_days = patch.installation_days;
+      overrides.installation_days = patch.installation_days ?? undefined;
+    }
+    if (patch.workmanship_months !== undefined) {
+      termPatch.workmanship_months = patch.workmanship_months;
+      overrides.workmanship_months = patch.workmanship_months ?? undefined;
+    }
+    if (Object.keys(termPatch).length > 0) {
+      setTerms((prev) => ({ ...prev, ...termPatch }));
+    }
+    scheduleProposalDiff(overrides);
+  }
+
+  async function flushAllEditorAutosaves(): Promise<boolean> {
+    if (coordinator) {
+      const okClient = await projectClientAutosave.flush();
+      const okProp = await proposalAutosave.flush();
+      return okClient && okProp;
+    }
+    const okClient = await flushLocalClientSave();
+    const okProp = await flushLocalProposalSave();
+    return okClient && okProp;
   }
 
   // Recalcula preview financeiro ao vivo quando o integrador altera margem, preço ou premissas
@@ -387,11 +659,20 @@ export function CommercialProposalTab({
     setDownloading(true);
     setFeedback(null);
     try {
+      if (coordinator) {
+        await projectClientAutosave.flush();
+      } else {
+        await flushLocalClientSave();
+      }
       const payload = buildPayload();
       proposalAutosave.cancelPending();
+      if (localProposalTimerRef.current) {
+        clearTimeout(localProposalTimerRef.current);
+        localProposalTimerRef.current = null;
+      }
       // Salva automaticamente as condições e personalização atuais antes de baixar o PDF oficial
       const saved = await saveProjectProposalConfig(project.id, payload, {
-        versaoBase: coordinator?.getVersao(),
+        versaoBase: coordinator ? coordinator.getVersao() : localVersaoRef.current,
         draftEtapa: "proposta",
       });
       coordinator?.syncServerVersion(saved.project_versao, {
@@ -399,6 +680,12 @@ export function CommercialProposalTab({
         broadcast: true,
         markSaved: true,
       });
+      if (saved.project_versao) {
+        localVersaoRef.current = saved.project_versao;
+        setLocalVersao(saved.project_versao);
+      }
+      setLocalPhase("saved");
+      setLocalLastSavedAt(new Date());
       baselineRef.current = snapshotConfigValues(saved);
       setAnalysis(saved);
       if (saved.export_issues?.length) return;
@@ -462,9 +749,10 @@ export function CommercialProposalTab({
     100,
   );
 
-  const proposalTabs: Array<{ id: "config" | "analysis"; label: string; icon: typeof CreditCard }> = [
+  const proposalTabs: Array<{ id: "config" | "analysis" | "editor"; label: string; icon: typeof CreditCard }> = [
     { id: "config", label: "1. Precificação, Formato & Pagamento", icon: CreditCard },
     { id: "analysis", label: "2. Gráficos, Fluxo 25 Anos & Escopo", icon: BarChart3 },
+    { id: "editor", label: "3. Editor do Documento (A4)", icon: FilePenLine },
   ];
 
   return (
@@ -518,6 +806,19 @@ export function CommercialProposalTab({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                id="btn-open-proposal-editor"
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setActiveSection("editor");
+                  document.getElementById("subtab-proposal-editor")?.focus();
+                }}
+              >
+                <FilePenLine className="h-3.5 w-3.5" aria-hidden="true" />
+                Abrir no editor A4
+              </Button>
               <Button
                 id="btn-save-proposal-config"
                 type="button"
@@ -1549,6 +1850,56 @@ export function CommercialProposalTab({
               </div>
             </CardContent>
           </Card>
+        </div>
+      )}
+
+      {/* ==================== VISÃO 3: EDITOR DO DOCUMENTO (A4) ==================== */}
+      {activeSection === "editor" && (
+        <div
+          id="tabpanel-proposal-editor"
+          role="tabpanel"
+          aria-labelledby="subtab-proposal-editor"
+        >
+          <ProposalDocumentEditor
+            project={project}
+            analysis={analysis}
+            draft={{
+              client_name: clientName,
+              installation_address: installationAddress,
+              proposal_title: proposalTitle,
+              sales_consultant: terms.sales_consultant,
+              included_services: terms.included_services,
+              exclusions: terms.exclusions,
+              price_adjustment: terms.price_adjustment,
+              installation_days: terms.installation_days,
+              workmanship_months: terms.workmanship_months,
+              validity_days: validityDays ? Number(validityDays) : null,
+              commercial_notes: commercialNotes,
+            }}
+            autosave={
+              coordinator
+                ? {
+                    phase: coordinator.phase,
+                    lastSavedAt: coordinator.lastSavedAt,
+                    errorMessage: coordinator.errorMessage,
+                    versao: coordinator.versao,
+                    onRetry: coordinator.retryNow,
+                  }
+                : {
+                    phase: localPhase,
+                    lastSavedAt: localLastSavedAt,
+                    errorMessage: localErrorMessage,
+                    versao: localVersao,
+                    onRetry: () => void flushAllEditorAutosaves(),
+                  }
+            }
+            downloading={downloading}
+            disabled={saving || previewing || previewFailed}
+            onProjectFieldChange={handleProjectClientFieldChange}
+            onProposalFieldChange={handleProposalEditorChange}
+            onFlush={flushAllEditorAutosaves}
+            onDownloadPdf={handleDownloadPdf}
+          />
         </div>
       )}
     </div>

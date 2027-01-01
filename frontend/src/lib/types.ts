@@ -523,6 +523,9 @@ export interface ProjectUpdateInput {
   client_document?: string;
   client_phone?: string;
   client_email?: string;
+  uc_number?: string;
+  consumer_class?: string;
+  subgroup?: string;
   installation_address?: string;
   utility_company?: UtilityCompany;
   connection_type?: ConnectionType;

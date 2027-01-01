@@ -12,6 +12,30 @@ const tokensCss = readFileSync(root + "src/app/tokens.css", "utf8");
 
 const mockApiSource = `
   export async function getProjectHomologation() { return window.__MOCK_DOSSIER__; }
+  export async function updateProject(_id, data) {
+    const base = window.__MOCK_PROJECT__ || {};
+    const hom = { ...(base.homologation_config || {}) };
+    if (data.uc_number !== undefined) hom.uc_number = data.uc_number;
+    if (data.consumer_class !== undefined) hom.consumer_class = data.consumer_class;
+    if (data.subgroup !== undefined) hom.subgroup = data.subgroup;
+    const next = {
+      ...base,
+      ...data,
+      homologation_config: hom,
+      versao: (base.versao || 1) + 1,
+      updated_at: new Date().toISOString(),
+    };
+    window.__MOCK_PROJECT__ = next;
+    if (window.__MOCK_DOSSIER__) {
+      window.__MOCK_DOSSIER__ = {
+        ...window.__MOCK_DOSSIER__,
+        uc_number: next.uc_number ?? window.__MOCK_DOSSIER__.uc_number,
+        consumer_class: next.consumer_class ?? window.__MOCK_DOSSIER__.consumer_class,
+        subgroup: next.subgroup ?? window.__MOCK_DOSSIER__.subgroup,
+      };
+    }
+    return next;
+  }
   export async function downloadHomologationDocument() { return { filename: "02_Memorial_Descritivo_AS-2026-0099.pdf", size: 4096 }; }
   export async function downloadHomologationUnifiedPdf() { return { filename: "Dossie_Unificado.pdf", size: 8192 }; }
   export async function downloadHomologationZip() { return { filename: "Dossie.zip", size: 16384 }; }
@@ -46,6 +70,7 @@ const mockHarness = `
     sizing_details: {},
     versao: 2,
   };
+  window.__MOCK_PROJECT__ = project;
 
   const flow = {
     project_id: "p1",
@@ -206,6 +231,10 @@ async function compileCss() {
     "src/components/guided-flow/DossierExportStep.tsx",
     "src/components/homologation/AbntDocumentPreviewModal.tsx",
     "src/components/homologation/abntDocumentPaperStyles.ts",
+    "src/components/documents/InlineDocumentField.tsx",
+    "src/components/documents/DocumentMissingFieldsBar.tsx",
+    "src/components/project/ProjectAutosaveStatus.tsx",
+    "src/lib/documentEditorRules.ts",
     "src/components/ui/dialog.tsx",
     "src/components/ui/button.tsx",
     "src/components/ui/badge.tsx",
