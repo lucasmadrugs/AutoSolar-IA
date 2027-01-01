@@ -1,7 +1,9 @@
-"""Folha de estilo compartilhada ABNT (NBR 14724:2024 / NBR 10719) para documentos gerados pela AutoSolar IA.
+"""Folha de estilo compartilhada em padrão visual inspirado na ABNT para documentos gerados pela AutoSolar IA.
 
-Apenas camada visual HTML/CSS para WeasyPrint — sem lógica de negócio, sem banco e sem
-alterar modelos oficiais de concessionária.
+Apenas camada visual HTML/CSS para WeasyPrint (margens 30/20/20/30 mm, paginação e tabelas
+sóbrias). O corpo compacto (7,8–9 pt) é intencional para memoriais técnicos densos e não
+declara conformidade tipográfica integral com a NBR 14724 (fonte 12 pt / entrelinha 1,5).
+Sem lógica de negócio, sem banco e sem alterar modelos oficiais de concessionária.
 """
 
 from __future__ import annotations
@@ -12,13 +14,17 @@ ABNT_MARGINS = "30mm 20mm 20mm 30mm"
 
 
 def _css_string(value: str) -> str:
-    """Escapa texto para uso seguro dentro de strings CSS `content: \"...\"`."""
+    """Escapa texto para uso seguro dentro de strings CSS `content: \"...\"` em blocos `<style>`."""
     return (
         str(value or "")
+        .replace("\x00", "")
         .replace("\\", "\\\\")
         .replace('"', '\\"')
+        .replace("<", "\\3c ")
+        .replace(">", "\\3e ")
         .replace("\r", " ")
         .replace("\n", " ")
+        .replace("\f", " ")
     )
 
 
@@ -32,7 +38,7 @@ def abnt_page_css(
     body_size_pt: float = 9.0,
     body_line_height: float = 1.38,
 ) -> str:
-    """Retorna bloco CSS @page e classes tipográficas sóbrias conforme ABNT NBR 14724/10719."""
+    """Retorna bloco CSS @page e classes tipográficas sóbrias inspiradas na ABNT (margens, paginação e tabelas)."""
     header_text = _css_string(running_header)
     left_footer = _css_string(footer_left)
     right_footer = _css_string(footer_right or doc_code)
@@ -122,8 +128,8 @@ def abnt_page_css(
       background: #FFFFFF;
       color: #111111;
       font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif;
-      font-size: {body_size_pt:g}pt;
-      line-height: {body_line_height:g};
+      font-size: {float(body_size_pt):g}pt;
+      line-height: {float(body_line_height):g};
       font-variant-numeric: tabular-nums;
     }}
 

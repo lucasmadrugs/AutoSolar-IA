@@ -90,6 +90,10 @@ export function AbntDocumentPreviewModal({
     dossier.official_forms ||
       officialDocs.some((d) => d.adapter_gerador === "access_form"),
   );
+  const memorialIsOfficial = Boolean(
+    dossier.official_forms ||
+      officialDocs.some((d) => d.adapter_gerador === "memorial"),
+  );
   const normSummary =
     flow.manifesto.identidade.normas.map(normLabel).join(" · ") || dossier.norm_code;
   const calc = dossier.calculations;
@@ -101,6 +105,12 @@ export function AbntDocumentPreviewModal({
       ? "Apto para conferência final e protocolo (após assinaturas exigidas)"
       : "Pacote de estudo / conferência — revisar pendências antes do protocolo");
   const currentDownloadKey = docDownloadKey(activeDoc);
+  const downloadLabel =
+    activeDoc === "access_form" && accessFormIsOfficial
+      ? "Baixar formulário oficial"
+      : activeDoc === "memorial" && memorialIsOfficial
+        ? "Baixar documento oficial"
+        : "Baixar PDF";
 
   function handleTabKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
     let nextIndex: number | null = null;
@@ -127,11 +137,13 @@ export function AbntDocumentPreviewModal({
       <DialogHeader onClose={() => onOpenChange(false)}>
         <DialogTitle id="abnt-preview-dialog-title" className="flex items-center gap-2">
           <FileText className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
-          Prévia documental ABNT (NBR 14724 / NBR 10719)
+          Prévia resumida — padrão visual inspirado na ABNT
         </DialogTitle>
         <DialogDescription className="text-xs">
-          Visualização em papel A4 claro para documentos gerados pela AutoSolar IA — projeto{" "}
-          <span className="font-mono">{project.code}</span>. Não inventa logotipo, assinatura nem dados.
+          Prévia resumida em papel A4 claro (margens 30/20/20/30 mm, paginação e tabelas sóbrias no
+          PDF) para documentos gerados pela AutoSolar IA — projeto{" "}
+          <span className="font-mono">{project.code}</span>. O PDF completo inclui todas as seções
+          técnicas e anexos; sem logotipo, assinatura ou dados inventados.
         </DialogDescription>
       </DialogHeader>
 
@@ -173,7 +185,7 @@ export function AbntDocumentPreviewModal({
           <p className="rounded border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-[11.5px] leading-snug text-[var(--ink-muted)]">
             <strong className="text-[var(--ink)]">Modelos oficiais intocáveis:</strong>{" "}
             {officialDocs.map((d) => d.nome_oficial).join("; ")} preservam o layout original da
-            concessionária e não são reformatados em ABNT.
+            concessionária e não são reformatados pela AutoSolar.
           </p>
         )}
       </div>
@@ -188,7 +200,7 @@ export function AbntDocumentPreviewModal({
           <article
             data-document-paper="true"
             data-abnt-doc={activeDoc}
-            aria-label={`Prévia A4 ABNT: ${activeTabLabel}`}
+            aria-label={`Prévia resumida A4: ${activeTabLabel}`}
             className={`document-paper ${s.sheet}`}
           >
             {activeDoc !== "cover" && (
@@ -196,7 +208,7 @@ export function AbntDocumentPreviewModal({
                 <span>
                   {activeTabLabel} · {project.code}
                 </span>
-                <span className={s.runningPage}>Página 1 (prévia)</span>
+                <span className={s.runningPage}>Prévia resumida</span>
               </header>
             )}
 
@@ -326,6 +338,24 @@ export function AbntDocumentPreviewModal({
                     <div className={s.mono}>{project.code}</div>
                   </div>
                 </header>
+
+                {memorialIsOfficial ? (
+                  <div className={s.notice}>
+                    <p>
+                      <strong>Modelo oficial da concessionária (intocável):</strong> Esta
+                      distribuidora utiliza documento oficial próprio. A AutoSolar não reformata o
+                      layout oficial; os dados abaixo são apenas prévia resumida da fonte única.
+                    </p>
+                  </div>
+                ) : (
+                  <div className={s.notice}>
+                    <p>
+                      <strong>Prévia resumida (seções 1–4):</strong> o PDF completo do memorial
+                      reúne as 11 seções técnicas, gráfico mensal de geração, anexo fotográfico,
+                      placa de advertência e responsabilidade técnica.
+                    </p>
+                  </div>
+                )}
 
                 <h4 className={s.sectionHeading}>
                   1 Identificação da unidade consumidora e padrão de entrada
@@ -472,14 +502,15 @@ export function AbntDocumentPreviewModal({
                     <p>
                       <strong>Modelo oficial da concessionária (intocável):</strong> Esta
                       distribuidora exige formulário próprio oficial. A AutoSolar não reformata o
-                      layout oficial em ABNT; os dados abaixo são apenas conferência da fonte única.
+                      layout oficial; os dados abaixo são apenas prévia resumida da fonte única.
                     </p>
                   </div>
                 ) : (
                   <div className={s.notice}>
                     <p>
-                      Formulário genérico de estudo gerado pela AutoSolar IA conforme padrão visual
-                      ABNT (NBR 14724 / 10719). Conferir exigências locais antes do protocolo.
+                      Prévia resumida do formulário genérico de estudo gerado pela AutoSolar IA em
+                      padrão visual inspirado na ABNT (margens 30/20/20/30 mm, paginação e tabelas
+                      sóbrias). Conferir exigências locais antes do protocolo.
                     </p>
                   </div>
                 )}
@@ -609,11 +640,13 @@ export function AbntDocumentPreviewModal({
 
       <DialogFooter className="justify-between">
         <p className="text-[11.5px] text-[var(--ink-muted)]">
-          Papel A4 mantido claro nos dois temas (claro e escuro). Margens normativas 30/20/20/30 mm no PDF.
+          Papel A4 mantido claro nos dois temas. Padrão visual inspirado na ABNT (margens
+          30/20/20/30 mm, paginação e tabelas sóbrias no PDF).
         </p>
         <div className="flex flex-wrap items-center gap-2">
           {currentDownloadKey && onDownloadDoc && (
             <Button
+              id="btn-abnt-preview-download"
               type="button"
               variant="outline"
               size="sm"
@@ -625,7 +658,7 @@ export function AbntDocumentPreviewModal({
               {exporting !== currentDownloadKey && (
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              Baixar PDF ABNT
+              {downloadLabel}
             </Button>
           )}
           <Button

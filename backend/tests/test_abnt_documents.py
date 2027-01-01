@@ -1,8 +1,9 @@
-"""Testes de conformidade visual ABNT (NBR 14724:2024 / NBR 10719) dos PDFs gerados pela AutoSolar IA."""
+"""Testes do padrão visual inspirado na ABNT (margens, paginação e tabelas sóbrias) e escape CSS dos PDFs gerados pela AutoSolar IA."""
 
 from __future__ import annotations
 
 import io
+import re
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,7 +17,7 @@ from app.core.database import Base
 from app.models.integrador import Integrador
 from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
-from app.services.abnt_document_style import ABNT_MARGINS, abnt_page_css
+from app.services.abnt_document_style import ABNT_MARGINS, _css_string, abnt_page_css
 from app.services.bom_documents import appendix
 from app.services.equipment_library import ensure_default_equipment_library
 from app.services.homologation_service import (
@@ -312,3 +313,89 @@ def test_bom_appendix_uses_abnt_tabular_html() -> None:
     assert "Relação de materiais" in html_out
     assert "#111111" in html_out
     assert "border-radius" not in html_out
+
+
+def test_css_string_escapes_style_breakout_in_company_and_rt(tmp_path: Path) -> None:
+    payload_company = "Solar </style><div class='pwn'>INJECTED</div> Ltda"
+    payload_rt = "Eng. </STYLE><b>EVIL</b>"
+    payload_code = "AS-</style>99"
+    payload_uc = "123</style>456"
+
+    escaped = _css_string("</style><script>alert(1)</script>")
+    assert "<" not in escaped
+    assert ">" not in escaped
+    assert "</style" not in escaped.lower()
+    assert "\\3c " in escaped
+    assert "\\3e " in escaped
+
+    css = abnt_page_css(
+        running_header=f"Memorial · {payload_code}",
+        footer_left=f"{payload_company} · {payload_rt}",
+        footer_right=f"UC {payload_uc}",
+    )
+    assert "<" not in css
+    assert ">" not in css
+    assert "</style" not in css.lower()
+    assert "<script" not in css.lower()
+
+    captured_html: dict[str, str] = {}
+    import weasyprint
+
+    real_html = weasyprint.HTML
+
+    def spy_html(string=None, **kwargs):
+        if isinstance(string, str):
+            for key in (
+                "Memorial Descritivo Técnico —",
+                "Formulário de Solicitação de Acesso —",
+                "Procuração para Homologação —",
+                "Dossiê Unificado de Homologação —",
+                "Anexo III — Sistema de Compensação —",
+            ):
+                if key in string:
+                    captured_html[key] = string
+        return real_html(string=string, **kwargs)
+
+    db, project, profile, engine = _seed_synthetic_project(tmp_path)
+    try:
+        profile.company_name = payload_company
+        profile.engineer_name = payload_rt
+        project.code = payload_code
+        project.homologation_config = {
+            **(project.homologation_config or {}),
+            "uc_number": payload_uc,
+        }
+        db.commit()
+
+        fc = FontConfiguration()
+        dossier = evaluate_homologation_dossier(db, project, profile)
+        with (
+            patch("app.services.homologation_service.HTML", side_effect=spy_html),
+            patch("app.services.utility_modules.documents.HTML", side_effect=spy_html),
+        ):
+            mem_pdf = generate_technical_memorial_pdf(db, project, profile, dossier, font_config=fc)
+            form_pdf = generate_access_form_pdf(project, profile, dossier, font_config=fc)
+            proc_pdf = generate_power_of_attorney_pdf(project, profile, dossier, font_config=fc)
+            comp_pdf = documents.compensation_pdf(project, dossier, fc)
+            uni_pdf, _ = generate_unified_dossier_pdf(db, project, profile, export_mode="estudo")
+
+        assert len(captured_html) == 5
+        for key, html_str in captured_html.items():
+            assert html_str.lower().count("</style>") == 1, f"{key}: múltiplas tags </style>"
+            style_match = re.search(r"<style[^>]*>(.*?)</style>", html_str, flags=re.IGNORECASE | re.DOTALL)
+            assert style_match is not None, f"{key}: bloco <style> ausente"
+            style_body = style_match.group(1)
+            assert "<" not in style_body, f"{key}: '<' escapou para dentro de <style>"
+            assert ">" not in style_body, f"{key}: '>' escapou para dentro de <style>"
+            assert "<div class='pwn'>" not in html_str, f"{key}: payload HTML injetado (empresa)"
+            assert "<b>EVIL</b>" not in html_str, f"{key}: payload HTML injetado (RT)"
+
+        assert len(PdfReader(io.BytesIO(mem_pdf)).pages) == 4
+        assert len(PdfReader(io.BytesIO(form_pdf)).pages) == 1
+        assert len(PdfReader(io.BytesIO(proc_pdf)).pages) == 1
+        assert len(PdfReader(io.BytesIO(comp_pdf)).pages) == 1
+        assert len(PdfReader(io.BytesIO(uni_pdf)).pages) >= 5
+    finally:
+        db.close()
+        engine.dispose()
+

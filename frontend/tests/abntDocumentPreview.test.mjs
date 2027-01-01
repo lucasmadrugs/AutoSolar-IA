@@ -26,6 +26,7 @@ const mockHarness = `
   const applicantIsHolder = params.get("holder") !== "false";
   const watermarked = params.get("watermark") === "true";
   const hasOfficial = params.get("official") === "true";
+  const hasOfficialForms = params.get("official_forms") === "true";
 
   const project = {
     id: "p1",
@@ -131,7 +132,7 @@ const mockHarness = `
     longitude: "-46.633308",
     remote_self_consumption: false,
     preview_watermark_applied: watermarked,
-    official_forms: hasOfficial ? { modality: "local" } : null,
+    official_forms: hasOfficialForms ? { modality: "local" } : null,
     apto_para_protocolo: false,
     checklist_passed: 7,
     checklist_total: 9,
@@ -285,6 +286,12 @@ test("prévia documental ABNT · papel sempre claro em claro/escuro, teclado, ma
       if (evidenceDir) {
         await page.screenshot({ path: `${evidenceDir}/preview_${theme}_cover.png`, fullPage: false });
       }
+      const coverDialogText = (await page.locator("dialog[open]").textContent()) || "";
+      assert.match(coverDialogText, /Prévia resumida/);
+      assert.match(coverDialogText, /inspirado na ABNT/);
+      assert.doesNotMatch(coverDialogText, /NBR 14724/);
+      assert.doesNotMatch(coverDialogText, /Baixar PDF ABNT/);
+      assert.equal(await page.locator("#btn-abnt-preview-download").count(), 0);
 
       // Keyboard navigation across tabs (ArrowRight -> memorial, End -> procuracao)
       const tabCover = page.locator("#abnt-tab-cover");
@@ -292,6 +299,13 @@ test("prévia documental ABNT · papel sempre claro em claro/escuro, teclado, ma
       await page.keyboard.press("ArrowRight");
       assert.equal(await page.evaluate(() => document.activeElement?.id), "abnt-tab-memorial");
       assert.equal(await page.locator('[data-abnt-doc="memorial"]').count(), 1);
+      const memTabText = (await page.locator('[data-abnt-doc="memorial"]').textContent()) || "";
+      assert.match(memTabText, /seções 1–4/);
+      assert.match(memTabText, /11 seções/);
+      assert.equal(
+        ((await page.locator("#btn-abnt-preview-download").textContent()) || "").trim(),
+        "Baixar PDF",
+      );
       if (evidenceDir) {
         await page.screenshot({ path: `${evidenceDir}/preview_${theme}_memorial.png`, fullPage: false });
       }
@@ -324,9 +338,14 @@ test("prévia documental ABNT · papel sempre claro em claro/escuro, teclado, ma
       assert.equal(await page.evaluate(() => document.activeElement?.id), "btn-open-abnt-preview");
     }
 
-    // 2. applicant_is_holder = true hides Procuração tab
+    // 2. applicant_is_holder = true hides Procuração tab; non-official access_form says "Baixar PDF"
     await openPreview("holder=true", "light");
     assert.equal(await page.locator("#abnt-tab-procuracao").count(), 0);
+    await page.locator("#abnt-tab-access_form").click();
+    assert.equal(
+      ((await page.locator("#btn-abnt-preview-download").textContent()) || "").trim(),
+      "Baixar PDF",
+    );
     await page.keyboard.press("Escape");
 
     // 3. watermarked preview displays degradation notice without inventing stripped formulas
@@ -338,12 +357,36 @@ test("prévia documental ABNT · papel sempre claro em claro/escuro, teclado, ma
     assert.doesNotMatch(memorialText || "", /ΔV_CC/);
     await page.keyboard.press("Escape");
 
-    // 4. Official utility template notice
+    // 4a. Official access_form template only (memorial stays AutoSolar PDF)
     await openPreview("holder=true&official=true", "light");
     const dialogText = await page.locator("dialog[open]").textContent();
     assert.match(dialogText || "", /Modelos oficiais intocáveis/i);
     await page.locator("#abnt-tab-access_form").click();
     assert.match((await page.locator('[data-abnt-doc="access_form"]').textContent()) || "", /não reformata/i);
+    const officialAccessBtn = ((await page.locator("#btn-abnt-preview-download").textContent()) || "").trim();
+    assert.equal(officialAccessBtn, "Baixar formulário oficial");
+    assert.doesNotMatch(officialAccessBtn, /ABNT/i);
+    await page.locator("#abnt-tab-memorial").click();
+    assert.equal(
+      ((await page.locator("#btn-abnt-preview-download").textContent()) || "").trim(),
+      "Baixar PDF",
+    );
+    await page.keyboard.press("Escape");
+
+    // 4b. Full official_forms dossier labels both access_form and memorial as official
+    await openPreview("holder=true&official=true&official_forms=true", "light");
+    await page.locator("#abnt-tab-access_form").click();
+    const btnAccessOfficial = ((await page.locator("#btn-abnt-preview-download").textContent()) || "").trim();
+    assert.equal(btnAccessOfficial, "Baixar formulário oficial");
+    assert.doesNotMatch(btnAccessOfficial, /ABNT/i);
+    await page.locator("#abnt-tab-memorial").click();
+    const btnMemorialOfficial = ((await page.locator("#btn-abnt-preview-download").textContent()) || "").trim();
+    assert.equal(btnMemorialOfficial, "Baixar documento oficial");
+    assert.doesNotMatch(btnMemorialOfficial, /ABNT/i);
+    assert.match(
+      (await page.locator('[data-abnt-doc="memorial"]').textContent()) || "",
+      /não reformata/i,
+    );
     await page.keyboard.press("Escape");
 
     // 5. 320px reflow check

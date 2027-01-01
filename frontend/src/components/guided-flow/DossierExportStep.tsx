@@ -440,7 +440,7 @@ export function DossierExportStep({
                   })}
                 </ul>
 
-                {/* Downloads avulsos rápidos e prévia visual ABNT */}
+                {/* Downloads avulsos rápidos e prévia visual resumida */}
                 <div className="flex flex-wrap gap-2 pt-1">
                   <Button
                     id="btn-open-abnt-preview"
@@ -454,7 +454,7 @@ export function DossierExportStep({
                     className="min-h-11 text-xs"
                   >
                     <Eye className="h-3.5 w-3.5 text-[var(--ink)]" aria-hidden="true" />
-                    Visualizar prévia ABNT
+                    Visualizar prévia resumida
                   </Button>
                   {(
                     [
