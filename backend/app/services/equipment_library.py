@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.equipment_document import EquipmentDocument
 from app.models.project import Project
+from app.services import manual_module
 from app.services.equipment_catalog import (
     ALL_SYNCED_EQUIPMENT,
     MAJOR_BRAZILIAN_SUPPLIERS,
@@ -441,6 +442,7 @@ async def save_equipment_pdf(
     *,
     db: Session,
     integrador_id: str,
+    evidence: dict | None = None,
 ) -> tuple[str | None, str | None]:
     if upload is None:
         return None, None
@@ -448,7 +450,9 @@ async def save_equipment_pdf(
 
     upload_metadata(upload, {".pdf"})
     raw = await read_upload_limited(upload, MAX_EQUIPMENT_PDF_BYTES)
-    validate_uploaded_file_content(".pdf", raw, max_pdf_pages=MAX_EQUIPMENT_PDF_PAGES)
+    validate_uploaded_file_content(".pdf", raw, max_pdf_pages=60 if evidence is not None else MAX_EQUIPMENT_PDF_PAGES)
+    if evidence is not None:
+        evidence["datasheet_sha256"] = hashlib.sha256(raw).hexdigest()
     stored = f"{prefix}_{uuid.uuid4().hex}.pdf"
     if not integrador_id:
         raise HTTPException(403, "Empresa obrigatória para gravar o documento.")
@@ -478,6 +482,20 @@ def _read_equipment_asset_bytes(asset_url: str | None) -> bytes | None:
     from app.services.storage_service import read_private_file_bytes
 
     return read_private_file_bytes(asset_url)
+
+
+def read_manual_sheet(doc, tenant: str) -> bytes:
+    if not manual_module.valid_sheet(doc, tenant):
+        raise HTTPException(422, "Confira o código e o datasheet do módulo cadastrado pelo integrador.")
+    from cryptography.fernet import InvalidToken
+
+    try:
+        raw = _read_equipment_asset_bytes(doc.datasheet_url)
+    except (InvalidToken, OSError) as exc:
+        raise HTTPException(422, "Datasheet do módulo ilegível. Confira a ficha.") from exc
+    if not raw or hashlib.sha256(raw).hexdigest() != doc.specs_json["datasheet_sha256"]:
+        raise HTTPException(422, "Datasheet do módulo ausente ou alterado. Cadastre novamente a ficha.")
+    return raw
 
 
 def get_accessible_equipment_doc(
@@ -611,7 +629,8 @@ def equipment_documents_linked(
     sizing = project.sizing_details or {}
     bom = sizing.get("bom") or {}
     module_ready = bool(
-        module and module.category == "module" and verified_catalog_document(module)
+        module and module.category == "module"
+        and (verified_catalog_document(module) or manual_module.selected_sheet(module, project))
         and _models_compatible(sizing.get("module_model"), module.model_name)
         and (not sizing.get("module_brand") or sizing["module_brand"] == module.brand)
     )
@@ -626,6 +645,7 @@ def build_datasheets_and_inmetro_bundle_pdf(
     project: Project,
     module_doc: EquipmentDocument | None,
     inverter_doc: EquipmentDocument | None,
+    *, originals: dict[str, bytes] | None = None,
 ) -> bytes:
     """Gera o arquivo 05_Datasheets_e_Inmetro.pdf mesclando folha de rosto + PDFs oficiais da biblioteca."""
     writer = PdfWriter()
@@ -644,7 +664,19 @@ def build_datasheets_and_inmetro_bundle_pdf(
         if not doc:
             continue
         cover_lines.append(f"Modelo: {doc.model_name}")
-        if doc.datasheet_source_type in {"official_pdf", "custom_upload"}:
+        if label == "Módulo" and doc.integrador_id and (doc.specs_json or {}).get("datasheet_sha256"):
+            # Uma ficha vinculada depois do cálculo pode acompanhar o estudo.
+            # Não a declare conferida sem seleção explícita no dimensionamento.
+            sizing = project.sizing_details or {}
+            if (doc.model_name != sizing.get("module_model") or doc.brand != sizing.get("module_brand")
+                    or doc.specs_json["power_wp"] != project.module_power_wp):
+                raise HTTPException(422, "Módulo do integrador divergente do dimensionamento. Revise a ficha selecionada.")
+            cover_lines.append(manual_module.ORIGIN)
+            raw = read_manual_sheet(doc, project.integrador_id)
+            assets.append(raw)
+            if originals is not None:
+                originals[manual_module.ZIP_PATH] = raw
+        elif doc.datasheet_source_type in {"official_pdf", "custom_upload"}:
             assets.append(doc.datasheet_url)
         if ok and label == "Módulo" and not verified_catalog_document(doc, require_registry=True):
             cover_lines.append(module_registry_warning())
@@ -663,7 +695,7 @@ def build_datasheets_and_inmetro_bundle_pdf(
     max_total_pages = 200
     total_pages = len(writer.pages)
     for asset_url in assets:
-        raw_pdf = _read_equipment_asset_bytes(asset_url)
+        raw_pdf = asset_url if isinstance(asset_url, bytes) else _read_equipment_asset_bytes(asset_url)
         if not raw_pdf:
             raise HTTPException(422, "Documento do equipamento indisponível. Confira a ficha e o INMETRO.")
         try:

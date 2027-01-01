@@ -1,5 +1,6 @@
 "use client";
 
+import { ManualModuleFields, moduleSpecs } from "../library/ManualModuleFields";
 import { inmetroLabel, isRegistryQuery } from "@/lib/inmetro";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -588,7 +589,7 @@ export function CompleteSizingTab({
     }
   }
 
-  async function handleCreateCustomEquipment(e: React.FormEvent) {
+  async function handleCreateCustomEquipment(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!customBrand.trim() || !customModel.trim()) {
       setFeedback({
@@ -604,18 +605,13 @@ export function CompleteSizingTab({
       const secVal = Number.parseFloat(customVocOrMaxDc.replace(",", "."));
       if (
         !Number.isFinite(numVal) ||
-        !Number.isFinite(secVal) ||
         numVal <= 0 ||
-        secVal <= 0
+        (customCategory === "inverter" && (!Number.isFinite(secVal) || secVal <= 0))
       )
         throw new Error("Informe potência e tensão da ficha.");
       const specsJson =
         customCategory === "module"
-          ? {
-              power_wp: numVal,
-              voc: secVal,
-              ...manualSpecs,
-            }
+          ? moduleSpecs(e.currentTarget, numVal)
           : {
               power_kw: numVal,
               max_dc_voltage_v: secVal,
@@ -1095,13 +1091,13 @@ export function CompleteSizingTab({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="custom-eq-model" className="text-[11px]">Modelo *</Label>
+                  <Label htmlFor="custom-eq-model" className="text-[11px]">Modelo / código exato *</Label>
                   <Input
                     id="custom-eq-model"
                     required
                     value={customModel}
                     onChange={(e) => setCustomModel(e.target.value)}
-                    placeholder="Ex: Modelo 585W"
+                    placeholder="Código do fabricante"
                     className="h-9 text-xs bg-[var(--surface)]"
                   />
                 </div>
@@ -1125,23 +1121,13 @@ export function CompleteSizingTab({
                     className="h-9 font-mono text-xs bg-[var(--surface)]"
                   />
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor="custom-eq-voc" className="text-[11px]">
-                    {customCategory === "module"
-                      ? "Voc STC (V)"
-                      : "Máx. CC (V)"}
-                  </Label>
-                  <Input
-                    id="custom-eq-voc"
-                    type="number"
-                    step="any"
-                    required
-                    min="0.1"
-                    value={customVocOrMaxDc}
-                    onChange={(e) => setCustomVocOrMaxDc(e.target.value)}
-                    className="h-9 font-mono text-xs bg-[var(--surface)]"
-                  />
-                </div>
+                {customCategory === "inverter" && (
+                  <label className="space-y-1 text-xs">
+                    Máx. CC (V)
+                    <Input type="number" step="any" required min="0.1" value={customVocOrMaxDc}
+                      onChange={(e) => setCustomVocOrMaxDc(e.target.value)} />
+                  </label>
+                )}
                 <label className="space-y-1 text-xs">
                   Preço unitário (R$)
                   <Input
@@ -1153,25 +1139,14 @@ export function CompleteSizingTab({
                     onChange={(e) => setPrice(e.target.value)}
                   />
                 </label>
-                {(customCategory === "module"
-                  ? [
-                      "vmpp",
-                      "isc",
-                      "imp",
-                      "beta_voc",
-                      "length",
-                      "width",
-                      "weight",
-                    ]
-                  : [
+                {customCategory === "module" ? <ManualModuleFields /> : [
                       "mppt_count",
                       "strings_per_mppt",
                       "mppt_min_v",
                       "mppt_max_v",
                       "max_input_current_a",
                       "max_isc",
-                    ]
-                ).map((k) => (
+                    ].map((k) => (
                   <label key={k} className="space-y-1 text-xs">
                     {bomLib?.fields[k]?.label}
                     <Input
@@ -1239,9 +1214,10 @@ export function CompleteSizingTab({
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <Label htmlFor="custom-eq-datasheet-pdf" className="text-[11px]">Datasheet (PDF)</Label>
+                  <Label htmlFor="custom-eq-datasheet-pdf" className="text-[11px]">Datasheet (PDF){customCategory === "module" && " obrigatório"}</Label>
                   <input
                     id="custom-eq-datasheet-pdf"
+                    required={customCategory === "module"}
                     type="file"
                     accept="application/pdf"
                     onChange={(e) =>
