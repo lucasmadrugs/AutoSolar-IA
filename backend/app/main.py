@@ -57,6 +57,7 @@ app = AutoSolarAPI(
     lifespan=lifespan,
 )
 
+
 @app.exception_handler(Exception)
 async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
     internal_failure(exc)
@@ -70,6 +71,14 @@ async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
 @app.exception_handler(StarletteHTTPException)
 async def http_error(request: Request, exc: StarletteHTTPException):
     if exc.status_code == 500:
+        # Reconstrói o contrato de geração sem repassar detalhes ou cabeçalhos arbitrários.
+        if (exc.headers or {}).get("X-Generation-State") == "failed":
+            internal_failure(exc)
+            return JSONResponse(
+                status_code=500,
+                content={"detail": {"code": "generation_failed", "message": "Falha na geração. Tente novamente."}},
+                headers={"Cache-Control": "no-store", "X-Generation-State": "failed"},
+            )
         return await unexpected_error(request, exc)
     # Preserva erros de domínio, desafios de autenticação e Retry-After.
     return await http_exception_handler(request, exc)
