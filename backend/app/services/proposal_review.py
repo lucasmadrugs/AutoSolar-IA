@@ -90,6 +90,12 @@ def _kit(db: Session, project: Project, issues: list[str]) -> list[Product]:
         ):
             issues.append(f"Potência e quantidade de {label} divergem do dimensionamento.")
             continue
+        if not is_module and _positive(specs.get("max_dc_kwp")):
+            # Até a divisão mais equilibrada exige pelo menos este número de módulos em uma unidade.
+            peak_wp = math.ceil(project.module_count / qty) * project.module_power_wp
+            if peak_wp > specs["max_dc_kwp"] * 1000:
+                issues.append("Potência do arranjo excede o máximo CC da ficha do inversor.")
+                continue
         if bom:
             rows = [item for item in bom["items"] if item["subcategoria"] == category]
             if len(rows) != 1 or not (

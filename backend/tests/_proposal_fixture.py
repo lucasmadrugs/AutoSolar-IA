@@ -25,19 +25,27 @@ TERMS = {
 }
 
 
-def install_kit(engine, pid, tmp_path, monkeypatch):
+def install_catalog(engine, tmp_path, monkeypatch):
     assert engine.dialect.name == "sqlite"
     directory = tmp_path / "catalogo-ficticio"
     directory.mkdir()
     monkeypatch.setattr(settings, "equipment_assets_dir", str(directory))
     rows = []
     for category, model, power in [("module", "LX-550", "550 Wp"), ("inverter", "CX-6000", "6 kW")]:
-        base = next(x for x in equipment_library.ALL_SYNCED_EQUIPMENT if x["category"] == category)
-        specs = dict(base["specs"])
         if category == "module":
-            specs.update(power_wp=550, area_m2=2.5, weight_kg=27, warranty_product_years=12)
+            specs = dict(
+                power_wp=550, area_m2=2.5, dimensions_mm="2000 × 1250 × 32 mm", weight_kg=27,
+                warranty_product_years=12, warranty_performance_years=25,
+                voc=50, vmpp=44, imp=12.5, isc=13.5, beta_voc=-.25, efficiency_pct=22,
+                cells="144", technology="Monocristalino", bifacial=False, max_system_voltage_v=1500,
+            )
         else:
-            specs.update(power_kw=6, warranty_years=8)
+            specs = dict(
+                power_kw=6, warranty_years=8, max_dc_kwp=8.4, inverter_type="string",
+                phase="Monofásico/Bifásico 220V", voltage_v=220, mppt_count=2, strings_per_mppt=1,
+                max_dc_voltage_v=600, mppt_min_v=80, mppt_max_v=550, max_input_current_a=16,
+                efficiency_pct=98, ip_rating="IP65",
+            )
         brand = "Lume Demo"
         name = f"{brand} {model} ({power})"
         number = f"DEMO-{model}"
@@ -69,6 +77,13 @@ def install_kit(engine, pid, tmp_path, monkeypatch):
     with Session(engine) as db:
         equipment_library.sync_suppliers_equipment_library(db)
         docs = {d.category: d for d in db.scalars(select(EquipmentDocument).filter_by(brand=brand))}
+        return {f"{key}_doc_id": doc.id for key, doc in docs.items()}
+
+
+def install_kit(engine, pid, tmp_path, monkeypatch):
+    ids = install_catalog(engine, tmp_path, monkeypatch)
+    with Session(engine) as db:
+        docs = {key: db.get(EquipmentDocument, ids[f"{key}_doc_id"]) for key in ("module", "inverter")}
         project = db.get(Project, pid)
         project.module_count, project.module_power_wp, project.system_power_kwp = 12, 550, 6.6
         project.inverter_model, project.inverter_power_kw = docs["inverter"].model_name, 6

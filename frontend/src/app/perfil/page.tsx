@@ -293,7 +293,7 @@ export default function TechnicalProfilePage() {
               criar seu <strong className="text-[var(--on-dark)]">Novo Projeto</strong>, preencha os
               dados da sua integradora, do Responsável Técnico e personalize o{" "}
               <strong className="text-[var(--amber-400)]">
-                design, paleta de cores e logotipo das suas propostas comerciais
+                formato, cor de destaque e logotipo das suas propostas comerciais
               </strong>
               . Você pode alterar essas configurações aqui sempre que quiser.
             </p>

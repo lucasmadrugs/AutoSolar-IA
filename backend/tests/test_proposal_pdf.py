@@ -12,7 +12,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from _project_version import url_version_headers
-from _proposal_fixture import TERMS, example_data, install_kit
+from _proposal_fixture import TERMS, example_data, install_catalog, install_kit
 from app.core.config import settings
 from app.core.database import Base, get_db
 from app.main import app
@@ -208,7 +208,22 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path,
             for denied in [client.get(url + "/pdf"), client.post(url + "/pdf", json=TERMS)]:
                 assert denied.status_code == 422
                 assert "módulo" in denied.text and "inversor" in denied.text and "catálogo" in denied.text
-            install_kit(test_engine, pid, tmp_path, monkeypatch)
+            # A partir da instalação do catálogo fictício o caminho positivo só usa a API.
+            ids = install_catalog(test_engine, tmp_path, monkeypatch)
+            created = client.post(
+                "/api/v1/projects", headers={"X-Declaracao": "dados-cliente-v1"},
+                json={
+                    **ids, "client_name": ext["extracted"]["client_name"],
+                    "installation_address": "Campinas - SP", "utility_company": "CPFL Paulista",
+                    "connection_type": "Bifásico", "grid_voltage": "127/220", "tariff_brl_kwh": 0.98,
+                    "consumption_history": [{"month": "JAN/26", "kwh": 820}],
+                    "module_count_override": 12, "inverter_quantity": 1,
+                },
+            )
+            assert created.status_code == 201
+            project = created.json()
+            pid = project["id"]
+            url = f"/api/v1/projects/{pid}/proposal"
             pending = client.get(url + "/pdf")
             assert pending.status_code == 422
             assert "preço final" in pending.text and "modalidade" in pending.text
@@ -303,7 +318,7 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path,
             assert "13.709/2018" in simple_text
             assert "TERMO DE ACEITE" in simple_text.upper()
 
-            # 8. Valida demais templates de design (executive_clean e technical_classic) em modo detalhado (6 págs)
+            # 8. Os identificadores de layout legados continuam aceitos com papel claro.
             for tpl, p_hex, a_hex, h_hex in (
                 ("executive_clean", "#1E3A8A", "#0EA5E9", "#059669"),
                 ("technical_classic", "#334155", "#EA580C", "#0D9488"),
@@ -322,6 +337,23 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path,
                 assert tpl_res.status_code == 200
                 tpl_reader = PdfReader(io.BytesIO(tpl_res.content))
                 assert len(tpl_reader.pages) == 6, f"Template {tpl} detalhado gerou {len(tpl_reader.pages)} páginas"
+
+            # Aplicar o orçamento de Equipamentos substitui o preço anterior sem redigitação.
+            bom = client.post(f"/api/v1/bom/{pid}/preview").json()["bom"]
+            config = bom["config"]
+            config["lines"] = {
+                row["chave"]: {"preco_unitario": 1000 if row["subcategoria"] == "module" else 250}
+                for row in bom["items"]
+            }
+            project_url = f"/api/v1/projects/{pid}"
+            updated = client.patch(project_url, headers=url_version_headers(client, project_url), json={"bom": config})
+            assert updated.status_code == 200
+            price = updated.json()["project_price_brl"]
+            assert price != TERMS["final_price_brl"]
+            refreshed = client.get(url + "/pdf")
+            assert refreshed.status_code == 200, refreshed.text[:350]
+            refreshed_text = " ".join(page.extract_text() for page in PdfReader(io.BytesIO(refreshed.content)).pages)
+            assert _fmt_num(price, 2) in refreshed_text and "24.750,00" not in refreshed_text
     finally:
         app.dependency_overrides.clear()
         settings.upload_dir = original_upload_dir
@@ -374,6 +406,8 @@ def test_fictional_offer_text_numbers_and_light_paper(commercial_case, tmp_path,
     path.write_bytes(pdf)
     reader = PdfReader(io.BytesIO(pdf))
     assert len(reader.pages) == count
+    assert reader.root_object["/MarkInfo"]["/Marked"]
+    assert "/StructTreeRoot" in reader.root_object
     text = " ".join(" ".join(page.extract_text().split()) for page in reader.pages)
     assert "DADOS FICTÍCIOS" in text and "DEMO-026" in text and "Marina Exemplo" in text
     assert "NASA POWER" in text and "série fictícia" in text
@@ -464,3 +498,30 @@ def test_legacy_cover_and_unrecovered_investment(commercial_case):
     text = " ".join(" ".join(page.extract_text().split()) for page in PdfReader(io.BytesIO(pdf)).pages)
     assert "Não atingido em 25 anos" in text
     assert "3,55 kWp" not in text and "Conservador" not in text and "Observações comerciais" not in text
+
+
+def test_proposal_rejects_array_above_inverter_datasheet(commercial_case):
+    db, project, profile = commercial_case
+    project.module_count = 18
+    project.system_power_kwp = 9.9
+    project.sizing_details.update(module_count=18, system_power_kwp=9.9)
+    analysis = build_commercial_proposal_analysis(project, profile=profile)
+    review_proposal(db, project, profile, analysis)
+    assert any("máximo CC" in issue for issue in analysis.export_issues)
+
+
+def test_fio_b_follows_issue_date_in_brasilia(commercial_case, monkeypatch):
+    from datetime import datetime, timezone
+    from app.services import financial_engine
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2027, 1, 1, 1, 30, tzinfo=timezone.utc).astimezone(tz)
+
+    monkeypatch.setattr(financial_engine, "datetime", Clock)
+    _, project, profile = commercial_case
+    analysis = build_commercial_proposal_analysis(project, profile=profile)
+    assert analysis.generated_at_br == "31/12/2026"
+    assert analysis.valid_until_br == "20/01/2027"
+    assert analysis.base_year == 2026 and analysis.fio_b_year1_transition_pct == 60

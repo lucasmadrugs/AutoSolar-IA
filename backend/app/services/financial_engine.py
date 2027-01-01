@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import math
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from typing import Any
 
 from app.models.project import Project
@@ -352,7 +353,7 @@ def build_commercial_proposal_analysis(
     degradation_rate = 0.0055
     om_annual_rate = 0.004  # 0,4% ao ano de manutenção preventiva/limpeza
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(ZoneInfo("America/Sao_Paulo"))
     base_year = now.year
 
     # Simulação de 25 anos (Ano 0 = investimento inicial negativo)

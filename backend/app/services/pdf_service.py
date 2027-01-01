@@ -144,7 +144,7 @@ def _assumptions(p, a):
     return f"""<h3>Premissas da estimativa</h3><div class="small assumptions">
       <p><b>{esc(p.utility_company)}</b> · Tarifa de R$ {_number(p.tariff_brl_kwh)}/kWh.
       Disponibilidade de {a.availability_cost_kwh} kWh/mês. Iluminação pública de {_fmt_brl(a.cip_monthly_brl)}/mês.</p>
-      <p><b>HSP</b> de {_number(a.hsp_annual_avg)} h/dia ({esc(source)}).
+      <p><b>HSP</b> de {_number(a.hsp_annual_avg)} h/dia · {esc(source)}.
       Desempenho (PR) de {_number(a.performance_ratio * 100)}%. Simultaneidade de {_number(a.simultaneity_pct)}%.{adjustments}</p>
       <p>{rule}</p>
       <p>Reajuste tarifário de {_number(a.energy_inflation_annual_pct)}% ao ano.
@@ -359,4 +359,4 @@ def generate_commercial_proposal_pdf(
     expected = 5 if analysis.branding.proposal_type == "simple" else 6
     if len(document.pages) != expected:
         raise HTTPException(422, "O texto excede o espaço da proposta. Reduza título, serviços, exclusões ou observações.")
-    return document.write_pdf()
+    return document.write_pdf(pdf_tags=True)
