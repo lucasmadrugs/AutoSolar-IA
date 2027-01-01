@@ -1,7 +1,8 @@
 # Changelog, deploys e decisões operacionais
 
 Registro operacional da AutoSolar IA (checklist item 140), criado em
-2026-12-31 a partir da `main` em `c53f36d` (merge do PR #99).
+2026-12-31 a partir da `main` em `c53f36d` (merge do PR #99);
+atualizado em 2027-01-01 até a `main` em `5c78dcc` (merge do PR #109).
 
 ## Regra central: merge não é deploy
 
@@ -30,10 +31,29 @@ Registro operacional da AutoSolar IA (checklist item 140), criado em
 
 ## Merges recentes (evidência: git log da main)
 
+### 2027-01-01
+
+| Merge | PR | Título do PR |
+| --- | --- | --- |
+| `5c78dcc` | #109 | feat(a11y): declaração de acessibilidade (item 223) |
+| `48ea2da` | #108 | feat(docs): editor inline de documentos A4 com fonte única e autosave (item 258) |
+| `72dd83a` | #107 | Item 186 · Plano de saída Render/Supabase |
+| `e782340` | #105 | docs(operacao): procedimento de rollback (item 75) |
+| `b99f0d2` | #104 | Item 19 · Teclado em diálogos: Enter seguro e foco |
+| `e7e7b9c` | #97 | Proposta comercial da integradora em PDF com kit e premissas verificáveis |
+| `09d5f0e` | #103 | CI · Filtros por caminho, cache e quatro partições verificadas do pytest |
+| `b0f1d5d` | #94 | fix(landing): promessas dentro do escopo validado |
+| `fbe429c` | #92 | feat(docs): padrão visual inspirado na ABNT para documentos gerados |
+| `3b929be` | #102 | Complemento do #98 · Nome acessível da quantidade e auditoria de rastreamento |
+| `bcd2d46` | #101 | fix(ux): erro com tentar novamente e sem detalhe interno no dashboard e projetos (item 61) |
+
 ### 2026-12-31
 
 | Merge | PR | Título do PR |
 | --- | --- | --- |
+| `3c27b8a` | #96 | Perfil · Backup e Dados com exportação e restauração segura da conta (255) |
+| `fa223be` | #100 | docs: changelog/deploy/decisões operacionais (140) e direito de imagem/LGPD (14) |
+| `6b4bf45` | #95 | Redesenha a prancha viva da landing com módulos visíveis e unifilar responsivo (256) |
 | `c53f36d` | #99 | fix(a11y): aria-hidden explícito em ícones Lucide decorativos (item 17) |
 | `d870a3b` | #98 | fix(a11y): alt/aria pontual e auditoria de rastreamento e cookies (itens 8, 11, 17) |
 | `d8ea4fd` | #91 | Prova a extração do projeto grátis e corrige a descrição do dossiê CPFL (244/249) |
@@ -92,10 +112,20 @@ Registro operacional da AutoSolar IA (checklist item 140), criado em
 
 ## Deploys: o que o repositório prova (e o que não prova)
 
-Na criação deste arquivo, **não há no repositório um registro de deploy**
-(data, commit implantado e verificação) que permita afirmar qual commit
-está em produção. Por isso nenhum merge da tabela acima está marcado como
-implantado. O que o repositório mostra, e só isso:
+Deploy registrado com evidência do provedor:
+
+- **2026-12-31 — deploy manual do commit `d9e656d`** (merge do PR #89,
+  incluindo os merges até ele): deploy `dep-dcr7jrnb9u1s73ce5600` no
+  Render, status live, site respondendo 200 após a publicação. Merges
+  posteriores a `d9e656d` **não** estão implantados por esse deploy;
+  cada leva nova exige deploy manual próprio e registro aqui.
+- **Auto-deploy desligado (decisão de Lucas, 2026-12-31):** a conferência
+  no Render mostrou o serviço principal com auto-deploy ligado por
+  commit; Lucas decidiu desligar e a configuração foi verificada como
+  `autoDeploy: no`. Merge na `main` não publica sozinho — publicação é
+  ato manual, com backup/migrations quando aplicável e teste depois.
+
+O que o repositório mostra, além disso:
 
 - O PR #63 (merge `21656b2`, 2026-12-30) corrige "bugs do teste logado
   pós-publicação" e veio da branch `fix/bugs-teste-publicacao-2026-12-29`:
@@ -103,9 +133,10 @@ implantado. O que o repositório mostra, e só isso:
   commit foi implantado nela. Não preencher esse vazio por dedução.
 - O `render.yaml` na base deste arquivo declara o serviço web
   `autosolar-ia` (Docker, plano free) com `healthCheckPath: /health` e
-  **não declara `autoDeploy`**. Logo, o modo de deploy não está definido
-  no repositório: merge na `main` não deve ser tratado como publicação
-  automática nem como publicação manual feita.
+  **não declara `autoDeploy`**. O modo de deploy vive na configuração do
+  provedor: auto-deploy desligado e verificado em 2026-12-31 (acima);
+  se o serviço for recriado a partir do `render.yaml`, conferir e
+  desligar de novo antes do primeiro merge.
 - O PR #90 (merge `fe18366`, 2026-12-31) criou as sondas `/live` e de
   prontidão e documentou a troca manual do health check no Render
   (commit `b9c0c68`). Enquanto o `render.yaml` seguir com `/health`, a
@@ -123,11 +154,14 @@ Exemplos do padrão que este arquivo passa a exigir — decisão nomeada, com
 prazo quando é exceção:
 
 - PR #75 (merge `c5d0d13`, 2026-12-30): exceção temporária de varredura de
-  uploads em produção **com vencimento e alerta por arquivo** (commit
-  `429e9cd`). Exceção de segurança sem vencimento não se repete.
-- PR #88 (merge `b04228f`, 2026-12-31): auditoria de segredos com exceções
-  históricas registradas e prazo de reavaliação do Pillow documentado no
-  próprio PR. Prazo vencido sem reavaliação vira pendência aberta aqui.
+  uploads em produção **até 2027-01-31**, com alerta por arquivo (commit
+  `429e9cd`), desligada por padrão e vencida volta a recusar upload sem
+  provedor de varredura. Confirmar a flag em produção antes de anunciar
+  upload/restauração; provedor definitivo antes do vencimento.
+- PR #88 (merge `b04228f`, 2026-12-31): auditoria de segredos sem segredo
+  real encontrado; Pillow 13.0.0 sem versão corrigida publicada na data,
+  **reavaliar antes de 2027-01-09**. Prazo vencido sem reavaliação vira
+  pendência aberta aqui.
 - PR #90 (merge `fe18366`, 2026-12-31): health check do Render continua
   `/health` até troca manual decidida e registrada; a sonda nova não muda
   produção sozinha.
