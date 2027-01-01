@@ -6,8 +6,8 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 from legal_fixtures import accepted_documents
-from sqlalchemy import create_engine, text
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy import create_engine, select, text
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import database
@@ -666,3 +666,87 @@ def test_utility_pauses_tenant_can_read_but_not_change(engine):
         assert not conn.scalar(text(
             "SELECT has_table_privilege(current_user, 'public.utility_pauses', 'INSERT,UPDATE,DELETE,TRUNCATE')"
         ))
+
+
+def test_utility_patch_postgres_separate_role_and_atomic_audit(engine, monkeypatch):
+    """O PATCH real precisa sair da conexão de tenant sem mudar sua role."""
+    from app.api.v1 import admin_utilities
+    from app.models.audit_log import AuditLog
+    from app.models.normas import UtilityPause
+    from test_admin_panel import _create_project, _register, _set_roles
+
+    def test_db():
+        with Session(engine, autoflush=False) as db:
+            yield db
+
+    monkeypatch.setitem(app.dependency_overrides, database.get_db, test_db)
+    key = "CPFL Paulista"
+    url = f"/api/admin/utility-flags/{key}"
+    headers = {"X-Requested-With": "XMLHttpRequest"}
+    identity = text("SELECT current_user, pg_backend_pid()")
+    requests, writes = [], []
+    rate_limit = admin_utilities.enforce_admin_rate_limit
+    audit = admin_utilities.record_audit_log
+    fail_audit = False
+
+    def observe_request(db, **kwargs):
+        requests.append(db.execute(identity).one())
+        rate_limit(db, **kwargs)
+
+    def observe_write(db, **kwargs):
+        writes.append(db.execute(identity).one())
+        entry = audit(db, **kwargs)
+        if fail_audit:
+            # A pausa já foi escrita. Force uma violação NOT NULL no INSERT real da auditoria.
+            assert db.get(UtilityPause, key) is not None
+            entry.acao = None
+        return entry
+
+    monkeypatch.setattr(admin_utilities, "enforce_admin_rate_limit", observe_request)
+    monkeypatch.setattr(admin_utilities, "record_audit_log", observe_write)
+
+    def client():
+        return TestClient(app, base_url="https://testserver", client=(f"2001:db8::{uuid4().hex[:4]}", 50000))
+
+    with client() as admin, client() as tenant:
+        actor = _register(admin, empresa="Operação PG", email=f"{uuid4()}@example.org")["user"]
+        _register(tenant, empresa="Integrador PG", email=f"{uuid4()}@example.org")
+        uid = actor["usuario_id"]
+        _set_roles(engine, uid, role="admin", platform_role="platform_admin")
+
+        def events():
+            with Session(engine) as db:
+                return sorted(db.scalars(select(AuditLog.acao).where(
+                    AuditLog.usuario_id == uid, AuditLog.integrador_id == actor["integrador_id"],
+                    AuditLog.entidade == "concessionaria", AuditLog.entidade_id == key,
+                )))
+
+        try:
+            project = _create_project(tenant, utility=key)
+            path = f"/api/v1/projects/{project['id']}"
+            assert tenant.get(path).status_code == 200
+            assert admin.patch(url, headers=headers, json={"enabled": False}).status_code == 200
+            blocked = tenant.get(path)
+            assert blocked.status_code == 423 and key in blocked.json()["detail"]
+            assert events() == ["ADMIN_UTILITY_DISABLED"]
+
+            assert admin.patch(url, headers=headers, json={"enabled": True}).status_code == 200
+            assert tenant.get(path).status_code == 200
+            expected = ["ADMIN_UTILITY_DISABLED", "ADMIN_UTILITY_ENABLED"]
+            assert events() == expected
+
+            fail_audit = True
+            with pytest.raises(IntegrityError) as error:
+                admin.patch(url, headers=headers, json={"enabled": False})
+            assert error.value.orig.sqlstate == "23502"
+            assert error.value.orig.diag.table_name == "audit_logs"
+            assert tenant.get(path).status_code == 200
+            assert events() == expected
+            assert len(requests) == len(writes) == 3
+            for (role, pid), (writer, writer_pid) in zip(requests, writes, strict=True):
+                assert role == "autosolar_tenant"
+                assert writer != role and writer_pid != pid
+        finally:
+            with engine.begin() as conn:
+                conn.execute(text("DELETE FROM utility_pauses WHERE utility_key=:key"), {"key": key})
+                conn.execute(text("UPDATE usuarios SET platform_role=NULL WHERE id=:uid"), {"uid": uid})

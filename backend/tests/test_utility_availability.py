@@ -83,3 +83,62 @@ def test_pause_rolls_back_if_audit_fails(env, monkeypatch):
         assert result.status_code == 500
         assert all(row["enabled"] for row in admin.get(FLAGS).json())
         assert admin.get(f"{CATALOG}/{KEY}").status_code == 200
+
+
+def test_invoice_merge_paused_destination_preserves_project_and_draft(env, monkeypatch):
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from app.api.v1 import invoice_merge
+    from app.models.attachment import ProjectAttachment
+    from app.models.audit_log import AuditLog
+    from app.models.project import Project
+    from app.models.project_mutation import ProjectMutationReceipt
+    from app.services.invoice_extractor import generate_sample_invoice_pdf
+
+    with TestClient(app) as admin, TestClient(app) as client:
+        actor = _register(admin, empresa="Admin", email="admin-fatura@example.org")["user"]
+        _set_roles(env, actor["usuario_id"], platform_role="platform_admin")
+        _register(client, empresa="Integrador", email="fatura@example.org")
+        pid = _create_project(client)["id"]
+        url = f"{PROJECTS}/{pid}/invoice"
+        pdf, name = generate_sample_invoice_pdf("energisa_ess_bifasico")
+        preview = client.post(
+            f"{url}/preview-merge", headers={"X-Declaracao": "dados-cliente-v1+leitura-automatica-v1"},
+            files={"file": (name, pdf, "application/pdf")},
+        )
+        assert preview.status_code == 200
+        data = preview.json()
+        target = data["extracted"]["utility_company"]
+        assert target == "Energisa Sul-Sudeste"
+        assert admin.patch(f"{FLAGS}/{target}", headers=HEADERS, json={"enabled": False}).status_code == 200
+        payload = {k: data[k] for k in ("extracted", "field_provenance", "attachment")}
+        payload["confirmar_fatura_divergente"] = True
+        payload["decisions"] = [{"campo": "utility_company", "escolha": "usar_lido"}]
+        headers = version_headers(client, pid)
+
+        def snapshot():
+            with Session(env) as db:
+                return (
+                    db.execute(select(Project.__table__).where(Project.id == pid)).one(),
+                    db.scalars(select(ProjectAttachment.id).where(ProjectAttachment.project_id == pid)).all(),
+                    db.scalars(select(ProjectMutationReceipt.id).where(ProjectMutationReceipt.project_id == pid)).all(),
+                    db.scalars(select(AuditLog.id).where(AuditLog.entidade_id == pid,
+                                                        AuditLog.acao == "INVOICE_MERGE_APPLIED")).all(),
+                )
+
+        before = snapshot()
+        with monkeypatch.context() as patch:
+            def unexpected(*args, **kwargs):
+                raise AssertionError("O destino pausado deve ser recusado antes de promover ou aplicar a fatura.")
+
+            patch.setattr(invoice_merge, "promote_draft_storage_key", unexpected)
+            patch.setattr(invoice_merge, "apply_invoice_merge", unexpected)
+            blocked = client.post(f"{url}/apply-merge", json=payload, headers=headers)
+        assert blocked.status_code == 423 and target in blocked.json()["detail"]
+        assert snapshot() == before
+
+        # A mesma prévia continua utilizável se o integrador preservar a distribuidora atual.
+        payload["decisions"][0]["escolha"] = "manter_atual"
+        assert client.post(f"{url}/apply-merge", json=payload, headers=headers).status_code == 200
+        assert client.get(f"{PROJECTS}/{pid}").json()["utility_company"] == KEY

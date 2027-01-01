@@ -28,4 +28,5 @@ def change_availability(db: Session, key: str, enabled: bool) -> bool:
     else:
         insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
         statement = insert(UtilityPause).values(utility_key=key).on_conflict_do_nothing()
-    return db.execute(statement).rowcount == 1
+    # O psycopg pode omitir rowcount no INSERT. RETURNING distingue a mudança do no-op.
+    return db.scalar(statement.returning(UtilityPause.utility_key)) is not None

@@ -167,7 +167,15 @@ def apply_invoice_merge_endpoint(
             )
             if replay_pre is not None:
                 raise HTTPException(status_code=200, detail="REPLAY")
-            validate_invoice_merge_preconditions(proj, payload)
+            _, incoming, preview, _, _ = validate_invoice_merge_preconditions(proj, payload)
+            # Só a mudança efetiva de distribuidora deve bloquear a promoção do arquivo.
+            choices = {d.campo: d.escolha for d in payload.decisions}
+            for diff in preview.diffs:
+                if diff.campo != "utility_company" or diff.acao_sugerida == "ignorar_estimativa":
+                    continue
+                default = "usar_lido" if diff.acao_sugerida == "preencher_candidato" else None
+                if choices.get(diff.campo, default) in ("usar_lido", "confirmar_candidato"):
+                    require_available(db, incoming[diff.campo].valor)
 
         # Fase 1: validações e reserva sob lock curto (sem lock_budget e sem I/O remoto).
         try:
@@ -226,6 +234,7 @@ def apply_invoice_merge_endpoint(
         if promo_id:
             release_reservation_in_project(project, promo_id)
         result = apply_invoice_merge(project, payload, user_id=ctx.usuario_id)
+        # A disponibilidade pode mudar durante a promoção, fora da transação.
         require_available(db, project.utility_company)
 
         if att is not None and final_key:
