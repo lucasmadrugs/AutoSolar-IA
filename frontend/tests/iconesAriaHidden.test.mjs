@@ -8,14 +8,6 @@ import { readFileSync, readdirSync } from "node:fs";
 // sozinho NÃO é escondido: ele tem aria-label + role="img", ou o controle
 // que o contém tem aria-label. Este teste trava a regressão: ícone novo sem
 // aria-hidden e sem nome quebra aqui.
-//
-// Dívida conhecida e pulada de propósito: ProposalBrandingPanel.tsx estava
-// sendo tocado pelo PR #97 (proposta comercial) quando esta trava entrou;
-// os 11 ícones dele entram quando aquele PR pousar — remover a exclusão
-// abaixo nesse momento.
-const PULADOS = new Map([
-  ["src/components/proposal/ProposalBrandingPanel.tsx", 11],
-]);
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
@@ -79,17 +71,9 @@ function iconesDoArquivo(rel) {
 test("todo ícone Lucide é decorativo escondido ou nomeado", () => {
   const problemas = [];
   for (const arquivo of fontes("../src/")) {
-    const rel = arquivo.replace("../", "");
     const semNome = iconesDoArquivo(arquivo).filter(
       (i) => !i.tag.includes("aria-hidden") && !i.tag.includes("aria-label"),
     );
-    if (PULADOS.has(rel)) {
-      assert.ok(
-        semNome.length <= PULADOS.get(rel),
-        `${rel}: dívida de ícones sem aria-hidden cresceu (${semNome.length})`,
-      );
-      continue;
-    }
     for (const i of semNome) {
       problemas.push(`${i.arquivo}:${i.linha} <${i.nome}> sem aria-hidden nem aria-label`);
     }
@@ -115,4 +99,15 @@ test("botão só-ícone de salvar protocolo tem nome acessível", () => {
   const sidebar = read("../src/components/project/UtilityDeliveryChecklistSidebar.tsx");
   assert.match(sidebar, /aria-label="Salvar número do protocolo"/);
   assert.match(sidebar, /aria-label="Revalidar checklist de entregas"/);
+});
+
+test("texto alternativo das prévias do perfil e do painel está em português", () => {
+  const perfil = read("../src/app/perfil/page.tsx");
+  assert.match(perfil, /alt="Prévia do logotipo da integradora"/);
+  assert.match(perfil, /alt="Prévia da assinatura do responsável técnico"/);
+  const painel = read("../src/components/proposal/ProposalBrandingPanel.tsx");
+  assert.match(painel, /alt="Logo da integradora"/);
+  for (const fonte of [perfil, painel]) {
+    assert.doesNotMatch(fonte, /alt="[^"]*\bpreview\b[^"]*"/i);
+  }
 });
