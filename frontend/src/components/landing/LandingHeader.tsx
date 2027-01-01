@@ -114,8 +114,9 @@ export function LandingHeader({ hasSession }: { hasSession: boolean }) {
     >
       <div className={`${s.container} ${s.bar}`}>
         <a href="#inicio" className={s.brand} aria-label="AutoSolar IA, início" onClick={() => setOpen(false)}>
-          <AutoSolarLogo className={s.logoLight} />
-          <AutoSolarLogo variant="dark" className={s.logoDark} />
+          {/* Par claro/escuro já alterna por data-theme (globals.css);
+              uma instância só evita img duplicada no cabeçalho. */}
+          <AutoSolarLogo fetchPriority="high" />
         </a>
         <nav className={s.desktopNav} aria-label="Navegação principal">{links}</nav>
         <div className={s.headerActions}>
