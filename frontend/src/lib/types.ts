@@ -1499,6 +1499,7 @@ export interface UtilityDeliveryRequirement {
 }
 
 export interface ConcessionariaSummary {
+  enabled?: boolean;
   modelo_norma?: {
     filename: string;
     pages: number;

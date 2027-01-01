@@ -10,6 +10,7 @@ from app.core.auth import (
     get_owned_project_or_403,
 )
 from app.core.database import get_db
+from app.services.utility_availability import require_available
 from app.schemas.sizing import QuickSizingRequest, QuickSizingResponse
 from app.services import irradiation
 from app.services.financial_engine import quick_site_preview
@@ -24,6 +25,7 @@ def quick_sizing(
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> QuickSizingResponse:
     """Executa o dimensionamento fotovoltaico (Rápido ou Completo com equipamentos selecionados) em tempo real."""
+    require_available(db, payload.utility_company)
     return quick_site_preview(payload, db=db, integrador_id=ctx.integrador_id)
 
 

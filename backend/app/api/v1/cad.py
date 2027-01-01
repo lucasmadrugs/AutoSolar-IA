@@ -9,6 +9,7 @@ from app.core.auth import (
     get_owned_project_or_403,
 )
 from app.core.database import get_db
+from app.services.utility_availability import require_available
 from app.services.generation_control import generation_endpoint
 from app.models.integrador import Integrador, Usuario
 from app.api.v1.artifact_generation import generation_base, get_tenant_profile as _get_tenant_profile, lock_generated_base
@@ -42,6 +43,8 @@ def preview_unifilar_cad(
     from app.services.quota_service import enforce_operation_quota, record_usage_event
 
     project = get_owned_project_or_403(db, project_id, ctx)
+    if payload and payload.utility_override:
+        require_available(db, payload.utility_override)
     attempt_id = enforce_operation_quota(
         db, integrador_id=ctx.integrador_id, usuario_id=ctx.usuario_id, plano=getattr(ctx, "plano", "free_dev"), operation="cad"
     )
@@ -103,6 +106,8 @@ def download_unifilar_pdf(
 
     req = payload or UnifilarRequest()
     project = get_owned_project_or_403(db, project_id, ctx)
+    if payload and payload.utility_override:
+        require_available(db, payload.utility_override)
     confirm_free = confirm_header_enabled(x_confirm_free_project)
     integrador = db.get(Integrador, ctx.integrador_id)
     usuario = db.get(Usuario, ctx.usuario_id)
@@ -205,6 +210,8 @@ def download_unifilar_dxf(
     from app.services.quota_service import enforce_operation_quota, record_usage_event
 
     project = get_owned_project_or_403(db, project_id, ctx)
+    if payload and payload.utility_override:
+        require_available(db, payload.utility_override)
     confirm_free = confirm_header_enabled(x_confirm_free_project)
     integrador = db.get(Integrador, ctx.integrador_id)
     usuario = db.get(Usuario, ctx.usuario_id)
@@ -294,6 +301,8 @@ def download_unifilar_svg(
     from app.services.quota_service import enforce_operation_quota, record_usage_event
 
     project = get_owned_project_or_403(db, project_id, ctx)
+    if payload and payload.utility_override:
+        require_available(db, payload.utility_override)
     confirm_free = confirm_header_enabled(x_confirm_free_project)
     integrador = db.get(Integrador, ctx.integrador_id)
     usuario = db.get(Usuario, ctx.usuario_id)

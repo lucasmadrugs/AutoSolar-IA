@@ -17,6 +17,7 @@ from app.core.auth import (
     get_owned_project_or_403,
 )
 from app.core.database import get_db
+from app.services.utility_availability import require_available
 from app.core.security_crypto import hash_cpf_cnpj
 from app.models.attachment import ProjectAttachment
 from app.models.cliente import Cliente
@@ -398,6 +399,7 @@ def create_in_transaction(
     from app.services.quota_service import enforce_project_quota, get_plan_quota, sample_denial
 
     payload.utility_company = validated_utility(payload.utility_company)
+    require_available(db, payload.utility_company)
     project_id = str(uuid.uuid4())
 
     prepared_attachments: list[tuple[object, str, str]] = []
@@ -760,7 +762,7 @@ def update_project(
             if inv.storage_key != expected:
                 raise HTTPException(403, "Selecione uma fatura enviada por este integrador.")
             if payload.utility_company is not None:
-                validated_utility(payload.utility_company)
+                require_available(db, validated_utility(payload.utility_company))
             replay = precheck_version_only(
                 db,
                 proj,
@@ -945,6 +947,7 @@ def update_project(
         old_utility = project.utility_company or ""
         if payload.utility_company is not None:
             utility = validated_utility(payload.utility_company)
+            require_available(db, utility)
             if utility != project.utility_company and (project.homologation_config or {}).get("official_forms"):
                 # Uma troca de área exige nova conferência de declarações e beneficiárias.
                 cfg = dict(project.homologation_config)
@@ -1269,7 +1272,7 @@ def delete_project(
 ) -> None:
     from app.services.attachment_retention import collect_all_project_file_refs, enqueue_pending_purges
 
-    project = get_owned_project_or_403(db, project_id, ctx, lock=False)
+    project = get_owned_project_or_403(db, project_id, ctx, lock=False, for_deletion=True)
     code = project.code
     planned_refs = collect_all_project_file_refs(project)
     db.rollback()
@@ -1283,7 +1286,7 @@ def delete_project(
         if not removed:
             failed.append({"storage_key": ref, "doc_kind": kind, "reason": "project_delete_failed"})
 
-    project = get_owned_project_or_403(db, project_id, ctx, lock=True)
+    project = get_owned_project_or_403(db, project_id, ctx, lock=True, for_deletion=True)
     if failed:
         enqueue_pending_purges(db, ctx, project, failed, reason="project_delete_failed")
         db.commit()

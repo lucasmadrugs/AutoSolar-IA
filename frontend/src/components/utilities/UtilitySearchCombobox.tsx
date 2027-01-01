@@ -223,6 +223,9 @@ export function UtilitySearchCombobox({
         </div>
       </button>
 
+      {selectedItem?.enabled === false && (
+        <p role="status" className="mt-2 text-sm">{selectedItem.utility_key} está temporariamente indisponível. Tente novamente mais tarde.</p>
+      )}
       {/* Popover de Pesquisa com Todas as Concessionárias do Brasil (27 UFs) */}
       {open && (
         <div
@@ -349,6 +352,7 @@ export function UtilitySearchCombobox({
                           type="button"
                           role="option"
                           aria-selected={isSelected}
+                          disabled={item.enabled === false}
                           onClick={() => handleSelect(item.utility_key, item)}
                           className={cn(
                             "app-focus flex w-full cursor-pointer items-start justify-between gap-2 rounded-[var(--radius-stamp)] px-2.5 py-2 text-left transition-colors",
@@ -362,6 +366,7 @@ export function UtilitySearchCombobox({
                               <span className="text-xs font-semibold">
                                 {item.short_name}
                                 {item.sigla && " · " + item.sigla}
+                                {item.enabled === false && " · Temporariamente indisponível"}
                               </span>
                               {isProjectMain && (
                                 <span

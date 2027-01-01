@@ -4,6 +4,7 @@ import Link from "next/link";
 import React, { useCallback, useEffect, useState } from "react";
 
 import { AdminOverviewView } from "@/components/admin/AdminOverviewView";
+import { UtilityAvailability } from "@/components/admin/UtilityAvailability";
 import { getAdminOverview } from "@/lib/admin-api";
 import type { AdminOverviewResponse } from "@/lib/admin-types";
 
@@ -47,6 +48,7 @@ export default function AdminOverviewPage() {
       <Link className="app-focus surface-sheet flex min-h-12 items-center justify-between gap-2 px-4 py-3 font-semibold hover:underline" href="/admin/convites">
         Convites do beta <span className="text-sm">Gerar ou revogar →</span>
       </Link>
+      <UtilityAvailability />
       <AdminOverviewView
         data={result.data}
         loading={loading}

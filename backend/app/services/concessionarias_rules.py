@@ -2572,6 +2572,7 @@ def list_concessionarias(
 
 def list_diagram_library(
     *,
+    paused: set[str] | None = None,
     utility: str | None = None,
     diagram_type: str | None = None,
     q: str | None = None,
@@ -2581,13 +2582,14 @@ def list_diagram_library(
         dt_u = diagram_type.strip().lower()
         universal_models = [m for m in universal_models if m.diagram_type == dt_u]
 
-    rules = list(CONCESSIONARIAS_CAD_RULES.values())
+    available = {k: r for k, r in CONCESSIONARIAS_CAD_RULES.items() if not paused or k not in paused}
+    rules = list(available.values())
     if utility and utility.strip() and utility.strip().upper() != "ALL":
         if _normalize_search(utility) in ("universal", "universal_abnt", "universal abnt", "modelo universal"):
             rules = []
         else:
             canonical = resolve_utility_key(utility)
-            rules = [CONCESSIONARIAS_CAD_RULES[canonical]] if canonical else []
+            rules = [available[canonical]] if canonical in available else []
 
     models: list[DiagramModelTemplateInfo] = []
     for r in rules:
@@ -2614,7 +2616,7 @@ def list_diagram_library(
 
     unique_official_doc_ids: set[str] = set()
     utilities_with_official_docs = 0
-    for r in CONCESSIONARIAS_CAD_RULES.values():
+    for r in available.values():
         docs = get_official_documents_for_rule(r)
         if docs:
             utilities_with_official_docs += 1
@@ -2622,7 +2624,7 @@ def list_diagram_library(
                 unique_official_doc_ids.add(d.doc_id)
 
     return DiagramLibraryResponse(
-        total_utilities=len(CONCESSIONARIAS_CAD_RULES),
+        total_utilities=len(available),
         total_models=len(models),
         official_documents_count=len(unique_official_doc_ids),
         utilities_with_official_docs=utilities_with_official_docs,

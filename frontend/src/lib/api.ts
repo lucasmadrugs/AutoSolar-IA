@@ -1158,34 +1158,17 @@ export async function downloadHomologationUnifiedPdf(
 
 // ==================== CONCESSIONÁRIAS BRASIL, BIBLIOTECA DE DIAGRAMAS & CHECKLIST LATERAL ====================
 
-let cachedConcessionariasPromise: Promise<ConcessionariasListResponse> | null = null;
-
 export async function listConcessionarias(params?: {
   q?: string;
   uf?: string;
   group?: string;
 }): Promise<ConcessionariasListResponse> {
-  const hasFilters = Boolean(params?.q?.trim() || (params?.uf && params.uf !== "ALL") || (params?.group && params.group !== "ALL"));
-  if (!hasFilters) {
-    if (!cachedConcessionariasPromise) {
-      cachedConcessionariasPromise = apiFetch("/api/v1/concessionarias", {
-        cache: "no-store",
-      })
-        .then((res) => handleResponse<ConcessionariasListResponse>(res))
-        .catch((err) => {
-          cachedConcessionariasPromise = null;
-          throw err;
-        });
-    }
-    return cachedConcessionariasPromise;
-  }
-
   const query = new URLSearchParams();
   if (params?.q?.trim()) query.set("q", params.q.trim());
   if (params?.uf && params.uf !== "ALL") query.set("uf", params.uf);
   if (params?.group && params.group !== "ALL") query.set("group", params.group);
 
-  const res = await apiFetch(`/api/v1/concessionarias?${query.toString()}`, {
+  const res = await apiFetch(`/api/v1/concessionarias${query.size ? `?${query}` : ""}`, {
     cache: "no-store",
   });
   return handleResponse<ConcessionariasListResponse>(res);
