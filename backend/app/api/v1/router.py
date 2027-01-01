@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    account_backup,
     art,
     auth,
     bom,
@@ -32,6 +33,7 @@ api_router.include_router(privacy_rights.router)
 api_router.include_router(security_lgpd.router)
 api_router.include_router(concessionarias.router)
 api_router.include_router(profile.router)
+api_router.include_router(account_backup.router)
 api_router.include_router(extraction.router)
 api_router.include_router(sizing.router)
 api_router.include_router(projects.router)

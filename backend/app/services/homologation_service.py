@@ -36,6 +36,7 @@ from app.schemas.homologation import (
     HomologationConfigInput,
     HomologationDossierResponse,
 )
+from app.services.abnt_document_style import abnt_page_css
 from app.services.bom_documents import appendix, protection, zip_materials
 from app.services.art_service import build_art_draft
 from app.services.art_evidence import attachment, inspect_stored, insert_reading_copy, public_summary, reuse_verified_pdf, verified_bytes
@@ -1161,13 +1162,13 @@ def _build_generation_bar_svg(project: Project, proposal_monthly: list[Any], avg
     parts: list[str] = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {int(w)} {int(h)}" width="{int(w)}" height="{int(h)}">',
         f'<rect width="{int(w)}" height="{int(h)}" fill="#FFFFFF"/>',
-        # Legenda superior centralizada
-        '<rect x="132" y="8" width="10" height="8" rx="1.5" fill="#0F172A"/>',
-        '<text x="147" y="15.5" font-family="DejaVu Sans, sans-serif" font-size="9" fill="#334155">Consumo Histórico (kWh)</text>',
-        '<rect x="292" y="8" width="10" height="8" rx="1.5" fill="#F59E0B"/>',
-        f'<text x="307" y="15.5" font-family="DejaVu Sans, sans-serif" font-size="9" fill="#334155">Geração Estimada (Média {_fmt_num(avg_gen, 0)} kWh/mês)</text>',
-        '<line x1="546" y1="12" x2="564" y2="12" stroke="#10B981" stroke-width="1.6" stroke-dasharray="4 2"/>',
-        '<text x="569" y="15.5" font-family="DejaVu Sans, sans-serif" font-size="8.5" fill="#047857">Média</text>',
+        # Legenda superior sóbria (escala de cinza ABNT/engenharia)
+        '<rect x="132" y="8" width="10" height="8" fill="#1F2937"/>',
+        '<text x="147" y="15.5" font-family="Liberation Sans, Arial, DejaVu Sans, sans-serif" font-size="9" fill="#111111">Consumo Histórico (kWh)</text>',
+        '<rect x="292" y="8" width="10" height="8" fill="#737373"/>',
+        f'<text x="307" y="15.5" font-family="Liberation Sans, Arial, DejaVu Sans, sans-serif" font-size="9" fill="#111111">Geração Estimada (Média {_fmt_num(avg_gen, 0)} kWh/mês)</text>',
+        '<line x1="546" y1="12" x2="564" y2="12" stroke="#111111" stroke-width="1.3" stroke-dasharray="4 2"/>',
+        '<text x="569" y="15.5" font-family="Liberation Sans, Arial, DejaVu Sans, sans-serif" font-size="8.5" fill="#111111">Média</text>',
     ]
 
     # Linhas de grade horizontais (4 intervalos)
@@ -1176,29 +1177,29 @@ def _build_generation_bar_svg(project: Project, proposal_monthly: list[Any], avg
         yy = _y(v)
         parts.append(
             f'<line x1="{left:.1f}" y1="{yy:.1f}" x2="{w - right:.1f}" y2="{yy:.1f}" '
-            f'stroke="{"#CBD5E1" if i == 0 else "#E2E8F0"}" stroke-width="{"1.0" if i == 0 else "0.7"}"/>'
+            f'stroke="{"#111111" if i == 0 else "#D4D4D4"}" stroke-width="{"0.9" if i == 0 else "0.6"}"/>'
         )
         parts.append(
             f'<text x="{left - 6:.1f}" y="{yy + 3:.1f}" text-anchor="end" '
-            f'font-family="DejaVu Sans, sans-serif" font-size="8.2" fill="#64748B">{int(round(v))}</text>'
+            f'font-family="Liberation Sans, Arial, DejaVu Sans, sans-serif" font-size="8.2" fill="#444444">{int(round(v))}</text>'
         )
 
     # Eixo Y + rótulo
-    parts.append(f'<line x1="{left:.1f}" y1="{top:.1f}" x2="{left:.1f}" y2="{top + plot_h:.1f}" stroke="#CBD5E1" stroke-width="1"/>')
+    parts.append(f'<line x1="{left:.1f}" y1="{top:.1f}" x2="{left:.1f}" y2="{top + plot_h:.1f}" stroke="#111111" stroke-width="0.9"/>')
     parts.append(
         f'<text x="14" y="{top + plot_h / 2:.1f}" text-anchor="middle" '
-        f'transform="rotate(-90 14 {top + plot_h / 2:.1f})" font-family="DejaVu Sans, sans-serif" '
-        f'font-size="8.5" font-weight="bold" fill="#334155">kWh</text>'
+        f'transform="rotate(-90 14 {top + plot_h / 2:.1f})" font-family="Liberation Sans, Arial, DejaVu Sans, sans-serif" '
+        f'font-size="8.5" font-weight="bold" fill="#111111">kWh</text>'
     )
 
-    # Linha tracejada da geração média mensal (desenhada antes dos rótulos numéricos para máxima legibilidade)
+    # Linha tracejada da geração média mensal
     y_avg = _y(avg_gen)
     parts.append(
         f'<line x1="{left:.1f}" y1="{y_avg:.1f}" x2="{w - right:.1f}" y2="{y_avg:.1f}" '
-        'stroke="#10B981" stroke-width="1.3" stroke-dasharray="5 3"/>'
+        'stroke="#111111" stroke-width="1.1" stroke-dasharray="5 3"/>'
     )
 
-    # Barras agrupadas Consumo (Navy) vs Geração (Amber)
+    # Barras agrupadas Consumo (Grafite escuro) vs Geração (Cinza técnico)
     n = max(len(months), 1)
     slot_w = plot_w / n
     bar_w = min(18.0, slot_w * 0.34)
@@ -1214,19 +1215,27 @@ def _build_generation_bar_svg(project: Project, proposal_monthly: list[Any], avg
 
         parts.append(
             f'<rect x="{cx - bar_w - 1.2:.1f}" y="{yc:.1f}" width="{bar_w:.1f}" height="{hc:.1f}" '
-            'rx="1.5" fill="#0F172A"/>'
+            'fill="#1F2937"/>'
         )
         parts.append(
             f'<rect x="{cx + 1.2:.1f}" y="{yg:.1f}" width="{bar_w:.1f}" height="{hg:.1f}" '
-            'rx="1.5" fill="#F59E0B"/>'
+            'fill="#737373"/>'
+        )
+        val_txt = str(int(round(g_val)))
+        label_x = cx + 1.2 + bar_w / 2
+        label_y = max(top + 8.0, yg - 3.0)
+        halo_w = max(16.0, len(val_txt) * 4.5 + 3.0)
+        parts.append(
+            f'<rect x="{label_x - halo_w / 2:.1f}" y="{label_y - 7.2:.1f}" '
+            f'width="{halo_w:.1f}" height="8.6" fill="#FFFFFF"/>'
         )
         parts.append(
-            f'<text x="{cx + 1.2 + bar_w / 2:.1f}" y="{max(top + 8.0, yg - 3.0):.1f}" text-anchor="middle" '
-            f'font-family="DejaVu Sans, sans-serif" font-size="7.2" font-weight="bold" fill="#B45309">{int(round(g_val))}</text>'
+            f'<text x="{label_x:.1f}" y="{label_y:.1f}" text-anchor="middle" '
+            f'font-family="Liberation Sans, Arial, DejaVu Sans, sans-serif" font-size="7.2" font-weight="bold" fill="#111111">{val_txt}</text>'
         )
         parts.append(
             f'<text x="{cx:.1f}" y="{top + plot_h + 14:.1f}" text-anchor="middle" '
-            f'font-family="DejaVu Sans, sans-serif" font-size="8.5" font-weight="bold" fill="#334155">{_esc(m_lbl)}</text>'
+            f'font-family="Liberation Sans, Arial, DejaVu Sans, sans-serif" font-size="8.5" font-weight="bold" fill="#111111">{_esc(m_lbl)}</text>'
         )
 
     parts.append("</svg>")
@@ -1416,7 +1425,7 @@ def generate_technical_memorial_pdf(
             f"""<tr>
           <td class="mono center">{_esc(m.month)}</td>
           <td class="mono right">{_fmt_num(m.consumption_kwh, 0)} kWh</td>
-          <td class="mono right" style="color:#047857;font-weight:bold;">{_fmt_num(m.generation_kwh, 0)} kWh</td>
+          <td class="mono right" style="font-weight:700;color:#111111;">{_fmt_num(m.generation_kwh, 0)} kWh</td>
         </tr>"""
             for m in items
         )
@@ -1425,24 +1434,24 @@ def generate_technical_memorial_pdf(
     monthly_rows_right = _render_month_rows(proposal.monthly_comparison[6:])
 
     entrance_box = (
-        f'<img src="{entrance_uri}" alt="Foto Padrão de Entrada" class="photo-img" />'
+        f'<img src="{entrance_uri}" alt="Foto Padrão de Entrada" class="abnt-photo-img" />'
         if entrance_uri
-        else '<div class="photo-empty">Foto do Padrão de Entrada<br/><span>(Anexe na aba Homologação &amp; Dossiê)</span></div>'
+        else '<div class="abnt-photo-empty">Registro fotográfico pendente<span>Anexar na etapa de documentos</span></div>'
     )
     breaker_box = (
-        f'<img src="{breaker_uri}" alt="Foto Disjuntor Geral" class="photo-img" />'
+        f'<img src="{breaker_uri}" alt="Foto Disjuntor Geral" class="abnt-photo-img" />'
         if breaker_uri
-        else '<div class="photo-empty">Foto do Disjuntor Geral / Medição<br/><span>(Anexe na aba Homologação &amp; Dossiê)</span></div>'
+        else '<div class="abnt-photo-empty">Registro fotográfico pendente<span>Anexar na etapa de documentos</span></div>'
     )
-    logo_html = (
-        f'<img src="{logo_uri}" alt="Logo" style="max-height:13mm;max-width:46mm;object-fit:contain;" />'
+    aside_html = (
+        f'<img src="{logo_uri}" alt="Logotipo da empresa" />'
         if logo_uri
-        else f'<span style="font-weight:800;font-size:9pt;color:#0F172A;">{_esc(company_name[:22])}</span>'
+        else f'<div class="abnt-company-text">{_esc(company_name)}</div>'
     )
     sig_html = (
-        f'<img src="{sig_uri}" alt="Assinatura RT" style="max-height:17mm;max-width:56mm;object-fit:contain;" />'
+        f'<img src="{sig_uri}" alt="Assinatura RT" />'
         if sig_uri
-        else '<span style="font-size:7pt;font-style:italic;color:#94A3B8;">Assinatura Digitalizada RT</span>'
+        else ""
     )
 
     sizing = project.sizing_details or {}
@@ -1460,175 +1469,134 @@ def generate_technical_memorial_pdf(
         if bom["values"]["exempt"] or sizing["inverter_unit_power_kw"] > 75:
             inv_ref = bom["values"]["inmetro"]
         inv_protection = protection(bom["values"])[1] + " · conferir anti-ilhamento na ficha"
+    css = abnt_page_css(
+        running_header=f"Memorial Descritivo Técnico · {project.code}",
+        footer_left=f"{company_name} · RT: {engineer_name} ({reg_num})",
+        footer_right=f"{rule.utility_key} ({rule.norm_code})",
+        body_size_pt=7.8,
+        body_line_height=1.34,
+    )
     html_doc = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"/>
 <title>Memorial Descritivo Técnico — {_esc(project.code)}</title>
-<style>
-  @page {{
-    size: A4 portrait;
-    margin: 15mm 14mm 15mm 14mm;
-    @top-left {{
-      content: "Memorial Descritivo e de Cálculo · {_esc(project.code)}";
-      font-family: "Liberation Sans", sans-serif; font-size: 7.2pt; color: #64748B;
-      border-bottom: 0.5pt solid #E2E8F0; padding-bottom: 3pt;
-    }}
-    @top-right {{
-      content: "{_esc(rule.utility_key)} ({_esc(rule.norm_code)})";
-      font-family: "DejaVu Sans Mono", monospace; font-size: 7.2pt; font-weight: bold; color: #0F172A;
-      border-bottom: 0.5pt solid #E2E8F0; padding-bottom: 3pt;
-    }}
-    @bottom-left {{
-      content: "{_esc(company_name)} · RT: {_esc(engineer_name)} ({_esc(reg_num)})";
-      font-family: "Liberation Sans", sans-serif; font-size: 6.8pt; color: #64748B;
-      border-top: 0.5pt solid #E2E8F0; padding-top: 3pt;
-    }}
-    @bottom-right {{
-      content: "Página " counter(page) " de " counter(pages);
-      font-family: "Liberation Sans", sans-serif; font-size: 7.2pt; font-weight: bold; color: #0F172A;
-      border-top: 0.5pt solid #E2E8F0; padding-top: 3pt;
-    }}
-  }}
-  * {{ box-sizing: border-box; }}
-  body {{ margin: 0; font-family: "Liberation Sans", "DejaVu Sans", sans-serif; color: #0F172A; font-size: 8.3pt; line-height: 1.4; }}
-  .hero {{ background: #0F172A; color: #FFFFFF; padding: 11pt 14pt; border-radius: 7pt; border-bottom: 3pt solid #F59E0B; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10pt; }}
-  .hero h1 {{ margin: 2pt 0 0 0; font-size: 13.5pt; font-weight: 800; }}
-  .hero p {{ margin: 2pt 0 0 0; font-size: 7.6pt; color: #CBD5E1; }}
-  .logo-pill {{ background: #FFFFFF; border-radius: 5pt; padding: 4pt 8pt; height: 15mm; display: flex; align-items: center; justify-content: center; }}
-  h2 {{ font-size: 10pt; font-weight: 800; color: #0F172A; border-bottom: 1.2pt solid #0F172A; padding-bottom: 3pt; margin: 10pt 0 6pt 0; text-transform: uppercase; letter-spacing: 0.3pt; }}
-  .box {{ border: 0.8pt solid #CBD5E1; border-radius: 6pt; padding: 8pt 10pt; background: #FFFFFF; margin-bottom: 8pt; break-inside: avoid; }}
-  .grid2 {{ display: flex; gap: 8pt; }}
-  .col {{ flex: 1; }}
-  .kv {{ display: flex; justify-content: space-between; border-bottom: 0.4pt solid #E2E8F0; padding: 2.8pt 0; font-size: 7.9pt; }}
-  .kv:last-child {{ border-bottom: none; }}
-  .kv span:first-child {{ color: #475569; }}
-  .kv strong {{ color: #0F172A; }}
-  .mono {{ font-family: "DejaVu Sans Mono", monospace; font-size: 7.5pt; }}
-  .center {{ text-align: center; }}
-  .right {{ text-align: right; }}
-  table.t {{ width: 100%; border-collapse: collapse; font-size: 7.5pt; margin-top: 4pt; }}
-  table.t th {{ background: #0F172A; color: #FFFFFF; padding: 4.5pt 5pt; font-size: 6.8pt; text-transform: uppercase; text-align: left; }}
-  table.t td {{ padding: 4pt 5pt; border-bottom: 0.5pt solid #E2E8F0; }}
-  table.t tr:nth-child(even) td {{ background: #F8FAFC; }}
-  .formula {{ background: #F8FAFC; border: 0.6pt solid #CBD5E1; border-left: 2.5pt solid #F59E0B; border-radius: 4pt; padding: 5.5pt 8pt; font-family: "DejaVu Sans Mono", monospace; font-size: 7.3pt; color: #0F172A; margin: 4pt 0 6pt 0; }}
-  .badge-ok {{ display: inline-block; background: #ECFDF5; color: #047857; border: 0.6pt solid #A7F3D0; border-radius: 3pt; padding: 1pt 5pt; font-size: 6.8pt; font-weight: bold; }}
-  .badge-err {{ display: inline-block; background: #FEF2F2; color: #B91C1C; border: 0.6pt solid #FECACA; border-radius: 3pt; padding: 1pt 5pt; font-size: 6.8pt; font-weight: bold; }}
-  .page-break {{ page-break-before: always; }}
-  ul.norms {{ margin: 0; padding-left: 14pt; font-size: 7.6pt; color: #334155; }}
-  ul.norms li {{ margin-bottom: 2.5pt; }}
-  .photo-card {{ flex: 1; border: 0.8pt solid #CBD5E1; border-radius: 6pt; padding: 6pt; background: #F8FAFC; text-align: center; }}
-  .photo-card h4 {{ margin: 0 0 5pt 0; font-size: 7.6pt; text-transform: uppercase; color: #0F172A; }}
-  .photo-img {{ max-width: 100%; max-height: 46mm; object-fit: contain; border-radius: 4pt; }}
-  .photo-empty {{ height: 42mm; border: 0.8pt dashed #94A3B8; border-radius: 4pt; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #64748B; font-size: 7.5pt; font-weight: bold; background: #FFFFFF; }}
-  .photo-empty span {{ font-weight: normal; font-size: 6.8pt; margin-top: 2pt; }}
-  .sig-block {{ margin-top: 10pt; border: 0.8pt solid #CBD5E1; border-radius: 6pt; padding: 9pt 12pt; display: flex; justify-content: space-between; align-items: flex-end; }}
-</style></head><body>
+<style>{css}</style></head><body>
 
   <!-- PÁGINA 1: IDENTIFICAÇÃO, PADRÃO DE ENTRADA E MAPA DE LOCALIZAÇÃO -->
-  <div class="hero">
-    <div>
-      <div style="font-size:7pt;font-weight:bold;color:#FBBF24;letter-spacing:0.8pt;text-transform:uppercase;">SOLICITAÇÃO DE ACESSO · MICROGERAÇÃO DISTRIBUÍDA ON-GRID</div>
-      {documents.banner(dossier, "Anexo II")}
-      <h1>MEMORIAL DESCRITIVO TÉCNICO E DE CÁLCULO</h1>
-      <p>Sistema Fotovoltaico {_fmt_num(project.system_power_kwp, 2)} kWp (CC) / {_fmt_num(project.inverter_power_kw, 2)} kW (CA) · Concessionária {_esc(rule.display_name)} ({_esc(rule.norm_code)})</p>
+  {documents.banner(dossier, "Anexo II")}
+  <div class="abnt-header">
+    <div class="abnt-header-main">
+      <p class="abnt-kicker">Solicitação de Acesso · Microgeração Distribuída On-Grid</p>
+      <h1>Memorial Descritivo Técnico e de Cálculo</h1>
+      <p class="abnt-subtitle">Sistema Fotovoltaico {_fmt_num(project.system_power_kwp, 2)} kWp (CC) / {_fmt_num(project.inverter_power_kw, 2)} kW (CA) · {_esc(rule.display_name)} ({_esc(rule.norm_code)})</p>
     </div>
-    <div class="logo-pill">{logo_html}</div>
+    <div class="abnt-header-aside">{aside_html}<div>Projeto <span class="mono">{_esc(project.code)}</span> · {now_br}</div></div>
   </div>
 
-  <h2>1. Identificação da Unidade Consumidora e Padrão de Entrada</h2>
-  <div class="grid2">
-    <div class="col box">
-      <div class="kv"><span>Titular / Acessante</span><strong>{_esc(project.client_name)}</strong></div>
-      <div class="kv"><span>CPF / CNPJ</span><strong class="mono">{_esc(project.client_document or "Não informado")}</strong></div>
-      <div class="kv"><span>Nº Unidade Consumidora (UC)</span><strong class="mono">{_esc(dossier.uc_number)}</strong></div>
-      <div class="kv"><span>Classe / Subgrupo</span><strong>{_esc(dossier.consumer_class)} · {_esc(dossier.subgroup)}</strong></div>
-      <div class="kv"><span>Endereço da Instalação</span><strong>{_esc(project.installation_address)}</strong></div>
-      <div class="kv"><span>Coordenadas (SIRGAS 2000)</span><strong class="mono">Lat {_esc(dossier.latitude or "Pendente")} | Long {_esc(dossier.longitude or "Pendente")}</strong></div>
+  <h2>1 Identificação da unidade consumidora e padrão de entrada</h2>
+  <div class="abnt-grid2 abnt-block">
+    <div class="abnt-col">
+      <table class="abnt-kv"><tbody>
+        <tr><th>Titular / Acessante</th><td>{_esc(project.client_name)}</td></tr>
+        <tr><th>CPF / CNPJ</th><td class="mono">{_esc(project.client_document or "Não informado")}</td></tr>
+        <tr><th>Nº Unidade Consumidora (UC)</th><td class="mono">{_esc(dossier.uc_number)}</td></tr>
+        <tr><th>Classe / Subgrupo</th><td>{_esc(dossier.consumer_class)} · {_esc(dossier.subgroup)}</td></tr>
+        <tr><th>Endereço da instalação</th><td>{_esc(project.installation_address)}</td></tr>
+        <tr><th>Coordenadas (SIRGAS 2000)</th><td class="mono">Lat {_esc(dossier.latitude or "Pendente")} | Long {_esc(dossier.longitude or "Pendente")}</td></tr>
+      </tbody></table>
     </div>
-    <div class="col box">
-      <div class="kv"><span>Distribuidora</span><strong>{_esc(rule.display_name)}</strong></div>
-      <div class="kv"><span>Tipo de Ligação / Tensão</span><strong class="mono">{_esc(project.connection_type)} · {_esc(calc.voltage_label)}</strong></div>
-      <div class="kv"><span>Disjuntor Geral do Padrão</span><strong class="mono">{f"{calc.entrance_breaker_a} A" + (" (estimativa)" if dossier.declared_entrance_breaker_a is None else "") if calc.entrance_breaker_a > 0 else "Não declarado"}</strong></div>
-      <div class="kv"><span>Potência Disponibilizada (P_disp)</span><strong class="mono">{f"{_fmt_num(calc.available_power_kw, 2)} kW" if calc.entrance_breaker_a > 0 else "Não declarada"}</strong></div>
-      <div class="kv"><span>Potência de Geração (Inversor)</span><strong class="mono">{_fmt_num(calc.inverter_power_kw, 2)} kW <span class="{'badge-ok' if calc.power_within_limit else 'badge-err'}">{'CONFORME' if calc.power_within_limit else 'AUMENTO CARGA'}</span></strong></div>
-      <div class="kv"><span>Modalidade Compensação</span><strong>{'Autoconsumo Remoto' if dossier.remote_self_consumption else 'Autoconsumo Local (GD II)'}</strong></div>
+    <div class="abnt-col">
+      <table class="abnt-kv"><tbody>
+        <tr><th>Distribuidora</th><td>{_esc(rule.display_name)}</td></tr>
+        <tr><th>Ligação / Tensão</th><td class="mono">{_esc(project.connection_type)} · {_esc(calc.voltage_label)}</td></tr>
+        <tr><th>Disjuntor geral do padrão</th><td class="mono">{f"{calc.entrance_breaker_a} A" + (" (estimativa)" if dossier.declared_entrance_breaker_a is None else "") if calc.entrance_breaker_a > 0 else "Não declarado"}</td></tr>
+        <tr><th>Potência disponibilizada (P_disp)</th><td class="mono">{f"{_fmt_num(calc.available_power_kw, 2)} kW" if calc.entrance_breaker_a > 0 else "Não declarada"}</td></tr>
+        <tr><th>Potência de geração (inversor)</th><td class="mono">{_fmt_num(calc.inverter_power_kw, 2)} kW <span class="{'abnt-stamp-ok' if calc.power_within_limit else 'abnt-stamp-alert'}">{'CONFORME' if calc.power_within_limit else 'AUMENTO CARGA'}</span></td></tr>
+        <tr><th>Modalidade compensação</th><td>{'Autoconsumo Remoto' if dossier.remote_self_consumption else 'Autoconsumo Local (GD II)'}</td></tr>
+      </tbody></table>
     </div>
   </div>
 
-  <h2>2. Mapa de Localização e Situação da Unidade Consumidora</h2>
-  <div class="box">
+  <h2>2 Mapa de localização e situação da unidade consumidora</h2>
+  <div class="abnt-block" style="border:0.6pt solid #999999;padding:5pt;background:#FFFFFF;">
     {map_img}
-    {"Localização de referência. Planta 013.11 depende do levantamento da instalação." if (show_study or dossier.modulo_normativo) and bool(mod and mod.ID.startswith("energisa")) else ""}
+    {"<p class=\"abnt-caption\">Localização de referência. Planta 013.11 depende do levantamento da instalação.</p>" if (show_study or dossier.modulo_normativo) and bool(mod and mod.ID.startswith("energisa")) else ""}
   </div>
 
-  <h2>3. Fundamentação Normativa e Regulatória Aplicável</h2>
-  <div class="box">
-    <ul class="norms">{norms_li}</ul>
+  <h2>3 Fundamentação normativa e regulatória aplicável</h2>
+  <div class="abnt-block">
+    <ul class="abnt-norms">{norms_li}</ul>
   </div>
 
   <!-- PÁGINA 2: MEMÓRIA DE CÁLCULO DE ENGENHARIA -->
   <div class="page-break"></div>
-  <h2>4. Memória de Cálculo — Arranjo Fotovoltaico e Tensão Máxima (ABNT NBR 16690)</h2>
-  <div class="box">
-    <div class="grid2">
-      <div class="col">
-        <div class="kv"><span>Módulo Especificado</span><strong>{_esc(calc.module_model)}</strong></div>
-        <div class="kv"><span>Potência Instalada (CC)</span><strong class="mono">{_fmt_num(calc.system_power_kwp, 2)} kWp ({calc.module_count} × {calc.module_power_wp} Wp)</strong></div>
-        <div class="kv"><span>Parâmetros STC (Voc / Vmpp)</span><strong class="mono">{_fmt_num(calc.module_voc_stc_v, 1)} V / {_fmt_num(calc.module_vmpp_stc_v, 1)} V</strong></div>
-        <div class="kv"><span>Correntes STC (Isc / Impp)</span><strong class="mono">{_fmt_num(calc.module_isc_stc_a, 2)} A / {_fmt_num(calc.module_imp_stc_a, 2)} A</strong></div>
+  <h2>4 Memória de cálculo — arranjo fotovoltaico e tensão máxima (ABNT NBR 16690)</h2>
+  <div class="abnt-block">
+    <div class="abnt-grid2">
+      <div class="abnt-col">
+        <table class="abnt-kv"><tbody>
+          <tr><th>Módulo especificado</th><td>{_esc(calc.module_model)}</td></tr>
+          <tr><th>Potência instalada (CC)</th><td class="mono">{_fmt_num(calc.system_power_kwp, 2)} kWp ({calc.module_count} × {calc.module_power_wp} Wp)</td></tr>
+          <tr><th>Parâmetros STC (Voc / Vmpp)</th><td class="mono">{_fmt_num(calc.module_voc_stc_v, 1)} V / {_fmt_num(calc.module_vmpp_stc_v, 1)} V</td></tr>
+          <tr><th>Correntes STC (Isc / Impp)</th><td class="mono">{_fmt_num(calc.module_isc_stc_a, 2)} A / {_fmt_num(calc.module_imp_stc_a, 2)} A</td></tr>
+        </tbody></table>
       </div>
-      <div class="col">
-        <div class="kv"><span>Coef. Térmico β_Voc / T_min</span><strong class="mono">{_fmt_num(calc.beta_voc_pct_c, 2)}%/°C · T_min = {_fmt_num(calc.min_ambient_temp_c, 0)}°C</strong></div>
-        <div class="kv"><span>Maior String em Série</span><strong class="mono">{calc.max_modules_in_series} módulos</strong></div>
-        <div class="kv"><span>Tensão Voc,max Corrigida</span><strong class="mono">{_fmt_num(calc.voc_max_corrected_v, 1)} V (Limite CC {calc.dc_voltage_limit_v} V) <span class="{'badge-ok' if calc.voc_within_limit else 'badge-err'}">{'OK' if calc.voc_within_limit else 'EXCEDE'}</span></strong></div>
-        <div class="kv"><span>Corrente de Projeto CC (1,25×Isc)</span><strong class="mono">{_fmt_num(calc.dc_design_current_a, 2)} A</strong></div>
+      <div class="abnt-col">
+        <table class="abnt-kv"><tbody>
+          <tr><th>Coef. térmico β_Voc / T_min</th><td class="mono">{_fmt_num(calc.beta_voc_pct_c, 2)}%/°C · T_min = {_fmt_num(calc.min_ambient_temp_c, 0)}°C</td></tr>
+          <tr><th>Maior string em série</th><td class="mono">{calc.max_modules_in_series} módulos</td></tr>
+          <tr><th>Voc,max corrigida</th><td class="mono">{_fmt_num(calc.voc_max_corrected_v, 1)} V (lim. {calc.dc_voltage_limit_v} V) <span class="{'abnt-stamp-ok' if calc.voc_within_limit else 'abnt-stamp-alert'}">{'OK' if calc.voc_within_limit else 'EXCEDE'}</span></td></tr>
+          <tr><th>Corrente de projeto CC (1,25×Isc)</th><td class="mono">{_fmt_num(calc.dc_design_current_a, 2)} A</td></tr>
+        </tbody></table>
       </div>
     </div>
-    <div class="formula">
+    <div class="abnt-formula">
       Voc,max = N_série × Voc,STC × [1 + (β_Voc/100) × (T_min - 25)] = {calc.max_modules_in_series} × {_fmt_num(calc.module_voc_stc_v, 1)} × [1 + ({_fmt_num(calc.beta_voc_pct_c, 2)}/100) × ({_fmt_num(calc.min_ambient_temp_c, 0)} - 25)] = {_fmt_num(calc.voc_max_corrected_v, 1)} V (limite do arranjo: {calc.dc_voltage_limit_v} V, inversor: {calc.inverter_max_dc_v} V)
     </div>
 
-    <table class="t">
+    <table class="abnt-table">
       <thead><tr><th class="center">String / MPPT</th><th class="center">Qtd. Série</th><th class="right">Vmpp</th><th class="right">Voc (STC)</th><th class="right">Impp</th><th>Condutor CC</th></tr></thead>
       <tbody>{strings_rows}</tbody>
     </table>
   </div>
 
-  <h2>5. Dimensionamento de Condutores CC e CA (Ampacidade e queda de tensão)</h2>
-  <div class="box">
-    <p style="margin:0 0 4pt 0;"><strong>5.1 Circuito de Corrente Contínua (CC — ABNT NBR 16612 / NBR 16690):</strong> {_esc(sizing['dc_cable_specification']) if bom else 'Cabo solar flexível isolação XLPE 1,8 kV CC'}, seção <strong>{_fmt_num(calc.dc_cable_section_mm2, 0)} mm²</strong>, comprimento médio {calc.dc_cable_distance_m:g} m. Capacidade corrigida Iz' = <strong>{_fmt_num(calc.dc_ampacity_corrected_a, 1)} A</strong> ≥ I_proj,CC ({_fmt_num(calc.dc_design_current_a, 2)} A).</p>
-    <div class="formula">{_esc(calc.dc_formula_text)} &nbsp;&nbsp;<span class="{'badge-ok' if calc.dc_voltage_drop_pct <= dc_target else 'badge-err'}">{f'APROVADO ≤ {dc_target}%' if calc.dc_voltage_drop_pct <= dc_target else 'REVISAR'}</span></div>
+  <h2>5 Dimensionamento de condutores CC e CA (ampacidade e queda de tensão)</h2>
+  <div class="abnt-block">
+    <p style="margin:0 0 3pt 0;font-size:7.6pt;"><strong>5.1 Circuito de Corrente Contínua (CC — ABNT NBR 16612 / NBR 16690):</strong> {_esc(sizing['dc_cable_specification']) if bom else 'Cabo solar flexível isolação XLPE 1,8 kV CC'}, seção <strong>{_fmt_num(calc.dc_cable_section_mm2, 0)} mm²</strong>, comprimento médio {calc.dc_cable_distance_m:g} m. Capacidade corrigida Iz' = <strong>{_fmt_num(calc.dc_ampacity_corrected_a, 1)} A</strong> ≥ I_proj,CC ({_fmt_num(calc.dc_design_current_a, 2)} A).</p>
+    <div class="abnt-formula">{_esc(calc.dc_formula_text)} &nbsp;&nbsp;<span class="{'abnt-stamp-ok' if calc.dc_voltage_drop_pct <= dc_target else 'abnt-stamp-alert'}">{f'APROVADO ≤ {dc_target}%' if calc.dc_voltage_drop_pct <= dc_target else 'REVISAR'}</span></div>
 
-    <p>{_esc(next((item.detail for item in dossier.checklist if item.code == "BT_ENTRY"), ""))}</p>
-    <p style="margin:6pt 0 4pt 0;"><strong>5.2 Circuito de Corrente Alternada (CA — ABNT NBR 5410):</strong> {_esc(sizing['ac_cable_specification']) if bom else 'Condutor de cobre PVC 70°C'}, seção <strong>{_fmt_num(calc.ac_cable_section_mm2, 1)} mm²</strong>, comprimento médio {calc.ac_cable_distance_m:g} m. Corrente nominal Inom = {_fmt_num(calc.ac_nominal_current_a, 1)} A · I_proj = 1,25 × Inom = {_fmt_num(calc.ac_design_current_a, 1)} A · Ampacidade base Iz = {_fmt_num(calc.ac_ampacity_base_a, 0)} A · Fator correção (temp./agrup.) = {_fmt_num(calc.ac_correction_factor, 2)} → <strong>Iz' = {_fmt_num(calc.ac_ampacity_corrected_a, 1)} A</strong>.</p>
-    <div class="formula">{_esc(calc.ac_formula_text)} &nbsp;&nbsp;<span class="{'badge-ok' if calc.ac_voltage_drop_pct <= 2.0 else 'badge-err'}">{'APROVADO ≤ 2,0%' if calc.ac_voltage_drop_pct <= 2.0 else 'REVISAR'}</span></div>
+    <p style="margin:3pt 0;font-size:7.4pt;color:#333333;">{_esc(next((item.detail for item in dossier.checklist if item.code == "BT_ENTRY"), ""))}</p>
+    <p style="margin:5pt 0 3pt 0;font-size:7.6pt;"><strong>5.2 Circuito de Corrente Alternada (CA — ABNT NBR 5410):</strong> {_esc(sizing['ac_cable_specification']) if bom else 'Condutor de cobre PVC 70°C'}, seção <strong>{_fmt_num(calc.ac_cable_section_mm2, 1)} mm²</strong>, comprimento médio {calc.ac_cable_distance_m:g} m. Corrente nominal Inom = {_fmt_num(calc.ac_nominal_current_a, 1)} A · I_proj = 1,25 × Inom = {_fmt_num(calc.ac_design_current_a, 1)} A · Ampacidade base Iz = {_fmt_num(calc.ac_ampacity_base_a, 0)} A · Fator correção (temp./agrup.) = {_fmt_num(calc.ac_correction_factor, 2)} → <strong>Iz' = {_fmt_num(calc.ac_ampacity_corrected_a, 1)} A</strong>.</p>
+    <div class="abnt-formula">{_esc(calc.ac_formula_text)} &nbsp;&nbsp;<span class="{'abnt-stamp-ok' if calc.ac_voltage_drop_pct <= 2.0 else 'abnt-stamp-alert'}">{'APROVADO ≤ 2,0%' if calc.ac_voltage_drop_pct <= 2.0 else 'REVISAR'}</span></div>
   </div>
 
-  <h2>6. Dimensionamento de Proteções, Interface e Aterramento</h2>
-  <div class="box">
-    <div class="kv"><span>Inversor Interativo (INMETRO)</span><strong>{_esc(sizing.get("inverter_model") or project.inverter_model)} · {_esc(inv_protection)}</strong></div>
-    <div class="kv"><span>Disjuntor de Proteção CA</span><strong>{_esc(calc.ac_breaker_specification)}</strong></div>
-    <div class="kv"><span>Proteção contra Surtos (DPS)</span><strong>{_esc(calc.dps_specification)}</strong></div>
-    <div class="kv"><span>Seccionamento CC / String Box</span><strong>{_esc(protection(bom['values'])[0]) if bom else 'Chave seccionadora CC 1000V DC + DPS Classe II CC + proteção por MPPT (NBR 16690)'}</strong></div>
-    <div class="kv"><span>Aterramento e Equipotencialização</span><strong>{_esc(calc.grounding_specification)}</strong></div>
+  <h2>6 Dimensionamento de proteções, interface e aterramento</h2>
+  <div class="abnt-block">
+    <table class="abnt-kv"><tbody>
+      <tr><th>Inversor interativo (INMETRO)</th><td>{_esc(sizing.get("inverter_model") or project.inverter_model)} · {_esc(inv_protection)}</td></tr>
+      <tr><th>Disjuntor de proteção CA</th><td>{_esc(calc.ac_breaker_specification)}</td></tr>
+      <tr><th>Proteção contra surtos (DPS)</th><td>{_esc(calc.dps_specification)}</td></tr>
+      <tr><th>Seccionamento CC / String Box</th><td>{_esc(protection(bom['values'])[0]) if bom else 'Chave seccionadora CC 1000V DC + DPS Classe II CC + proteção por MPPT (NBR 16690)'}</td></tr>
+      <tr><th>Aterramento e equipotencialização</th><td>{_esc(calc.grounding_specification)}</td></tr>
+    </tbody></table>
   </div>
 
   <!-- PÁGINA 3: ESTIMATIVA DE GERAÇÃO MENSAL/ANUAL E EQUIPAMENTOS -->
   <div class="page-break"></div>
-  <h2>7. Estimativa de Geração Mensal e Anual de Energia (kWh)</h2>
-  <div class="box">
-    <p style="margin:0 0 6pt 0;font-size:7.8pt;color:#334155;">
+  <h2>7 Estimativa de geração mensal e anual de energia (kWh)</h2>
+  <div class="abnt-block">
+    <p style="margin:0 0 5pt 0;font-size:7.6pt;color:#333333;">
       {_esc(proposal.irradiation_detail or proposal.irradiation_source)} · plano horizontal para <strong>{_esc(calc.detected_location)}</strong>: HSP médio anual = <strong>{_fmt_num(calc.hsp_annual_avg, 2)} kWh/m²·dia</strong> · Performance Ratio (PR) = <strong>{_fmt_num(proposal.performance_ratio * 100, 1)}%</strong> · Geração anual estimada (Ano 1) = <strong>{_fmt_num(calc.annual_generation_kwh, 0)} kWh/ano</strong> (média {_fmt_num(calc.avg_monthly_generation_kwh, 0)} kWh/mês).
     </p>
-    {gen_chart}
-    <div class="grid2" style="margin-top:6pt;">
-      <div class="col">
-        <table class="t">
+    <div style="border:0.6pt solid #CCCCCC;padding:4pt;background:#FFFFFF;margin-bottom:6pt;">{gen_chart}</div>
+    <div class="abnt-grid2">
+      <div class="abnt-col">
+        <table class="abnt-table">
           <thead><tr><th class="center">Mês</th><th class="right">Consumo</th><th class="right">Geração Est.</th></tr></thead>
           <tbody>{monthly_rows_left}</tbody>
         </table>
       </div>
-      <div class="col">
-        <table class="t">
+      <div class="abnt-col">
+        <table class="abnt-table">
           <thead><tr><th class="center">Mês</th><th class="right">Consumo</th><th class="right">Geração Est.</th></tr></thead>
           <tbody>{monthly_rows_right}</tbody>
         </table>
@@ -1636,48 +1604,50 @@ def generate_technical_memorial_pdf(
     </div>
   </div>
 
-  <h2>8. Certificação INMETRO (Portaria 140/2022)</h2>
-  <div class="box">
-    <div class="kv"><span>Módulo Fotovoltaico</span><strong>{_esc(dossier.linked_module_doc.model_name if dossier.linked_module_doc else calc.module_model)}</strong></div>
-    <div class="kv"><span>Inversor Interativo</span><strong>{_esc(dossier.linked_inverter_doc.model_name if dossier.linked_inverter_doc else project.inverter_model)} · INMETRO: {_esc(inv_ref)}</strong></div>
+  <h2>8 Certificação INMETRO (Portaria 140/2022)</h2>
+  <div class="abnt-block">
+    <table class="abnt-kv"><tbody>
+      <tr><th>Módulo fotovoltaico</th><td>{_esc(dossier.linked_module_doc.model_name if dossier.linked_module_doc else calc.module_model)}</td></tr>
+      <tr><th>Inversor interativo</th><td>{_esc(dossier.linked_inverter_doc.model_name if dossier.linked_inverter_doc else project.inverter_model)} · INMETRO: <span class="mono">{_esc(inv_ref)}</span></td></tr>
+    </tbody></table>
   </div>
 
   <!-- PÁGINA 4: ANEXO FOTOGRÁFICO, PLACA DE ADVERTÊNCIA E ASSINATURA RT -->
   <div class="page-break"></div>
-  <h2>9. Anexo Fotográfico do Padrão de Entrada e Proteção Geral</h2>
-  <div class="grid2" style="margin-bottom:9pt;">
-    <div class="photo-card">
-      <h4>Foto 01 — Padrão de Entrada / Caixa de Medição</h4>
+  <h2>9 Anexo fotográfico do padrão de entrada e proteção geral</h2>
+  <div class="abnt-grid2 abnt-block" style="margin-bottom:8pt;">
+    <div class="abnt-photo-frame">
+      <h3>Foto 01 — Padrão de entrada / caixa de medição</h3>
       {entrance_box}
     </div>
-    <div class="photo-card">
-      <h4>Foto 02 — Disjuntor geral do padrão</h4>
+    <div class="abnt-photo-frame">
+      <h3>Foto 02 — Disjuntor geral do padrão</h3>
       {breaker_box}
     </div>
   </div>
 
-  <h2>10. Placa de Advertência Obrigatória ({_esc(rule.utility_key)} — {_esc(rule.norm_code)})</h2>
-  <div class="box" style="text-align:center;">
-    <img src="data:image/svg+xml;base64,{plaque_b64}" alt="Placa de Advertência" style="width:92mm;height:auto;display:inline-block;" />
-    <p style="margin:4pt 0 0 0;font-size:7.3pt;color:#475569;">
-      Placa {plate_w} × {plate_h} mm. {_esc(instructions)}
-    </p>
+  <h2>10 Placa de advertência obrigatória ({_esc(rule.utility_key)} — {_esc(rule.norm_code)})</h2>
+  <div class="abnt-block" style="border:0.6pt solid #999999;padding:6pt;text-align:center;background:#FFFFFF;">
+    <img src="data:image/svg+xml;base64,{plaque_b64}" alt="Placa de Advertência" style="width:82mm;height:auto;display:inline-block;" />
+    <p class="abnt-caption">Placa {plate_w} × {plate_h} mm. {_esc(instructions)}</p>
   </div>
 
-  <h2>11. Responsabilidade Técnica</h2>
-  <div class="sig-block">
-    <div style="font-size:7.8pt;color:#334155;">
-      <strong>{_esc(company_name)}</strong><br/>
-      CNPJ: {_esc(company_cnpj)} · {_esc(company_phone)}<br/>
-      Local e Data: {_esc(calc.detected_location)}, {now_br}
-    </div>
-    <div style="text-align:center;min-width:66mm;">
-      <div style="height:18mm;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3pt;">
-        {_esc(dossier.status_assinatura) if dossier.status_assinatura else sig_html}
+  <h2>11 Responsabilidade técnica</h2>
+  <div class="abnt-block" style="border-bottom:0.75pt solid #111111;padding:7pt 4pt;">
+    <div class="abnt-sig-grid" style="margin-top:0;">
+      <div style="flex:1;font-size:7.6pt;color:#111111;line-height:1.45;text-align:left;">
+        <strong>{_esc(company_name)}</strong><br/>
+        CNPJ: <span class="mono">{_esc(company_cnpj)}</span>{f" · {_esc(company_phone)}" if company_phone else ""}<br/>
+        Local e data: {_esc(calc.detected_location)}, {now_br}
       </div>
-      <div style="border-top:0.9pt solid #0F172A;padding-top:3pt;font-size:7.6pt;">
-        <strong>{_esc(engineer_name)}</strong><br/>
-        {_esc(prof_title)} · {_esc(reg_num)}{f" · RNP {_esc(rnp)}" if rnp else ""}
+      <div class="abnt-sig-col" style="max-width:66mm;">
+        <div class="abnt-sig-space">
+          {_esc(dossier.status_assinatura) if dossier.status_assinatura else sig_html}
+        </div>
+        <div class="abnt-sig-line">
+          <strong>{_esc(engineer_name)}</strong><br/>
+          {_esc(prof_title)} · {_esc(reg_num)}{f" · RNP {_esc(rnp)}" if rnp else ""}
+        </div>
       </div>
     </div>
   </div>
@@ -1714,34 +1684,32 @@ def generate_access_form_pdf(
     if dossier.remote_self_consumption and dossier.credit_allocations:
         rows = "\n".join(
             f"""<tr>
-              <td class="center">{idx}</td>
+              <td class="center mono">{idx}</td>
               <td class="mono">{_esc(item.uc_number)}</td>
               <td>{_esc(item.holder_name)}</td>
               <td>{_esc(item.address or "Mesma área de concessão")}</td>
-              <td class="mono right" style="font-weight:bold;">{_fmt_num(item.percentage, 1)}%</td>
+              <td class="mono right" style="font-weight:700;">{_fmt_num(item.percentage, 1)}%</td>
             </tr>"""
             for idx, item in enumerate(dossier.credit_allocations, start=1)
         )
         rateio_section = f"""
-        <div class="box">
-          <div class="box-h">5. LISTA DE RATEIO DE CRÉDITOS — AUTOCONSUMO REMOTO / MÚLTIPLAS UCs</div>
-          <div class="box-b">
-            <table class="t">
-              <thead><tr><th class="center">#</th><th>Nº UC Beneficiária</th><th>Titular</th><th>Endereço</th><th class="right">Percentual</th></tr></thead>
-              <tbody>
-                {rows}
-                <tr style="background:#ECFDF5;font-weight:bold;">
-                  <td colspan="4" class="right">TOTAL DO RATEIO DE CRÉDITOS:</td>
-                  <td class="mono right">{_fmt_num(dossier.credit_allocation_sum_pct, 1)}%</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+        <h2>5 Lista de rateio de créditos — autoconsumo remoto / múltiplas UCs</h2>
+        <div class="abnt-block">
+          <table class="abnt-table">
+            <thead><tr><th class="center">#</th><th>Nº UC Beneficiária</th><th>Titular</th><th>Endereço</th><th class="right">Percentual</th></tr></thead>
+            <tbody>
+              {rows}
+              <tr class="abnt-table-total">
+                <td colspan="4" class="right">TOTAL DO RATEIO DE CRÉDITOS:</td>
+                <td class="mono right">{_fmt_num(dossier.credit_allocation_sum_pct, 1)}%</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
         """
 
     sig_html = (
-        f'<img src="{sig_uri}" alt="Assinatura RT" style="max-height:15mm;max-width:52mm;object-fit:contain;" />'
+        f'<img src="{sig_uri}" alt="Assinatura RT" />'
         if sig_uri
         else ""
     )
@@ -1758,100 +1726,79 @@ def generate_access_form_pdf(
             f"[ X ] Memorial Descritivo Técnico e de Cálculo &nbsp;&nbsp; [ X ] Diagrama Unifilar (CAD/PDF) &nbsp;&nbsp; [{art_mark}] ART/TRT emitida no conselho<br/>"
             f"[ {inmetro} ] INMETRO do inversor e fichas técnicas &nbsp;&nbsp; [ {proc_mark} ] Procuração do Titular &nbsp;&nbsp; [ {'X' if dossier.remote_self_consumption else ' '} ] Lista de Rateio de Créditos"
         )
+    css = abnt_page_css(
+        running_header=f"Formulário de Solicitação de Acesso · {project.code}",
+        footer_left=f"{company_name} · RT: {engineer_name} ({reg_num})",
+        footer_right=f"{rule.utility_key} ({rule.norm_code})",
+        body_size_pt=8.0,
+        body_line_height=1.35,
+    )
     html_doc = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"/>
 <title>Formulário de Solicitação de Acesso — {_esc(project.code)}</title>
-<style>
-  @page {{ size: A4 portrait; margin: 14mm; }}
-  * {{ box-sizing: border-box; }}
-  body {{ margin: 0; font-family: "Liberation Sans", "DejaVu Sans", sans-serif; color: #0F172A; font-size: 8.2pt; line-height: 1.38; }}
-  .hdr {{ border: 1.2pt solid #0F172A; border-radius: 6pt; overflow: hidden; margin-bottom: 9pt; }}
-  .hdr-top {{ background: #0F172A; color: #FFFFFF; padding: 9pt 12pt; border-bottom: 2.5pt solid #F59E0B; }}
-  .hdr-top h1 {{ margin: 2pt 0 0 0; font-size: 12.5pt; }}
-  .hdr-sub {{ background: #F8FAFC; padding: 5pt 12pt; display: flex; justify-content: space-between; font-size: 7.6pt; }}
-  .box {{ border: 0.8pt solid #CBD5E1; border-radius: 5pt; overflow: hidden; margin-bottom: 8pt; break-inside: avoid; }}
-  .box-h {{ background: #F1F5F9; border-bottom: 0.7pt solid #CBD5E1; padding: 4.5pt 9pt; font-weight: 800; font-size: 7.8pt; }}
-  .box-b {{ padding: 7pt 9pt; }}
-  .grid {{ display: flex; flex-wrap: wrap; gap: 5pt 10pt; }}
-  .f {{ flex: 1 1 30%; min-width: 44mm; }}
-  .f.w {{ flex: 1 1 62%; }}
-  .f.full {{ flex: 1 1 100%; }}
-  .lbl {{ font-size: 6.4pt; font-weight: bold; text-transform: uppercase; color: #64748B; }}
-  .val {{ background: #F8FAFC; border: 0.5pt solid #E2E8F0; border-radius: 3pt; padding: 3pt 6pt; font-weight: 600; font-size: 8.1pt; }}
-  .mono {{ font-family: "DejaVu Sans Mono", monospace; font-size: 7.6pt; }}
-  .center {{ text-align: center; }}
-  .right {{ text-align: right; }}
-  table.t {{ width: 100%; border-collapse: collapse; font-size: 7.5pt; }}
-  table.t th {{ background: #0F172A; color: #FFF; padding: 4pt 5pt; font-size: 6.8pt; text-transform: uppercase; text-align: left; }}
-  table.t td {{ padding: 4pt 5pt; border-bottom: 0.5pt solid #E2E8F0; }}
-  .sigs {{ display: flex; gap: 16pt; margin-top: 10pt; }}
-  .scol {{ flex: 1; text-align: center; }}
-  .sline {{ border-top: 0.8pt solid #0F172A; padding-top: 3pt; font-size: 7.5pt; }}
-</style></head><body>
-  <div class="hdr">
-    <div class="hdr-top">
-      <div style="font-size:7pt;color:#FBBF24;font-weight:bold;">ANEXO I — REN ANEEL Nº 1.000/2021 (ATUALIZADA PELA REN Nº 1.059/2023) · LEI 14.300/2022</div>
-      {documents.banner(dossier, "Anexo I")}
-      <h1>FORMULÁRIO DE SOLICITAÇÃO DE ACESSO / ORÇAMENTO DE CONEXÃO</h1>
+<style>{css}</style></head><body>
+  {documents.banner(dossier, "Anexo I")}
+  <div class="abnt-header">
+    <div class="abnt-header-main">
+      <p class="abnt-kicker">Anexo I — REN ANEEL nº 1.000/2021 (REN nº 1.059/2023) · Lei 14.300/2022</p>
+      <h1>Formulário de Solicitação de Acesso / Orçamento de Conexão</h1>
+      <p class="abnt-subtitle">Distribuidora: <strong>{_esc(rule.display_name)} ({_esc(rule.norm_code)})</strong></p>
     </div>
-    <div class="hdr-sub">
-      <div>Distribuidora: <strong>{_esc(rule.display_name)} ({_esc(rule.norm_code)})</strong></div>
-      <div>Projeto: <strong class="mono">{_esc(project.code)}</strong> · Data: <strong>{now_br}</strong></div>
+    <div class="abnt-header-aside">
+      <div>Projeto: <strong class="mono">{_esc(project.code)}</strong></div>
+      <div>Data: <strong>{now_br}</strong></div>
     </div>
   </div>
 
-  <div class="box">
-    <div class="box-h">1. IDENTIFICAÇÃO DA UNIDADE CONSUMIDORA (UC) E DO ACESSANTE</div>
-    <div class="box-b"><div class="grid">
-      <div class="f"><div class="lbl">Nº da UC</div><div class="val mono">{_esc(dossier.uc_number)}</div></div>
-      <div class="f w"><div class="lbl">Nome do Titular / Razão Social</div><div class="val">{_esc(project.client_name)}</div></div>
-      <div class="f"><div class="lbl">CPF / CNPJ</div><div class="val mono">{_esc(project.client_document or "Não informado")}</div></div>
-      <div class="f"><div class="lbl">Classe / Subgrupo</div><div class="val">{_esc(dossier.consumer_class)} ({_esc(dossier.subgroup)})</div></div>
-      <div class="f"><div class="lbl">Tipo de Ligação / Tensão</div><div class="val mono">{_esc(project.connection_type)} · {_esc(calc.voltage_label)}</div></div>
-      <div class="f full"><div class="lbl">Endereço Completo da Instalação</div><div class="val">{_esc(project.installation_address)}</div></div>
-    </div></div>
+  <h2>1 Identificação da unidade consumidora (UC) e do acessante</h2>
+  <div class="abnt-block">
+    <table class="abnt-kv"><tbody>
+      <tr><th>Nº da UC</th><td class="mono">{_esc(dossier.uc_number)}</td></tr>
+      <tr><th>Nome do titular / razão social</th><td>{_esc(project.client_name)}</td></tr>
+      <tr><th>CPF / CNPJ</th><td class="mono">{_esc(project.client_document or "Não informado")}</td></tr>
+      <tr><th>Classe / subgrupo</th><td>{_esc(dossier.consumer_class)} ({_esc(dossier.subgroup)})</td></tr>
+      <tr><th>Tipo de ligação / tensão</th><td class="mono">{_esc(project.connection_type)} · {_esc(calc.voltage_label)}</td></tr>
+      <tr><th>Endereço completo da instalação</th><td>{_esc(project.installation_address)}</td></tr>
+    </tbody></table>
   </div>
 
-  <div class="box">
-    <div class="box-h">2. DADOS DA CENTRAL GERADORA FOTOVOLTAICA (MICROGERAÇÃO ≤ 75 kW)</div>
-    <div class="box-b"><div class="grid">
-      <div class="f"><div class="lbl">Fonte de Geração</div><div class="val">Solar Fotovoltaica (UFV)</div></div>
-      <div class="f"><div class="lbl">Potência Instalada (Módulos)</div><div class="val mono">{_fmt_num(project.system_power_kwp, 2)} kWp</div></div>
-      <div class="f"><div class="lbl">Potência Nominal (Inversor)</div><div class="val mono">{_fmt_num(project.inverter_power_kw, 2)} kW</div></div>
-      <div class="f"><div class="lbl">Potência Disponibilizada Padrão</div><div class="val mono">{f"{_fmt_num(calc.available_power_kw, 2)} kW ({calc.entrance_breaker_a}A)" if calc.entrance_breaker_a > 0 else "Não declarada"}</div></div>
-      <div class="f"><div class="lbl">Latitude (SIRGAS 2000)</div><div class="val mono">{_esc(dossier.latitude or "Pendente")}</div></div>
-      <div class="f"><div class="lbl">Longitude (SIRGAS 2000)</div><div class="val mono">{_esc(dossier.longitude or "Pendente")}</div></div>
-      <div class="f w"><div class="lbl">Módulos / Inversor</div><div class="val">{project.module_count}× {_esc(calc.module_model)} | {_esc(project.inverter_model)}</div></div>
-      <div class="f"><div class="lbl">Modalidade SCEE</div><div class="val">{'Autoconsumo Remoto' if dossier.remote_self_consumption else 'Geração na Própria UC'}</div></div>
-    </div></div>
+  <h2>2 Dados da central geradora fotovoltaica (microgeração ≤ 75 kW)</h2>
+  <div class="abnt-block">
+    <table class="abnt-kv"><tbody>
+      <tr><th>Fonte de geração</th><td>Solar Fotovoltaica (UFV)</td></tr>
+      <tr><th>Potência instalada (módulos)</th><td class="mono">{_fmt_num(project.system_power_kwp, 2)} kWp</td></tr>
+      <tr><th>Potência nominal (inversor)</th><td class="mono">{_fmt_num(project.inverter_power_kw, 2)} kW</td></tr>
+      <tr><th>Potência disponibilizada padrão</th><td class="mono">{f"{_fmt_num(calc.available_power_kw, 2)} kW ({calc.entrance_breaker_a}A)" if calc.entrance_breaker_a > 0 else "Não declarada"}</td></tr>
+      <tr><th>Coordenadas (SIRGAS 2000)</th><td class="mono">Lat {_esc(dossier.latitude or "Pendente")} | Long {_esc(dossier.longitude or "Pendente")}</td></tr>
+      <tr><th>Módulos / inversor</th><td>{project.module_count}× {_esc(calc.module_model)} | {_esc(project.inverter_model)}</td></tr>
+      <tr><th>Modalidade SCEE</th><td>{'Autoconsumo Remoto' if dossier.remote_self_consumption else 'Geração na Própria UC'}</td></tr>
+    </tbody></table>
   </div>
 
-  <div class="box">
-    <div class="box-h">3. RESPONSÁVEL TÉCNICO E INTEGRADORA</div>
-    <div class="box-b"><div class="grid">
-      <div class="f w"><div class="lbl">Responsável Técnico</div><div class="val">{_esc(engineer_name)} · {_esc(reg_num)}</div></div>
-      <div class="f"><div class="lbl">Telefone / Contato</div><div class="val mono">{_esc(phone or "Não informado")}</div></div>
-      <div class="f full"><div class="lbl">Empresa Integradora</div><div class="val">{_esc(company_name)}</div></div>
-    </div></div>
+  <h2>3 Responsável técnico e integradora</h2>
+  <div class="abnt-block">
+    <table class="abnt-kv"><tbody>
+      <tr><th>Responsável técnico</th><td>{_esc(engineer_name)} · {_esc(reg_num)}</td></tr>
+      <tr><th>Telefone / contato</th><td class="mono">{_esc(phone or "Não informado")}</td></tr>
+      <tr><th>Empresa integradora</th><td>{_esc(company_name)}</td></tr>
+    </tbody></table>
   </div>
 
-  <div class="box">
-    <div class="box-h">4. {"CONFERÊNCIA PARA PROTOCOLO" if show_study else "DOCUMENTOS ANEXADOS AO PROTOCOLO"} ({_esc(rule.utility_key)})</div>
-    <div class="box-b" style="font-size:7.6pt;">
-      {attachments}
-    </div>
+  <h2>4 {"Conferência para protocolo" if show_study else "Documentos anexados ao protocolo"} ({_esc(rule.utility_key)})</h2>
+  <div class="abnt-notice" style="background:#FFFFFF;border-left:0.6pt solid #111111;font-size:7.4pt;line-height:1.5;">
+    {attachments}
   </div>
 
   {rateio_section}
 
-  <div class="sigs">
-    <div class="scol">
-      <div style="height:17mm;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3pt;">{_esc(dossier.status_assinatura) if dossier.status_assinatura else sig_html}</div>
-      <div class="sline"><strong>{_esc(engineer_name)}</strong><br/>Responsável Técnico · {_esc(reg_num)}</div>
+  <div class="abnt-sig-grid" style="margin-top:12pt;">
+    <div class="abnt-sig-col">
+      <div class="abnt-sig-space">{_esc(dossier.status_assinatura) if dossier.status_assinatura else sig_html}</div>
+      <div class="abnt-sig-line"><strong>{_esc(engineer_name)}</strong><br/>Responsável Técnico · {_esc(reg_num)}</div>
     </div>
-    <div class="scol">
-      <div style="height:17mm;"></div>
-      <div class="sline"><strong>{_esc(project.client_name)}</strong><br/>Acessante / Titular da UC · Data: ____/____/{now_br[-4:]}</div>
+    <div class="abnt-sig-col">
+      <div class="abnt-sig-space"></div>
+      <div class="abnt-sig-line"><strong>{_esc(project.client_name)}</strong><br/>Acessante / Titular da UC · Data: ____/____/{now_br[-4:]}</div>
     </div>
   </div>
 </body></html>"""
@@ -1878,54 +1825,61 @@ def generate_power_of_attorney_pdf(
     reg_num = profile.registration_number if profile and profile.registration_number else "CREA / CFT"
     now_br = datetime.now(timezone.utc).strftime("%d/%m/%Y")
 
+    css = abnt_page_css(
+        running_header=f"Procuração Particular · {project.code}",
+        footer_left=f"{rule.display_name} · UC {dossier.uc_number}",
+        footer_right=project.code,
+        body_size_pt=10.5,
+        body_line_height=1.5,
+    )
     html_doc = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"/>
 <title>Procuração para Homologação — {_esc(project.code)}</title>
 <style>
-  @page {{ size: A4 portrait; margin: 22mm 20mm; }}
-  body {{ font-family: "Liberation Sans", "DejaVu Sans", sans-serif; color: #0F172A; font-size: 10pt; line-height: 1.65; margin: 0; }}
-  h1 {{ text-align: center; font-size: 15pt; letter-spacing: 1pt; margin: 0 0 4pt 0; color: #0F172A; }}
-  .sub {{ text-align: center; font-size: 8.5pt; color: #64748B; margin-bottom: 18pt; border-bottom: 1.5pt solid #F59E0B; padding-bottom: 8pt; }}
-  .party {{ background: #F8FAFC; border: 0.8pt solid #CBD5E1; border-radius: 6pt; padding: 10pt 12pt; margin-bottom: 12pt; font-size: 9.2pt; }}
-  p {{ text-align: justify; margin: 0 0 10pt 0; }}
-  .sig {{ margin-top: 26mm; text-align: center; }}
-  .sig-line {{ width: 95mm; margin: 0 auto; border-top: 1pt solid #0F172A; padding-top: 5pt; font-size: 9pt; }}
+  {css}
+  .legal-title {{ text-align: center; font-size: 13pt; font-weight: 700; letter-spacing: 0.6pt; text-transform: uppercase; margin: 4pt 0 2pt 0; color: #111111; }}
+  .legal-sub {{ text-align: center; font-size: 7.8pt; text-transform: uppercase; color: #333333; margin: 0 0 12pt 0; border-bottom: 0.75pt solid #111111; padding-bottom: 6pt; }}
+  .legal-party {{ border-top: 0.6pt solid #111111; border-bottom: 0.6pt solid #111111; background: #FFFFFF; padding: 6pt 2pt; margin-bottom: 8pt; font-size: 9.2pt; line-height: 1.45; color: #111111; }}
+  p.legal-clause {{ text-align: justify; text-indent: 12.5mm; margin: 0 0 8pt 0; font-size: 10.5pt; line-height: 1.5; color: #111111; }}
+  p.legal-date {{ margin: 14pt 0 0 0; font-size: 10.5pt; line-height: 1.5; text-indent: 0; color: #111111; }}
+  .legal-sig {{ margin-top: 22mm; text-align: center; break-inside: avoid; }}
+  .legal-sig-line {{ width: 92mm; margin: 0 auto; border-top: 0.75pt solid #111111; padding-top: 4pt; font-size: 8.8pt; line-height: 1.35; color: #111111; }}
 </style></head><body>
   {documents.banner(dossier, "Procuração de terceiro")}
-  {f'<div style="background:#f8fafc;border:0.8pt solid #cbd5e1;border-radius:4pt;padding:6pt 9pt;margin-bottom:10pt;font-size:8.4pt;color:#334155;">{_esc(proxy_notice)}</div>' if proxy_notice else ""}
-  <h1>PROCURAÇÃO PARTICULAR</h1>
-  <div class="sub">OUTORGA DE PODERES PARA SOLICITAÇÃO DE ACESSO E HOMOLOGAÇÃO FOTOVOLTAICA · {_esc(rule.display_name.upper())}</div>
+  {f'<div class="abnt-notice">{_esc(proxy_notice)}</div>' if proxy_notice else ""}
+  <h1 class="legal-title">Procuração Particular</h1>
+  <div class="legal-sub">Outorga de poderes para solicitação de acesso e homologação fotovoltaica · {_esc(rule.display_name.upper())}</div>
 
-  <div class="party">
+  <div class="legal-party">
     <strong>OUTORGANTE (TITULAR DA UNIDADE CONSUMIDORA):</strong><br/>
-    <strong>{_esc(project.client_name)}</strong>, inscrito(a) no CPF/CNPJ sob o nº <strong>{_esc(project.client_document or "______________________")}</strong>, titular da Unidade Consumidora nº <strong>{_esc(dossier.uc_number)}</strong>, localizada em {_esc(project.installation_address)}.
+    <strong>{_esc(project.client_name)}</strong>, inscrito(a) no CPF/CNPJ sob o nº <strong class="mono">{_esc(project.client_document or "______________________")}</strong>, titular da Unidade Consumidora nº <strong class="mono">{_esc(dossier.uc_number)}</strong>, localizada em {_esc(project.installation_address)}.
   </div>
 
-  <div class="party">
+  <div class="legal-party">
     <strong>OUTORGADO (EMPRESA INTEGRADORA / RESPONSÁVEL TÉCNICO):</strong><br/>
-    <strong>{_esc(company_name)}</strong>, pessoa jurídica inscrita no CNPJ sob o nº <strong>{_esc(company_cnpj)}</strong>, estabelecida em {_esc(company_address)}, neste ato representada por seu Responsável Técnico <strong>{_esc(engineer_name)}</strong> ({_esc(reg_num)}).
+    <strong>{_esc(company_name)}</strong>, pessoa jurídica inscrita no CNPJ sob o nº <strong class="mono">{_esc(company_cnpj)}</strong>, estabelecida em {_esc(company_address)}, neste ato representada por seu Responsável Técnico <strong>{_esc(engineer_name)}</strong> ({_esc(reg_num)}).
   </div>
 
-  <p>
+  <p class="legal-clause">
     <strong>PODERES:</strong> Pelo presente instrumento particular de mandato, o(a) OUTORGANTE nomeia e constitui o(a) OUTORGADO(A) como seu bastante procurador para, perante a concessionária de energia elétrica <strong>{_esc(rule.display_name)}</strong>, praticar todos os atos necessários ao protocolo, acompanhamento, cumprimento de exigências técnicas, solicitação de vistoria, troca de medidor para medição bidirecional e homologação do sistema de microgeração distribuída fotovoltaica com potência instalada de <strong>{_fmt_num(project.system_power_kwp, 2)} kWp</strong> (potência nominal do inversor <strong>{_fmt_num(project.inverter_power_kw, 2)} kW</strong>), em conformidade com a Lei Federal nº 14.300/2022 e a Resolução Normativa ANEEL nº 1.000/2021 (REN 1.059/2023).
   </p>
 
-  <p>
-    Os poderes ora outorgados incluem assinar formulários de solicitação de acesso (Orçamento de Conexão), contratos/termos de relacionamento operacional, indicação ou atualização de rateio de créditos do Sistema de Compensação de Energia Elétrica (SCEE) e recebimento de notificações técnicas referentes exclusivamente ao projeto <strong>{_esc(project.code)}</strong>.
+  <p class="legal-clause">
+    Os poderes ora outorgados incluem assinar formulários de solicitação de acesso (Orçamento de Conexão), contratos/termos de relacionamento operacional, indicação ou atualização de rateio de créditos do Sistema de Compensação de Energia Elétrica (SCEE) e recebimento de notificações técnicas referentes exclusivamente ao projeto <strong class="mono">{_esc(project.code)}</strong>.
   </p>
 
-  <p>
+  <p class="legal-clause">
     Esta procuração é válida pelo prazo de 180 (cento e oitenta) dias a contar da data de sua assinatura, podendo ser revogada a qualquer tempo mediante comunicação expressa.
   </p>
 
-  <p style="margin-top: 16pt;">
+  <p class="legal-date">
     {_esc(dossier.calculations.detected_location)}, ______ de ________________________ de {now_br[-4:]}.
   </p>
 
-  <div class="sig">
-    <div class="sig-line">
+  <div class="legal-sig">
+    <div class="legal-sig-line">
       <strong>{_esc(project.client_name)}</strong><br/>
-      OUTORGANTE · CPF/CNPJ: {_esc(project.client_document or "______________________")}
+      OUTORGANTE · CPF/CNPJ: <span class="mono">{_esc(project.client_document or "______________________")}</span>
     </div>
   </div>
 </body></html>"""
@@ -1969,6 +1923,14 @@ def generate_unifilar_pdf(
     return dxf_bytes, pdf_bytes
 
 
+CPFL_FREE_NOTE = (
+    "Atenção CPFL (pacote grátis): os Anexos oficiais E (.docx), F (.xlsx) e G.1/G.2 (.xlsx/.docx) "
+    "só existem em formato editável (sem equivalente PDF oficial nesta versão) e ficam reservados "
+    "a projetos pagos ou com concessão do administrador. O pacote grátis CPFL entrega o Espelho do Serviço 60 "
+    "e os documentos técnicos em PDF e não compõe dossiê completo para protocolo sem os anexos editáveis."
+)
+
+
 EDITABLE_EXPORT_EXTENSIONS: tuple[str, ...] = (
     ".dxf",
     ".svg",
@@ -1986,6 +1948,21 @@ def _is_editable_export_file(filename: str) -> bool:
     return filename.lower().endswith(EDITABLE_EXPORT_EXTENSIONS)
 
 
+def limit_pdf_only_dossier(dossier: HomologationDossierResponse) -> None:
+    """A prévia da API deve anunciar apenas os arquivos disponíveis neste pacote."""
+    from app.services.utility_modules.cpfl_gd.profiles import is_sp_automatic
+
+    dossier.package_files = [
+        item for item in dossier.package_files if not _is_editable_export_file(item.filename)
+    ]
+    if is_sp_automatic(dossier.sigla_distribuidora):
+        dossier.entregaveis = {
+            key: value for key, value in dossier.entregaveis.items()
+            if key not in {"anexo_e", "anexo_f", "anexo_g1", "anexo_g2"}
+        }
+        dossier.alertas_normativos.append(CPFL_FREE_NOTE)
+
+
 @reuse_verified_pdf()
 def _build_all_dossier_artifacts(
     db: Session,
@@ -1995,6 +1972,7 @@ def _build_all_dossier_artifacts(
     *,
     include_dxf: bool = True,
     include_zip_extras: bool = True,
+    can_export_editables: bool,
     font_config: Any = None,
 ) -> tuple[HomologationDossierResponse, dict[str, bytes]]:
     """Constrói os arquivos padronizados do dossiê de homologação compartilhando FontConfiguration e liberando memória intermediária."""
@@ -2036,6 +2014,7 @@ def _build_all_dossier_artifacts(
                 dossier,
                 eng_cpfl,
                 coords_cpfl,
+                can_export_editables=can_export_editables,
                 mod_doc=mod_doc,
                 inv_doc=inv_doc,
                 font_config=fc,
@@ -2119,12 +2098,6 @@ def _build_all_dossier_artifacts(
         "Pacote grátis somente em PDF: diagramas .DXF, planilhas Excel (.XLSX/.XLSM), "
         "documentos Word (.DOCX) e CSV editáveis ficam disponíveis em projetos pagos ou com concessão do administrador."
     )
-    cpfl_free_note = (
-        "Atenção CPFL (pacote grátis): os Anexos oficiais E (.docx), F (.xlsx) e G.1/G.2 (.xlsx/.docx) "
-        "só existem em formato editável (sem equivalente PDF oficial nesta versão) e ficam reservados "
-        "a projetos pagos ou com concessão do administrador. O pacote grátis CPFL entrega o Espelho do Serviço 60 "
-        "e os documentos técnicos em PDF e não compõe dossiê completo para protocolo sem os anexos editáveis."
-    )
     if dossier.official_forms:
         if include_zip_extras:
             listed_official = [
@@ -2158,7 +2131,7 @@ def _build_all_dossier_artifacts(
                 *dossier.alertas_normativos,
             ]
             if not include_dxf:
-                lines.append(cpfl_free_note)
+                lines.append(CPFL_FREE_NOTE)
                 lines.append(pdf_only_note)
             files["00_Pendencias.txt"] = "\n".join(lines).encode()
         return dossier, files
@@ -2217,6 +2190,7 @@ def generate_homologation_zip(
         config_override,
         include_dxf=include_dxf,
         include_zip_extras=True,
+        can_export_editables=include_dxf,
     )
     if export_mode != "pronto":
         if is_ess(project.utility_company) and "00_Pendencias.txt" in files:
@@ -2294,6 +2268,7 @@ def generate_unified_dossier_pdf(
     config_override: HomologationConfigInput | None = None,
     *,
     export_mode: str = "estudo",
+    can_export_editables: bool = False,
 ) -> tuple[bytes, str]:
     """Mescla os PDFs do dossiê em um único PDF com capa institucional, declaração de escopo/modelos e índice paginado."""
     from app.services.dossier_manifest import reject_unsaved_export
@@ -2310,6 +2285,7 @@ def generate_unified_dossier_pdf(
         config_override,
         include_dxf=False,
         include_zip_extras=False,
+        can_export_editables=can_export_editables,
         font_config=fc,
     )
     # O fluxo inicial avalia a versão salva. O ZIP também confere o manifesto,
@@ -2414,18 +2390,18 @@ def generate_unified_dossier_pdf(
 
     toc_rows = "\n".join(
         f"""<tr>
-          <td class="mono center" style="font-weight:bold;color:#D97706;">{num}</td>
-          <td style="font-weight:600;color:#0F172A;">{_esc(title)}</td>
+          <td class="mono center" style="font-weight:700;color:#111111;">{num}</td>
+          <td style="color:#111111;">{_esc(title)}</td>
           <td class="mono center">{pg_count} pág.</td>
-          <td class="mono right" style="font-weight:bold;color:#0F172A;">Pág. {start_pg:02d}</td>
+          <td class="mono right" style="font-weight:700;color:#111111;">Pág. {start_pg:02d}</td>
         </tr>"""
         for num, title, start_pg, pg_count in toc_entries
     )
 
     logo_html = (
-        f'<div class="logo-box"><img src="{logo_uri}" alt="Logo" /></div>'
+        f'<img src="{logo_uri}" alt="Logotipo da empresa" />'
         if logo_uri
-        else f'<div class="logo-txt">{_esc(company_name[:26])}</div>'
+        else f'<div class="abnt-company-text">{_esc(company_name)}</div>'
     )
 
     non_official_docs = (
@@ -2461,88 +2437,67 @@ def generate_unified_dossier_pdf(
             "Conferência interna registrada. Originais no ZIP. A distribuidora decide sobre o pedido."
             if export_mode == "pronto" and dossier.apto_para_protocolo else "Estudo para conferência do responsável técnico."
         )
+    cover_css = abnt_page_css(
+        running_header="",
+        footer_left=f"{company_name} · Dossiê consolidado via AutoSolar IA",
+        footer_right=f"Checklist Conformidade: {dossier.checklist_passed}/{dossier.checklist_total} itens aprovados",
+        hide_first_header=True,
+        body_size_pt=8.2,
+        body_line_height=1.38,
+    )
     cover_html = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"/>
 <title>Dossiê Unificado de Homologação — {_esc(project.code)}</title>
-<style>
-  @page {{ size: A4 portrait; margin: 0; }}
-  * {{ box-sizing: border-box; }}
-  body {{ margin: 0; font-family: "Liberation Sans", "DejaVu Sans", sans-serif; color: #0F172A; background: #F8FAFC; }}
-  .top {{ background: #0F172A; color: #FFF; padding: 14mm 18mm 12mm 18mm; border-bottom: 4pt solid #F59E0B; }}
-  .top-row {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 8mm; }}
-  .logo-box {{ background: #FFF; border-radius: 7pt; padding: 5pt 10pt; height: 15mm; display: flex; align-items: center; }}
-  .logo-box img {{ max-height: 12mm; max-width: 54mm; object-fit: contain; }}
-  .logo-txt {{ color: #F59E0B; font-weight: 800; font-size: 11pt; }}
-  .kicker {{ display: inline-block; background: rgba(245,158,11,0.18); color: #FBBF24; border: 0.8pt solid rgba(245,158,11,0.45); border-radius: 4pt; padding: 2.5pt 8pt; font-size: 7.2pt; font-weight: bold; letter-spacing: 0.8pt; }}
-  h1 {{ margin: 5mm 0 2mm 0; font-size: 19pt; font-weight: 800; line-height: 1.15; }}
-  .sub {{ margin: 0; font-size: 9pt; color: #CBD5E1; }}
-  .content {{ padding: 9mm 18mm; }}
-  .info-card {{ background: #FFF; border: 0.9pt solid #CBD5E1; border-radius: 8pt; padding: 9pt 12pt; margin-bottom: 6mm; }}
-  .decl-card {{ background: #FFFBEB; border: 0.9pt solid #F59E0B; border-radius: 6pt; padding: 7pt 10pt; margin-bottom: 6mm; font-size: 7.4pt; line-height: 1.38; color: #78350F; }}
-  .decl-card p {{ margin: 0 0 2.5pt 0; }}
-  .grid {{ display: flex; gap: 12pt; font-size: 8.2pt; }}
-  .col {{ flex: 1; }}
-  .col p {{ margin: 0 0 3.5pt 0; }}
-  h2 {{ font-size: 9.5pt; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5pt; margin: 0 0 5pt 0; color: #0F172A; }}
-  table {{ width: 100%; border-collapse: collapse; background: #FFF; border: 0.9pt solid #CBD5E1; border-radius: 6pt; overflow: hidden; font-size: 8.1pt; }}
-  th {{ background: #0F172A; color: #FFF; padding: 5.5pt 8pt; font-size: 7pt; text-transform: uppercase; text-align: left; }}
-  td {{ padding: 5.5pt 8pt; border-bottom: 0.6pt solid #E2E8F0; }}
-  .mono {{ font-family: "DejaVu Sans Mono", monospace; font-size: 7.8pt; }}
-  .center {{ text-align: center; }}
-  .right {{ text-align: right; }}
-  .foot {{ position: fixed; bottom: 0; left: 0; right: 0; background: #FFF; border-top: 0.8pt solid #E2E8F0; padding: 8pt 18mm; display: flex; justify-content: space-between; font-size: 7.6pt; color: #475569; }}
-</style></head><body>
-  <div class="top">
-    <div class="top-row">
+<style>{cover_css}</style></head><body>
+  <div class="abnt-header" style="padding-bottom:8pt;margin-bottom:10pt;">
+    <div class="abnt-header-main">
       {logo_html}
-      <div style="text-align:right;font-size:8.2pt;color:#CBD5E1;">
-        <strong style="color:#F59E0B;font-family:'DejaVu Sans Mono',monospace;font-size:10pt;">{_esc(project.code)}</strong><br/>
-        Protocolo {_esc(rule.utility_key)} ({_esc(rule.norm_code)})<br/>
-        Emissão: {now_br} · Total: {total_pages} páginas
-      </div>
+      <p class="abnt-kicker" style="margin-top:8pt;">{"DOSSIÊ PARA REVISÃO" if dossier.modulo_normativo else "DOSSIÊ COMPLETO DE HOMOLOGAÇÃO"} · LEI 14.300 / REN 1.000 (1.059)</p>
+      <h1 style="font-size:15pt;line-height:1.22;margin-top:2pt;">Solicitação de Acesso — Microgeração Fotovoltaica</h1>
+      <p class="abnt-subtitle">{_esc(project.client_name)} · UC <span class="mono">{_esc(dossier.uc_number)}</span> · {_fmt_num(project.system_power_kwp, 2)} kWp (CC) / {_fmt_num(project.inverter_power_kw, 2)} kW (CA)</p>
     </div>
-    <div class="kicker">{"DOSSIÊ PARA REVISÃO" if dossier.modulo_normativo else "DOSSIÊ COMPLETO DE HOMOLOGAÇÃO"} · LEI 14.300 / REN 1.000 (1.059)</div>
-    {"Modelos oficiais para revisão · assinatura e validação da prancha pendentes" if dossier.official_forms else documents.banner(dossier, "Estudo · Anexos I, II e III")}
-    <h1>Solicitação de Acesso — Microgeração Fotovoltaica</h1>
-    <p class="sub">{_esc(project.client_name)} · UC {_esc(dossier.uc_number)} · {_fmt_num(project.system_power_kwp, 2)} kWp (CC) / {_fmt_num(project.inverter_power_kw, 2)} kW (CA)</p>
+    <div class="abnt-header-aside">
+      <div><strong class="mono" style="font-size:9pt;color:#111111;">{_esc(project.code)}</strong></div>
+      <div>Protocolo {_esc(rule.utility_key)} ({_esc(rule.norm_code)})</div>
+      <div>Emissão: {now_br} · Total: {total_pages} páginas</div>
+    </div>
   </div>
 
-  <div class="content">
-    <div class="info-card">
-      <div class="grid">
-        <div class="col">
-          <p><strong>Titular / Acessante:</strong> {_esc(project.client_name)}</p>
-          <p><strong>CPF/CNPJ:</strong> {_esc(project.client_document or "Não informado")}</p>
-          <p><strong>Unidade Consumidora (UC):</strong> {_esc(dossier.uc_number)}</p>
-          <p><strong>Endereço:</strong> {_esc(project.installation_address)}</p>
-        </div>
-        <div class="col">
-          <p><strong>Concessionária:</strong> {_esc(rule.display_name)}</p>
-          <p><strong>Padrão de Entrada:</strong> {_esc(project.connection_type)} · {f"{dossier.calculations.entrance_breaker_a}A ({_fmt_num(dossier.calculations.available_power_kw, 2)} kW)" if dossier.calculations.entrance_breaker_a > 0 else "Disjuntor geral não declarado"}</p>
-          <p><strong>Inversor:</strong> {_esc(project.inverter_model)}</p>
-          <p><strong>Responsável Técnico:</strong> {_esc(engineer_name)} ({_esc(reg_num)})</p>
-        </div>
-      </div>
-    </div>
+  {"<div class=\"abnt-notice\"><strong>Modelos oficiais para revisão</strong> · assinatura e validação da prancha pendentes.</div>" if dossier.official_forms else documents.banner(dossier, "Estudo · Anexos I, II e III")}
 
-    <div class="decl-card">
-      <p><strong>Estado do Pacote:</strong> {_esc(readiness_label)}</p>
-      <p><strong>Norma / Revisão e Escopo:</strong> {_esc(norm_summary)} · Escopo declarado: {_esc(scope_summary)}.</p>
-      {f'<p><strong>Documentos sem modelo oficial gerado pela plataforma:</strong> {_esc(", ".join(non_official_docs[:5]))}.</p>' if non_official_docs else ''}
-      {f'<p><strong>Documentos não aplicáveis neste projeto:</strong> {_esc("; ".join(non_applicable_notes))}.</p>' if non_applicable_notes else ''}
+  <h2>1 Identificação do projeto e responsabilidade técnica</h2>
+  <div class="abnt-grid2 abnt-block" style="margin-bottom:10pt;">
+    <div class="abnt-col">
+      <table class="abnt-kv"><tbody>
+        <tr><th>Titular / Acessante</th><td>{_esc(project.client_name)}</td></tr>
+        <tr><th>CPF / CNPJ</th><td class="mono">{_esc(project.client_document or "Não informado")}</td></tr>
+        <tr><th>Unidade consumidora (UC)</th><td class="mono">{_esc(dossier.uc_number)}</td></tr>
+        <tr><th>Endereço</th><td>{_esc(project.installation_address)}</td></tr>
+      </tbody></table>
     </div>
-
-    <h2>Índice Paginado do Dossiê Técnico ({total_pages} páginas)</h2>
-    <table>
-      <thead><tr><th class="center" style="width:10%;">Doc.</th><th>Descrição do Documento</th><th class="center" style="width:14%;">Extensão</th><th class="right" style="width:16%;">Página</th></tr></thead>
-      <tbody>{toc_rows}</tbody>
-    </table>
+    <div class="abnt-col">
+      <table class="abnt-kv"><tbody>
+        <tr><th>Concessionária</th><td>{_esc(rule.display_name)}</td></tr>
+        <tr><th>Padrão de entrada</th><td class="mono">{_esc(project.connection_type)} · {f"{dossier.calculations.entrance_breaker_a}A ({_fmt_num(dossier.calculations.available_power_kw, 2)} kW)" if dossier.calculations.entrance_breaker_a > 0 else "Disjuntor geral não declarado"}</td></tr>
+        <tr><th>Inversor</th><td>{_esc(project.inverter_model)}</td></tr>
+        <tr><th>Responsável técnico</th><td>{_esc(engineer_name)} ({_esc(reg_num)})</td></tr>
+      </tbody></table>
+    </div>
   </div>
 
-  <div class="foot">
-    <div><strong>{_esc(company_name)}</strong> · Dossiê consolidado via AutoSolar IA</div>
-    <div>Checklist Conformidade: <strong>{dossier.checklist_passed}/{dossier.checklist_total} itens aprovados</strong></div>
+  <h2>2 Declaração de escopo e estado do pacote</h2>
+  <div class="abnt-notice" style="margin-bottom:10pt;">
+    <p><strong>Estado do Pacote:</strong> {_esc(readiness_label)}</p>
+    <p><strong>Norma / Revisão e Escopo:</strong> {_esc(norm_summary)} · Escopo declarado: {_esc(scope_summary)}.</p>
+    {f'<p><strong>Documentos sem modelo oficial gerado pela plataforma:</strong> {_esc(", ".join(non_official_docs[:5]))}.</p>' if non_official_docs else ''}
+    {f'<p><strong>Documentos não aplicáveis neste projeto:</strong> {_esc("; ".join(non_applicable_notes))}.</p>' if non_applicable_notes else ''}
   </div>
+
+  <h2>3 Índice paginado do dossiê técnico ({total_pages} páginas)</h2>
+  <table class="abnt-table">
+    <thead><tr><th class="center" style="width:10%;">Doc.</th><th>Descrição do Documento</th><th class="center" style="width:14%;">Extensão</th><th class="right" style="width:16%;">Página</th></tr></thead>
+    <tbody>{toc_rows}</tbody>
+  </table>
 </body></html>"""
 
     cover_pdf_bytes = HTML(string=cover_html, url_fetcher=safe_weasyprint_url_fetcher).write_pdf(font_config=fc)

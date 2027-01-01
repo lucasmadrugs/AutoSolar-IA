@@ -258,7 +258,7 @@ export function DiagramTemplatePreviewModal({
                 onClick={() => updateControls({ zoom: Math.max(70, zoom - 20) })}
                 className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
               >
-                <ZoomOut className="h-3.5 w-3.5" />
+                <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
               <span className="w-10 text-center font-bold">{zoom}%</span>
               <button
@@ -267,7 +267,7 @@ export function DiagramTemplatePreviewModal({
                 onClick={() => updateControls({ zoom: Math.min(200, zoom + 20) })}
                 className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
               >
-                <ZoomIn className="h-3.5 w-3.5" />
+                <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -277,12 +277,12 @@ export function DiagramTemplatePreviewModal({
         <div className="flex-1 overflow-auto bg-[var(--surface-subtle)] p-4">
           {loading ? (
             <div className="flex min-h-[380px] flex-col items-center justify-center gap-3 text-sm text-[var(--ink-muted)]">
-              <Loader2 className="h-6 w-6 animate-spin text-[var(--amber-500)]" />
+              <Loader2 className="h-6 w-6 animate-spin text-[var(--amber-500)]" aria-hidden="true" />
               <span>Gerando prancha vetorial ABNT ({activeSheet})...</span>
             </div>
           ) : error ? (
             <div className="flex min-h-[320px] flex-col items-center justify-center gap-2 text-center text-sm text-[var(--danger-text)]">
-              <AlertCircle className="h-6 w-6" />
+              <AlertCircle className="h-6 w-6" aria-hidden="true" />
               <p className="font-semibold">{error}</p>
             </div>
           ) : preview ? (
@@ -320,7 +320,7 @@ export function DiagramTemplatePreviewModal({
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
                   <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
-                    <Layers className="h-3.5 w-3.5 text-[var(--amber-500)]" />
+                    <Layers className="h-3.5 w-3.5 text-[var(--amber-500)]" aria-hidden="true" />
                     7 Layers CAD Normativos ({preview.dxf_entity_count} entidades vetoriais)
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -357,7 +357,7 @@ export function DiagramTemplatePreviewModal({
               {target.officialDocuments && target.officialDocuments.length > 0 && (
                 <div className="rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)]/50 p-3.5">
                   <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--success-text)]">
-                    <FileCheck2 className="h-3.5 w-3.5 text-[var(--success-text)]" />
+                    <FileCheck2 className="h-3.5 w-3.5 text-[var(--success-text)]" aria-hidden="true" />
                     Modelos e Normas Oficiais Disponibilizados pela {target.utilityName} ({target.officialDocuments.length})
                   </p>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -385,7 +385,7 @@ export function DiagramTemplatePreviewModal({
                             {doc.includes_drawings}
                           </p>
                         </div>
-                        <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 text-[var(--success-text)]" />
+                        <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 text-[var(--success-text)]" aria-hidden="true" />
                       </a>
                     ))}
                   </div>
@@ -409,9 +409,9 @@ export function DiagramTemplatePreviewModal({
                 )}
               >
                 {downloadMsg.type === "success" ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 ) : (
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 )}
                 {downloadMsg.text}
               </span>
@@ -430,9 +430,9 @@ export function DiagramTemplatePreviewModal({
               disabled={downloading || loading}
             >
               {downloading ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
               ) : (
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
               )}
               Baixar .DXF ({activeSheet})
             </Button>

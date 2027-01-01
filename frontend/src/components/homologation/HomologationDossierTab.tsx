@@ -190,7 +190,7 @@ export function HomologationDossierTab({
     return (
       <Card className="border-[var(--border)]">
         <CardContent className="flex items-center justify-center gap-2 p-10 text-sm text-[var(--ink-muted)]">
-          <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-500)]" />
+          <Loader2 className="h-4 w-4 animate-spin text-[var(--amber-500)]" aria-hidden="true" />
           Carregando conferência avançada (somente leitura)...
         </CardContent>
       </Card>
@@ -203,7 +203,7 @@ export function HomologationDossierTab({
         <CardContent className="space-y-3 p-6 text-sm text-[var(--danger-text)]">
           <p className="font-bold">{loadError ?? "Dossiê indisponível no momento."}</p>
           <Button type="button" variant="outline" size="sm" onClick={() => void loadData()}>
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Tentar novamente
           </Button>
         </CardContent>
@@ -463,7 +463,7 @@ export function HomologationDossierTab({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <Archive className="h-4 w-4 text-[var(--amber-500)]" />
+                  <Archive className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
                   Arquivos do Dossiê ({dossier.package_files.length} itens)
                 </CardTitle>
                 <CardDescription className="text-xs">
@@ -471,7 +471,7 @@ export function HomologationDossierTab({
                 </CardDescription>
               </div>
               <Badge variant="emerald" className="text-[10px]">
-                <FileCheck2 className="h-3 w-3 mr-1" />
+                <FileCheck2 className="h-3 w-3 mr-1" aria-hidden="true" />
                 Nomenclatura padrão
               </Badge>
             </div>
@@ -526,7 +526,7 @@ export function HomologationDossierTab({
           <Card className="border-[var(--border)]">
             <CardHeader className="pb-3 border-b border-[var(--border)]">
               <CardTitle className="flex items-center gap-2 text-base">
-                <Zap className="h-4 w-4 text-[var(--amber-500)]" />
+                <Zap className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
                 Memória de Cálculo (NBR 16690 / NBR 5410)
               </CardTitle>
               <CardDescription className="text-xs">
@@ -579,7 +579,7 @@ export function HomologationDossierTab({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <CardTitle className="flex items-center gap-2 text-sm">
-                    <Scale className="h-4 w-4 text-[var(--amber-500)]" />
+                    <Scale className="h-4 w-4 text-[var(--amber-500)]" aria-hidden="true" />
                     Normas aplicáveis ({voltageLevel} · {formatNumberBR(calc.inverter_power_kw, 1)} kW)
                   </CardTitle>
                   <CardDescription className="text-xs">
@@ -595,7 +595,7 @@ export function HomologationDossierTab({
               <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs text-[var(--ink)]">
                 {dossier.applicable_norms.map((norm) => (
                   <li key={norm} className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success-text)]" />
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success-text)]" aria-hidden="true" />
                     <span>{norm}</span>
                   </li>
                 ))}
@@ -664,7 +664,7 @@ export function HomologationDossierTab({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <BookOpenCheck className="h-4 w-4 text-[var(--success-text)]" />
+                  <BookOpenCheck className="h-4 w-4 text-[var(--success-text)]" aria-hidden="true" />
                   Datasheets e Certificados INMETRO (somente leitura)
                 </CardTitle>
                 <CardDescription className="text-xs">

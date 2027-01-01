@@ -37,7 +37,7 @@ export function Hero({ hasSession, totalConcessionarias }: { hasSession: boolean
             <ul className={s.proof}>
               <li>Diagramas em PDF</li>
               <li>Lei 14.300<span> e REN 1.000</span></li>
-              <li>{totalConcessionarias} concessionárias mapeadas</li>
+              <li><div>{totalConcessionarias} concessionárias mapeadas<br />Mapeamento não é validação.</div></li>
             </ul>
           </div>
           <ProjectPreview />
@@ -50,7 +50,7 @@ export function Hero({ hasSession, totalConcessionarias }: { hasSession: boolean
 const pillars = [
   {
     title: "",
-    text: "Concessionárias brasileiras mapeadas",
+    text: "Concessionárias mapeadas. Isso não garante um dossiê validado.",
     drawing: <>
       <path d="M9 44 20 5h8l11 39M10 41l24-15-16-11M38 41 14 26l16-11" />
       <path stroke="var(--amber-600)" d="M7 18v-4l12-4m22 8v-4l-12-4M3 30v-5l13-4m29 9v-5l-13-4M7 14h34M3 25h42" />

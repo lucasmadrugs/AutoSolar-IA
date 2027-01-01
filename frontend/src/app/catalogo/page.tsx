@@ -75,7 +75,7 @@ export default function CatalogPage() {
           </p>
         </div>
         <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium">
-          <LockKeyhole className="size-3.5" />
+          <LockKeyhole className="size-3.5" aria-hidden="true" />
           Preços privados da empresa
         </span>
       </header>
@@ -91,7 +91,7 @@ export default function CatalogPage() {
             variant={section === index ? "navy" : "ghost"}
             onClick={() => navigate(index)}
           >
-            <Icon />
+            <Icon aria-hidden="true" />
             {label}
           </Button>
         ))}

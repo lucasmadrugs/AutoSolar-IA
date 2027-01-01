@@ -219,7 +219,7 @@ export function RegisterEquipmentForm({
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-3.5 text-sm text-[var(--success-text)]"
         >
           <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--success)]" />
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--success)]" aria-hidden="true" />
             <div>
               <p className="font-bold">
                 Equipamento cadastrado na sua Biblioteca: {createdDoc.brand} {createdDoc.model_name}
@@ -240,7 +240,7 @@ export function RegisterEquipmentForm({
                   onPreviewDoc(createdDoc, createdDoc.datasheet_url ? "datasheet" : "inmetro")
                 }
               >
-                <Eye className="h-3.5 w-3.5" />
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                 Visualizar PDF
               </Button>
             )}
@@ -253,7 +253,7 @@ export function RegisterEquipmentForm({
 
       {errorMsg && (
         <div className="flex items-center gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm font-medium text-[var(--danger-text)]">
-          <AlertCircle className="h-4 w-4 shrink-0 text-[var(--danger)]" />
+          <AlertCircle className="h-4 w-4 shrink-0 text-[var(--danger)]" aria-hidden="true" />
           <span>{errorMsg}</span>
         </div>
       )}
@@ -290,7 +290,7 @@ export function RegisterEquipmentForm({
                       category === "module" ? "bg-[var(--amber-500)] text-[var(--ink)]" : "bg-[var(--amber-bg)] text-[var(--amber-700)]",
                     )}
                   >
-                    <Sun className="h-5 w-5" />
+                    <Sun className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div>
                     <p className="text-sm font-bold">Módulo Fotovoltaico</p>
@@ -322,7 +322,7 @@ export function RegisterEquipmentForm({
                       category === "inverter" ? "bg-[var(--amber-500)] text-[var(--ink)]" : "bg-[var(--surface-subtle)] text-[var(--navy-800)]",
                     )}
                   >
-                    <Cpu className="h-5 w-5" />
+                    <Cpu className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div>
                     <p className="text-sm font-bold">Inversor / Micro / Híbrido</p>
@@ -589,7 +589,7 @@ export function RegisterEquipmentForm({
                 {datasheetFile ? (
                   <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)]/70 px-3.5 py-3">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <FileText className="h-5 w-5 shrink-0 text-[var(--success-text)]" />
+                      <FileText className="h-5 w-5 shrink-0 text-[var(--success-text)]" aria-hidden="true" />
                       <div className="min-w-0">
                         <p className="truncate text-xs font-bold text-[var(--success-text)]">
                           {datasheetFile.name}
@@ -608,7 +608,7 @@ export function RegisterEquipmentForm({
                       className="rounded-lg p-1 text-[var(--success-text)] hover:bg-[var(--success-bg)] cursor-pointer"
                       aria-label="Remover arquivo datasheet"
                     >
-                      <X className="h-4 w-4" />
+                      <X className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
                 ) : (
@@ -618,7 +618,7 @@ export function RegisterEquipmentForm({
                     className="flex w-full items-center gap-3 rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-subtle)] px-4 py-4 text-left transition-colors hover:border-[var(--amber-500)] hover:bg-[var(--amber-bg)]/50 cursor-pointer"
                   >
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--surface)] border border-[var(--border)] text-[var(--ink-muted)]">
-                      <FileUp className="h-5 w-5" />
+                      <FileUp className="h-5 w-5" aria-hidden="true" />
                     </div>
                     <div>
                       <p className="text-xs font-bold text-[var(--ink)]">
@@ -650,7 +650,7 @@ export function RegisterEquipmentForm({
                 {inmetroFile ? (
                   <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)]/70 px-3.5 py-3">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--success-text)]" />
+                      <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--success-text)]" aria-hidden="true" />
                       <div className="min-w-0">
                         <p className="truncate text-xs font-bold text-[var(--success-text)]">
                           {inmetroFile.name}
@@ -669,7 +669,7 @@ export function RegisterEquipmentForm({
                       className="rounded-lg p-1 text-[var(--success-text)] hover:bg-[var(--success-bg)] cursor-pointer"
                       aria-label="Remover arquivo INMETRO"
                     >
-                      <X className="h-4 w-4" />
+                      <X className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
                 ) : (
@@ -679,7 +679,7 @@ export function RegisterEquipmentForm({
                     className="flex w-full items-center gap-3 rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-subtle)] px-4 py-4 text-left transition-colors hover:border-[var(--success)] hover:bg-[var(--success-bg)]/40 cursor-pointer"
                   >
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--surface)] border border-[var(--border)] text-[var(--success-text)]">
-                      <ShieldCheck className="h-5 w-5" />
+                      <ShieldCheck className="h-5 w-5" aria-hidden="true" />
                     </div>
                     <div>
                       <p className="text-xs font-bold text-[var(--ink)]">
@@ -749,9 +749,9 @@ export function RegisterEquipmentForm({
             disabled={submitting}
           >
             {submitting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
-              <PlusCircle className="h-4 w-4" />
+              <PlusCircle className="h-4 w-4" aria-hidden="true" />
             )}
             {submitting ? "Salvando equipamento e PDFs..." : "Salvar Equipamento na Biblioteca"}
           </Button>
@@ -822,7 +822,7 @@ export function RegisterEquipmentForm({
                       disabled={!doc.datasheet_url}
                       onClick={() => onPreviewDoc(doc, "datasheet")}
                     >
-                      <FileText className="h-3.5 w-3.5" />
+                      <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                       Datasheet
                     </Button>
                     <Button
@@ -832,7 +832,7 @@ export function RegisterEquipmentForm({
                       disabled={!doc.inmetro_url}
                       onClick={() => onPreviewDoc(doc, "inmetro")}
                     >
-                      <ShieldCheck className="h-3.5 w-3.5 text-[var(--success-text)]" />
+                      <ShieldCheck className="h-3.5 w-3.5 text-[var(--success-text)]" aria-hidden="true" />
                       INMETRO
                     </Button>
                     <Button
@@ -845,9 +845,9 @@ export function RegisterEquipmentForm({
                       onClick={() => handleDelete(doc.id)}
                     >
                       {deletingId === doc.id ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                       ) : (
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       )}
                       Excluir
                     </Button>

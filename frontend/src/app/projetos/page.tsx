@@ -38,6 +38,7 @@ export default function MyProjectsPage() {
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const hasFilters = Boolean(search.trim() || utilityFilter !== "ALL" || stageFilter);
 
@@ -55,9 +56,12 @@ export default function MyProjectsPage() {
           setProjects(data);
           setError(null);
         }
-      } catch (err) {
+      } catch {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Erro ao carregar projetos.");
+          // Mensagem fixa em PT: detalhe interno do erro não vai para a tela.
+          setError(
+            "Não foi possível carregar os projetos agora. Verifique sua conexão e tente novamente.",
+          );
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -68,7 +72,7 @@ export default function MyProjectsPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [search, utilityFilter, stageFilter]);
+  }, [search, utilityFilter, stageFilter, reloadKey]);
 
   function clearFilters() {
     setSearch("");
@@ -89,9 +93,10 @@ export default function MyProjectsPage() {
         title: `Projeto ${target.code} excluído`,
         description: `O registro de ${target.client_name} foi removido da sua lista.`,
       });
-    } catch (err) {
+    } catch {
       setProjectToDelete(null);
-      const message = err instanceof Error ? err.message : "Erro ao excluir projeto.";
+      const message =
+        "Não foi possível excluir o projeto agora. Verifique sua conexão e tente novamente.";
       setError(message);
       toast({
         tone: "danger",
@@ -197,6 +202,11 @@ export default function MyProjectsPage() {
           severityLabel="Erro"
           title="Não foi possível carregar ou atualizar os projetos"
           description={error}
+          action={
+            <Button type="button" variant="outline" onClick={() => setReloadKey((k) => k + 1)}>
+              Tentar novamente
+            </Button>
+          }
         />
       )}
 
@@ -226,7 +236,7 @@ export default function MyProjectsPage() {
             </div>
           ))}
         </SkeletonGroup>
-      ) : projects.length === 0 ? (
+      ) : projects.length === 0 && error ? null : projects.length === 0 ? (
         <EmptyState
           icon={FolderKanban}
           title={hasFilters ? "Nenhum projeto corresponde aos filtros" : "Nenhum projeto cadastrado ainda"}

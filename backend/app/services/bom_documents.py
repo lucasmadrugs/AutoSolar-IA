@@ -66,9 +66,24 @@ def appendix(project, technical=False):
             lines.append(
                 f"Orçamento parcial · {bom['totals']['unpriced']} itens sem preço. Revisar antes do aceite."
             )
-    result = '<section style="break-before:page;font-size:9pt;color:#0f172a;overflow-wrap:anywhere"><h2>Escopo técnico do projeto</h2>'
-    result += "".join(f"<p>{escape(line)}</p>" for line in lines)
+    result = (
+        '<section style="break-before:page;page-break-before:always;font-family:\'Liberation Sans\',Arial,\'DejaVu Sans\',sans-serif;'
+        'font-size:8.2pt;line-height:1.38;color:#111111;background:#FFFFFF;overflow-wrap:anywhere;">'
+        '<h2 style="margin:0 0 5pt 0;padding-bottom:1.5pt;font-size:9pt;font-weight:700;text-transform:uppercase;'
+        'letter-spacing:0.25pt;color:#111111;border-bottom:0.75pt solid #111111;">'
+        'Anexo A — Escopo técnico do projeto</h2>'
+    )
+    summary_rows = "".join(
+        f'<tr><td style="padding:2.8pt 4pt;border-bottom:0.4pt solid #D4D4D4;color:#111111;">{escape(line)}</td></tr>'
+        for line in lines
+    )
+    result += (
+        '<table style="width:100%;border-collapse:collapse;border-top:1pt solid #111111;border-bottom:1pt solid #111111;'
+        'margin:3pt 0 7pt 0;"><tbody>'
+        f"{summary_rows}</tbody></table>"
+    )
     if technical:
+        param_rows = ""
         for title in (
             "Aplicação e montagem",
             "Geometria e insumos por mesa",
@@ -79,17 +94,56 @@ def appendix(project, technical=False):
                 for k, field in FIELDS.items()
                 if field["group"] == title and v[k] is not None and v[k] != ""
             )
-            result += f"<p><b>{escape(title)}</b> {escape(details)}</p>"
+            param_rows += (
+                '<tr>'
+                f'<th style="width:32%;text-align:left;padding:3pt 4pt;border-bottom:0.4pt solid #D4D4D4;'
+                f'font-weight:700;color:#111111;vertical-align:top;font-size:7.3pt;">{escape(title)}</th>'
+                f'<td style="padding:3pt 4pt;border-bottom:0.4pt solid #D4D4D4;color:#111111;'
+                f'vertical-align:top;font-size:7.3pt;">{escape(details)}</td>'
+                '</tr>'
+            )
+        result += (
+            '<h3 style="margin:6pt 0 3pt 0;font-size:8pt;font-weight:700;text-transform:uppercase;color:#111111;">'
+            'A.1 Parâmetros técnicos</h3>'
+            '<table style="width:100%;border-collapse:collapse;border-top:1pt solid #111111;border-bottom:1pt solid #111111;'
+            f'margin:2pt 0 7pt 0;"><tbody>{param_rows}</tbody></table>'
+        )
+        item_rows = ""
         for item in bom["items"]:
             params = " · ".join(
                 f"{FIELDS.get(k, {}).get('label', k)} = {val}"
                 for k, val in item["especificacoes_json"].items()
                 if val is not None and val != ""
             )
-            result += (
-                f"<p><b>{item['quantidade']:g} {escape(item['unidade'])} · {escape(item['descricao'])}</b> "
-                f"{escape(item['fabricante'])} {escape(item['modelo'])} · {escape(params)}</p>"
+            item_rows += (
+                '<tr style="break-inside:avoid;page-break-inside:avoid;">'
+                f'<td style="padding:2.8pt 4pt;border-bottom:0.4pt solid #D4D4D4;white-space:nowrap;'
+                f'font-family:\'Liberation Mono\',\'DejaVu Sans Mono\',monospace;font-size:7pt;">'
+                f'{item["quantidade"]:g} {escape(item["unidade"])}</td>'
+                f'<td style="padding:2.8pt 4pt;border-bottom:0.4pt solid #D4D4D4;font-weight:700;font-size:7.2pt;">'
+                f'{escape(item["descricao"])}</td>'
+                f'<td style="padding:2.8pt 4pt;border-bottom:0.4pt solid #D4D4D4;font-size:7.1pt;">'
+                f'{escape(item["fabricante"])} {escape(item["modelo"])}</td>'
+                f'<td style="padding:2.8pt 4pt;border-bottom:0.4pt solid #D4D4D4;font-size:7pt;color:#333333;">'
+                f'{escape(params)}</td>'
+                '</tr>'
             )
+        result += (
+            '<h3 style="margin:6pt 0 3pt 0;font-size:8pt;font-weight:700;text-transform:uppercase;color:#111111;">'
+            'A.2 Relação de materiais e especificações</h3>'
+            '<table style="width:100%;border-collapse:collapse;border-top:1pt solid #111111;border-bottom:1pt solid #111111;'
+            'margin:2pt 0 4pt 0;">'
+            '<thead><tr>'
+            '<th style="background:#F5F5F5;color:#111111;padding:3pt 4pt;text-align:left;font-size:6.8pt;'
+            'text-transform:uppercase;border-bottom:0.75pt solid #111111;">Qtd./Un.</th>'
+            '<th style="background:#F5F5F5;color:#111111;padding:3pt 4pt;text-align:left;font-size:6.8pt;'
+            'text-transform:uppercase;border-bottom:0.75pt solid #111111;">Descrição</th>'
+            '<th style="background:#F5F5F5;color:#111111;padding:3pt 4pt;text-align:left;font-size:6.8pt;'
+            'text-transform:uppercase;border-bottom:0.75pt solid #111111;">Fabricante / Modelo</th>'
+            '<th style="background:#F5F5F5;color:#111111;padding:3pt 4pt;text-align:left;font-size:6.8pt;'
+            'text-transform:uppercase;border-bottom:0.75pt solid #111111;">Especificações</th>'
+            f'</tr></thead><tbody>{item_rows}</tbody></table>'
+        )
     return result.replace("= True", "= Sim").replace("= False", "= Não") + "</section>"
 
 

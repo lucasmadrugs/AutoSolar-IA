@@ -271,13 +271,13 @@
    Antes usava var(--surface-subtle) como tinta, que no dark virava
    azul-marinho sobre o fundo azul-marinho e o desenho sumia. */
 .blueprint { color-scheme: only light; background: #fffdf9; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; color: #11182b; font-family: var(--mono); }
-.blueprint > svg { width: 100%; height: auto; display: block; }
 .preview .blueprint { position: relative; margin-inline: 1.5cqw; }
 .expand { position: absolute; inset: 0; border-radius: inherit; }
+.preview .expand:focus-visible { outline-offset: -4px; }
 .expand span {
   position: absolute;
   right: 1.6cqw;
-  bottom: 27%;
+  top: 1.6cqw;
   color: var(--surface);
   background: var(--navy-800);
   border-radius: var(--radius-sm);
@@ -399,12 +399,11 @@
   .preview strong span { font-size: 12px; }
   .caption { font-size: 11px; }
   .status { display: none; }
-  .metrics { grid-template-columns: repeat(2, 1fr); padding-block: 12px; row-gap: 12px; }
-  .metrics > div { padding-left: 46px; }
-  .metrics > div:nth-child(odd) { border: none; }
+  .metrics { grid-template-columns: 1.15fr 1fr .95fr .9fr; padding-block: 12px; }
+  .metrics > div { padding-left: 2.5cqw; }
   .metrics svg { width: 20px; height: 20px; left: 16px; }
   .metrics dt { font-size: 11px; }
-  .metrics dd { font-size: 14px; }
+  .metrics dd { font-size: clamp(12px, 3.5cqw, 15px); }
   .pipeline { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; padding: 6px; }
   .stage { width: 100%; gap: 5px; padding: 0; font-size: 12px; }
   .pipeline li:not(:last-child)::after { display: none; }
@@ -415,6 +414,10 @@
 }
 
 @media (max-width: 374px) {
+  .metrics { grid-template-columns: repeat(2, 1fr); row-gap: 12px; }
+  .metrics > div { padding-left: 6cqw; }
+  .metrics > div:nth-child(odd) { border: none; }
+  .metrics dd { font-size: 14px; }
   .header .action svg { display: none; }
   .proof li { gap: 1px; }
   .proof svg { width: 10px; }

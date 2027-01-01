@@ -561,7 +561,7 @@ def build_guided_flow_response(
             continue  # A revisão ESS exibe somente os itens aplicáveis e o hash conferido.
         if doc_kind in neo.UPLOADS and manifest.identidade.id != neo.GROUP:
             continue
-        if doc_kind in CPFL_UPLOADS and not manifest.identidade.id.startswith("cpfl/"):
+        if doc_kind in CPFL_UPLOADS and manifest.identidade.id != cpfl.ID:
             continue
         aplicavel = True
         motivo_nao_aplicavel: str | None = None
@@ -1155,10 +1155,20 @@ def build_guided_flow_response(
     cpfl_portal = None
     if dossier.sigla_distribuidora in ("CPFL-P", "CPFL-PIR", "CPFL-SC"):
         from app.services.engineering_engine import compute_engineering_result
+        from app.core.database import is_entitlements_schema_ready
+        from app.models.integrador import Integrador
+        from app.services.entitlement_service import get_project_entitlement_status
         from app.services.utility_modules.cpfl_gd.portal import build_cpfl_portal_sheet
 
+        integrador = db.get(Integrador, project.integrador_id)
+        can_export_editables = (
+            integrador is not None
+            and is_entitlements_schema_ready(db)
+            and get_project_entitlement_status(db, project=project, integrador=integrador)["can_extract_dxf"]
+        )
         cpfl_portal = build_cpfl_portal_sheet(
-            project, profile, dossier, compute_engineering_result(project, db=db), coords_bundle, extra_fields
+            project, profile, dossier, compute_engineering_result(project, db=db), coords_bundle, extra_fields,
+            can_export_editables=can_export_editables,
         )
 
     from app.services.homologation_service import compute_honest_status

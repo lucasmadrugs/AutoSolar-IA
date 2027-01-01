@@ -1675,3 +1675,40 @@ export async function exerciseRight(usuario_id: string, current_password: string
     throw new Error("Não foi possível confirmar a operação.");
   }
 }
+
+const backupPath = "/api/v1/profile/backup";
+export type BackupInventory = { usuario_id: string } & (
+  | { completo: false }
+  | { completo: true; projetos: number; clientes: number; ucs: number; equipamentos: number }
+);
+
+export async function getBackupInventory(userId: string) {
+  const response = await apiFetch(backupPath, { cache: "no-store" });
+  const data = await handleResponse<BackupInventory>(response);
+  if (data.usuario_id !== userId) throw new Error("A conta mudou. Atualize a página.");
+  return data;
+}
+
+export async function downloadBackup(usuario_id: string, current_password: string, format: "json" | "csv") {
+  const response = await apiFetch(backupPath + "/export/" + format, {
+    method: "POST", cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ usuario_id, current_password }),
+  }, false);
+  if (!response.ok) return handleResponse<void>(response);
+  const expected = format === "json" ? "application/json" : "text/csv";
+  if (response.headers.get("Content-Type")?.split(";")[0] !== expected) {
+    throw new Error("Não foi possível confirmar o formato do arquivo.");
+  }
+  triggerBrowserDownload(await response.blob(), "autosolar-dados." + format);
+}
+
+export async function restoreBackup(userId: string, form: FormData) {
+  form.set("usuario_id", userId);
+  const response = await apiFetch(backupPath + "/restore", {
+    method: "POST", cache: "no-store",
+    headers: { "X-Declaracao": "dados-cliente-v1" },
+    body: form,
+  }, false);
+  return handleResponse<{ campos: number; projetos: number; itens: number; ignorados: number }>(response);
+}

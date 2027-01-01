@@ -548,9 +548,9 @@ export default function BibliotecaPage() {
               disabled={syncing || loading}
             >
               {syncing ? (
-                <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+                <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
               ) : (
-                <RefreshCw className="h-4 w-4" />
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
               )}
               Sincronizar Fornecedores
             </Button>
@@ -563,7 +563,7 @@ export default function BibliotecaPage() {
             onClick={() => setRegisterModalOpen(true)}
             className="font-bold"
           >
-            <PlusCircle className="h-4 w-4" />
+            <PlusCircle className="h-4 w-4" aria-hidden="true" />
             Cadastrar Equipamento
             {customDocs.length > 0 && (
               <span className="ml-0.5 rounded-[var(--radius-stamp)] bg-[var(--ink)]/12 px-1.5 py-0.5 font-mono text-[10px]">
@@ -764,7 +764,7 @@ export default function BibliotecaPage() {
                   "h-4 w-4 shrink-0",
                   active ? "text-[var(--amber-500)]" : "text-[var(--ink-muted)]",
                 )}
-              />
+              aria-hidden="true" />
               <span>{tab.label}</span>
               {tab.count !== undefined && (
                 <span
@@ -784,7 +784,7 @@ export default function BibliotecaPage() {
       {/* Conteúdo principal */}
       {activeTab === "kits" ? <KitCatalog /> : loading ? (
         <div role="status" aria-busy="true" className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--ink-muted)]">
-          <Loader2 className="h-6 w-6 animate-spin text-[var(--amber-600)] motion-reduce:animate-none" />
+          <Loader2 className="h-6 w-6 animate-spin text-[var(--amber-600)] motion-reduce:animate-none" aria-hidden="true" />
           <span>Carregando datasheets, normas das {totalConcessionariasCount} concessionárias, diagramas e registros INMETRO...</span>
         </div>
       ) : (
@@ -797,7 +797,7 @@ export default function BibliotecaPage() {
                 <CardContent className="space-y-4 p-4 sm:p-5">
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div className="relative flex-1 max-w-md">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" aria-hidden="true" />
                       <Input
                         id="input-lib-ds-search"
                         type="search"
@@ -845,7 +845,7 @@ export default function BibliotecaPage() {
                             : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--line)]",
                         )}
                       >
-                        <Sparkles className="h-3.5 w-3.5" />
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                         Mais Usados
                       </button>
 
@@ -938,7 +938,7 @@ export default function BibliotecaPage() {
               {/* Seções agrupadas por Fornecedor */}
               {supplierGroups.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface)] px-6 py-12 text-center">
-                  <FileText className="mx-auto h-8 w-8 text-[var(--ink-muted)]" />
+                  <FileText className="mx-auto h-8 w-8 text-[var(--ink-muted)]" aria-hidden="true" />
                   <p className="mt-2 text-sm font-bold text-[var(--ink)]">
                     Nenhum datasheet encontrado com os filtros atuais.
                   </p>
@@ -972,7 +972,7 @@ export default function BibliotecaPage() {
                                   : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)]",
                               )}
                             >
-                              <Building2 className="h-4 w-4" />
+                              <Building2 className="h-4 w-4" aria-hidden="true" />
                             </div>
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
@@ -998,7 +998,7 @@ export default function BibliotecaPage() {
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors"
                               >
-                                <Globe className="h-3 w-3" />
+                                <Globe className="h-3 w-3" aria-hidden="true" />
                                 Portal
                               </a>
                             )}
@@ -1009,9 +1009,9 @@ export default function BibliotecaPage() {
                               className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
                             >
                               {isOpen ? (
-                                <ChevronUp className="h-4 w-4" />
+                                <ChevronUp className="h-4 w-4" aria-hidden="true" />
                               ) : (
-                                <ChevronDown className="h-4 w-4" />
+                                <ChevronDown className="h-4 w-4" aria-hidden="true" />
                               )}
                             </button>
                           </div>
@@ -1039,9 +1039,9 @@ export default function BibliotecaPage() {
                                           )}
                                         >
                                           {doc.category === "module" ? (
-                                            <Sun className="h-3 w-3" />
+                                            <Sun className="h-3 w-3" aria-hidden="true" />
                                           ) : (
-                                            <Cpu className="h-3 w-3" />
+                                            <Cpu className="h-3 w-3" aria-hidden="true" />
                                           )}
                                           {getInverterTopologyLabel(doc)}
                                         </span>
@@ -1052,7 +1052,7 @@ export default function BibliotecaPage() {
 
                                       {doc.datasheet_source_type === "official_pdf" ? (
                                         <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--success-text)]">
-                                          <FileCheck2 className="h-3 w-3" />
+                                          <FileCheck2 className="h-3 w-3" aria-hidden="true" />
                                           PDF Oficial
                                         </span>
                                       ) : isCustom ? (
@@ -1101,7 +1101,7 @@ export default function BibliotecaPage() {
                                       disabled={!doc.datasheet_url}
                                       onClick={() => openEquipmentPreview(doc, "datasheet")}
                                     >
-                                      <FileText className="h-3.5 w-3.5 text-[var(--amber-700)]" />
+                                      <FileText className="h-3.5 w-3.5 text-[var(--amber-700)]" aria-hidden="true" />
                                       Datasheet
                                     </Button>
                                     <Button
@@ -1112,7 +1112,7 @@ export default function BibliotecaPage() {
                                       disabled={!doc.inmetro_url}
                                       onClick={() => openEquipmentPreview(doc, "inmetro")}
                                     >
-                                      <ShieldCheck className="h-3.5 w-3.5 text-[var(--success-text)]" />
+                                      <ShieldCheck className="h-3.5 w-3.5 text-[var(--success-text)]" aria-hidden="true" />
                                       INMETRO
                                     </Button>
                                     {isCustom && (
@@ -1126,9 +1126,9 @@ export default function BibliotecaPage() {
                                         onClick={() => handleDeleteCustomEquipment(doc.id)}
                                       >
                                         {deletingDocId === doc.id ? (
-                                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                                         ) : (
-                                          <Trash2 className="h-3.5 w-3.5" />
+                                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                                         )}
                                       </Button>
                                     )}
@@ -1183,7 +1183,7 @@ export default function BibliotecaPage() {
                       })
                     }
                   >
-                    <Eye className="h-4 w-4" />
+                    <Eye className="h-4 w-4" aria-hidden="true" />
                     Abrir Prancha Universal
                   </Button>
                 </div>
@@ -1238,7 +1238,7 @@ export default function BibliotecaPage() {
                               })
                             }
                           >
-                            <Eye className="h-3.5 w-3.5" />
+                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                             Visualizar Prancha
                           </Button>
                           <Button
@@ -1256,9 +1256,9 @@ export default function BibliotecaPage() {
                             }
                           >
                             {downloadingDxfKey === dlKey ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                             ) : (
-                              <Download className="h-3.5 w-3.5" />
+                              <Download className="h-3.5 w-3.5" aria-hidden="true" />
                             )}
                             .DXF
                           </Button>
@@ -1285,7 +1285,7 @@ export default function BibliotecaPage() {
 
                       {utilitiesWithOfficialCount > 0 && (
                         <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--success-border)] bg-[var(--success-bg)] px-3 py-1 text-[11px] font-bold text-[var(--success-text)]">
-                          <FileCheck2 className="h-3.5 w-3.5 text-[var(--success)]" />
+                          <FileCheck2 className="h-3.5 w-3.5 text-[var(--success)]" aria-hidden="true" />
                           <span>
                             {utilitiesWithOfficialCount} concessionárias com docs oficiais ({officialDocsTotalCount} arquivos)
                           </span>
@@ -1295,7 +1295,7 @@ export default function BibliotecaPage() {
 
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
                       <div className="relative md:col-span-5">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" aria-hidden="true" />
                         <Input
                           id="input-lib-diag-search"
                         type="search"
@@ -1389,7 +1389,7 @@ export default function BibliotecaPage() {
                             : "border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-subtle)]",
                         )}
                       >
-                        <BookOpen className="h-3.5 w-3.5" />
+                        <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
                         Modelo Norma ({concessionarias.filter((c) => c.modelo_norma).length})
                       </button>
                       <button
@@ -1407,7 +1407,7 @@ export default function BibliotecaPage() {
                             : "border border-[var(--success-border)] bg-[var(--success-bg)]/70 text-[var(--success-text)] hover:bg-[var(--success-bg)]",
                         )}
                       >
-                        <FileCheck2 className="h-3.5 w-3.5" />
+                        <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
                         Com Modelo / Norma Oficial ({utilitiesWithOfficialCount})
                       </button>
                       <button
@@ -1425,7 +1425,7 @@ export default function BibliotecaPage() {
                             : "border border-[var(--amber-border)] bg-[var(--amber-bg)]/80 text-[var(--warning-text)] hover:bg-[var(--amber-bg)]",
                         )}
                       >
-                        <Sparkles className="h-3.5 w-3.5" />
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                         Prancha / Template Direto ({utilitiesWithDirectTemplateCount})
                       </button>
                     </div>
@@ -1488,7 +1488,7 @@ export default function BibliotecaPage() {
                                     ))}
                                     {officialDocs.length > 0 && (
                                       <Badge variant="emerald" className="text-[10px]">
-                                        <FileCheck2 className="h-3 w-3" />
+                                        <FileCheck2 className="h-3 w-3" aria-hidden="true" />
                                         {hasDirectTemplate ? "Template Oficial" : "Norma Oficial"}
                                       </Badge>
                                     )}
@@ -1514,7 +1514,7 @@ export default function BibliotecaPage() {
                                     className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)]"
                                   >
                                     Portal GD
-                                    <ExternalLink className="h-3 w-3" />
+                                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
                                   </a>
                                 )}
                               </div>
@@ -1616,7 +1616,7 @@ export default function BibliotecaPage() {
                                         </div>
                                         <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-bold text-[var(--success-text)]">
                                           Abrir
-                                          <ExternalLink className="h-3 w-3" />
+                                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
                                         </span>
                                       </a>
                                     ))}
@@ -1643,7 +1643,7 @@ export default function BibliotecaPage() {
                                     }
                                     className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--navy-950)] hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer"
                                   >
-                                    <Eye className="h-3 w-3 text-[var(--amber-700)]" />
+                                    <Eye className="h-3 w-3 text-[var(--amber-700)]" aria-hidden="true" />
                                     {mode === "simplified"
                                       ? "Simplificado"
                                       : mode === "complete"
@@ -1669,9 +1669,9 @@ export default function BibliotecaPage() {
                                 }
                               >
                                 {downloadingDxfKey === dlKey ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                                 ) : (
-                                  <Download className="h-3.5 w-3.5" />
+                                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
                                 )}
                                 Baixar .DXF
                               </Button>
@@ -1704,7 +1704,7 @@ export default function BibliotecaPage() {
               {diagramLibrary && diagramLibrary.abnt_reference_standards.length > 0 && (
                 <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
                   <div className="mb-3 flex items-center gap-2">
-                    <BookOpen className="h-4 w-4 text-[var(--amber-700)]" />
+                    <BookOpen className="h-4 w-4 text-[var(--amber-700)]" aria-hidden="true" />
                     <h3 className="font-sans text-sm font-extrabold uppercase tracking-wider text-[var(--ink)]">
                       Normas Técnicas ABNT & ANEEL Aplicadas nos Modelos
                     </h3>
@@ -1746,7 +1746,7 @@ export default function BibliotecaPage() {
 
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
                     <div className="relative md:col-span-5">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" aria-hidden="true" />
                       <Input
                         id="input-lib-inmetro-search"
                         type="search"
@@ -1850,7 +1850,7 @@ export default function BibliotecaPage() {
                               )}
                               {inmetroHref ? (
                                 <Badge variant="emerald" className="text-[10px]">
-                                  <ShieldCheck className="h-3 w-3" />
+                                  <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                                   {inmetroLabel(doc.inmetro_url)}
                                 </Badge>
                               ) : (
@@ -1888,14 +1888,14 @@ export default function BibliotecaPage() {
                               disabled={!doc.inmetro_url}
                               onClick={() => openEquipmentPreview(doc, "inmetro")}
                             >
-                              <ShieldCheck className="h-3.5 w-3.5 text-[var(--success-border)]" />
+                              <ShieldCheck className="h-3.5 w-3.5 text-[var(--success-border)]" aria-hidden="true" />
                               Ver INMETRO
                             </Button>
 
                             {inmetroHref && (
                               <Button asChild variant="outline" size="sm" className="h-8 text-xs">
                                 <a href={inmetroHref} download>
-                                  <Download className="h-3.5 w-3.5" />
+                                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
                                   Baixar PDF
                                 </a>
                               </Button>
@@ -1909,7 +1909,7 @@ export default function BibliotecaPage() {
                               disabled={!doc.datasheet_url}
                               onClick={() => openEquipmentPreview(doc, "datasheet")}
                             >
-                              <FileText className="h-3.5 w-3.5 text-[var(--amber-700)]" />
+                              <FileText className="h-3.5 w-3.5 text-[var(--amber-700)]" aria-hidden="true" />
                               Datasheet
                             </Button>
                           </div>

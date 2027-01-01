@@ -67,7 +67,7 @@ function DataSources({
         id="solar-sources"
         className="mb-1 flex items-center gap-1.5 text-sm font-bold"
       >
-        <Database size={15} className="text-[var(--ink-muted)]" /> Fontes dos dados
+        <Database size={15} className="text-[var(--ink-muted)]" aria-hidden="true" /> Fontes dos dados
       </h3>
       <div className="grid gap-x-3 gap-y-1.5 text-[var(--ink-muted)] sm:grid-cols-[auto_1fr]">
         <strong className="text-[var(--navy-950)]">AutoSolar</strong>
@@ -88,7 +88,7 @@ function DataSources({
             rel="noopener noreferrer"
             title="Abrir o JSON oficial da NASA POWER para estas coordenadas (ALLSKY_SFC_SW_DWN)"
           >
-            NASA POWER <ExternalLink size={12} />
+            NASA POWER <ExternalLink size={12} aria-hidden="true" />
           </a>
         ) : (
           <strong className="text-[var(--success-text)]">NASA POWER</strong>
@@ -117,7 +117,7 @@ function DataSources({
               onClick={onRetry}
               className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] px-2 py-1 font-semibold text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-60"
             >
-              <RefreshCw size={13} className={busy ? "animate-spin" : ""} />{" "}
+              <RefreshCw size={13} className={busy ? "animate-spin" : ""} aria-hidden="true" />{" "}
               {busy ? "Consultando…" : "Tentar novamente"}
             </button>
           )}
@@ -289,7 +289,7 @@ export function SolarHistory({
     <>
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-xs">
         <span className="rounded-xl bg-[var(--warning-bg)] p-2 text-[var(--amber-700)]">
-          <Sun size={20} />
+          <Sun size={20} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1 basis-44">
           <p className="text-sm font-bold text-[var(--ink)]">
@@ -312,7 +312,7 @@ export function SolarHistory({
           disabled={busy}
           className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
         >
-          <ChartNoAxesCombined size={16} /> Histórico solar
+          <ChartNoAxesCombined size={16} aria-hidden="true" /> Histórico solar
         </button>
       </div>
       <dialog
@@ -324,7 +324,7 @@ export function SolarHistory({
         className="t-dialog surface-glass-dialog max-h-[92dvh] w-[min(970px,95vw)] max-w-none overflow-y-auto p-0 text-[var(--ink)]"
       >
         <header className="flex items-center gap-3 bg-[var(--navy-950)] px-5 py-4 text-[var(--surface)]">
-          <Sun className="shrink-0 text-[var(--amber-400)]" />
+          <Sun className="shrink-0 text-[var(--amber-400)]" aria-hidden="true" />
           <div className="flex-1">
             <h2 id="solar-title" className="font-bold">
               Histórico solar {data && "· " + data.city + "/" + data.state}
@@ -355,7 +355,7 @@ export function SolarHistory({
             className="flex items-center justify-center gap-2 p-12 text-sm"
             role="status"
           >
-            <Loader2 className="animate-spin" size={17} /> Consultando a série
+            <Loader2 className="animate-spin" size={17} aria-hidden="true" /> Consultando a série
             solar…
           </p>
         )}
@@ -433,7 +433,7 @@ export function SolarHistory({
                           {key === "regional"
                             ? "AutoSolar · " + data.regional_scope
                             : names[key]}
-                          {source === key && <Check size={15} />}
+                          {source === key && <Check size={15} aria-hidden="true" />}
                         </span>
                         <strong className="mt-1 block text-xl tabular-nums">
                           {num(data[key][mean], 2)}

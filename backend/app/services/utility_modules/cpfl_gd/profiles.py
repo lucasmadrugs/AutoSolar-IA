@@ -154,7 +154,7 @@ def configure_manifest(manifest, code: str):
         ]
         manifest.subetapas = [
             SubetapaDocumento(
-                id="cpfl_anexo_e",
+                id="cpfl_rge_estudo",
                 ordem=1,
                 codigo="Estudo",
                 titulo="RGE Sul · perfil em estudo",
@@ -163,9 +163,16 @@ def configure_manifest(manifest, code: str):
                 aplicabilidade="sempre",
                 campos_ids=["cpfl_categoria_ged13"],
                 documentos_ids=["cpfl_rge_prancha_estudo"],
-                observacoes_norma=[profile.grid_exceptions, G2_CURRENCY_WARNING],
+                observacoes_norma=[profile.grid_exceptions],
             )
         ]
+        # O perfil RS não possui o formulário F nem a subetapa de uploads de SP.
+        manifest.validacoes = [
+            rule for rule in manifest.validacoes if rule.subetapa_destino != "cpfl_complementares"
+        ]
+        for rule in manifest.validacoes:
+            if rule.subetapa_destino == "cpfl_anexo_f":
+                rule.subetapa_destino = "cpfl_rge_estudo"
         manifest.protocolo.prazos_criticos = [
             "Confirmar prazos e normas complementares locais da RGE Sul (GED 150217) antes do protocolo."
         ]
