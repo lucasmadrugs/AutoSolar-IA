@@ -193,7 +193,7 @@ def test_crm_order_search_limits_and_rate_limit(admin, monkeypatch):
 
 
 @pytest.mark.skipif(not os.getenv("AUTOSOLAR_TEST_POSTGRES_URL"), reason="Requer PostgreSQL de teste")
-def test_postgres_011_tenant_denied_even_after_accidental_grant(engine, monkeypatch):
+def test_postgres_011_tenant_denied_even_after_accidental_grant(engine, monkeypatch, request):
     root = Path(__file__).resolve().parents[1] / "migrations/sql"
     sql = (root / "011_admin_crm.sql").read_text()
     down = (root / "down/011_admin_crm.sql").read_text()
@@ -241,6 +241,8 @@ def test_postgres_011_tenant_denied_even_after_accidental_grant(engine, monkeypa
     monkeypatch.setitem(app.dependency_overrides, database.get_db, override)
     with TestClient(app, client=(f"2001:db8::{uuid4().hex[:4]}", 50000)) as c:
         u = register(c, "CRM Postgres")
+        # O bootstrap concorrente exige que o banco descartável não tenha um admin prévio.
+        request.addfinalizer(lambda: _set_roles(engine, u["usuario_id"], platform_role=None))
         _set_roles(engine, u["usuario_id"], platform_role="platform_admin")
         card = create(c, fields(u["usuario_id"]))
         card = change(c, card, "note", note="Reservado")
