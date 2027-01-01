@@ -37,6 +37,7 @@ test("erro em PT sem detalhe interno e com tentar novamente que recarrega", () =
     ["dashboard", dashboard],
     ["projetos", projetos],
     ["biblioteca", biblioteca],
+    ["perfil", read("../src/app/perfil/page.tsx")],
   ]) {
     assert.ok(!fonte.includes("err.message"), `${nome}: mensagem crua do erro na tela`);
     assert.match(fonte, /Verifique sua conexão e tente novamente\./, nome);
