@@ -10,11 +10,13 @@ INVENTORY = "docs/seguranca/inventario-segredos.md"
 def plan(paths, event):
     backend = frontend = event != "pull_request" or not paths
     for path in paths:
+        if path in ("README.md", "frontend/README.md", "frontend/AGENTS.md", "backend/README.md"):
+            continue
         if path.startswith("frontend/"):
             frontend = True
         elif path.startswith("backend/"):
             backend = True
-        elif path == "README.md" or (path.startswith("docs/") and path.endswith(".md")):
+        elif path.startswith("docs/") and path.endswith(".md"):
             continue
         else:
             # Infra, scripts, fixtures, mudanças na raiz e caminhos novos.

@@ -14,7 +14,7 @@ class ScopeTest(unittest.TestCase):
         doc = "docs/guia.md"
         front, back = "frontend/src/app/page.tsx", "backend/app/main.py"
         for paths, expected in [
-            ([doc, "README.md"], ("none", False, False)),
+            ([doc, "README.md", "frontend/AGENTS.md", "frontend/README.md", "backend/README.md"], ("none", False, False)),
             ([INVENTORY], ("inventory", False, False)),
             ([front, doc], ("contracts", True, True)),
             ([back, doc], ("full", False, True)),
@@ -67,6 +67,16 @@ class ShardTest(unittest.TestCase):
         for name in files:
             self.assertTrue(all(any(name in node for node in p) for p in parts))
         self.assertCountEqual(sum(parts, []), bom + matrix)
+
+    def test_reduced_scopes_fail_closed(self):
+        self.assertIn("documentação", verify("none", "skipped", {}))
+        part = {"collection": "same", "passed": 1, "total": 1}
+        self.assertIn("1/1", verify("inventory", "success", {"part_1": json.dumps(part)}))
+        with self.assertRaises(ValueError):
+            verify("contracts", "success", {"part_1": json.dumps(part)})
+        for scope in ("contracts", "inventory", "full", ""):
+            with self.assertRaises(ValueError):
+                verify(scope, "skipped", {})
 
     def test_exact_union_and_receipts(self):
         ids = [f"case[{i}]" for i in range(1491)]
