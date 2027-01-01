@@ -39,7 +39,7 @@ const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
             "[&_svg]:opacity-0 peer-checked:[&_svg]:opacity-100",
           )}
         >
-          <Check className="h-3.5 w-3.5 stroke-[3]" />
+          <Check className="h-3.5 w-3.5 stroke-[3]" aria-hidden="true" />
         </span>
       </span>
     );

@@ -247,7 +247,7 @@ export default function LocationMap({ point, cityOnly, onMove }: Props) {
               setNotice(id === "aerea" ? "Consultando o acervo aberto…" : "");
             }}
           >
-            <Icon size={15} />
+            <Icon size={15} aria-hidden="true" />
             {label}
           </button>
         ))}

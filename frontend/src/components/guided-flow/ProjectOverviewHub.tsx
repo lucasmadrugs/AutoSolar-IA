@@ -72,6 +72,19 @@ export function ProjectOverviewHub({
     94,
     Math.max(10, (project.average_consumption_kwh / maxMonthKwh) * 100),
   );
+  const cancelAnonymizeRef = React.useRef<HTMLButtonElement | null>(null);
+  const anonymizeTriggerRef = React.useRef<HTMLButtonElement | null>(null);
+  const wasConfirmingRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (confirmAnonymize) {
+      wasConfirmingRef.current = true;
+      cancelAnonymizeRef.current?.focus();
+    } else if (wasConfirmingRef.current) {
+      wasConfirmingRef.current = false;
+      anonymizeTriggerRef.current?.focus();
+    }
+  }, [confirmAnonymize]);
 
   return (
     <div className="space-y-5">
@@ -191,6 +204,7 @@ export function ProjectOverviewHub({
                   type="button"
                   variant="outline"
                   size="sm"
+                  aria-label="Visualizar datasheet do módulo"
                   className="min-h-11 shrink-0 self-start text-xs sm:self-center"
                   onClick={() =>
                     onPreviewDatasheet({
@@ -246,6 +260,7 @@ export function ProjectOverviewHub({
                   type="button"
                   variant="outline"
                   size="sm"
+                  aria-label="Visualizar datasheet do inversor"
                   className="min-h-11 shrink-0 self-start text-xs sm:self-center"
                   onClick={() =>
                     onPreviewDatasheet({
@@ -361,12 +376,12 @@ export function ProjectOverviewHub({
           <div className="border-t border-[var(--border)] bg-[var(--surface-subtle)]/55 p-4">
             <Button
               type="button"
-              className="w-full"
+              className="h-auto min-h-11 w-full whitespace-normal py-2.5 text-center"
               onClick={() => onSelectEtapa("proposta")}
             >
-              <FileText className="h-4 w-4" aria-hidden="true" />
+              <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
               Abrir Gerador de Proposta PDF (Opcional)
-              <ArrowRight className="ml-auto h-3.5 w-3.5" aria-hidden="true" />
+              <ArrowRight className="ml-auto h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </Button>
           </div>
         </Card>
@@ -449,9 +464,9 @@ export function ProjectOverviewHub({
                     </p>
                   )}
                   {project.client_email && (
-                    <p className="flex items-center gap-2 truncate">
-                      <Mail className="h-3.5 w-3.5 shrink-0 text-[var(--ink-subtle)]" aria-hidden="true" />
-                      <span className="truncate">{project.client_email}</span>
+                    <p className="flex items-start gap-2">
+                      <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ink-subtle)]" aria-hidden="true" />
+                      <span className="min-w-0 break-all">{project.client_email}</span>
                     </p>
                   )}
                 </div>
@@ -463,17 +478,24 @@ export function ProjectOverviewHub({
             {project.cliente_id && !project.anonimizado_lgpd && confirmAnonymize ? (
               <div
                 id="lgpd-confirm-box"
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && !anonymizing) {
+                    e.stopPropagation();
+                    onSetConfirmAnonymize(false);
+                  }
+                }}
                 className="space-y-2.5 rounded-[var(--radius-control)] border border-[var(--danger)] border-dashed bg-[var(--danger-bg)] p-3"
               >
-                <div className="flex items-start gap-2 text-xs text-[var(--danger-text)]">
+                <div role="alert" className="flex items-start gap-2 text-xs text-[var(--danger-text)]">
                   <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--danger)]" aria-hidden="true" />
                   <span>
                     <strong>Ação irreversível.</strong> Substitui dados de identificação do cliente e
                     solicita exclusão dos anexos privados.
                   </span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
+                    ref={cancelAnonymizeRef}
                     id="btn-cancel-anonymize-lgpd"
                     type="button"
                     variant="outline"
@@ -502,16 +524,17 @@ export function ProjectOverviewHub({
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <Link
                   href="/politica-de-dados"
-                  className="app-focus rounded-[var(--radius-stamp)] font-semibold text-[var(--ink-muted)] underline underline-offset-4 hover:text-[var(--ink)]"
+                  className="app-focus inline-flex min-h-11 items-center rounded-[var(--radius-stamp)] px-1 font-semibold text-[var(--ink-muted)] underline underline-offset-4 hover:text-[var(--ink)]"
                 >
                   Política de Dados
                 </Link>
                 {project.cliente_id && !project.anonimizado_lgpd && (
                   <button
+                    ref={anonymizeTriggerRef}
                     id="btn-anonymize-lgpd"
                     type="button"
                     onClick={() => onSetConfirmAnonymize(true)}
-                    className="app-focus inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-[var(--radius-stamp)] px-1 font-semibold text-[var(--danger-text)] hover:underline"
+                    className="app-focus inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-[var(--radius-stamp)] px-1 font-semibold text-[var(--danger-text)] hover:underline"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     Anonimizar dados do cliente
@@ -545,7 +568,10 @@ export function ProjectOverviewHub({
           </div>
         </CardHeader>
         <CardContent className="space-y-4 p-5">
-          <div className="relative h-36 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)]/65 px-4 pb-3 pt-6">
+          <div
+            aria-hidden="true"
+            className="relative h-36 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-subtle)]/65 px-4 pb-3 pt-6"
+          >
             <div
               className="pointer-events-none absolute inset-x-4 z-10 flex justify-end border-t border-dashed border-[var(--amber-600)]"
               style={{ bottom: `calc(${avgLinePct}% * 0.78 + 12px)` }}
@@ -578,7 +604,7 @@ export function ProjectOverviewHub({
               })}
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6">
             {project.consumption_history.map((item, idx) => (
               <div
                 key={`cell-${item.month}-${idx}`}

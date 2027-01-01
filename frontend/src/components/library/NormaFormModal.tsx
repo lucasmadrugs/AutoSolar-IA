@@ -287,7 +287,7 @@ function NormaFormModalInner({
                       : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--line)]",
                   )}
                 >
-                  <Lock className={cn("h-4 w-4 shrink-0", escopo === "privado" ? "text-[var(--amber-500)]" : "text-[var(--ink-muted)]")} />
+                  <Lock className={cn("h-4 w-4 shrink-0", escopo === "privado" ? "text-[var(--amber-500)]" : "text-[var(--ink-muted)]")} aria-hidden="true" />
                   <div>
                     <p className="text-xs font-bold">Meu Acervo / Nota do Integrador</p>
                     <p className={cn("text-[10px]", escopo === "privado" ? "text-[var(--surface)]/75" : "text-[var(--ink-muted)]")}>
@@ -306,7 +306,7 @@ function NormaFormModalInner({
                       : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--line)]",
                   )}
                 >
-                  <Globe className={cn("h-4 w-4 shrink-0", escopo === "global" ? "text-[var(--amber-700)]" : "text-[var(--ink-muted)]")} />
+                  <Globe className={cn("h-4 w-4 shrink-0", escopo === "global" ? "text-[var(--amber-700)]" : "text-[var(--ink-muted)]")} aria-hidden="true" />
                   <div>
                     <p className="text-xs font-bold">Global do Sistema</p>
                     <p className="text-[10px] text-[var(--ink-muted)]">
@@ -465,7 +465,7 @@ function NormaFormModalInner({
               />
               {selectedFile ? (
                 <>
-                  <CheckCircle2 className="h-6 w-6 text-[var(--success)]" />
+                  <CheckCircle2 className="h-6 w-6 text-[var(--success)]" aria-hidden="true" />
                   <p className="text-xs font-bold text-[var(--success-text)]">{selectedFile.name}</p>
                   <p className="text-[11px] text-[var(--success-text)]">
                     {formatFileSize(selectedFile.size)} · Clique para substituir
@@ -473,7 +473,7 @@ function NormaFormModalInner({
                 </>
               ) : (
                 <>
-                  <FileUp className="h-6 w-6 text-[var(--ink-muted)]" />
+                  <FileUp className="h-6 w-6 text-[var(--ink-muted)]" aria-hidden="true" />
                   <p className="text-xs font-bold text-[var(--ink)]">
                     Arraste o arquivo aqui ou clique para selecionar
                   </p>
@@ -525,7 +525,7 @@ function NormaFormModalInner({
                   disabled={deleting || saving}
                   className="text-[var(--danger-text)] border-[var(--danger-border)] hover:bg-[var(--danger-bg)]"
                 >
-                  {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Trash2 className="h-3.5 w-3.5" />}
+                  {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
                   Excluir
                 </Button>
               )}
@@ -536,9 +536,9 @@ function NormaFormModalInner({
               </Button>
               <Button id="btn-submit-norma-form" type="submit" variant="navy" size="sm" disabled={saving}>
                 {saving ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                 ) : (
-                  <Upload className="h-3.5 w-3.5 text-[var(--amber-500)]" />
+                  <Upload className="h-3.5 w-3.5 text-[var(--amber-500)]" aria-hidden="true" />
                 )}
                 {canEditExistingDirectly ? "Salvar Alterações" : "Cadastrar na Biblioteca"}
               </Button>

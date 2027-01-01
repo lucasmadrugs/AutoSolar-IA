@@ -88,7 +88,7 @@ export function UtilityNormasDrawer({
       labelledBy="utility-normas-drawer-title"
       className="ml-auto mr-0 my-0 h-dvh max-h-dvh w-[min(576px,100vw)] rounded-none border-l border-[var(--border)] p-0"
     >
-      <aside
+      <div
         id="drawer-utility-normas"
         className="flex min-h-0 flex-1 flex-col bg-[var(--surface)]"
       >
@@ -100,12 +100,12 @@ export function UtilityNormasDrawer({
             </p>
             <h2
               id="utility-normas-drawer-title"
-              className="truncate font-sans text-base font-extrabold sm:text-lg"
+              className="break-words font-sans text-base font-extrabold sm:text-lg"
             >
               {conc ? `${conc.sigla} — ${conc.ufs.join("/")}` : utilityKey}
             </h2>
             {conc && (
-              <p className="truncate text-xs text-[var(--surface)]/75">
+              <p className="break-words text-xs text-[var(--surface)]/75">
                 {conc.nome_oficial} · {conc.grupo_economico}
               </p>
             )}
@@ -123,8 +123,8 @@ export function UtilityNormasDrawer({
         {/* Corpo */}
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {loading ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-16 text-xs text-[var(--ink-muted)]">
-              <Loader2 className="h-5 w-5 animate-spin text-[var(--amber-600)] motion-reduce:animate-none" />
+            <div role="status" aria-live="polite" className="flex flex-col items-center justify-center gap-2 py-16 text-xs text-[var(--ink-muted)]">
+              <Loader2 className="h-5 w-5 animate-spin text-[var(--amber-600)] motion-reduce:animate-none" aria-hidden="true" />
               Carregando normas, modelos e pegadinhas de {utilityKey}...
             </div>
           ) : errorMsg ? (
@@ -147,10 +147,11 @@ export function UtilityNormasDrawer({
                   </span>
                 </div>
                 {conc.url_portal_gd && (
-                  <Button asChild variant="navy" size="sm" className="h-7 text-[11px]">
+                  <Button asChild variant="navy" size="sm" className="min-h-11 text-[11px] sm:min-h-9">
                     <a href={conc.url_portal_gd} target="_blank" rel="noopener noreferrer">
-                      <Globe className="h-3 w-3 text-[var(--amber-500)]" />
+                      <Globe className="h-3 w-3 text-[var(--amber-500)]" aria-hidden="true" />
                       Portal GD
+                      <span className="sr-only"> (abre em nova aba)</span>
                     </a>
                   </Button>
                 )}
@@ -160,7 +161,7 @@ export function UtilityNormasDrawer({
               {r && (
                 <div className="rounded-xl border border-[var(--amber-border)] bg-[var(--surface)] p-4 space-y-3">
                   <div className="flex items-center gap-2">
-                    <ShieldCheck className="h-4 w-4 text-[var(--amber-700)]" />
+                    <ShieldCheck className="h-4 w-4 text-[var(--amber-700)]" aria-hidden="true" />
                     <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink)]">
                       Requisitos de Projeto &amp; Protocolo
                     </h3>
@@ -197,7 +198,7 @@ export function UtilityNormasDrawer({
                     )}
                     {r.atencao_inversao_fluxo && (
                       <span className="inline-flex items-center gap-1 rounded-md border border-[var(--amber-border)] bg-[var(--amber-bg)] px-2 py-0.5 font-bold text-[var(--warning-text)]">
-                        <AlertTriangle className="h-3 w-3 text-[var(--amber-700)]" />
+                        <AlertTriangle className="h-3 w-3 text-[var(--amber-700)]" aria-hidden="true" />
                         Inversão de Fluxo
                       </span>
                     )}
@@ -283,15 +284,16 @@ export function UtilityNormasDrawer({
 
                         <div className="flex flex-wrap items-center gap-2 pt-1">
                           {doc.has_uploaded_file && (
-                            <NormaDownloadButton doc={doc} variant="navy" className="h-7 text-[11px]">
+                            <NormaDownloadButton doc={doc} variant="navy" className="min-h-11 text-[11px] sm:min-h-9">
                               Baixar {doc.formato}
                             </NormaDownloadButton>
                           )}
                           {doc.url_oficial && (
-                            <Button asChild variant="outline" size="sm" className="h-7 text-[11px]">
+                            <Button asChild variant="outline" size="sm" className="min-h-11 text-[11px] sm:min-h-9">
                               <a href={doc.url_oficial} target="_blank" rel="noopener noreferrer">
-                                <ExternalLink className="h-3 w-3" />
+                                <ExternalLink className="h-3 w-3" aria-hidden="true" />
                                 Abrir Fonte Oficial
+                                <span className="sr-only"> (abre em nova aba)</span>
                               </a>
                             </Button>
                           )}
@@ -321,15 +323,16 @@ export function UtilityNormasDrawer({
                           href={nd.url_oficial}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[11px] font-semibold text-[var(--ink)] hover:border-[var(--amber-500)]"
+                          className="app-focus inline-flex min-h-11 items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] hover:border-[var(--amber-500)] sm:min-h-9"
                         >
                           {nd.codigo_norma || nd.titulo}
-                          <ExternalLink className="h-2.5 w-2.5 text-[var(--ink-muted)]" />
+                          <span className="sr-only"> (abre em nova aba)</span>
+                          <ExternalLink className="h-2.5 w-2.5 text-[var(--ink-muted)]" aria-hidden="true" />
                         </a>
                       ) : (
                         <span
                           key={nd.id}
-                          className="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[11px] font-semibold text-[var(--ink-muted)]"
+                          className="inline-flex min-h-9 items-center rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-muted)]"
                         >
                           {nd.codigo_norma || nd.titulo}
                         </span>
@@ -343,18 +346,18 @@ export function UtilityNormasDrawer({
         </div>
 
         {/* Rodapé */}
-        <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--surface-subtle)] px-5 py-3">
-          <Button asChild variant="outline" size="sm" className="text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--surface-subtle)] px-5 py-3">
+          <Button asChild variant="outline" size="sm" className="min-h-11 text-xs sm:min-h-9">
             <Link href="/biblioteca?tab=normas">
-              <BookOpen className="h-3.5 w-3.5 text-[var(--amber-700)]" />
+              <BookOpen className="h-3.5 w-3.5 text-[var(--amber-700)]" aria-hidden="true" />
               Abrir na Biblioteca Completa
             </Link>
           </Button>
-          <Button type="button" variant="navy" size="sm" className="text-xs" onClick={onClose}>
+          <Button type="button" variant="navy" size="sm" className="min-h-11 text-xs sm:min-h-9" onClick={onClose}>
             Fechar
           </Button>
         </div>
-      </aside>
+      </div>
     </Dialog>
   );
 }

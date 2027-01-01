@@ -33,6 +33,8 @@ def build_cpfl_portal_sheet(
     eng: Any,
     coords_bundle: dict[str, Any],
     extra_fields: dict[str, Any] | None = None,
+    *,
+    can_export_editables: bool = False,
 ) -> dict[str, Any] | None:
     """Retorna o espelho estruturado do Serviço 60 para CPFL SP (None para RGE Sul em estudo)."""
     code = str(getattr(dossier, "sigla_distribuidora", "") or "")
@@ -192,14 +194,18 @@ def build_cpfl_portal_sheet(
         },
     ]
 
+    notice = "O espelho não substitui os anexos aplicáveis. Estudo sem envio automático ou garantia de aprovação."
+    if issues:
+        notice = "Anexos indisponíveis · " + " ".join(issues)
+    elif not can_export_editables:
+        notice = "O pacote grátis não inclui os anexos oficiais E, F e G. " + notice
+
     return {
         "distribuidora": code,
         "distribuidora_nome": dist.name,
         "portal_url": dist.portal_url,
         "g2_email": dist.g2_email,
-        "aviso": ("Anexos indisponíveis · " + " ".join(issues) if issues else
-                  "Os anexos são preenchidos aqui com os dados salvos. Confira as pendências e o arquivo antes de assinar. "
-                  "Estudo sem envio automático ou garantia de aprovação."),
+        "aviso": notice,
         "g2_vigencia_alerta": G2_CURRENCY_WARNING if (beneficiarias and is_alteration) else None,
         "sections": sections,
         "beneficiarias": beneficiarias,

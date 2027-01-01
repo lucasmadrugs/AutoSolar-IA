@@ -33,7 +33,7 @@ interface Props {
   onReloadProject?: () => Promise<void>;
 }
 
-const linkStyle = "app-focus text-xs font-semibold underline underline-offset-4 text-[var(--amber-700)]";
+const linkStyle = "app-focus inline-flex min-h-11 items-center py-1 text-xs font-semibold underline underline-offset-4 text-[var(--amber-700)] sm:min-h-9";
 const hints = {
   confere: "Coincide",
   divergente: "Bloqueia o pacote pronto. Corrija a origem ou substitua o PDF.",
@@ -86,7 +86,7 @@ export function ArtMirrorTab(props: Props) {
 
   if (!loaded)
     return (
-      <div role="status" className="surface-sheet p-5">
+      <div role={failed ? "alert" : "status"} className="surface-sheet p-5">
         {failed ? (
           <>
             Não foi possível abrir os dados do projeto.{" "}
@@ -441,7 +441,8 @@ export function ArtMirrorForm({
                           <span className="break-all">{f.value}</span>
                           <Button
                             variant="ghost"
-                            size="sm"
+                            size="icon"
+                            className="size-11 sm:size-9"
                             aria-label={"Copiar " + f.label}
                             onClick={() => copy(f.value, f.label)}
                           >
@@ -449,7 +450,7 @@ export function ArtMirrorForm({
                           </Button>
                           {f.key === "client_document" &&
                             /^(?:\d{11}|\d{14})$/.test(doc.replace(/[.\s/-]/g, "")) && (
-                              <button className={linkStyle} onClick={() => copy(doc, "Documento completo")}>
+                              <button type="button" className={linkStyle} onClick={() => copy(doc, "Documento completo")}>
                                 Copiar completo
                               </button>
                             )}
@@ -462,6 +463,7 @@ export function ArtMirrorForm({
                         </Link>
                       ) : (
                         <button
+                          type="button"
                           className={linkStyle}
                           onClick={() => {
                             if (f.origin === "proposta") onProposal();
@@ -509,18 +511,20 @@ export function ArtMirrorForm({
             onChange={(e) => scheduleArtChange({ activity_description: e.target.value })}
             onBlur={() => void autosave.flush()}
           />
-          <Button size="sm" disabled={busy || !edited} onClick={() => update("description")}>
-            Salvar descrição
-          </Button>
-          {edited && <span className="ml-2 text-xs">Alterações ainda não salvas</span>}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!description.trim()}
-            onClick={() => copy(description, "Texto da atividade")}
-          >
-            Copiar descrição
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" disabled={busy || !edited} onClick={() => update("description")}>
+              Salvar descrição
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!description.trim()}
+              onClick={() => copy(description, "Texto da atividade")}
+            >
+              Copiar descrição
+            </Button>
+            {edited && <span className="text-xs">Alterações ainda não salvas</span>}
+          </div>
         </div>
       </section>
       <section id="field-art_assinada" tabIndex={-1} className="surface-sheet space-y-4 p-5">
@@ -532,14 +536,17 @@ export function ArtMirrorForm({
           Esta comparação não autentica o documento no CREA/CFT. A assinatura do projeto é separada. Na Energisa,
           acima de 10 kW, confira a assinatura ICP-Brasil do RT no memorial, unifilar e anexos aplicáveis.
         </p>
-        <div className="rounded-lg bg-[var(--surface-subtle)] p-4" role="status">
-          <strong>{review.blocked ? "Pendente para o pacote pronto" : "Situação do anexo"}</strong>
-          <p>{review.message}</p>
+        <div className="rounded-lg bg-[var(--surface-subtle)] p-4">
+          <div role="status" aria-live="polite">
+            <strong>{review.blocked ? "Pendente para o pacote pronto" : "Situação do anexo"}</strong>
+            <p>{review.message}</p>
+          </div>
           {review.original_filename && (
             <div className="mt-2 space-y-1 break-all text-xs">
               {url ? (
                 <a className={linkStyle} href={url} target="_blank" rel="noopener noreferrer">
                   Abrir {review.original_filename}
+                  <span className="sr-only"> (abre em nova aba)</span>
                 </a>
               ) : (
                 review.original_filename
@@ -556,6 +563,7 @@ export function ArtMirrorForm({
           )}
         </div>
         <fieldset disabled={busy} className="space-y-4">
+          <legend className="sr-only">Anexo e conferência da ART/TRT</legend>
           <Label htmlFor="art-pdf">
             {review.original_filename
               ? "Substituir PDF e refazer a identificação e conferência"
@@ -605,10 +613,11 @@ export function ArtMirrorForm({
               </p>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
+                  <caption className="sr-only">Comparação entre projeto e PDF da ART/TRT</caption>
                   <thead>
                     <tr>
                       {["Campo", "Projeto ou informado", "PDF", "Conferência"].map((title) => (
-                        <th className="p-2" key={title}>
+                        <th scope="col" className="p-2" key={title}>
                           {title}
                         </th>
                       ))}
@@ -645,9 +654,10 @@ export function ArtMirrorForm({
                         diferença, corrija os dados ou substitua o arquivo.
                       </p>
                       {review.required_attestations.map((key) => (
-                        <label key={key} className="flex items-start gap-2">
+                        <label key={key} className="flex min-h-11 cursor-pointer items-start gap-2.5 py-2">
                           <input
                             type="checkbox"
+                            className="app-focus mt-0.5 size-5 shrink-0 accent-[var(--navy-950)]"
                             checked={attested.includes(key)}
                             onChange={(e) =>
                               setAttested(
@@ -655,7 +665,7 @@ export function ArtMirrorForm({
                               )
                             }
                           />
-                          {attestLabels[key]}
+                          <span>{attestLabels[key]}</span>
                         </label>
                       ))}
                     </fieldset>

@@ -199,7 +199,7 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
               {doc.url_oficial && (
                 <Button asChild variant="outline" size="sm" className="h-8 text-xs">
                   <a href={doc.url_oficial} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink className="h-3.5 w-3.5" />
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     Abrir Fonte Oficial
                   </a>
                 </Button>
@@ -214,7 +214,7 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
                   onAttachFile(doc);
                 }}
               >
-                <Upload className="h-3.5 w-3.5 text-[var(--amber-700)]" />
+                <Upload className="h-3.5 w-3.5 text-[var(--amber-700)]" aria-hidden="true" />
                 Anexar / Atualizar PDF
               </Button>
             </div>
@@ -252,9 +252,9 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
             >
               {doc.status_verificacao === "pendente_upload_manual" ||
               doc.status_verificacao === "revisao_antiga" ? (
-                <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--amber-700)] mt-0.5" />
+                <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--amber-700)] mt-0.5" aria-hidden="true" />
               ) : (
-                <Info className="h-4 w-4 shrink-0 text-[var(--ink-muted)] mt-0.5" />
+                <Info className="h-4 w-4 shrink-0 text-[var(--ink-muted)] mt-0.5" aria-hidden="true" />
               )}
               <div>
                 <p className="font-bold">Nota de Verificação</p>
@@ -267,7 +267,7 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
             <NormaPreview key={doc.id} doc={doc} pdf={isUploadedPdf} />
           ) : doc.has_uploaded_file ? (
             <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-8 text-center">
-              <FileText className="h-10 w-10 text-[var(--ink)]" />
+              <FileText className="h-10 w-10 text-[var(--ink)]" aria-hidden="true" />
               <div>
                 <p className="text-sm font-bold text-[var(--ink)]">
                   {doc.original_filename || doc.titulo}
@@ -280,7 +280,7 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-subtle)] p-8 text-center">
-              <FileText className="h-9 w-9 text-[var(--ink-muted)]" />
+              <FileText className="h-9 w-9 text-[var(--ink-muted)]" aria-hidden="true" />
               <div className="max-w-lg space-y-1">
                 <p className="text-sm font-bold text-[var(--ink)]">
                   {doc.url_oficial
@@ -297,7 +297,7 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
                 {doc.url_oficial && (
                   <Button asChild variant="navy" size="sm">
                     <a href={doc.url_oficial} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="h-3.5 w-3.5 text-[var(--amber-500)]" />
+                      <ExternalLink className="h-3.5 w-3.5 text-[var(--amber-500)]" aria-hidden="true" />
                       Abrir Fonte Oficial
                     </a>
                   </Button>
@@ -311,7 +311,7 @@ export function NormaPreviewModal({ doc, onClose, onAttachFile }: NormaPreviewMo
                     onAttachFile(doc);
                   }}
                 >
-                  <Upload className="h-3.5 w-3.5 text-[var(--amber-700)]" />
+                  <Upload className="h-3.5 w-3.5 text-[var(--amber-700)]" aria-hidden="true" />
                   Anexar Cópia Local
                 </Button>
               </div>

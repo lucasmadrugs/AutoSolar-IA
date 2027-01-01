@@ -132,7 +132,7 @@ export function NewProjectKits({
         />
       )}
       {!kits && !error && (
-        <Loader2
+        <Loader2 role="img"
           aria-label="Carregando kits"
           className="mx-auto my-6 size-6 animate-spin text-[var(--amber-600)]"
         />

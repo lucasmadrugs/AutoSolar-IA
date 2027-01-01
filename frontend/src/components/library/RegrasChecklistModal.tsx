@@ -169,7 +169,7 @@ function RegrasChecklistModalInner({
                     : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)]",
                 )}
               >
-                <Lock className={cn("h-3.5 w-3.5", escopo === "privado" ? "text-[var(--amber-500)]" : "text-[var(--ink-muted)]")} />
+                <Lock className={cn("h-3.5 w-3.5", escopo === "privado" ? "text-[var(--amber-500)]" : "text-[var(--ink-muted)]")} aria-hidden="true" />
                 Salvar no Meu Escritório (Privado)
               </button>
               <button
@@ -182,7 +182,7 @@ function RegrasChecklistModalInner({
                     : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink)]",
                 )}
               >
-                <Globe className={cn("h-3.5 w-3.5", escopo === "global" ? "text-[var(--amber-700)]" : "text-[var(--ink-muted)]")} />
+                <Globe className={cn("h-3.5 w-3.5", escopo === "global" ? "text-[var(--amber-700)]" : "text-[var(--ink-muted)]")} aria-hidden="true" />
                 Atualizar Padrão Global (Plataforma)
               </button>
             </div>
@@ -316,7 +316,7 @@ function RegrasChecklistModalInner({
               Cancelar
             </Button>
             <Button id="btn-save-regras-checklist" type="submit" variant="navy" size="sm" disabled={saving}>
-              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Save className="h-3.5 w-3.5 text-[var(--amber-500)]" />}
+              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Save className="h-3.5 w-3.5 text-[var(--amber-500)]" aria-hidden="true" />}
               Salvar Checklist
             </Button>
           </div>

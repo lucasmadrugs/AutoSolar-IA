@@ -346,7 +346,7 @@ export function CrmPanel({ id, owners, currentUser, close, saved }: Props) {
             {card?.archived && " · Arquivada"}
           </h2>
           <Button size="icon" variant="ghost" disabled={busy} aria-label="Fechar ficha" onClick={close}>
-            <X />
+            <X aria-hidden="true" />
           </Button>
         </div>
         {card && (

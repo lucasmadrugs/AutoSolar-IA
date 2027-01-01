@@ -106,7 +106,7 @@ export function BetaChecklist({ user, summary }: { user: AuthUserInfo; summary: 
         {labels.map((label, i) => (
           <li key={label} className="flex items-center gap-2">
             <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full border border-current font-mono">
-              {done[i] ? <Check size={16} /> : i + 1}
+              {done[i] ? <Check size={16} aria-hidden="true" /> : i + 1}
             </span>
             <span><span className="sr-only">{done[i] ? "Concluído. " : "Pendente. "}</span>{label}</span>
           </li>

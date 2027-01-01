@@ -144,7 +144,7 @@ export default function WaitlistPage() {
                 </p>
               )}
               <Button className="w-full" type="submit" loading={sending} disabled={challenge.token === null}>
-                Entrar na lista de espera <ArrowRight />
+                Entrar na lista de espera <ArrowRight aria-hidden="true" />
               </Button>
             </form>
           )}

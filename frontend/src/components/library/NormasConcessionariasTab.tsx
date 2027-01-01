@@ -275,7 +275,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
 
             {doc.escopo === "privado" && (
               <span className="inline-flex items-center gap-1 rounded-md bg-[var(--surface-subtle)] border border-[var(--line)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--navy-800)]">
-                <Lock className="h-2.5 w-2.5" />
+                <Lock className="h-2.5 w-2.5" aria-hidden="true" />
                 Meu Acervo
               </span>
             )}
@@ -333,7 +333,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                 className="inline-flex items-center gap-1 rounded-md border border-[var(--success-border)] bg-[var(--success-bg)] px-1.5 py-0.5 text-[10px] font-mono font-bold text-[var(--success-text)]"
                 title={doc.original_filename || "Anexo cadastrado"}
               >
-                <FileCheck2 className="h-2.5 w-2.5 shrink-0" />
+                <FileCheck2 className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
                 Anexo cadastrado{doc.file_size > 0 ? ` · ${formatFileSize(doc.file_size)}` : ""}
               </span>
             )}
@@ -347,7 +347,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
               className="h-7 flex-1 px-2 text-[11px]"
               onClick={() => setPreviewDoc(doc)}
             >
-              <Eye className={cn("h-3 w-3", doc.has_uploaded_file ? "text-[var(--amber-500)]" : "text-[var(--ink)]")} />
+              <Eye className={cn("h-3 w-3", doc.has_uploaded_file ? "text-[var(--amber-500)]" : "text-[var(--ink)]")} aria-hidden="true" />
               Visualizar
             </Button>
 
@@ -358,7 +358,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
             ) : doc.url_oficial ? (
               <Button asChild variant="outline" size="sm" className="h-7 flex-1 px-2 text-[11px]">
                 <a href={doc.url_oficial} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="h-3 w-3 text-[var(--amber-700)]" />
+                  <ExternalLink className="h-3 w-3 text-[var(--amber-700)]" aria-hidden="true" />
                   Abrir Fonte
                 </a>
               </Button>
@@ -373,7 +373,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                 title="Abrir fonte oficial original"
               >
                 <a href={doc.url_oficial} target="_blank" rel="noopener noreferrer" aria-label="Abrir fonte oficial">
-                  <ExternalLink className="h-3 w-3" />
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
                 </a>
               </Button>
             )}
@@ -397,7 +397,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                 })
               }
             >
-              <Upload className="h-3 w-3" />
+              <Upload className="h-3 w-3" aria-hidden="true" />
               {isPendingOrOld && !doc.has_uploaded_file ? "Anexar PDF" : "Atualizar"}
             </Button>
           </div>
@@ -409,7 +409,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
   if (!data) {
     return (
       <div className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface)] px-6 py-12 text-center">
-        <AlertCircle className="mx-auto h-8 w-8 text-[var(--ink-muted)]" />
+        <AlertCircle className="mx-auto h-8 w-8 text-[var(--ink-muted)]" aria-hidden="true" />
         <p className="mt-2 text-sm font-bold text-[var(--ink)]">
           Não foi possível carregar o acervo de Normas &amp; Concessionárias.
         </p>
@@ -423,7 +423,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
       {feedback && (
         <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-3 text-xs sm:text-sm font-medium text-[var(--success-text)]">
           <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success)]" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success)]" aria-hidden="true" />
             {feedback}
           </span>
           <button
@@ -448,7 +448,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
             className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
           >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--amber-500)]/15 border border-[var(--amber-500)]/40 text-[var(--amber-500)]">
-              <Landmark className="h-4 w-4" />
+              <Landmark className="h-4 w-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -479,7 +479,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                 })
               }
             >
-              <Plus className="h-3.5 w-3.5 text-[var(--amber-500)]" />
+              <Plus className="h-3.5 w-3.5 text-[var(--amber-500)]" aria-hidden="true" />
               Add Nacional
             </Button>
             <button
@@ -488,7 +488,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
               aria-label={nationalExpanded ? "Recolher base nacional" : "Expandir base nacional"}
               className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--surface)]/10 text-[var(--surface)]/85 hover:bg-[var(--surface)]/20 cursor-pointer"
             >
-              {nationalExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              {nationalExpanded ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
             </button>
           </div>
         </div>
@@ -511,7 +511,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
         <CardContent className="space-y-4 p-4 sm:p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="relative flex-1 max-w-xl">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" aria-hidden="true" />
               <Input
                 id="input-lib-normas-search"
                 value={search}
@@ -539,7 +539,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                     : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--success)] hover:text-[var(--success-text)]",
                 )}
               >
-                <FileCheck2 className="h-3.5 w-3.5 text-[var(--success)]" />
+                <FileCheck2 className="h-3.5 w-3.5 text-[var(--success)]" aria-hidden="true" />
                 Anexos cadastrados
                 <span className="rounded bg-black/5 px-1 font-mono text-[10px]">
                   {data.kpis.arquivos_no_cofre ?? 0}
@@ -563,7 +563,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                     : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--line)]",
                 )}
               >
-                <FileWarning className="h-3.5 w-3.5" />
+                <FileWarning className="h-3.5 w-3.5" aria-hidden="true" />
                 Somente c/ pendências
                 <span className="rounded bg-black/5 px-1 font-mono text-[10px]">
                   {data.kpis.pendentes_pdf}
@@ -594,7 +594,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                 }
                 className="text-xs font-bold"
               >
-                <Plus className="h-3.5 w-3.5 text-[var(--amber-500)]" />
+                <Plus className="h-3.5 w-3.5 text-[var(--amber-500)]" aria-hidden="true" />
                 Adicionar Norma / Modelo
               </Button>
             </div>
@@ -715,7 +715,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
 
       {filteredConcessionarias.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface)] px-6 py-12 text-center">
-          <BookOpen className="mx-auto h-8 w-8 text-[var(--ink-muted)]" />
+          <BookOpen className="mx-auto h-8 w-8 text-[var(--ink-muted)]" aria-hidden="true" />
           <p className="mt-2 text-sm font-bold text-[var(--ink)]">
             Nenhuma concessionária encontrada com os filtros selecionados.
           </p>
@@ -745,7 +745,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                     className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
                   >
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)]">
-                      <Building2 className="h-4 w-4" />
+                      <Building2 className="h-4 w-4" aria-hidden="true" />
                     </div>
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -775,7 +775,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                             className="inline-flex items-center gap-1 rounded-md border border-[var(--success-border)] bg-[var(--success-bg)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--success-text)]"
                             title="Registros com anexo cadastrado. O acesso é verificado ao abrir o arquivo."
                           >
-                            <FileCheck2 className="h-3 w-3 text-[var(--success)]" />
+                            <FileCheck2 className="h-3 w-3 text-[var(--success)]" aria-hidden="true" />
                             {localFilesCount} com anexo
                           </span>
                         )}
@@ -802,7 +802,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors"
                       >
-                        <Globe className="h-3 w-3 text-[var(--amber-700)]" />
+                        <Globe className="h-3 w-3 text-[var(--amber-700)]" aria-hidden="true" />
                         Portal Oficial
                       </a>
                     )}
@@ -817,7 +817,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                       }
                       className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer"
                     >
-                      <Plus className="h-3 w-3" />
+                      <Plus className="h-3 w-3" aria-hidden="true" />
                       Norma
                     </button>
                     <button
@@ -826,7 +826,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                       aria-label={isOpen ? "Recolher concessionária" : "Expandir concessionária"}
                       className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
                     >
-                      {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                      {isOpen ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
                     </button>
                   </div>
                 </div>
@@ -838,7 +838,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                     <div className="bg-[var(--surface)] px-4 py-3.5 sm:px-5 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <ShieldCheck className="h-4 w-4 text-[var(--amber-700)]" />
+                          <ShieldCheck className="h-4 w-4 text-[var(--amber-700)]" aria-hidden="true" />
                           <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink)]">
                             Checklist &amp; Exigências Rápidas de Projeto
                           </p>
@@ -855,7 +855,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                           className="h-7 px-2.5 text-[11px] bg-[var(--surface)]"
                           onClick={() => setRegrasModalConc(conc)}
                         >
-                          <Pencil className="h-3 w-3 text-[var(--amber-700)]" />
+                          <Pencil className="h-3 w-3 text-[var(--amber-700)]" aria-hidden="true" />
                           Editar checklist / notas
                         </Button>
                       </div>
@@ -892,7 +892,7 @@ export function NormasConcessionariasTab({ data, onRefresh }: NormasConcessionar
                         )}
                         {r.atencao_inversao_fluxo && (
                           <span className="inline-flex items-center gap-1 rounded-md border border-[var(--amber-border)] bg-[var(--amber-bg)] px-2 py-0.5 font-bold text-[var(--warning-text)]">
-                            <AlertTriangle className="h-3 w-3 text-[var(--amber-700)]" />
+                            <AlertTriangle className="h-3 w-3 text-[var(--amber-700)]" aria-hidden="true" />
                             Atenção: Inversão de Fluxo
                           </span>
                         )}
