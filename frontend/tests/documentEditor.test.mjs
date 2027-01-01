@@ -114,6 +114,7 @@ const mockApiSource = `
   }
   export async function updateProject(_id, data, opts) {
     pushCall("updateProject", { data, opts });
+    if (window.__FAIL_CLIENT_SAVE__) throw new Error("Falha simulada ao salvar o cliente.");
     const base = window.__MOCK_PROJECT__;
     const hom = { ...(base.homologation_config || {}) };
     if (data.uc_number !== undefined) hom.uc_number = data.uc_number;
@@ -171,7 +172,12 @@ const mockApiSource = `
           : ["Informe o consultor responsável pela proposta."],
     };
     window.__MOCK_PROPOSAL__ = next;
+    window.__MOCK_PROJECT__.versao = next.project_versao;
     return structuredClone(next);
+  }
+  export async function generateContractPdf(id, kind, version, removeWarning) {
+    pushCall("generateContractPdf", { id, kind, version, removeWarning });
+    throw new Error("Informe CNPJ válido da integradora no perfil.");
   }
   export async function downloadProjectProposalPdf(_id, code) {
     pushCall("downloadProjectProposalPdf", { code });
@@ -519,6 +525,7 @@ async function compileCss() {
     "src/components/proposal/ProposalDocumentEditor.tsx",
     "src/components/proposal/CommercialProposalTab.tsx",
     "src/components/proposal/ProposalTermsFields.tsx",
+    "src/components/proposal/ContractPanel.tsx",
     "src/lib/documentEditorRules.ts",
     ...uiFiles,
   ];
@@ -663,6 +670,36 @@ test("editor de documento A4 · fonte única, bloqueio nomeado, oficial travado,
     await page.locator("#abnt-tab-memorial").click();
     assert.equal(await page.locator("#doc-field-client_name").inputValue(), "João Pedro Martins");
     await page.keyboard.press("Escape");
+
+    // O contrato consome a mesma revisão do editor, inclusive antes de vencer o debounce.
+    await page.locator("#proposal-doc-field-included_services").fill("Montagem e vistoria em campo");
+    await page.locator("#subtab-proposal-config").click();
+    await page.locator("#contract-panel > summary").click();
+    assert.match(await page.locator("#contract-panel").innerText(), /João Pedro Martins/);
+    await page.locator("#contract-mode").selectOption("direct");
+    await page.locator("#contract-installments").fill("6");
+    await page.locator("#generate-contract").click();
+    await page.getByText("Informe CNPJ válido da integradora no perfil.").waitFor();
+    const [save, request] = await page.evaluate(() => window.__API_CALLS__
+      .filter(c => ["saveProjectProposalConfig", "generateContractPdf"].includes(c.type)).slice(-2));
+    assert.equal(save.type, "saveProjectProposalConfig");
+    assert.equal(save.payload.payload.included_services, "Montagem e vistoria em campo");
+    assert.equal(save.payload.payload.sales_consultant, "Helena Rocha");
+    assert.equal(save.payload.payload.contract.installments, 6);
+    assert.equal(request.type, "generateContractPdf");
+    assert.equal(request.payload.version, save.payload.opts.versaoBase + 1);
+    assert.equal(request.payload.kind, "contract");
+
+    // Uma falha ao persistir o cadastro impede a emissão com os dados anteriores.
+    await page.locator("#btn-open-proposal-editor").click();
+    await page.evaluate(() => { window.__FAIL_CLIENT_SAVE__ = true; });
+    await page.locator("#proposal-doc-field-client_name").fill("Alteração não salva");
+    await page.locator("#subtab-proposal-config").click();
+    await page.locator("#contract-panel > summary").click();
+    assert.equal(await page.locator("#contract-installments").inputValue(), "6");
+    await page.locator("#generate-contract").click();
+    await page.getByText(/Não foi possível salvar a alteração do editor/).waitFor();
+    assert.equal(await page.evaluate(() => window.__API_CALLS__.filter(c => c.type === "generateContractPdf").length), 1);
 
     // 2. Tema escuro: papel sempre claro (>= 15:1) + axe zero critical/serious (Memorial e Proposta)
     await mount("mode=full", "dark");

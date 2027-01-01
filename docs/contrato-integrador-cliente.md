@@ -1,0 +1,39 @@
+# Contrato entre integradora e cliente · modelo v1
+
+**PENDENTE_ADVOGADO** em todo o modelo e em cada anexo. Antes de usar a minuta, o advogado da integradora ou de Lucas deve conferir a qualificação dos signatários e seus poderes, o escopo, o pagamento, as garantias, a rescisão, o tratamento de dados e o foro aplicável. A assinatura e a guarda da via assinada ficam com as partes.
+
+## Emissão na proposta
+
+Em **Proposta comercial → Contrato e anexos**, escolha o documento e a modalidade negociada. A tela salva a proposta antes de solicitar o PDF. Corrija no cadastro de origem qualquer pendência indicada. Revise a prévia e baixe a mesma via que conferiu.
+
+| Fonte | O que conferir |
+| --- | --- |
+| Perfil da integradora | Razão social, CNPJ, sede, telefone e logotipo, se habilitado. O responsável técnico não assume automaticamente a representação legal. |
+| Cliente e UC | Nome, CPF ou CNPJ, endereço de instalação, endereço de correspondência quando diferente, UC e distribuidora. O CNPJ exige identificação do representante do cliente. |
+| Equipamentos | Fabricante, modelo, quantidade, potência e garantias das fichas liberadas. Com bateria, vincule o modelo exato na lista e registre na proposta a garantia e os limites de operação. O backup depende de quadro EPS no projeto. |
+| Proposta | Condições comerciais, serviços incluídos, exclusões, prazo, garantia de instalação, representantes, compartilhamento com fornecedores e foro. O cálculo solar acompanha as premissas e tem caráter estimativo. |
+
+| Modalidade | Base da minuta |
+| --- | --- |
+| À vista | Oferta habilitada e preço após o desconto da proposta. |
+| Parcelamento direto | Total confirmado, parcelas mensais sem acréscimo e primeiro vencimento. Os centavos restantes entram nas primeiras parcelas. Meses curtos usam o último dia e os demais retomam o dia combinado. |
+| Banco | Total da proposta e data prevista do repasse. Taxas, CET, aprovação e vencimentos do crédito dependem da instituição indicada e do instrumento entre cliente e banco. |
+| Somente serviços | Honorários definidos na proposta, com pagamento único. O cliente recebe a fatura do kit diretamente do fornecedor. |
+
+A procuração vale pelo prazo declarado a partir da assinatura e limita os atos à UC e à distribuidora indicadas. O termo de entrega começa com todas as opções desmarcadas. O aditivo identifica a revisão da via original e exige uma mudança específica. Se preço ou prazo mudarem, preencha os novos valores. Anexe a comparação técnica se houver troca de equipamento.
+
+Alienação fiduciária, locação de telhado, O&M de longo prazo e representação comercial ficam fora do modelo. Condições especiais, inclusive juros, entrada e multas, exigem avaliação própria. O sistema não determina a adequação jurídica do texto livre.
+
+## Rastreabilidade e proteção de dados
+
+A rota `POST /api/v1/projects/{id}/proposal/{kind}/pdf` aceita `contract`, `mandate`, `delivery` ou `amendment`. O corpo contém apenas `project_versao` e a opção booleana `remove_warning`. Uma revisão desatualizada retorna 409. Dados obrigatórios ausentes retornam 422. O servidor usa a proposta salva e o perfil da empresa autenticada.
+
+O aviso volta a cada emissão. A retirada vale para uma via e deixa o marcador **PENDENTE_ADVOGADO** em todas as páginas. A auditoria vincula usuário, projeto, código, revisão, tipo de documento, versão do modelo, opção de retirada e SHA-256 do PDF emitido. O registro de emissão não comprova assinatura nem revisão jurídica. Preserve a via conferida, pois uma nova emissão pode refletir alterações no cadastro ou no catálogo.
+
+As condições ficam no JSON cifrado do projeto e da proposta. A anonimização do cliente remove o bloco contratual das duas cópias. A rota de emissão não armazena o PDF. Cópias já baixadas devem ser administradas pela integradora.
+
+## Exemplo fictício
+
+[PDF pesquisável](evidencias/contrato/contrato-ficticio.pdf) · [Tema claro](evidencias/contrato/light.png) · [Tema escuro](evidencias/contrato/dark.png)
+
+O exemplo usa dados sintéticos do teste de PDF. As capturas usam o componente real da proposta em Chromium local com respostas simuladas. O teste visual de papel renderiza todas as páginas com Poppler. A extração automática confere os textos e a estrutura marcada do arquivo.

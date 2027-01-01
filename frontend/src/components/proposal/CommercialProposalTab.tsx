@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ContractPanel } from "./ContractPanel";
 import { ProposalDocumentEditor } from "./ProposalDocumentEditor";
 import { ProposalTermsFields, readTerms } from "./ProposalTermsFields";
 import { Textarea } from "@/components/ui/textarea";
@@ -46,7 +47,7 @@ import {
   updateProject,
 } from "@/lib/api";
 import { formatCurrencyBRL, formatNumberBR } from "@/lib/formatters";
-import { isVersionConflictError, type AutosavePhase } from "@/lib/projectAutosave";
+import { createSerialWriteQueue, isVersionConflictError, type AutosavePhase } from "@/lib/projectAutosave";
 import type {
   Project,
   ProjectUpdateInput,
@@ -106,6 +107,7 @@ export function CommercialProposalTab({
   );
   const [localErrorMessage, setLocalErrorMessage] = useState<string | null>(null);
   const [localVersao, setLocalVersao] = useState<number>(project.versao ?? 1);
+  const [localWrites] = useState(createSerialWriteQueue);
   const localVersaoRef = useRef<number>(project.versao ?? 1);
   const localProposalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const localClientTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -354,6 +356,10 @@ export function CommercialProposalTab({
       clearTimeout(localClientTimerRef.current);
       localClientTimerRef.current = null;
     }
+    return localWrites.enqueue(saveLocalClient);
+  }
+
+  async function saveLocalClient(): Promise<boolean> {
     const diff: ProjectUpdateInput = {};
     const cur = clientDraftRef.current;
     const base = clientBaselineRef.current;
@@ -390,13 +396,17 @@ export function CommercialProposalTab({
     }
   }
 
-  async function flushLocalProposalSave(): Promise<boolean> {
+  async function flushLocalProposalSave(overrides?: Partial<ProposalConfigInput>): Promise<boolean> {
     if (localProposalTimerRef.current) {
       clearTimeout(localProposalTimerRef.current);
       localProposalTimerRef.current = null;
     }
+    return localWrites.enqueue(() => saveLocalProposal(overrides));
+  }
+
+  async function saveLocalProposal(overrides?: Partial<ProposalConfigInput>): Promise<boolean> {
     if (!initializedRef.current) return true;
-    const diff = buildDiffPayload();
+    const diff = buildDiffPayload(overrides);
     if (Object.keys(diff).length === 0) return true;
     setLocalPhase("saving");
     setLocalErrorMessage(null);
@@ -434,11 +444,11 @@ export function CommercialProposalTab({
       }
       return;
     }
+    if (localProposalTimerRef.current) clearTimeout(localProposalTimerRef.current);
     if (Object.keys(diff).length > 0) {
       setLocalPhase("dirty");
-      if (localProposalTimerRef.current) clearTimeout(localProposalTimerRef.current);
       localProposalTimerRef.current = setTimeout(() => {
-        void flushLocalProposalSave();
+        void flushLocalProposalSave(overrides);
       }, 700);
     }
   }
@@ -585,19 +595,7 @@ export function CommercialProposalTab({
     setFeedback(null);
     const payload = buildPayload();
     try {
-      proposalAutosave.cancelPending();
-      const saved = await saveProjectProposalConfig(project.id, payload, {
-        versaoBase: coordinator?.getVersao(),
-        draftEtapa: "proposta",
-      });
-      coordinator?.syncServerVersion(saved.project_versao, {
-        section: "proposta",
-        broadcast: true,
-        markSaved: true,
-      });
-      setPreviewFailed(false);
-      setAnalysis(saved);
-      baselineRef.current = snapshotConfigValues(saved);
+      const saved = await saveBeforeExport(payload);
       onSaved?.();
       setBaseCost(String(saved.base_cost_brl));
       setMarginPct(String(saved.margin_percent));
@@ -655,24 +653,22 @@ export function CommercialProposalTab({
     }
   }
 
-  async function handleDownloadPdf() {
-    setDownloading(true);
-    setFeedback(null);
-    try {
-      if (coordinator) {
-        await projectClientAutosave.flush();
-      } else {
-        await flushLocalClientSave();
+  async function saveBeforeExport(payload = buildPayload()) {
+    // A gravação completa substitui o debounce da proposta. O cadastro tem sua própria escrita.
+    proposalAutosave.cancelPending();
+    if (localProposalTimerRef.current) {
+      clearTimeout(localProposalTimerRef.current);
+      localProposalTimerRef.current = null;
+    }
+    const clientSaved = coordinator ? await projectClientAutosave.flush() : await flushLocalClientSave();
+    if (!clientSaved) throw new Error("Confira os dados do cliente. Não foi possível salvar a alteração do editor.");
+
+    const write = async () => {
+      if (coordinator?.isBlockedByConflictOrTab()) {
+        throw new Error("Resolva o conflito de edição antes de gerar o documento.");
       }
-      const payload = buildPayload();
-      proposalAutosave.cancelPending();
-      if (localProposalTimerRef.current) {
-        clearTimeout(localProposalTimerRef.current);
-        localProposalTimerRef.current = null;
-      }
-      // Salva automaticamente as condições e personalização atuais antes de baixar o PDF oficial
       const saved = await saveProjectProposalConfig(project.id, payload, {
-        versaoBase: coordinator ? coordinator.getVersao() : localVersaoRef.current,
+        versaoBase: coordinator?.getVersao() ?? localVersaoRef.current,
         draftEtapa: "proposta",
       });
       coordinator?.syncServerVersion(saved.project_versao, {
@@ -686,8 +682,20 @@ export function CommercialProposalTab({
       }
       setLocalPhase("saved");
       setLocalLastSavedAt(new Date());
+      setLocalErrorMessage(null);
+      setPreviewFailed(false);
       baselineRef.current = snapshotConfigValues(saved);
       setAnalysis(saved);
+      return saved;
+    };
+    return coordinator ? coordinator.enqueueWrite(write) : localWrites.enqueue(write);
+  }
+
+  async function handleDownloadPdf() {
+    setDownloading(true);
+    setFeedback(null);
+    try {
+      const saved = await saveBeforeExport();
       if (saved.export_issues?.length) return;
       const res = await downloadProjectProposalPdf(project.id, project.code);
       const modeDesc = branding.proposal_type === "simple" ? "Simples (5 págs)" : "Detalhada (6 págs)";
@@ -1365,6 +1373,15 @@ export function CommercialProposalTab({
             setTerms(current => ({ ...current, ...patch }));
             scheduleProposalDiff(patch);
           }} flush={() => void proposalAutosave.flush()} />
+
+          <ContractPanel key={project.id} project={project} profile={profile} analysis={analysis} terms={terms}
+            disabled={saving || downloading || previewFailed}
+            change={contract => {
+              setTerms(current => ({ ...current, contract }));
+              scheduleProposalDiff({ contract });
+            }}
+            saveBeforeExport={saveBeforeExport}
+          />
 
           {/* Formato do PDF + Identidade Visual */}
           <Card className="border-[var(--border)] shadow-xs">
