@@ -95,7 +95,7 @@ export function ContractPanel({ project, profile, analysis, terms, change, saveB
       <details id="contract-panel" className="min-w-0 text-sm">
         <summary className="app-focus cursor-pointer py-2 text-base font-semibold">Contrato e anexos</summary>
         <p className="my-2 text-[var(--ink-muted)]">
-          As minutas usam o cadastro, o kit e as condições desta proposta. Confira os dados antes de gerar cada PDF.
+          As minutas usam o cadastro, o kit e as condições desta proposta. O PDF segue um padrão visual inspirado na ABNT.
         </p>
         <fieldset disabled={busy} className="mt-5 min-w-0 space-y-6">
           <legend className="sr-only">Preparar minuta</legend>

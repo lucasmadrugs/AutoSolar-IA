@@ -1,34 +1,51 @@
+/* Apenas as minutas da integradora. O ambiente de renderização inclui Liberation Serif. */
+:root {
+  font-family: "Times New Roman", "Liberation Serif", Tinos, serif;
+  font-size: 12pt;
+  line-height: 1.5;
+  color: #182737;
+  background: white;
+}
 @page {
   size: A4;
-  margin: 21mm 18mm 21mm;
+  margin: 30mm 20mm 20mm 30mm;
   background: white;
-  @top-left {content: string(company); color: var(--ink); font-size: 10pt; font-weight: bold; width: 70%}
-  @top-right {content: "PENDENTE_ADVOGADO"; font-size: 8pt; color: var(--ink); font-weight: bold}
-  @bottom-left {content: string(reference); border-top: 1pt solid var(--ink); font-size: 9pt}
-  @bottom-right {content: "Página " counter(page) " de " counter(pages); border-top: 1pt solid var(--ink); font-size: 9pt}
+  font-family: "Times New Roman", "Liberation Serif", Tinos, serif;
+  font-size: 10pt;
+  color: #354652;
+  @top-left { content: string(company); color: var(--ink); font-weight: bold; width: 72% }
+  @top-right { content: "Página " counter(page) " de " counter(pages); text-align: right }
+  @bottom-left { content: string(reference); border-top: .6pt solid var(--ink); width: 64% }
+  @bottom-right { content: "PENDENTE_ADVOGADO"; border-top: .6pt solid var(--ink); color: var(--ink); font-weight: bold }
 }
-:root { font: 10.5pt/1.42 "DejaVu Sans", sans-serif; color: #182737; background: white }
-body { margin: 0; overflow-wrap: anywhere }
+@page :first {
+  @top-right { content: none }
+}
+body { margin: 0; overflow-wrap: anywhere; counter-reset: section }
 .company { string-set: company content(); font-size: 0 }
 .reference { string-set: reference content(); font-size: 0 }
-header { border-top: 3pt solid var(--ink); padding-top: 4mm }
+header { border-top: 2pt solid var(--ink); padding-top: 2mm }
 img { float: right; max-width: 32mm; max-height: 14mm }
-h1, h2, h3, p { margin: 0 0 2mm }
-h1 { font-size: 21pt; line-height: 1.2; letter-spacing: -.45pt; margin-bottom: 4mm }
-h2 { font-size: 16pt; color: var(--ink); margin: 0 0 4mm }
-h3 { font-size: 11pt; color: var(--ink); margin-top: 4.5mm; break-after: avoid }
-p { orphans: 2; widows: 2 }
-small, .small { font-size: 9pt }
-.notice, .panel { background: var(--wash); padding: 3.5mm 4mm; margin: 3mm 0; break-inside: avoid }
-.notice { border-left: 3pt solid var(--ink); font-size: 9.5pt; font-weight: bold }
+h1, h2, h3 { font-weight: bold; line-height: 1.2; break-after: avoid }
+h1 { font-size: 19pt; margin: 0 0 2mm }
+h2 { font-size: 14pt; color: var(--ink); margin: 3mm 0 1.5mm; counter-increment: section; counter-reset: subsection }
+h2::before { content: counter(section) "  "; white-space: pre }
+h3 { font-size: 12pt; margin: 3mm 0 1mm; counter-increment: subsection }
+h3::before { content: counter(section) "." counter(subsection) "  "; white-space: pre }
+p { margin: 0 0 1.5mm; text-align: justify; text-indent: 1.25cm; orphans: 2; widows: 2 }
+.meta, .lines, .item, .small { text-indent: 0; text-align: left }
+.small, .meta, .notice { font-size: 10pt; line-height: 1.2 }
+.meta { font-weight: bold; color: var(--ink) }
+.notice, .panel { background: var(--wash); padding: 2.5mm 3.5mm; margin: 2.5mm 0; break-inside: avoid }
+.notice { border-left: 2pt solid var(--ink); font-weight: bold }
 .panel p:last-child { margin-bottom: 0 }
-.chapter { break-before: page; padding-top: 5mm; border-top: 3pt solid var(--ink) }
-.meta { color: var(--ink); font-weight: bold; font-size: 9pt; margin-bottom: 2mm }
-table { border-collapse: collapse; width: 100%; table-layout: fixed; margin: 2mm 0 3mm; font-size: 9pt }
-th, td { border-bottom: .6pt solid #bac6ce; padding: 2mm; text-align: left; vertical-align: top }
+.panel h3 { margin-top: 0 }
+.chapter { break-before: page; border-top: 2pt solid var(--ink) }
+table { border-collapse: collapse; width: 100%; table-layout: fixed; margin: 2mm 0; font-size: 10pt; line-height: 1.2 }
+th, td { border-bottom: .6pt solid #bac6ce; padding: 1.5mm; text-align: left; vertical-align: top }
 th { background: var(--wash); color: var(--ink) }
-tr, .signatures { break-inside: avoid }
-.lines { white-space: pre-line }
-.signatures { display: flex; justify-content: space-between; padding-top: 12mm; font-size: 9pt }
-.signatures div { width: 47%; border-top: .7pt solid #354652; padding-top: 2mm }
+tr, section, .item { break-inside: avoid }
+.lines, .change { white-space: pre-line }
+.signatures { display: flex; justify-content: space-between; padding-top: 10mm; font-size: 10pt }
+.signatures div { width: 47%; border-top: .7pt solid #354652; padding-top: 1.5mm }
 .check { display: inline-block; width: 3mm; height: 3mm; border: .8pt solid #354652; margin-right: 2mm }

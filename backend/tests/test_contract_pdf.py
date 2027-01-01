@@ -2,6 +2,7 @@
 from datetime import date
 from hashlib import sha256
 from io import BytesIO
+import re
 import subprocess
 
 import pytest
@@ -17,6 +18,7 @@ from app.main import app
 from app.models.audit_log import AuditLog
 from app.models.project import Project
 from app.schemas.bom import FIELDS
+from app.services.abnt_document_style import ABNT_MARGINS
 from app.services.contract_amount import amount_words, schedule
 from app.services.contract_pdf import WARNING, contract_html, render_contract
 from app.services.contract_review import review_contract
@@ -64,12 +66,53 @@ def _pages(pdf):
     pages = [" ".join(page.extract_text().split()) for page in reader.pages]
     for i, text in enumerate(pages, 1):
         assert "PENDENTE_ADVOGADO" in text and "CT-DEMO-026" in text and "modelo v1" in text
-        assert f"Página {i} de {len(pages)}" in text
+        if i == 1:
+            assert "Página " not in text
+        else:
+            assert f"Página {i} de {len(pages)}" in text
         assert "DADOS FICTÍCIOS" in text
         for prohibited in ("autosolar", "garantido", "garantida", "irrevogável", "chargeback",
                            "busca e apreensão", "suspensão remota", "undefined", "none"):
             assert prohibited not in text.lower()
     return pages
+
+
+@pytest.mark.parametrize("kind,title", [
+    ("contract", "Contrato de sistema fotovoltaico"),
+    ("mandate", "Procuração para homologação"),
+    ("delivery", "Termo de entrega e aceite"),
+    ("amendment", "Termo aditivo"),
+])
+def test_visual_standard_and_embedded_serif(case, kind, title):
+    html = _html(case, kind)
+    assert "padrão visual inspirado na ABNT" in html
+    css = html.split("<style>")[1].split("</style>")[0]
+    assert "size: A4" in css and f"margin: {ABNT_MARGINS}" in css
+    assert '"Times New Roman", "Liberation Serif", Tinos, serif' in css
+    root = " ".join(re.findall(r":root\s*\{([^}]*)", css))
+    assert "font-size: 12pt" in root and "line-height: 1.5" in root
+    assert "text-indent: 1.25cm" in css and "font-size: 10pt" in css
+    assert re.search(r"@top-right\s*\{[^}]*counter\(page\)", css)
+    assert re.search(r"@page :first\s*\{\s*@top-right\s*\{\s*content: none", css)
+
+    reader = PdfReader(BytesIO(render_contract(html)))
+    assert reader.metadata.title == title
+    text = " ".join(page.extract_text() for page in reader.pages)
+    assert title in " ".join(text.split())
+    assert re.search(r"1\s+Partes e instalação", text)
+    assert re.search(r"\d+\s+Assinaturas", text)
+    assert "Marina Exemplo" in text and "CT-DEMO-026" in text
+    for page in reader.pages:
+        assert float(page.mediabox.width) == pytest.approx(595.28, abs=.1)
+        assert float(page.mediabox.height) == pytest.approx(841.89, abs=.1)
+        fonts = page["/Resources"]["/Font"].get_object()
+        assert fonts
+        for resource in fonts.values():
+            font = resource.get_object()
+            name = font["/BaseFont"].split("+")[-1].replace("-", "").replace(" ", "")
+            assert name.startswith(("TimesNewRoman", "LiberationSerif", "Tinos"))
+            descriptor = font["/DescendantFonts"][0].get_object()["/FontDescriptor"]
+            assert descriptor["/FontFile2"].get_data()
 
 
 def test_contract_pdf_real_text_and_paper(case, tmp_path):

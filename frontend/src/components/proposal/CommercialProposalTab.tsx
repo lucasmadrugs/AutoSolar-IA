@@ -654,15 +654,15 @@ export function CommercialProposalTab({
   }
 
   async function saveBeforeExport(payload = buildPayload()) {
-    // A gravação completa substitui o debounce da proposta. O cadastro tem sua própria escrita.
+    const clientSaved = coordinator ? await projectClientAutosave.flush() : await flushLocalClientSave();
+    if (!clientSaved) throw new Error("Confira os dados do cliente. Não foi possível salvar a alteração do editor.");
+
+    // Só substitui o autosave da proposta quando o cadastro já está salvo.
     proposalAutosave.cancelPending();
     if (localProposalTimerRef.current) {
       clearTimeout(localProposalTimerRef.current);
       localProposalTimerRef.current = null;
     }
-    const clientSaved = coordinator ? await projectClientAutosave.flush() : await flushLocalClientSave();
-    if (!clientSaved) throw new Error("Confira os dados do cliente. Não foi possível salvar a alteração do editor.");
-
     const write = async () => {
       if (coordinator?.isBlockedByConflictOrTab()) {
         throw new Error("Resolva o conflito de edição antes de gerar o documento.");
@@ -1374,7 +1374,9 @@ export function CommercialProposalTab({
             scheduleProposalDiff(patch);
           }} flush={() => void proposalAutosave.flush()} />
 
-          <ContractPanel key={project.id} project={project} profile={profile} analysis={analysis} terms={terms}
+          <ContractPanel key={project.id}
+            project={{ ...project, client_name: clientName, installation_address: installationAddress }}
+            profile={profile} analysis={analysis} terms={terms}
             disabled={saving || downloading || previewFailed}
             change={contract => {
               setTerms(current => ({ ...current, contract }));

@@ -671,8 +671,11 @@ test("editor de documento A4 · fonte única, bloqueio nomeado, oficial travado,
     assert.equal(await page.locator("#doc-field-client_name").inputValue(), "João Pedro Martins");
     await page.keyboard.press("Escape");
 
+    await page.waitForFunction(() => !document.querySelector("dialog[open]"));
+
     // O contrato consome a mesma revisão do editor, inclusive antes de vencer o debounce.
     await page.locator("#proposal-doc-field-included_services").fill("Montagem e vistoria em campo");
+    assert.equal(await page.locator("#proposal-doc-field-included_services").inputValue(), "Montagem e vistoria em campo");
     await page.locator("#subtab-proposal-config").click();
     await page.locator("#contract-panel > summary").click();
     assert.match(await page.locator("#contract-panel").innerText(), /João Pedro Martins/);
@@ -696,6 +699,7 @@ test("editor de documento A4 · fonte única, bloqueio nomeado, oficial travado,
     await page.locator("#proposal-doc-field-client_name").fill("Alteração não salva");
     await page.locator("#subtab-proposal-config").click();
     await page.locator("#contract-panel > summary").click();
+    assert.match(await page.locator("#contract-panel").innerText(), /Alteração não salva/);
     assert.equal(await page.locator("#contract-installments").inputValue(), "6");
     await page.locator("#generate-contract").click();
     await page.getByText(/Não foi possível salvar a alteração do editor/).waitFor();

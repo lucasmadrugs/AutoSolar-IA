@@ -6,6 +6,8 @@
 
 Em **Proposta comercial → Contrato e anexos**, escolha o documento e a modalidade negociada. A tela salva a proposta antes de solicitar o PDF. Corrija no cadastro de origem qualquer pendência indicada. Revise a prévia e baixe a mesma via que conferiu.
 
+O editor A4 e o painel de contratos compartilham o cadastro e as condições da proposta. Ao gerar uma minuta, a tela aguarda a gravação do cliente, salva a proposta e solicita a via com a revisão retornada pelo servidor. Se uma gravação falhar ou houver conflito de versão, resolva a pendência antes de emitir.
+
 | Fonte | O que conferir |
 | --- | --- |
 | Perfil da integradora | Razão social, CNPJ, sede, telefone e logotipo, se habilitado. O responsável técnico não assume automaticamente a representação legal. |
@@ -31,6 +33,12 @@ A rota `POST /api/v1/projects/{id}/proposal/{kind}/pdf` aceita `contract`, `mand
 O aviso volta a cada emissão. A retirada vale para uma via e deixa o marcador **PENDENTE_ADVOGADO** em todas as páginas. A auditoria vincula usuário, projeto, código, revisão, tipo de documento, versão do modelo, opção de retirada e SHA-256 do PDF emitido. O registro de emissão não comprova assinatura nem revisão jurídica. Preserve a via conferida, pois uma nova emissão pode refletir alterações no cadastro ou no catálogo.
 
 As condições ficam no JSON cifrado do projeto e da proposta. A anonimização do cliente remove o bloco contratual das duas cópias. A rota de emissão não armazena o PDF. Cópias já baixadas devem ser administradas pela integradora.
+
+## Padrão visual inspirado na ABNT
+
+Contrato, procuração, termo de entrega e aditivo usam papel A4 branco nos dois temas. As margens superior e esquerda medem 3 cm e as demais, 2 cm. O corpo usa 12 pt, entrelinha 1,5 e recuo inicial de 1,25 cm em texto corrido. As notas usam 10 pt. Os títulos de seção são numerados e destacados. A primeira folha entra na contagem e a numeração aparece no alto à direita a partir da segunda.
+
+O CSS solicita Times New Roman primeiro. No ambiente de geração do exemplo, o WeasyPrint incorporou **Liberation Serif** regular e negrito, como confirma `pdffonts`. A referência é visual e não atesta conformidade integral com a NBR 14724. Essa folha de estilo se aplica apenas às quatro minutas.
 
 ## Exemplo fictício
 

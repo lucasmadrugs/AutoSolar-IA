@@ -39,10 +39,10 @@ def _parties(p, profile, t, data):
                     f"({esc(t.client_authority)})")
     else:
         identity = f"CPF {doc[:3]}.{doc[3:6]}.{doc[6:9]}-{doc[9:]}"
-    return f"""<p><b>Integradora</b> · {esc(profile.company_name)}, CNPJ {format_cnpj(normalize_cpf_cnpj(profile.cnpj))},
+    return f"""<h2>Partes e instalação</h2><p><b>Integradora</b> · {esc(profile.company_name)}, CNPJ {format_cnpj(normalize_cpf_cnpj(profile.cnpj))},
       com sede em {esc(profile.address)}, representada por {esc(t.representative)} ({esc(t.authority)}).</p>
       <p><b>Cliente</b> · {esc(p.client_name)}, {identity}. Endereço de correspondência em {esc(data.mailing)}.</p>
-      <p><b>Instalação</b> · {esc(p.installation_address)} · UC {esc(data.uc)} · {esc(p.utility_company)}
+      <p class="item"><b>Instalação</b> · {esc(p.installation_address)} · UC {esc(data.uc)} · {esc(p.utility_company)}
       · <span style="white-space:nowrap">{_number(p.system_power_kwp)} kWp.</span></p>"""
 
 
@@ -76,12 +76,12 @@ def _scope(p, a, data):
         adjustments = (f" Inclinação de {_number(v['tilt'])}°, azimute de {_number(v['azimuth'])}°, "
                        f"ganho de {_number(v['gain'])}% e sombra de {_number(v['shade'])}%.")
     source = a.irradiation_detail if a.irradiation_source == "NASA POWER" else a.irradiation_source
-    return f"""<h3>Objeto e limites do fornecimento</h3><p>{supply}</p>{_equipment(p, a, data)}
+    return f"""<h2>Objeto e limites do fornecimento</h2><p>{supply}</p>{_equipment(p, a, data)}
       <p class="lines"><b>Inclui</b> · {esc(a.included_services.strip())}</p>
       <p class="lines"><b>Exclui</b> · {esc(a.exclusions.strip())}</p>
       <p>Salvo inclusão expressa acima, adequação do padrão de entrada, reforço estrutural, obras civis e taxas
       da distribuidora ficam fora do preço. Qualquer acréscimo exige acordo escrito prévio.</p>
-      <div class="panel"><p><b>Geração estimada no primeiro ano · {_number(a.annual_generation_year1_kwh)} kWh</b></p>
+      <div class="panel"><p class="item"><b>Geração estimada no primeiro ano · {_number(a.annual_generation_year1_kwh)} kWh</b></p>
       <p class="small">HSP de {_number(a.hsp_annual_avg)} h/dia · {esc(source)}. PR de {_number(a.performance_ratio * 100)}%.
       Degradação de {_number(a.degradation_pct)}% ao ano.{adjustments}</p>
       <p>Clima e sazonalidade alteram o resultado. A estimativa não constitui garantia de geração ou economia.
@@ -115,8 +115,8 @@ def _payment(a, data):
         detail = f"Pagamento único com vencimento em {due}."
         if t.mode == "services":
             detail += " O preço remunera exclusivamente os serviços. O kit é faturado diretamente ao cliente."
-    return f"""<div class="panel"><p>{_amount(data.price)}</p><p>{detail}</p>
-      <p>Meio de pagamento da integradora · {esc(t.payment_method)}</p></div>"""
+    return f"""<div class="panel"><p class="item">{_amount(data.price)}</p><p>{detail}</p>
+      <p class="item">Meio de pagamento da integradora · {esc(t.payment_method)}</p></div>"""
 
 
 def _execution(p, a, data):
@@ -167,7 +167,7 @@ def _closing(p, profile, a):
       a partir da entrega registrada. Informe o código deste contrato e o defeito pelo telefone {esc(profile.phone)}.
       A cobertura só poderá ser afastada na extensão do dano comprovadamente causado por intervenção indevida.
       Permanecem os direitos legais do cliente.</p>
-      <div class="panel"><p><b>Inadimplência, rescisão e multas</b></p>
+      <div class="panel"><h3>Inadimplência, rescisão e multas</h3>
       <p>A parte afetada deve notificar a outra por escrito e permitir a correção em prazo razoável.
       Se o descumprimento persistir, poderá pedir rescisão. O acerto considera apenas entregas e serviços
       comprovados, com restituição do excedente e respeito ao direito de arrependimento aplicável.</p>
@@ -186,11 +186,11 @@ def _closing(p, profile, a):
 def _annex(kind, p, a, data):
     t = a.contract
     if kind == "mandate":
-        return f"""<h3>Finalidade e alcance</h3>
+        return f"""<h2>Finalidade e alcance</h2>
           <p>O cliente, como outorgante, nomeia a integradora acima qualificada, por seu representante indicado,
           exclusivamente para protocolar o pedido de conexão desta UC perante {esc(p.utility_company)},
           juntar documentos previamente aprovados pelo cliente, consultar o andamento e receber exigências.</p>
-          <h3>Limites</h3><p>Não poderá assinar pelo cliente, assumir dívidas, alterar titularidade, negociar
+          <h2>Limites</h2><p>Não poderá assinar pelo cliente, assumir dívidas, alterar titularidade, negociar
           créditos, receber valores ou transferir poderes a terceiros. A integradora deve repassar as comunicações
           ao cliente e solicitar autorização específica para atos fora desta lista.</p>
           <div class="panel">Vigência de {t.mandate_days} dias a partir da assinatura, encerrada antes pela conclusão
@@ -204,19 +204,19 @@ def _annex(kind, p, a, data):
             checks.append("Verificação da bateria e dos limites de operação")
             if p.sizing_details["bom"]["values"]["backup"] != "Sem EPS":
                 checks.append("Teste das cargas de backup")
-        checklist = "".join(f'<p><span class="check"></span>{item}</p>' for item in checks)
-        return f"""{_equipment(p, a, data)}<h3>Vistoria conjunta</h3>
+        checklist = "".join(f'<p class="item"><span class="check"></span>{item}</p>' for item in checks)
+        return f"""{_equipment(p, a, data)}<h2>Vistoria conjunta</h2>
           <p>Marquem somente os itens conferidos em campo. Anexem o registro datado com evidências e pendências.</p>
-          {checklist}<div class="panel"><p><span class="check"></span>Aceite após conferência integral</p>
-          <p><span class="check"></span>Com pendências · anexar correções, responsáveis e datas acordadas</p></div>
+          {checklist}<div class="panel"><p class="item"><span class="check"></span>Aceite após conferência integral</p>
+          <p class="item"><span class="check"></span>Com pendências · anexar correções, responsáveis e datas acordadas</p></div>
           <p>Sem escolha expressa não há aceite. A garantia de instalação de {a.workmanship_months} meses começa
           na entrega registrada. Este termo não substitui a autorização da distribuidora nem limita direitos legais.</p>"""
     price = ("Novo preço total de " + _amount(t.new_price_brl) + "."
              if t.new_price_brl else "O preço permanece inalterado.")
     days = (f"Novo prazo de instalação de {t.new_days} dias a partir das condições de início do contrato."
             if t.new_days else "O prazo permanece inalterado.")
-    return f"""<h3>Contrato CT-{esc(p.code)} · revisão original {t.original_revision}</h3>
-      <p class="lines">{esc(t.change.strip())}</p><div class="panel"><p>{price}</p><p>{days}</p></div>
+    return f"""<h2>Contrato CT-{esc(p.code)} · revisão original {t.original_revision}</h2>
+      <p class="change">{esc(t.change.strip())}</p><div class="panel"><p>{price}</p><p>{days}</p></div>
       <p>A mudança só produz efeito após a concordância escrita de ambas as partes. Na troca de equipamentos,
       anexar a comparação dos modelos e garantias. Só se admite produto equivalente ou superior.
       Permanecem vigentes as demais condições do contrato identificado acima.</p>"""
@@ -228,7 +228,7 @@ def _signatures(p, t, data):
     if t.witness_one.strip():
         witnesses = f"""<div class="signatures"><div>Testemunha 1 · {esc(t.witness_one)}</div>
           <div>Testemunha 2 · {esc(t.witness_two)}</div></div>"""
-    return f"""<section><h3>Assinaturas</h3>
+    return f"""<section><h2>Assinaturas</h2>
       <p class="small">Assinem e datem de forma física ou eletrônica. A identificação das partes consta no início.</p>
       <div class="signatures"><div>Integradora · {esc(t.representative)}</div><div>Cliente · {esc(client)}</div></div>
       {witnesses}</section>"""
@@ -249,6 +249,7 @@ def contract_html(p: Project, profile: TechnicalProfile, a: ProposalAnalysisResp
             if kind == "contract" else _annex(kind, p, a, data))
     reference = f"CT-{esc(p.code)} · revisão {p.versao} · modelo {MODEL}"
     return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>{TITLES[kind]}</title>
+      <meta name="description" content="Minuta em padrão visual inspirado na ABNT.">
       <style>:root {{ --ink: {ink}; --wash: {wash} }}{css}</style></head><body>
       <div class="company">{esc(profile.company_name)}</div><div class="reference">{reference}</div>
       <header>{image}<p class="meta">{a.generated_at_br} · {MODES[a.contract.mode]}</p>
