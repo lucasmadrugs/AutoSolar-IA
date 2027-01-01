@@ -184,6 +184,7 @@ class CrmResponse(CrmUpdate):
 
 
 class ProjectCard(BaseModel):
+    status: str
     id: str
     code: str
     crm_etapa: str = "Dimensionado"
@@ -215,7 +216,6 @@ class ProjectResponse(ProjectCard):
     integrador_id: str
     cliente_id: str | None = None
     anonimizado_lgpd: bool = False
-    status: str
     versao: int = 1
     updated_by: str | None = None
     updated_by_name: str | None = None

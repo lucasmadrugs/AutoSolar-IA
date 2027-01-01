@@ -393,6 +393,7 @@ export interface ProjectCrm extends CrmUpdate {
 export type ProjectListItem = Pick<Project,
   | "id"
   | "code"
+  | "status"
   | "client_name"
   | "client_document"
   | "installation_address"

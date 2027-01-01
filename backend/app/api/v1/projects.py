@@ -95,6 +95,7 @@ def _generate_project_code(db: Session) -> str:
 def _project_card(project: Project) -> ProjectCard:
     crm = project.acompanhamento
     return ProjectCard(
+        status=project.status,
         id=project.id,
         code=project.code,
         crm_etapa=crm.etapa_atual if crm else "Dimensionado",
@@ -129,7 +130,6 @@ def _serialize_project(project: Project, *, db: Session | None = None) -> Projec
         integrador_id=project.integrador_id,
         cliente_id=project.cliente_id,
         anonimizado_lgpd=project.anonimizado_lgpd,
-        status=project.status,
         versao=int(getattr(project, "versao", 1) or 1),
         updated_by=project.updated_by,
         updated_by_name=updated_by_name,

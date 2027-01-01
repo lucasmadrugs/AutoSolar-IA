@@ -13,6 +13,7 @@ def test_project_list_exposes_only_card_fields(env):
         card, = response.json()
         assert set(card) == {
             "id",
+            "status",
             "code",
             "client_name",
             "client_document",
@@ -32,6 +33,8 @@ def test_project_list_exposes_only_card_fields(env):
             "created_at",
             "attachment_count",
         }
+        assert client.get("/api/projetos").json() == [card]
+        assert card["status"] == project["status"]
         assert card["id"] == project["id"]
         assert card["attachment_count"] == len(project["attachments"])
         assert "sizing_details" in client.get(f"/api/v1/projects/{project['id']}").json()
