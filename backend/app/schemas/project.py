@@ -94,6 +94,14 @@ class SolarChoice(Strict):
     revision: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
+class ProjectDuplicate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    mode: Literal["project", "client"]
+    client_name: str = Field(min_length=2, max_length=200)
+    average_consumption_kwh: float | None = Field(default=None, gt=0, le=500000)
+
+
 class ProjectUpdate(BaseModel):
     irradiation: SolarChoice | None = None
     location: DraftSiteUpdate | None = None

@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 
+import { DuplicateDialog, StageBoard } from "./ProjectActions";
 import { CrmBadge } from "@/components/project/CrmBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,8 @@ import { CRM_STAGES, type ProjectListItem } from "@/lib/types";
 
 export default function MyProjectsPage() {
   const { toast } = useToast();
+  const [board, setBoard] = useState(false);
+  const [source, setSource] = useState<ProjectListItem | null>(null);
   const [projects, setProjects] = useState<ProjectListItem[]>([]);
   const [search, setSearch] = useState("");
   const [utilityFilter, setUtilityFilter] = useState<string>("ALL");
@@ -127,6 +130,11 @@ export default function MyProjectsPage() {
             Novo Projeto
           </Link>
         </Button>
+      </div>
+
+      <div role="group" aria-label="Visualização dos projetos" className="flex gap-2">
+        <Button variant={board ? "outline" : "navy"} aria-pressed={!board} onClick={() => setBoard(false)}>Lista</Button>
+        <Button variant={board ? "navy" : "outline"} aria-pressed={board} onClick={() => setBoard(true)}>Quadro por etapa</Button>
       </div>
 
       {/* Barra de busca e filtros */}
@@ -257,6 +265,8 @@ export default function MyProjectsPage() {
             )
           }
         />
+      ) : board ? (
+        <StageBoard projects={projects} stage={stageFilter} onDuplicate={setSource} />
       ) : (
         <div className="grid grid-cols-1 gap-4">
           {projects.map((project) => (
@@ -277,9 +287,10 @@ export default function MyProjectsPage() {
                       </Badge>
                       <Badge variant="default">{project.connection_type}</Badge>
                       <CrmBadge stage={project.crm_etapa} />
+                      {project.status === "rascunho" && <Badge variant="outline">Rascunho</Badge>}
                     </div>
                     <h2 className="font-sans text-lg font-bold leading-snug tracking-[-0.02em] text-[var(--ink)]">
-                      {project.client_name}
+                      {project.client_name || "Cliente a preencher"}
                     </h2>
                     {project.data_instalacao && project.crm_etapa !== "Concluído" && (
                       <p className="text-xs font-medium text-[var(--ink-muted)]">
@@ -293,7 +304,7 @@ export default function MyProjectsPage() {
                   </div>
 
                   {/* Ações */}
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {project.attachment_count > 0 && (
                       <span
                         title={`${project.attachment_count} anexo(s)`}
@@ -303,6 +314,9 @@ export default function MyProjectsPage() {
                         {project.attachment_count}
                       </span>
                     )}
+                    <Button variant="outline" aria-label={`Duplicar projeto ou cliente de ${project.code}`} onClick={() => setSource(project)}>
+                      Duplicar
+                    </Button>
                     <Button asChild variant="navy" size="default">
                       <Link href={`/projetos/${project.id}`}>
                         Detalhes
@@ -372,6 +386,8 @@ export default function MyProjectsPage() {
           ))}
         </div>
       )}
+
+      {source && <DuplicateDialog source={source} onClose={() => setSource(null)} />}
 
       <ConfirmDialog
         open={Boolean(projectToDelete)}
