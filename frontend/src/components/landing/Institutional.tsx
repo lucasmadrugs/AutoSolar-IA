@@ -102,6 +102,7 @@ export function Footer({ hasSession }: { hasSession: boolean }) {
           {landingConfig.privacidade && (
             <a href={landingConfig.privacidade}>Política de dados e privacidade</a>
           )}
+          <a href="/acessibilidade">Acessibilidade</a>
         </nav>
         <p className={s.giant} aria-hidden>AutoSolar IA</p>
         <p className={s.copyright}>© {new Date().getFullYear()} AutoSolar IA. Todos os direitos reservados.</p>
