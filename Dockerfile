@@ -11,7 +11,7 @@ ENV BACKEND_INTERNAL_URL=http://127.0.0.1:8000
 RUN npm run build
 
 # Stage 2: Runtime unificado (Python 3.12 FastAPI + Node 22 Next.js) — compatível com deploy manual no Render
-FROM python:3.12.16-slim-bookworm AS runtime
+FROM python:3.15.3-slim-bookworm AS runtime
 
 ENV APP_ENV=production
 ENV PYTHONDONTWRITEBYTECODE=1
