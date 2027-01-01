@@ -58,6 +58,16 @@ class ScopeTest(unittest.TestCase):
 
 
 class ShardTest(unittest.TestCase):
+    def test_shared_module_stays_together_but_matrices_fan_out(self):
+        bom = [f"tests/test_bom.py::case_{i}" for i in range(44)]
+        files = ["prancha_matrix", "utility_isolation", "entitlement_ledger"]
+        matrix = [f"tests/test_{name}.py::case_{i}" for name in files for i in range(64)]
+        parts = [partition(bom + matrix, i, SHARDS) for i in range(1, SHARDS + 1)]
+        self.assertEqual(sum(bool(set(p) & set(bom)) for p in parts), 1)
+        for name in files:
+            self.assertTrue(all(any(name in node for node in p) for p in parts))
+        self.assertCountEqual(sum(parts, []), bom + matrix)
+
     def test_exact_union_and_receipts(self):
         ids = [f"case[{i}]" for i in range(1491)]
         union, outputs = [], {}

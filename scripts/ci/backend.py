@@ -16,12 +16,30 @@ CONTRACTS = [
 ]
 
 
+# Só estas matrizes exercitam casos independentes. Os demais arquivos podem
+# compartilhar uma fixture mutável (BOM) ou uma montagem cara em cache.
+INDEPENDENT = {"test_prancha_matrix.py", "test_utility_isolation.py", "test_entitlement_ledger.py"}
+
+
 def partition(ids, index, count):
-    # Ordenação independente da ordem de descoberta. Intercala os casos caros
-    # das mesmas famílias (pranchas por distribuidora, pacotes ZIP, etc.).
-    if not 1 <= index <= count <= len(ids) or len(set(ids)) != len(ids):
-        raise ValueError("Partição inválida, vazia ou com IDs repetidos")
-    return sorted(ids)[index - 1::count]
+    if not 1 <= index <= count or len(set(ids)) != len(ids):
+        raise ValueError("Partição inválida ou com IDs repetidos")
+    modules = {}
+    matrices = []
+    for node in sorted(ids):
+        module = node.split("::", 1)[0]
+        if Path(module).name in INDEPENDENT:
+            matrices.append(node)
+        else:
+            modules.setdefault(module, []).append(node)
+
+    # Intercalar as matrizes. Alocar cada módulo inteiro no grupo menor.
+    parts = [matrices[i::count] for i in range(count)]
+    for group in sorted(modules.values(), key=len, reverse=True):
+        min(parts, key=len).extend(group)
+    if not all(parts):
+        raise ValueError("Partição vazia")
+    return sorted(parts[index - 1])
 
 
 class Shard:
@@ -72,7 +90,7 @@ def verify(scope, status, outputs):
     parts = [json.loads(outputs[f"part_{i}"]) for i in range(1, count + 1)]
     total = parts[0]["total"]
     if (len({(p["collection"], p["total"]) for p in parts}) != 1
-            or any(p["passed"] != len(range(i, total, count)) for i, p in enumerate(parts))
+            or sum(p["passed"] for p in parts) != total or any(p["passed"] < 1 for p in parts)
             or total < count or (scope == "contracts" and total < len(CONTRACTS))
             or (scope == "inventory" and total != 1)):
         raise ValueError("Coletas divergentes ou cobertura incompleta")
