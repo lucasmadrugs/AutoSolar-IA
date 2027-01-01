@@ -26,7 +26,7 @@ def engine(monkeypatch):
         database.init_db()
         root = Path(__file__).resolve().parents[1] / "migrations/sql"
         with engine.begin() as conn:
-            for number in range(4, 18):
+            for number in range(4, 19):
                 scripts = list(root.glob(f"{number:03d}_*.sql"))
                 assert len(scripts) == 1, f"Migração {number:03d} ausente ou duplicada"
                 conn.execute(text(scripts[0].read_text()))
@@ -750,3 +750,43 @@ def test_utility_patch_postgres_separate_role_and_atomic_audit(engine, monkeypat
             with engine.begin() as conn:
                 conn.execute(text("DELETE FROM utility_pauses WHERE utility_key=:key"), {"key": key})
                 conn.execute(text("UPDATE usuarios SET platform_role=NULL WHERE id=:uid"), {"uid": uid})
+
+
+def test_project_review_postgres_api_and_rls(engine, monkeypatch):
+    from app.models.project_review import ProjectReviewEvent
+    from test_admin_panel import _create_project, _register
+
+    def test_db():
+        with Session(engine, autoflush=False) as db:
+            yield db
+
+    monkeypatch.setitem(app.dependency_overrides, database.get_db, test_db)
+    headers = {"X-Requested-With": "XMLHttpRequest"}
+    def client():
+        return TestClient(app, client=(f"2001:db8::{uuid4().hex[:4]}", 5000))
+
+    with client() as a, client() as b:
+        owner = _register(a, empresa="Revisão A", email=f"{uuid4()}@example.org")["user"]
+        outsider = _register(b, empresa="Revisão B", email=f"{uuid4()}@example.org")["user"]
+        p = _create_project(a)
+        url = f"/api/v1/projects/{p['id']}/review"
+        v = {"version": p["versao"]}
+        assert a.post(url + "/comments", json={**v, "body": "interno"}, headers=headers).status_code == 204
+        for _ in range(2):
+            assert a.post(url + "/approval", json=v, headers=headers).status_code == 204
+        timeline = a.get(url).json()
+        assert [e["kind"] for e in timeline["events"]] == ["approval", "comment", "CREATE_PROJECT"]
+        assert timeline["events"][1]["body"] == "interno"
+        assert b.get(url).status_code == 404
+        assert b.post(url + "/approval", json=v, headers=headers).status_code == 404
+        with Session(engine) as db:
+            uid, tenant = outsider["usuario_id"], outsider["integrador_id"]
+            database.apply_postgres_rls_context(db, tenant, user_id=uid)
+            assert db.scalar(text("SELECT current_user")) == "autosolar_tenant"
+            assert db.scalar(select(ProjectReviewEvent.id).where(ProjectReviewEvent.project_id == p["id"])) is None
+            for cid, actor in [(tenant, uid), (owner["integrador_id"], owner["usuario_id"])]:
+                db.add(ProjectReviewEvent(integrador_id=cid, usuario_id=actor, project_id=p["id"],
+                                          kind="comment", version=p["versao"], body="indevido"))
+                with pytest.raises(DBAPIError, match="row-level security"):
+                    db.flush()
+                db.rollback()

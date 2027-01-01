@@ -42,6 +42,7 @@ import type {
   NormaStatusVerificacao,
   Project,
   ProjectListItem,
+  ProjectReviewTimeline,
   ProjectCreateInput,
   ProjectEntitlementStatus,
   KitSite,
@@ -1720,4 +1721,24 @@ export async function restoreBackup(userId: string, form: FormData) {
     body: form,
   }, false);
   return handleResponse<{ campos: number; projetos: number; itens: number; ignorados: number }>(response);
+}
+
+export async function getProjectReview(projectId: string, before?: string) {
+  const query = before ? `?before=${encodeURIComponent(before)}` : "";
+  const res = await apiFetch(`/api/v1/projects/${projectId}/review${query}`, { cache: "no-store" });
+  return handleResponse<ProjectReviewTimeline>(res);
+}
+
+export async function recordProjectReview(
+  projectId: string,
+  entry: { kind: "comment"; version: number; body: string } | { kind: "approval"; version: number },
+) {
+  const { kind, ...payload } = entry;
+  const action = kind === "approval" ? "approval" : "comments";
+  const res = await apiFetch(`/api/v1/projects/${projectId}/review/${action}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<void>(res);
 }

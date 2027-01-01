@@ -2253,3 +2253,19 @@ export interface GuidedFlowStateUpdate {
 }
 
 
+
+export interface ProjectReviewEvent {
+  id: string;
+  kind: "comment" | "approval" | "CREATE_PROJECT" | "UPDATE_PROJECT" | "DUPLICATE_PROJECT" | "UPDATE_PROJECT_CRM" | "DOWNLOAD_PROPOSAL_PDF";
+  author: string;
+  created_at: string;
+  version: number | null;
+  body: string | null;
+}
+
+export interface ProjectReviewTimeline {
+  version: number;
+  latest_approval: ProjectReviewEvent | null;
+  events: ProjectReviewEvent[];
+  next_cursor: string | null;
+}

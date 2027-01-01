@@ -4,7 +4,7 @@ import mimetypes
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from sqlalchemy import desc, select
+from sqlalchemy import delete, desc, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.auth import (
@@ -18,6 +18,7 @@ from app.core.security_crypto import ANONYMIZED_PLACEHOLDER, hash_cpf_cnpj
 from app.models.audit_log import AuditLog
 from app.models.cliente import Cliente
 from app.models.project import Project
+from app.models.project_review import ProjectReviewEvent
 from app.schemas.security import (
     AuditLogResponse,
     ClienteAnonymizeResponse,
@@ -376,6 +377,9 @@ def anonymize_cliente_lgpd(
         if proj.acompanhamento:
             proj.acompanhamento.observacoes = None
         proj.diagram_revisions.clear()
+        db.execute(delete(ProjectReviewEvent).where(
+            ProjectReviewEvent.integrador_id == ctx.integrador_id, ProjectReviewEvent.project_id == proj.id,
+        ))
         proj.anonimizado_lgpd = True
 
     cliente.anonymize_lgpd()

@@ -18,6 +18,7 @@ from app.api.v1 import (
     platform_admin,
     profile,
     projects,
+    project_review,
     proposals,
     privacy_rights,
     second_factor,
@@ -37,6 +38,7 @@ api_router.include_router(account_backup.router)
 api_router.include_router(extraction.router)
 api_router.include_router(sizing.router)
 api_router.include_router(projects.router)
+api_router.include_router(project_review.router)
 api_router.include_router(entitlements.router)
 api_router.include_router(invoice_merge.router)
 api_router.include_router(proposals.router)
