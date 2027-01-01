@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas.proposal import ProposalBrandingConfig
+from app.schemas.proposal import ProfileProposalBranding
 
 
 ProfessionalTitle = Literal[
@@ -30,7 +30,7 @@ class TechnicalProfileBase(BaseModel):
     registration_number: str = Field(..., min_length=3, max_length=60, description="Nº Registro CREA/CFT")
     rnp: str = Field(default="", max_length=40, description="Registro Nacional do Profissional")
     signature_url: str | None = Field(default=None, max_length=500)
-    proposal_branding: ProposalBrandingConfig | None = Field(default=None)
+    proposal_branding: ProfileProposalBranding | None = Field(default=None)
 
 
 class TechnicalProfileUpsert(TechnicalProfileBase):
@@ -51,7 +51,7 @@ class TechnicalProfileResponse(BaseModel):
     registration_number: str
     rnp: str
     signature_url: str | None
-    proposal_branding: ProposalBrandingConfig = Field(default_factory=ProposalBrandingConfig)
+    proposal_branding: ProfileProposalBranding = Field(default_factory=ProfileProposalBranding)
     is_complete: bool = False
     created_at: datetime | None = None
     updated_at: datetime | None = None

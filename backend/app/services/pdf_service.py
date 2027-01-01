@@ -328,7 +328,8 @@ def _acceptance(a, offers):
 
 def _render_proposal_html(project, profile, analysis, kit, conservative=None):
     accent = analysis.branding.accent_color
-    ink, wash = _palette(accent)
+    primary, _ = _palette(analysis.branding.primary_color)
+    ink, wash = _palette(analysis.branding.highlight_color)
     offers = _offers(analysis)
     pages = [
         ("", _cover(project, profile, analysis, ink, wash)),
@@ -348,7 +349,7 @@ def _render_proposal_html(project, profile, analysis, kit, conservative=None):
     css = Path(__file__).with_name("proposal.css").read_text(encoding="utf-8")
     return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
     <title>Proposta comercial | {esc(project.code)}</title><style>
-    :root {{ --accent: {accent}; --ink: {ink}; --wash: {wash} }}
+    :root {{ --primary: {primary}; --accent: {accent}; --ink: {ink}; --wash: {wash} }}
     {css}</style></head><body class="{analysis.branding.proposal_type}">{''.join(sections)}</body></html>"""
 
 

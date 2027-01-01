@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.auth import CurrentIntegradorContext, get_current_integrador
 from app.core.database import get_db
 from app.models.technical_profile import TechnicalProfile
-from app.schemas.proposal import ProposalBrandingConfig
+from app.schemas.proposal import ProfileProposalBranding
 from app.schemas.technical_profile import (
     AssetUploadResponse,
     TechnicalProfileResponse,
@@ -21,13 +21,13 @@ from app.services.storage_service import save_uploaded_file
 router = APIRouter(prefix="/profile", tags=["Meu Perfil Técnico"])
 
 
-def _parse_profile_branding(raw: dict | None) -> ProposalBrandingConfig:
+def _parse_profile_branding(raw: dict | None) -> ProfileProposalBranding:
     if not isinstance(raw, dict) or not raw:
-        return ProposalBrandingConfig()
+        return ProfileProposalBranding()
     try:
-        return ProposalBrandingConfig(**raw)
+        return ProfileProposalBranding(**raw)
     except Exception:
-        return ProposalBrandingConfig()
+        return ProfileProposalBranding()
 
 
 def _is_profile_complete(profile: TechnicalProfile | None) -> bool:
@@ -87,6 +87,14 @@ def get_technical_profile(
     return _to_response(profile)
 
 
+def _save_branding(profile: TechnicalProfile, branding: ProfileProposalBranding) -> None:
+    # Clientes antigos só enviam as cores. Não apagar as condições nesse caso.
+    values = branding.model_dump()
+    if "default_terms" not in branding.model_fields_set:
+        values["default_terms"] = (profile.proposal_branding or {}).get("default_terms")
+    profile.proposal_branding = values
+
+
 @router.put("", response_model=TechnicalProfileResponse)
 def upsert_technical_profile(
     payload: TechnicalProfileUpsert,
@@ -114,7 +122,7 @@ def upsert_technical_profile(
     if payload.signature_url is not None:
         profile.signature_url = validate_tenant_asset_ref(payload.signature_url, ctx.integrador_id)
     if payload.proposal_branding is not None:
-        profile.proposal_branding = payload.proposal_branding.model_dump()
+        _save_branding(profile, payload.proposal_branding)
 
     db.commit()
     db.refresh(profile)
@@ -133,13 +141,13 @@ def upsert_technical_profile(
 
 @router.put("/proposal-branding", response_model=TechnicalProfileResponse)
 def update_proposal_branding_default(
-    payload: ProposalBrandingConfig,
+    payload: ProfileProposalBranding,
     db: Session = Depends(get_db),
     ctx: CurrentIntegradorContext = Depends(get_current_integrador),
 ) -> TechnicalProfileResponse:
     """Salva a identidade visual padrão das propostas comerciais (cores, design e tipo) para o integrador."""
     profile = get_or_create_tenant_profile(db, ctx.integrador_id)
-    profile.proposal_branding = payload.model_dump()
+    _save_branding(profile, payload)
     db.commit()
     db.refresh(profile)
 
@@ -151,7 +159,7 @@ def update_proposal_branding_default(
         entidade="technical_profile",
         entidade_id=profile.id,
         ip=ctx.client_ip,
-        detalhes=payload.model_dump(),
+        detalhes=payload.model_dump(exclude={"default_terms"}),
     )
     return _to_response(profile)
 

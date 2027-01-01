@@ -620,3 +620,41 @@ def test_fio_b_follows_issue_date_in_brasilia(commercial_case, monkeypatch):
     assert analysis.generated_at_br == "31/12/2026"
     assert analysis.valid_until_br == "20/01/2027"
     assert analysis.base_year == 2026 and analysis.fio_b_year1_transition_pct == 60
+
+
+def test_proposal_company_identity_and_named_missing_fields(commercial_case, monkeypatch):
+    import base64
+    from app.services import pdf_service
+
+    db, project, profile = commercial_case
+    profile.integrador_id = project.integrador_id
+    profile.logo_url = "logo-sintetico"
+    profile.proposal_branding = {
+        "primary_color": "#301060", "accent_color": "#FAC310", "highlight_color": "#124734",
+    }
+    image = "data:image/png;base64," + base64.b64encode(_make_transparent_png()).decode()
+
+    def private_logo(ref, tenant):
+        assert (ref, tenant) == ("logo-sintetico", project.integrador_id)
+        return image
+
+    monkeypatch.setattr(pdf_service, "_load_upload_as_data_uri", private_logo)
+    analysis = build_commercial_proposal_analysis(project, profile=profile)
+    products = review_proposal(db, project, profile, analysis)
+    html = pdf_service._render_proposal_html(project, profile, analysis, products)
+    assert image in html
+    assert "--primary: #301060" in html and "--accent: #FAC310" in html and "--ink: #124734" in html
+    assert "background: white" in html and "autosolar" not in html.lower()
+    pdf = PdfReader(io.BytesIO(_render_case(db, project, profile)))
+    cover = " ".join(pdf.pages[0].extract_text().split())
+    assert profile.company_name in cover and profile.phone in cover
+    assert len(pdf.pages[0].images) >= 1
+    assert "autosolar" not in str(pdf.metadata).lower()
+    analysis.branding.show_company_logo = False
+    assert image not in pdf_service._render_proposal_html(project, profile, analysis, products)
+    profile.company_name = ""
+    profile.phone = ""
+    analysis.included_services = ""
+    review_proposal(db, project, profile, analysis)
+    for field in ("nome da integradora", "telefone de contato", "serviços inclusos"):
+        assert any(field in issue for issue in analysis.export_issues)

@@ -31,7 +31,7 @@ class ProposalBrandingConfig(BaseModel):
     primary_color: str = Field(
         default="#11182B",
         pattern=HEX_COLOR_PATTERN,
-        description="Cor legada do perfil. O PDF usa accent_color.",
+        description="Cor principal dos títulos e do nome da integradora.",
     )
     accent_color: str = Field(
         default="#F5A114",
@@ -41,7 +41,7 @@ class ProposalBrandingConfig(BaseModel):
     highlight_color: str = Field(
         default="#10B981",
         pattern=HEX_COLOR_PATTERN,
-        description="Cor legada do perfil. O PDF usa accent_color.",
+        description="Cor dos destaques gráficos.",
     )
     show_company_logo: bool = Field(
         default=True,
@@ -49,10 +49,9 @@ class ProposalBrandingConfig(BaseModel):
     )
 
 
-class ProposalTerms(BaseModel):
+class CompanyProposalTerms(BaseModel):
     """Apenas condições declaradas pela empresa. A ausência de oferta não implica venda à vista."""
 
-    contract: ContractTerms = Field(default_factory=ContractTerms)
     sales_consultant: str = Field(default="", max_length=90)
     included_services: str = Field(default="", max_length=280)
     exclusions: str = Field(default="", max_length=220)
@@ -62,6 +61,14 @@ class ProposalTerms(BaseModel):
     offer_cash: bool = False
     finance_months: Literal[36, 48, 60, 72] | None = None
     card_terms: str = Field(default="", max_length=100)
+
+
+class ProfileProposalBranding(ProposalBrandingConfig):
+    default_terms: CompanyProposalTerms | None = None
+
+
+class ProposalTerms(CompanyProposalTerms):
+    contract: ContractTerms = Field(default_factory=ContractTerms)
     downside_pct: int | None = Field(default=None, ge=1, le=50)
 
 

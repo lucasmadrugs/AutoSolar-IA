@@ -11,6 +11,7 @@ from app.models.technical_profile import TechnicalProfile
 from app.schemas.project import MonthlyFinancialSummary
 from app.schemas.proposal import (
     CashFlowYearRow,
+    CompanyProposalTerms,
     EquipmentScopeItem,
     FinancingOption,
     MonthlyEnergyComparison,
@@ -272,6 +273,12 @@ def build_commercial_proposal_analysis(
     """
     saved_cfg = project.proposal_config or {}
     merged_dict = {**saved_cfg}
+    # Só propostas ainda não configuradas herdam as condições. O primeiro
+    # salvamento registra inclusive campos vazios e ofertas desmarcadas.
+    if not saved_cfg and profile and isinstance(profile.proposal_branding, dict):
+        defaults = profile.proposal_branding.get("default_terms")
+        if defaults:
+            merged_dict.update(CompanyProposalTerms.model_validate(defaults).model_dump())
     if config_override is not None:
         override_data = config_override.model_dump(
             exclude_unset=True,
