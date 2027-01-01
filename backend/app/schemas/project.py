@@ -183,15 +183,38 @@ class CrmResponse(CrmUpdate):
     updated_at: datetime | None = None
 
 
-class ProjectResponse(BaseModel):
+class ProjectCard(BaseModel):
+    id: str
+    code: str
+    crm_etapa: str = "Dimensionado"
+    data_instalacao: date | None = None
+    client_name: str
+    client_document: str
+    installation_address: str
+    utility_company: str
+    connection_type: str
+    module_power_wp: int
+    system_power_kwp: float
+    module_count: int
+    inverter_model: str
+    inverter_power_kw: float
+    estimated_monthly_savings_brl: float
+    project_price_brl: float
+    project_price_is_estimate: bool
+    created_at: datetime
+
+
+class ProjectListItem(ProjectCard):
+    attachment_count: int
+
+
+class ProjectResponse(ProjectCard):
     location: dict[str, Any] = Field(default_factory=dict)
     model_config = ConfigDict(from_attributes=True)
 
-    id: str
     integrador_id: str
     cliente_id: str | None = None
     anonimizado_lgpd: bool = False
-    code: str
     status: str
     versao: int = 1
     updated_by: str | None = None
@@ -199,32 +222,17 @@ class ProjectResponse(BaseModel):
     last_saved_section: str | None = None
     draft_etapa: str | None = None
     draft_subetapa: str | None = None
-    crm_etapa: str = "Dimensionado"
-    data_instalacao: date | None = None
     technical_profile_id: str | None
-    client_name: str
-    client_document: str
     client_phone: str = ""
     client_email: str = ""
-    installation_address: str
-    utility_company: str
     revisao_distribuidora_pendente: bool = False
-    connection_type: str
     tariff_brl_kwh: float
     consumption_history: list[dict[str, Any]]
     average_consumption_kwh: float
-    module_power_wp: int
-    system_power_kwp: float
-    module_count: int
-    inverter_model: str
-    inverter_power_kw: float
     breaker_rating_a: int
     ac_cable_section_mm2: float
     dc_cable_section_mm2: float
     estimated_monthly_generation_kwh: float
-    estimated_monthly_savings_brl: float
-    project_price_brl: float
-    project_price_is_estimate: bool
     estimated_annual_savings_brl: float
     sizing_details: dict[str, Any]
     proposal_config: dict[str, Any] = Field(default_factory=dict)
@@ -232,7 +240,6 @@ class ProjectResponse(BaseModel):
     homologation_config: dict[str, Any] = Field(default_factory=dict)
     notes: str | None
     attachments: list[ProjectAttachmentResponse] = Field(default_factory=list)
-    created_at: datetime
     updated_at: datetime
 
 

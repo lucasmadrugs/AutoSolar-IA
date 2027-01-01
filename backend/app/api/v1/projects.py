@@ -28,6 +28,8 @@ from app.schemas.project import (
     DashboardSummaryResponse,
     ProjectAttachmentResponse,
     ProjectCreate,
+    ProjectCard,
+    ProjectListItem,
     ProjectResponse,
     ProjectUpdate,
 )
@@ -90,18 +92,43 @@ def _generate_project_code(db: Session) -> str:
         seq += 1
 
 
+def _project_card(project: Project) -> ProjectCard:
+    crm = project.acompanhamento
+    return ProjectCard(
+        id=project.id,
+        code=project.code,
+        crm_etapa=crm.etapa_atual if crm else "Dimensionado",
+        data_instalacao=crm.data_instalacao if crm else None,
+        client_name=project.client_name,
+        client_document=project.client_document,
+        installation_address=project.installation_address,
+        utility_company=project.utility_company or "",
+        connection_type=project.connection_type,
+        module_power_wp=project.module_power_wp,
+        system_power_kwp=project.system_power_kwp,
+        module_count=project.module_count,
+        inverter_model=project.inverter_model,
+        inverter_power_kw=project.inverter_power_kw,
+        estimated_monthly_savings_brl=project.estimated_monthly_savings_brl,
+        project_price_brl=project_price_brl(project),
+        project_price_is_estimate=bool(
+            (project.sizing_details or {}).get("bom", {}).get("totals", {}).get("unpriced")
+        )
+        or not (project.proposal_config or {}).get("final_price_brl"),
+        created_at=project.created_at,
+    )
+
+
 def _serialize_project(project: Project, *, db: Session | None = None) -> ProjectResponse:
     cliente = project.cliente
-    crm = project.acompanhamento
     updated_by_name: str | None = None
     if db is not None and project.updated_by:
         updated_by_name = lookup_updated_by_name(db, project.integrador_id, project.updated_by)
     return ProjectResponse(
-        id=project.id,
+        **_project_card(project).model_dump(),
         integrador_id=project.integrador_id,
         cliente_id=project.cliente_id,
         anonimizado_lgpd=project.anonimizado_lgpd,
-        code=project.code,
         status=project.status,
         versao=int(getattr(project, "versao", 1) or 1),
         updated_by=project.updated_by,
@@ -109,35 +136,17 @@ def _serialize_project(project: Project, *, db: Session | None = None) -> Projec
         last_saved_section=project.last_saved_section,
         draft_etapa=project.draft_etapa,
         draft_subetapa=project.draft_subetapa,
-        crm_etapa=crm.etapa_atual if crm else "Dimensionado",
-        data_instalacao=crm.data_instalacao if crm else None,
         technical_profile_id=project.technical_profile_id,
-        client_name=project.client_name,
-        client_document=project.client_document,
         client_phone=cliente.decrypted_telefone if cliente else "",
         client_email=cliente.decrypted_email if cliente else "",
-        installation_address=project.installation_address,
-        utility_company=project.utility_company or "",
         revisao_distribuidora_pendente=requires_utility_review(project.utility_company),
-        connection_type=project.connection_type,
         tariff_brl_kwh=project.tariff_brl_kwh,
         consumption_history=project.consumption_history,
         average_consumption_kwh=project.average_consumption_kwh,
-        module_power_wp=project.module_power_wp,
-        system_power_kwp=project.system_power_kwp,
-        module_count=project.module_count,
-        inverter_model=project.inverter_model,
-        inverter_power_kw=project.inverter_power_kw,
         breaker_rating_a=project.breaker_rating_a,
         ac_cable_section_mm2=project.ac_cable_section_mm2,
         dc_cable_section_mm2=project.dc_cable_section_mm2,
         estimated_monthly_generation_kwh=project.estimated_monthly_generation_kwh,
-        estimated_monthly_savings_brl=project.estimated_monthly_savings_brl,
-        project_price_brl=project_price_brl(project),
-        project_price_is_estimate=bool(
-            (project.sizing_details or {}).get("bom", {}).get("totals", {}).get("unpriced")
-        )
-        or not (project.proposal_config or {}).get("final_price_brl"),
         estimated_annual_savings_brl=project.estimated_annual_savings_brl,
         sizing_details=project.sizing_details,
         proposal_config=project.proposal_config or {},
@@ -155,7 +164,6 @@ def _serialize_project(project: Project, *, db: Session | None = None) -> Projec
         },
         notes=project.notes,
         attachments=[ProjectAttachmentResponse.model_validate(a) for a in project.attachments],
-        created_at=project.created_at,
         updated_at=project.updated_at,
     )
 
@@ -260,21 +268,21 @@ def get_dashboard_summary(
     )
 
 
-@router.get("", response_model=list[ProjectResponse])
+@router.get("", response_model=list[ProjectListItem])
 def list_projects(
     db: DB,
     ctx: Tenant,
     search: str | None = Query(default=None, description="Filtrar por cliente, CPF/CNPJ, código ou endereço"),
     utility: str | None = Query(default=None, description="Filtrar por concessionária"),
     etapa: str | None = Query(default=None, description="Filtrar pela etapa atual do CRM"),
-) -> list[ProjectResponse]:
+) -> list[ProjectListItem]:
     """Lista apenas os projetos pertencentes ao integrador_id autenticado."""
     stmt = (
         select(Project)
         .outerjoin(Project.acompanhamento)
         .options(
-            selectinload(Project.attachments),
-            selectinload(Project.cliente),
+            selectinload(Project.attachments).load_only(ProjectAttachment.id),
+            *([selectinload(Project.cliente)] if search else []),
             contains_eager(Project.acompanhamento).load_only(
                 ProjetoAcompanhamento.etapa_atual, ProjetoAcompanhamento.data_instalacao
             ),
@@ -305,7 +313,10 @@ def list_projects(
             or term in p.client_document.lower()
             or (doc_hash and p.cliente is not None and p.cliente.cpf_cnpj_hash == doc_hash)
         ]
-    return [_serialize_project(p) for p in projects]
+    return [
+        ProjectListItem(**_project_card(p).model_dump(), attachment_count=len(p.attachments))
+        for p in projects
+    ]
 
 
 @router.post("/location/preview")
