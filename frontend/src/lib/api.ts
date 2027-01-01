@@ -708,9 +708,15 @@ export async function createProject(confirmed: boolean, payload: ProjectCreateIn
   return handleResponse<Project>(res);
 }
 
-export async function duplicateProject(projectId: string): Promise<Project> {
+export async function duplicateProject(
+  projectId: string,
+  options?: { mode: "project" | "client"; client_name: string; average_consumption_kwh?: number; confirmed: boolean },
+): Promise<Project> {
+  const { confirmed, ...payload } = options ?? {};
   const res = await apiFetch(`/api/v1/projects/${projectId}/duplicate`, {
     method: "POST",
+    headers: options ? { ...declaration(Boolean(confirmed), "dados-cliente-v1"), "Content-Type": "application/json" } : undefined,
+    body: options ? JSON.stringify(payload) : undefined,
   });
   return handleResponse<Project>(res);
 }
