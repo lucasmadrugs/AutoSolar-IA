@@ -679,12 +679,12 @@ def get_manifest():
                 id="energisa_complementares",
                 ordem=4,
                 codigo="4.4",
-                titulo="ART/TRT · Procuração · Certificados INMETRO",
+                titulo="ART/TRT · Procuração · Comprovação do inversor",
                 descricao=(
                     "Verificação dos anexos obrigatórios/condicionais: ART/TRT emitida no conselho, procuração "
-                    "quando solicitante ≠ titular e certificados INMETRO dos inversores/módulos."
+                    "quando solicitante ≠ titular, fichas oficiais dos equipamentos e comprovação do inversor."
                 ),
-                quando_se_aplica="ART/TRT e INMETRO sempre; procuração somente quando solicitante ≠ titular.",
+                quando_se_aplica="ART/TRT e comprovação do inversor sempre. Procuração somente quando solicitante ≠ titular.",
                 aplicabilidade="sempre",
                 campos_ids=["applicant_is_holder"],
                 documentos_ids=["energisa_prancha_cad", "energisa_procuracao", "energisa_inmetro"],
@@ -917,7 +917,7 @@ def get_manifest():
                 anexo_correspondente="Portarias INMETRO 140/2022 e 515/2023",
                 aplicabilidade="sempre",
                 status_template="generico_estudo",
-                declaracao_ausencia="Anexe os certificados oficiais de registro INMETRO do inversor e módulos na biblioteca.",
+                declaracao_ausencia="Confira as fichas oficiais dos modelos exatos e a comprovação INMETRO do inversor.",
                 adapter_gerador="datasheets",
                 nome_arquivo_saida="05_Datasheets_e_Inmetro.pdf",
                 assinatura_exigida="Não se aplica",

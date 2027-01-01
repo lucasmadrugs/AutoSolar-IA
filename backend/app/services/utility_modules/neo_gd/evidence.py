@@ -6,7 +6,7 @@ import unicodedata
 
 from fastapi import HTTPException
 
-from .profiles import ELEKTRO, PROFILES, SOURCES, TRACKING, UPLOADS, VERSION
+from .profiles import CONNECTION_UPLOADS, ELEKTRO, PROFILES, SOURCES, TRACKING, UPLOADS, VERSION
 from .validation import GROUP, digits, fields, number, rateio_errors, state_for, technical_errors
 
 
@@ -44,7 +44,7 @@ _DIGEST_CONFIG_KEYS = (
     "remote_self_consumption",
     "credit_allocations",
 )
-_DIGEST_UPLOAD_KINDS = frozenset(UPLOADS.keys()) | {"identificacao_titular", "procuracao_assinada"}
+_DIGEST_UPLOAD_KINDS = frozenset(CONNECTION_UPLOADS) | {"identificacao_titular", "procuracao_assinada"}
 
 
 def _safe_ext(storage_key: str) -> str:
@@ -122,7 +122,7 @@ def collect(project, source, *, include_bytes=False):
     from app.services.storage_service import extract_storage_key_from_ref, read_private_file_bytes
 
     state = state_for(project)
-    labels = dict(UPLOADS, identificacao_titular="Identificação do titular",
+    labels = dict(CONNECTION_UPLOADS, identificacao_titular="Identificação do titular",
                   entrance_photo="Foto do padrão", breaker_photo="Foto do disjuntor")
     if len(digits(source.client_document)) != 14:
         labels.pop("neo_contrato")
@@ -214,7 +214,7 @@ def evaluate(status, project, profile, cfg, eng, checklist, entry, supported, re
     for kind in ("module", "inverter"):
         model = getattr(eng.equipment, kind + "_model")
         linked = getattr(eng.equipment, kind + "_doc_model")
-        if getattr(eng.equipment, kind + "_inmetro_status").strip().lower() in INACTIVE_INMETRO_STATUSES:
+        if kind == "inverter" and eng.equipment.inverter_inmetro_status.strip().lower() in INACTIVE_INMETRO_STATUSES:
             equipment_verified = False
             pending.append(f"Registro INMETRO não ativo para {model}.")
         selected = (project.sizing_details or {}).get(f"selected_{kind}_doc_id") or getattr(cfg, f"{kind}_doc_id", None)
@@ -233,7 +233,7 @@ def evaluate(status, project, profile, cfg, eng, checklist, entry, supported, re
         "TECHNICAL_PROFILE": values.get("neo_quitacao") is True,
         "INMETRO_DOCS": equipment_verified and all(
             safe_archive_path(kind, "documento.pdf") in index
-            for kind in ("neo_ficha_modulo", "neo_ficha_inversor", "neo_registro_modulo", "neo_registro_inversor")
+            for kind in ("neo_ficha_modulo", "neo_ficha_inversor", "neo_registro_inversor")
         ),
         "BT_ENTRY": entry and not entry.errors and has_structured_meter_breaker_evidence(values) and values.get("neo_diagrama") is True,
     }
@@ -243,7 +243,7 @@ def evaluate(status, project, profile, cfg, eng, checklist, entry, supported, re
             check.bucket = "informacao"
             check.action_label = None
             if check.code == "INMETRO_DOCS":
-                check.detail = "Modelos e quatro documentos conferidos manualmente. Sem validação automática do registro."
+                check.detail = "Modelos, duas fichas e comprovante do inversor conferidos manualmente. Sem validação automática do registro."
             check.detail += " · Conferência humana registrada em " + recorded["at"]
         if check.status != "ok":
             pending.append(check.title)

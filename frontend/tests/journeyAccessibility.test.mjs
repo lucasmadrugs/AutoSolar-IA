@@ -38,6 +38,7 @@ const cssSourceFiles = [
   "src/components/guided-flow/DossierExportStep.tsx",
   "src/components/art/ArtMirrorTab.tsx",
   "src/components/proposal/CommercialProposalTab.tsx",
+  "src/components/proposal/ProposalTermsFields.tsx",
   "src/components/project/ProjectAutosaveStatus.tsx",
   "src/components/project/ProjectConflictDialog.tsx",
   "src/components/project/ExtractionEntitlementDialog.tsx",
@@ -192,7 +193,10 @@ const mockApiSource = `
   export async function getProjectProposal() { return window.__MOCK_PROPOSAL__; }
   export async function getTechnicalProfile() { return { logo_url: null }; }
   export async function previewProjectProposal() { return window.__MOCK_PROPOSAL__; }
-  export async function saveProjectProposalConfig() { return window.__MOCK_PROPOSAL__; }
+  export async function saveProjectProposalConfig(id, body) {
+    window.__SAVED_PROPOSAL__ = body;
+    return { ...window.__MOCK_PROPOSAL__, ...body };
+  }
   export async function downloadProjectProposalPdf() { return { filename: "proposta.pdf", size: 2048 }; }
   export async function convertProjectCoordinates() { return { decimal_lat: -22.9099, decimal_lng: -47.0626, dms_lat: "22°54'35.6''S", dms_lng: "47°03'45.4''W", utm_zone: "23K", utm_easting: 288500, utm_northing: 7464500 }; }
 `;
@@ -368,6 +372,7 @@ const mockHarness = `
       },
     ],
     revisao_final: {
+      avisos_equipamentos: ["INMETRO do módulo não comprovado."],
       estado_prontidao: "estudo_com_pendencias",
       rotulo_prontidao: "Estudo com pendências",
       total_erros_graves: 0,
@@ -541,6 +546,10 @@ const mockHarness = `
     project_versao: 2,
     project_code: "PRJ-001",
     proposal_title: "Proposta Solar PRJ-001",
+    export_issues: ["Confira fabricante e modelo do módulo."],
+    export_warnings: ["INMETRO do módulo não comprovado."],
+    price_entered: false,
+    offer_cash: false,
     generated_at_br: "31/12/2026",
     valid_until_br: "15/01/2027",
     detected_location: "Campinas/SP",
@@ -1106,6 +1115,29 @@ test("acessibilidade da jornada · teclado, armadilha/retorno de foco, axe claro
     assert.ok(await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))));
     await page.keyboard.press("Escape");
     assert.equal(await expanded.count(), 0);
+
+    await openView("proposal", "dark");
+    assert.match(await page.locator("#proposal-warnings").innerText(), /INMETRO do módulo/);
+    assert.equal(await page.locator("#proposal-pending").count(), 1);
+    assert.match(await page.locator("#proposal-pending").innerText(), /modelo do módulo/);
+    assert.equal(await page.locator("#btn-download-proposal-pdf").isDisabled(), true);
+    await page.evaluate(() => {
+      window.__MOCK_PROPOSAL__ = { ...window.__MOCK_PROPOSAL__, export_issues: [] };
+    });
+    await page.locator("#proposal-sales_consultant").fill("Consultora Exemplo");
+    await page.locator("#proposal-offer-cash").check();
+    await page.locator("#btn-save-proposal-config").click();
+    await page.waitForFunction(() => window.__SAVED_PROPOSAL__?.sales_consultant === "Consultora Exemplo");
+    const terms = await page.evaluate(() => window.__SAVED_PROPOSAL__);
+    assert.equal(terms.offer_cash, true);
+    assert.equal(terms.finance_months, null);
+    assert.equal(terms.final_price_brl, undefined, "Salvar a simulação não confirma o preço");
+    assert.equal(terms.margin_percent, undefined);
+    await page.locator("#btn-download-proposal-pdf:enabled").waitFor();
+    assert.equal(await page.locator("#proposal-pending").count(), 0);
+    assert.match(await page.locator("#proposal-warnings").innerText(), /INMETRO do módulo/);
+    await openView("review", "light");
+    assert.match(await page.locator("#equipment-warnings").innerText(), /INMETRO do módulo/);
 
     // 8. axe-core light & dark across all journey screens (Etapas 0-7 + proposta + stepper/checklist/elektro)
     const views = [

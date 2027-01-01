@@ -17,10 +17,11 @@ from app.models.project import Project
 from app.services.utility_modules.protocol import require_utility
 from app.models.proposta import Proposta
 from app.models.technical_profile import TechnicalProfile
-from app.schemas.proposal import ProposalAnalysisResponse, ProposalConfigInput
+from app.schemas.proposal import ProposalAnalysisResponse, ProposalConfigInput, ProposalTerms
 from app.services.audit_service import record_audit_log
 from app.services.financial_engine import build_commercial_proposal_analysis
 from app.services.pdf_service import generate_commercial_proposal_pdf
+from app.services.proposal_review import review_proposal
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/projects", tags=["Proposta Comercial & PDF"])
@@ -51,6 +52,7 @@ def get_project_proposal(
     project = get_owned_project_or_403(db, project_id, ctx)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     analysis = build_commercial_proposal_analysis(project, profile=profile)
+    review_proposal(db, project, profile, analysis)
     analysis.project_versao = int(getattr(project, "versao", 1) or 1)
     return analysis
 
@@ -66,6 +68,7 @@ def preview_project_proposal(
     project = get_owned_project_or_403(db, project_id, ctx)
     profile = _get_tenant_profile(project, db, ctx.integrador_id)
     analysis = build_commercial_proposal_analysis(project, config_override=payload, profile=profile)
+    review_proposal(db, project, profile, analysis)
     analysis.project_versao = int(getattr(project, "versao", 1) or 1)
     return analysis
 
@@ -120,6 +123,7 @@ def save_project_proposal_config(
     )
     if replay is not None:
         replayed = build_commercial_proposal_analysis(project, profile=profile)
+        review_proposal(db, project, profile, replayed)
         replayed.project_versao = int(project.versao)
         set_version_headers(response, project, replayed=True)
         return replayed
@@ -133,18 +137,12 @@ def save_project_proposal_config(
         if "financing_monthly_rate_pct" in payload.model_fields_set
         else prev_cfg.get("financing_monthly_rate_pct", payload.financing_monthly_rate_pct)
     )
-    if "final_price_brl" in payload.model_fields_set or "margin_percent" in payload.model_fields_set:
-        price_entered = bool(
-            payload.final_price_brl and payload.final_price_brl == analysis.final_price_brl
-        )
-    else:
-        price_entered = bool(prev_cfg.get("price_entered", False))
-
     cfg = {
+        **analysis.model_dump(include=set(ProposalTerms.model_fields)),
         "base_cost_brl": analysis.base_cost_brl,
         "margin_percent": analysis.margin_percent,
         "final_price_brl": analysis.final_price_brl,
-        "price_entered": price_entered,
+        "price_entered": analysis.price_entered,
         "cash_discount_percent": analysis.cash_discount_percent,
         "validity_days": analysis.validity_days,
         "cip_monthly_brl": analysis.cip_monthly_brl,
@@ -207,6 +205,7 @@ def save_project_proposal_config(
     )
     db.commit()
     db.refresh(project)
+    review_proposal(db, project, profile, analysis)
     analysis.project_versao = int(project.versao)
     set_version_headers(response, project)
     return analysis
@@ -239,7 +238,17 @@ def generate_project_proposal_pdf_post(
     try:
         with guarded_operation("pdf", tenant=ctx.integrador_id):
             analysis = build_commercial_proposal_analysis(project, config_override=payload, profile=profile)
-            pdf_bytes = generate_commercial_proposal_pdf(project=project, profile=profile, analysis=analysis)
+            kit = review_proposal(db, project, profile, analysis)
+            if analysis.export_issues:
+                raise HTTPException(422, "Revise a proposta. " + " ".join(analysis.export_issues))
+            conservative = None
+            if analysis.downside_pct:
+                conservative = build_commercial_proposal_analysis(
+                    project, config_override=payload, profile=profile, generation_reduction_pct=analysis.downside_pct,
+                )
+            pdf_bytes = generate_commercial_proposal_pdf(
+                project=project, profile=profile, analysis=analysis, kit=kit, conservative=conservative,
+            )
     except HTTPException:
         raise
     except Exception as exc:
@@ -285,6 +294,7 @@ def generate_project_proposal_pdf_post(
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
             "X-Proposal-Filename": filename,
+            "Cache-Control": "private, no-store",
         },
     )
 

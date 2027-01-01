@@ -1680,9 +1680,9 @@ SYNCED_INVERTERS_CATALOG: list[dict[str, Any]] = [
 ]
 
 
-def _aldo_equipment() -> list[dict[str, Any]]:
+def _aldo_equipment(path: Path | None = None) -> list[dict[str, Any]]:
     """Só importa decisões explícitas de liberação. Vários SKUs podem vender o mesmo modelo."""
-    path = Path(__file__).resolve().parents[2] / "assets/equipamentos/manifest.json"
+    path = path or Path(__file__).resolve().parents[2] / "assets/equipamentos/manifest.json"
     categories = {
         "Módulo": "module",
         "Inversor": "inverter",
@@ -1695,11 +1695,15 @@ def _aldo_equipment() -> list[dict[str, Any]]:
             raise ValueError(f"Categoria Aldo desconhecida: {row['categoria']!r} (SKU {row.get('sku')})")
         if row["resultado"] != "liberado":
             continue
-        sheet, registry = row.get("datasheet"), row.get("inmetro")
+        sheet, registry = row.get("datasheet"), row.get("inmetro") or {}
+        if not isinstance(registry, dict):
+            registry = {}
         specs = row.get("specs") or {}
         category = categories[row["categoria"]]
         power = specs.get("power_wp") if category == "module" else specs.get("power_kw")
-        if not sheet or not registry or not power:
+        if not sheet or not power or (category == "inverter" and not registry):
+            continue
+        if not all(str(row.get(key) or "").strip() for key in ("marca", "modelo", "sku")):
             continue
         model = row["modelo"]
         brand = row["marca"]
@@ -1710,17 +1714,17 @@ def _aldo_equipment() -> list[dict[str, Any]]:
             "brand": brand,
             "model_name": f"{brand} {model} ({label})",
             "power_label": label,
-            "inmetro_registry": registry["numero"],
+            "inmetro_registry": registry.get("numero") or "",
             "official_datasheet_file": sheet["arquivo"],
             "official_source_url": sheet["origem"],
-            "official_inmetro_file": registry["arquivo"],
+            "official_inmetro_file": registry.get("arquivo"),
             "provenance": row,
             "suppliers": ["Aldo Solar"],
             "specs": specs,
         }
         if key in catalog:
             previous = catalog[key]["provenance"]
-            if any(previous[k] != row[k] for k in ("datasheet", "inmetro", "specs")):
+            if any(previous.get(k) != row.get(k) for k in ("datasheet", "inmetro", "specs")):
                 raise ValueError(f"Documentos incompatíveis para {brand} {model}")
             continue
         catalog[key] = item

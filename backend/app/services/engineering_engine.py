@@ -751,6 +751,17 @@ def compute_engineering_result(
             "bom_reconciled": "sim" if bom else "nao",
         },
     )
+    if not mod_has_inm:
+        from app.services.equipment_library import module_registry_warning
+
+        result.alerts.append(EngineeringFinding(
+            code="MODULO_INMETRO_AVISO",
+            title="INMETRO do módulo",
+            detail=module_registry_warning(result.equipment.module_inmetro_status),
+            norm_ref="Portaria INMETRO 140/2022 · comercialização",
+            severity="warning",
+            source_rule="module_registry_commercial",
+        ))
     if module and getattr(module, "STRICT_STUDY_BLOCKING", False):
         from app.services.engineering_validations import evaluate_electrical_validations
 

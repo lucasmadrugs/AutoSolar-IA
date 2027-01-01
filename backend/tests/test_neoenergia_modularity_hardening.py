@@ -565,7 +565,7 @@ def test_advanced_audit_four_buckets_rt_info_art_states_inmetro_models_and_elekt
     assert bad_norma.status_code == 422, bad_norma.text
 
 
-def _prepare_ready_elektro(client, *, host_prefix: str = "SafeDoc"):
+def _prepare_ready_elektro(client, *, host_prefix: str = "SafeDoc", omit=()):
     res_p = client.post(
         "/api/v1/projects",
         headers={"X-Declaracao": "dados-cliente-v1"},
@@ -616,7 +616,7 @@ def _prepare_ready_elektro(client, *, host_prefix: str = "SafeDoc"):
             files={"file": (f"{host_prefix}_{kind}.png", _png_bytes(color), "image/png")},
         ).status_code == 200
     for kind in [*profiles.UPLOADS, "identificacao_titular"]:
-        if kind == "neo_contrato":
+        if kind == "neo_contrato" or kind in omit:
             continue
         assert client.post(
             guided + "/upload/" + kind,
@@ -1754,7 +1754,21 @@ def test_normas_oficial_verificado_rejects_typed_sha_and_loses_badge_on_url_or_r
 
 
 
-def test_elektro_missing_manual_certificate_blocks_even_with_other_documents(env):
+def test_elektro_without_module_registry_only_warns_and_exports_ready(env):
+    client, _ = env
+    _, url, _ = _prepare_ready_elektro(client, omit={"neo_registro_modulo"})
+    dossier = client.get(url + "/homologation").json()
+    assert dossier["apto_para_protocolo"], dossier["neo_pending"]
+    flow = client.get(url + "/guided-flow").json()
+    assert "neo_registro_modulo" not in flow["uploads"]
+    final = flow["revisao_final"]
+    assert "INMETRO do módulo" in final["avisos_equipamentos"][0]
+    assert not any(i["codigo"] == "CHK_INMETRO_DOCS" for i in final["pendencias"])
+    assert client.post(url + "/homologation/dossier/zip?export_mode=pronto", headers=EXPORT_HEADERS).status_code == 200
+
+
+@pytest.mark.parametrize("required", ["neo_registro_inversor", "neo_ficha_modulo"])
+def test_elektro_missing_manual_certificate_blocks_even_with_other_documents(env, required):
     client, sessions = env
     item, url, _ = _prepare_ready_elektro(client)
     assert client.get(url + "/homologation").json()["apto_para_protocolo"]
@@ -1762,12 +1776,12 @@ def test_elektro_missing_manual_certificate_blocks_even_with_other_documents(env
         project = db.get(Project, item["id"])
         config = dict(project.homologation_config)
         state = dict(config["guided_flow"])
-        state["uploads"] = {k: v for k, v in state["uploads"].items() if k != "neo_registro_modulo"}
+        state["uploads"] = {k: v for k, v in state["uploads"].items() if k != required}
         project.homologation_config = {**config, "guided_flow": state}
         db.commit()
     dossier = client.get(url + "/homologation").json()
     assert not dossier["apto_para_protocolo"]
-    assert any("INMETRO" in reason for reason in dossier["neo_pending"])
+    assert any(profiles.UPLOADS[required] in reason for reason in dossier["neo_pending"])
     path = url + "/homologation/dossier/zip"
     assert client.post(path + "?export_mode=pronto", headers=EXPORT_HEADERS).status_code == 422
     assert client.post(path + "?export_mode=estudo", headers=EXPORT_HEADERS).status_code == 200

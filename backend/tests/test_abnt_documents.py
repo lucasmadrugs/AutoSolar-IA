@@ -230,6 +230,12 @@ def test_central_pdfs_abnt_margins_pages_and_no_ai_styling(tmp_path: Path) -> No
         assert "Assinatura Digitalizada RT" not in mem_text
         assert "Página 1 de 4" in mem_text
         assert "Página 4 de 4" in mem_text
+        memorial = captured_html["Memorial Descritivo Técnico —"]
+        section = memorial.split("<h2>8 Certificação INMETRO", 1)[1].split("</table>", 1)[0]
+        assert '<table class="abnt-kv">' in section
+        module_row, inverter_row, _ = section.split("</tr>")
+        assert "Módulo fotovoltaico" in module_row and "INMETRO:" not in module_row
+        assert "Inversor interativo" in inverter_row and 'INMETRO: <span class="mono">' in inverter_row
 
         # Sem logo/assinatura no perfil: não inventar imagem nem texto fictício de assinatura
         for key, html_str in captured_html.items():

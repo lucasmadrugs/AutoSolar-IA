@@ -175,6 +175,10 @@ def test_unlinked_snapshot_preserves_inactive_warning_but_never_certifies(kind):
     project, *_ = _base_project()
     project.sizing_details.update({kind + "_inmetro_status": "suspenso", kind + "_inmetro_registry": "LEGADO"})
     result = compute_engineering_result(project)
-    assert "INMETRO_NAO_ATIVO" in {b.code for b in result.blockers}
+    if kind == "inverter":
+        assert "INMETRO_NAO_ATIVO" in {b.code for b in result.blockers}
+    else:
+        assert "INMETRO_NAO_ATIVO" not in {b.code for b in result.blockers}
+        assert any(a.code == "MODULO_INMETRO_AVISO" and "suspenso" in a.detail for a in result.alerts)
     assert not getattr(result.equipment, kind + "_inmetro_registry")
     assert not getattr(result.equipment, kind + "_has_inmetro")

@@ -403,6 +403,16 @@ def test_ess_table5_available_power_and_phase_mismatch():
     assert "FASE_INVERSOR_INCOMPATIVEL" in _codes(h_phase)
 
 
+@pytest.mark.parametrize("status", ["", "inativo", "suspenso"])
+def test_module_registry_never_blocks_connection(status):
+    hard, ready, _ = evaluate_electrical_validations(
+        _base_project(),
+        _base_eng(equipment={"module_has_inmetro": False, "module_inmetro_status": status}),
+        {"grid_voltage": "127/220", "entrance_breaker_a": 50},
+    )
+    assert not any("INMETRO" in f.code for f in hard + ready)
+
+
 @pytest.mark.parametrize("bad_status", ["inativo", "suspenso", "cancelado", "vencido"])
 def test_equipment_documentary_proof_and_inmetro_status(bad_status):
     p = _base_project()
@@ -422,7 +432,7 @@ def test_equipment_documentary_proof_and_inmetro_status(bad_status):
     assert {"INMETRO_NAO_ATIVO", "EQUIPAMENTO_MODELO_DIVERGENTE"} <= _codes(h_inm)
 
 
-def test_api_blocks_hard_violations_and_inactive_inmetro_but_allows_study_with_pronto_blockers(tmp_path):
+def test_api_blocks_hard_violations_but_module_registry_only_warns_in_study(tmp_path):
     import json
     from uuid import uuid4
     from fastapi.testclient import TestClient
@@ -535,7 +545,7 @@ def test_api_blocks_hard_violations_and_inactive_inmetro_but_allows_study_with_p
             headers={"X-Declaracao": "revisao-tecnica-v1"},
         ).status_code == 422
 
-        # Restaura distância válida e vincula módulo com INMETRO inativo -> bloqueia com 422
+        # Um registro de módulo inativo continua visível sem impedir o estudo.
         bad_mod = c.post(
             "/api/v1/equipment-library",
             data={
@@ -561,11 +571,12 @@ def test_api_blocks_hard_violations_and_inactive_inmetro_but_allows_study_with_p
                 "module_doc_id": bad_mod.json()["id"],
             },
         )
-        inm_blocked = c.post(
+        study = c.post(
             f"/api/v1/projects/{pid}/homologation/dossier/zip?export_mode=estudo",
             headers={"X-Declaracao": "revisao-tecnica-v1"},
         )
-        assert inm_blocked.status_code == 422
-        assert "inativo" in inm_blocked.text.lower()
+        assert study.status_code == 200
+        final = c.get(f"/api/v1/projects/{pid}/guided-flow").json()["revisao_final"]
+        assert "inativo" in final["avisos_equipamentos"][0]
         c.close()
     engine.dispose()

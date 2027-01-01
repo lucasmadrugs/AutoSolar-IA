@@ -53,45 +53,65 @@ def _pdf_digest(path: Path, modified_ns: int, changed_ns: int, size: int) -> str
     return hashlib.sha256(data).hexdigest() if data.startswith(b"%PDF-") else ""
 
 
-def _verified_files(item: dict[str, Any]) -> bool:
+def module_registry_warning(status: str = "") -> str:
+    """Política comercial de 31/12/2026. O registro do módulo não é trava de conexão."""
+    from app.services.engineering_validations import INACTIVE_INMETRO_STATUSES
+
+    status = str(status or "").strip().casefold()
+    condition = status if status in INACTIVE_INMETRO_STATUSES else "não comprovado"
+    return f"INMETRO do módulo {condition}. Confira a regularidade para comercialização."
+
+
+def _verified_pdf(name, metadata, prefix: str) -> bool:
+    if not isinstance(name, str) or name != metadata.get("arquivo") or not re.fullmatch(prefix + r"[a-z0-9_]+\.pdf", name):
+        return False
+    path = settings.equipment_assets_path / name
+    if not path.is_file() or not metadata.get("sha256"):
+        return False
+    stat = path.stat()
+    return _pdf_digest(path, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size) == metadata["sha256"]
+
+
+def _verified_registry(item: dict[str, Any]) -> bool:
     row = item.get("provenance") or {}
-    sheet = row.get("datasheet") or {}
     registry = row.get("inmetro") or {}
+    if not isinstance(registry, dict):
+        return False
     model = row.get("modelo")
-    if not (
-        row.get("resultado") == "liberado" and model
+    return bool(
+        model and row.get("marca")
         and registry.get("status") == "Ativo" and registry.get("modelo") == model
-        and row.get("sku") and row.get("nome_aldo")
-        and str(row.get("url_aldo") or "").startswith("https://www.aldo.com.br/")
-        and re.search(r"(?<![\w./+-])" + re.escape(model) + r"(?![\w./+-])", registry.get("linha", ""), re.I)
+        and isinstance(registry.get("linha"), str)
+        and re.search(r"(?<![\w./+-])" + re.escape(model) + r"(?![\w./+-])", registry["linha"], re.I)
         and row["marca"].casefold() in registry.get("linha", "").casefold()
-        and row["marca"] == item["brand"] and row["specs"] == item["specs"]
-        and item["model_name"].split(" (")[0] == f"{row['marca']} {model}"
-        and registry.get("numero") and registry["numero"] == item.get("inmetro_registry")
+        and isinstance(registry.get("numero"), str) and registry["numero"].strip()
+        and registry["numero"] == item.get("inmetro_registry")
         and registry.get("url") == (
             "https://registro.inmetro.gov.br/consulta/detalhe.aspx?pag=1&NumeroRegistro=" + registry["numero"]
         )
-        and registry.get("conferido_em") and sheet.get("origem") == item.get("official_source_url")
-    ):
-        return False
-    for metadata, field, prefix in (
-        (sheet, "official_datasheet_file", "official_"),
-        (registry, "official_inmetro_file", "inmetro_consulta_"),
-    ):
-        name = item.get(field)
-        if not name or name != metadata.get("arquivo") or not re.fullmatch(prefix + r"[a-z0-9_]+\.pdf", name):
-            return False
-        path = settings.equipment_assets_path / name
-        if not path.is_file() or not metadata.get("sha256"):
-            return False
-        stat = path.stat()
-        if _pdf_digest(path, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size) != metadata["sha256"]:
-            return False
-    return True
+        and registry.get("conferido_em")
+        and _verified_pdf(item.get("official_inmetro_file"), registry, "inmetro_consulta_")
+    )
+
+
+def _verified_files(item: dict[str, Any]) -> bool:
+    row = item.get("provenance") or {}
+    sheet = row.get("datasheet") or {}
+    model = row.get("modelo")
+    return bool(
+        row.get("resultado") == "liberado"
+        and all(str(row.get(k) or "").strip() for k in ("modelo", "marca", "sku", "nome_aldo"))
+        and str(row.get("url_aldo") or "").startswith("https://www.aldo.com.br/")
+        and row["marca"] == item["brand"] and row.get("specs") == item["specs"]
+        and item["model_name"].split(" (")[0] == f"{row['marca']} {model}"
+        and sheet.get("origem") and sheet["origem"] == item.get("official_source_url")
+        and _verified_pdf(item.get("official_datasheet_file"), sheet, "official_")
+        and (item["category"] == "module" or _verified_registry(item))
+    )
 
 
 def _has_catalog_data(item: dict[str, Any]) -> bool:
-    """Confere os campos técnicos e, para o lote Aldo, a procedência dos dois PDFs."""
+    """Confere os campos técnicos, a ficha oficial Aldo e a prova exigida por categoria."""
     category = item.get("category")
     specs = item.get("specs") or {}
     if not isinstance(category, str) or category not in _REQUIRED_SPECS or not isinstance(specs, dict):
@@ -210,6 +230,17 @@ def _catalog_key(category: str, brand: str, name: str) -> tuple[str, str, str]:
     return category, brand, name
 
 
+def _registration_fields(item) -> tuple[str, str | None, dict[str, str]]:
+    """Campos a persistir. Uma revisão sem prova não herda o número ou status antigos."""
+    if _verified_registry(item):
+        return item["inmetro_registry"], item["official_inmetro_file"], {"inmetro_status": "Ativo"}
+    if item["category"] == "module" and item.get("provenance"):
+        registry = item["provenance"].get("inmetro")
+        status = registry.get("status") if isinstance(registry, dict) else ""
+        return "", None, {"inmetro_warning": module_registry_warning(status)}
+    return "", None, {}
+
+
 def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
     """
     Sincroniza de forma idempotente a biblioteca global com os equipamentos mais usados
@@ -240,10 +271,8 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
         brand = item["brand"]
         model_name = item["model_name"]
         power_label = item["power_label"]
-        inmetro_registry = item["inmetro_registry"] if item.get("provenance") else ""
-        specs = dict(item.get("specs") or {})
-        if item.get("provenance") and _verified_files(item):
-            specs["inmetro_status"] = item["provenance"]["inmetro"]["status"]
+        inmetro_registry, inm_file, proof = _registration_fields(item)
+        specs = {**item["specs"], **proof}
         suppliers = list(item.get("suppliers") or [])
         is_popular = bool(item.get("is_popular", False))
         popularity_rank = int(item.get("popularity_rank", 999))
@@ -253,7 +282,7 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
         doc = existing_by_key.get(key)
         if (
             doc and (doc.inmetro_filename or "").startswith("inmetro_consulta_")
-            and not item.get("official_inmetro_file")
+            and not item.get("provenance")
         ):
             continue
 
@@ -290,7 +319,6 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
                 ds_path.write_bytes(ds_bytes)
 
         # Um guia de consulta não é evidência para nenhum modelo.
-        inm_file = item.get("official_inmetro_file")
         inm_url = f"/equipment-assets/{inm_file}" if inm_file else None
         if doc is None:
             doc = EquipmentDocument(
@@ -317,7 +345,8 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
         else:
             if item.get("provenance"):
                 suppliers = list(dict.fromkeys([*(doc.suppliers_json or []), *suppliers]))
-                specs = {**(doc.specs_json or {}), **specs}
+                previous = {k: v for k, v in (doc.specs_json or {}).items() if k not in ("inmetro_status", "inmetro_warning")}
+                specs = {**previous, **specs}
             doc.brand = brand
             doc.power_label = power_label
             doc.inmetro_registry = inmetro_registry
@@ -366,6 +395,24 @@ def sync_suppliers_equipment_library(db: Session) -> dict[str, Any]:
     }
 
 
+def _needs_catalog_update(doc: EquipmentDocument | None, item: dict) -> bool:
+    if doc is None:
+        return True
+    if not item.get("provenance"):
+        return bool(doc.inmetro_url or doc.inmetro_registry)
+    number, filename, proof = _registration_fields(item)
+    return (
+        doc.inmetro_url != (f"/equipment-assets/{filename}" if filename else None)
+        or doc.inmetro_filename != filename or doc.inmetro_registry != number
+        or doc.datasheet_url != f"/equipment-assets/{item['official_datasheet_file']}"
+        or doc.datasheet_filename != item["official_datasheet_file"]
+        or doc.official_source_url != item["official_source_url"] or doc.datasheet_source_type != "official_pdf"
+        or any(doc.specs_json.get(k) != v for k, v in item["specs"].items())
+        or any(doc.specs_json.get(k) != proof.get(k) for k in ("inmetro_status", "inmetro_warning"))
+        or "Aldo Solar" not in (doc.suppliers_json or [])
+    )
+
+
 def ensure_default_equipment_library(db: Session) -> None:
     """Somente inicialização/CLI. Garante que a biblioteca global sincronizada com grandes fornecedores esteja populada e atualizada."""
     existing_globals = (
@@ -377,17 +424,7 @@ def ensure_default_equipment_library(db: Session) -> None:
         _catalog_key(doc.category, doc.brand, doc.model_name): doc for doc in existing_globals if doc.specs_json
     }
     if any(not doc.specs_json for doc in existing_globals) or any(
-        (doc := existing_keys.get(_catalog_key(item["category"], item.get("brand", ""), item["model_name"]))) is None
-        or (not item.get("provenance") and (doc.inmetro_url or doc.inmetro_registry))
-        or (item.get("official_inmetro_file") and (
-            doc.inmetro_url != f"/equipment-assets/{item['official_inmetro_file']}"
-            or doc.datasheet_url != f"/equipment-assets/{item['official_datasheet_file']}"
-            or doc.inmetro_filename != item["official_inmetro_file"]
-            or doc.datasheet_filename != item["official_datasheet_file"]
-            or any(doc.specs_json.get(k) != v for k, v in item["specs"].items())
-            or "Aldo Solar" not in (doc.suppliers_json or [])
-            or doc.inmetro_registry != item["inmetro_registry"]
-        ))
+        _needs_catalog_update(existing_keys.get(_catalog_key(item["category"], item["brand"], item["model_name"])), item)
         for item in ALL_SYNCED_EQUIPMENT
         if _has_catalog_data(item)
     ):
@@ -468,26 +505,37 @@ def get_accessible_equipment_doc(
     return db.execute(stmt).scalar_one_or_none()
 
 
-def verified_catalog_document(doc: EquipmentDocument) -> bool:
+def verified_catalog_item(doc: EquipmentDocument, *, require_registry: bool = False) -> dict | None:
     """A linha persistida não substitui a identidade e os hashes da revisão liberada."""
     if doc.integrador_id is not None or not getattr(doc, "category", None):
-        return False
+        return None
     for item in ALL_SYNCED_EQUIPMENT:
         row = item.get("provenance")
         if not row or doc.category != item["category"] or doc.brand != item["brand"]:
             continue
-        if doc.model_name not in (item["model_name"], row["modelo"]):
+        if doc.model_name not in (item["model_name"], row.get("modelo")):
             continue
-        return bool(
-            doc.inmetro_registry == item["inmetro_registry"]
+        if not (
+            _has_catalog_data(item)
             and doc.official_source_url == item["official_source_url"]
             and doc.datasheet_url == "/equipment-assets/" + item["official_datasheet_file"]
-            and doc.inmetro_url == "/equipment-assets/" + item["official_inmetro_file"]
+            and doc.datasheet_source_type == "official_pdf"
             and all((doc.specs_json or {}).get(k) == v for k, v in item["specs"].items())
             and "Aldo Solar" in (doc.suppliers_json or [])
-            and _verified_files(item)
-        )
-    return False
+        ):
+            return None
+        if (require_registry or doc.category == "inverter") and not (
+            _verified_registry(item)
+            and doc.inmetro_registry == item["inmetro_registry"]
+            and doc.inmetro_url == "/equipment-assets/" + item["official_inmetro_file"]
+        ):
+            return None
+        return item
+    return None
+
+
+def verified_catalog_document(doc: EquipmentDocument, *, require_registry: bool = False) -> bool:
+    return verified_catalog_item(doc, require_registry=require_registry) is not None
 
 
 def equipment_response(doc: EquipmentDocument):
@@ -495,10 +543,12 @@ def equipment_response(doc: EquipmentDocument):
     from app.schemas.homologation import EquipmentDocumentResponse
 
     result = EquipmentDocumentResponse.model_validate(doc)
-    if doc.integrador_id is None and not verified_catalog_document(doc):
+    if doc.integrador_id is None and not verified_catalog_document(doc, require_registry=True):
         result.inmetro_registry = ""
         result.inmetro_url = result.inmetro_filename = None
         result.specs_json = {k: v for k, v in result.specs_json.items() if k != "inmetro_status"}
+        if doc.category == "module":
+            result.specs_json.setdefault("inmetro_warning", module_registry_warning())
     return result
 
 
@@ -557,10 +607,14 @@ def match_project_equipment_docs(
 def equipment_documents_linked(
     project: Project, module: EquipmentDocument | None, inverter: EquipmentDocument | None
 ) -> tuple[bool, bool]:
-    from app.services.engineering_validations import active_certificate
+    from app.services.engineering_validations import _models_compatible, active_certificate
     sizing = project.sizing_details or {}
     bom = sizing.get("bom") or {}
-    module_ready = bool(module and active_certificate(module, sizing.get("module_model")))
+    module_ready = bool(
+        module and module.category == "module" and verified_catalog_document(module)
+        and _models_compatible(sizing.get("module_model"), module.model_name)
+        and (not sizing.get("module_brand") or sizing["module_brand"] == module.brand)
+    )
     inverter_ready = bool(
         inverter and active_certificate(inverter, project.inverter_model)
         and not bom.get("config", {}).get("inverters")
@@ -585,13 +639,16 @@ def build_datasheets_and_inmetro_bundle_pdf(
     for label, doc, ok in zip(("Módulo", "Inversor"), (module_doc, inverter_doc), verified, strict=True):
         cover_lines.append(f"## {label}")
         if not ok:
-            cover_lines.append("Modelo não verificado. Confira a ficha oficial e o registro INMETRO do modelo exato.")
+            cover_lines.append("Modelo não verificado. Confira a ficha oficial do modelo exato."
+                               + (" Confira também o INMETRO do inversor." if label == "Inversor" else ""))
         if not doc:
             continue
         cover_lines.append(f"Modelo: {doc.model_name}")
         if doc.datasheet_source_type in {"official_pdf", "custom_upload"}:
             assets.append(doc.datasheet_url)
-        if ok:
+        if ok and label == "Módulo" and not verified_catalog_document(doc, require_registry=True):
+            cover_lines.append(module_registry_warning())
+        elif ok:
             cover_lines.append(f"Consulta oficial do registro INMETRO {doc.inmetro_registry} · {doc.model_name}")
             assets.append(doc.inmetro_url)
     cover_bytes = _generate_reference_pdf(

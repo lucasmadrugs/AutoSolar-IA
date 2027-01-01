@@ -251,6 +251,13 @@ export function FinalReviewStep({
         />
       )}
 
+      {!!rev.avisos_equipamentos?.length && (
+        <div id="equipment-warnings" role="status" className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-4 text-sm text-[var(--ink)]">
+          <strong>Aviso sem bloqueio de exportação</strong>
+          {rev.avisos_equipamentos.map(warning => <p key={warning}>{warning}</p>)}
+        </div>
+      )}
+
       {flow.ess_review && (
         <EssReview
           key={projectId}

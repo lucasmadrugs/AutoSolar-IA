@@ -21,16 +21,16 @@ class ProposalBrandingConfig(BaseModel):
 
     proposal_type: ProposalDetailMode = Field(
         default="detailed",
-        description="Tipo de proposta: 'simple' (2 páginas executiva) ou 'detailed' (5 páginas completa 25 anos)",
+        description="Tipo de proposta: 'simple' (5 páginas) ou 'detailed' (6 páginas com fluxo estimado)",
     )
     design_template: ProposalDesignTemplate = Field(
         default="solar_tech",
-        description="Layout visual do documento: solar_tech, executive_clean, bold_energy ou technical_classic",
+        description="Identificador legado, preservado para leitura de perfis salvos. O PDF usa papel claro.",
     )
     primary_color: str = Field(
         default="#11182B",
         pattern=HEX_COLOR_PATTERN,
-        description="Cor principal da marca (capa, cabeçalhos e tabelas)",
+        description="Cor legada do perfil. O PDF usa accent_color.",
     )
     accent_color: str = Field(
         default="#F5A114",
@@ -40,7 +40,7 @@ class ProposalBrandingConfig(BaseModel):
     highlight_color: str = Field(
         default="#10B981",
         pattern=HEX_COLOR_PATTERN,
-        description="Cor de indicadores financeiros, economia e garantias",
+        description="Cor legada do perfil. O PDF usa accent_color.",
     )
     show_company_logo: bool = Field(
         default=True,
@@ -48,13 +48,28 @@ class ProposalBrandingConfig(BaseModel):
     )
 
 
-class ProposalConfigInput(BaseModel):
+class ProposalTerms(BaseModel):
+    """Apenas condições declaradas pela empresa. A ausência de oferta não implica venda à vista."""
+
+    sales_consultant: str = Field(default="", max_length=90)
+    included_services: str = Field(default="", max_length=280)
+    exclusions: str = Field(default="", max_length=220)
+    price_adjustment: str = Field(default="", max_length=140)
+    installation_days: int | None = Field(default=None, ge=1, le=730)
+    workmanship_months: int | None = Field(default=None, ge=1, le=600)
+    offer_cash: bool = False
+    finance_months: Literal[36, 48, 60, 72] | None = None
+    card_terms: str = Field(default="", max_length=100)
+    downside_pct: int | None = Field(default=None, ge=1, le=50)
+
+
+class ProposalConfigInput(ProposalTerms):
     """Parâmetros comerciais, premissas financeiras e personalização visual editáveis pelo integrador."""
 
     base_cost_brl: float | None = Field(default=None, ge=0, le=50_000_000)
     margin_percent: float = Field(default=28.0, ge=0.0, le=200.0)
     final_price_brl: float | None = Field(default=None, ge=0, le=50_000_000)
-    cash_discount_percent: float = Field(default=5.0, ge=0.0, le=30.0)
+    cash_discount_percent: float = Field(default=0.0, ge=0.0, le=30.0)
     validity_days: int = Field(default=15, ge=1, le=90)
     cip_monthly_brl: float = Field(default=28.5, ge=0.0, le=2000.0, description="Iluminação Pública (CIP/COSIP)")
     energy_inflation_annual_pct: float = Field(default=8.0, ge=0.0, le=25.0)
@@ -115,7 +130,13 @@ class EquipmentScopeItem(BaseModel):
     warranty: str
 
 
-class ProposalAnalysisResponse(BaseModel):
+class ProposalAnalysisResponse(ProposalTerms):
+    price_entered: bool = False
+    export_issues: list[str] = Field(default_factory=list)
+    export_warnings: list[str] = Field(default_factory=list)
+    degradation_pct: float
+    maintenance_pct: float
+    maintenance_adjustment_pct: float
     project_id: str
     project_versao: int = 1
     project_code: str

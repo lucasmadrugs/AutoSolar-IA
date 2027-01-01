@@ -126,6 +126,7 @@ def test_incomplete_revision_preserves_previous_specs(db, monkeypatch):
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets/equipamentos"
 ALDO = [item for item in ALL_SYNCED_EQUIPMENT if "provenance" in item]
+ALDO_INVERTERS = [item for item in ALDO if item["category"] == "inverter"]
 
 
 # Cabeçalhos da página 2 em coordenadas relativas à altura de 1240 px.
@@ -162,7 +163,7 @@ def test_aldo_manifest_and_pdfs():
     hashes = {}
     for row in rows:
         documents = [("inmetro", query) for query in row.get("outras_consultas", [])]
-        documents.extend((field, row[field]) for field in ("datasheet", "inmetro"))
+        documents.extend((field, row.get(field)) for field in ("datasheet", "inmetro"))
         for field, meta in documents:
             if not meta:
                 continue
@@ -179,9 +180,10 @@ def test_aldo_manifest_and_pdfs():
         if row["resultado"] != "liberado":
             assert row["motivo"]
             continue
-        assert row["inmetro"]["status"] == "Ativo"
-        assert row["modelo"] == row["inmetro"]["modelo"]
-        assert row["modelo"] in row["inmetro"]["linha"]
+        if row["categoria"] != "Módulo":
+            assert row["inmetro"]["status"] == "Ativo"
+            assert row["modelo"] == row["inmetro"]["modelo"]
+            assert row["modelo"] in row["inmetro"]["linha"]
         path = ASSETS / row["datasheet"]["arquivo"]
         if path.name in _HEADER_CELLS:
             assert "".join(row["modelo"].split()) in _read_model_cells(path), (path, row["modelo"])
@@ -191,15 +193,49 @@ def test_aldo_manifest_and_pdfs():
         matches = [item for item in ALDO if item["provenance"]["modelo"] == row["modelo"]]
         assert len(matches) == 1
         assert matches[0]["specs"] == row["specs"]
-        assert matches[0]["official_inmetro_file"] == row["inmetro"]["arquivo"]
+        assert matches[0]["official_inmetro_file"] == (row.get("inmetro") or {}).get("arquivo")
         assert matches[0]["official_datasheet_file"] == row["datasheet"]["arquivo"]
     released = {row["modelo"] for row in rows if row["resultado"] == "liberado"}
     assert {i["provenance"]["modelo"] for i in ALDO} == released
 
 
+def test_import_module_without_registry_and_clear_old_certificate(db, tmp_path, monkeypatch):
+    from app.services import equipment_catalog as catalog
+
+    item = next(i for i in ALL_SYNCED_EQUIPMENT if i["category"] == "module")
+    name = "official_demo.pdf"
+    raw = b"%PDF-fixture"
+    (tmp_path / name).write_bytes(raw)
+    row = {
+        "categoria": "Módulo", "marca": "Demo", "modelo": "D-550", "sku": "123",
+        "nome_aldo": "Demo D-550", "url_aldo": "https://www.aldo.com.br/demo",
+        "resultado": "liberado", "specs": dict(item["specs"], power_wp=550),
+        "datasheet": {"origem": "https://example.org/demo.pdf", "arquivo": name,
+                      "sha256": hashlib.sha256(raw).hexdigest()},
+    }
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"equipamentos": [row, dict(row, categoria="Inversor", specs={"power_kw": 6})]}))
+    items = catalog._aldo_equipment(manifest)
+    assert [i["category"] for i in items] == ["module"]
+    monkeypatch.setattr(library, "ALL_SYNCED_EQUIPMENT", items)
+    library.ensure_default_equipment_library(db)
+    doc = db.scalars(select(EquipmentDocument)).one()
+    assert "INMETRO do módulo" in doc.specs_json["inmetro_warning"]
+    doc.inmetro_filename = "inmetro_consulta_legado.pdf"
+    doc.inmetro_registry = "LEGADO"
+    doc.inmetro_url = "/equipment-assets/" + doc.inmetro_filename
+    doc.specs_json = dict(doc.specs_json, inmetro_status="Ativo")
+    db.commit()
+    library.ensure_default_equipment_library(db)
+    db.refresh(doc)
+    assert not doc.inmetro_registry and not doc.inmetro_url
+    assert "inmetro_status" not in doc.specs_json
+    assert library.verified_catalog_document(doc)
+
+
 @pytest.fixture
 def approved(tmp_path, monkeypatch):
-    item = deepcopy(ALDO[0])
+    item = deepcopy(ALDO_INVERTERS[0])
     for field in ("official_datasheet_file", "official_inmetro_file"):
         shutil.copyfile(ASSETS / item[field], tmp_path / item[field])
     monkeypatch.setattr(library, "ALL_SYNCED_EQUIPMENT", [item])
@@ -251,7 +287,7 @@ def test_sync_keeps_approved_documents_and_existing_id(db, approved, monkeypatch
     assert doc.datasheet_filename == approved["official_datasheet_file"]
 
 
-@pytest.mark.parametrize("item", ALDO, ids=lambda item: item["model_name"])
+@pytest.mark.parametrize("item", ALDO_INVERTERS, ids=lambda item: item["model_name"])
 def test_bom_selects_exact_global_files(db, tmp_path, monkeypatch, item):
     module = next(i for i in ALL_SYNCED_EQUIPMENT if i["category"] == "module" and "JKM585N" in i["model_name"])
     for name in (module["official_datasheet_file"], item["official_datasheet_file"], item["official_inmetro_file"]):
@@ -271,7 +307,7 @@ def test_bom_selects_exact_global_files(db, tmp_path, monkeypatch, item):
         },
     )
     selected = library.match_project_equipment_docs(db, project)
-    assert selected == (None, docs["inverter"])  # ficha legada sem proveniência e registro do módulo
+    assert selected == (None, docs["inverter"])  # ficha legada sem identidade de catálogo conferida
     pdf = PdfReader(io.BytesIO(library.build_datasheets_and_inmetro_bundle_pdf(project, *selected)))
     expected = [page.get_contents().get_data()
                 for name in (item["official_datasheet_file"], item["official_inmetro_file"])

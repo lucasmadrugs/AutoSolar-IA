@@ -83,8 +83,9 @@ def _evaluate_auto_check(
         if has_module_doc and has_inverter_doc:
             return True, "ok", "Fichas e documentos aplicáveis vinculados. Confira a validade dos registros."
         if has_module_doc or has_inverter_doc:
-            return False, "warning", "Confira os certificados aplicáveis a todos os modelos selecionados."
-        return False, "pending", "Confira os certificados oficiais. Fichas de referência não comprovam registro."
+            return False, "warning", ("Confira fabricante, código e ficha oficial do módulo." if not has_module_doc
+                                      else "Confira a ficha e o INMETRO do inversor.")
+        return False, "pending", "Confira as fichas oficiais dos modelos exatos e a comprovação INMETRO do inversor."
 
     if src == "client_doc_ready":
         has_doc = bool((project.client_document or "").strip())

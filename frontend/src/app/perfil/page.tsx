@@ -296,7 +296,7 @@ export default function TechnicalProfilePage() {
               criar seu <strong className="text-[var(--on-dark)]">Novo Projeto</strong>, preencha os
               dados da sua integradora, do Responsável Técnico e personalize o{" "}
               <strong className="text-[var(--amber-400)]">
-                design, paleta de cores e logotipo das suas propostas comerciais
+                formato, cor de destaque e logotipo das suas propostas comerciais
               </strong>
               . Você pode alterar essas configurações aqui sempre que quiser.
             </p>
@@ -775,12 +775,12 @@ export default function TechnicalProfilePage() {
                     <Badge variant="outline" className="text-[10.5px]">
                       {(form.proposal_branding || DEFAULT_PROPOSAL_BRANDING).proposal_type ===
                       "simple"
-                        ? "Simples · 2 págs"
-                        : "Detalhada · 5 págs"}
+                        ? "Simples · 5 págs"
+                        : "Detalhada · 6 págs"}
                     </Badge>
                   </div>
                   <CardDescription className="text-xs">
-                    Atualiza em tempo real conforme o design, cores e logotipo escolhidos.
+                    Confira a cor de destaque e o logotipo em papel claro.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="pt-0">

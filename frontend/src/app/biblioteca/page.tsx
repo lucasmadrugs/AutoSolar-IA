@@ -1079,6 +1079,9 @@ export default function BibliotecaPage() {
                                       {getCompactSpecLine(doc)}
                                     </p>
 
+                                    {!doc.integrador_id && doc.category === "module" && typeof doc.specs_json?.inmetro_warning === "string" && (
+                                      <p className="text-xs text-[var(--ink)]">{doc.specs_json.inmetro_warning}</p>
+                                    )}
                                     {doc.inmetro_registry && (
                                       <p className="truncate text-[11px] text-[var(--ink-muted)]" title={doc.inmetro_registry}>
                                         INMETRO:{" "}

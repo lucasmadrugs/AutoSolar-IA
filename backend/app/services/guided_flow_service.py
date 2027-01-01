@@ -555,6 +555,8 @@ def build_guided_flow_response(
     raw_uploads = dict(state.get("uploads") or {})
     uploads_map: dict[str, UploadStatusItem] = {}
     for doc_kind, label in UPLOAD_LABELS.items():
+        if doc_kind == "neo_registro_modulo":
+            continue  # Anexo legado, fora da revisão e do pacote de conexão.
         if doc_kind in ess_review.EVIDENCE.values():
             continue  # A revisão ESS exibe somente os itens aplicáveis e o hash conferido.
         if doc_kind in neo.UPLOADS and manifest.identidade.id != neo.GROUP:
@@ -1212,6 +1214,7 @@ def build_guided_flow_response(
         ),
         aviso_troca_concessionaria=aviso_troca,
         revisao_final=RevisaoFinalPayload(
+            avisos_equipamentos=dossier.avisos_equipamentos,
             estado_prontidao=estado_prontidao,  # type: ignore[arg-type]
             rotulo_prontidao=rotulo_prontidao,
             apto_para_protocolo=apto_final,
