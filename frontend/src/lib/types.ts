@@ -53,6 +53,7 @@ export interface ProposalBrandingConfig {
   accent_color: string;
   highlight_color: string;
   show_company_logo: boolean;
+  default_terms?: Omit<ProposalTerms, "contract" | "downside_pct"> | null;
 }
 
 export interface TechnicalProfile {

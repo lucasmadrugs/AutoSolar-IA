@@ -1457,8 +1457,13 @@ export function CommercialProposalTab({
               <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs text-[var(--ink-muted)] sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-wrap items-center gap-2">
                   <Palette className="h-3.5 w-3.5 shrink-0 text-[var(--amber-500)]" aria-hidden="true" />
-                  <span>Papel claro · Cor de destaque</span>
-                  <span className="size-4 rounded-full border" aria-hidden="true" style={{ backgroundColor: branding.accent_color }} />
+                  <span>Papel claro · {profile?.company_name || "Informe a razão social no perfil"}</span>
+                  {[branding.primary_color, branding.accent_color, branding.highlight_color].map((color, index) => (
+                    <span key={index} className="size-4 rounded-full border" aria-hidden="true" style={{ backgroundColor: color }} />
+                  ))}
+                  {!profile?.logo_url && branding.show_company_logo && (
+                    <span>Logotipo ausente. O PDF sairá sem imagem.</span>
+                  )}
                   {profile?.logo_url && branding.show_company_logo && (
                     <Badge variant="emerald" className="text-[10px]">
                       Logo ativa
