@@ -1218,7 +1218,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between">
-                          <Label>Quantidade de Módulos</Label>
+                          <Label htmlFor="wizard-module-count">Quantidade de Módulos</Label>
                           {completeOverrides.moduleCountOverride !== null && (
                             <button
                               type="button"
@@ -1256,6 +1256,7 @@ function NewProjectWizard({ initialKit }: { initialKit: string | null }) {
                             <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                           </Button>
                           <Input
+                            id="wizard-module-count"
                             type="number"
                             min={1}
                             max={2000}

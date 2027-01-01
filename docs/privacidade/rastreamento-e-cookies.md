@@ -1,10 +1,11 @@
 # Rastreamento, cookies e armazenamento local — auditoria
 
-Auditoria de código feita em 2026-12-31 sobre a `main` em `7bd5665`
-(checklist itens 8, 11 e 17). Escopo: código do repositório
-(frontend, dependências e emissão de cookies no backend). Variáveis de
-ambiente de produção e logs da hospedagem não foram auditados; onde o
-valor é configurável, este documento registra o padrão do código.
+Revalidação em 31/12/2026 (horário de Brasília), sobre a `main` em
+`bcd2d46`, já com os PRs #98, #99, #96 e #101. **Os itens 8, 11 e 17 continuam
+parciais.** Conferimos as dependências diretas, os arquivos de texto em
+`frontend/src/` e `frontend/public/`, a emissão de cookies no backend e a
+política publicada pelo código. Os prazos abaixo são os padrões do
+repositório. Não consultamos produção, variáveis da hospedagem ou logs.
 
 Este documento não define empresa controladora, encarregado (DPO) nem
 canal oficial de privacidade — esses dados não constam do código e
@@ -12,24 +13,39 @@ seguem pendentes de decisão dos sócios antes da abertura pública. A
 política vigente (`/politica-de-dados`) já informa que o canal oficial
 ainda não foi publicado.
 
-## Veredito
+## Pendências para concluir o checklist
 
-- **Não há analytics nem rastreamento de marketing.** Nenhum Google
-  Analytics, Google Tag Manager, Plausible, PostHog, Mixpanel, Segment,
-  Hotjar, Microsoft Clarity, Meta Pixel, Sentry ou Vercel Analytics nas
-  dependências do frontend (`frontend/package.json`) ou do backend
-  (`backend/requirements.txt`), e nenhum script de terceiro de medição
-  é carregado. As fontes são locais (`next/font/local`), sem Google
-  Fonts em produção.
-- **Os únicos cookies são os de sessão**, essenciais para manter o
-  acesso autenticado (tabela abaixo).
-- **Não criar banner de cookies agora.** Sem cookie não essencial, um
-  banner de consentimento não ofereceria escolha real: recusar
-  impediria o login. O aviso proporcional já existe — a tela de login
-  informa o uso de cookies para manter o acesso e a política de dados
-  descreve cookies para manter e renovar a sessão. Se um dia entrar
-  analytics ou qualquer cookie não essencial, vale o bloqueador da
-  última seção antes de ligar.
+- **8 · Política pública e cookies — parcial.** O login e a política em
+  `/politica-de-dados` explicam a sessão em termos gerais. Falta publicar
+  os nomes, finalidades e durações efetivas dos cookies, identificar os
+  terceiros funcionais e quando recebem dados, e explicar as chaves,
+  finalidades, persistência e limpeza do `localStorage`. Conferir a
+  configuração com a operação e revisar o texto público versionado
+  (`frontend/src/legal/documents.json`) com os responsáveis antes da publicação.
+- **11 · Rastreamento — parcial.** A verificação estática cobre os padrões
+  conhecidos. A operação ainda precisa conferir as requisições e o
+  armazenamento no navegador do ambiente publicado, inclusive scripts
+  que a hospedagem possa injetar. Conferir a página inicial, o desafio
+  antirrobô, o login e o mapa.
+- **17 · Acessibilidade — parcial.** Falta validar os controles com
+  leitor de tela e revisar os textos alternativos e ícones indicados
+  abaixo.
+
+## Resultado da revisão do código
+
+- **Não identificamos analytics ou pixels de marketing.** O teste
+  `frontend/tests/rastreamentoCookies.test.mjs` percorre o código e os
+  arquivos públicos de texto, além de `frontend/package.json` e
+  `backend/requirements.txt`. Cobre, entre outros, Google Analytics,
+  GTM, Plausible, PostHog, Mixpanel, Segment, Hotjar, Clarity, Meta
+  Pixel (`fbevents`), Umami, Matomo, Sentry e Vercel Analytics
+  (`/_vercel/insights`). As fontes são locais (`next/font/local`).
+- **O aplicativo emite apenas os dois cookies de sessão** descritos
+  abaixo. O armazenamento dos provedores externos exige conferência
+  separada.
+- **Não criar banner de cookies agora.** Os dois cookies são essenciais
+  ao login. Antes de ativar qualquer medição não essencial, seguir os
+  passos da última seção.
 
 ## Cookies (essenciais, primeira parte)
 
@@ -46,13 +62,15 @@ apenas verifica a presença dos cookies para navegação
 | `autosolar_access_token` | Autenticar as chamadas à API | 30 minutos (`jwt_access_token_minutes`) |
 | `autosolar_refresh_token` | Renovar a sessão sem novo login, com rotação e detecção de reuso | 14 dias (`jwt_refresh_token_days`), com teto absoluto de sessão de 30 dias (`session_max_days`) |
 
-Durações e `SameSite` são configuráveis por ambiente; confirmar os
-valores de produção antes de publicar qualquer número para o usuário.
+O teto de sessão é aplicado por `backend/app/services/session_service.py`.
+Durações e `SameSite` são configuráveis por ambiente. Confirmar os
+valores efetivos antes de publicar os prazos.
 
 ## Armazenamento local (`localStorage`, sem envio a terceiros)
 
-Nada abaixo é cookie nem é enviado a serviço de medição; fica no
-navegador de quem usa.
+O navegador conserva as preferências, os marcadores e o contador sem
+prazo de expiração automático. Limpar os dados do site remove essas
+chaves. A sincronização de abas usa uma chave transitória.
 
 | Chave | Finalidade |
 |---|---|
@@ -85,22 +103,17 @@ navegador de quem usa.
 
 ## Texto alternativo e ícones (item 17)
 
-- Todas as imagens (`<img>`/`next/image`) têm `alt`; a logo oficial
-  (`AutoSolarLogo`) anuncia "AUTOSOLAR IA" uma vez por tema (a cópia do
-  outro tema fica `display: none`); imagem social tem `alt` exportado;
-  iframes de prévia têm `title`; SVGs informativos usam
-  `role="img"` + `aria-label`.
-- Ícones Lucide são decorativos ao lado de texto na imensa maioria dos
-  casos, mas 264 de 712 usos ainda não declaram `aria-hidden`
-  explicitamente. Correção em massa ficou fora desta tarefa leve; este
-  PR cobre um subconjunto seguro (política de dados, catálogo) e o
-  achado funcional: os botões só-ícone de diminuir/aumentar quantidade
-  de módulos em `projetos/novo` não tinham nome acessível e ganharam
-  `aria-label`.
-- Registrado sem corrigir, por colisão com PRs abertos e fora de
-  escopo: `alt` em inglês ("Logo preview"/"Assinatura preview") em
-  `perfil/page.tsx` (PRs #92/#96/#97 tocam o arquivo) e na proposta
-  comercial.
+- Na base revisada, os 10 elementos `img` e os dois componentes `Image`
+  têm `alt`. Os dois `iframe` têm `title`. A presença do atributo não
+  comprova a qualidade da descrição.
+- Em `projetos/novo`, os botões de quantidade já têm `aria-label` desde
+  o #98. Esta revisão liga “Quantidade de Módulos” ao campo numérico
+  com `htmlFor` e `id` iguais a `wizard-module-count`.
+- O #99 ampliou a cobertura dos ícones decorativos. A regra em
+  `frontend/tests/iconesAriaHidden.test.mjs` ainda permite até 11 ícones
+  sem nome ou ocultação explícita em `ProposalBrandingPanel.tsx`.
+  Revisar essa exceção e os textos em inglês das prévias do perfil
+  e da proposta comercial.
 
 ## Bloqueador: antes de qualquer rastreamento não essencial
 
