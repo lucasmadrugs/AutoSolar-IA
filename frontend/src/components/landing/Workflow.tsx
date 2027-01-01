@@ -7,8 +7,8 @@ import s from "./landing.module.css";
 
 const comparison = [
   ["Redigitar o consumo da fatura em várias planilhas.", "Reaproveitar os dados da fatura em todo o projeto."],
-  ["Desenhar o unifilar do zero ou pagar pelo desenho a cada projeto.", "Revisar os cálculos e o unifilar com o carimbo da distribuidora."],
-  ["Montar a proposta e calcular o retorno em arquivos separados.", "Gerar um PDF com economia projetada e prazo de retorno."],
+  ["Desenhar o unifilar do zero ou pagar pelo desenho a cada projeto.", "Revisar os cálculos e o unifilar no modelo validado para a concessionária e a fase do projeto."],
+  ["Montar a proposta e calcular o retorno em arquivos separados.", "Gerar um PDF com a economia estimada projetada e a previsão de retorno."],
   ["Conferir a versão de cada arquivo antes do protocolo.", "Revisar a lista de documentos e exportar o dossiê em .ZIP."],
   ["Buscar em conversas quem já assinou ou pagou.", "Ver o andamento de cada cliente no CRM, do contato à instalação."],
 ];
@@ -18,7 +18,7 @@ export function Comparison({ hasSession }: { hasSession: boolean }) {
     <section id="solucao" className={`${s.container} ${s.section}`}>
       <h2>O projetista externo sai da conta da prancha.</h2>
       <p className={s.intro}>
-        O unifilar nasce dos dados do projeto, já com o carimbo da distribuidora. A revisão e a assinatura continuam com o responsável técnico.
+        O unifilar nasce dos dados do projeto, no modelo validado para a concessionária e a fase — onde ainda não há modelo validado, a plataforma declara a limitação em vez de improvisar. A revisão e a assinatura continuam com o responsável técnico.
       </p>
       <div className={s.comparison}>
         <h3>Hoje, na planilha e no CAD</h3>
@@ -55,8 +55,8 @@ function Crm() {
 
 const products = [
   {
-    name: "Leitura da fatura",
-    description: "Extraia consumo, tarifa e classe de uma conta em PDF ou imagem. Confira os dados antes de calcular.",
+    name: "Dados da fatura",
+    description: "Registre e confira consumo, tarifa e classe da conta. No beta fechado, a conferência dos dados é manual, antes de qualquer cálculo.",
     visual: <Invoice />,
   },
   {
@@ -66,7 +66,7 @@ const products = [
   },
   {
     name: "Proposta comercial em PDF",
-    description: "Apresente o investimento, a economia projetada e o payback ao cliente, considerando a transição tarifária da Lei 14.300.",
+    description: "Apresente o investimento, a economia estimada e o payback projetado ao cliente, com as premissas impressas e a transição tarifária da Lei 14.300. Estimativa não é promessa de retorno.",
     visual: <Projection />,
   },
   {
@@ -119,7 +119,7 @@ export function Steps() {
         {[
           ["Confira a fatura", "Histórico de consumo, unidade consumidora e distribuidora."],
           ["Revise cálculo e proposta", "Dimensionamento elétrico e premissas financeiras, com a sua equipe."],
-          ["Exporte o dossiê", "Documentos reunidos para protocolo e cliente atualizado no CRM."],
+          ["Exporte o dossiê", "Documentos reunidos para o integrador revisar e protocolar, e cliente atualizado no CRM."],
         ].map(([title, text], i) => (
           <li key={title}><span>Passo {i + 1} de 3</span><h3>{title}</h3><p>{text}</p></li>
         ))}
