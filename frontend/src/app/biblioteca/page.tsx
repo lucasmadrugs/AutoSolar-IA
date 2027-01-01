@@ -129,6 +129,16 @@ export default function BibliotecaPage() {
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
 
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const ready = !loading && !loadFailed;
+
+  function retryLoad() {
+    setLoading(true);
+    setLoadFailed(false);
+    setReloadKey((k) => k + 1);
+  }
+
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
@@ -190,32 +200,27 @@ export default function BibliotecaPage() {
         setUtilityGroups(concRes.groups);
         setDiagramLibrary(diagRes);
         setNormasData(normasRes);
-        if (
+      })
+      .catch(() => {
+        if (active) setLoadFailed(true);
+      })
+      .finally(() => {
+        if (!active) return;
+        if (reloadKey === 0 && (
           requestedTab === "kits" ||
           requestedTab === "normas" ||
           requestedTab === "diagrams" ||
           requestedTab === "inmetro" ||
           requestedTab === "datasheets"
-        ) {
+        )) {
           setActiveTab(requestedTab);
         }
-        setErrorMsg(null);
-      })
-      .catch((err) => {
-        if (!active) return;
-        setErrorMsg(
-          err instanceof Error
-            ? err.message
-            : "Não foi possível carregar os acervos da Biblioteca Técnica.",
-        );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadKey]);
 
   const reloadEquipmentOnly = useCallback(async () => {
     const docsRes = await listEquipmentLibrary();
@@ -236,8 +241,8 @@ export default function BibliotecaPage() {
       setSyncFeedback(
         `Sincronização concluída: ${res.total_synced} equipamentos ativos de ${res.suppliers_count} grandes fornecedores (${res.official_datasheets_count} datasheets oficiais).`,
       );
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Erro ao sincronizar fornecedores.");
+    } catch {
+      setErrorMsg("Erro ao sincronizar fornecedores.");
     } finally {
       setSyncing(false);
     }
@@ -248,8 +253,8 @@ export default function BibliotecaPage() {
     try {
       await deleteEquipmentDocument(docId);
       setEquipmentDocs((prev) => prev.filter((item) => item.id !== docId));
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Erro ao excluir equipamento.");
+    } catch {
+      setErrorMsg("Erro ao excluir equipamento.");
     } finally {
       setDeletingDocId(null);
     }
@@ -265,8 +270,8 @@ export default function BibliotecaPage() {
         sheetFormat,
         includeStringBox: true,
       });
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Falha ao baixar modelo .DXF.");
+    } catch {
+      setErrorMsg("Falha ao baixar modelo .DXF.");
     } finally {
       setDownloadingDxfKey(null);
     }
@@ -520,9 +525,9 @@ export default function BibliotecaPage() {
   );
 
   const totalConcessionariasCount =
-    normasData?.kpis.total_concessionarias ?? (concessionarias.length || 66);
+    normasData?.kpis.total_concessionarias ?? concessionarias.length;
   const totalDiagramUtilitiesCount =
-    diagramLibrary?.total_utilities ?? (concessionarias.length || 66);
+    diagramLibrary?.total_utilities ?? concessionarias.length;
 
   return (
     <div className="space-y-6">
@@ -533,7 +538,7 @@ export default function BibliotecaPage() {
             Biblioteca Técnica
           </h1>
           <p className="max-w-2xl text-sm text-[var(--ink-muted)]">
-            Datasheets separados por fornecedor, normas e modelos das {totalConcessionariasCount} concessionárias, diagramas ABNT e documentação INMETRO.
+            Datasheets separados por fornecedor, normas e modelos das concessionárias, diagramas ABNT e documentação INMETRO.
           </p>
         </div>
 
@@ -545,7 +550,7 @@ export default function BibliotecaPage() {
               variant="outline"
               size="sm"
               onClick={handleSyncCatalog}
-              disabled={syncing || loading}
+              disabled={syncing || !ready}
             >
               {syncing ? (
                 <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -610,13 +615,13 @@ export default function BibliotecaPage() {
       )}
 
       {/* KPIs compactos do acervo (incluindo cobertura normativa) */}
-      <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:grid-cols-5">
+      {ready && <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:grid-cols-5">
         <div className="rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] p-4">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
             Datasheets &amp; Equip.
           </p>
           <p className="mt-1 font-sans text-2xl font-extrabold tabular-nums text-[var(--ink)]">
-            {loading ? "—" : equipmentDocs.length}
+            {equipmentDocs.length}
           </p>
           <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
             {moduleCount} módulos · {inverterCount} inversores
@@ -639,7 +644,7 @@ export default function BibliotecaPage() {
           </p>
           <div className="mt-1 flex items-baseline gap-1.5">
             <p className="font-sans text-2xl font-extrabold tabular-nums text-[var(--ink)]">
-              {loading ? "—" : (normasData?.kpis.total_documentos ?? 0)}
+              {(normasData?.kpis.total_documentos ?? 0)}
             </p>
             <span className="font-mono text-[11px] font-bold text-[var(--ink-muted)]">
               · {totalConcessionariasCount} conc.
@@ -665,7 +670,7 @@ export default function BibliotecaPage() {
             Fornecedores BR
           </p>
           <p className="mt-1 font-sans text-2xl font-extrabold tabular-nums text-[var(--ink)]">
-            {loading ? "—" : suppliers.length}
+            {suppliers.length}
           </p>
           <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
             {customDocs.length > 0
@@ -679,7 +684,7 @@ export default function BibliotecaPage() {
             Modelos de Diagramas
           </p>
           <p className="mt-1 font-sans text-2xl font-extrabold tabular-nums text-[var(--ink)]">
-            {loading ? "—" : (diagramLibrary?.total_models ?? 0) + (diagramLibrary?.universal_models?.length ?? 3)}
+            {(diagramLibrary?.total_models ?? 0) + (diagramLibrary?.universal_models?.length ?? 3)}
           </p>
           <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
             3 tipos × {totalDiagramUtilitiesCount + 1} padrões · {utilitiesWithOfficialCount} c/ oficial
@@ -691,13 +696,13 @@ export default function BibliotecaPage() {
             Documentos INMETRO
           </p>
           <p className="mt-1 font-sans text-2xl font-extrabold tabular-nums text-[var(--success-text)]">
-            {loading ? "—" : inmetroPdfCount}
+            {inmetroPdfCount}
           </p>
           <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
             Portaria INMETRO nº 140/2022
           </p>
         </div>
-      </div>
+      </div>}
 
       {/* Seções da biblioteca */}
       <div
@@ -766,7 +771,7 @@ export default function BibliotecaPage() {
                 )}
               aria-hidden="true" />
               <span>{tab.label}</span>
-              {tab.count !== undefined && (
+              {ready && tab.count !== undefined && (
                 <span
                   className={cn(
                     "rounded-[var(--radius-stamp)] px-1.5 py-0.5 text-[10px] font-mono font-bold tabular-nums",
@@ -785,8 +790,14 @@ export default function BibliotecaPage() {
       {activeTab === "kits" ? <KitCatalog /> : loading ? (
         <div role="status" aria-busy="true" className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-[var(--radius-sheet)] border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--ink-muted)]">
           <Loader2 className="h-6 w-6 animate-spin text-[var(--amber-600)] motion-reduce:animate-none" aria-hidden="true" />
-          <span>Carregando datasheets, normas das {totalConcessionariasCount} concessionárias, diagramas e registros INMETRO...</span>
+          <span>Carregando datasheets, normas, diagramas e registros INMETRO…</span>
         </div>
+      ) : loadFailed ? (
+        <StatusAlert
+          severity="blocking"
+          title="Não foi possível carregar a Biblioteca. Verifique sua conexão e tente novamente."
+          action={<Button type="button" onClick={retryLoad}>Tentar novamente</Button>}
+        />
       ) : (
         <>
           {/* ==================== ABA 1: DATASHEETS POR FORNECEDOR ==================== */}
@@ -940,11 +951,20 @@ export default function BibliotecaPage() {
                 <div className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface)] px-6 py-12 text-center">
                   <FileText className="mx-auto h-8 w-8 text-[var(--ink-muted)]" aria-hidden="true" />
                   <p className="mt-2 text-sm font-bold text-[var(--ink)]">
-                    Nenhum datasheet encontrado com os filtros atuais.
+                    {equipmentDocs.length ? "Nenhum datasheet encontrado com os filtros atuais." : "Nenhum equipamento cadastrado."}
                   </p>
-                  <p className="mt-1 text-xs text-[var(--ink-muted)]">
-                    Limpe a busca ou clique no botão Cadastrar Equipamento no topo para adicionar um novo módulo ou inversor.
-                  </p>
+                  {equipmentDocs.length ? (
+                    <Button type="button" variant="outline" className="mt-3" onClick={() => {
+                      setDsSearch("");
+                      setSelectedSupplier("ALL");
+                      setDsCategory("ALL");
+                      setDsPopularOnly(false);
+                    }}>Limpar filtros</Button>
+                  ) : (
+                    <Button type="button" className="mt-3" onClick={() => setRegisterModalOpen(true)}>
+                      Cadastrar equipamento
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -1434,7 +1454,23 @@ export default function BibliotecaPage() {
 
                 {filteredConcessionarias.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface)] px-6 py-10 text-center text-sm text-[var(--ink-muted)]">
-                    Nenhuma concessionária encontrada para os filtros selecionados.
+                    {concessionarias.length ? (
+                      <>
+                        <p>Nenhuma concessionária encontrada para os filtros selecionados.</p>
+                        <Button type="button" variant="outline" className="mt-3" onClick={() => {
+                          setDiagSearch("");
+                          setDiagUf("ALL");
+                          setDiagGroup("ALL");
+                          setDiagOfficialFilter("ALL");
+                          setDiagTypeFilter("ALL");
+                        }}>Limpar filtros</Button>
+                      </>
+                    ) : (
+                      <>
+                        <p>Nenhuma concessionária disponível no momento.</p>
+                        <Button type="button" variant="outline" className="mt-3" onClick={retryLoad}>Atualizar biblioteca</Button>
+                      </>
+                    )}
                   </div>
                 ) : (
                   <>
@@ -1816,7 +1852,22 @@ export default function BibliotecaPage() {
               <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
                 {filteredInmetroDocs.length === 0 ? (
                   <div className="px-6 py-12 text-center text-sm text-[var(--ink-muted)]">
-                    Nenhum documento INMETRO encontrado para os filtros informados.
+                    {equipmentDocs.length ? (
+                      <>
+                        <p>Nenhum documento INMETRO encontrado para os filtros informados.</p>
+                        <Button type="button" variant="outline" className="mt-3" onClick={() => {
+                          setInmetroSearch("");
+                          setInmetroSupplier("ALL");
+                          setInmetroCategory("ALL");
+                          setInmetroSource("ALL");
+                        }}>Limpar filtros</Button>
+                      </>
+                    ) : (
+                      <>
+                        <p>Nenhum registro INMETRO disponível no momento.</p>
+                        <Button type="button" variant="outline" className="mt-3" onClick={retryLoad}>Atualizar biblioteca</Button>
+                      </>
+                    )}
                   </div>
                 ) : (
                   <div className="divide-y divide-[var(--border)]">
