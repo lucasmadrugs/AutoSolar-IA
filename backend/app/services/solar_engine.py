@@ -16,6 +16,7 @@ from app.services.concessionarias_rules import get_concessionaria_rule, requires
 from app.services.irradiation import reference
 from app.services.equipment_library import (
     exact_document,
+    module_registry_warning,
     verified_catalog_document,
     get_accessible_equipment_doc,
 )
@@ -182,7 +183,7 @@ def _parse_first_number(text: str, default: float) -> float:
 
 
 def _module_spec_from_doc(doc: EquipmentDocument, fallback_wp: int) -> dict[str, Any]:
-    verified = verified_catalog_document(doc)
+    verified = verified_catalog_document(doc, require_registry=True)
     s = doc.specs_json or {}
     wp = int(_parse_first_number(str(s.get("power_wp") or doc.power_label), float(fallback_wp)))
     wp = max(330, min(750, wp))
@@ -192,6 +193,7 @@ def _module_spec_from_doc(doc: EquipmentDocument, fallback_wp: int) -> dict[str,
     isc = float(s.get("isc") or s.get("isc_a") or round(imp * 1.06, 2))
     return {
         "doc_id": doc.id,
+        "verified_sheet": verified or verified_catalog_document(doc),
         "brand": doc.brand,
         "model": doc.model_name,
         "power_wp": wp,
@@ -764,8 +766,10 @@ def calculate_quick_sizing(
     )
 
     verified_inv = selected_inv_doc and verified_catalog_document(selected_inv_doc)
-    if not module_spec.get("inmetro_registry") or not verified_inv:
-        notes.append("Modelo não verificado. Confira as fichas e os registros INMETRO dos modelos exatos antes da revisão.")
+    if not module_spec.get("verified_sheet") or not verified_inv:
+        notes.append("Modelo não verificado. Confira as fichas dos modelos exatos e o registro INMETRO do inversor.")
+    if module_spec.get("verified_sheet") and not module_spec.get("inmetro_registry"):
+        notes.append(module_registry_warning())
     return QuickSizingResponse(
         irradiation_source="Estimativa regional" if daily_hsp else "Referência da concessionária",
         utility_company=payload.utility_company,

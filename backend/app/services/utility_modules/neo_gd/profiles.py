@@ -96,9 +96,12 @@ UPLOADS = {
     "neo_contrato": "Contrato social ou estatuto (PJ)",
     "neo_ficha_modulo": "Datasheet do módulo exato",
     "neo_ficha_inversor": "Datasheet do inversor exato",
-    "neo_registro_modulo": "Consulta INMETRO do módulo exato",
+    "neo_registro_modulo": "Consulta INMETRO do módulo (legado)",
     "neo_registro_inversor": "INMETRO ou certificado do inversor na tensão de conexão",
 }
+
+# Mantenha a chave antiga para retenção e isolamento dos arquivos já enviados.
+CONNECTION_UPLOADS = {kind: label for kind, label in UPLOADS.items() if kind != "neo_registro_modulo"}
 
 SPECIAL = (
     "MT ou minigeração", "Barramento comum", "Transformador particular ou subestação",
@@ -138,7 +141,7 @@ METER_BREAKER_EVIDENCE = {
 REVIEW = {
     "neo_art_kw": ("Potência declarada na ART/TRT (kW)", "number"),
     "neo_quitacao": ("Conferi a ART/TRT e os requisitos de assinatura e quitação aplicáveis no portal", "boolean"),
-    "neo_conferencia": ("Conferi modelos exatos, tensão, registro INMETRO/certificado, anexos e assinaturas", "boolean"),
+    "neo_conferencia": ("Conferi fabricante, código e modelo nas fichas oficiais, tensão, registro ou certificado do inversor, anexos e assinaturas", "boolean"),
     "neo_diagrama": ("Conferi o unifilar completo e a evidência escrita medidor × disjuntor", "boolean"),
     "neo_reanexo": ("Baixei os modelos do portal, conferi, assinei e reanexei sem mudar nomes", "boolean"),
 }
@@ -226,12 +229,12 @@ def configure(manifest, code):
             titulo="Conferir documentos",
             descricao=(
                 "Envie os modelos oficiais baixados do portal, ART/TRT, procuração (quando solicitante ≠ titular), "
-                "INMETRO/datasheets e registre a confirmação escrita da ordem medidor × disjuntor."
+                "fichas oficiais e comprovação do inversor. Registre a confirmação escrita da ordem medidor × disjuntor."
             ),
             quando_se_aplica="Elektro BT",
             campos_ids=list(conference_fields),
             documentos_ids=["neoenergia_unifilar_doc", "neoenergia_procuracao_doc"],
-            uploads_ids=[*UPLOADS, "identificacao_titular", "procuracao_assinada", "art_assinada"],
+            uploads_ids=[*CONNECTION_UPLOADS, "identificacao_titular", "procuracao_assinada", "art_assinada"],
             observacoes_norma=[profile.portal],
         ),
         SubetapaDocumento(

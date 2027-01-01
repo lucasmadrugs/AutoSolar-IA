@@ -337,8 +337,11 @@ def simulate(db, project, config, *, legacy=False):
         s["inverter_power_kw"] += extra.units * spec["power_kw"]
     from app.services.engineering_validations import active_certificate
     for doc in docs:
-        if doc and doc.integrador_id and not (doc.datasheet_url and active_certificate(doc, doc.model_name)):
-            warn("documento_" + doc.category, f"{doc.model_name} · Confira datasheet e INMETRO antes do protocolo.")
+        if doc and doc.integrador_id:
+            if doc.category == "module":
+                warn("documento_module", f"{doc.model_name} · Confira fabricante, código e ficha oficial do módulo.")
+            elif not (doc.datasheet_url and active_certificate(doc, doc.model_name)):
+                warn("documento_inverter", f"{doc.model_name} · Confira datasheet e INMETRO do inversor antes do protocolo.")
     if (
         v["architecture"] == "Microinversor"
         and i.get("modules_per_unit")

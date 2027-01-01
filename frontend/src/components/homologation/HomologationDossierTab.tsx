@@ -715,7 +715,7 @@ export function HomologationDossierTab({
             <div className="sm:col-span-2 flex items-start gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--ink-muted)]">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" aria-hidden="true" />
               <span>
-                Os certificados INMETRO pré-cadastrados na biblioteca servem apenas como referência de estudo até validação com o extrato oficial do portal registro.inmetro.gov.br.
+                Confira os modelos e as fichas oficiais. Para conexão, verifique a comprovação do inversor exigida pela concessionária. O aviso de INMETRO do módulo trata da comercialização e não impede exportar.
               </span>
             </div>
           </CardContent>

@@ -88,7 +88,7 @@
       "connection_type": "Bifásico",
       "dc_cable_distance_m": 12.0,
       "dc_cable_section_mm2": 6.0,
-      "documents_hash": "87a6eb512e5ce7ced6e8f6dfbe7ff3d864a0fb143070ff0d90641ff9427b65a5",
+      "documents_hash": "84792e9ca8370bdbe0413e17e6721fa7e388ce0706551188020f9d0fba1a0e2c",
       "entrance_breaker_a": 50,
       "entrance_environment": "urbano_sem_pda",
       "grid_voltage": "127/220",
@@ -195,7 +195,6 @@
       ],
       "inverter_power_kw": 4.0,
       "pronto_blocker_codes": [
-        "EQUIPAMENTO_SEM_INMETRO",
         "PREMISSA_INVERTER_STRINGS_PER_MPPT"
       ],
       "rules_version": "eng-bt-v1.1",
@@ -459,7 +458,7 @@
       "connection_type": "Bifásico",
       "dc_cable_distance_m": 12.0,
       "dc_cable_section_mm2": 6.0,
-      "documents_hash": "84736ba56ebc08809c57f92d8ff55a23a51ee3c9f694b0daafabf80ecd443a48",
+      "documents_hash": "f042033e5bc1f16705433507d4e5e5b671bc3752f767e43a5e16570e8a9109fa",
       "entrance_breaker_a": 50,
       "entrance_environment": "urbano_sem_pda",
       "grid_voltage": "127/220",

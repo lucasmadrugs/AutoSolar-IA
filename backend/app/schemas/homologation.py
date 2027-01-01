@@ -197,6 +197,7 @@ class DossierPackageFileItem(BaseModel):
 
 
 class HomologationDossierResponse(EntryData):
+    avisos_equipamentos: list[str] = Field(default_factory=list)
     art_review: dict = Field(default_factory=dict)
     art_differences: list[str] = Field(default_factory=list)
     official_forms: OfficialForms | None = None

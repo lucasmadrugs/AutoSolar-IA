@@ -202,8 +202,9 @@ def _system(p, a, kit, conservative):
     rows = ""
     for item in kit:
         is_module = item.category == "module"
+        registry = f'<br><span class="small">INMETRO {esc(item.registry)}</span>' if item.registry else ""
         rows += f"""<tr><td><b>{'Módulo' if is_module else 'Inversor'}</b><br>{esc(item.brand)}</td>
-          <td>{esc(item.model)}<br><span class="small">INMETRO {esc(item.registry)}</span></td>
+          <td>{esc(item.model)}{registry}</td>
           <td class="num">{item.quantity}</td><td class="num">{_number(item.power)} {'Wp' if is_module else 'kW'}</td>
           <td class="num">{_number(item.warranty)} anos</td></tr>"""
     process = _steps([

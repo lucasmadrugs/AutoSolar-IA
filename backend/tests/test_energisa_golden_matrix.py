@@ -536,11 +536,12 @@ def _build_scenarios() -> dict[str, dict]:
     p10_ds, c10_ds, m10_ds, i10_ds = _base_project(
         mod_doc=SimpleNamespace(id="mod-nods", integrador_id="golden-tenant", model_name="CS6W-555MS", datasheet_url=None, inmetro_url="/private/m.pdf", inmetro_registry="001/2026", specs_json={"inmetro_status": "ativo"}),
     )
+    # A ausência e a inatividade que impedem conexão são as do inversor.
     p10_inm, c10_inm, m10_inm, i10_inm = _base_project(
-        mod_doc=SimpleNamespace(id="mod-noinm", integrador_id="golden-tenant", model_name="CS6W-555MS", datasheet_url="/private/m.pdf", inmetro_url=None, inmetro_registry="", specs_json={}),
+        inv_doc=SimpleNamespace(id="inv-noinm", integrador_id="golden-tenant", model_name="SG4K-D", datasheet_url="/private/i.pdf", inmetro_url=None, inmetro_registry="", specs_json={}),
     )
     p10_ina, c10_ina, m10_ina, i10_ina = _base_project(
-        mod_doc=SimpleNamespace(id="mod-ina", integrador_id="golden-tenant", model_name="CS6W-555MS", datasheet_url="/private/m.pdf", inmetro_url="/private/inm.pdf", inmetro_registry="001/2026", specs_json={"inmetro_status": "inativo"}),
+        inv_doc=SimpleNamespace(id="inv-ina", integrador_id="golden-tenant", model_name="SG4K-D", datasheet_url="/private/i.pdf", inmetro_url="/private/inm.pdf", inmetro_registry="002/2026", specs_json={"inmetro_status": "inativo"}),
     )
     p10_div, c10_div, m10_div, i10_div = _base_project(
         mod_doc=SimpleNamespace(id="mod-div", integrador_id="golden-tenant", model_name="MODELO DIVERGENTE", datasheet_url="/private/m.pdf", inmetro_url="/private/inm.pdf", inmetro_registry="001/2026", specs_json={"inmetro_status": "ativo"}),

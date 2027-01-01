@@ -6,9 +6,12 @@
 
 - Marca e modelo exatos, com normalização apenas de hífen/espaço quando ela leva a um único modelo.
 - Datasheet oficial do fabricante com a variante/potência exata e especificações elétricas completas.
-- Registro INMETRO ativo, com o modelo nominalmente listado na linha vigente.
+- Inversor · Registro INMETRO ativo, com o modelo nominalmente listado na linha vigente. Para conexão, conferir certificado ou registro segundo a concessionária.
+- Módulo · A decisão de produto de Lucas em 31/12/2026 mantém fabricante, código exato, origem e datasheet oficial conferido por hash. INMETRO ausente, inativo ou sem prova gera um aviso sobre comercialização na ficha e na revisão final. A proposta e o dossiê não dependem desse registro. O sistema só identifica um registro como ativo quando a consulta exata é comprovada.
 - Divergência só de peso ou erro descritivo da Aldo vira alerta registrado, não veto, quando identidade e dados elétricos fecham.
-- Sufixo/variante ambígua, tensão/fase/potência incompatível, registro inativo, modelo ausente no INMETRO, ficha de outra variante ou especificação obrigatória faltante continuam bloqueando.
+- Sufixo ou variante ambígua, tensão, fase ou potência incompatível, ficha de outra variante ou especificação obrigatória faltante continuam bloqueando. Para inversores, continuam bloqueando também registro inativo e modelo ausente no INMETRO.
+
+**Escopo da decisão.** A Portaria Inmetro 140/2022 trata da conformidade dos equipamentos para comercialização. A revisão dos requisitos de conexão informada por Lucas não identificou obrigação de anexar a consulta do módulo no recorte pesquisado. Isso não atesta a regularidade comercial do produto. Para os requisitos do inversor, consultar a [revisão ESS](../../backend/app/services/ess_review.py) (NDU 013 v9.0), o [perfil CPFL](../../backend/app/services/utility_modules/cpfl.py) (GED 15303 v13.0 §6.8.6) e as [fontes Neoenergia](../../backend/app/services/utility_modules/neo_gd/profiles.py) (DIS-NOR-031 e cartilha Elektro). A conferência manual da Elektro preserva as duas fichas e o comprovante do inversor no pacote.
 
 ## Modelos liberados
 

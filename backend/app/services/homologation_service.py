@@ -33,7 +33,6 @@ from app.schemas.homologation import (
     ComplianceCheckItem,
     DossierPackageFileItem,
     EngineeringCalculationSummary,
-    EquipmentDocumentResponse,
     HomologationConfigInput,
     HomologationDossierResponse,
 )
@@ -49,6 +48,7 @@ from app.services.concessionarias_rules import ConcessionariaCadRule, get_conces
 from app.services.equipment_library import (
     build_datasheets_and_inmetro_bundle_pdf,
     equipment_documents_linked,
+    equipment_response,
     match_project_equipment_docs,
 )
 from app.services.engineering_engine import compute_engineering_result
@@ -591,19 +591,20 @@ def evaluate_homologation_dossier(
     inmetro_detail = (
         "Fichas e documentos aplicáveis vinculados. Confira a validade dos registros."
         if inmetro_ok
-        else f"Modelo não verificado. Confira modelo exato, ficha oficial e registro INMETRO ativo para: {'; '.join(missing_models)}. Referências do catálogo não comprovam registro."
+        else f"Modelo não verificado. Confira fabricante, código exato e ficha oficial. {'; '.join(missing_models)}."
+             + (" Confira também a comprovação INMETRO do inversor." if not has_inv_ok else "")
     )
     if bom:
         inmetro_detail += " Inversor principal · " + v["inmetro"]
     checklist.append(
         ComplianceCheckItem(
             code="INMETRO_DOCS",
-            title="Datasheets e Registros INMETRO (Portaria 140/2022)",
+            title="Fichas dos equipamentos e comprovação INMETRO do inversor",
             status="ok" if inmetro_ok else "warning",
             bucket="informacao" if inmetro_ok else "bloqueia_protocolo",
             detail=inmetro_detail,
             recommendation=None if inmetro_ok else (
-                "Anexe os PDFs oficiais (datasheet + consulta INMETRO) no Bloco 2 (Conferir documentos)."
+                "Anexe as duas fichas oficiais e a comprovação do inversor no Bloco 2 (Conferir documentos)."
                 if is_elektro
                 else "Cadastre os PDFs oficiais na Biblioteca de Equipamentos."
             ),
@@ -918,10 +919,10 @@ def evaluate_homologation_dossier(
         ),
         DossierPackageFileItem(
             filename="05_Datasheets_e_Inmetro.pdf",
-            title="Datasheets e Registros INMETRO (Portaria 140/2022)",
+            title="Fichas dos equipamentos e comprovação do inversor",
             file_type="PDF",
             status="ready" if inmetro_ok else "warning",
-            note="Módulo + Inversor mesclados da Biblioteca local",
+            note=inmetro_detail,
         ),
         *(
             [
@@ -1110,8 +1111,9 @@ def evaluate_homologation_dossier(
         credit_allocation_sum_pct=alloc_sum,
         entrance_photo_url=cfg.entrance_photo_url,
         breaker_photo_url=cfg.breaker_photo_url,
-        linked_module_doc=EquipmentDocumentResponse.model_validate(mod_doc) if mod_doc else None,
-        linked_inverter_doc=EquipmentDocumentResponse.model_validate(inv_doc) if inv_doc else None,
+        linked_module_doc=equipment_response(mod_doc) if mod_doc else None,
+        linked_inverter_doc=equipment_response(inv_doc) if inv_doc else None,
+        avisos_equipamentos=[a.detail for a in eng.alerts if a.code == "MODULO_INMETRO_AVISO"],
         calculations=calculations,
         checklist=checklist,
         checklist_passed=passed_count,
@@ -1452,7 +1454,6 @@ def generate_technical_memorial_pdf(
             return "Modelo não verificado"
         return doc.inmetro_registry or "Modelo não verificado"
 
-    mod_ref = registry(dossier.linked_module_doc)
     inv_ref = registry(dossier.linked_inverter_doc)
     inv_protection = "Proteção 27/59/81O/81U + Anti-ilhamento NBR IEC 62116"
     if bom:
@@ -1637,7 +1638,7 @@ def generate_technical_memorial_pdf(
 
   <h2>8. Certificação INMETRO (Portaria 140/2022)</h2>
   <div class="box">
-    <div class="kv"><span>Módulo Fotovoltaico</span><strong>{_esc(dossier.linked_module_doc.model_name if dossier.linked_module_doc else calc.module_model)} · INMETRO: {_esc(mod_ref)}</strong></div>
+    <div class="kv"><span>Módulo Fotovoltaico</span><strong>{_esc(dossier.linked_module_doc.model_name if dossier.linked_module_doc else calc.module_model)}</strong></div>
     <div class="kv"><span>Inversor Interativo</span><strong>{_esc(dossier.linked_inverter_doc.model_name if dossier.linked_inverter_doc else project.inverter_model)} · INMETRO: {_esc(inv_ref)}</strong></div>
   </div>
 
@@ -1755,7 +1756,7 @@ def generate_access_form_pdf(
         proc_mark = "X" if not resolve_applicant_is_holder(project) else " "
         attachments = (
             f"[ X ] Memorial Descritivo Técnico e de Cálculo &nbsp;&nbsp; [ X ] Diagrama Unifilar (CAD/PDF) &nbsp;&nbsp; [{art_mark}] ART/TRT emitida no conselho<br/>"
-            f"[ {inmetro} ] Certificados INMETRO (Portaria 140/2022) e Datasheets &nbsp;&nbsp; [ {proc_mark} ] Procuração do Titular &nbsp;&nbsp; [ {'X' if dossier.remote_self_consumption else ' '} ] Lista de Rateio de Créditos"
+            f"[ {inmetro} ] INMETRO do inversor e fichas técnicas &nbsp;&nbsp; [ {proc_mark} ] Procuração do Titular &nbsp;&nbsp; [ {'X' if dossier.remote_self_consumption else ' '} ] Lista de Rateio de Créditos"
         )
     html_doc = f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"/>

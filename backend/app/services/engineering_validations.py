@@ -56,7 +56,7 @@ NORMATIVE_SOURCES: dict[str, dict[str, Any]] = {
     },
     "equipment_docs": {
         "norm_ref": "Portarias INMETRO 140/2022 e 515/2023",
-        "detail": "Exige datasheet, certificado INMETRO ativo e modelo idêntico ao projetado.",
+        "detail": "Fichas dos modelos exatos e comprovação INMETRO do inversor.",
         "uncertainty": None,
     },
 }
@@ -96,7 +96,7 @@ def active_certificate(doc: Any, model: str) -> bool:
     if not doc or not _models_compatible(model, getattr(doc, "model_name", "")):
         return False
     if getattr(doc, "integrador_id", None) is None:
-        return verified_catalog_document(doc) and bool(doc.id) and (doc.specs_json or {}).get("inmetro_status") == "Ativo"
+        return verified_catalog_document(doc, require_registry=True) and bool(doc.id) and (doc.specs_json or {}).get("inmetro_status") == "Ativo"
     # Ficha enviada pelo integrador exige conferência registrada no projeto.
     # specs_json é informado pelo próprio usuário e não certifica um upload.
     from app.models.equipment_document import EquipmentDocument
@@ -547,29 +547,28 @@ def evaluate_electrical_validations(
                 source_rule="datasheet_required",
             )
         )
-    if not eq.module_has_inmetro or not eq.inverter_has_inmetro:
+    if not eq.inverter_has_inmetro:
         pronto.append(
             EngineeringFinding(
                 code="EQUIPAMENTO_SEM_INMETRO",
-                title="Certificado INMETRO pendente",
-                detail="Anexe o certificado INMETRO válido (Portarias 140/2022 e 515/2023) de módulo e inversor.",
+                title="Comprovação INMETRO do inversor pendente",
+                detail="Comprove o registro do inversor exato conforme a documentação da concessionária.",
                 norm_ref=NORMATIVE_SOURCES["equipment_docs"]["norm_ref"],
                 severity="pronto_blocker",
                 source_rule="inmetro_cert_required",
             )
         )
-    for label, status in (("módulo", eq.module_inmetro_status), ("inversor", eq.inverter_inmetro_status)):
-        if status and status.strip().lower() in INACTIVE_INMETRO_STATUSES:
-            hard.append(
-                EngineeringFinding(
-                    code="INMETRO_NAO_ATIVO",
-                    title=f"Registro INMETRO não ativo ({label})",
-                    detail=f"Status informado para o {label}: '{status}'.",
-                    norm_ref=NORMATIVE_SOURCES["equipment_docs"]["norm_ref"],
-                    severity="hard_blocker",
-                    source_rule="inmetro_active",
-                )
+    if eq.inverter_inmetro_status.strip().casefold() in INACTIVE_INMETRO_STATUSES:
+        hard.append(
+            EngineeringFinding(
+                code="INMETRO_NAO_ATIVO",
+                title="Registro INMETRO não ativo (inversor)",
+                detail=f"Status informado para o inversor: '{eq.inverter_inmetro_status}'.",
+                norm_ref=NORMATIVE_SOURCES["equipment_docs"]["norm_ref"],
+                severity="hard_blocker",
+                source_rule="inmetro_active",
             )
+        )
     for label, proj_model, doc_model, doc, cfg_key in (
         ("módulo", eq.module_model, eq.module_doc_model, mod_doc, "module_doc_id"),
         ("inversor", eq.inverter_model, eq.inverter_doc_model, inv_doc, "inverter_doc_id"),

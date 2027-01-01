@@ -387,7 +387,7 @@ export function RegisterEquipmentForm({
 
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label htmlFor="reg-eq-inmetro" className="text-xs font-semibold text-[var(--ink)]">
-                    Nº Registro INMETRO (Portaria nº 140/2022)
+                    Nº Registro INMETRO {category === "module" ? "(opcional)" : "(Portaria nº 140/2022)"}
                   </Label>
                   <Input
                     id="reg-eq-inmetro"
@@ -635,7 +635,7 @@ export function RegisterEquipmentForm({
               {/* Upload Documentação INMETRO PDF */}
               <div>
                 <Label className="mb-1.5 block text-xs font-semibold text-[var(--ink)]">
-                  Documentação / Certificado INMETRO (PDF)
+                  Documentação / Certificado INMETRO (PDF{category === "module" ? ", opcional" : ""})
                 </Label>
                 <input
                   ref={inmetroInputRef}
@@ -775,7 +775,7 @@ export function RegisterEquipmentForm({
         <CardContent>
           {customDocs.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-subtle)] px-4 py-8 text-center text-xs text-[var(--ink-muted)]">
-              Você ainda não cadastrou equipamentos próprios. Preencha o formulário acima para incluir seus módulos e inversores com datasheet e certificado INMETRO.
+              Você ainda não cadastrou equipamentos próprios. Informe o modelo exato e a ficha oficial. Para inversores, confira também a comprovação INMETRO.
             </div>
           ) : (
             <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)]">

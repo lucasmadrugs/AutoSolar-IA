@@ -125,6 +125,7 @@ class PendenciaItem(BaseModel):
 
 
 class RevisaoFinalPayload(BaseModel):
+    avisos_equipamentos: list[str] = Field(default_factory=list)
     estado_prontidao: EstadoProntidao
     rotulo_prontidao: str
     apto_para_protocolo: bool

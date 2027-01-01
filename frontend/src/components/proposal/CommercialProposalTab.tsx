@@ -555,6 +555,12 @@ export function CommercialProposalTab({
             </div>
           </div>
 
+          {!!analysis.export_warnings?.length && (
+            <div id="proposal-warnings" role="status" className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-4 text-sm text-[var(--ink)]">
+              <strong>Aviso sem bloqueio de exportação</strong>
+              {analysis.export_warnings.map(warning => <p key={warning}>{warning}</p>)}
+            </div>
+          )}
           {!!analysis.export_issues?.length && (
             <div id="proposal-pending" role="status" className="rounded-lg border border-[var(--amber-border)] bg-[var(--amber-bg)] p-4 text-sm text-[var(--ink)]">
               <strong>Simulação disponível. Antes de baixar o PDF, revise estes dados.</strong>

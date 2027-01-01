@@ -25,7 +25,7 @@ TERMS = {
 }
 
 
-def install_catalog(engine, tmp_path, monkeypatch):
+def install_catalog(engine, tmp_path, monkeypatch, *, module_registry=True):
     assert engine.dialect.name == "sqlite"
     directory = tmp_path / "catalogo-ficticio"
     directory.mkdir()
@@ -73,6 +73,11 @@ def install_catalog(engine, tmp_path, monkeypatch):
                 marca=brand, modelo=model, specs=specs, datasheet=sheet, inmetro=registry,
             ),
         ))
+    if not module_registry:
+        module = rows[0]
+        module["provenance"].pop("inmetro")
+        module.pop("official_inmetro_file")
+        module.pop("inmetro_registry")
     monkeypatch.setattr(equipment_library, "ALL_SYNCED_EQUIPMENT", rows)
     with Session(engine) as db:
         equipment_library.sync_suppliers_equipment_library(db)

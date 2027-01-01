@@ -466,7 +466,7 @@ def _base_manifest():
                 "1. Acessar o Portal GD Neoenergia com login do projetista/acessante",
                 "2. Transcrever os campos do Passo 1 usando a folha de conferência (CNAE, GMS SIRGAS2000, carga, FP, ramal, kA, tecnologia, declarações)",
                 "3. Conferir os Passos 2 e 3 no Portal GD (captura futura pelo integrador/dono)",
-                "4. Anexar ART/TRT conforme o portal, certificados INMETRO, procuração (se terceiro) e confirmar ordem DJ × medidor",
+                "4. Anexar ART/TRT conforme o portal, fichas oficiais, comprovação do inversor, procuração (se terceiro) e confirmar ordem DJ × medidor",
             ],
             nomes_esperados=[
                 "Conferencia_Neoenergia_Portal_GD_Passo1.pdf",

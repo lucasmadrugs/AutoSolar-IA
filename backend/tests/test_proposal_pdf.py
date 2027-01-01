@@ -209,7 +209,7 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path,
                 assert denied.status_code == 422
                 assert "módulo" in denied.text and "inversor" in denied.text and "catálogo" in denied.text
             # A partir da instalação do catálogo fictício o caminho positivo só usa a API.
-            ids = install_catalog(test_engine, tmp_path, monkeypatch)
+            ids = install_catalog(test_engine, tmp_path, monkeypatch, module_registry=False)
             created = client.post(
                 "/api/v1/projects", headers={"X-Declaracao": "dados-cliente-v1"},
                 json={
@@ -230,6 +230,11 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path,
             assert "consultor" in pending.text and "garantia" in pending.text
             saved = client.put(url + "/config", headers=url_version_headers(client, url + "/config"), json=TERMS)
             assert saved.status_code == 200
+            assert not saved.json()["export_issues"]
+            assert "INMETRO do módulo" in saved.json()["export_warnings"][0]
+            review = client.get(f"/api/v1/projects/{pid}/guided-flow").json()["revisao_final"]
+            assert review["avisos_equipamentos"] == saved.json()["export_warnings"]
+            assert not any(i["codigo"] == "CHK_INMETRO_DOCS" for i in review["pendencias"])
             for bad in ["Retorno garantido", "dividendos", "LUCRO certo", "Melhor que o CDI", "aprovação garantida"]:
                 denied = client.post(url + "/pdf", json={"commercial_notes": bad})
                 assert denied.status_code == 422 and "observações" in denied.text
@@ -246,6 +251,7 @@ def test_commercial_proposal_financial_engine_and_pdf_generation(tmp_path: Path,
             assert len(reader.pages) == 6, f"Esperado 6 páginas A4 limpas, obtido {len(reader.pages)}"
 
             full_text = "\n".join(page.extract_text() or "" for page in reader.pages)
+            assert "DEMO-LX-550" not in full_text and "DEMO-CX-6000" in full_text
             assert "CARLOS EDUARDO MENDES FERREIRA" in full_text
             assert "SolBrasil Engenharia Fotovoltaica Ltda" in full_text
             assert "Resumo Executivo" in full_text
@@ -456,6 +462,48 @@ def test_only_catalog_model_and_matching_power_can_be_offered(commercial_case, t
     assert not issues()
     (tmp_path / "catalogo-ficticio" / "official_module.pdf").write_bytes(b"%PDF-alterado")
     assert "módulo" in issues()
+
+
+@pytest.mark.parametrize("problem", ["module_registry", "inverter_registry", "sku", "sheet", "suffix"])
+def test_offer_checks_sheet_identity_and_registry_separately(commercial_case, tmp_path, problem):
+    from app.services import equipment_library as library
+
+    db, project, profile = commercial_case
+    mod, inv = library.match_project_equipment_docs(db, project)
+    assert library.equipment_documents_linked(project, mod, inv) == (True, True)
+    a = build_commercial_proposal_analysis(project, profile=profile)
+    review_proposal(db, project, profile, a)
+    assert not a.export_issues and not a.export_warnings
+    folder = tmp_path / "catalogo-ficticio"
+    if problem == "sku":
+        library.ALL_SYNCED_EQUIPMENT[0]["provenance"]["sku"] = ""
+    elif problem == "suffix":
+        library.ALL_SYNCED_EQUIPMENT[0]["provenance"]["modelo"] += "-PLUS"
+    elif problem == "sheet":
+        (folder / "official_module.pdf").unlink()
+    else:
+        (folder / f"inmetro_consulta_{problem.split('_')[0]}.pdf").write_bytes(b"%PDF-adulterado")
+    kit = review_proposal(db, project, profile, a)
+    if problem == "module_registry":
+        assert not a.export_issues and "INMETRO do módulo" in a.export_warnings[0]
+        assert not kit[0].registry and kit[1].registry
+        assert library.equipment_documents_linked(project, mod, inv) == (True, True)
+        card = library.equipment_response(mod)
+        assert not card.inmetro_url and not card.inmetro_registry
+        assert card.specs_json["inmetro_warning"] == a.export_warnings[0]
+        pdf = PdfReader(io.BytesIO(_render_case(db, project, profile)))
+        assert "DEMO-LX-550" not in pdf.pages[2].extract_text()
+        bundle = PdfReader(io.BytesIO(library.build_datasheets_and_inmetro_bundle_pdf(project, mod, inv)))
+        assert len(bundle.pages) == 4
+        assert "INMETRO do módulo" in bundle.pages[0].extract_text()
+        assert "LX-550 - official" in bundle.pages[1].extract_text()
+        assert "CX-6000 - inmetro_consulta" in bundle.pages[-1].extract_text()
+    elif problem == "inverter_registry":
+        assert any("inversor" in msg and "INMETRO" in msg for msg in a.export_issues)
+        assert library.equipment_documents_linked(project, mod, inv) == (True, False)
+    else:
+        assert any("módulo" in msg and "ficha" in msg for msg in a.export_issues)
+        assert library.equipment_documents_linked(project, mod, inv) == (False, True)
 
 
 def test_complete_budget_grid_zero_price_and_exclusions(commercial_case):

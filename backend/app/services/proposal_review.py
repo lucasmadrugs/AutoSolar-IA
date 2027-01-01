@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.models.project import Project
 from app.models.technical_profile import TechnicalProfile
 from app.schemas.proposal import ProposalAnalysisResponse
-from app.services.engineering_validations import active_certificate
+from app.services.engineering_validations import _models_compatible, active_certificate
 from app.services import equipment_library
 from app.services.irradiation import project_profile
 from app.services.solar_engine import AVAILABILITY_COST_KWH
@@ -50,8 +50,7 @@ def _kit(db: Session, project: Project, issues: list[str]) -> list[Product]:
         key = category + "_doc_id"
         selected = sizing.get("selected_" + key)
         doc = equipment_library.get_accessible_equipment_doc(db, selected, category=category)
-        released = [item for item in equipment_library.ALL_SYNCED_EQUIPMENT
-                    if item["category"] == category and item.get("provenance")]
+        released = equipment_library.verified_catalog_item(doc) if doc else None
         brand = sizing.get(category + "_brand")
         if type(qty) is not int or qty < 1:
             issues.append(f"Confira a quantidade de {label} em Equipamentos.")
@@ -59,19 +58,18 @@ def _kit(db: Session, project: Project, issues: list[str]) -> list[Product]:
         # O dimensionamento prefixa a quantidade quando há várias unidades idênticas.
         if category == "inverter" and qty > 1:
             model = (model or "").removeprefix(f"{qty}x ")
+        certified = active_certificate(doc, model)
         if (
             not brand or not model or not doc or not doc.brand.strip() or brand != doc.brand
             or (hom.get(key) and hom[key] != selected)
-            or not active_certificate(doc, model)
+            or not released or not _models_compatible(model, doc.model_name)
+            or (category == "inverter" and not certified)
         ):
-            if not released:
-                issues.append(f"O catálogo ainda não tem {label} liberado com fabricante e modelo exato, ficha e INMETRO ativo.")
-            else:
-                issues.append(f"Confira fabricante e modelo exato do {label} no catálogo validado (ficha e INMETRO ativo).")
+            proof = "ficha oficial" if category == "module" else "ficha oficial e INMETRO ativo"
+            issues.append(f"Confira fabricante, código e modelo exato do {label} no catálogo validado ({proof}).")
             continue
         # A sincronização pode conservar chaves antigas no JSON. Só vale a garantia da revisão liberada.
-        specs = next(item["specs"] for item in released
-                     if item["brand"] == doc.brand and doc.model_name in (item["model_name"], item["provenance"]["modelo"]))
+        specs = released["specs"]
         power, warranty = specs.get(power_key), specs.get(warranty_key)
         if not _positive(warranty):
             issues.append(f"Falta garantia de produto do fabricante do {label} na ficha validada.")
@@ -105,8 +103,9 @@ def _kit(db: Session, project: Project, issues: list[str]) -> list[Product]:
             ):
                 issues.append(f"Confira o {label} na lista de materiais e sua inclusão na proposta.")
                 continue
+        registry = doc.inmetro_registry if certified else ""
         products.append(Product(category, doc.brand, doc.model_name, qty, power, warranty,
-                                doc.inmetro_registry, specs.get("area_m2"), specs.get("weight_kg")))
+                                registry, specs.get("area_m2"), specs.get("weight_kg")))
     return products
 
 
@@ -172,4 +171,8 @@ def review_proposal(
         issues.append("Reduza as observações comerciais para até 240 caracteres para o PDF.")
     products = _kit(db, project, issues)
     analysis.export_issues = issues
+    analysis.export_warnings = [
+        equipment_library.module_registry_warning()
+        for product in products if product.category == "module" and not product.registry
+    ]
     return products

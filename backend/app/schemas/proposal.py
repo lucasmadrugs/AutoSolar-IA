@@ -133,6 +133,7 @@ class EquipmentScopeItem(BaseModel):
 class ProposalAnalysisResponse(ProposalTerms):
     price_entered: bool = False
     export_issues: list[str] = Field(default_factory=list)
+    export_warnings: list[str] = Field(default_factory=list)
     degradation_pct: float
     maintenance_pct: float
     maintenance_adjustment_pct: float

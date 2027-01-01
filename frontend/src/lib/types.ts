@@ -642,6 +642,7 @@ export interface EquipmentScopeItem {
 
 export interface ProposalAnalysis extends ProposalTerms {
   export_issues: string[];
+  export_warnings?: string[];
   price_entered: boolean;
   irradiation_detail?: string | null;
   irradiation_source: string;
@@ -1061,6 +1062,7 @@ export interface HomologationConfigInput extends EntryData {
 }
 
 export interface EquipmentSpecs {
+  inmetro_warning?: string;
   // Campos de módulo FV
   power_wp?: number;
   technology?: string;
@@ -1960,6 +1962,7 @@ export interface PendenciaItem {
 }
 
 export interface RevisaoFinalPayload {
+  avisos_equipamentos?: string[];
   estado_prontidao: EstadoProntidao;
   rotulo_prontidao: string;
   apto_para_protocolo: boolean;

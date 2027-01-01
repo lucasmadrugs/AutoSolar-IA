@@ -372,6 +372,7 @@ const mockHarness = `
       },
     ],
     revisao_final: {
+      avisos_equipamentos: ["INMETRO do módulo não comprovado."],
       estado_prontidao: "estudo_com_pendencias",
       rotulo_prontidao: "Estudo com pendências",
       total_erros_graves: 0,
@@ -546,6 +547,7 @@ const mockHarness = `
     project_code: "PRJ-001",
     proposal_title: "Proposta Solar PRJ-001",
     export_issues: ["Confira fabricante e modelo do módulo."],
+    export_warnings: ["INMETRO do módulo não comprovado."],
     price_entered: false,
     offer_cash: false,
     generated_at_br: "31/12/2026",
@@ -1115,9 +1117,13 @@ test("acessibilidade da jornada · teclado, armadilha/retorno de foco, axe claro
     assert.equal(await expanded.count(), 0);
 
     await openView("proposal", "dark");
+    assert.match(await page.locator("#proposal-warnings").innerText(), /INMETRO do módulo/);
     assert.equal(await page.locator("#proposal-pending").count(), 1);
     assert.match(await page.locator("#proposal-pending").innerText(), /modelo do módulo/);
     assert.equal(await page.locator("#btn-download-proposal-pdf").isDisabled(), true);
+    await page.evaluate(() => {
+      window.__MOCK_PROPOSAL__ = { ...window.__MOCK_PROPOSAL__, export_issues: [] };
+    });
     await page.locator("#proposal-sales_consultant").fill("Consultora Exemplo");
     await page.locator("#proposal-offer-cash").check();
     await page.locator("#btn-save-proposal-config").click();
@@ -1127,6 +1133,11 @@ test("acessibilidade da jornada · teclado, armadilha/retorno de foco, axe claro
     assert.equal(terms.finance_months, null);
     assert.equal(terms.final_price_brl, undefined, "Salvar a simulação não confirma o preço");
     assert.equal(terms.margin_percent, undefined);
+    await page.locator("#btn-download-proposal-pdf:enabled").waitFor();
+    assert.equal(await page.locator("#proposal-pending").count(), 0);
+    assert.match(await page.locator("#proposal-warnings").innerText(), /INMETRO do módulo/);
+    await openView("review", "light");
+    assert.match(await page.locator("#equipment-warnings").innerText(), /INMETRO do módulo/);
 
     // 8. axe-core light & dark across all journey screens (Etapas 0-7 + proposta + stepper/checklist/elektro)
     const views = [

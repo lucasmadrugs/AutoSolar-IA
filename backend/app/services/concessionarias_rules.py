@@ -189,7 +189,7 @@ def _build_deliveries(
         ),
         DeliveryRequirementSpec(
             code="certificados_inmetro",
-            title="Certificados de Conformidade INMETRO e Datasheets (Inversor e Módulos)",
+            title="Fichas dos equipamentos e comprovação INMETRO do inversor",
             category="documentacao_tecnica",
             requirement_level="obrigatorio",
             norm_ref="Portaria INMETRO nº 140/2022 · NBR IEC 62116",
